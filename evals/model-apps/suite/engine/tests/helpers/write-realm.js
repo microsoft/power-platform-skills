@@ -86,7 +86,11 @@ async function sameInRealmAsOnNode({ op, input, methods = {}, async: asyncMethod
     const onNode = await E.createEngine(ports, {
       profile, capabilities: Object.keys(methods), diagnostics: profile === 'local' ? 'full' : 'safe', services: { facts: FACTS },
     }).run({ op, input });
-    const inRealm = JSON.parse(await driver.run(profile, op, JSON.stringify(input)));
+    // The public entry does not hand back what was thrown outside the operation (a read of a Node global during admission, say): it
+    // rejects with its own fixed diagnostic. What the realm refused is the realm's own record, said here with the rejection.
+    const inRealm = JSON.parse(await driver.run(profile, op, JSON.stringify(input)).catch((thrown) => {
+      throw new Error(`${op} ${profile}: the run in the realm rejected (${thrown && thrown.message}); the realm recorded: ${realms.realm.leaks().join('; ') || 'nothing'}`, { cause: thrown });
+    }));
     assert.deepEqual(inRealm, JSON.parse(JSON.stringify(onNode)), `${op} ${profile}`);
     assert.deepEqual(JSON.parse(driver.calls()), JSON.parse(JSON.stringify(nodeCalls)), `${op} ${profile}: the port calls`);
     seen[profile] = { answer: onNode, calls: JSON.parse(JSON.stringify(nodeCalls)) };

@@ -327,7 +327,7 @@ const DECLARED = {
   'a blank app unique name, and the signed-in account changes at a 401': {
     token: MAKER,
     spec: (spec) => { spec.app.uniqueName = '   '; return spec; },
-    answers: nthAnswered(2, ({ az }) => { signIn(az, TESTER); return UNAUTHORIZED; }),
+    answers: nthAnswered(1, ({ az }) => { signIn(az, TESTER); return UNAUTHORIZED; }),
     newer({ record }) {
       assert.equal(record.exit, 1, `${record.stdout} ${JSON.stringify(record.requests)}`);
       const answer = JSON.parse(record.stdout);

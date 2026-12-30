@@ -5,7 +5,7 @@
 //   "@odata.etag": "W/\"1234567\""
 // so a weak tag is concrete unless the caller needs a strong one (`{ strong: true }`). Not concrete, and so never a version a
 // delete may be conditioned on:
-//   - `*` (or `W/*`, `"*"`, `W/"*"`): If-Match: * matches ANY version — the write it guards is unconditional;
+//   - `*` (or `W/*`, `"*"`, `W/"*"`): If-Match: * matches ANY version - the write it guards is unconditional;
 //   - a missing, empty or non-string value: a number (a bare versionnumber) is no ETag, and nothing proves which tag it stands for.
 // Returns the tag, trimmed, or null.
 function concreteVersion(value, { strong = false } = {}) {

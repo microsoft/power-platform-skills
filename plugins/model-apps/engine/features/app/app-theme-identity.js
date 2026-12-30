@@ -1,7 +1,7 @@
 'use strict';
 // app.theme (Preview): where the app's theme row is, read the way the SDK reads it, and the key that makes it one row. Pure and
 // free of Node: every read goes through the client it is handed (the theme read policy judges it when the operation runs inside
-// a theme read scope), and what a run has already proven is kept on the run it is handed, never in this module — so a second
+// a theme read scope), and what a run has already proven is kept on the run it is handed, never in this module - so a second
 // build, download or embedding host that loads this file starts from nothing proven.
 //
 // Collection answers: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-data-web-api
@@ -70,7 +70,7 @@ async function readCollection(client, path, makeError, what) {
  * GETs, judged by the policy when run inside a scope). An OBSERVATION for a membership check or a re-read, never a record
  * of what anyone created: the id names whichever row holds the app's theme at this moment.
  *   { definitionId, state: 'absent'|'draft'|'published'|'publishedWithDraft'|'removalPending', settingId, latestValue,
- *     matches }   `matches` — the latest value is `expectedVersionName` (always true when none is expected)
+ *     matches }   `matches` - the latest value is `expectedVersionName` (always true when none is expected)
  */
 async function readThemeSettingIdentity(client, appId, expectedVersionName, makeError = defaultError) {
   if (!isGuid(appId)) throw makeError(READ_INCOMPLETE, 'app.theme: the app id is not a GUID; nothing is concluded.');
@@ -79,7 +79,8 @@ async function readThemeSettingIdentity(client, appId, expectedVersionName, make
   const theme = definitions.filter((row) => isObject(row) && row.uniquename === THEME_SETTING && isGuid(row.settingdefinitionid));
   if (theme.length !== 1 || definitions.length !== 1) throw makeError(READ_INCOMPLETE, 'app.theme: the theme setting definition did not read back as one definition; nothing is concluded.');
   const definitionId = lower(theme[0].settingdefinitionid);
-  const filter = `_parentappmoduleid_value eq ${app} and (_settingdefinitionid_value eq ${definitionId})`;
+  const { odataGuid } = require('../../contract/odata-guid.js');
+  const filter = `_parentappmoduleid_value eq ${odataGuid(app)} and (_settingdefinitionid_value eq ${odataGuid(definitionId)})`;
   const plain = await readCollection(client, `/appsettings${query([['$select', 'appsettingid,value,_settingdefinitionid_value'], ['$filter', filter]])}`, makeError, 'published theme setting');
   const unpublished = await readCollection(client, `/appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()${query([['$select', 'appsettingid,value,componentstate,_settingdefinitionid_value'], ['$filter', filter]])}`, makeError, 'unpublished theme setting');
   const placed = (rows) => rows.length <= 1 && rows.every((row) => isObject(row) && isGuid(row.appsettingid) && typeof row.value === 'string');

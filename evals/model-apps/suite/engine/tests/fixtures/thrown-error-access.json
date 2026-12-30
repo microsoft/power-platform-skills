@@ -1,0 +1,356 @@
+{
+  "(targeted)": {
+    "runs": 644,
+    "digest": "26cbdadba2b4ada2",
+    "sequences": {
+      "(none)": 64,
+      "thrown get code; thrown get pageId; thrown get appId; thrown get outcome; thrown get apps; thrown get unreadableApps; thrown get saved; thrown get pageIds; thrown get failed; thrown get fileRows; thrown get conversationMessages; thrown get table; thrown get baseSha256; thrown get parseErrors; thrown get message": 160,
+      "thrown get code; thrown get pageId; thrown get appId; thrown get outcome; thrown get outcome; thrown get apps; thrown get unreadableApps; thrown get saved; thrown get pageIds; thrown get failed; thrown get fileRows; thrown get conversationMessages; thrown get table; thrown get baseSha256; thrown get parseErrors; thrown get message": 160,
+      "thrown get code; thrown get pageId; thrown get pageId; thrown get appId; thrown get outcome; thrown get outcome; thrown get apps; thrown get unreadableApps; thrown get saved; thrown get pageIds; thrown get failed; thrown get fileRows; thrown get conversationMessages; thrown get table; thrown get baseSha256; thrown get parseErrors; thrown get message": 2,
+      "thrown prototype": 64,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 64,
+      "thrown set pageId=\"0f8fad5b-d9cb-469f-a165-70867728950e\"; thrown describe pageId; thrown define pageId=\"0f8fad5b-d9cb-469f-a165-70867728950e\"": 96,
+      "thrown set pageId=\"0f8fad5b-d9cb-469f-a165-70867728950e\"; thrown describe pageId; thrown define pageId=\"0f8fad5b-d9cb-469f-a165-70867728950e\"; thrown set outcome=\"nothing\"; thrown describe outcome; thrown define outcome=\"nothing\"; thrown get code; thrown get pageId; thrown get pageId; thrown get appId; thrown get outcome; thrown get outcome; thrown get apps; thrown get unreadableApps; thrown get saved; thrown get pageIds; thrown get failed; thrown get fileRows; thrown get conversationMessages; thrown get table; thrown get baseSha256; thrown get parseErrors; thrown get message": 34
+    }
+  },
+  "ai.preflight": {
+    "runs": 264,
+    "digest": "a8269824bc8723d0",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown get message": 192,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "app.build": {
+    "runs": 72,
+    "digest": "a9315db6f7af1be5",
+    "sequences": {
+      "(none)": 16,
+      "thrown describe code": 20,
+      "thrown get message; thrown describe code": 16,
+      "thrown prototype": 20
+    }
+  },
+  "app.commandStates": {
+    "runs": 72,
+    "digest": "073a6165068678f9",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "app.create": {
+    "runs": 40,
+    "digest": "eafd72e44fe1550d",
+    "sequences": {
+      "thrown prototype": 20,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 20
+    }
+  },
+  "app.list": {
+    "runs": 104,
+    "digest": "acb832d41681b2b4",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 52,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 32
+    }
+  },
+  "app.plan": {
+    "runs": 200,
+    "digest": "0cafd2a4a681dbfa",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown get code; thrown prototype": 16,
+      "thrown get code; thrown prototype; thrown get message; thrown get message; thrown describe code": 16,
+      "thrown get message; thrown get message": 32,
+      "thrown prototype": 68,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 48
+    }
+  },
+  "app.read": {
+    "runs": 8,
+    "digest": "a4e83ebba5209bb1",
+    "sequences": {
+      "(none)": 8
+    }
+  },
+  "app.teardown": {
+    "runs": 200,
+    "digest": "2626f486d018bcdf",
+    "sequences": {
+      "thrown prototype": 100,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 100
+    }
+  },
+  "app.teardown.plan": {
+    "runs": 8,
+    "digest": "a4e83ebba5209bb1",
+    "sequences": {
+      "(none)": 8
+    }
+  },
+  "app.verify": {
+    "runs": 72,
+    "digest": "073a6165068678f9",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "configuration.recover": {
+    "runs": 200,
+    "digest": "af44f2b4ec75cb80",
+    "sequences": {
+      "thrown get code": 32,
+      "thrown get message; thrown get message": 40,
+      "thrown prototype; thrown get name; thrown get code; thrown get message; thrown get message": 128
+    }
+  },
+  "connection.list": {
+    "runs": 104,
+    "digest": "acb832d41681b2b4",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 52,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 32
+    }
+  },
+  "connectionReference.create": {
+    "runs": 72,
+    "digest": "db1a17a001ae0d06",
+    "sequences": {
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 36
+    }
+  },
+  "connector.describe": {
+    "runs": 72,
+    "digest": "073a6165068678f9",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "customApi.list": {
+    "runs": 72,
+    "digest": "073a6165068678f9",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "data.add": {
+    "runs": 72,
+    "digest": "db1a17a001ae0d06",
+    "sequences": {
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 36
+    }
+  },
+  "data.fix": {
+    "runs": 40,
+    "digest": "eafd72e44fe1550d",
+    "sequences": {
+      "thrown prototype": 20,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 20
+    }
+  },
+  "data.plan": {
+    "runs": 40,
+    "digest": "eafd72e44fe1550d",
+    "sequences": {
+      "thrown prototype": 20,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 20
+    }
+  },
+  "dataverse.read": {
+    "runs": 72,
+    "digest": "073a6165068678f9",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "dataverse.request": {
+    "runs": 72,
+    "digest": "073a6165068678f9",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "dataverseOperation.list": {
+    "runs": 8,
+    "digest": "a4e83ebba5209bb1",
+    "sequences": {
+      "(none)": 8
+    }
+  },
+  "entities.provision": {
+    "runs": 112,
+    "digest": "a2c39ad26f8ae62a",
+    "sequences": {
+      "(none)": 8,
+      "thrown prototype": 52,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 52
+    }
+  },
+  "language.list": {
+    "runs": 72,
+    "digest": "073a6165068678f9",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "page.baseCheck": {
+    "runs": 104,
+    "digest": "c133b400f3337b76",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown get message": 32,
+      "thrown get message; thrown get code": 32,
+      "thrown prototype": 20
+    }
+  },
+  "page.command": {
+    "runs": 408,
+    "digest": "39d7920c4d5bf471",
+    "sequences": {
+      "thrown get code; thrown get message": 72,
+      "thrown get code; thrown get pageId; thrown get appId; thrown get outcome; thrown get apps; thrown get unreadableApps; thrown get saved; thrown get pageIds; thrown get failed; thrown get fileRows; thrown get conversationMessages; thrown get table; thrown get baseSha256; thrown get parseErrors; thrown get message": 304,
+      "thrown set pageId=\"0f8fad5b-d9cb-469f-a165-70867728950e\"; thrown describe pageId; thrown define pageId=\"0f8fad5b-d9cb-469f-a165-70867728950e\"": 24,
+      "thrown set pageId=\"0f8fad5b-d9cb-469f-a165-70867728950e\"; thrown describe pageId; thrown define pageId=\"0f8fad5b-d9cb-469f-a165-70867728950e\"; thrown set outcome=\"nothing\"; thrown describe outcome; thrown define outcome=\"nothing\"; thrown get code; thrown get pageId; thrown get pageId; thrown get appId; thrown get outcome; thrown get outcome; thrown get apps; thrown get unreadableApps; thrown get saved; thrown get pageIds; thrown get failed; thrown get fileRows; thrown get conversationMessages; thrown get table; thrown get baseSha256; thrown get parseErrors; thrown get message": 8
+    }
+  },
+  "page.sharedCheck": {
+    "runs": 72,
+    "digest": "073a6165068678f9",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "page.upload": {
+    "runs": 72,
+    "digest": "7178d4b83f492941",
+    "sequences": {
+      "thrown get code; thrown get message": 32,
+      "thrown prototype": 20,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 20
+    }
+  },
+  "promotion.plan": {
+    "runs": 168,
+    "digest": "cb4e2c88c2da34dd",
+    "sequences": {
+      "(none)": 32,
+      "thrown describe code": 20,
+      "thrown get code; thrown prototype": 48,
+      "thrown get code; thrown prototype; thrown get message; thrown get message; thrown describe code": 48,
+      "thrown prototype": 20
+    }
+  },
+  "solution.addPage": {
+    "runs": 136,
+    "digest": "547f6afc220148b5",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 68,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 48
+    }
+  },
+  "solution.inspect": {
+    "runs": 72,
+    "digest": "073a6165068678f9",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "solution.provision": {
+    "runs": 104,
+    "digest": "8d306f5e30063f6c",
+    "sequences": {
+      "(none)": 32,
+      "thrown describe code": 20,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "solution.settings": {
+    "runs": 104,
+    "digest": "3d71ed9611580106",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown get Symbol(model-apps.solution-settings.port-refused); thrown prototype": 32,
+      "thrown get Symbol(model-apps.solution-settings.port-refused); thrown prototype; thrown get message; thrown get message; thrown describe code": 32,
+      "thrown prototype": 20
+    }
+  },
+  "spec.lint": {
+    "runs": 40,
+    "digest": "eafd72e44fe1550d",
+    "sequences": {
+      "thrown prototype": 20,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 20
+    }
+  },
+  "spec.render": {
+    "runs": 80,
+    "digest": "4d5943eb48efa61a",
+    "sequences": {
+      "(none)": 8,
+      "thrown describe code": 20,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "spec.validate": {
+    "runs": 8,
+    "digest": "a4e83ebba5209bb1",
+    "sequences": {
+      "(none)": 8
+    }
+  },
+  "spec.writeDoc": {
+    "runs": 104,
+    "digest": "24583796c98effde",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown get message": 32,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "table.list": {
+    "runs": 72,
+    "digest": "073a6165068678f9",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  },
+  "table.lookupMetadata": {
+    "runs": 72,
+    "digest": "073a6165068678f9",
+    "sequences": {
+      "thrown describe code": 20,
+      "thrown prototype": 36,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 16
+    }
+  }
+}

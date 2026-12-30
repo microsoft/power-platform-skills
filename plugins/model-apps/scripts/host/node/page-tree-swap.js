@@ -401,7 +401,7 @@ function removePageStage(stage, warn) {
 }
 
 // `.download-pages.<pid>.<8 hex>.tmp`, the exact name makeHiddenDir gives a staging folder (the maker's `process.pid`, then four random
-// bytes as lower-case hex), so no folder of another shape — the maker's own, or one an earlier release named otherwise — is ever touched.
+// bytes as lower-case hex), so no folder of another shape - the maker's own, or one an earlier release named otherwise - is ever touched.
 const PAGE_STAGE_NAME = /^\.download-pages\.([1-9]\d*)\.[0-9a-f]{8}\.tmp$/;
 
 // Removes, at the start of a download, the staging folders an earlier download into the same <out> left behind because it was stopped
@@ -410,8 +410,8 @@ const PAGE_STAGE_NAME = /^\.download-pages\.([1-9]\d*)\.[0-9a-f]{8}\.tmp$/;
 // for the next download, and nothing about it changes this download's outcome or output.
 //
 // WHOSE FOLDER IS GONE. Only one whose maker is provably not running: the pid in its name is not this process, and no process has that
-// pid (`probe`, the caller's process-owner.js probeProcess — a parameter, so this module reaches no process I/O — answers 'gone': ESRCH).
-// A pid that runs — a second download into the same folder at the same time, or a process the pid was handed to since — or that
+// pid (`probe`, the caller's process-owner.js probeProcess - a parameter, so this module reaches no process I/O - answers 'gone': ESRCH).
+// A pid that runs - a second download into the same folder at the same time, or a process the pid was handed to since - or that
 // cannot be checked keeps the folder: every doubt answers keep, so a download that is still
 // staging is never touched. The pid is the only owner record such a folder has: a download holds no lock while it stages (the
 // folder's publication lock, staging.js PUBLISH_LOCK, is taken only after its stage is read back and removed), and a stamp file in

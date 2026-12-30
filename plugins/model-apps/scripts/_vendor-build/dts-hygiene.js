@@ -5,8 +5,8 @@
  *
  *   - no comments, because the SDK's doc comments cite documents that are not public, and a denylist of known
  *     citations would miss the next one; removing every comment needs no list;
- *   - no specifier (`import … from 'x'`, `export … from 'x'`, `import('x')`, `declare module 'x'`, `require('x')`,
- *     `/// <reference …>`), because each one names a package or path outside the file; the SDK's own packages are
+ *   - no specifier (`import ... from 'x'`, `export ... from 'x'`, `import('x')`, `declare module 'x'`, `require('x')`,
+ *     `/// <reference ...>`), because each one names a package or path outside the file; the SDK's own packages are
  *     inlined when the file is bundled, so nothing else is needed to read it;
  *   - no source map and no `sourcesContent` (a `//# sourceMappingURL` line is a comment, so it is refused too).
  *

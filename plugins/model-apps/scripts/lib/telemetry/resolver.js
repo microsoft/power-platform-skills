@@ -2,12 +2,12 @@
 
 // model-apps telemetry resolver: picks THIS plugin's instrumentation key + OneCollector URL for an
 // event. Implements the shared dispatcher's resolver contract (shared/telemetry/lib/resolver-loader.js):
-//   resolve({ event, cfg, cloud, configDir }) → { region, iKey, collectorUrl } | null
-//   isProvisioned(cfg)                         → boolean (sync gate before the pac shell-outs)
-//   formatEnvelope({ time, data, iKey, ... })  → the wire envelope (Power Apps client `event` shape)
+//   resolve({ event, cfg, cloud, configDir }) -> { region, iKey, collectorUrl } | null
+//   isProvisioned(cfg)                         -> boolean (sync gate before the pac shell-outs)
+//   formatEnvelope({ time, data, iKey, ... })  -> the wire envelope (Power Apps client `event` shape)
 //
 // ./region/ is a VERBATIM copy of power-pages' Artemis geo + cloud-stamp router. Keep it byte-identical
-// so a refresh is a plain copy; the model-apps-specific routing lives here instead. Its org→region cache
+// so a refresh is a plain copy; the model-apps-specific routing lives here instead. Its org->region cache
 // (~/.power-platform-skills/region-cache/<orgId>.json) is shared with power-pages on purpose: it stores
 // only the plugin-independent region, and each plugin maps that to its own key from its own ikey.json.
 const { resolve: resolveRegion, mapToRegion } = require("./region/region-resolver");
@@ -42,10 +42,10 @@ async function resolve({ event, cfg, cloud, configDir }) {
 
   // Deliberate deviation from power-pages: a sovereign or internal cloud is routed from the PAC
   // stamp ALONE. The stamp already decides the region (the geo is ignored for these), and the region
-  // router only falls back to the PUBLIC default when its Artemis lookup fails — so a GCC/High/DoD/
+  // router only falls back to the PUBLIC default when its Artemis lookup fails - so a GCC/High/DoD/
   // China org whose gateway call timed out would otherwise have its event sent to the US public
   // collector. Returning null when this plugin has no entry for the stamp leaves the dispatcher with
-  // no key (ikey.json carries no top-level static key), so nothing is sent — fail closed.
+  // no key (ikey.json carries no top-level static key), so nothing is sent - fail closed.
   if (STAMPED_CLOUDS.has(c)) {
     return entryFromMap(regionsMap, mapToRegion(cloud, "", defaultRegion));
   }
@@ -57,19 +57,19 @@ async function resolve({ event, cfg, cloud, configDir }) {
 
   // A signed-in org whose `pac auth who` output had no "Cloud:" line (the parser returns "" then) could be
   // a sovereign org. Treating it as public would query the public Artemis gateway, fail, and fall back to
-  // the US public collector — so send nothing instead.
+  // the US public collector - so send nothing instead.
   if (!c && orgId) return null;
 
   // PAC signed out: no org, so nothing places the event in a data boundary and nothing org-identifying
-  // is in it — take the configured public default, like power-pages.
+  // is in it - take the configured public default, like power-pages.
   if (!orgId) return entryFromMap(regionsMap, defaultRegion);
 
   // Public cloud with an org: the US vs EU data boundary comes ONLY from the org's geo (Artemis gateway,
   // cached per org). The shared router falls back to its defaultRegion when Artemis fails or reports a
   // geo it doesn't recognize, which would send an EU org's event to the US collector during an outage.
-  // Passing a region name that has no entry makes every such fallback resolve to null — send nothing,
-  // keep the local mirror — while a recognized geo (fresh or cached) still routes normally. The router
-  // caches only a DERIVED region, so this sentinel is never written to the shared org→region cache.
+  // Passing a region name that has no entry makes every such fallback resolve to null - send nothing,
+  // keep the local mirror - while a recognized geo (fresh or cached) still routes normally. The router
+  // caches only a DERIVED region, so this sentinel is never written to the shared org->region cache.
   return resolveRegion({
     orgId,
     cloud,
@@ -95,7 +95,7 @@ function isProvisioned(cfg) {
 
 // Reshape the shared skill_started payload into the Power Apps client `event` schema. model-apps' 1DS
 // tenants (shared with the mobile-apps plugin) ingest ONLY the `event` stream, into the Power Apps
-// client `event` table — a stream named anything else is accepted by the collector (HTTP 200) and then
+// client `event` table - a stream named anything else is accepted by the collector (HTTP 200) and then
 // silently dropped, because no table is mapped for it. This mirrors mobile-apps'
 // scripts/lib/mobile-telemetry-dispatcher.js buildEnvelope(), with one deliberate difference:
 // clientType is "ModelAppsAIPlugin", not "PowerAppsNative", so these rows can never be counted as Power

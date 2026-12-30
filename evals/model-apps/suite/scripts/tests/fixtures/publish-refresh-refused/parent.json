@@ -1,0 +1,767 @@
+{
+  "plainTables": {
+    "its refresh unavailable for a moment": {
+      "requests": {
+        "count": 411,
+        "sha256": "28b680474b44b20c0e292bcd41a7c848ee910b7b788d34a8cd806e6f7d37556c"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "ok": true
+      }
+    },
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 165,
+        "sha256": "54f0909b1aff703a6bd342b8828e717c45b09724181d0c458322427a15cf600a"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "app-shell failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    },
+    "its second refresh unavailable": {
+      "requests": {
+        "count": 412,
+        "sha256": "365499eccd3f31c608dc40806d3aa808a82c745ab7313eecdc6c400b58bb9c6d"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh fresh",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "ok": true
+      }
+    }
+  },
+  "pinnedApp": {
+    "its refresh unavailable for a moment": {
+      "requests": {
+        "count": 206,
+        "sha256": "bf42fdafc44cce868bdb78f889c15de37930db73d1c09c7cde7d1a20064d2ba8"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>"
+      ],
+      "credential": "plain plain fresh",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "app-shell failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: az: refresh unavailable"
+      }
+    },
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 198,
+        "sha256": "c5cdf705978d5ea32f5b0a5ca12f9d8b08747115b2e3b090b1433cca7d51eb84"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "app-shell failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to refresh Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    },
+    "its second refresh unavailable": {
+      "requests": {
+        "count": 207,
+        "sha256": "f675d7fdfc9533f24d15a5adf3cea31d7c4e4d79e2345f9d1719f3c00a6efc94"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>"
+      ],
+      "credential": "plain plain fresh fresh",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "app-shell failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: az: refresh unavailable"
+      }
+    }
+  },
+  "sdkApp": {
+    "its refresh unavailable for a moment": {
+      "requests": {
+        "count": 406,
+        "sha256": "c1a9215d413a2d63ba4acbc76aa8ec8eaba3ad597b271673051ad8043be972a9"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "ok": true
+      }
+    },
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 299,
+        "sha256": "7a48f03114c3463b543b931e04d463c61b59a37dd0cdfa19ca42c9cca2b6aa39"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "code": "security-role-failed",
+        "retry": "service",
+        "message": "security failed: security role \"Kitchen Planner\" could not be authored: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName%2CPrivileges: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    },
+    "its second refresh unavailable": {
+      "requests": {
+        "count": 407,
+        "sha256": "6ce486aa7340c770ec79a99a665b9b68fa637a75ec40b55ac05203ce9b4b3abd"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh fresh",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "ok": true
+      }
+    }
+  },
+  "envelope": {
+    "its refresh unavailable for a moment": {
+      "requests": {
+        "count": 420,
+        "sha256": "34bf642b0288ca69798d542261a1895e5527f51b199ef59802bcdcd53f4fea04"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<entities><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "ok": true
+      }
+    },
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 337,
+        "sha256": "0caf6279b3e156102b60394f9efa32929e9c239df0c3ebd894794f34685290c0"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "ok": true
+      }
+    },
+    "its second refresh unavailable": {
+      "requests": {
+        "count": 421,
+        "sha256": "68e34916e7b10cc7198723241a3ac4d77dd77d4301416c2358d8e60427b8943c"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<entities><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh fresh",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "ok": true
+      }
+    }
+  },
+  "rejecting": {
+    "its refresh unavailable for a moment": {
+      "requests": {
+        "count": 417,
+        "sha256": "1c923ca5bc2fbe55e4636e74a9cd9f0a17c77ebc93b4c76789100e5b92637d2b"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<entities><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "ok": true
+      }
+    },
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 337,
+        "sha256": "0caf6279b3e156102b60394f9efa32929e9c239df0c3ebd894794f34685290c0"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "publish failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    },
+    "its second refresh unavailable": {
+      "requests": {
+        "count": 418,
+        "sha256": "6de6293a34412c100c73e0825c2141494ac8311d1f4242848e8e773be7ee8201"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<entities><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh fresh",
+      "clientWaits": [],
+      "buildWaits": [],
+      "ended": {
+        "ok": true
+      }
+    }
+  },
+  "create": {
+    "its refresh unavailable for a moment": {
+      "requests": {
+        "count": 25,
+        "sha256": "a1377752e56ab985c9907de8e3b9a988c83184f035ce4586de10130a292f0dfa"
+      },
+      "published": [
+        "!<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain fresh",
+      "clientWaits": [],
+      "ended": {
+        "ok": false,
+        "code": "CONNECTION_ERROR",
+        "error": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: az: refresh unavailable",
+        "written": true,
+        "stage": "publish",
+        "appId": "G",
+        "uniqueName": "contoso_accountmetrics",
+        "sitemapId": "G",
+        "left": {
+          "app": true,
+          "sitemap": true
+        },
+        "published": false,
+        "unpublishedChanges": true,
+        "addedToSolution": false,
+        "inSolution": [],
+        "systemSolution": true
+      }
+    },
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 22,
+        "sha256": "797fd155056ad23c4acff51455e0cd4b401b8078479ef9e13e3a9d87ed40caad"
+      },
+      "published": [
+        "!<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain fresh plain",
+      "clientWaits": [],
+      "ended": {
+        "ok": false,
+        "code": "CONNECTION_ERROR",
+        "error": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to refresh Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "written": true,
+        "stage": "publish",
+        "appId": "G",
+        "uniqueName": "contoso_accountmetrics",
+        "sitemapId": "G",
+        "left": {
+          "app": true,
+          "sitemap": true
+        },
+        "lookFor": {
+          "uniqueName": "contoso_accountmetrics",
+          "appId": "G",
+          "sitemapId": "G"
+        },
+        "readBackError": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate&$filter=uniquename eq 'contoso_accountmetrics': Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "addedToSolution": false,
+        "inSolution": [],
+        "systemSolution": true
+      }
+    },
+    "its second refresh unavailable": {
+      "requests": {
+        "count": 26,
+        "sha256": "67650a3ae48583f2515c8c1ccde59f780ee04d344daf9a7d25bd3571dc61421c"
+      },
+      "published": [
+        "!<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain fresh fresh",
+      "clientWaits": [],
+      "ended": {
+        "ok": false,
+        "code": "CONNECTION_ERROR",
+        "error": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: az: refresh unavailable",
+        "written": true,
+        "stage": "publish",
+        "appId": "G",
+        "uniqueName": "contoso_accountmetrics",
+        "sitemapId": "G",
+        "left": {
+          "app": true,
+          "sitemap": true
+        },
+        "published": false,
+        "unpublishedChanges": true,
+        "addedToSolution": false,
+        "inSolution": [],
+        "systemSolution": true
+      }
+    }
+  },
+  "teardown": {
+    "its refresh unavailable for a moment": {
+      "requests": {
+        "count": 150,
+        "sha256": "a29c5b002ebc9288539ff2cffbb95ace1e7a5390b72f11a762107e64a98c72ce"
+      },
+      "published": [
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<entities><entity>contoso_task</entity></entities>"
+      ],
+      "credential": "fresh",
+      "clientWaits": [],
+      "ended": {
+        "ok": true,
+        "dryRun": false,
+        "deleted": {
+          "app": [
+            "G"
+          ],
+          "genpage": [
+            "G"
+          ],
+          "dashboard": [
+            "G"
+          ],
+          "commands": [
+            "contoso_project"
+          ],
+          "form": [
+            "G",
+            "G",
+            "G",
+            "G"
+          ],
+          "role": [],
+          "chart": [
+            "G"
+          ],
+          "view": [
+            "G",
+            "G",
+            "G"
+          ],
+          "resetDefaultViews": [
+            "contoso_project",
+            "contoso_task"
+          ],
+          "relationship": [
+            "contoso_project_contoso_task",
+            "contoso_tag_contoso_task"
+          ],
+          "table": [
+            "contoso_tag",
+            "contoso_task",
+            "contoso_project"
+          ],
+          "webResource": [
+            "G",
+            "G",
+            "G",
+            "G"
+          ],
+          "globalChoice": [
+            "contoso_stage"
+          ],
+          "solution": [
+            "G"
+          ]
+        },
+        "skipped": [
+          "relationship contoso_project_contoso_project"
+        ],
+        "errors": []
+      }
+    },
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 121,
+        "sha256": "0c1bb2bfbcccc7a48fcc3756bbba83ee57a06c39c18b094df3d549757f8cebf2"
+      },
+      "published": [
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>"
+      ],
+      "credential": "fresh plain plain plain plain plain plain plain plain plain plain plain plain plain",
+      "clientWaits": [],
+      "ended": {
+        "ok": false,
+        "dryRun": false,
+        "deleted": {
+          "app": [
+            "G"
+          ],
+          "genpage": [
+            "G"
+          ],
+          "dashboard": [
+            "G"
+          ],
+          "commands": [
+            "contoso_project"
+          ],
+          "form": [
+            "G",
+            "G",
+            "G",
+            "G"
+          ],
+          "role": [],
+          "chart": [
+            "G"
+          ],
+          "view": [
+            "G",
+            "G",
+            "G"
+          ],
+          "resetDefaultViews": [
+            "contoso_project",
+            "contoso_task"
+          ]
+        },
+        "skipped": [
+          "solution ContosoKitchen (kept — 10 earlier step(s) failed, and a re-run needs this solution to tell the app's dashboards from same-named ones; it is deleted once the rest succeeds)"
+        ],
+        "errors": [
+          {
+            "step": "relationship contoso_project_contoso_task",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "relationship contoso_tag_contoso_task",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "table contoso_tag",
+            "message": "table 'contoso_tag' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers."
+          },
+          {
+            "step": "table contoso_task",
+            "message": "table 'contoso_task' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers."
+          },
+          {
+            "step": "table contoso_project",
+            "message": "table 'contoso_project' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers."
+          },
+          {
+            "step": "relationship contoso_project_contoso_project",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "web resource contoso_project.js",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "web resource contoso_projecticon.svg",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "web resource contoso_kitchensink_icon (generated app icon)",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "global choice contoso_stage",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/GlobalOptionSetDefinitions(Name='contoso_stage'): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "web resource contoso_kitchensink_pagemanifest (page manifest)",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          }
+        ],
+        "warnings": [
+          "default-view reset for contoso_project is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes",
+          "default-view reset for contoso_task is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes"
+        ]
+      }
+    },
+    "its second refresh unavailable": {
+      "requests": {
+        "count": 151,
+        "sha256": "717aa577013fcd6787f5d2e2a202de5605c23e645e92af25d3f5204442ee418e"
+      },
+      "published": [
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<entities><entity>contoso_task</entity></entities>"
+      ],
+      "credential": "fresh fresh",
+      "clientWaits": [],
+      "ended": {
+        "ok": true,
+        "dryRun": false,
+        "deleted": {
+          "app": [
+            "G"
+          ],
+          "genpage": [
+            "G"
+          ],
+          "dashboard": [
+            "G"
+          ],
+          "commands": [
+            "contoso_project"
+          ],
+          "form": [
+            "G",
+            "G",
+            "G",
+            "G"
+          ],
+          "role": [],
+          "chart": [
+            "G"
+          ],
+          "view": [
+            "G",
+            "G",
+            "G"
+          ],
+          "resetDefaultViews": [
+            "contoso_project",
+            "contoso_task"
+          ],
+          "relationship": [
+            "contoso_project_contoso_task",
+            "contoso_tag_contoso_task"
+          ],
+          "table": [
+            "contoso_tag",
+            "contoso_task",
+            "contoso_project"
+          ],
+          "webResource": [
+            "G",
+            "G",
+            "G",
+            "G"
+          ],
+          "globalChoice": [
+            "contoso_stage"
+          ],
+          "solution": [
+            "G"
+          ]
+        },
+        "skipped": [
+          "relationship contoso_project_contoso_project"
+        ],
+        "errors": []
+      }
+    }
+  }
+}

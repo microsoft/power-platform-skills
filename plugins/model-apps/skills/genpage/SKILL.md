@@ -1157,11 +1157,18 @@ created and did not finish:
 
 **A create that did not finish.** A create reports `ok: false` **with the page's `pageId`** when the page was
 written but its publish failed, or — with `--add-to-sitemap` — when it could not be placed in the app. The page
-exists, and the base marker beside the code file records that this upload created it and did not finish it. Run
+exists, and the base marker beside the code file records that this upload created it and did not finish it. When
+`error` says that whether the page is live is not known — an update can end so too — open the published page first and
+follow what `error` says for each case: publishing again also puts live whatever anyone saved to the page since. Otherwise run
 the **same command again with `--page-id '<page-id>'` added** and nothing else changed (keep `--add-to-sitemap`
 if it was given): that publishes the page and places it, without the check of the app's navigation an ordinary
 update makes — for that page only — and a page that already holds the content is published, not written again.
-Never create the page a second time.
+Never create the page a second time. If that run stops with `"code": "deployed-changed"`, someone changed the page since the
+create: apply the choice below for that code; `error` gives the command for each answer.
+
+**`"code": "publish-owed"`** means a publish — the page's, or that of the app it was placed in or its tables' default views
+were added to — may have taken effect. Follow `error`: the command it gives reads what is published first, and publishes only
+what is missing. When it says the page is not in the solution yet, that step is part of it.
 
 **A name the app already has.** A create with `--add-to-sitemap` is refused, nothing written, with
 `"code": "page-name-taken"` when the app's navigation already has a page with that title; `existingPageId` is
@@ -1169,6 +1176,15 @@ that page. Do what the message says: to change that page, switch to the edit flo
 ask the user for another name and rewrite `page-name.txt`. `"code": "page-names-unreadable"` means that check
 could not read the app's navigation or the environment's base language: nothing was written. Run the same command
 again; never drop `--add-to-sitemap` to get past it.
+
+**A create an earlier run already sent.** A create with `--add-to-sitemap` run again after a run that was stopped,
+or lost its answer, before its page reached the app's navigation is refused, nothing written, with
+`"code": "page-create-pending"`; `existingPageId` is the page that run made. Do what the message says — the same command
+with `--page-id` added, which publishes and places the page and adds it to the solution, or for a draft the command it
+gives — never create it again. `"code": "page-create-unresolved"` means that page could not be
+confirmed: nothing was written; show the user the message, which names the record this machine keeps of that run (or
+the path where it is expected, when the record could not be confirmed), and let them check the environment before
+clearing it. A different page needs another name.
 
 Applies in Phase 6 updates, Phase 6.5 PAGEREF re-uploads, Phase 7.5 fix
 re-deploys, and the entire edit flow.
@@ -1310,6 +1326,36 @@ Log the marker, the check result (`code`, `lines`, `deployedCopy`) and that `Cho
   (`GENPAGE_TURN_ID_REUSED`); a changed edit needs a new id once the old one's outcome is known. `GENPAGE_APP_PUBLISH_UNPROVEN`
   under a turn means the placement is not finished: run the same command again with the same turn id. Never delete the marker
   or the turn record, or drop the turn id, to get past an error. A retry from another folder or machine is not supported.
+
+  Finish paused turns before switching plugin versions. If a turn is refused after switching (including after rolling back),
+  inspect the saved page and the app's navigation first. When the old outcome is known, make any remaining change as a new
+  approved edit with a new turn id. Do not resend the paused request under a different id.
+
+  **Refused under an earlier page compiler.** Exit 1, `GENPAGE_TURN_STATE_INCOMPLETE`, and `error` starts with
+  `the record of turn <turn-id> is not a complete turn record (it was bound when an earlier build of the SDK core compiled
+  pages, and this build does not compile them the same way)` with returned turn ID matching submitted ID.
+  Follow other refusals. This retry did not resend the edit; earlier/competing runs may have written.
+  `"outcome": "nothing"`: this retry only; override generic retry. Never resend, replace the turn ID,
+  or change, move or delete the record or marker.
+  Inspect automatically with refused `--env` and `--app-id`; no app/original-folder writes.
+  1. Read `operation` and `pageId` from `<app-dir>/.maker-workspace/turns/<turn-id>.json`: GUID only; unreadable means unknown target.
+     Read `.<complete code-file basename>.genpage-base.json` beside source, if present.
+  2. Before listing, require a private Node temp root resolving outside both trees; otherwise skip and report.
+     Environment: `node "${PLUGIN_ROOT}/scripts/genpage.js" list --env '<org-url>'`.
+     With app, published: `node "${PLUGIN_ROOT}/scripts/genpage.js" list --env '<org-url>' --app-id '<app-id>'`.
+     Saved: `node "${PLUGIN_ROOT}/scripts/genpage.js" list --env '<org-url>' --app-id '<app-id>' --include-unpublished`.
+  3. If environment-listed, create a fresh temp folder (`mkdtemp`). Verify before downloading: the created
+     folder is private (including inherited Windows permissions) and resolves outside both trees; otherwise skip download
+     and report why. Download there: `node "${PLUGIN_ROOT}/scripts/genpage.js" download --env '<org-url>' --page-id '<page-id>' --output-directory '<inspect-dir>'`.
+     Compare `page.tsx` with local source (ignore leading BOM, line endings, trailing blank lines).
+
+  Report environment presence, published/saved navigation, saved-source match separately; unknown if unread.
+  Navigation needs an app. Name download folder; disclose SDK scratch. Absence or matching source alone settles nothing.
+  Not checked: authorship, settings, bindings, published content, running compile, solution membership. No compiler refresh.
+  If downloaded, in saved navigation and old outcome is resolved, ask "Review a new edit from the saved page"
+  or "Leave it unchanged". Only on consent to review, follow `edit-flow.md` Phase 2 from fresh base/new folder with
+  normal review and shared-page safeguards. Otherwise "Check again" or "Leave it unchanged".
+  **Unattended:** report and stop; no approval assumed.
 - **`pages-locked`** or **`build-locked`** (exit 1, nothing written) from `add-to-app`, `remove-from-app` or `genpage-upload.js --app-id`: a build or
   another edit of the same app is running from that folder. Wait for it and run again; pass `--app-dir '<folder>'` when the
   command is not run from the app's build folder. The lock covers one machine and one folder only.
@@ -1344,7 +1390,9 @@ Phase 3 created nothing, because the platform refuses an app whose navigation is
    It makes the app with one area `Main`, one group `Pages` and a sub-area for the page, titled with the page's name; the app, its sitemap and its page join the solution (`inSolution` lists `app`, `sitemap` and `pages` as each joins; a system solution such as `Default` already holds every component, so the result says `systemSolution: true` and an empty `inSolution` — a create into `Default` needs no add and did not fail). **`--publish` is mandatory:** without it the new app stays in draft and the genux runtime URL errors with "app not published". It prints `{ "ok": true, "appId", "uniqueName", "published", "unpublishedChanges", "solution", "navigation", "dataSources", "pinnedViews", … }` — store `appId` for the rest of the run. The create also pins the default public view of each table the page reads into the app's components, so that the maker's "/" picker lists the page's tables (`dataSources` are the tables, `pinnedViews` the views); a `warnings` entry says when a table has no default public view to pin, or when the environment could not take the app's new header and navigation setting, and the app was made all the same.
 3. **The remaining pages.** Upload each with `--app-id '<appId>'`, `--add-to-sitemap` and `--solution` (the create above): each becomes a sub-area of the new app and joins the solution, and the default views of the tables it reads join the app's components with it.
 
-**A create of the app that failed** exits 1 and prints `{ "ok": false, "code", "error", "written", … }`; `code` and `error` are the SDK's own. `"written": false` means nothing was made: fix what the message names and run it again. `"written": true` means the app or its sitemap exists (`appId`, `sitemapId`, `left`, `published` and `unpublishedChanges` say which and in what state): its unique name is taken, so run it again with `--unique-name '<name>'`, or remove the leftovers first — the error says how. `"written": null` means the platform could not be read back, so the outcome is unknown: look in the environment for what `lookFor` names (the unique name, the app id and the sitemap id the create used) before running it again. `stage` says how far it got, and `inSolution` which of the app, its sitemap and its pages joined the solution (a create that stopped at the `solution` stage made the app: add what is missing with `add-page-to-solution.js '<org-url>' '<Solution unique name>' '<appId>' --page-ids '<page-id>'` — the app's add brings its sitemap, and a component the solution already holds is accepted).
+**A create of the app that failed** exits 1 and prints `{ "ok": false, "code", "error", "written", … }`; `code` and `error` are the SDK's own, or this script's. `"code": "publish-owed"` at `"stage": "publish"` means the app's publish was sent and its answer (a server error, a cut connection, or the customization lock held by another operation) leaves open whether it took effect, so it was not sent again. The app exists: when it reads published with no change pending (`"published": true`, `"unpublishedChanges": false`) there is nothing left to publish; when it reads as gone (`"left": { "app": false, … }`) check whether it is there before anything else; otherwise check it — once the other customization has ended, for the lock — and publish it. Running the create again would not publish it. `"written": false` means nothing was made: fix what the message names and run it again. `"written": true` means the app or its sitemap exists (`appId`, `sitemapId`, `left`, `published` and `unpublishedChanges` say which and in what state). When the create was given `--unique-name`, that name is now taken, so run it again with `--unique-name '<name>'`, another one, or remove the leftovers first — the error says how; a create without it is run again unchanged (below). `"written": null` means the platform could not be read back, so the outcome is unknown: look in the environment for what `lookFor` names (the unique name, the app id and the sitemap id the create used) before running a create with `--unique-name` again. `stage` says how far it got, and `inSolution` which of the app, its sitemap and its pages joined the solution (a create that stopped at the `solution` stage made the app: add what is missing with `add-page-to-solution.js '<org-url>' '<Solution unique name>' '<appId>' --page-ids '<page-id>'` — the app's add brings its sitemap, and a component the solution already holds is accepted).
+
+**A create without `--unique-name` run again** on the same machine, after a run that failed, was stopped or lost its answer once it sent the app, finishes the app that run made (the same app id and unique name) instead of making a second one: run the same command again rather than adding `--unique-name`. `"code": "APP_CREATE_REFUSED"` means the create stopped before it sent the app, so nothing was written: settle what the message names, then run the same command again. `"code": "APP_CREATE_UNRESOLVED"` means that app, or whether its role or navigation setting took effect, could not be confirmed: nothing more was sent and nothing was published — a first run stops with it too when the answer to its role or navigation-setting write proves nothing. Show the user the message — it names the record this machine keeps of the earlier run — and let them check the environment before clearing it; `--unique-name` makes a different app. A publish left owed (`publish-owed`) is not sent again by such a run either: it finishes once the app reads published, and stops with `APP_CREATE_UNRESOLVED` until then.
 
 ### Phase 6.5: Navigation Fix-Up (Multi-Page Only)
 

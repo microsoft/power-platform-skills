@@ -17,10 +17,10 @@ const refused = (why) => Object.assign(new Error(`the build was not run: ${why}.
 // The host is chosen from the invocation alone, and nothing else (no environment variable, no setting): an apply without a push preview
 // runs on the engine host (host/engine-build-host.js), and a plan or a preview (no --apply) on the plan host, which reads through one
 // read-only session of the engine's transport (host/build-plan-host.js). There is no other build host and so no choice between routes: an
-// apply asking for a push preview — which the command line refuses before it gets here — is refused here too, before the sign-in check,
+// apply asking for a push preview - which the command line refuses before it gets here - is refused here too, before the sign-in check,
 // rather than run anywhere. `engine` and `plan` load their host lazily, so only the one chosen is required.
-// A caller that names a host (`input.host`, read once) may only name the engine host by identity, for an apply: anything else — a copy,
-// a look-alike, a host loaded over another socket — is refused, so no caller can hand the command a host of its own.
+// A caller that names a host (`input.host`, read once) may only name the engine host by identity, for an apply: anything else - a copy,
+// a look-alike, a host loaded over another socket - is refused, so no caller can hand the command a host of its own.
 function buildHostOf(input, { engine, plan }) {
   if (Object.prototype.hasOwnProperty.call(input, 'host')) {
     const host = input.host;
@@ -42,7 +42,7 @@ function isEngineApply(opts) {
 // explicit verify or an apply that can verify implemented pages, and the connections for any spec with configuration rows (where
 // connection references live) or pages (whose readiness can need them). Nothing the command holds (its client, transport, runner or
 // loaders) is part of it.
-function engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal, gates, bootstrap, tokens }) {
+function engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal, gates, bootstrap, tokens, getToken }) {
   const pagesVerifiable = opts.apply === true && (opts.phases || PHASES).includes('pages')
     && (spec.pages || []).some((p) => { const s = normalizePageSource(p); return s && s.kind === 'tsx' && s.codeFile; });
   return Object.freeze({
@@ -51,8 +51,9 @@ function engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle,
     workflow: gates.workflow() ? 'deferred' : 'off', managed: Boolean(gates.managed()), seal, bootstrap: onceEach(bootstrap),
     configuration: configurationCarrier(opts),
     // An operation's own tokens (engine/build/apply-run.js), which the write root signs with in place of the process's sign-in: a
-    // member only when there are some, so the command line's input is what it always was.
+    // member only when there are some. The command line's run has a token reader instead, the one its reads before the root asked.
     ...(tokens ? { tokens } : {}),
+    ...(getToken ? { getToken } : {}),
   });
 }
 
@@ -68,10 +69,11 @@ function configurationCarrier({ configurationApprovals = [], configurationRetire
 
 // The bootstrap reads are made once for the invocation, whoever asks first (the root as it is made, the changed-only flow's identity checks,
 // the body's language readers): each later call is handed the same promise, so no request is sent twice and every reader sees one answer.
-// The command's sign-in check and its authoring-language read are the only requests the engine route sends on the command's own transport
-// (build-model-app.js runBuildCommand): they run before the root exists, and the root is made from their answers, so no lease can carry them.
-// The live identity is the sign-in check's own answer (engineBootstrap) and the provisioned languages are the one bootstrap read; nothing
-// else on that route is read on the command's transport.
+// The command's sign-in check, its authoring-language read and, for a spec that grants, the grant admission's reads are the only requests
+// the engine route sends on the command's own transport (build-model-app.js runBuildCommand, build/apply-run.js): they run before the root
+// exists, and the admission must decide before the workspace is opened, so no lease can carry them. The admission only reads (GET): no
+// write capability is handed to it (build/grant-admission.js). The live identity is the sign-in check's own answer (engineBootstrap) and the
+// provisioned languages are the one bootstrap read; nothing else on that route is read on the command's transport.
 const once = (read) => { let made; return () => (made || (made = Promise.resolve().then(read))); };
 function onceEach(reads) {
   return Object.freeze(Object.fromEntries(Object.entries(reads).map(([key, read]) => [key, once(read)])));

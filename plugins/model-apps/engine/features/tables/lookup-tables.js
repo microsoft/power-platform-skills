@@ -25,7 +25,7 @@ function tableNames(text) {
 /**
  * How a programmatic list of tables (scripts/get-lookup-metadata.js `readLookups`, an export) is read so its callers keep the contract it
  * had before the read was an operation, when the list went to the plugin's reader as given. The reader lower-cases each name (so
- * ['Opportunity'] reads opportunity), reads the names one by one, and refuses — with its own error, code and words — a list that is
+ * ['Opportunity'] reads opportunity), reads the names one by one, and refuses - with its own error, code and words - a list that is
  * empty or not a list (LOOKUP_TABLES_REQUIRED, nothing read) and the first name that is not a logical name (LOOKUP_TABLE_NAME_INVALID,
  * after the names before it were read). The operation's input is stricter (lower-case logical names, every one checked before any
  * read), so the names it is given are those lower-cased names up to the first bad one, and `refused`, when present, is what the caller

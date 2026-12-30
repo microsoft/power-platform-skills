@@ -1,5 +1,5 @@
 'use strict';
-// What a page write's answer says when the SDK answers typed outcomes — read from the push facts the push-result adapter
+// What a page write's answer says when the SDK answers typed outcomes - read from the push facts the push-result adapter
 // (engine/transport/push-result.js) carries, through engine/support/push-facts.js. The vendored bundle answers no typed outcome,
 // so for it every function here answers "nothing to add" and the page backend (host/genpage-sdk.js pushOnce) sorts the answer
 // exactly as it always did.
@@ -18,7 +18,7 @@ const { isServiceProtectionRefusal } = require('../../transport/answer-evidence.
 
 const messageOf = (error) => String((error && error.message) || error);
 
-/** The mark of a page write's answer — a thrown error, or a row that is not saved: 'final', 'zeroWrite' or null (no facts). */
+/** The mark of a page write's answer - a thrown error, or a row that is not saved: 'final', 'zeroWrite' or null (no facts). */
 function typedPushMark(answer) {
   if (pushFacts.mayHaveWritten(answer)) return 'final';
   const error = answer && !(answer instanceof Error) ? answer.error : answer;
@@ -53,7 +53,7 @@ function finalPushError(error, what, id, doing) {
  * nothing of it ran (https://learn.microsoft.com/power-apps/developer/data-platform/api-limits#retry-operations). An SDK that answers
  * typed outcomes says every 429 is an unknown outcome; such a 429 at the page's one `$batch`, with no committed effect in the facts,
  * is handed back as the client's own ConnectionError
- *   { code: 'CONNECTION_ERROR', statusCode: 429, url: '<org>/api/data/v9.0/$batch', cause: { error: { code: '0x80072322', … } } }
+ *   { code: 'CONNECTION_ERROR', statusCode: 429, url: '<org>/api/data/v9.0/$batch', cause: { error: { code: '0x80072322', ... } } }
  * so the backend waits it out and sends it again exactly as it does on the vendored bundle (genpage-sdk.js pushThroughThrottle). Any
  * other 429 (the customization lock's 0x80071151, none at all), one that asked for no wait (`asked`, the push's `Retry-After` in ms as
  * watchThrottles heard it: the documented refusal always carries one, so without it nothing proves the change set did not start) and

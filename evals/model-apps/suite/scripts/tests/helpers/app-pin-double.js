@@ -7,7 +7,7 @@ const { VIEW, CHART } = require('./app-pin-server.js');
 
 const LAYER = '11111111-0000-4000-8000-0000000000aa';
 const MAIN = { contoso_item: [FORM_A] };
-const UNKNOWN = `APP_PIN_OUTCOME_UNKNOWN: App '${APP}': the change set adding its components was sent, but its answer was lost; it may have committed, and nothing was re-sent.`;
+const UNKNOWN = `APP_PIN_OUTCOME_UNKNOWN: App '${APP}': the change set adding its components was sent, but its answer was lost (Request failed: HTTP request timed out); it may have committed, and nothing was re-sent.`;
 const lostPin = (extra = []) => ({ saved: true, warnings: [UNKNOWN, ...extra] });
 const intent = (more = {}) => ({ tables: ['contoso_item'], forms: [], views: [], charts: [], dashboards: [], mainFormsByTable: MAIN, ...more });
 

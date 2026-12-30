@@ -33,6 +33,30 @@ function refused(res, names) {
   assert.match(res.unexpected[0], names);
   assert.match(res.body.error.message, /does not model/);
 }
+// Measured on a live environment in December 2026, with a role made and changed by plain Web API requests in the root business unit: what
+// it held after its create, after a replacement with the app read alone, after a Note read was added, and after the same replacement again.
+test('a role holds what the platform puts there by itself: nine privileges after its create, four of them after every replacement', async () => {
+  const org = createLifecycleOrg();
+  const role = 'aaaaaaaa-0000-4000-8000-0000000000aa';
+  const held = async () => {
+    const rows = (await send(org, 'GET', `/roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq ${role}`)).body.value;
+    const names = new Map((await send(org, 'GET', '/privileges?$select=privilegeid,name')).body.value.map((p) => [p.privilegeid, p.name]));
+    return rows.map((r) => `${names.get(r.privilegeid)} ${r.privilegedepthmask}`).sort();
+  };
+  const grant = (table, Depth) => ({ Privileges: [{ PrivilegeId: org.metadata.tables.get(table).Privileges.find((p) => p.PrivilegeType === 'Read').PrivilegeId, Depth }] });
+  const act = (action, body) => send(org, 'POST', `/roles(${role})/Microsoft.Dynamics.CRM.${action}`, body);
+  const KEPT = ['prvCreateSharePointData 8', 'prvReadSharePointData 8', 'prvReadSharePointDocument 8', 'prvWriteSharePointData 8'];
+  assert.equal((await send(org, 'POST', '/roles', { roleid: role, name: 'Plain', 'businessunitid@odata.bind': '/businessunits(11111111-0000-4000-8000-000000000002)' })).status, 204);
+  assert.deepEqual(await held(), [...KEPT, 'prvReadPluginAssembly 8', 'prvReadPluginType 8', 'prvReadSdkMessage 8', 'prvReadSdkMessageProcessingStep 8', 'prvReadSdkMessageProcessingStepImage 8'].sort());
+  await act('ReplacePrivilegesRole', grant('appmodule', 'Global'));
+  const replaced = [...KEPT, 'prvReadappmodule 8'].sort();
+  assert.deepEqual(await held(), replaced);
+  await act('AddPrivilegesRole', grant('team', 'Basic'));
+  assert.deepEqual(await held(), [...replaced, 'prvReadteam 1'].sort());
+  await act('ReplacePrivilegesRole', grant('appmodule', 'Global'));
+  assert.deepEqual(await held(), replaced);
+});
+
 const answered = (res) => { assert.equal(res.status, 200, JSON.stringify(res.body)); assert.deepEqual(res.unexpected, []); return res.body; };
 
 test('draft visibility: plain collection reads find a new type-0 dashboard and a new Main form, whose create publishes its identity', async () => {
@@ -62,6 +86,48 @@ test('draft visibility: plain collection reads find a new type-0 dashboard and a
 // The four live-verified rules of a type-0 dashboard's two layers (see the header of helpers/fake-lifecycle-org.js), each beside a Main
 // form that the same requests reach and that keeps the rules of a form of a table (pinned on their own below). A carries no caption
 // text, so the create publishes it whole on both service versions measured; B's saved edit renames the tab and adds a caption.
+test('an app never published is in the saved layer alone, and its unique name is taken: another app may share only its display name', async () => {
+  const org = createLifecycleOrg();
+  const app = (uniquename) => ({ name: 'Contoso Sales', uniquename, clienttype: 4 });
+  assert.equal((await send(org, 'POST', '/appmodules', app('contoso_sales'))).status, 204);
+  const found = async (layer) => (await send(org, 'GET', `/appmodules${layer}?$select=appmoduleid&$filter=uniquename eq 'contoso_sales'`)).body.value.length;
+  assert.deepEqual([await found(''), await found('/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()')], [0, 1]);
+  const second = await send(org, 'POST', '/appmodules', app('contoso_sales'));
+  assert.deepEqual([second.status, second.body.error.code, second.body.error.message], [400, '0x80050135', '-2147155681']);
+  assert.equal((await send(org, 'POST', '/appmodules', app('contoso_sales_2'))).status, 204);
+});
+
+test('a site map is in the plain reads as soon as it is created, and RetrieveUnpublished of one is refused', async () => {
+  const org = createLifecycleOrg();
+  const id = '66666666-0000-4000-8000-000000000006';
+  assert.ok((await send(org, 'POST', '/sitemaps', { sitemapid: id, sitemapname: 'Sales', sitemapnameunique: 'contoso_sales', sitemapxml: '<SiteMap />' })).status < 300);
+  const byId = await send(org, 'GET', `/sitemaps(${id})?$select=sitemapid,componentstate`);
+  assert.deepEqual([byId.status, byId.body.componentstate], [200, 0]);
+  assert.deepEqual((await send(org, 'GET', "/sitemaps?$select=sitemapid&$filter=sitemapnameunique eq 'contoso_sales'")).body.value.map((row) => row.sitemapid), [id]);
+  assert.equal((await send(org, 'GET', `/sitemaps(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`)).status, 400);
+});
+
+test('a form has no time it was made: a read that names the column is refused as the service refuses it', async () => {
+  const org = createLifecycleOrg();
+  for (const set of ['systemforms', 'systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()']) {
+    const read = await send(org, 'GET', `/${set}?$select=formid,createdon&$filter=objecttypecode eq 'contact'`);
+    assert.deepEqual([read.status, read.body.error.code], [400, '0x80060888'], JSON.stringify(read.body));
+  }
+  assert.deepEqual(org.unexpected, []);
+});
+
+test('a site map keeps the token its create answered when its app is first published, so a release that takes the app back can delete both with it', async () => {
+  const org = createLifecycleOrg({ siteMapKeepsToken: true });
+  const [APP, MAP] = ['abcdef00-0000-4000-8000-000000000001', 'abcdef00-0000-4000-8000-000000000002'];
+  const send = (method, where, body, headers = {}) => org.request({ method, url: `${org.origin}/api/data/v9.0${where}`, headers: { 'Content-Type': 'application/json', ...headers }, body: body && JSON.stringify(body) });
+  await send('POST', '/appmodules', { appmoduleid: APP, name: 'Work', uniquename: 'contoso_work', clienttype: 4 });
+  const made = await send('POST', '/sitemaps?$select=sitemapid', { sitemapid: MAP, sitemapname: 'Work', sitemapnameunique: 'contoso_work', sitemapxml: '<SiteMap />' }, { Prefer: 'return=representation' });
+  const token = JSON.parse(made.body)['@odata.etag'];
+  await send('POST', '/AddAppComponents', { AppId: APP, Components: [{ '@odata.type': 'Microsoft.Dynamics.CRM.sitemap', sitemapid: MAP }] });
+  assert.equal((await send('POST', '/PublishXml', { ParameterXml: `<importexportxml><appmodules><appmodule>${APP}</appmodule></appmodules></importexportxml>` })).statusCode, 204);
+  assert.equal((await send('DELETE', `/sitemaps(${MAP})`, undefined, { 'If-Match': token })).statusCode, 204);
+});
+
 test('dashboard layers: a create publishes; a saved-only edit leaves the plain reads old; an app publish copies the saved non-label content under one token, not the caption text; a dashboard publish copies — a Main form keeps its rules', async () => {
   const org = await empty();
   const app = '33333333-0000-4000-8000-000000000010';
@@ -871,7 +937,7 @@ const RECORD_CASES = [
   { what: 'an unknown filter function', populated: '/solutions?$filter=mystery(uniquename)', empty: '/workflows?$filter=mystery(name)', names: /function mystery is not modelled/, control: "/solutions?$filter=contains(uniquename,'fabrikam')&$select=solutionid" },
   { what: 'an unknown column in $select', populated: '/roles?$select=roleid,unmodelledfield', empty: '/workflows?$select=workflowid,unmodelledfield', names: /no column unmodelledfield \(\$select/, control: '/roles?$select=roleid,name,description' },
   { what: 'an unknown column in $orderby', populated: '/publishers?$orderby=unmodelledfield desc', empty: '/workflows?$orderby=unmodelledfield', names: /no column unmodelledfield \(\$orderby/, control: '/publishers?$select=publisherid&$orderby=uniquename desc' },
-  { what: 'an unknown query option', populated: '/roles?$apply=groupby((name))', empty: '/workflows?$count=true', names: /query option \$(apply|count) is not modelled/, control: '/roles?$select=roleid&$top=1' },
+  { what: 'an unknown query option', populated: '/roles?$apply=groupby((name))', empty: '/workflows?$skip=1', names: /query option \$(apply|skip) is not modelled/, control: '/roles?$select=roleid&$top=1' },
   { what: 'an unknown navigation in a lambda', populated: `/roles?$filter=unknown_association/any(x:x/roleid eq ${FOREIGN.app})`, empty: `/workflows?$filter=unknown_association/any(x:x/workflowid eq ${FOREIGN.app})`, names: /has no navigation unknown_association/, control: `/appmodules?$select=appmoduleid&$filter=appmoduleroles_association/any(x:x/roleid eq ${BASIC_USER})` },
   { what: 'an unknown column of the rows a lambda reads', populated: `/appmodules?$filter=appmoduleroles_association/any(x:x/nothere eq ${BASIC_USER})`, empty: `/appmodules?$filter=appmoduleroles_association/any(x:x/nothere eq ${BASIC_USER})`, names: /role has no column nothere/, control: `/appmodules?$select=appmoduleid&$filter=appmoduleroles_association/any(x:x/name eq 'Basic User')` },
   { what: 'a navigation path to a column that is not the key', populated: "/roles?$filter=parentrootroleid/name eq 'Basic User'", empty: "/workflows?$filter=parentworkflowid/workflowid eq null", names: /navigation path/, control: `/roles?$select=roleid&$filter=parentrootroleid/roleid eq ${BASIC_USER}` },
@@ -1054,6 +1120,37 @@ test("fake contract: a page's files and conversation are read with their own fil
   assert.deepEqual(turns.map((row) => [row.message, keysOf(row)]), [['Seeded', ['agentconversationmessageid', 'message']], ['Done', ['agentconversationmessageid', 'message']]]);
   assert.deepEqual((await values(`/agentconversationmessages?$select=message&$filter=_regardingobjectid_value eq ${FOREIGN.page} and messagesender eq 200000001`)).map((row) => row.message), ['Done']);
   assert.deepEqual((await values(`/agentconversationmessages?$select=message&$filter=_regardingobjectid_value eq ${DRAFT_PAGE}&$orderby=versionnumber desc&$top=1`)).map((row) => row.message), ['Done']);
+});
+
+// Source: measured live on 2026-12-27 by creating one of each directly over the Web API and sending no publish: the plain read by id and the
+// plain filtered list answered the row at once and 30 s later, with `componentstate` 0, and so did RetrieveUnpublished (not read for a
+// site map); a view and a chart also on a table that was itself never published. An app module is the exception (helpers/fake-apps-org.js).
+test('fake contract: a view, chart, form, dashboard and site map are found by id and by name right after their create, with no publish; an app module is not', async () => {
+  const org = createLifecycleOrg();
+  const read = async (where) => { const res = await send(org, 'GET', where); return [res.status, res.body]; };
+  const key = '0c0c0c0c-0000-4000-8000-000000000001';
+  const FORM = '<form><tabs><tab><labels><label description="General" languagecode="1033" /></labels><columns><column width="100%"><sections /></column></columns></tab></tabs></form>';
+  for (const [what, set, id, name, fields] of [
+    ['view', 'savedqueries', 'savedqueryid', 'name', { returnedtypecode: 'account', querytype: 0, fetchxml: '<fetch />', layoutxml: '<grid />' }],
+    ['chart', 'savedqueryvisualizations', 'savedqueryvisualizationid', 'name', { primaryentitytypecode: 'account', datadescription: '<datadefinition />', presentationdescription: '<Chart />' }],
+    ['form', 'systemforms', 'formid', 'name', { objecttypecode: 'account', type: 2, formxml: FORM }],
+    ['dashboard', 'systemforms', 'formid', 'name', { objecttypecode: 'none', type: 0, formxml: FORM }],
+    ['site map', 'sitemaps', 'sitemapid', 'sitemapname', { sitemapnameunique: 'contoso_draft', sitemapxml: '<SiteMap />' }],
+  ]) {
+    const rowId = what === 'dashboard' ? key.replace(/1$/, '2') : key;
+    const made = await send(org, 'POST', `/${set}`, { [id]: rowId, [name]: `Draft ${what}`, ...fields });
+    assert.equal(made.status, 204, `${what}: ${JSON.stringify(made)}`);
+    const [status, row] = await read(`/${set}(${rowId})?$select=${id},componentstate`);
+    assert.deepEqual([status, row[id], row.componentstate], [200, rowId, 0], what);
+    const [listed, list] = await read(`/${set}?$select=${id},componentstate&$filter=${name} eq 'Draft ${what}'`);
+    assert.deepEqual([listed, list.value.map((r) => [r[id], r.componentstate])], [200, [[rowId, 0]]], what);
+    if (what === 'site map') continue;
+    const [saved, unpublished] = await read(`/${set}(${rowId})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=${id},componentstate`);
+    assert.deepEqual([saved, unpublished.componentstate], [200, 0], what);
+  }
+  const app = await send(org, 'POST', '/appmodules', { appmoduleid: key, name: 'Draft app', uniquename: 'contoso_draftapp', clienttype: 4 });
+  assert.equal(app.status, 204, JSON.stringify(app));
+  assert.deepEqual([(await read(`/appmodules(${key})?$select=appmoduleid`))[0], (await read("/appmodules?$select=appmoduleid&$filter=name eq 'Draft app'"))[1].value], [404, []]);
 });
 
 test('fake contract: a record read applies its options — $expand by id, values, counts — and a write answers its $select', async () => {

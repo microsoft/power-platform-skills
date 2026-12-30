@@ -12,7 +12,7 @@ async function publishPhase(callInputs, attemptState) {
   const { owed, runner, result, managedTables, tablePublication, publishTablesBeforeApp, appPublication, markIncomplete, savedOnTable, viewAsksForTable, chartsToPublish } = attemptState;
 
   // 8. Publish (opt-in). Publish ONE artifact per entity (covers that entity's customizations)
-  //    + the app — far fewer PublishXml round-trips than publishing every artifact. Every reconcile
+  //    + the app - far fewer PublishXml round-trips than publishing every artifact. Every reconcile
   //    publish deferred to this phase (`publishInPhase8`) names its table in `owed.tables`, read below.
   {
     await runner.run('publish', 'publish customizations', async () => {
@@ -31,11 +31,11 @@ async function publishPhase(callInputs, attemptState) {
         }
         if (result.created.app) coalesced = { tables: ask, taken: false, out: null }; else managedOut = await tablePublication.managed(ask, { phase: 'publish', path: 'publish customizations', observed: 'managed-publish-phase' });
       }
-      const perEntity = []; // [type, id, names?] — first artifact found per entity
+      const perEntity = []; // [type, id, names?] - first artifact found per entity
       // The table's target carries the names of what its one publish ships: what was deferred onto it (its reconciled views
-      // and forms, its enriched default views — oweTablePublish), then what this run created or wrote there (savedOnTable,
+      // and forms, its enriched default views - oweTablePublish), then what this run created or wrote there (savedOnTable,
       // sorted because artifacts are created concurrently), each name once. A failure of THIS publish then says which saved
-      // changes are not live — a first build's included — instead of naming only the artifact that carries the request.
+      // changes are not live - a first build's included - instead of naming only the artifact that carries the request.
       const tableOfTarget = new Map(); // a phase-8 target array -> its table's logical name
       const forTable = (k, [type, id]) => {
         const names = [...new Set([...((owed.tables.get(k) || [])[2] || []), ...[...(savedOnTable.get(k) || [])].sort()])];
@@ -46,8 +46,8 @@ async function publishPhase(callInputs, attemptState) {
       for (const f of spec.forms || []) {
         const k = f.entity.toLowerCase();
         // Prefer the entity's Main form (what `created.forms` holds), but fall back to THIS form's
-        // own id. A `securityRoles` assignment lands on the UNPUBLISHED layer — live-measured: the
-        // published row still read `<Everyone />` until PublishXml ran — so an entity whose only
+        // own id. A `securityRoles` assignment lands on the UNPUBLISHED layer - live-measured: the
+        // published row still read `<Everyone />` until PublishXml ran - so an entity whose only
         // annotated form is, say, a QuickCreate would otherwise never be published and the
         // restriction would silently not take effect. Publishing is per-ENTITY, so any one of its
         // forms covers the rest.
@@ -55,7 +55,7 @@ async function publishPhase(callInputs, attemptState) {
         if (id && !seen.has(k)) { seen.add(k); perEntity.push(forTable(k, ['form', id])); }
       }
       for (const v of spec.views || []) { const k = v.entity.toLowerCase(); const vid = result.created.views[`${k}|${v.name}`]; if (vid && !seen.has(k)) { seen.add(k); perEntity.push(forTable(k, ['view', vid])); } }
-      // Charts too — but ONLY the ones this run created or fetched. `publishArtifact` requires the
+      // Charts too - but ONLY the ones this run created or fetched. `publishArtifact` requires the
       // artifact to be workspace-resident (readRaw -> readLocal throws ArtifactNotFoundError rather
       // than lazily fetching), and `findArtifact` does not populate the workspace. Deriving the id
       // from `result.created.charts` would therefore hand publish an id it cannot resolve for an
@@ -63,12 +63,12 @@ async function publishPhase(callInputs, attemptState) {
       // halts the phase. `chartsToPublish` is populated at exactly the two points that put a chart in
       // the workspace, and keyed by entity because publishing is per-entity.
       for (const [k, cid] of chartsToPublish) { if (cid && !seen.has(k)) { seen.add(k); perEntity.push(forTable(k, ['chart', cid])); } }
-      // Tables whose publish was deferred to this phase — the enriched default views (4b) and the existing
-      // views and forms the reconcile paths touched — when nothing above names them.
+      // Tables whose publish was deferred to this phase - the enriched default views (4b) and the existing
+      // views and forms the reconcile paths touched - when nothing above names them.
       for (const [k, target] of owed.tables) { if (!seen.has(k)) { seen.add(k); perEntity.push(forTable(k, target)); } }
       const appTarget = result.created.app ? ['app', result.created.app, `app ${(spec.app && spec.app.name) || result.created.app}`] : null;
       // The app is published in the same envelope as the tables the build has artifacts of, so it is not ahead of them. It also ships the forms of tables the build did not touch, which the
-      // request before the app publishes — and a run can reach this phase without the app step having made it (a run that does not write the app but publishes it): a publish alone adds no form.
+      // request before the app publishes - and a run can reach this phase without the app step having made it (a run that does not write the app but publishes it): a publish alone adds no form.
       // An app that holds, or whose write adds, a form of a table whose publish is withheld (owed.barrier) is not published: it is
       // reported as incomplete and the phase publishes the rest without it (and, when the check stopped it before the coalesced ask was handed on, that ask on its own).
       let appWithheld = false;
@@ -82,9 +82,15 @@ async function publishPhase(callInputs, attemptState) {
         }
       }
       // A throw may come after the app's PublishXml reached the server (a lost answer): the app's exact proof is void.
-      // A throw from a table publish before the app's was sent un-proves it too — conservative: the re-run proves it again.
+      // A throw from a table publish before the app's was sent un-proves it too - conservative: the re-run proves it again.
       // commandStates: each table this publish proved published, by a request that named it, is told to the observer (createTablePublication).
-      const publishedTargets = await tablePublication.sdk(perEntity, appWithheld ? null : appTarget, { tableOf: (target) => tableOfTarget.get(target) || null, observed: 'sdk-publish-phase' }).catch(async (error) => {
+      // An exact app another maker changed since its list was published is not published either; the phase publishes the rest, and the flush asks once more. An envelope that
+      // held it and was not accepted may have published it all the same, so that is noted before the app is judged again.
+      const withholdApp = async (earlier) => {
+        if (earlier) await appPublication.noteAppPublication(result.created.app, earlier);
+        return appPublication.withheldByDrift(result.created.app);
+      };
+      const publishedTargets = await tablePublication.sdk(perEntity, appWithheld ? null : appTarget, { tableOf: (target) => tableOfTarget.get(target) || null, observed: 'sdk-publish-phase', withholdApp }).catch(async (error) => {
         if (appTarget && !appWithheld) await appPublication.noteAppPublication(result.created.app, { error });
         throw error;
       });
@@ -99,7 +105,7 @@ async function publishPhase(callInputs, attemptState) {
       // publishTargets answers { appPublished, appResult, failed: [{ target, error }] }, `target` being the same array forTable made, listed only when the table's publish (and its one retry) was
       // refused. Every table the port deferred is in perEntity (oweTablePublish put it in owed.tables), so a deferred one not in `failed` was published; any other one the lock refused is incomplete, as the app is.
       const refusedTables = new Map(publishedTargets.failed.map(({ target, error }) => [tableOfTarget.get(target), error])); const deferredTables = appPublication.deferred('table');
-      for (const [logical, error] of refusedTables) if (logical && !deferredTables.includes(logical) && lockRefusalText(error)) markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_LOCKED', message: `table ${logical}: its publish was refused${lockRefusalText(error)}; the change is saved and the runtime still serves the previously published copy; re-run the build to publish it` });
+      for (const [logical, error] of refusedTables) if (logical && !deferredTables.includes(logical) && lockRefusalText(error)) markIncomplete({ phase: 'publish', code: 'TABLE_PUBLISH_LOCKED', message: `table ${logical}: its publish was refused${lockRefusalText(error)}; the change is saved, and ${require('../../support/publication-withheld-text.js').NOT_CONFIRMED}; re-run the build to publish it` });
       for (const logical of deferredTables) {
         // A table whose publish is withheld (owed.barrier) was left out of perEntity: it was not published.
         const withheld = owed.barrier.blocks(logical) || managedOut.withheld.includes(logical) ? { code: 'publication-withheld', message: `the publish of table ${logical} is withheld in this run` } : null;
@@ -107,7 +113,7 @@ async function publishPhase(callInputs, attemptState) {
       }
       // Every answer, not only a confirmed one: a failed-by-value publish (e.g. CONNECTION_ERROR after the server ran it)
       // un-proves an exact app; only a WITHHELD / CONFLICT refusal keeps its proof (features/app/app-publication-policy.js).
-      if (appTarget && !appWithheld) await appPublication.noteAppPublication(result.created.app, { answer: publishedTargets.appResult });
+      if (appTarget && !appWithheld) await appPublication.noteAppPublication(result.created.app, { answer: appAnswer });
     });
     // Paid. A target that failed to publish was reported above, and the build is idempotent, so its
     // re-run publishes it; a halt from here on owes nothing more, nor does an earlier attempt's.

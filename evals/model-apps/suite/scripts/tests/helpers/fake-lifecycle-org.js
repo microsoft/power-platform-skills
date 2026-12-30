@@ -15,8 +15,10 @@
 //              every write changes and which `RetrieveUnpublished` / `RetrieveUnpublishedMultiple` read (`componentstate` 1 while it
 //              holds a change no publish has copied, 0 once one has), and the PUBLISHED one, which a plain read of the COLLECTION
 //              normally answers and which a `PublishXml` that names the row — or its table, or its app — copies the saved one to.
-//              Views and charts that were never published are absent from a plain collection read (measured;
-//              helpers/fake-app-build-org.js). A form of a table (systemforms of any type but 0; live-verified for a Main form,
+//              A view, a chart and a site map are published by their create: with no publish sent, a plain read by id and a plain filtered
+//              list both find the row at once, with `componentstate` 0, also on a table that was never published (live-verified on
+//              2026-12-27, five kinds created directly over the Web API; a saved edit of a row already published was not measured). Of
+//              the layered kinds only an app module stays hidden until its first publish. A form of a table (systemforms of any type but 0; live-verified for a Main form,
 //              type 2, on 9.2.26115.1, and modelled alike for the other types, which this fake stores the same way) is not:
 //                - a create publishes its identity, its token and `publishedon` with each tab's and section's caption BLANK
 //                  (platform-labels.js withBlankContainerCaptions): the plain reads, by id and listed, find it at once, at its token, with
@@ -76,7 +78,11 @@
 //   - a read BY ID answers the saved row with its current token (the SDK reads a form it just created that way), except an app module,
 //     whose read by id is its published projection — a draft app answers 404 (helpers/fake-apps-org.js) — and a type-0 dashboard with
 //     a published layer, and a form of a table with one, whose read by id is that layer (live-verified; see `records` above);
-//   - a publish rotates the token of every row it names, changed or not (helpers/fake-dataverse.js, helpers/fake-genpage-server.js);
+//   - a site map is in the plain reads from its create on, and RetrieveUnpublished of one is refused (live-verified; createRow);
+//   - an app never published is in the saved layer alone, and its unique name is taken all the same: a second app of that name is refused
+//     (live-verified; createRow);
+//   - a publish rotates the token of every row it names, changed or not (helpers/fake-dataverse.js, helpers/fake-genpage-server.js), but not, with
+//     `siteMapKeepsToken: true`, of a site map with no saved edit pending, which its app's publish ships (live-verified; publishRow);
 //   - one default form per table and form type: making one the default takes the flag off the other;
 //   - an N:N link that exists is refused as a duplicate; an app's settings, and a role's grants, go with it when it is deleted;
 //   - a File or Image column is `AttributeType: "Virtual"` with `AttributeTypeName` FileType / ImageType (Microsoft Learn); an Image
@@ -118,6 +124,7 @@ const { compileFilter, describeFilter, evaluateFilter } = require('./odata-filte
 const { createMetadataStore } = require('./fake-lifecycle-metadata.js');
 const { withBlankCaptions, withBlankContainerCaptions, withLabelTextOf, CREATE_PUBLISHES_DASHBOARD_CAPTIONS } = require('./platform-labels.js');
 const { FakeGenPageServer, API: PAGE_API, sqlGuidOrder } = require('./fake-genpage-server.js');
+const { declareRoutes, firstResource } = require('./fake-routes.js');
 
 const API_ROOT = /^\/api\/data\/v9\.\d/;
 const GUID_TEXT = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
@@ -193,6 +200,19 @@ const CONFIGURATION_TABLES = {
   duplicaterulecondition: { set: 'duplicateruleconditions', id: 'duplicateruleconditionid', name: null, otc: 4416 },
 };
 const PAGE_PATH = /^\/(uxagentprojects|uxagentprojectfiles|agentconversationmessages)\b/;
+// The first resources this org answers (helpers/fake-routes.js), checked before any route pattern: its actions and functions, the
+// metadata sets (fake-lifecycle-metadata.js `handle`), `$batch`, and the entity set of every table it models: the system tables above
+// and the two whose definitions alone it holds. A table a run creates is served as its state now holds it (`held`, per request). Any
+// other first resource is refused as unmodelled (501, recorded in `unexpected`, with the row fallback's message), whatever a pattern below
+// would match.
+// `privilegeobjecttypecodeses` is declared UNSERVED: it is answered 404, as a live environment answers it (see `dispatch`).
+const ROUTES = declareRoutes({
+  served: ['WhoAmI', 'RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages', 'PublishXml', 'PublishAllXml', 'AddSolutionComponent', 'AddAppComponents',
+    'RemoveAppComponents', 'InsertStatusValue', 'InsertOptionValue', 'SaveSettingValue', 'RetrieveSetting', '$batch',
+    'CreateCustomerRelationships', 'EntityDefinitions', 'RelationshipDefinitions', 'GlobalOptionSetDefinitions',
+    ...[SYSTEM_TABLES, FIELD_SECURITY_TABLES, CONFIGURATION_TABLES].flatMap((tables) => Object.values(tables).map((t) => t.set)), 'fileattachments', 'imagedescriptors'],
+  unserved: ['privilegeobjecttypecodeses'],
+});
 
 // THE READ CONTRACT of the record half: the columns a read may name, per system table, EXPLICITLY — `fields` the platform always fills
 // (the fake fills them too, and a row without one is the fake's own modelling gap, refused loudly), `nullable` the ones a row may leave
@@ -221,8 +241,8 @@ const RECORD_SCHEMA = {
   roleprivileges: { fields: ['roleprivilegeid', 'roleid', 'privilegeid', 'privilegedepthmask', ...AUDIT], nullable: [] },
   privilege: { fields: ['privilegeid', 'name', 'accessright', 'canbebasic', 'canbelocal', 'canbedeep', 'canbeglobal', ...AUDIT], nullable: [] },
   businessunit: { fields: ['businessunitid', 'name', ...AUDIT], nullable: ['_parentbusinessunitid_value'], lookups: { parentbusinessunitid: 'businessunits' } },
-  systemuser: { fields: ['systemuserid', 'fullname', 'domainname', '_businessunitid_value', ...AUDIT], nullable: [], lookups: { businessunitid: 'businessunits' } },
-  team: { fields: ['teamid', 'name', ...AUDIT], nullable: ['_businessunitid_value'], lookups: { businessunitid: 'businessunits' } },
+  systemuser: { fields: ['systemuserid', 'fullname', 'domainname', '_businessunitid_value', ...AUDIT], nullable: [], lookups: { businessunitid: 'businessunits' }, navigations: { systemuserroles_association: 'roles' } },
+  team: { fields: ['teamid', 'name', ...AUDIT], nullable: ['_businessunitid_value'], lookups: { businessunitid: 'businessunits' }, navigations: { teamroles_association: 'roles' } },
   organization: { fields: ['organizationid', 'name', 'languagecode', ...AUDIT], nullable: [] },
   settingdefinition: { fields: ['settingdefinitionid', 'uniquename', 'displayname', 'datatype', 'defaultvalue', 'isoverridable', 'overridablelevel', ...AUDIT], nullable: [] },
   appsetting: { fields: ['appsettingid', '_parentappmoduleid_value', '_settingdefinitionid_value', 'value', 'componentstate', ...AUDIT], nullable: ['uniquename'], lookups: { parentappmoduleid: 'appmodules', settingdefinitionid: 'settingdefinitions' } },
@@ -261,7 +281,9 @@ const RECORD_SCHEMA = {
 };
 // The query options each kind of read takes.
 const READ_OPTIONS = {
-  collection: ['$select', '$filter', '$orderby', '$top', '$expand'],
+  // `$count=true` answers `@odata.count`, every matching row up to 5000, whatever page the answer carries.
+  // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/count-rows
+  collection: ['$select', '$filter', '$orderby', '$top', '$expand', '$count'],
   single: ['$select', '$expand'],
   navigation: ['$select', '$filter', '$orderby', '$top'],
   unpublished: ['$select'],
@@ -278,10 +300,21 @@ const IDS = {
   defaultPublisher: '11111111-0000-4000-8000-000000000004',
   defaultSolution: '11111111-0000-4000-8000-000000000005',
   systemAdministrator: '11111111-0000-4000-8000-000000000006',
+  systemCustomizer: '11111111-0000-4000-8000-0000000000c5',
   basicUser: '11111111-0000-4000-8000-000000000007',
   // The SYSTEM user the platform installs the stock roles as: not the caller, so a stock role is never the caller's own.
   system: '11111111-0000-4000-8000-000000000008',
 };
+
+// What the platform itself puts into every new role, each at organization depth (mask 8), and which of them it leaves there when a
+// replacement does not name them. Measured on a live environment (December 2026, root business unit, roles made with a plain create): the
+// nine are there right after the create; after every ReplacePrivilegesRole the four SharePoint ones still are, and everything else that was
+// not named is gone (the five plug-in ones, a Note or Account read added in between). fake-lifecycle-role-privileges.test.js holds this.
+const SERVICE_ROLE_PRIVILEGES = Object.freeze([
+  ['prvCreateSharePointData', true], ['prvReadSharePointData', true], ['prvReadSharePointDocument', true], ['prvWriteSharePointData', true],
+  ['prvReadPluginAssembly', false], ['prvReadPluginType', false], ['prvReadSdkMessage', false], ['prvReadSdkMessageProcessingStep', false], ['prvReadSdkMessageProcessingStepImage', false],
+].map(([name, kept], i) => Object.freeze({ id: `5e5b1ce0-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, name, kept })));
+const KEPT_BY_SERVICE = new Set(SERVICE_ROLE_PRIVILEGES.filter((p) => p.kept).map((p) => p.id));
 
 class Unmodelled extends Error {}
 
@@ -312,6 +345,7 @@ function createLifecycleOrg(options = {}) {
   // Rows. `data` is the saved layer; `published` the published layer of a layered kind (null until a publish copies it).
   const sets = new Map(); // entity set -> Map<id, row>
   const associations = []; // { set, id, nav, toSet, toId }
+
   const publishes = []; // { entities: [], apps: [], other: [] } per PublishXml, PublishAllXml as { all: true }
 
   const metadata = createMetadataStore({
@@ -350,6 +384,8 @@ function createLifecycleOrg(options = {}) {
     if (published) publishRow(row);
     return row;
   }
+  // A row of the platform's own making, beside those a request makes: it takes no id and no version from their sequences.
+  const placeRow = (set, id, data) => rowsOf(set).set(id, { set, id, data: { createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z', ...data, [infoOfSet(set).id]: id, versionnumber: 1 }, version: 1, published: null, publishedVersion: null });
   // A publish copies the saved layer to the published one and MOVES the row's token (measured: the SDK re-baselines the copies it
   // holds after a publish of its own because the platform rotates them; helpers/fake-dataverse.js `publishBumpsVersion`,
   // helpers/fake-genpage-server.js publishProject) — so a copy held across a publish the SDK did not make is stale.
@@ -370,7 +406,10 @@ function createLifecycleOrg(options = {}) {
     // views and charts of a published table likewise). A form of a table does not: its token moves only when the publish takes a
     // pending saved edit live, to one new value on both reads; the first publish after its create (the creation alone pending) and a
     // publish with nothing pending leave it, though they copy the saved layer (live-verified for a Main form). The older model rotates.
-    const keepsToken = isTableForm(row) && !legacyForms && row.published && row.publishedVersion === row.version;
+    // `siteMapKeepsToken: true`: a site map with no saved edit pending keeps its token too when its app is published. That is what the service does: after a new app's first publish was
+    // accepted, a DELETE of the site map with the token its create answered was 204 (live-verified), which is how a release that takes the app back after a lost publish answer does it.
+    // With an edit pending it was not measured, and moves. It is an option because the recordings made before it was measured hold the tokens of the older model.
+    const keepsToken = ((isTableForm(row) && !legacyForms) || (options.siteMapKeepsToken === true && row.set === 'sitemaps')) && row.published && row.publishedVersion === row.version;
     // The counter still advances, so every other row's token reads as it did before forms kept theirs (the recorded replays hold them).
     const rotated = nextVersion();
     if (!keepsToken) {
@@ -445,10 +484,14 @@ function createLifecycleOrg(options = {}) {
     const formxml = `<form><tabs><tab verticallayout="true" id="${braced()}" IsUserDefined="1"><labels><label description="General" languagecode="${baseLanguage}" /></labels><columns><column width="100%"><sections><section showlabel="false" showbar="false" IsUserDefined="0" id="${braced()}"><labels><label description="General" languagecode="${baseLanguage}" /></labels><rows>${cell(primary, labelText((table.Attributes.get(primary) || {}).DisplayName) || 'Name', classIds.text)}${cell('ownerid', 'Owner', classIds.lookup)}</rows></section></sections></column></columns></tab></tabs></form>`;
     insertRow('systemforms', { name: 'Information', description: 'A form for this entity.', objecttypecode: logical, type: 2, isdefault: true, formactivationstate: 1, formpresentation: 1, ismanaged: false, formidunique: randomUUID(), iscustomizable: { Value: true, CanBeChanged: true }, canbedeleted: { Value: true, CanBeChanged: true }, formxml }, { published: true });
   }
-  // Deleting a table takes its rows, views, forms, charts and privileges (and every role's grant of them) with it.
+  // Deleting a table takes its rows, views, forms, charts and privileges (and every role's grant of them) with it. A privilege another
+  // table lists too (activity tables share theirs) stays, and stays in the roles.
+  // ASSUMED, not measured: that a shared privilege and the roles' grants of it outlive one of its tables. The documentation says only that
+  // a table's own components are deleted with it.
   function tableDeleted(table) {
     const logical = table.LogicalName;
-    const privilegeIds = new Set((table.Privileges || []).map((p) => bare(p.PrivilegeId)));
+    const elsewhere = new Set([...metadata.tables.values()].flatMap((t) => (t.Privileges || []).map((p) => bare(p.PrivilegeId))));
+    const privilegeIds = new Set((table.Privileges || []).map((p) => bare(p.PrivilegeId)).filter((id) => !elsewhere.has(id)));
     for (const id of privilegeIds) rowsOf('privileges').delete(id);
     for (const [id, row] of [...rowsOf('roleprivilegescollection')]) if (privilegeIds.has(bare(row.data.privilegeid))) rowsOf('roleprivilegescollection').delete(id);
     for (const set of ['savedqueries', 'systemforms', 'savedqueryvisualizations']) {
@@ -570,7 +613,9 @@ function createLifecycleOrg(options = {}) {
   function checkRead(set, query, kind, where) {
     const schema = schemaOf(set);
     for (const option of Object.keys(query || {})) if (!READ_OPTIONS[kind].includes(option)) throw new Unmodelled(`the query option ${option} is not modelled on ${where}`);
-    const column = (name, clause) => { if (!knows(schema, name)) throw new Unmodelled(`${schema.info.logical} has no column ${name} (${clause} on ${where})`); };
+    // A form row has no time it was made: naming the column is refused, in either layer (live-verified).
+    const column = (name, clause) => { if (set === 'systemforms' && name === 'createdon') throw Object.assign(new Error('refused'), { refusal: failure(400, '0x80060888', "Could not find a property named 'createdon' on type 'Microsoft.Dynamics.CRM.systemform'.") });
+      if (!knows(schema, name)) throw new Unmodelled(`${schema.info.logical} has no column ${name} (${clause} on ${where})`); };
     if (query.$select !== undefined) for (const name of listOf(query.$select)) column(name, '$select');
     if (query.$orderby !== undefined) {
       for (const item of listOf(query.$orderby)) {
@@ -619,6 +664,7 @@ function createLifecycleOrg(options = {}) {
     const out = { ...extra };
     for (const name of listOf(query.$select)) {
       if (full[name] !== undefined && full[name] !== null) out[name] = full[name];
+      else if (['_createdby_value', '_modifiedby_value', '_ownerid_value'].includes(name) && schema.nullable.has(name)) out[name] = IDS.user; // a row of a table a run created is the calling user's, unless a test made it somebody else's
       else if (schema.nullable.has(name)) out[name] = null;
       else throw new Unmodelled(`${schema.info.logical} ${full[schema.info.id]} holds no ${name}, which the platform always fills`);
     }
@@ -671,9 +717,8 @@ function createLifecycleOrg(options = {}) {
     };
     const items = candidates
       // The plain systemforms lookup finds a new standard dashboard even without a published layer.
-      // `newRowsVisible` remains the opt-in for scenarios that exercise visibility of other new layered rows.
       .map((row) => ({ row, data: layered && !saved
-        ? (row.published || (options.newRowsVisible || (set === 'systemforms' && row.data.type === 0) ? row.data : null))
+        ? (row.published || (set === 'systemforms' && row.data.type === 0 ? row.data : null))
         : row.data }))
       .filter((x) => x.data)
       .map((x) => ({ ...x, read: layered ? { ...x.data, componentstate: saved && x.row.publishedVersion !== x.row.version ? 1 : 0 } : x.data }));
@@ -797,6 +842,9 @@ function createLifecycleOrg(options = {}) {
     if (set === 'systemforms' && Number(data.type) === 0 && !data.objecttypecode) data.objecttypecode = 'none';
     const id = bare(data[info.id] || randomUUID());
     if (rowsOf(set).has(id)) return failure(412, '0x80040237', 'A record with matching key values already exists.');
+    // A second app under a unique name another app has - a draft no publish has shown yet included - is refused; one under another unique name is
+    // made, whatever its display name (live-verified: HTTP 400 with this code, its message the number alone).
+    if (set === 'appmodules' && [...rowsOf(set).values()].some((other) => lc(other.data.uniquename) === lc(data.uniquename))) return failure(400, '0x80050135', '-2147155681');
     // A role of the root business unit is its own `parentrootroleid` (the stock roles are seeded so); a row of a table with a state
     // starts Active (statecode 0) with that state's default status (1) unless the request names another.
     // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/role#BKMK_ParentRootRoleId
@@ -808,6 +856,15 @@ function createLifecycleOrg(options = {}) {
       if (data.statuscode === undefined) data.statuscode = 1;
     }
     const row = insertRow(set, { ...data, [info.id]: id, createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z' });
+    if (set === 'appmodules' && options.newAppDefaults) {
+      associations.push({ set, id, nav: 'appmoduleroles_association', toSet: 'roles', toId: IDS.systemCustomizer });
+      insertRow('appsettings', { _parentappmoduleid_value: id, _settingdefinitionid_value: [...rowsOf('settingdefinitions').values()].find((s) => s.data.uniquename === 'AppChannel').id, value: '1' });
+    }
+    if (set === 'roles') for (const [i, p] of SERVICE_ROLE_PRIVILEGES.entries()) placeRow('roleprivilegescollection', `5e5b1ce${i + 1}${id.slice(8)}`, { roleid: id, privilegeid: p.id, privilegedepthmask: 8 });
+    // A business process flow's create makes its backing table, named by the flow's unique name, organization-owned, with its
+    // privileges — modelled only when a test asks for it (`processFlowTables`), as a test that grants a persona the right to run the
+    // flow needs that table's privileges. See: https://learn.microsoft.com/en-us/power-automate/business-process-flows-code
+    if (set === 'workflows' && options.processFlowTables && Number(row.data.statecode) === 1 && Number(row.data.category) === 4 && row.data.uniquename) processFlowTable(String(row.data.uniquename).toLowerCase());
     // A type-0 dashboard's create publishes its identity and token (live-verified on 9.2.26102.148 and 9.2.26115.1: right after the POST
     // both reads answered one token), its captions blank in the modelled window unless a test asks for none (see the header). The
     // create's version is the published one; no second version is taken, so every token after it reads as before.
@@ -815,6 +872,11 @@ function createLifecycleOrg(options = {}) {
       row.data.publishedon = publishedStamp();
       row.published = clone(row.data);
       if (!(options.createPublishesDashboardCaptions ?? CREATE_PUBLISHES_DASHBOARD_CAPTIONS)) { row.published.formxml = withBlankCaptions(row.published.formxml); row.createdContent = clone(row.data); }
+      row.publishedVersion = row.version;
+    }
+    // A view's, a chart's and a site map's create publishes the row as it is (see the header).
+    if (['savedqueries', 'savedqueryvisualizations', 'sitemaps'].includes(set)) {
+      row.published = clone(row.data);
       row.publishedVersion = row.version;
     }
     // A form of a table's create publishes its identity, token and `publishedon` with its captions blank until its table is
@@ -870,6 +932,8 @@ function createLifecycleOrg(options = {}) {
     // The window after a create closes with the next save (modelled; see the header).
     if (dashboard && row.createdContent) { row.published = row.createdContent; delete row.createdContent; }
     Object.assign(row.data, coerce(bindLookups(set, body)), { modifiedon: '2026-10-01T00:00:01Z' });
+    // Activating a flow that was a draft makes its backing table too (see createRow).
+    if (set === 'workflows' && options.processFlowTables && body.statecode === 1 && Number(row.data.category) === 4 && row.data.uniquename) processFlowTable(String(row.data.uniquename).toLowerCase());
     if (set === 'roles') row.data._modifiedby_value = IDS.user;
     row.version = nextVersion();
     row.data.versionnumber = row.version;
@@ -933,11 +997,19 @@ function createLifecycleOrg(options = {}) {
     metadata.tables.set(logical, table);
     recordPrivileges(table);
   }
+  function processFlowTable(logical) {
+    if (metadata.tables.has(logical)) return;
+    const table = metadata.makeTable({ SchemaName: logical, EntitySetName: `${logical}s`, ObjectTypeCode: 10000 + metadata.tables.size, OwnershipType: 'OrganizationOwned', DisplayName: logical, DisplayCollectionName: logical, Attributes: [] });
+    table.IsBPFEntity = true;
+    metadata.tables.set(logical, table);
+    recordPrivileges(table);
+  }
   // The privileges of a table are rows too (`privileges`), which a role's grant names by id.
   function recordPrivileges(table) {
     for (const p of table.Privileges || []) insertRow('privileges', { privilegeid: p.PrivilegeId, name: p.Name, accessright: p.PrivilegeType, canbebasic: p.CanBeBasic, canbelocal: p.CanBeLocal, canbedeep: p.CanBeDeep, canbeglobal: p.CanBeGlobal });
   }
   for (const [logical, info] of Object.entries(systemTables)) seedSystemTable(logical, info);
+  for (const p of SERVICE_ROLE_PRIVILEGES) placeRow('privileges', p.id, { name: p.name, accessright: /^prv(Create|Read|Write)/.exec(p.name)[1], canbebasic: false, canbelocal: false, canbedeep: false, canbeglobal: true });
   // The two stock tables the platform relates every File and Image column to (fake-lifecycle-metadata.js mediaRelationshipOf), as
   // definitions only: nothing reads or writes their rows. MEASURED: `fileattachment` reads back `IsCustomEntity: false`.
   for (const [logical, otc] of [['fileattachment', 55], ['imagedescriptor', 1007]]) {
@@ -957,7 +1029,9 @@ function createLifecycleOrg(options = {}) {
   for (const [id, name, template] of [[IDS.systemAdministrator, 'System Administrator', '627090ff-40a3-4053-8790-584edc5be201'], [IDS.basicUser, 'Basic User', null]]) {
     insertRow('roles', { roleid: id, name, description: null, _businessunitid_value: IDS.businessUnit, _parentrootroleid_value: id, _parentroleid_value: null, _roletemplateid_value: template, ismanaged: true, iscustomizable: { Value: false }, _createdby_value: IDS.system, _modifiedby_value: IDS.system });
   }
-  for (const name of options.settingDefinitions || ['NewLookAlwaysOn', 'HeaderAndNavigationRefresh']) {
+  // `newAppDefaults: true`: what the service gives every new app by itself (live-verified: an app whose create sent the role System Administrator and one setting had these too).
+  if (options.newAppDefaults) insertRow('roles', { roleid: IDS.systemCustomizer, name: 'System Customizer', description: null, _businessunitid_value: IDS.businessUnit, _parentrootroleid_value: IDS.systemCustomizer, _parentroleid_value: null, _roletemplateid_value: '119f245c-3cc8-4b62-b31c-d1a046ced15d', ismanaged: true, iscustomizable: { Value: false }, _createdby_value: IDS.system, _modifiedby_value: IDS.system });
+  for (const name of options.settingDefinitions || ['NewLookAlwaysOn', 'HeaderAndNavigationRefresh', ...(options.newAppDefaults ? ['AppChannel'] : [])]) {
     insertRow('settingdefinitions', { settingdefinitionid: randomUUID(), uniquename: name, displayname: name, datatype: name === 'HeaderAndNavigationRefresh' ? 0 : 2, defaultvalue: name === 'HeaderAndNavigationRefresh' ? '0' : 'false', isoverridable: true, overridablelevel: 0 });
   }
 
@@ -1062,9 +1136,19 @@ function createLifecycleOrg(options = {}) {
   async function dispatch(method, where, body, headers) {
     const p = pathOf(where);
     const query = queryOf(where);
+    const held = new Set([...metadata.tables.values()].filter((t) => t.IsCustomEntity === true).map((t) => t.EntitySetName));
+    // Refused with the message the row fallback (`records`) gives a set no table has, so an undeclared name is reported as before.
+    if (!ROUTES.admits(p, held)) throw new Unmodelled(`${method} ${p}: no table has the entity set ${firstResource(p)}`);
     if (PAGE_PATH.test(p)) return pageRequest(method, where, body, headers);
     const meta = metadata.handle(method, p, query, body, headers, API);
     if (meta) return meta.status === 204 ? noContent(meta.headers) : json(meta.status, meta.body, meta.headers);
+    // `privilegeobjecttypecodeses` is not an entity set the platform serves: a live environment answers it as below. It is answered
+    // here explicitly, so a build that still asks for it sees what a live one sees, while any OTHER unmodelled set keeps this fake's
+    // 501 (below), which says "not modelled" rather than "absent". Which tables a privilege applies to is read from the tables' own
+    // `Privileges` (GET EntityDefinitions?$select=LogicalName,Privileges, served by fake-lifecycle-metadata.js).
+    if (method === 'GET' && p === '/privilegeobjecttypecodeses') {
+      return json(404, { error: { code: '0x80060888', message: "Resource not found for the segment 'privilegeobjecttypecodeses'." } });
+    }
     const action = await actions(method, p, query, body, headers, where);
     if (action) return action;
     return records(method, p, query, body, headers);
@@ -1074,6 +1158,7 @@ function createLifecycleOrg(options = {}) {
   // Actions and functions (unbound and bound). Each answers as the platform does; null when the path is not one.
   // An action or function takes the parameters in its body or its path, never a query option — but for the ones that read rows
   // (RetrieveUnpublished*: the options of a read) and RetrieveFilteredForms (its `@e`, `@t`, `@u` parameter aliases).
+  const callerPrivileges = new Map();
   const ACTIONS = /^\/(WhoAmI(?:\(\))?|RetrieveProvisionedLanguages(?:\(\))?|RetrieveAvailableLanguages(?:\(\))?|PublishXml|PublishAllXml|AddSolutionComponent|AddAppComponents|RemoveAppComponents|InsertStatusValue|InsertOptionValue|SaveSettingValue|RetrieveSetting\(.*\)|\$batch|[A-Za-z_]\w*\([^)]+\)\/Microsoft\.Dynamics\.CRM\.(AddPrivilegesRole|ReplacePrivilegesRole)|[A-Za-z_]\w*\/Microsoft\.Dynamics\.CRM\.CreateMultiple)$/;
   async function actions(method, p, query, body, headers, where) {
     if (ACTIONS.test(p)) noQuery(query, p);
@@ -1111,6 +1196,19 @@ function createLifecycleOrg(options = {}) {
       app.data.versionnumber = app.version;
       return noContent();
     }
+    // The privileges a user holds through roles and teams, of the names asked for. The one user modelled is the maker (System Administrator:
+    // every privilege at Global depth), unless a test puts other entries for a name in `org.callerPrivileges`. The shape of an entry is live-verified.
+    // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveusersetofprivilegesbynames
+    const userPrivileges = /^\/systemusers\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUserSetOfPrivilegesByNames\(PrivilegeNames=@names\)$/.exec(p);
+    if (method === 'GET' && userPrivileges) {
+      if (idOf(userPrivileges[1], p) !== IDS.user || Object.keys(query).join() !== '@names') throw new Unmodelled(`${where} is not modelled`);
+      const known = [...metadata.tables.values()].flatMap((t) => t.Privileges || []);
+      return json(200, { RolePrivileges: JSON.parse(query['@names']).flatMap((name) => {
+        const found = known.find((x) => x.Name === name);
+        if (!found) return [];
+        return (callerPrivileges.get(name) || [{ Depth: 'Global' }]).map((entry) => ({ PrivilegeId: found.PrivilegeId, BusinessUnitId: IDS.businessUnit, PrivilegeName: name, RecordFilterId: '00000000-0000-0000-0000-000000000000', RecordFilterUniqueName: '', ...entry }));
+      }) });
+    }
     // A bound action on a role: AddPrivilegesRole / ReplacePrivilegesRole { Privileges: [{ PrivilegeId, Depth, BusinessUnitId }] }.
     // The intersect rows carry the depth as a mask (1 Basic, 2 Local, 4 Deep, 8 Global).
     // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/addprivilegesrole
@@ -1120,7 +1218,10 @@ function createLifecycleOrg(options = {}) {
       if (!role) return failure(404, '0x80040217', `role With Id = ${roleAction[1]} Does Not Exist`);
       const mask = { Basic: 1, Local: 2, Deep: 4, Global: 8 };
       const held = rowsOf('roleprivilegescollection');
-      if (roleAction[2] === 'ReplacePrivilegesRole') for (const [id, row] of [...held]) if (bare(row.data.roleid) === role.id) held.delete(id);
+      // ASSUMED, not measured: a grant of a privilege that is not there (its table was deleted) is refused whole, as any reference to a missing row.
+      const missing = (body.Privileges || []).find((g) => !rowsOf('privileges').has(bare(g.PrivilegeId)) && ![...metadata.tables.values()].some((t) => (t.Privileges || []).some((p) => bare(p.PrivilegeId) === bare(g.PrivilegeId))));
+      if (missing) return failure(404, '0x80040217', `privilege With Id = ${missing.PrivilegeId} Does Not Exist`);
+      if (roleAction[2] === 'ReplacePrivilegesRole') for (const [id, row] of [...held]) if (bare(row.data.roleid) === role.id && !KEPT_BY_SERVICE.has(bare(row.data.privilegeid))) held.delete(id);
       for (const grant of body.Privileges || []) {
         const existing = [...held.values()].find((row) => bare(row.data.roleid) === role.id && bare(row.data.privilegeid) === bare(grant.PrivilegeId));
         const depth = mask[grant.Depth] || Number(grant.Depth) || 1;
@@ -1133,6 +1234,8 @@ function createLifecycleOrg(options = {}) {
     if (method === 'GET' && unpublished) {
       const { info } = checkRead(unpublished[1], query, 'unpublished', p).schema;
       if (!info.layered) throw new Unmodelled(`${unpublished[1]} has no unpublished layer (${p})`);
+    // Live-verified: HTTP 400 for a site map (its RetrieveUnpublishedMultiple is answered). The code was not recorded.
+    if (unpublished[1] === 'sitemaps') return failure(400, '0x80040216', 'RetrieveUnpublished is not answered for a site map.');
       const row = rowsOf(unpublished[1]).get(idOf(unpublished[2], p));
       if (!row) return failure(404, '0x80040217', `${unpublished[1]} With Id = ${unpublished[2]} Does Not Exist`);
       const shaped = shape(row, row.data, query, info, { saved: true });
@@ -1298,7 +1401,11 @@ function createLifecycleOrg(options = {}) {
     // Column security is modelled for reading only: a write to a profile, a permission or a profile's links is not modelled.
     if (method !== 'GET' && Object.values(FIELD_SECURITY_TABLES).some((t) => t.set === set)) throw new Unmodelled(`${method} ${p}: a write to column security is not modelled`);
     if (!key && !rest) {
-      if (method === 'GET') return json(200, { value: readRows(set, query, { kind: 'collection', where: p }) });
+      if (method === 'GET') {
+        const rows = readRows(set, query, { kind: 'collection', where: p });
+        if (query.$count !== undefined && (query.$count !== 'true' || query.$top !== undefined)) throw new Unmodelled(`$count=${query.$count} on ${p}`);
+        return json(200, { ...(query.$count ? { '@odata.count': Math.min(rows.length, 5000) } : {}), value: rows });
+      }
       if (method === 'POST') { checkRead(set, query, 'write', p); return createRow(set, body, headers, query); }
     }
     if (key && !rest) {
@@ -1307,12 +1414,8 @@ function createLifecycleOrg(options = {}) {
         // A read by id answers most rows as saved, with their current version — the SDK reads a form right after it creates it
         // (`systemforms(<id>)?$select=formid`, for the token of its next write) and the platform answers it (fake-dataverse.js models the
         // same). A plain collection read normally reads the published layer; type-0 dashboard identity is visible in both.
-        // Views and charts included, so this organisation answers a never-published view's or chart's plain read by id with its saved
-        // row, where helpers/fake-app-build-org.js and the layer reader (engine/managed/savedquery-published.js) model a 404.
-        // That read has not been measured here. The two models are kept apart on purpose: the recordings over this organisation rest on
-        // this one, where a stable chart created in a run reads live as saved and commits `not-needed` (route-oracle
-        // managed-create-resumed), and a test that needs the never-published answer gives that read a 404 itself
-        // (create-stable-identities.test.js, `unpublished`).
+        // Views and charts included: their create publishes them (createRow), and what this read answers between a later saved edit and
+        // its publish has not been measured - this fake answers the saved row.
         const row = rowsOf(set).get(bare(key));
         if (!row) return failure(404, '0x80040217', `${info.logical} With Id = ${key} Does Not Exist`);
         // An app module is the exception: its read by id is the PUBLISHED projection, so a draft that was never published answers 404
@@ -1587,6 +1690,7 @@ function createLifecycleOrg(options = {}) {
       recorded.status = answer && answer.statusCode;
       return answer;
     } catch (error) {
+      if (error && error.refusal) { recorded.status = error.refusal.statusCode; return error.refusal; }
       unexpected.push(`${method} ${where}: ${error && error.message}`);
       return failure(501, '0x80040265', `fake-lifecycle-org does not model ${method} ${where}: ${error && error.message}`);
     }
@@ -1719,10 +1823,13 @@ function createLifecycleOrg(options = {}) {
     find: (set, predicate) => [...rowsOf(set).values()].map((row) => row.data).filter(predicate),
     // What a test sets up that no lifecycle request makes (a column security profile, its permissions, a second user): a row put in
     // place as the platform holds it, and a component put in a solution, without a request — so neither is counted as a write.
+    callerPrivileges,
     seedRow: (set, data, { published = false } = {}) => clone(insertRow(set, data, { published }).data),
     seedComponent: (solutionName, component) => addComponentByName(solutionName, component),
+    // The table the platform makes when it activates a business process flow (see `processFlowTables`), for a flow a test seeds as a row.
+    seedProcessFlowTable: (logical) => processFlowTable(String(logical).toLowerCase()),
     pageReads,
   };
 }
 
-module.exports = { createLifecycleOrg, SYSTEM_TABLES, IDS };
+module.exports = { createLifecycleOrg, SYSTEM_TABLES, RECORD_SCHEMA, IDS, ROUTES, SERVICE_ROLE_PRIVILEGES };

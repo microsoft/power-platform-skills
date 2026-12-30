@@ -1,5 +1,5 @@
 'use strict'; // @test area=support layer=entry kind=behaviour
-const { PLUGIN_ROOT, REPO_ROOT: MODEL_APPS_REPO_ROOT } = require('./helpers/plugin-root.js');
+const { PLUGIN_ROOT, TESTS_ROOT, REPO_ROOT: MODEL_APPS_REPO_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -9,10 +9,63 @@ const { execFileSync, spawn, spawnSync } = require('node:child_process');
 const { pluginTestFiles, pluginStatus, statusAdded, sdkTestSpec, summarize, runPluginSuite, reportStrayFolders, withTempDir } = require('../run-tests.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { shardOption, filesOfShard, partsOf, weightsOf, checkedRecord } = require('./helpers/test-shard.js');
-const { recordDrift, readLog, serialize } = require('./helpers/test-durations-refresh.js');
+const { DRIFT, recordDrift, readLog, serialize } = require('./helpers/test-durations-refresh.js');
 const { reportAzCalls, installAzGuard, withCmdInPathext, assertNoPathDelimiter, assertResolves, guardedEnv, shimFor, assertQuotable } = require('./helpers/az-guard.js');
-const { PREVIOUS_RELEASE, BUNDLE_PATH } = require('./helpers/previous-bundle.js');
 const { callSuiteRunner } = require('./helpers/nested-test-run.js');
+const { performance } = require('node:perf_hooks');
+const { measureMs, scalingTimes } = require('./helpers/scaling-times.js');
+
+test('a scaling check repeats only a failing first pair and keeps both minima', () => {
+  const sizes = [];
+  const timings = (small, large) => scalingTimes(
+    () => { sizes.push('small'); return small.shift(); },
+    () => { sizes.push('large'); return large.shift(); },
+    { maxRatio: 12, maxLarge: 8000 },
+  );
+  assert.deepStrictEqual(timings([67], [268]), { tSmall: 67, tLarge: 268, ratio: 4 });
+  assert.deepStrictEqual(sizes.splice(0), ['small', 'large']);
+
+  assert.deepStrictEqual(timings([67, 46, 40, 43, 42], [921, 190, 180, 161, 160]), { tSmall: 40, tLarge: 160, ratio: 4 });
+  assert.deepStrictEqual(sizes, ['small', 'large', 'large', 'small', 'small', 'large', 'large', 'small', 'small', 'large']);
+});
+
+test('repeating a scaling check still rejects a quadratic scan', () => {
+  // Count real work rather than timing the deliberately slow control on a shared runner.
+  const comparisons = (size) => {
+    const values = Array.from({ length: size }, (_, index) => index);
+    let steps = 0;
+    for (const value of values) for (const other of values) {
+      if (value >= other) steps += 1;
+    }
+    return steps;
+  };
+  const { ratio } = scalingTimes(() => comparisons(64), () => comparisons(256), { maxRatio: 12 });
+  assert.ok(ratio > 15, `4x the input took ${ratio.toFixed(1)}x the work`);
+  assert.throws(() => assert.ok(ratio < 12), { code: 'ERR_ASSERTION' });
+});
+
+test('a scaling check leaves out what a busy machine or garbage collection adds, on either side, and still rejects a quadratic reader on a busy one', (t) => {
+  // Each sample as [wall, CPU] in milliseconds, told by the two clocks measureMs reads.
+  let [wall, cpu] = [0, 0];
+  t.mock.method(performance, 'now', () => wall);
+  t.mock.method(process, 'cpuUsage', (from) => ({ user: (cpu * 1000) - (from ? from.user : 0), system: 0 }));
+  const sampled = (samples) => () => measureMs(() => { const [w, c] = samples.length > 1 ? samples.shift() : samples[0]; wall += w; cpu += c; });
+  const ratio = (small, large) => scalingTimes(sampled(small), sampled(large), { maxRatio: 12, minSmall: 5, maxLarge: 8000 }).ratio;
+  const linear = {
+    'the short sample fits a gap of the load, the long one never does (as in CI)': [[[700, 170], [166, 166]], [[2094, 664]]],
+    'both are slowed alike': [[[700, 166]], [[2700, 664]]],
+    'collector threads push the CPU time of the long one above its wall time': [[[166, 170]], [[664, 2200]]],
+  };
+  for (const [what, sides] of Object.entries(linear)) assert.ok(ratio(...sides) < 6, what);
+  const quadratic = {
+    'on an idle machine': [[[166, 166]], [[2656, 2656]]],
+    'the short sample is slowed more than the long one': [[[1000, 166]], [[7900, 2656]]],
+    'the first pair is slowed so that it would pass': [[[1000, 166], [166, 166]], [[2700, 2656]]],
+    'the first short sample also pays for its own first run': [[[230, 230], [166, 166]], [[2656, 2656]]],
+    'collector threads on the short one': [[[166, 500]], [[2656, 2656]]],
+  };
+  for (const [what, sides] of Object.entries(quadratic)) assert.ok(ratio(...sides) > 12, what);
+});
 
 // The suite runs below are nested test runs: each is called in a process of its own, under a time limit, ended with its whole process tree and started once
 // more when it times out (helpers/nested-test-run.js says why). Its output is kept for that report rather than shown. A killed run cannot remove what it made in
@@ -74,7 +127,7 @@ test('pluginTestFiles descends into subdirectories (a nested suite must not be s
 const realSuite = () => [...pluginTestFiles(path.join(__dirname)), ...pluginTestFiles(path.join(__dirname, '..', '..', 'engine', 'tests'), path.join('engine', 'tests'))];
 test('the parts of one total share no file and together hold every file of the real suite, each heaviest first, the same on every system', () => {
   const files = realSuite();
-  for (const total of [1, 2, 3, 4, 5, 7]) {
+  for (const total of new Set([1, 2, 3, 4, 5, 7, DRIFT.parts])) {
     const parts = Array.from({ length: total }, (_, at) => filesOfShard(files, { index: at + 1, total }));
     assert.ok(parts.every((part) => part.length > 0), `every part of ${total} has files`);
     assert.strictEqual(parts.flat().length, files.length, `the parts of ${total} hold as many files as the suite`);
@@ -181,9 +234,11 @@ test('each freshness check of the durations record can fail, and says what to do
   const renamed = names.map((name, at) => (at < 20 ? name.replace('/f', '/g') : name));
   assert.match(recordDrift(renamed, seconds).join('\n'), /20 of 200 test files \(10%\) have no recorded duration, over 5%: refresh/);
   assert.match(recordDrift(renamed, seconds).join('\n'), /names 20 files that are gone \(10%\).*refresh/);
-  assert.match(recordDrift(names, { ...seconds, 'scripts/tests/f007.test.js': 600 }).join('\n'), /scripts\/tests\/f007\.test\.js takes about 16\.1 minutes on the slowest system/);
-  const slow = Object.fromEntries(names.map((name) => [name, 70]));
-  assert.match(recordDrift(names, slow).join('\n'), /the slowest of 4 parts is predicted at 31\.9 minutes .* over 20/);
+  assert.match(recordDrift(names, { ...seconds, 'scripts/tests/f007.test.js': 600 }).join('\n'), /scripts\/tests\/f007\.test\.js takes about 17\.3 minutes on the slowest system/);
+  const slow = Object.fromEntries(names.map((name) => [name, 90]));
+  assert.deepStrictEqual(recordDrift(names, slow), [
+    'the slowest of 8 parts is predicted at 23.4 minutes on the slowest system, over 20: run the suite in more parts (the workflow\'s matrix and --shard together) or make its slowest files faster',
+  ]);
 });
 
 test('the refresh reads a job log\'s top-level test times into seconds per file, and leaves out a log cut short', () => {
@@ -201,6 +256,23 @@ test('the refresh reads a job log\'s top-level test times into seconds per file,
   assert.match(readLog(log.split('\r\n').slice(0, -1).join('\n'), titlesOf).error, /has no end/);
   assert.strictEqual(readLog('✔ a one (2ms)', titlesOf).error, 'it has no "=== plugin node:test" section');
   assert.strictEqual(serialize({ seconds: { a: 1 } }), '{\n  "seconds": {\n    "a": 1\n  }\n}\n');
+});
+
+// The record and the test files are the suite's (TESTS_ROOT), not the plugin's: the refresh read both under plugins/model-apps, where
+// neither is since the suite moved out of the plugin, so a refresh and a --check stopped with ENOENT before reading any log.
+test('the refresh reads the record and each test file\'s titles from the suite, where they are', () => {
+  const { rebuild } = require('./helpers/test-durations-refresh.js');
+  const log = ['=== plugin node:test (1 files) ===', '✔ the refresh reads the record and each test file\'s titles from the suite, where they are (2000ms)', 'ℹ duration_ms 2000'].join('\n');
+  assert.deepStrictEqual(rebuild(['scripts/tests/run-tests.test.js'], [{ name: 'local.log', text: log }], {}).record.seconds, { 'scripts/tests/run-tests.test.js': 2 });
+  const check = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'test-durations-refresh.js'), '--check'], { cwd: TESTS_ROOT, encoding: 'utf8', timeout: 60000 });
+  assert.ifError(check.error);
+  assert.deepStrictEqual([check.status, check.stderr], [0, ''], check.stdout);
+  const lines = check.stdout.trimEnd().split('\n');
+  const timings = /^predicted minutes of each of (\d+) parts on the slowest system: (.+)$/.exec(lines[0]);
+  assert.ok(timings, check.stdout);
+  assert.equal(Number(timings[1]), DRIFT.parts);
+  assert.equal(timings[2].split(' / ').length, DRIFT.parts);
+  assert.deepStrictEqual(lines.slice(1), ['the record is fresh']);
 });
 
 test('--shard takes one <index>/<total> with the index from 1 to the total, and anything else that names it is a usage error', () => {
@@ -498,7 +570,10 @@ test('summarize fails the run when the suite left something in its temporary fol
 // the suite goes through runPluginSuite and what it left decides a result of its own.
 test('the regression gate runs the plugin suite through runPluginSuite and fails on what it left behind, in its temporary folder and in the plugin\'s own', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'run-tests.js'), 'utf8');
-  assert.match(source, /const plugin = runPluginSuite\(files, \{ cwd: testsRoot, watch: \[pluginRoot\] \}\);/);
+  // (runWatchedSuite is runPluginSuite with the watch of port roles around it: tests/helpers/port-roles-watch.js.)
+  assert.match(source, /const plugin = runWatchedSuite\(files, \{ cwd: testsRoot, watch: \[pluginRoot\] \}\);/);
+  assert.match(source, /const run = runPluginSuite\(files, \{ \.\.\.options, env: roles\.env\(env\) \}\);/);
+  assert.match(source, /results\.push\(\{ name: 'no function and no argument position handed to a host that the inventory of port roles does not list', ok: plugin\.unlisted\.length === 0 \}\);/);
   assert.match(source, /const statusBefore = pluginStatus\(pluginRoot\);\r?\n.*\r?\n {2}const changed = statusAdded\(statusBefore, pluginStatus\(pluginRoot\)\);/);
   assert.match(source, /results\.push\(changed \? \{ name: statusCheck, ok: changed\.length === 0 \} :/);
   assert.match(source, /results\.push\(\{ name: 'nothing left in the temporary folder', ok: plugin\.left\.length === 0 \}\);/);
@@ -645,7 +720,8 @@ test('the stand-in is a /bin/sh script of mode 0755 that execs node with every a
 // dependency and the properties that matter are all line-level.
 const WORKFLOW = path.resolve(MODEL_APPS_REPO_ROOT, '.github', 'workflows', 'model-apps-script-tests.yml');
 // The step that runs the suite: the plugin's own test command, for the part of the suite its matrix entry names, of `total`.
-const SUITE_RUN = /^ {14}run: node scripts\/run-tests\.js --shard=\$\{\{ matrix\.shard \}\}\/(\d+)[ \t]*$/m;
+const SHARD_TOTAL = "${{ matrix.os == 'windows-latest' && " + DRIFT.parts + " || 4 }}";
+const SUITE_RUN = /^ {14}run: node scripts\/run-tests\.js --shard=\$\{\{ matrix\.shard \}\}\/(\$\{\{[^\n]+\}\})[ \t]*$/m;
 // The lexer-oracle job's step: the same command, for the files that read the oracle paths (tests/helpers/oracle-tests.js).
 const ORACLE_RUN = /^ {14}run: node scripts\/run-tests\.js --oracles[ \t]*$/m;
 // The one exception: the sources this plugin ships physical copies of. A change to one is NOT
@@ -659,15 +735,21 @@ const BUNDLED_SHARED_SOURCES = new Set([
 // pcf ships copies of model-apps and shared files, and scripts/validate-plugin-copies.js is the one list of them. A PR that edits
 // only pcf's copy must still run this plugin's copy-sync test, so the filter names every copy on that list. The paths are read
 // from the list, never written again here: a second list was how six copies came to be checked but not watched.
+// The list also holds copy sets between OTHER plugins (a test helper mobile-apps and power-pages share). Those are not
+// this plugin's copies: watching them here would run the model-apps suite for a PR that touched neither model-apps nor
+// pcf, which is exactly what this test forbids. Only the copies kept under plugins/pcf/ are read.
+const PCF_COPY_PREFIX = 'plugins/pcf/';
 function pcfCopySyncPaths() {
   const { COPY_SETS, copySetPaths } = require(path.resolve(MODEL_APPS_REPO_ROOT, 'scripts', 'validate-plugin-copies.js'));
-  return new Set(['scripts/validate-plugin-copies.js', ...COPY_SETS.flatMap((set) => copySetPaths(set).copies)]);
+  const pcfCopies = COPY_SETS.flatMap((set) => copySetPaths(set).copies).filter((file) => file.startsWith(PCF_COPY_PREFIX));
+  return new Set(['scripts/validate-plugin-copies.js', ...pcfCopies]);
 }
 
 test('the model-apps CI workflow triggers ONLY on model-apps paths and the shared sources it bundles', () => {
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
   const PCF_COPY_SYNC_PATHS = pcfCopySyncPaths();
-  assert.ok(PCF_COPY_SYNC_PATHS.size > 30 && [...PCF_COPY_SYNC_PATHS].slice(1).every((file) => file.startsWith('plugins/pcf/')), 'the copy list names pcf files');
+  assert.ok(PCF_COPY_SYNC_PATHS.size > 30 && [...PCF_COPY_SYNC_PATHS].slice(1).every((file) => file.startsWith(PCF_COPY_PREFIX)), 'the copy list names pcf files');
+  // The filter must not name a copy another plugin keeps (see pcfCopySyncPaths): none is allowed below, so one would fail there.
   // The `paths:` block ends at the first non-list line (the blank line before `jobs:`).
   //   paths:
   //       - "plugins/model-apps/**"
@@ -769,18 +851,17 @@ test('the model-apps CI workflow runs the oracle tests once with pinned TypeScri
   if (release !== null) assert.strictEqual(JSON.parse(release).version, '2.13.0', 'the fetched commit is the 2.13.0 release');
 });
 
-// The upgrade tests (workspace-upgrade-*-real-bundle.test.js) need the previous release's SDK bundle, which a shallow checkout does not
-// have, and FAIL in CI without it: the job that runs the suite fetches that release by its hash (the lexer-oracle job runs none of them) and names the bundle — the same commit
-// helpers/previous-bundle.js checks the bundle's SHA-256 against, so the two cannot drift apart on a re-vendor.
-test('the model-apps CI workflow gives every suite run the previous release\'s SDK bundle the upgrade tests read', () => {
-  const { PREVIOUS_RELEASE, BUNDLE_PATH } = require('./helpers/previous-bundle.js');
+// The upgrade tests (workspace-upgrade-*-real-bundle.test.js) need the SDKs of earlier releases, which a shallow checkout does not
+// have, and FAIL in CI without them: the job that runs the suite fetches those releases by their hashes (the lexer-oracle job runs none of them) — the same
+// commits helpers/previous-bundle.js reads the SDKs from, so the two cannot drift apart on a re-vendor.
+test('the model-apps CI workflow gives every suite run the earlier releases\' SDKs the upgrade tests read', () => {
+  const { RELEASES } = require('./helpers/previous-bundle.js');
+  const commits = Object.values(RELEASES).map((release) => release.commit).join(' ');
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
   for (const id of ['test-model-apps-scripts']) {
     const job = workflowJob(wf, id);
-    const fetchAt = job.indexOf(`git fetch --no-tags --depth=1 origin ${PREVIOUS_RELEASE}`);
-    assert.ok(fetchAt >= 0, `${id} fetches the previous release (${PREVIOUS_RELEASE}) by its hash`);
-    assert.ok(job.includes(`git cat-file blob FETCH_HEAD:${BUNDLE_PATH} > "$RUNNER_TEMP/previous-cds-maker-sdk.cjs"`), `${id} extracts its bundle under RUNNER_TEMP`);
-    assert.match(job, /echo "MODEL_APPS_PREVIOUS_BUNDLE=\$RUNNER_TEMP\/previous-cds-maker-sdk\.cjs" >> "\$GITHUB_ENV"/, `${id} names it to the later steps`);
+    const fetchAt = job.indexOf(`git fetch --no-tags --depth=1 origin ${commits}`);
+    assert.ok(fetchAt >= 0, `${id} fetches the earlier releases (${commits}) by their hashes`);
     assert.ok(fetchAt < job.search(SUITE_RUN), `${id} fetches it before the suite runs`);
   }
 });
@@ -799,6 +880,69 @@ test('the model-apps CI workflow gives every suite run the release before this o
     assert.match(job, /echo "MODEL_APPS_DOWNGRADE_SCRIPTS=\$RUNNER_TEMP\/model-apps-downgrade\/plugins\/model-apps\/scripts" >> "\$GITHUB_ENV"/, `${id} names it to the later steps`);
     assert.ok(fetchAt < job.search(SUITE_RUN), `${id} fetches it before the suite runs`);
   }
+});
+
+// The strict XML reader's oracle test (strict-xml-oracle.test.js) needs the xmldom the vendored SDK bundles, which the bundle no longer
+// installs as a global, and FAILS in CI without it (helpers/xmldom-oracle.js): the job that runs the suite installs it at the version the
+// provenance records - read from the provenance in the step, never written again here, so a re-vendor that moves xmldom moves the oracle
+// with it - outside the plugin, without install scripts, and names its folder before the suite runs.
+test('the model-apps CI workflow gives every suite run the xmldom the vendored SDK bundles, at the version its provenance records', () => {
+  const wf = fs.readFileSync(WORKFLOW, 'utf8');
+  for (const id of ['test-model-apps-scripts']) {
+    const job = workflowJob(wf, id);
+    const readAt = job.indexOf("version=$(node -p \"require('./plugins/model-apps/scripts/vendor/cds-maker-sdk.provenance.json').thirdPartyPackages['@xmldom/xmldom']\")");
+    assert.ok(readAt >= 0, `${id} reads the version from the vendored SDK's provenance`);
+    assert.ok(job.includes('npm install --prefix "$RUNNER_TEMP/xmldom-oracle" --no-save --ignore-scripts --no-audit --no-fund "@xmldom/xmldom@$version"'), `${id} installs that version under RUNNER_TEMP with --ignore-scripts`);
+    assert.match(job, /echo "XMLDOM_ORACLE_PATH=\$RUNNER_TEMP\/xmldom-oracle\/node_modules\/@xmldom\/xmldom" >> "\$GITHUB_ENV"/, `${id} names it to the later steps`);
+    assert.ok(readAt < job.search(SUITE_RUN), `${id} installs it before the suite runs`);
+  }
+});
+
+// The vendor build's guards (vendor-build-hosting-steps.test.js) skip without the build's pinned tools, which the suite job does not install:
+// one job installs them from the build's own lockfile and runs that file where a missing tool is a failure, not a skip.
+test('the model-apps CI workflow runs the vendor build\'s guards once with the build\'s locked tools, where a missing tool fails', () => {
+  const job = workflowJob(fs.readFileSync(WORKFLOW, 'utf8'), 'test-model-apps-vendor-build-tools');
+  assert.match(job, /^ {12}VENDOR_BUILD_TOOLS_REQUIRED: "1"[ \t]*$/m, 'a missing tool fails');
+  assert.match(job, /^ {14}working-directory: plugins\/model-apps\/scripts\/_vendor-build\n {14}run: npm ci --ignore-scripts --no-audit --no-fund[ \t]*$/m, 'the tools come from the build\'s lockfile');
+  assert.match(job, /^ {14}working-directory: evals\/model-apps\/suite\n {14}run: node --test scripts\/tests\/vendor-build-hosting-steps\.test\.js[ \t]*$/m, 'and the guards run');
+});
+
+// The command-line differential's `check` (cli-differential.test.js) records the scenarios from the tree of the commit each committed
+// baseline was recorded at, which a shallow checkout does not have, and FAILS in CI without it: the job that runs the suite fetches
+// exactly the commits the baselines name. They are read from the baseline files, never written again here, so a baseline recorded again
+// at another commit fails this test until the workflow fetches that one (and a commit no baseline names any more is not fetched for nothing).
+test('the model-apps CI workflow gives every suite run the commit each committed command-line baseline was recorded at', () => {
+  const baselines = path.join(__dirname, 'fixtures', 'cli-baselines');
+  const commits = [...new Set(fs.readdirSync(baselines).filter((name) => name.endsWith('.json')).map((name) => JSON.parse(fs.readFileSync(path.join(baselines, name), 'utf8')).commit))].sort();
+  assert.ok(commits.length > 0 && commits.every((commit) => /^[0-9a-f]{40}$/.test(commit)), `every baseline names its commit in full: ${commits}`);
+  const wf = fs.readFileSync(WORKFLOW, 'utf8');
+  for (const id of ['test-model-apps-scripts']) {
+    const job = workflowJob(wf, id);
+    // The step, as written:
+    //   - name: fetch-cli-baseline-commits
+    //     shell: bash
+    //     run: git fetch --no-tags --depth=1 origin <sha> <sha>
+    const step = /^ {12}- name: fetch-cli-baseline-commits\n {14}shell: bash\n {14}run: git fetch --no-tags --depth=1 origin((?: [0-9a-f]{40})+)[ \t]*$/m.exec(job);
+    assert.ok(step, `${id} has a step fetch-cli-baseline-commits that fetches the baselines' commits by their hashes`);
+    assert.deepEqual(step[1].trim().split(' ').sort(), commits, `${id} fetches exactly the commits the committed baselines were recorded at`);
+    assert.ok(step.index < job.search(SUITE_RUN), `${id} fetches them before the suite runs`);
+  }
+});
+
+// A vendor build reads each shipped build from its commit (plugins/model-apps/scripts/_vendor-build/shipped-builds.js), which a shallow
+// checkout does not have: the job that runs the suite fetches exactly the commits shipped-builds.json lists, before the suite runs, so a
+// build added to the list fails this test until the workflow fetches it.
+test('the model-apps CI workflow gives every suite run the commit of every shipped build', () => {
+  const listed = require('../../../../../plugins/model-apps/scripts/_vendor-build/shipped-builds.js').shippedBuilds().slice().sort();
+  const job = workflowJob(fs.readFileSync(WORKFLOW, 'utf8'), 'test-model-apps-scripts');
+  // The step, as written:
+  //   - name: fetch-shipped-builds
+  //     shell: bash
+  //     run: git fetch --no-tags --depth=1 origin <sha> [<sha> ...]
+  const step = /^ {12}- name: fetch-shipped-builds\n {14}shell: bash\n {14}run: git fetch --no-tags --depth=1 origin((?: [0-9a-f]{40})+)[ \t]*$/m.exec(job);
+  assert.ok(step, 'test-model-apps-scripts has a step fetch-shipped-builds that fetches the shipped builds by their hashes');
+  assert.deepEqual(step[1].trim().split(' ').sort(), listed, 'it fetches exactly the shipped builds');
+  assert.ok(step.index < job.search(SUITE_RUN), 'it fetches them before the suite runs');
 });
 
 // The eval tests and runners read committed fixtures, which a Windows checkout gives CRLF line ends, and the routing runner starts agent CLIs as
@@ -830,6 +974,20 @@ function matrixList(job, key) {
   }
   return items;
 }
+
+function windowsShardRows(job) {
+  const lines = job.split('\n');
+  const at = lines.indexOf('                include:');
+  assert.ok(at >= 0, 'the suite explicitly includes the extra Windows parts');
+  const rows = [];
+  for (const line of lines.slice(at + 1)) {
+    if (!line.startsWith('                    ')) break;
+    const row = /^ {20}- \{ os: (\S+), node: (\d+), shard: (\d+) \}$/.exec(line);
+    assert.ok(row, `each additional suite row names its exact cell and part: ${line}`);
+    rows.push(row.slice(1));
+  }
+  return rows;
+}
 test('the model-apps CI workflow runs the eval job on every system and Node version the suite job runs on, and the lexer oracles on both Node versions', () => {
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
   const suite = workflowJob(wf, 'test-model-apps-scripts');
@@ -844,6 +1002,20 @@ test('the model-apps CI workflow runs the eval job on every system and Node vers
   assert.match(evals, /^ {12}fail-fast: false[ \t]*$/m, 'and one entry that fails does not cancel the others');
   assert.deepStrictEqual(matrixList(oracles, 'node'), matrixList(suite, 'node'), 'the lexer oracles run on every Node version');
   assert.match(oracles, /^ {18}node-version: \$\{\{ matrix\.node \}\}[ \t]*$/m);
+});
+
+test('every model-apps CI suite cell compares data-fix parity offline', () => {
+  const { readRecord, needsBase } = require('./helpers/data-fix-parity-record.js');
+  const suite = workflowJob(fs.readFileSync(WORKFLOW, 'utf8'), 'test-model-apps-scripts');
+  const platforms = { 'ubuntu-latest': 'linux', 'windows-latest': 'win32', 'macos-latest': 'darwin' };
+  const record = readRecord();
+  for (const os of matrixList(suite, 'os')) {
+    assert.ok(platforms[os], `the platform for ${os} is known`);
+    for (const major of matrixList(suite, 'node')) {
+      assert.equal(needsBase(record, platforms[os], `node${major}`), false, `${os} on Node ${major} has a parity record`);
+    }
+  }
+  assert.doesNotMatch(suite, /fetch-data-fix-journal-base/);
 });
 
 // One job could not run the whole suite inside its time limit on a hosted Windows runner, so each job that runs it runs one part of it
@@ -861,9 +1033,15 @@ test('the model-apps CI workflow runs every test file exactly once a cell: the s
     assert.strictEqual(runs.length, 1, `${id} runs the suite once`);
     const run = SUITE_RUN.exec(job);
     assert.ok(run, `${id} runs the part its matrix entry names`);
-    const total = Number(run[1]);
-    assert.deepStrictEqual(matrixList(job, 'shard'), Array.from({ length: total }, (_, at) => String(at + 1)), `${id}'s parts are 1 to ${total}`);
-    assert.match(job, new RegExp(`^ {8}name: ${id} \\(.*part \\$\\{\\{ matrix\\.shard \\}\\} of ${total}\\)[ \\t]*$`, 'm'), `${id}'s name says which part`);
+    assert.equal(run[1], SHARD_TOTAL, 'the Windows shard total agrees with the duration check; Linux and macOS run four');
+    const base = matrixList(job, 'shard');
+    assert.deepStrictEqual(base, ['1', '2', '3', '4']);
+    const extra = windowsShardRows(job);
+    const additionalParts = Array.from({ length: DRIFT.parts - base.length }, (_, index) => String(base.length + index + 1));
+    assert.deepStrictEqual(extra, matrixList(job, 'node').flatMap((node) => additionalParts.map((shard) => ['windows-latest', node, shard])),
+      'each Windows Node version receives its additional parts exactly once, and no other cell does');
+    assert.ok(job.split('\n').some((line) => line.startsWith(`        name: ${id} (`) &&
+      line.endsWith('part ${{ matrix.shard }} of ' + run[1] + ')')), `${id}'s name and invocation agree`);
   }
   const suite = workflowJob(wf, 'test-model-apps-scripts');
   const posix = suite.slice(suite.indexOf('- name: run-model-apps-posix-cells'));

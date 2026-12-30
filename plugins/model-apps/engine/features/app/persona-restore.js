@@ -1,6 +1,7 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // The explicit managed download's persona proof (download-model-app.js --include-managed --managed-manifest <file>): a persona a
-// restored declared process flow's `securityRoles` name, read back from the role a build made for it — written only when a
+// restored declared process flow's `securityRoles` name, read back from the role a build made for it - written only when a
 // rebuild of the downloaded spec provably leaves that role EXACTLY as it is.
 //
 // WHY exactness, not a best guess. `personas[]` is not a reference to a role: a build OWNS the persona's role. It reuses the
@@ -11,13 +12,17 @@
 // persona is proved, all or nothing, and the download refuses (and names why) on anything it cannot prove:
 //   a. role: exactly one role of that name in the ROOT business unit (a written persona carries no businessUnitId, so the build
 //      looks there), unmanaged (`ismanaged === false`, strictly) and carrying SDK_ROLE_MARKER. Any other row of the name there
-//      would make the build refuse the persona; more than one marked row, likewise. A lookup cut short proves neither.
+//      would make the build refuse the persona; more than one marked row, likewise. A lookup cut short proves neither. The account the
+//      download runs as made it and changed it last: a build reuses only such a role (role-privileges.js classifyPersonaRow, the same
+//      rule), so a persona written from any other would stop the next build of whoever downloaded it.
 //   b. solution: the role is in the app's solution (solutioncomponent type 20), or a build would add it.
 //   c. app: whether the role is associated with the app (appmodules(<id>)/appmoduleroles_association, every page, each row
 //      naming a role; a malformed or incomplete answer refuses) is `appAccess`.
 //   d. privileges: every privilege the role holds (roleprivileges, paged to the end, depth from privilegedepthmask) maps to a
 //      table, and to an access a persona can declare, through the table metadata. A privilege no table carries (e.g.
-//      prvExportToExcel) cannot be declared, so a build would remove it: refused.
+//      prvExportToExcel) cannot be declared, so a build would remove it: refused. The named privileges the service keeps in
+//      every role at organization depth are left out before that, whether a table carries them (as tables do for SharePoint) or
+//      not: they are not access anyone declared, and do not make the role differ. The same privilege at another depth is.
 //   e. exactness: the candidate persona, mapped through personaRoleSpecFor (which adds the appmodule read unless appAccess is
 //      false) and compiled as the SDK compiles it (role-privileges.js compileRolePrivileges), must equal the held set both
 //      ways: the same privileges at the same depths.
@@ -29,7 +34,7 @@
 // a persona several flows name, and the metadata several personas share, are read once.
 const { odataLit } = require('../../contract/odata.js');
 const { SDK_ROLE_MARKER, BPF_ROLE_ACCESS } = require('../../contract/app-spec.js');
-const { depthFromMask, compileRolePrivileges, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK } = require('../security/role-privileges.js');
+const { classifyPersonaRow, depthFromMask, compileRolePrivileges, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK, SERVICE_ROLE_PRIVILEGES } = require('../security/role-privileges.js');
 const { appRoleIdsComplete } = require('./app-roles.js');
 const { readSolutionMembers } = require('../../managed/membership.js');
 const { hasMoreOf } = require('../../support/query-completeness.js');
@@ -38,6 +43,8 @@ const { hasMoreOf } = require('../../support/query-completeness.js');
 const { personaRoleSpecFor } = require('./persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../security/role-lookup.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { diagnosticText } = require('../../contract/token-shapes.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The one job a persona read from a role carries: the role says what it may do, not which job each privilege serves.
 const JOB_NAME = 'Privileges read from the environment';
@@ -45,7 +52,7 @@ const JOB_NAME = 'Privileges read from the environment';
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/solutioncomponent
 const ROLE_COMPONENT = 20;
 // Every table with the privileges it exposes, in one metadata read: what maps a held privilege id back to its table. A row:
-//   { "LogicalName": "account", "Privileges": [ { "PrivilegeId": "<guid>", "Name": "prvReadAccount", "PrivilegeType": "Read", … } ] }
+//   { "LogicalName": "account", "Privileges": [ { "PrivilegeId": "<guid>", "Name": "prvReadAccount", "PrivilegeType": "Read", ... } ] }
 // Metadata is answered whole (no paging); an answer that says otherwise is not trusted.
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api
 const TABLES_PATH = '/EntityDefinitions?$select=LogicalName,Privileges';
@@ -53,7 +60,7 @@ const TABLES_PATH = '/EntityDefinitions?$select=LogicalName,Privileges';
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const lc = (v) => String(v == null ? '' : v).trim().toLowerCase();
 const bare = (v) => lc(v).replace(/[{}]/g, '');
-const messageOf = (e) => String((e && e.message) || e).slice(0, 200);
+const messageOf = (e) => diagnosticText((e && e.message) || e).slice(0, 200);
 const listed = (items) => (items.length > 3 ? `${items.slice(0, 3).join(', ')} and ${items.length - 3} more` : items.join(', '));
 const rank = (depth) => DEPTH_RANK[lc(depth)] || 0;
 // Dataverse depth name -> App Spec scope, and PrivilegeType -> App Spec access token (the SDK's spelling, `appendTo`).
@@ -66,18 +73,19 @@ const SCOPE_ORDER = ['user', 'businessUnit', 'parentChild', 'organization'];
  * A prover over the download's SDK for the app `appUniqueName` in solution `solutionUniqueName`:
  *   prove(name)                      -> { ok: true, name, persona, roleId, held } | { ok: false, why }
  *   flowGrantsMissing(proof, table)  -> null when the proved role holds the flow grants on `table`, else why not
+ * `callerId` answers the id of the account the download runs as; it is asked only when a role is there to judge.
  * `persona` is the spec entry to write; `held` is Map<privilegeId, depth name>. A read that fails is a refusal, never a pass.
  */
-function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
+function createPersonaProver({ sdk, appUniqueName, solutionUniqueName, callerId }) {
   const memos = new Map();
   const memo = (key, fn) => {
     if (!memos.has(key)) memos.set(key, fn());
     return memos.get(key);
   };
-  const query = (table, options) => sdk.queryRecords(table, options);
+  const query = (table, options) => familiesOf(sdk).records.queryRecords(table, options);
   const buCache = {};
   const tablePrivileges = (table) => memo(`table:${table}`, async () => {
-    const rows = await sdk.getEntityPrivileges(table);
+    const rows = await familiesOf(sdk).security.getEntityPrivileges(table);
     if (!Array.isArray(rows) || !rows.length) throw new Error('no privileges were answered');
     return rows;
   });
@@ -89,6 +97,7 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
     if (!Array.isArray(body.value)) throw new Error('the answer carries no list of tables');
     if (body['@odata.nextLink']) throw new Error('the answer says more tables exist');
     const out = new Map();
+    const names = new Map(); // privilege id -> its one name, or null when two rows name it differently
     for (const t of body.value) {
       const table = lc(t && t.LogicalName);
       if (!table) continue;
@@ -97,12 +106,13 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
         if (!GUID_RE.test(id)) continue;
         if (!out.has(id)) out.set(id, []);
         out.get(id).push(table);
+        names.set(id, names.has(id) && names.get(id) !== p.Name ? null : p.Name);
       }
     }
     // A privilege several tables share (the activity tables do) is declared on the first in this order; the exactness gate
     // proves the choice compiles back to the same privilege.
     for (const list of out.values()) list.sort();
-    return out;
+    return { tablesOf: out, names };
   });
   const members = () => memo('members', async () => {
     try { return await readSolutionMembers(sdk, solutionUniqueName, [ROLE_COMPONENT]); } catch { return null; }
@@ -110,15 +120,21 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
   // Strict on purpose (app-roles.js appRoleIdsComplete): an id missing from this answer is written as `appAccess: false`, which
   // a build turns into a dissociation, so only every page, each row naming a role, is an answer.
   const appRoles = () => memo('app', () => appRoleIdsComplete(sdk, appUniqueName));
-  // Names for a refusal: best effort, the ids stand in when the names cannot be read.
+  // Lower case, or '' when it is not known: a missing answer, or one that is no account's id.
+  const caller = () => memo('caller', async () => {
+    try { const id = bare(await callerId()); return GUID_RE.test(id) ? id : ''; } catch { return ''; }
+  });
+  // A complete name read can prove service-retained privileges. Otherwise the IDs stand in for their names in a refusal.
   async function privilegeNames(ids) {
-    const shown = ids.slice(0, 3);
-    let names = new Map();
+    const shown = ids.slice(0, SERVICE_ROLE_PRIVILEGES.length + 3);
     try {
-      const rows = await query('privilege', { select: ['privilegeid', 'name'], filter: shown.map((id) => `privilegeid eq ${id}`).join(' or ') });
-      names = new Map((Array.isArray(rows) ? rows : []).map((r) => [bare(r && r.privilegeid), r && r.name]));
+      const rows = await query('privilege', { select: ['privilegeid', 'name'], filter: shown.map((id) => `privilegeid eq ${odataGuid(id)}`).join(' or ') });
+      if (Array.isArray(rows) && hasMoreOf(rows) !== true && rows.length === shown.length) {
+        const names = new Map(rows.map((r) => [bare(r && r.privilegeid), r && r.name]));
+        if (new Set(names.values()).size === shown.length && shown.every((id) => typeof names.get(id) === 'string' && names.get(id))) return names;
+      }
     } catch { /* the ids are named instead */ }
-    return ids.map((id) => names.get(id) || id);
+    return new Map();
   }
 
   async function proveRole(name) {
@@ -127,7 +143,7 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
     if (!bu) return refuse('the root business unit could not be read');
     let rows;
     try {
-      rows = await query('role', { select: ['roleid', 'name', 'description', 'ismanaged'], filter: `name eq '${odataLit(name)}'${roleBuClause(bu)}`, top: 5 });
+      rows = await query('role', { select: ['roleid', 'name', 'description', 'ismanaged', '_createdby_value', '_modifiedby_value'], filter: `name eq '${odataLit(name)}'${roleBuClause(bu)}`, top: 5 });
     } catch (e) {
       return refuse(`its role could not be read (${messageOf(e)})`);
     }
@@ -144,6 +160,13 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
     if (rows.length > 1) return refuse(`more than one role made by a build is named '${name}' in the root business unit`);
     const roleId = bare(rows[0].roleid);
     if (!GUID_RE.test(roleId)) return refuse('its role row carries no id');
+    const me = await caller();
+    if (!me) return refuse('the account this download runs as could not be read, so it is not known whether a build may change its role');
+    const kind = classifyPersonaRow(rows[0], me);
+    if (kind === 'otherCreator' || kind === 'otherModifier') {
+      return refuse(`its role was ${kind === 'otherCreator' ? 'made' : 'last changed'} by another account than the one this download runs as, and a build under this one refuses to change it`);
+    }
+    if (kind !== 'owned') return refuse('who made its role and changed it last could not be read');
     const roleName = typeof rows[0].name === 'string' && rows[0].name.trim() ? rows[0].name.trim() : name;
 
     const held = await members();
@@ -153,10 +176,10 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
     if (!app || !app.ok) return refuse(`whether the app is associated with its role could not be read (${(app && app.reason) || 'no answer'})`);
     const appAccess = app.roleIds.includes(roleId);
 
-    // roleprivileges rows: { "privilegeid": "<guid>", "privilegedepthmask": 8 } — the mask is a bitmask (depthFromMask).
+    // roleprivileges rows: { "privilegeid": "<guid>", "privilegedepthmask": 8 } - the mask is a bitmask (depthFromMask).
     let privRows;
     try {
-      privRows = await query('roleprivileges', { select: ['privilegeid', 'privilegedepthmask'], filter: `roleid eq ${roleId}`, paginate: true });
+      privRows = await query('roleprivileges', { select: ['privilegeid', 'privilegedepthmask'], filter: `roleid eq ${odataGuid(roleId)}`, paginate: true });
     } catch (e) {
       return refuse(`the privileges of its role could not be read (${messageOf(e)})`);
     }
@@ -170,14 +193,22 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
     }
 
     let tablesOf;
+    const isServices = (id, name) => depths.get(id) === SCOPE_DEPTH.organization && SERVICE_ROLE_PRIVILEGES.includes(name);
     try {
-      tablesOf = await privilegeTables();
+      const carried = await privilegeTables();
+      tablesOf = carried.tablesOf;
+      // A Global read a maker declared on one of the four cannot be told from what the service keeps. Leaving it out changes nothing in the
+      // environment: the service keeps it in the role whatever a build sends.
+      for (const id of [...depths.keys()]) if (isServices(id, carried.names.get(id))) depths.delete(id);
     } catch (e) {
       return refuse(`which table each privilege of its role belongs to could not be read (${messageOf(e)})`);
     }
     const unmapped = [...depths.keys()].filter((id) => !tablesOf.has(id));
     if (unmapped.length) {
-      return refuse(`its role holds ${unmapped.length} privilege(s) no table carries (${listed(await privilegeNames(unmapped))}); a persona declares table privileges only, so a build would remove them`);
+      const names = await privilegeNames(unmapped);
+      const unexplained = unmapped.filter((id) => !isServices(id, names.get(id)));
+      if (unexplained.length) return refuse(`its role holds ${unexplained.length} privilege(s) no table carries (${listed(unexplained.map((id) => names.get(id) || id))}); a persona declares table privileges only, so a build would remove them`);
+      for (const id of unmapped) depths.delete(id);
     }
     const nameOf = new Map();
     const readTable = async (table) => {

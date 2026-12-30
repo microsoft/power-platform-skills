@@ -2,7 +2,7 @@
 // The `grant` port: which rights the host's grant gives this invocation over one app. The host binds the answer to the pinned
 // credential binding and the target; the engine binds the version into the approval, and checks it again at dispatch.
 //
-// rightsFor({ app }) → { rights: [name, …], version } | null (no grant). `rights` are unique, non-empty names; `version` is an
+// rightsFor({ app }) -> { rights: [name, ...], version } | null (no grant). `rights` are unique, non-empty names; `version` is an
 // opaque non-empty string that changes whenever the rights do. An additive grant is never delete authority: what a right means
 // is the engine's to decide, not the host's. A rejection is "unknown", never "no grant".
 

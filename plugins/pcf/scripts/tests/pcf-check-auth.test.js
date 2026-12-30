@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // scripts/check-auth.js is model-apps' script, shipped here byte for byte (scripts/validate-plugin-copies.js keeps
 // the two equal). Its sign-in text was written for model-apps' flows ("discover connections", "table/column/form/
 // view/app/page builds"), and pcf's deploy flow passes --require-pac, so the one run that printed that text was a

@@ -22,6 +22,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { treeOf } = require('./helpers/records-trace.js');
+const { pinDeadLeases } = require('./helpers/pid-gone.js');
 const harness = require('./helpers/records-harness.js');
 const { APP, ENV, ownershipFile, publishedName, publishedText, baselineBytes, lastRaw } = require('./helpers/records-page-patterns.js');
 const { acquireAppPagesLease, withAppBuildLease, buildLockName, canonicalPagesLockName, legacyPagesLockName, WORKSPACE_TAKE_ATTEMPTS } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
@@ -172,6 +173,7 @@ for (const [title, setup, pattern, arg] of KILLS) {
           await c.waitFor(new RegExp(`^stopped ${n}$`, 'm'));
           await c.kill();
           if (finisher === 'legacy') atStep[killer].push(treeOf(root));
+          pinDeadLeases(root, c.proc.pid);
           const at = `${killer} killed after step ${n} (${probe[killer][n - 1]}), ${finisher} running it again`;
           assert.equal((await harness.runOne(finisher, root, pattern, arg)).outcome, 'done', at);
           assert.deepEqual(plain(root), expected.legacy, at);
@@ -298,6 +300,7 @@ for (const [family, pattern, arg] of HELD) {
       await c.waitFor(/^held /m);
       assert.equal((await harness.runOne(taker, other, pattern, arg)).outcome, 'busy', `${holder} holds in another process, ${taker} takes`);
       await c.kill();
+      assert.ok(pinDeadLeases(other, c.proc.pid).files.length > 0, 'the killed holder owned the lease');
       assert.equal((await harness.runOne(taker, other, pattern, arg)).outcome, 'done', 'once the holder is gone');
     }
   });

@@ -2,9 +2,9 @@
 'use strict';
 
 // Writes two files into a working dir to make it editor-friendly:
-//   package.json   — installable manifest with the deps from
+//   package.json   - installable manifest with the deps from
 //                    engine/features/pages/supported-dependencies.js
-//   genpage.d.ts   — ambient global declarations only: `window.Xrm` and
+//   genpage.d.ts   - ambient global declarations only: `window.Xrm` and
 //                    the bare `Xrm` identifier with the navigation/utility
 //                    surface used by generative pages, plus the
 //                    `__genpage_*` window cache-key index signature
@@ -14,7 +14,7 @@
 //
 // Run by the /genpage orchestrator in Phase 0.5 (after working-dir creation).
 // Keeps existing files by default, but an existing package.json must already list
-// every package the requested features need — otherwise the run fails (exit 2) and
+// every package the requested features need - otherwise the run fails (exit 2) and
 // names them, rather than report success over a manifest `npm install` cannot use.
 // A package present at a different version is kept and reported as `versionDrift`.
 // Pass --force to overwrite.
@@ -49,7 +49,7 @@ const {
   comparePackageDependencies,
   buildAmbientDeclarations,
 } = require('../engine/features/pages/workspace-manifest.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 
 const VALID_FEATURES = new Set(Object.keys(FEATURE_RUNTIME_KEYS));
 
@@ -118,26 +118,26 @@ function main() {
     args = parseArgs(process.argv.slice(2));
   } catch (err) {
     makeWritesBlocking(process.stdout, process.stderr);
-    console.error(`error: ${err.message}`);
+    console.error(`error: ${composedText(err.message)}`);
     process.exit(1);
   }
 
   const workingDir = path.resolve(args.positional[0]);
   const slug = args.positional[1];
 
-  // A refusal is printed, and the process ends, where the check decides it — inside the inspection's `try`, so a print that fails there
+  // A refusal is printed, and the process ends, where the check decides it - inside the inspection's `try`, so a print that fails there
   // is answered as a failure to inspect the folder, as it always was.
   const { approvedRoot } = host().approveWorkingFolder(workingDir, {
     refuse: (line) => {
       makeWritesBlocking(process.stdout, process.stderr);
-      console.error(`error: ${line}`);
+      console.error(`error: ${composedText(line)}`);
       process.exit(2);
     },
   });
 
   if (!/^[a-z][a-z0-9-]*$/.test(slug)) {
     makeWritesBlocking(process.stdout, process.stderr);
-    console.error(`error: page-slug must be kebab-case (got: ${slug})`);
+    console.error(`error: page-slug must be kebab-case (got: ${composedText(slug)})`);
     process.exit(1);
   }
 
@@ -147,7 +147,7 @@ function main() {
     ({ pkgResult, dtsResult } = host().writePageManifest({ workingDir, slug, features: args.features, force: args.force, approvedRoot }));
   } catch (err) {
     makeWritesBlocking(process.stdout, process.stderr);
-    console.error(`error: ${err.message}`);
+    console.error(`error: ${composedText(err.message)}`);
     process.exit(2);
   }
 

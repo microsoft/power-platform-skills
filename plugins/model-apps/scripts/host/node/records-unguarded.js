@@ -5,13 +5,13 @@
 //   'distrust-marker'   create  as markDistrusted: '<name>.tmp' written, then renamed with renameWithRetry. Same bytes there:
 //                               done (a lost reply); other bytes: conflict.
 //                       retire  as clearDistrust: unlink; absent is done.
-//   'page-ownership'    create-if-absent  as saveRecord (host/page-ownership-records.js): the record read first; absent →
-//                               writeFileAtomic (fsynced temporary, renamed with renameWithRetry), done; the same bytes there →
-//                               kept; other bytes → conflict (today's saveRecord returns the record there, or throws for a
+//   'page-ownership'    create-if-absent  as saveRecord (host/page-ownership-records.js): the record read first; absent ->
+//                               writeFileAtomic (fsynced temporary, renamed with renameWithRetry), done; the same bytes there ->
+//                               kept; other bytes -> conflict (today's saveRecord returns the record there, or throws for a
 //                               creation receipt with another name: the caller decides, from a read).
 //                       retire  as completePendingCreations / completePageDeletions: unlink; absent is done.
 //   'page-published'    replace  as writePublishedPages (host/page-publish-records.js): writeFileAtomic, no read first.
-//   'deployed-baseline' replace  as writeBaseline (host/deployed-baseline.js): writeFileAtomic { retryLock: false } — one
+//   'deployed-baseline' replace  as writeBaseline (host/deployed-baseline.js): writeFileAtomic { retryLock: false } - one
 //                               rename, never retried; best-effort, as today.
 // Each commits at its rename (a retirement at its unlink); a rename that fails answers `uncertain`, any earlier failure rejects.
 // The bytes are written masked (./records.js onDisk); a create-if-absent whose input that masking would change is refused as
@@ -19,8 +19,8 @@
 //
 // THE OUTER SCOPE. A page-ownership record is written only under a live pages or app lease, a published-pages record under a
 // live pages lease, as today's build and teardown write them: `under` must be a handle in THIS adapter's own lease table, still
-// active, of a family the row names; anything else — none, an ended lease, another adapter's, another family's, an object of the
-// same shape — is misuse, and nothing is written. It is checked again right before the rename or unlink, in the same
+// active, of a family the row names; anything else - none, an ended lease, another adapter's, another family's, an object of the
+// same shape - is misuse, and nothing is written. It is checked again right before the rename or unlink, in the same
 // synchronous step (no await between), so a lease that ended first refuses and writes nothing. A row without an outer scope
 // (the distrust marker, the deployed baseline) refuses `under`.
 //

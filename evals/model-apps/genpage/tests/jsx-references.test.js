@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 
 // What a character reference in JSX renders (lib/jsx-references.js), as the evals read it: JSX text and a JSX attribute's
 // string decode `&#72;`, `&#x48;` and the compiler's named references (`&amp;`, `&eacute;`, `&nbsp;`), so a page shows

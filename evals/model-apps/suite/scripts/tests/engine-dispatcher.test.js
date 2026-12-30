@@ -47,6 +47,31 @@ test('app.plan through the dispatcher answers what build-model-app.js prints for
   assert.strictEqual(viaDispatcher.stderr, cli.stderr);
 });
 
+test('app.plan of an App Spec the validation refuses exits 1 through the dispatcher, as build-model-app.js does', (t) => {
+  const dir = workdir(t);
+  const spec = JSON.parse(fs.readFileSync(SAMPLE, 'utf8'));
+  fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify({ ...spec, entities: [] }));
+  const args = ['--env', ENV_URL, '--spec', '@app-spec.json', '--no-live-plan'];
+  const cli = run('build-model-app.js', args, dir);
+  const viaDispatcher = run('modelapps.js', ['app.plan', ...args], dir);
+  const [envelope] = lines(viaDispatcher.stdout);
+  assert.equal(envelope.result.ok, false, 'the plan itself failed its validation');
+  assert.strictEqual(cli.code, 1, cli.stderr);
+  assert.strictEqual(viaDispatcher.code, 1, viaDispatcher.stderr);
+});
+
+test('spec.render of an App Spec its app view cannot draw answers SPEC_INVALID with the findings, not the renderer\'s crash', (t) => {
+  const dir = workdir(t);
+  fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify({ pages: [null] }));
+  const r = run('modelapps.js', ['spec.render', '--spec', '@app-spec.json', '--view', 'app'], dir);
+  assert.strictEqual(r.code, 1, r.stderr);
+  const [envelope] = lines(r.stdout);
+  assert.strictEqual(envelope.ok, false);
+  assert.strictEqual(envelope.error.code, 'SPEC_INVALID');
+  assert.strictEqual(envelope.error.outcome, 'nothing');
+  assert.ok(envelope.error.details.errors.includes('pages[0] must be an object'), JSON.stringify(envelope.error.details));
+});
+
 test('spec.lint through the dispatcher answers what lint-app-spec.js --json prints', (t) => {
   const dir = workdir(t);
   const cli = run('lint-app-spec.js', ['--json', '--spec', '@app-spec.json'], dir);
@@ -79,7 +104,7 @@ test('--batch runs several operations in one process and answers each in order, 
 test('--describe prints the catalogue the local profile allows', (t) => {
   const description = JSON.parse(run('modelapps.js', ['--describe'], workdir(t)).stdout);
   assert.strictEqual(description.profile.name, 'local');
-  assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.build', 'app.verify', 'app.read', 'app.teardown.plan', 'app.teardown', 'data.plan', 'data.add', 'data.fix', 'solution.provision', 'app.list', 'ai.preflight', 'page.sharedCheck', 'page.baseCheck', 'table.lookupMetadata', 'app.commandStates', 'connector.describe', 'connection.list', 'customApi.list', 'language.list', 'table.list', 'solution.inspect', 'spec.writeDoc', 'promotion.plan', 'solution.addPage', 'dataverse.request', 'solution.settings', 'dataverseOperation.list', 'connectionReference.create', 'entities.provision', 'app.create', 'page.upload', 'page.command', 'configuration.recover']);
+  assert.deepStrictEqual(description.operations.map((o) => o.id), ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.build', 'app.verify', 'app.read', 'app.teardown.plan', 'app.teardown', 'data.plan', 'data.add', 'data.fix', 'solution.provision', 'app.list', 'ai.preflight', 'page.sharedCheck', 'page.baseCheck', 'table.lookupMetadata', 'app.commandStates', 'connector.describe', 'connection.list', 'customApi.list', 'language.list', 'table.list', 'solution.inspect', 'spec.writeDoc', 'promotion.plan', 'solution.addPage', 'dataverse.request', 'dataverse.read', 'solution.settings', 'dataverseOperation.list', 'connectionReference.create', 'entities.provision', 'app.create', 'page.upload', 'page.command', 'configuration.recover']);
   for (const id of ['app.read', 'app.teardown.plan']) assert.strictEqual(description.operations.find((o) => o.id === id).native, true, id);
   // The dispatcher names each native operation it refuses, and the host module holds the command that runs each today: the two agree.
   assert.deepStrictEqual(Object.keys(require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js').NATIVE_COMMANDS), description.operations.filter((o) => o.native).map((o) => o.id));

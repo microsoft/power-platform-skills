@@ -48,7 +48,7 @@ test('a file outside the classified places is named with what to do, whatever th
   const planted = ['scripts/rv2-misc/rv2-stray.js', 'scripts/lib/stray.js', 'scripts/lib/telemetry-notes.js', 'scripts/notes.txt', 'scripts/host-extra/x.js',
     'scripts/tests/architecture-docs.test.js'];
   const kept = ['scripts/build-model-app.js', 'scripts/playwright-mcp-fullscreen.config.json', 'scripts/lib/telemetry/lib/index.js',
-    'scripts/lib/feature-flags.js', 'scripts/host/sdk-bundle.js', 'scripts/vendor/cds-maker-sdk.v2.core.cjs',
+    'scripts/lib/feature-flags.js', 'scripts/host/sdk-bundle.js', 'scripts/vendor/cds-maker-sdk.core.cjs',
     'scripts/_vendor-build/build.js'];
   const found = unclassifiedScripts([...kept, ...planted]);
   assert.deepEqual(found.map((s) => s.file), [...planted].sort());
@@ -189,9 +189,8 @@ const ROOTED = new RegExp(String.raw`\$\{?(?:CLAUDE_)?PLUGIN_ROOT\}?[\\/]+(scrip
 // A copy of the shared telemetry workflow (shared/skills/telemetry): its first command is Power Pages' own CLI, which this plugin
 // does not ship; the next line runs the synced CLI it does.
 const ROOTED_ELSEWHERE = { 'plugins/model-apps/skills/telemetry/telemetry-workflow.md': ['scripts/telemetry-config.js'] };
-// A path read out of ANOTHER commit, where it exists: the workflow takes the released SDK bundle out of the release it compares with
-// (`git cat-file blob FETCH_HEAD:<path>`, scripts/tests/helpers/previous-bundle.js), and that bundle is no longer in this tree.
-const AT_ANOTHER_COMMIT = { '.github/workflows/model-apps-script-tests.yml': ['scripts/vendor/cds-maker-sdk.cjs'] };
+// A path read out of ANOTHER commit, where it exists (`git cat-file blob FETCH_HEAD:<path>`), by the file that names it. None today.
+const AT_ANOTHER_COMMIT = {};
 
 // The arguments of the call whose '(' is at `open`, each a list of tokens, split at the commas of its own depth.
 function callArgs(t, open) {
@@ -282,8 +281,9 @@ function joinedPaths(src, abs) {
 const requirable = (abs) => ['', '.js', '.cjs', '.mjs', '.json'].some((ext) => fs.existsSync(abs + ext));
 const underPlugin = (abs) => {
   const rel = path.relative(PLUGIN_ROOT, abs).split(path.sep).join('/');
-  // A package folder (the vendor build's node_modules) is installed by npm when that build runs, never committed.
-  return /^(scripts|engine)(\/|$)/.test(rel) && !/(^|\/)node_modules(\/|$)/.test(rel) ? rel : null;
+  // A package folder (the vendor build's node_modules) is installed by npm when that build runs, and the build's gitignored .work/
+  // holds the scratch folders it makes (mkdtemp prefixes) while it runs; neither is ever committed.
+  return /^(scripts|engine)(\/|$)/.test(rel) && !/(^|\/)(node_modules|\.work)(\/|$)/.test(rel) ? rel : null;
 };
 // A path joined into the suite's test trees (the evaluation harness loads the suite's SDK realms that way), as the suite names it.
 const underSuite = (abs) => {

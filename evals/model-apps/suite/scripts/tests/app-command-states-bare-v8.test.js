@@ -10,7 +10,9 @@ const { registeredEngine } = require('../../engine/tests/helpers/registered-engi
 const { engineRealm } = require('../../engine/tests/helpers/strict-sdk-realms.js');
 const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 
-const { engineDir } = registeredEngine();
+// The registered hosting profile has these cells 'later' or 'off' (engine/tests/hosted-scope.test.js); the engine here opens them
+// (helpers/registered-engine.js hostingOn), so the hosted path a later change enables stays proved: safe diagnostics, the same ports.
+const { engineDir } = registeredEngine({ hostingOn: ['app.commandStates'] });
 
 // app.commandStates: its reads are the engine's own (features/commands/command-state-transport.js and command-state-read.js), so the
 // proof is at the HTTP: in the bare realm, the engine's HTTP client over a byte transport to the command line's fake environment

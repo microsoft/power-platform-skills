@@ -1,6 +1,6 @@
 'use strict';
 // The rows of connection.list (operations/connection-list.js), moved verbatim from scripts/list-connections.js: a connection as a row
-// whatever source gave it (the SDK's read, or a row of `pac connection list` — the script's parsers hand theirs to mapConnectionRow),
+// whatever source gave it (the SDK's read, or a row of `pac connection list` - the script's parsers hand theirs to mapConnectionRow),
 // the environment's connection references as rows, and which connections a reference is bound to. Pure: no read, no clock. The
 // order of names is the caller's `compare(a, b)`: the command line has always ordered them by its host's locale (String#localeCompare),
 // which the engine does not reach (it answers the same on every host), so the host hands its collation in (connection.list's port).
@@ -46,7 +46,7 @@ function extractConnectorId(connectionId) {
 
 // A connection of the SDK as a row of this script's output: the three fields PAC's row has (its Id, API Id and Name columns, which the
 // parsers of scripts/list-connections.js read into connectionId, connectorId and displayName). The row goes through the same mapper as a PAC row, so a name is
-// trimmed and an empty one falls back to the connector's id exactly as it does there — the two sources give the same row for the same
+// trimmed and an empty one falls back to the connector's id exactly as it does there - the two sources give the same row for the same
 // connection (measured on a Public environment: the same ids, API ids and names). The SDK's `statuses` and `connectorName` are not
 // part of the row PAC gives, so they are not part of this one.
 function connectionRowFromSdk(connection) {
@@ -80,7 +80,7 @@ function sortReadyToBindFirst(connections, connectionReferences, compare) {
       const refs = refsForConnection(connection, connectionReferences);
       // "Ready to bind" means a connectionreference is actually bound to THIS
       // connection (its connectionId matches). Matching only by connectorId is
-      // not enough — that reference may be bound to a different connection (or
+      // not enough - that reference may be bound to a different connection (or
       // none), so binding a page to it here would not resolve at runtime. The
       // broader `connectionReferences` list still includes connector-id matches
       // for operator convenience.

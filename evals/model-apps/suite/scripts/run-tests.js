@@ -11,14 +11,17 @@
 // Usage:
 //   node scripts/run-tests.js [--shard=2/4]         # plugin suite only (or the second of its four parts)
 //   node scripts/run-tests.js --area teardown [--layer root] [--kind behaviour,pin] [--list]   # stamped files only (tests/helpers/test-select.js); never the merge gate
+//   node scripts/run-tests.js --changed [<git-ref>] [--why] [--list]   # only the files that reach what changed (tests/helpers/test-changed.js); never the merge gate
 //   node scripts/run-tests.js --with-sdk <sdk-repo>
 //   NODE20_BIN=C:/path/to/node20/dir node scripts/run-tests.js --with-sdk <sdk-repo>
 
 const { runGuardedTestSuite, reportAzCalls } = require('./tests/helpers/az-guard.js');
 const { shardOption, filesOfShard } = require('./tests/helpers/test-shard.js');
 const { selectedRun, summarize } = require('./tests/helpers/test-select.js');
-const { PLUGIN_ROOT } = require('./tests/helpers/plugin-root.js');
+const { PLUGIN_ROOT, findRepoRoot } = require('./tests/helpers/plugin-root.js');
+const { installPortRolesWatch, reportUnlisted } = require('./tests/helpers/port-roles-watch.js');
 const { spawnResultSync, withPathFirst } = require('../../../../plugins/model-apps/scripts/host/process-runner.js');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -181,6 +184,36 @@ function withTempDir(env, dir) {
   return { ...rest, TEMP: dir, TMP: dir, TMPDIR: dir };
 }
 
+// The plugin suite, WATCHED for a function an operation hands its host at a role the inventory of port roles does not list, and
+// for a call that carries more arguments than it lists (tests/helpers/port-roles.js, port-roles-watch.js): `unlisted` is each
+// such place, and the run fails on one. Every process the suite starts loads the
+// watcher (NODE_OPTIONS), which writes to a log in a folder of the run's own, outside the suite's temporary folder.
+// PORT_ROLES_WRITE=<file> adds every role the run saw to <file> instead — the input the inventory is written from — and then
+// only what the watch could not look into (`!unread`) is unlisted.
+function runWatchedSuite(files, options, { env = process.env, tempParent = os.tmpdir() } = {}) {
+  const rolesFile = env.PORT_ROLES_WRITE || null;
+  const roles = installPortRolesWatch(tempParent, { all: rolesFile !== null });
+  try {
+    const run = runPluginSuite(files, { ...options, env: roles.env(env) });
+    if (rolesFile !== null) fs.appendFileSync(rolesFile, roles.seen().map((line) => `${line}\n`).join(''));
+    return { ...run, unlisted: roles.unlisted() };
+  } finally {
+    try {
+      roles.remove();
+    } catch (error) {
+      process.stderr.write(`could not remove the port roles watch's folder: ${error.message}\n`);
+    }
+  }
+}
+
+// What --changed picks: test-changed.js in a process of its own (it says why).
+function changedBy(testsRoot, files, ref) {
+  const input = JSON.stringify({ repoRoot: findRepoRoot(testsRoot), testsRoot, files, ref });
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'tests', 'helpers', 'test-changed.js')], { input, encoding: 'utf8', maxBuffer: 1 << 27 });
+  if (result.error || result.status !== 0) throw new Error(result.stderr || (result.error && result.error.message) || 'the --changed selector failed');
+  return JSON.parse(result.stdout);
+}
+
 // `testsRoot` is the suite's root, which holds scripts/tests and engine/tests (evals/model-apps/suite); the suite runs there, so a test names
 // itself and its neighbours `scripts/tests/...`. `pluginRoot` is the product the tests exercise (plugins/model-apps).
 function main(argv, { testsRoot = path.join(__dirname, '..'), pluginRoot = PLUGIN_ROOT } = {}) {
@@ -206,12 +239,13 @@ function main(argv, { testsRoot = path.join(__dirname, '..'), pluginRoot = PLUGI
     return 2;
   }
   // Only the stamped files an --area, --layer or --kind asks for (tests/helpers/test-select.js); null without one, and the full run is as it was.
-  const selected = selectedRun(args, all, (file) => fs.readFileSync(path.join(testsRoot, file), 'utf8'), shard);
+  const readTest = (file) => fs.readFileSync(path.join(testsRoot, file), 'utf8');
+  const selected = selectedRun(args, all, readTest, shard, (ref) => changedBy(testsRoot, all, ref));
   if (selected && 'exit' in selected) { makeWritesBlocking(process.stdout, process.stderr); process.stdout.write(selected.stdout || ''); process.stderr.write(selected.stderr); return selected.exit; }
   const files = selected ? selected.files : filesOfShard(all, shard);
   process.stdout.write(`\n=== plugin node:test (${files.length} files${shard ? `, part ${shard.index} of ${shard.total}` : ''}) ===\n${selected ? selected.report : ''}`);
   const statusBefore = pluginStatus(pluginRoot);
-  const plugin = runPluginSuite(files, { cwd: testsRoot, watch: [pluginRoot] });
+  const plugin = runWatchedSuite(files, { cwd: testsRoot, watch: [pluginRoot] });
   const changed = statusAdded(statusBefore, pluginStatus(pluginRoot));
   results.push({ name: 'plugin node:test', ok: plugin.status === 0 });
   // What follows is this process's own report, and `process.exit(main())` follows it at once: blocking writes put it in the
@@ -225,7 +259,7 @@ function main(argv, { testsRoot = path.join(__dirname, '..'), pluginRoot = PLUGI
     process.stdout.write('A test must remove every file and folder it makes (scripts/tests/helpers/temp-dirs.js).\n');
   }
   results.push({ name: 'nothing left in the temporary folder', ok: plugin.left.length === 0 });
-  process.stdout.write(reportStrayFolders(plugin) + reportAzCalls(plugin.azCalls));
+  process.stdout.write(reportStrayFolders(plugin) + reportAzCalls(plugin.azCalls) + reportUnlisted(plugin.unlisted));
   results.push({ name: 'nothing made in the suite or plugin folder', ok: plugin.made.length === 0 });
   if (changed && changed.length) {
     process.stdout.write(`\n${changed.length} change(s) in the plugin folder (git status) that were not there before the suite ran:\n${changed.slice(0, 50).map((line) => `  ${line}\n`).join('')}A test must write into a temporary folder (scripts/tests/helpers/temp-dirs.js), never into plugins/model-apps.\n`);
@@ -233,6 +267,7 @@ function main(argv, { testsRoot = path.join(__dirname, '..'), pluginRoot = PLUGI
   const statusCheck = 'nothing changed in the plugin folder (git status)';
   results.push(changed ? { name: statusCheck, ok: changed.length === 0 } : { name: statusCheck, ok: true, skipped: 'git cannot say: no git, or not a checkout' });
   results.push({ name: 'no call to the stand-in az (by name, through a shell or the process runner)', ok: plugin.azCalls.length === 0 });
+  results.push({ name: 'no function and no argument position handed to a host that the inventory of port roles does not list', ok: plugin.unlisted.length === 0 });
 
   // 2) SDK Jest suite (opt-in, Node 20).
   if (sdkPath) {

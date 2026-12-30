@@ -87,23 +87,24 @@ const requiresOf = (source) => [...new Set([...source.matchAll(/\brequire\('([^'
 const line = (e) => `${e.kind} ${e.name} at ${e.file}:${e.line} (${e.owner})`;
 
 /**
- * @param {{ entries?: Record<string, string> | null, helpers?: Record<string, string>, mutate?: ((code: string) => string) | null }} options  `entries`: name → engine path
- *   (`'ports/cancel.js'`), bundled as one graph; left out (null), the realm evaluates the hosted single script itself —
+ * @param {{ entries?: Record<string, string> | null, helpers?: Record<string, string>, mutate?: ((code: string) => string) | null, root?: string }} options  `entries`: name → engine path
+ *   (`'ports/cancel.js'`), bundled as one graph; `root`: the engine folder bundled (default the plugin's; a test that opens a
+ *   hosting cell passes a copy from helpers/registered-engine.js); left out (null), the realm evaluates the hosted single script itself —
  *   `bundleEngine()` of engine/index.js, byte for byte what the worker is given — and `engine` is that script's completion value
  *   (the index's exports); `helpers`: name → a file in engine/tests/helpers, loaded in order.
  * @returns {{ realm: object, engine: Record<string, any>, bundle: { sha256: string, modules: object[] }, helpers: Record<string, any>,
  *   attach: (clock: object, entropy: object) => void, trespass: () => string[], globalsRead: () => string[] }}
  */
-function createHostedRealm({ entries = null, helpers = {}, mutate = null } = {}) {
+function createHostedRealm({ entries = null, helpers = {}, mutate = null, root = ENGINE_ROOT } = {}) {
   const realm = createStrictRealm({ mode: 'throw', bootstrap: BOOT });
-  const key = JSON.stringify(entries);
-  if (!bundles.has(key)) bundles.set(key, entries === null ? bundleEngine() : bundleEngine({ entries }));
+  const key = JSON.stringify([root, entries]);
+  if (!bundles.has(key)) bundles.set(key, entries === null ? bundleEngine({ root }) : bundleEngine({ root, entries }));
   // `mutate`: a negative control's edit of the bundled text (code → code), so a proof can show it catches a mutant; never cached.
   const bundle = mutate === null ? bundles.get(key) : { ...bundles.get(key), code: mutate(bundles.get(key).code) };
   const engine = realm.evaluate(bundle.code, { filename: 'hosted-engine.bundle.js', owner: 'engine', modules: bundle.modules });
   const linker = realm.evaluate(LINK, { filename: 'hosted-link.js', owner: 'harness' });
-  const byFile = entries === null ? new Map([[path.join(ENGINE_ROOT, 'index.js'), engine]])
-    : new Map(Object.entries(entries).map(([name, rel]) => [path.join(ENGINE_ROOT, ...rel.split('/')), engine[name]]));
+  const byFile = entries === null ? new Map([[path.join(root, 'index.js'), engine]])
+    : new Map(Object.entries(entries).map(([name, rel]) => [path.join(root, ...rel.split('/')), engine[name]]));
   const loaded = {};
   for (const [name, file] of Object.entries(helpers)) {
     const abs = path.join(__dirname, file);

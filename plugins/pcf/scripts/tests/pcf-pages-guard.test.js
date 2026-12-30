@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=gates layer=unit kind=behaviour
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 const { performance } = require('node:perf_hooks');
+const { measureMs, scalingTimes } = require('./helpers/scaling-times.js');
 const { scanSource, featureCoherence, gateSources } = require('../lib/pcf-code-gate.js');
 
 const FILE = 'src/pages-control.ts';
@@ -842,27 +843,14 @@ test('Pages proof keeps lexical this in arrows but not rebinding functions or cl
 //  - Where the gate exposes its work (lexer passes, the line-start table) the test counts that work.
 //    A count does not depend on load.
 //  - Otherwise the test times one fixture at a quarter of its size and at full size and bounds the
-//    growth. Linear work grows about 4x (2-6x measured); quadratic work grows 16x. A slow or busy
-//    machine slows both runs alike, so the ratio holds. Each side is the fastest of several runs, so
-//    a pause that hits one run is ignored, and a ratio over the limit is measured again (a real
-//    regression exceeds it every time).
+//    growth. Linear work grows about 4x (2-6x measured); quadratic work grows 16x. What a busy
+//    machine adds to a run is left out, and a ratio over the limit is measured again (a real
+//    regression exceeds it every time): helpers/scaling-times.js.
 //  - Every timed test keeps an absolute ceiling, at least 10x the old bound, as a catastrophe guard.
 const GROWTH_RUNS = 5;
-const GROWTH_ATTEMPTS = 3;
+const GROWTH_MOST_RUNS = 15;
 const GROWTH_LIMIT = 10;
 const CATASTROPHE_LIMIT_MS = 15000;
-
-function fastest(runs, fn) {
-  let best = Infinity;
-  for (let i = 0; i < runs; i += 1) {
-    const started = performance.now();
-    fn();
-    best = Math.min(best, performance.now() - started);
-    // Already past the catastrophe ceiling: more runs only make a failing test slower.
-    if (best > CATASTROPHE_LIMIT_MS) break;
-  }
-  return best;
-}
 
 // `build(scale)` returns the fixture at `scale` of its full size; `run(text)` returns the findings.
 // Returns the findings for the full-size fixture so the caller can keep asserting on them.
@@ -872,15 +860,10 @@ function assertLinearGrowth(t, label, build, run) {
   // The first runs pay for JIT compilation, which is not growth with size.
   run(small);
   run(small);
-  let growth = Infinity;
-  let fullMs = Infinity;
-  for (let attempt = 1; attempt <= GROWTH_ATTEMPTS && growth >= GROWTH_LIMIT; attempt += 1) {
-    const smallMs = fastest(GROWTH_RUNS, () => run(small));
-    fullMs = fastest(GROWTH_RUNS, () => run(full));
-    // Timer noise dominates below a millisecond, so do not divide by less.
-    growth = fullMs / Math.max(smallMs, 1);
-    t.diagnostic(`${label}: ${smallMs.toFixed(3)} ms at 1/4 size, ${fullMs.toFixed(3)} ms at full size, growth ${growth.toFixed(2)}x (attempt ${attempt})`);
-  }
+  // Timer noise dominates below a millisecond, so do not divide by less.
+  const bounds = { maxRatio: GROWTH_LIMIT, minSmall: 1, maxLarge: CATASTROPHE_LIMIT_MS, atLeast: GROWTH_RUNS, pairs: GROWTH_MOST_RUNS };
+  const { tSmall, tLarge: fullMs, ratio: growth } = scalingTimes(() => measureMs(() => run(small)), () => measureMs(() => run(full)), bounds);
+  t.diagnostic(`${label}: ${tSmall.toFixed(3)} ms at 1/4 size, ${fullMs.toFixed(3)} ms at full size, growth ${growth.toFixed(2)}x`);
   assert.ok(growth < GROWTH_LIMIT, `${label}: work grew ${growth.toFixed(2)}x for 4x the input; linear work grows about 4x and quadratic work 16x`);
   assert.ok(fullMs < CATASTROPHE_LIMIT_MS, `${label}: ${fullMs.toFixed(3)} ms exceeds ${CATASTROPHE_LIMIT_MS} ms`);
   return run(full);
@@ -1406,7 +1389,7 @@ test('Fixed-id detection keeps later JSX after unmatched braces and inside templ
 //     every finding reads the text again each time, so it passes the limit by orders of magnitude. The count
 //     cannot see a loop that reads text[at] or a linear table search.
 //  2. A growth ratio (assertLinearGrowth) of the real scan, which catches the first of those. It reads the clock, so it is not
-//     load-independent: it compares the fastest of several runs at a quarter of the size with the same at full size,
+//     load-independent: it compares several runs at a quarter of the size with the same at full size,
 //     measures again before it fails, and keeps the 15 s catastrophe ceiling. A pause that hits one phase can
 //     still move the ratio, which is why the count above carries the cases it can see.
 // A linear search of the line-start table is quadratic too, but its few million probes cost far less than the

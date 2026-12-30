@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 
 // How the graders read the plugin's scripts that take a verb — `apps.js list | create`, `genpage.js list | download | types | add-to-app | remove-from-app | delete` and
 // `solution-settings.js template | import` — in recorded command text, and what they make of the one line of JSON those scripts print. The graders read TEXT; they are not a shell
@@ -90,7 +90,7 @@ test('scriptRuns: a switch takes no value, so a switch in front of the verb does
   assert.deepEqual([...scriptSwitches('apps.js')].sort(), switchesOf(COMMANDS));
   assert.deepEqual([...scriptSwitches('genpage.js')].sort(), switchesOf(VERBS));
   assert.deepEqual([...scriptSwitches('apps.js')], ['publish']);
-  assert.deepEqual([...scriptSwitches('genpage.js')].sort(), ['allow-destructive', 'allow-empty-navigation', 'draft', 'include-unpublished']);
+  assert.deepEqual([...scriptSwitches('genpage.js')].sort(), ['allow-destructive', 'allow-empty-navigation', 'draft', 'include-unpublished', 'views-only']);
 });
 
 test('scriptRuns reads a script\'s path as it is written: quoted, relative, absolute, Windows, in a Markdown code span', () => {

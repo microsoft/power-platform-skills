@@ -22,16 +22,16 @@
 //     whose reading throws (a revoked Proxy) is SUPPORT_BAD_KEY too;
 //   - segments are compared exactly, so 'Case' and 'case' are two keys (a Windows or macOS folder makes them one file).
 //
-// The portable key subset. Keys that differ only by case, by Unicode normalization (a precomposed and a decomposed 'é'), or by trailing
+// The portable key subset. Keys that differ only by case, by Unicode normalization (a precomposed and a decomposed '\u00e9'), or by trailing
 // dots and spaces in a segment ('f', 'f.', 'f ') are one file on some folder and two here, so code that must run on every storage must
 // not rely on such keys staying apart. With { portableKeys: true } this storage refuses (SUPPORT_KEY_COLLISION, details.other the key
-// already held) a write or ensureContainer whose key, or a container above it, folds — trailing dots and spaces dropped from each
-// segment, then NFC, then lower case — to the fold of a different key it already holds, so a test catches code that relies on a
+// already held) a write or ensureContainer whose key, or a container above it, folds - trailing dots and spaces dropped from each
+// segment, then NFC, then lower case - to the fold of a different key it already holds, so a test catches code that relies on a
 // distinction a disk does not keep. Reads, exists and deletes stay exact.
 // Every refusal is a coded error (errors.js); nothing is thrown uncoded on purpose.
 //   - it is bounded. Every node costs the UTF-8 length of its key written with '/', and a file also the UTF-8 length of its text; a
 //     write or ensureContainer that would take the total past maxBytes, or the number of nodes (files and containers) past maxEntries,
-//     is refused whole (SUPPORT_QUOTA_EXCEEDED) and changes nothing — the prior text and no new container.
+//     is refused whole (SUPPORT_QUOTA_EXCEEDED) and changes nothing - the prior text and no new container.
 // All state is per instance; two storages share nothing.
 
 const { SUPPORT_CODES, supportError } = require('./errors.js');
@@ -79,7 +79,7 @@ function ownKey(key) {
 // The owned segments joined with '/', which is unambiguous because no segment may contain one.
 const pathOf = (segments, end = segments.length) => segments.slice(0, end).join('/');
 
-// The paths of the containers above a key, outermost first: ['a', 'b', 'c'] → ['a', 'a/b'].
+// The paths of the containers above a key, outermost first: ['a', 'b', 'c'] -> ['a', 'a/b'].
 function ancestorPaths(segments) {
   const paths = [];
   for (let i = 1; i < segments.length; i += 1) paths.push(pathOf(segments, i));

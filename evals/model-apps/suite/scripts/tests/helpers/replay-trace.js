@@ -24,8 +24,8 @@
 //   end error BuildHalt phase=pages code=… owedPublishes=[2]#… owedPaid=absent … #…  what it answered or threw (always the last line)
 //
 // What is masked, so the text is the same on every machine and every run, and what is kept:
-//   - the temporary root is <root>, and the process id is <pid> where the run writes it (pidSites: a `pid` field, a temporary file
-//     or folder name) and nowhere else; a path under a POSIX root is written with Windows' separator (`<root>\download\app-spec.json`),
+//   - the temporary root is <root>, and the process id is <pid> only at the sites in trace-pid.js; a path under a POSIX root is
+//     written with Windows' separator (`<root>\download\app-spec.json`),
 //     as the recordings, made on Windows, hold it (masker, below);
 //   - a GUID the run itself minted (crypto.randomUUID during the replay, schedule-replay.js run().minted; any spelling: braces and case
 //     do not matter) prints as <new1>, <new2>, … by the order it was MINTED, not where it first appears, so which minted row a request
@@ -44,6 +44,7 @@
 // UTF-8 is digested as its raw bytes, `raw:<digest>`), so they change exactly when the masked text does.
 const crypto = require('node:crypto');
 const { publishTargetsOf } = require('./lifecycle-trail-format.js');
+const { tracePidMasker } = require('./trace-pid.js');
 
 const GUID = /\{?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\}?/g;
 // An ISO time with milliseconds (Date#toISOString) is one the run can have made; one without is printed <time> whatever it is, because
@@ -63,32 +64,6 @@ const OWNER_STAMP = /(\{"v":\d+,"pid":\d+,"at":\d+,"host":)"(?:[^"\\]|\\.)*"(,"p
 const digest = (data) => crypto.createHash('sha256').update(data).digest('hex').slice(0, 12);
 
 /**
- * The places the run writes its process id, as one global pattern for `pid`: ONLY these are masked. The id is a short run of digits,
- * so masking it wherever it stands between two separators (as this once did) also rewrote a fixture's GUID whenever its digits matched
- * a whole GUID group: with process id 2988, `…-2988-…` in an attribute's metadata id became `…-<pid>-…`, which changed that answer's
- * digest, so the held replays differed only on the runs that drew such a process id. Each site is delimited so no GUID group can match
- * it (a GUID has no dots, and its groups are 4, 4, 4 and 12 characters long):
- *   - a field that names it: `"pid": 1234`, `pid=1234` (lock and owner records);
- *   - a temporary sibling `<name>.<pid>.<suffix>.tmp`, all in one path segment (host/safe-fs.js, download-model-app.js,
- *     generate-page-manifest.js, promote-intent-pages.js, host/apply-snapshot-store.js, host/configuration-create-state.js,
- *     host/temp-workspace.js), and `<file>.tmp.<pid>.<n>` (the telemetry region cache);
- *   - a run's own folder `<prefix><pid>-<6 characters>` (host/temp-workspace.js workspaces and holds), and the `cleared-<pid>-`,
- *     `access-list-<pid>-`, `access-list-probe-<pid>-` and `skills-acl-<pid>-` names (host/apply-snapshot-store.js, host/private-folder.js,
- *     host/windows-folder-acl.js).
- */
-function pidSites(pid) {
-  const id = String(pid);
-  if (!/^\d+$/.test(id)) throw new Error(`replay-trace: a process id is digits, got ${JSON.stringify(pid)}`);
-  return new RegExp([
-    `(["']?pid["']?\\s*[:=]\\s*)${id}\\b`,
-    `(?<=\\.)${id}(?=\\.[^\\s/\\\\"']*\\.tmp(?![0-9A-Za-z]))`,
-    `(?<=\\.tmp\\.)${id}(?=\\.\\d)`,
-    `(?<=[0-9A-Za-z]-)${id}(?=-[0-9A-Za-z]{6}(?![0-9A-Za-z]))`,
-    `(?<=(?:cleared|access-list|access-list-probe|skills-acl)-)${id}(?=-)`,
-  ].join('|'), 'g');
-}
-
-/**
  * A stateful masker for one trace. `root` the temporary root; `clock` the run's { start, end } logical clock span; `nameHashes` the
  * set of 64-digit hashes that appear in record names (null: every hash is renamed); `minted` the GUIDs the run minted, in mint order.
  * The hash names it hands out (<hash2>) depend on the order texts are masked, so a trace masks everything in the order it prints it.
@@ -96,7 +71,7 @@ function pidSites(pid) {
 function masker({ root, clock = null, nameHashes = null, minted = [], pid = process.pid } = {}) {
   const rootForms = root ? [root, root.replace(/\\/g, '/'), root.replace(/\\/g, '\\\\'), JSON.stringify(root).slice(1, -1)] : [];
   const posixRoot = Boolean(root) && !root.includes('\\');
-  const pidPattern = pidSites(pid);
+  const maskPid = tracePidMasker(pid);
   const hashes = new Map();
   const hashOf = (h) => {
     if (nameHashes && !nameHashes.has(h)) return h;
@@ -120,7 +95,7 @@ function masker({ root, clock = null, nameHashes = null, minted = [], pid = proc
     // plain string with single backslashes, never JSON-escaped text and never written with `/`, so a POSIX path under the root takes
     // the Windows separator and the recorded text is unchanged. A Windows root (it has a backslash) is left as it was.
     if (posixRoot) s = s.replace(/<root>((?:\/[^\s"'/\\]+)+)/g, (m, rest) => `<root>${rest.replace(/\//g, '\\')}`);
-    return s.replace(HASH, hashOf).replace(GUID, idOf).replace(TIMESTAMP, timeOf).replace(EPOCH_MS, epochOf).replace(pidPattern, (m, label) => (label ? `${label}<pid>` : '<pid>'));
+    return maskPid(s.replace(HASH, hashOf).replace(GUID, idOf).replace(TIMESTAMP, timeOf).replace(EPOCH_MS, epochOf));
   };
 }
 

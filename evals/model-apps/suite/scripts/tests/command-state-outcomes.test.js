@@ -269,10 +269,14 @@ function writerSources() {
   const from = cli.indexOf('function printCommandStatePlan(');
   const to = cli.indexOf('const PREVIEW_REASON_WORDS');
   assert.ok(from > 0 && to > from, 'the CLI\'s command-state printing is where this reads it');
+  const contract = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'contract', 'command-state-contract.js'), 'utf8');
+  const rules = contract.indexOf('const CODES = Object.freeze(');
+  assert.ok(rules > 0 && contract.indexOf('const REMEDY = ') > rules, 'the codes, the remedies and the halts are where this reads them');
   return [
     ['engine/features/commands/command-state-run.js', run, ...vocabularyOf(run)],
     ['engine/features/commands/command-state-transport.js', fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'features', 'commands', 'command-state-transport.js'), 'utf8'), 0, 0],
     ['engine/build/build-console.js (command states)', cli.slice(from, to), 0, 0],
+    ['engine/contract/command-state-contract.js (codes, remedies and halts)', contract.slice(rules, contract.indexOf('module.exports = {')), 0, 0],
   ];
 }
 

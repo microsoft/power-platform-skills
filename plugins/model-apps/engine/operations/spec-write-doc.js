@@ -1,6 +1,6 @@
 'use strict';
-// spec.writeDoc — the design document of an App Spec FILE, written to a file: `model-app-plan.md` beside the spec, or where the caller
-// names (write-app-spec-doc.js). It reads the spec, draws the document and its design gaps as spec.render's doc view does (renderDoc —
+// spec.writeDoc - the design document of an App Spec FILE, written to a file: `model-app-plan.md` beside the spec, or where the caller
+// names (write-app-spec-doc.js). It reads the spec, draws the document and its design gaps as spec.render's doc view does (renderDoc -
 // with `envUrl`, after reading, read-only, which roles the app has there), and writes it. It changes nothing in an environment; the one
 // thing it writes is the caller's local file, through the host's files port.
 //
@@ -10,7 +10,7 @@
 const { R } = require('../contract/result-schema.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { migrateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
 const { utf8ByteLength } = lazyFunctions(() => require('../support/utf8.js'));
-const { renderDoc } = require('./spec-render.js');
+const { renderDoc } = require('./shared/doc-view.js');
 
 // The document's name when the caller names no other: it sits beside the spec, in the working folder the skill made for the app.
 const DOC_NAME = 'model-app-plan.md';
@@ -27,8 +27,9 @@ module.exports = {
   calls: { files: ['resolve', 'dirname', 'join', 'readText', 'safeDir', 'writeSafe'], environment: ['readAppAccess'] },
   services: [],
   conditionalServices: [],
-  // Beyond its ports: the failure helper (with CODES) for a spec it cannot read, the diagnostics level for the read's evidence.
-  uses: ['failure', 'safe'],
+  // Beyond its ports: the failure helper (with CODES) for a spec it cannot read, the diagnostics level for the read's evidence, and
+  // `wrote`, which tells the dispatcher the document's write returned (create-with-profile.js).
+  uses: ['failure', 'safe', 'wrote'],
   // The run's tokens go to the environment's port, so only a run with an envUrl does credential work (bindings.js usesTokens).
   tokens: 'environment',
   features: 'none',
@@ -41,7 +42,7 @@ module.exports = {
       envUrl: { type: 'string', description: 'the environment whose app roles to read and label the document with' },
     },
   },
-  async run({ input, ports, failure, CODES, tokens, safe = false }) {
+  async run({ input, ports, failure, CODES, tokens, safe = false, wrote }) {
     const specPath = ports.files.resolve(input.specFile);
     let spec;
     try {
@@ -59,10 +60,16 @@ module.exports = {
     // A link at the document's folder, or at the document's name, would put the plan wherever it points: both are refused rather than
     // followed. A missing folder is made.
     ports.files.safeDir(ports.files.dirname(docPath), { create: true });
+    // The one call that writes the document. The operation changes no environment, so a failure is answered as one that changed
+    // nothing - the write's own throw included, read and projected by the dispatcher as it always was: the engine cannot tell a write
+    // that throws after saving from one refused before writing (a read-only file, a folder as the target), and a writer that saves and
+    // then throws breaks the port's contract. What the engine itself knows is that the call RETURNED: from then on the document is
+    // written, so a failure after it (an identity change found once the run ends) says what changed is not known (`wrote`).
     ports.files.writeSafe(docPath, markdown, { encoding: 'utf8' });
+    wrote();
     return { docPath, bytes: utf8ByteLength(markdown), warnings: gaps };
   },
-  // The answer: the path the caller asked for (resolved by the host), the document's size, and the design gaps drawn from the spec — and,
+  // The answer: the path the caller asked for (resolved by the host), the document's size, and the design gaps drawn from the spec - and,
   // under safe diagnostics, from the projected evidence only.
   result: R.object({
     docPath: R.requested,

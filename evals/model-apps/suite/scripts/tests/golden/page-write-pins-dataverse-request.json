@@ -9,15 +9,7 @@
     "stdout": "",
     "stderr": "'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\n",
     "files": {},
-    "requests": [
-      {
-        "via": "dataverseRequest",
-        "method": "GET",
-        "url": "contoso|WhoAmI",
-        "headers": {},
-        "body": null
-      }
-    ]
+    "requests": []
   },
   "contract/bad-method": {
     "argv": [
@@ -311,15 +303,7 @@
     "stdout": "",
     "stderr": "'https://contoso.crm.dynamics.com/api' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\n",
     "files": {},
-    "requests": [
-      {
-        "via": "dataverseRequest",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api|WhoAmI",
-        "headers": {},
-        "body": null
-      }
-    ]
+    "requests": []
   },
   "pin/bad-method": {
     "argv": [
@@ -506,15 +490,7 @@
     "stdout": "",
     "stderr": "The path '../../XRMServices/2011/Organization.svc' leaves the Dataverse Web API root /api/data/v9.2/ (it resolves to '/api/XRMServices/2011/Organization.svc'). Pass a path relative to that root, for example \"EntityDefinitions(LogicalName='account')\". A '..' segment cannot step out of it, whether written plainly, percent-encoded (%2e%2e) or joined by an encoded slash (%2F, %5C).\n",
     "files": {},
-    "requests": [
-      {
-        "via": "dataverseRequest",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com|../../XRMServices/2011/Organization.svc",
-        "headers": {},
-        "body": null
-      }
-    ]
+    "requests": []
   },
   "pin/path-escapes-root": {
     "argv": [
@@ -526,15 +502,7 @@
     "stdout": "",
     "stderr": "The path '..%2Fv9.0%2FWhoAmI' leaves the Dataverse Web API root /api/data/v9.2/ (it resolves to '/api/data/v9.0/WhoAmI'). Pass a path relative to that root, for example \"EntityDefinitions(LogicalName='account')\". A '..' segment cannot step out of it, whether written plainly, percent-encoded (%2e%2e) or joined by an encoded slash (%2F, %5C).\n",
     "files": {},
-    "requests": [
-      {
-        "via": "dataverseRequest",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com|..%2Fv9.0%2FWhoAmI",
-        "headers": {},
-        "body": null
-      }
-    ]
+    "requests": []
   },
   "pin/post-cut-off": {
     "argv": [
@@ -546,7 +514,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "Request failed: Connection closed before the response completed — the server had already answered 201, so this POST may have been applied; it was not re-sent. Check the result before running it again.\n",
+    "stderr": "POST outcome unknown (incomplete response); this attempt was not retried. Settle it with GET accounts(<primary-key>) before resending.\n",
     "files": {},
     "requests": [
       {
@@ -619,7 +587,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "Request failed: socket hang up\n",
+    "stderr": "POST outcome unknown (transport failure); this attempt was not retried. Settle it with GET accounts(<primary-key>) before resending.\n",
     "files": {},
     "requests": [
       {
@@ -627,32 +595,6 @@
         "method": "POST",
         "url": "https://contoso.crm.dynamics.com|accounts",
         "headers": {},
-        "body": "{\"name\":\"A\"}"
-      },
-      {
-        "via": "makeRequest",
-        "method": "POST",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/accounts",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer page-pin-token",
-          "content-type": "application/json; charset=utf-8",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": "{\"name\":\"A\"}"
-      },
-      {
-        "via": "makeRequest",
-        "method": "POST",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/accounts",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer page-pin-token",
-          "content-type": "application/json; charset=utf-8",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
         "body": "{\"name\":\"A\"}"
       },
       {

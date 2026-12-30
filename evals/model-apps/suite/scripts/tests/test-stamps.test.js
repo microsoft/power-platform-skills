@@ -7,10 +7,19 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs');
+const { TESTS_ROOT } = require('./helpers/plugin-root.js');
 const stamps = require('./helpers/test-stamps');
 
 test('every test file is stamped', () => {
   assert.deepEqual(stamps.stampFindings(), []);
+});
+
+test('every eval test beside the suite is stamped, a new test folder included', () => {
+  const evals = path.dirname(TESTS_ROOT);
+  assert.deepEqual(stamps.stampFindings({ root: evals, files: stamps.evalTestFiles(evals) }), []);
+  const root = tree({ 'new-eval/tests/plain.test.js': "'use strict';\n", 'suite/scripts/tests/own.test.js': "'use strict';\n" });
+  const files = stamps.evalTestFiles(root);
+  assert.deepEqual(stamps.stampFindings({ root, files }), [`new-eval/tests/plain.test.js has no stamp: make line 1 ${stamps.TEMPLATE}`]);
 });
 
 test('docs/test-map.md is the map the stamps give', () => {

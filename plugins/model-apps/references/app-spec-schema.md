@@ -439,6 +439,13 @@ same environment leaves it as it is.
 `description` is optional on every artifact below and **recommended on all of them**. It is written
 to Dataverse **at create time**, so it costs nothing extra and needs no backfill pass.
 
+On a rebuild, a table's description and its columns' display names are kept in Dataverse. The build
+warns when the requested text differs from text it can already read in the same language. It also warns
+when a plain description or display name changed or was added to a table or column recorded in the
+last spec, unless an existing read already shows the requested text. Localized spec labels are compared
+in the languages they name.
+Edit the table or column properties in Power Apps to change the live text.
+
 | Accepts `description` | Notes |
 |---|---|
 | `entities[]` · `entities[].columns[]` | The highest-value ones — table and column names are cryptic (`new_col3`) without them |
@@ -477,16 +484,19 @@ table and label). Null or absent Dataverse descriptions are omitted, never writt
 `""`.
 
 **Rebuild behaviour:** a description is written at CREATE, and is additionally **reconciled on an
-artifact that already exists** for **views, charts and the app itself (`app.description`)** — so authoring
+artifact that already exists** for **views, forms, charts and the app itself (`app.description`)** — so authoring
 one on a table whose Dataverse-generated *"Active &lt;Plural&gt;"* view the build reconciles onto still
 lands, and an edited `app.description` reaches the app on the next build (a never-published app, or one whose
 description is localized, is left as it is with a warning — see `app.name` and `app.description` above). These write only when the spec
 **explicitly sets** a description **and** it differs from the deployed value, so an ordinary rebuild
 issues no extra write and an omitted description never blanks text a maker typed in the UI.
+A **form's** text has one guard more: it is written only over the text this workspace last applied, or on a
+form that has none and of which nothing is recorded. Any other text in the environment, a cleared one too, is
+taken for a maker's: it is kept, and the build says so. A text held in several languages is never replaced.
 
 Everything else is **create-only** — the description reaches Dataverse when the artifact is first
 created and is not revisited: tables, columns, the solution, global choices, `webResources[]`,
-forms, dashboards and business rules. Adding a description to one of those *after*
+dashboards and business rules. Adding a description to one of those *after*
 it exists is accepted by validation, builds green, and does not change the deployed artifact.
 
 **The routing signal goes in `app.aiDescription`, not `app.description`.** An orchestrator deciding
@@ -684,13 +694,18 @@ required`.
   a build that stops got), the build
   reads the name column back and, where the environment did not keep the length, updates it to the value you
   gave.
-  The length is fixed at that point: a rebuild never changes the name column of a table that already exists —
+  If Dataverse's metadata cache refuses that update just after creation, the build waits and retries for a
+  bounded time. If the cache still refuses it, a later build of the same app in that workspace checks the
+  saved repair, even with `--changed-only`. It writes only if the spec still asks for the same length and
+  the same table and column still hold the recorded length. If you or another maker changed the live
+  length, the build drops the repair and leaves the column alone.
+  Except for that pending repair, a rebuild never changes the name column of a table that already exists —
   neither to this value nor back to the default — because shortening a column that holds data can fail or
   lose text, and a rebuild must not undo a length someone widened in Maker. Like every column's
   `maxLength`, it is not reconciled afterwards; to change it on an existing table, change it in Maker. If
   the length cannot be set after the create, the build reports a failed `primary column length` step that
   names the table, the length asked and the length the platform made, and goes on — or, when the data model
-  stopped first, says so, and that a later run leaves the column as it is (the build's own automatic retry of a
+  stopped first, says so. For other refusals a later run leaves the column as it is (the build's own automatic retry of a
   transient failure is not a later run: it sets the length the stopped attempt could not, and says so — to the
   table that attempt created, which it checks by the table's MetadataId first and then writes to by that id, so a
   table another maker deleted and made again in the meantime — even in the middle of the update — is left as it is,
@@ -2146,6 +2161,52 @@ set a custom status with `statusReason`. All are topologically inserted and boun
                                       { "entity": "new_technician", "match": { "new_name": "Jane Doe" } } ] } ]
 }
 ```
+- **Give every row a key a re-run can find it by**, so a second `--sample-data` build reuses the rows
+  instead of adding them again. A table's rows are keyed by a **single-column `alternateKeys[]` entry on a
+  Text column declared in the table's `columns[]`** that every row fills with a
+  different value (the first such entry; for a key on a column the spec does not declare, such as
+  a stock table's `numberofemployees`, see below), or else by the **primary name**, filled on
+  every row with a different text that is not empty (white space alone counts as a text, and all such values as one). Write the key column with its logical name in lower case
+  (`new_name`, not `New_Name`): the rows are read by that exact name. A key on a lookup, a number, a
+  Choice, a date, a Boolean, money or multi-line text column does not count (the lookup cannot compare
+  it), nor does a multi-column key; such a table is keyed by its primary name. Two values compare as
+  Dataverse's default collation compares them — case, accents and trailing spaces do not count, so
+  `"Café"`, `"cafe"` and `"cafe "` are one name. Two rows whose names are one are
+  **refused** by `validateAppSpec` — the build and the plan stop before anything is written, naming the table,
+  both rows and what to change. **The same value written exactly twice** in a key column — in any single-column
+  alternate key, or in the primary name when it is the key, a Choice label and its option value counting as one —
+  is refused even when the table has no key at all, and is found before any pair that
+  differs only by case, so `"a"`, `"A"`, `"a"` fails on rows 0 and 2. `verify`, `preview` and the teardown add no
+  sample row, so they only warn about all of these, except an exact repeat that release 2.30.0 refused as well. An environment whose collation
+  tells accents apart is still refused such a pair. On a re-run, a sample row is the existing row whose
+  key is **exactly** its value; failing that, the one row whose key differs only by case, and failing
+  that, the one row whose key is the same name under the fold above. When two different rows answer at
+  the same level (`"Cafe"` and `"Café"` for an authored `"cafe"`, say), the build stops before writing
+  anything for that table and names the rows it found, rather than guessing; rename one of them in the
+  environment or the spec. Seeding reads those answers through the SDK's own view of its transport
+  (`withTransport`); an SDK without one is refused before any sample row is looked up or written.
+- **A key on a column the spec does not declare**, that every row fills, is the rows' key when the column is a text one, ahead of the name: a row that a maker
+  renamed is then still that row, and what binds to it still finds it. Only the environment knows the type, so a run that adds sample data reads it, with one
+  request for each such table, also on an unchanged rebuild. Declare the column to save the request. If the type cannot be read, rows that would be found by
+  their names stop the run before it writes anything (`SAMPLE_DATA_STATE_UNREAD`); so do two values that are one in a text column (`SAMPLE_DATA_KEY_REPEATED`).
+- **Repeated or missing names beside a key that tells the rows apart** do not stop a build, when that key is on a column the spec does not
+  declare, or on one that is not text. Where such a key turns out to be no text key, the rows are treated as rows with
+  no key (next). The warning names the column. Declare it in the table's `columns[]`, with its type, or give every row its own name.
+- **Numbers and text in one key column** (`"A"` in one row, `7` in another) are a warning: the key's column is a text column, so a build writes
+  `7` as `"7"`, and finds the row by it. `7` and `"7"` are one key, and refused, also as one part of a key over several columns. A number in the name or in a
+  text column of any alternate key is always written as its text.
+- **Rows with no key** (a row with no name, and no alternate key every row fills) are a warning, never an error by
+  themselves. A run that adds sample data (a build, or the page flow's table provisioning) adds them only where
+  none can be there already: to a table that run creates, or one that a read of its rows, right before its own first row is added,
+  shows is empty. Two runs that read it in the same moment can still both add them, so run one at a time. It says that later builds
+  cannot match them. A table that **already has rows**, whose answer does not show that it is empty, or that
+  the signed-in account may not read, is left as it is: its keyless rows are not added, a warning
+  names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. Two
+  things stop the run: a table whose rows cannot be read for another reason (`SAMPLE_DATA_STATE_UNREAD`, before any sample row of that table is added), and rows
+  to add that bind through `$parent` to a row that is left out (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
+  anything is written).
+  A child table whose rows have a key and are all there already is left as it is, with a warning, so an unchanged
+  rebuild finishes; give a **parent** table's rows a key to add more child rows later.
 - **`$parents`** is the array form of `$parent` — each entry binds one lookup, so a junction/intersect
   row links to every parent it points at (the engine sets each `<lookup>@odata.bind`).
 - **Self-referencing parents work.** A row may point at another row of the **same** entity — an org
@@ -2317,7 +2378,8 @@ privilege removes it — the role converges to the spec).
 <store file>` that restores a declared business process flow whose `securityRoles` name a persona the
 downloaded spec lacks writes that persona from its role, but only when a rebuild provably leaves the
 role exactly as it is: one role of that name in the root business unit, made by a build and unmanaged,
-in the app's solution, holding only table privileges that compile back to exactly what it holds, the
+made and last changed by the account the download runs as (a build under that account refuses any
+other), in the app's solution, holding only table privileges that compile back to exactly what it holds, the
 flow's grants included. The persona has one job, `Privileges read from the environment`, and
 `appAccess: false` when the app is not associated with the role — read from every page of the app's
 role associations; an association answer that is incomplete, malformed or refused proves nothing, so
@@ -2357,6 +2419,49 @@ written and the flow is left out instead, with the reason (see the business proc
   }
 ]
 ```
+
+**Approving a persona's grants.** Every table in this example already exists, so the build does not create it, and a grant on it
+the role does not already hold changes who can reach data that is already there. An apply therefore needs one approval per role and
+table, printed by the plan and by the refusal exactly as it must be passed. A grant on a table the build creates in the same run
+needs none. One on a table an earlier run created needs a key only when the role does not hold that access now: the spec asks for
+more, or the role was deleted or lost the access.
+
+**A new app's first build can take several runs** (`--stage data` and then the full build, or a rerun of one that stopped before its
+roles), and a persona's access to the tables they made needs no key. That holds while all of this is true: the build runs from the
+same workspace, whose own record says it created the table in this environment (runs of 2.30.0 and earlier left no such record), and so
+does the record the plugin keeps for you on this machine, in your user profile, so a workspace from another person or machine asks; the
+table still has the id it was created with; no build there has given the roles their access or finished; the table holds no more rows
+than the spec's sample rows, each created, last changed and owned by the account that runs the build (or owned by whom the sample row's `ownerid@odata.bind` names by
+id), and not changed since; and that account can read every row. Rows that account added by hand count as sample rows do, within that number: they are the maker's own, in an app
+whose first build is not finished. To tell, the build reads the account's privileges once and each such table's rows once, and the rows
+again right before it gives each role its access. If somebody added or changed rows in between, that access is withheld and the next run
+lists the key. Otherwise it asks before anything is written, as for any existing table.
+
+**The table of an N:N relationship** holds only its links and has no privileges, so no role can be given access to it. A grant that
+names one is refused before anything is written, also when the spec only declares the relationship.
+
+```text
+--authorize grant:role:field%20technician@root/msdyn_workorder/read=businessUnit,write=businessUnit
+--authorize grant:role:field%20technician@root/msdyn_workorderproduct/read=user,create=user,write=user
+--authorize grant:role:field%20technician@root/account/read=organization
+--authorize grant:role:field%20technician@root/product/read=organization
+```
+
+A key names the role (its lower-case name and business unit, `@root` for the root one), the table, and each access with its depth.
+It approves exactly that grant: a changed access, depth, role or table needs the new key the build prints. The appmodule read the
+build adds for `appAccess` needs none. When a key is missing the build stops before it sends anything.
+
+Access the role already holds, at the same depth or deeper, needs no key: an unchanged rebuild asks for nothing, and when the role
+holds exactly the persona's whole set its privileges are not written again. Dropping an access or narrowing a depth needs no key
+either. The build compares with the role itself, and reads it again just before it writes; a role whose privileges cannot be read
+completely counts as holding nothing. The refusal says which roles do not hold the access now, and ends with the flags to add to the
+same command. A live plan marks such a grant "Already held: no approval needed"; an offline plan cannot see
+the role, so it prints every key.
+
+One small window remains. A persona's privileges are replaced as a set, and Dataverse offers no condition for that write. If someone
+takes access away from the role between the build's last read and a replacement that drops or narrows something else, the replacement
+can give that access back. Earlier versions do the same. Check the role after such a change, and take the
+access out of the spec too, or a later build asks to grant it again.
 
 **Field reference**
 - `persona` (**required**) — the security role's display name; also its idempotency key. Must be unique across `personas[]`.

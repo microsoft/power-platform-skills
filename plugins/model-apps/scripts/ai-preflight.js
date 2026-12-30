@@ -16,7 +16,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 const { runPreflight, featureLine } = require('../engine/features/app/ai-preflight.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js'); const { familiesOf } = require('../engine/support/sdk-families.js');
 
 async function main() {
   const argv = process.argv.slice(2);
@@ -25,7 +25,7 @@ async function main() {
   const flagError = validateFlags(argv, { known: ['env', 'app'], needValue: ['env', 'app'] });
   if (flagError) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ ${flagError}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${flagError}\n${USAGE}\n`);
     process.exit(1);
   }
   const env = flags.env;
@@ -37,7 +37,7 @@ async function main() {
   }
 
   // getAiReadiness is a read-only org/app query, but the vendored SDK expects an initialized
-  // workspace (throws WorkspaceNotInitializedError otherwise) — mirror the other entrypoints:
+  // workspace (throws WorkspaceNotInitializedError otherwise) - mirror the other entrypoints:
   // create a throwaway workspace, initWorkspace(), and remove it in finally.
   const workspaceDir = makeTempWorkspace('ai-preflight-');
 
@@ -57,12 +57,12 @@ async function main() {
     const engine = createNodeEngine({
       env: process.env,
       capabilities: ['environment'],
-      environment: { getAiReadiness: (options) => sdk.getAiReadiness(options), queryRecords: (entity, opts) => sdk.queryRecords(entity, opts) },
+      environment: { getAiReadiness: (options) => familiesOf(sdk).appSettings.getAiReadiness(options), queryRecords: (entity, opts) => familiesOf(sdk).records.queryRecords(entity, opts) },
     });
     const answer = await engine.run({ op: 'ai.preflight', input: app ? { app } : {} });
     if (!answer.ok) throw 'cause' in answer.error ? answer.error.cause : Object.assign(new Error(answer.error.message), { code: answer.error.code });
     const { appError, ...preflight } = answer.result;
-    // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (host/output-redaction.js).
+    // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them - made blocking (host/output-redaction.js).
     makeWritesBlocking(process.stdout, process.stderr);
     if (appError !== undefined) {
       process.stderr.write(`\nWarning: could not resolve app '${app}' (${appError}); reporting readiness gates only.\n`);
@@ -75,7 +75,7 @@ async function main() {
     if (report.adminActions.length) {
       process.stderr.write('\nAdmin actions required:\n');
       for (const a of report.adminActions) {
-        process.stderr.write(`  • ${a}\n`);
+        process.stderr.write(`  \u2022 ${a}\n`);
       }
     } else {
       process.stderr.write('\nAll AI features are available (enabled, or already in effect).\n');

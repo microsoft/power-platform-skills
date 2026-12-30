@@ -11,8 +11,8 @@
 //   - The runtime's own configuration can route requests through a proxy (Node's NODE_USE_ENV_PROXY with the default agents),
 //     and its default agents trust the runtime's CA store (NODE_EXTRA_CA_CERTS included); this adapter changes neither.
 // The Node host as a whole has more gates before it serves the hosting mode: storage lifecycle, accounting and clean-up (see the
-// top of storage.js), physical records and authority — real leases on the volume and the service's own scoped, single-use claim
-// with a fenced sender, not the in-memory fakes the contracts are tested against — and closing an adapter to new sends at the
+// top of storage.js), physical records and authority - real leases on the volume and the service's own scoped, single-use claim
+// with a fenced sender, not the in-memory fakes the contracts are tested against - and closing an adapter to new sends at the
 // invocation boundary.
 //
 // The command line uses it in the 'engine' credential shape, through scripts/host/node-transport.js: the plugin's HTTP policy
@@ -22,31 +22,31 @@
 // One adapter is made per invocation: for that invocation's pinned credential binding (in the 'host' shape) and with that
 // invocation's byte budget. What it adds to the bare client is what only a host can do inside the attempt:
 //   - the call is checked and taken in one read (takeSendCall) before the first suspension: method, URL, audience, deadline,
-//     limit, header lists and body bytes are copied then, and only that copy is used — so a change the caller makes while the
+//     limit, header lists and body bytes are copied then, and only that copy is used - so a change the caller makes while the
 //     signer is awaited reaches nothing. A call that breaks the contract is not-sent 'other', never a throw;
 //   - the origin must be allow-listed for the audience (allowedTarget), with the url port's WHATWG parser;
 //   - in the 'host' credential shape the host's signer supplies the Authorization header for the binding this adapter was made
-//     for (taken once at construction by takeCredentialBinding, and that frozen copy is what the signer is handed — never a
+//     for (taken once at construction by takeCredentialBinding, and that frozen copy is what the signer is handed - never a
 //     second read of the host's object), so JavaScript in the engine never holds the signing credential. The allow-list and
 //     the agents are read once at construction too;
 //     in the 'engine' shape the engine's one bearer header is passed through;
 //   - the WHOLE attempt races cancellation and the absolute deadline, the signer's wait included: once either has decided the
-//     outcome a signer that answers late is ignored, and nothing is sent. When the signer answers — a header, nothing, a
-//     rejection or a throw — cancellation and the deadline are judged first, and only then the answer;
+//     outcome a signer that answers late is ignored, and nothing is sent. When the signer answers - a header, nothing, a
+//     rejection or a throw - cancellation and the deadline are judged first, and only then the answer;
 //   - once a send settles it holds none of its bytes: the listeners handed to code the adapter does not control (the signer's
 //     promise, the cancel port) close over a small ticket that settling empties (see signerContinuation), so a signer that
 //     answers late, or never, keeps neither the body nor the headers alive;
 //   - the reply is cut off as soon as it passes maxResponseBytes (at once, when its Content-Length already does);
 //   - one byte budget, `maxInFlightBytes`, covers the bytes THIS ADAPTER holds for every send in flight on it: a request's bytes
 //     are reserved before they are copied (a body the budget cannot hold is not-sent 'too-large'), and released if the copy
-//     fails or the send settles. It does not count what Node buffers by itself — socket buffers once the request is written —
+//     fails or the send settles. It does not count what Node buffers by itself - socket buffers once the request is written -
 //     nor the outcome check's own copy of a reply (see above). A reply is
 //     assembled in ONE buffer, reserved before it is filled, that grows with the bytes received: from FIRST_REPLY_CAPACITY,
-//     doubling within the limits and never past a declared Content-Length — which caps it but never sizes it, so nothing is
-//     allocated for bytes that have not arrived — each Node chunk copied in at once and dropped. While that buffer grows the
+//     doubling within the limits and never past a declared Content-Length - which caps it but never sizes it, so nothing is
+//     allocated for bytes that have not arrived - each Node chunk copied in at once and dropped. While that buffer grows the
 //     new one is reserved before the old is released (the peak is both), and a grown buffer is trimmed to the reply by one
 //     reserved copy; a growth the budget cannot hold is no-answer 'too-large' during the body;
-//   - the port's limits on an outcome (the answer limits it was made with — the hosted ones unless told otherwise: header names,
+//   - the port's limits on an outcome (the answer limits it was made with - the hosted ones unless told otherwise: header names,
 //     values of one name, Node's own headers counted, and the status range) are enforced inside the attempt, and every outcome is checked before it is answered, so the adapter
 //     never answers what its own checker refuses;
 //   - Content-Length is set from the copied body and Host from the checked URL; a caller's value for either, or for any other
@@ -62,16 +62,16 @@
 // Not-sent or no-answer is judged by the SOCKET, never by a flag on the request. Until this request has been handed a socket,
 // or while the socket it was handed is one created for it that has not finished connecting (TCP 'connect' and, for TLS, the
 // handshake: 'secureConnect'), no byte of the request can have been written, so a failure is not-sent. Once the request holds
-// a socket that is or was connected — fresh, a pooled keep-alive socket, or one handed over from Node's agent queue after an
+// a socket that is or was connected - fresh, a pooled keep-alive socket, or one handed over from Node's agent queue after an
 // earlier request finished with it (which Node does NOT mark `reusedSocket`, and which never emits a 'connect' or
-// 'secureConnect' of its own) — the request may have been read, and every failure is no-answer with its phase.
+// 'secureConnect' of its own) - the request may have been read, and every failure is no-answer with its phase.
 // See https://nodejs.org/api/http.html#event-socket, https://nodejs.org/api/net.html#socketconnecting and
 // https://nodejs.org/api/tls.html#tlssocketgetprotocol (null before the socket connects, 'unknown' until the handshake is done).
 //
 // The deadline is in the clock port's domain and is re-read from it, never from a timer's own count: it is checked before
 // dispatch, after the signer, immediately before the request is handed to Node on a connected socket (see the 'socket'
 // listener), when the answer's headers arrive (a deadline passed by then still reports the status and headers seen), at each
-// body chunk and at the end — the first outcome established wins. The check before the hand-over is the last one before bytes
+// body chunk and at the end - the first outcome established wins. The check before the hand-over is the last one before bytes
 // can go out, on a pooled socket, one handed over from Node's agent queue, and a new one alike: for a NEW connection Node emits
 // 'socket' before the name lookup and the connect, and the request is handed over only after they finish (and, for TLS, the
 // handshake), so a lookup or connect that finishes after the deadline sends nothing. While nothing arrives a timer re-reads the
@@ -89,14 +89,14 @@
 //
 // As Node's request client (`asNodeRequestClient: true`, set by the command line's composition, host/node-transport.js, and by
 // nothing that hosts): the command line's scripts have always run on Node's request client as host/dataverse-auth.js makeRequest
-// drove it, and their results — what a script prints, which request a retry loop sends again — are kept exactly. So, in that
+// drove it, and their results - what a script prints, which request a retry loop sends again - are kept exactly. So, in that
 // mode only, the adapter does what that client did where this port's hosted rules would decide otherwise:
 //   - a body goes to Node in ONE write, never in pieces: the socket's inactivity timer is reset once for it, so an upload that
 //     takes longer than the idle limit, however steadily the peer reads it, is a timeout (it was), and a final answer that
 //     arrives before the body is out leaves Node to finish writing it and pool the connection (it did);
 //   - the idle limit is handed to Node as given (Node shortens one past its longest timer, with its own warning);
 //   - a protocol switch (101 with Upgrade, a CONNECT's answer), and an end Node reports by 'close' alone, settle here as in every
-//     mode — the socket destroyed, the byte reservation given back, the cancel subscription ended — and the outcome is marked
+//     mode - the socket destroyed, the byte reservation given back, the cancel subscription ended - and the outcome is marked
 //     (http-failures.js leftUnsettledByNode) as one that client never settled. The command line's composition keeps its caller
 //     waiting on a marked outcome, as that client's caller waited, outside the port; nothing it holds stays held, so the next send
 //     on the same adapter is not refused for bytes a pending one still reserved. A waiting caller holds no timer and no socket,
@@ -131,7 +131,7 @@ const UNREACHABLE_DEADLINE_MS = Number.MAX_SAFE_INTEGER;
 // What a signer's answer must be to go on the wire as one header value (no CR, LF or NUL to split the header block).
 const HEADER_VALUE = /^[^\r\n\0]+$/;
 
-// The allow-list, copied once at construction (audience → frozen list of origin strings), so a host that later edits the
+// The allow-list, copied once at construction (audience -> frozen list of origin strings), so a host that later edits the
 // object it passed changes nothing an adapter already made allows. Each list is read ONCE, by one slice, and only that slice is
 // judged and kept: a list that answered one thing to a check and another to a later copy could otherwise place an origin no
 // check saw.
@@ -148,7 +148,7 @@ function copyAllow(allow) {
   return Object.freeze(copy);
 }
 
-// The listeners a send hands to code it does not control — the signer's promise and the cancel port — are made here, outside
+// The listeners a send hands to code it does not control - the signer's promise and the cancel port - are made here, outside
 // the send, and close over a small ticket alone. When the send settles it empties the ticket, so a signer that answers late, or
 // never, and a cancel port that keeps a listener after it was unsubscribed, keep nothing of the send alive: not its body, not its
 // headers, not the call. (A closure made inside the send would share the send's scope, and with it every byte the send holds.)
@@ -391,7 +391,7 @@ function nodeHttpPort({ clock = createNodeClock(), allow, credentials, binding, 
         ...(agent ? { agent } : {}),
         ...(lookup ? { lookup } : {}),
         // Always given: without idleMs it is 0, which turns the socket's timer off for this request, so an agent's own timeout
-        // (Node's global agent has one) cannot end a request the call set no inactivity bound for — as the older socket's
+        // (Node's global agent has one) cannot end a request the call set no inactivity bound for - as the older socket's
         // `timeout: 0` did. Clamped to the longest timer Node arms: Node shortens a longer one to that itself, but warns
         // (TimeoutOverflowWarning) as it does. As Node's request client, the value goes to Node as it was given, warning included.
         timeout: c.idleMs === undefined ? 0 : asNode ? c.idleMs : Math.min(c.idleMs, MAX_TIMER_MS),
@@ -410,8 +410,8 @@ function nodeHttpPort({ clock = createNodeClock(), allow, credentials, binding, 
     req.maxHeadersCount = asNode ? 0 : MAX_ANSWER_HEADER_LINES;
     state.req = req;
     // The hand-over: the request and its body go to Node only here, on a connected socket, after the live cancellation and
-    // deadline check. Until then Node holds nothing of the request but its options — no head is built and no body byte is
-    // queued — so a request that waits in the agent's queue, or for a lookup, a connect or a handshake, can be cancelled or
+    // deadline check. Until then Node holds nothing of the request but its options - no head is built and no body byte is
+    // queued - so a request that waits in the agent's queue, or for a lookup, a connect or a handshake, can be cancelled or
     // time out with nothing of it inside Node.
     const handOver = () => {
       if (state.settled) return;
@@ -435,7 +435,7 @@ function nodeHttpPort({ clock = createNodeClock(), allow, credentials, binding, 
       }
     };
     // The next pieces of a large body, until the socket holds more than it has sent ('drain' resumes) or the body is all out.
-    // Cancellation and the deadline are judged before every piece and before the end, so nothing is handed over after either —
+    // Cancellation and the deadline are judged before every piece and before the end, so nothing is handed over after either -
     // a resume after 'drain' included, which may come long after the last check.
     const pump = () => {
       try {
@@ -455,8 +455,8 @@ function nodeHttpPort({ clock = createNodeClock(), allow, credentials, binding, 
       if (state.settled) return;
       // A socket that is already destroyed (an injected lookup can fail synchronously) never carried a byte of this request.
       if (socket.destroyed) return;
-      // Node emits 'socket' when it assigns the request a socket — new, pooled, or handed over from the agent's queue after the
-      // request waited there — and then flushes whatever the request has buffered, which here is nothing yet.
+      // Node emits 'socket' when it assigns the request a socket - new, pooled, or handed over from the agent's queue after the
+      // request waited there - and then flushes whatever the request has buffered, which here is nothing yet.
       // See https://github.com/nodejs/node/blob/main/lib/_http_client.js (onSocketNT, tickOnSocket).
       const tls = transport === nodeHttps;
       // A socket made for this request that is still connecting, or (TLS) connected but not yet through the handshake.
@@ -473,7 +473,7 @@ function nodeHttpPort({ clock = createNodeClock(), allow, credentials, binding, 
       fail('timeout', { message: state.status === undefined ? 'Request timed out' : 'Request timed out before the response completed' });
     });
     // A protocol switch (101 with Upgrade, or a CONNECT's 2xx) hands the connection to whoever listens for 'upgrade' or 'connect';
-    // with nobody listening Node destroys the socket and the request emits neither 'response' nor 'error' — the send would wait
+    // with nobody listening Node destroys the socket and the request emits neither 'response' nor 'error' - the send would wait
     // for its deadline. This port carries no tunnel, so the socket is destroyed here and the send settles at once: a status line
     // was read, so it is no-answer during the body, keeping the status and the headers when they are representable.
     // See https://nodejs.org/api/http.html#event-upgrade and https://nodejs.org/api/http.html#event-connect
@@ -515,7 +515,7 @@ function nodeHttpPort({ clock = createNodeClock(), allow, credentials, binding, 
       }
       const answered = answerHeaders(res.rawHeaders, bounds, asNode ? Infinity : MAX_ANSWER_HEADER_LINES);
       // More header names, or values of one name, than an outcome may carry: the status WAS read, so this is during the body
-      // and reports it, and no header at all is reported — a partial set would be made up (see the port's rule on this).
+      // and reports it, and no header at all is reported - a partial set would be made up (see the port's rule on this).
       if (answered === null) { settle({ kind: 'no-answer', cause: 'too-large', phase: 'during-body', status }); return; }
       // The status and headers were seen: a deadline that passed by now is a timeout DURING the body that still reports them.
       state.status = status;
@@ -577,7 +577,7 @@ function nodeHttpPort({ clock = createNodeClock(), allow, credentials, binding, 
           if (reserve(reply.length)) { held.bytes += reply.length; bytes = reply.buf.slice(0, reply.length); } else bytes = reply.buf.subarray(0, reply.length);
         }
         reply.buf = null;
-        // The answer is complete: the socket goes back to its pool rather than being destroyed by settle — unless a body is
+        // The answer is complete: the socket goes back to its pool rather than being destroyed by settle - unless a body is
         // still being handed over in pieces (a final answer that came early, a 413 to an upload). That upload is retired by
         // settling, so the request would never finish and Node would never free its socket; settle destroys the request
         // instead, closing a connection whose peer has read a part of a body and could not read a next request on it.

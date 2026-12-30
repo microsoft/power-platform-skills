@@ -42,8 +42,8 @@ const DASHBOARD = orgSpec({ minimumPluginVersion: '2.21.0', createIdentity: 'sta
 const LANGUAGES = { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ RetrieveProvisionedLanguages: [1033] }) };
 
 const CASES = [
-  { name: 'a declared form', file: 'form-layout-reconcile', method: 'reconcileDeclaredForm', app: FORM, sends: 69, posts: 18 },
-  { name: 'a declared dashboard', file: 'dashboard-reconcile', method: 'settleDeclaredDashboard', app: DASHBOARD, sends: 70, posts: 19 },
+  { name: 'a declared form', file: 'form-layout-reconcile', method: 'reconcileDeclaredForm', app: FORM, sends: 62, posts: 18 },
+  { name: 'a declared dashboard', file: 'dashboard-reconcile', method: 'settleDeclaredDashboard', app: DASHBOARD, sends: 63, posts: 19 },
 ];
 
 for (const c of CASES) {

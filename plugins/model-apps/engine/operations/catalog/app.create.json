@@ -13,7 +13,7 @@
   "reasons": {
     "local": {},
     "hosting": {
-      "app.create": "its environment port is an az token and maker SDK workspaces on the local disk (the app's and the page backend's), which no host binds; offering app creation to a hosted author is its own reviewed change"
+      "app.create": "[later] its environment port is an az token and maker SDK workspaces on the local disk (the app's and the page backend's), which no host binds; offering app creation to a hosted author is its own reviewed change"
     }
   }
 }

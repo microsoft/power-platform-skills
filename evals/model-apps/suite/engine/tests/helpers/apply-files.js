@@ -44,7 +44,12 @@ function applyPorts({ build = () => ({ ok: true, applied: true, errors: [], warn
     protectedConfigurationFull: () => 'protected configuration is in play',
   };
   const environment = {
-    openEntry: () => ({ seal: () => {}, run: () => {} }),
+    // `admit` is a real entry pair's (engine/build/entry-pair.js), made only when an apply that grants asks for it, so an apply that grants
+    // nothing (and a run in another realm) loads nothing more than before.
+    openEntry: (binding) => {
+      let pair;
+      return { seal: () => {}, run: () => {}, admit: (spec, deps) => (pair || (pair = require('../../../../../../plugins/model-apps/engine/build/entry-pair.js').entriesOver(async () => ({})).createEngineEntry(binding))).admit(spec, deps) };
+    },
     transport: (env) => { note('environment.transport', env); return {}; },
     dataverseRequest: async (envUrl, method, apiPath) => { note('request', method, apiPath); return { UserId: 'user', OrganizationId: 'org' }; },
     readProvisionedLanguages: async (env) => { note('environment.readProvisionedLanguages', env); return [1033]; },

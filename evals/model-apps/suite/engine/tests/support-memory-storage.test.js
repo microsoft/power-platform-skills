@@ -20,7 +20,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { seeded, int, randomText, CORPUS, bareSupport } = require('./helpers/support-corpus.js');
 const { createMemoryStorage } = require('../../../../../plugins/model-apps/engine/support/memory-storage.js');
-const { createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+// The SDK's own Node adapters, not host/sdk-bundle.js: the bundle binds the Node hash port into the SDK's host, and an engine test
+// reaches no Node port.
+const { createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
 
 const ROOMY = { maxBytes: 1 << 24, maxEntries: 1 << 16 };
 const SEGMENTS = ['a', 'b', 'c', 'd'];

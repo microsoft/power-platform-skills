@@ -4,7 +4,7 @@
 // The SDK keeps a local copy of every artifact it creates, pushes or fetches: the artifact itself and a metadata file holding
 // the snapshot it last synced, under keys like
 //   ['environment-variables', '<id>.json']                          the artifact
-//   ['.metadata', 'environment-variables', '<id>.meta.json']        { etag, snapshot: <the artifact as fetched>, … }
+//   ['.metadata', 'environment-variables', '<id>.meta.json']        { etag, snapshot: <the artifact as fetched>, ... }
 //   ['connection-references', '<id>.json']                          the artifact
 //   ['.metadata', 'connection-references', '<id>.meta.json']        likewise
 // For an environment variable that copy is its definition AND its value: `defaultValue`, `schema`, `currentValue.value`
@@ -12,25 +12,25 @@
 // A file-backed storage wrote all of it to disk: into the build's throwaway configuration workspace while it lived (and for
 // good if the process died before its cleanup), and into the app folder's `.maker-workspace` whenever `build --verify` read
 // the items back. The SDK needs the copy within the run (a create writes it and then pushes it; a fetch writes the server's
-// copy and the caller reads it back), so the copy is not withheld from the SDK — it is kept in memory instead.
+// copy and the caller reads it back), so the copy is not withheld from the SDK - it is kept in memory instead.
 //
 // What this wrapper changes, and only for the keys of those two kinds (the artifact folder and its `.metadata` folder):
 //   - writeTextAtomic stores the text in this wrapper's memory, never in the storage;
 //   - readText / exists answer from that memory only;
 //   - deleteFile / deleteByPrefix drop the memory entries too, and still reach the storage, exactly as the SDK asked (the SDK
-//     deletes only its own artifact's exact keys, or a prefix it chose — as it did before this wrapper existed).
+//     deletes only its own artifact's exact keys, or a prefix it chose - as it did before this wrapper existed).
 // Every other key (the manifest, the other kinds, entity metadata) is the storage's own, exactly as before. The manifest
 // keeps one entry per artifact ({ type, id, name, entityLogicalName, isDirty }), which holds no value; an entry whose files
-// are not read reads as an artifact with no local copy and no baseline — the SDK's diff answers no change for it — which is
+// are not read reads as an artifact with no local copy and no baseline - the SDK's diff answers no change for it - which is
 // what a fresh run of the build used to find in its throwaway workspace anyway.
 //
 // Copies an earlier plugin version left on disk. This wrapper never deletes one on its own, and never hides one that may hold
 // work: before the FIRST access (read, exists, write or delete) to an artifact's two keys, it reads that artifact's copy and
-// metadata from the storage and lets the SDK go on without them only when they prove the copy is what the server last held —
+// metadata from the storage and lets the SDK go on without them only when they prove the copy is what the server last held -
 // both files present, both JSON, and the copy structurally equal to the metadata's `snapshot`, which is the SDK's own test
 // (VersionManager.isDirty: `!deepEqual(meta.snapshot, artifact)`; a copy with no metadata is a creation never sent). Anything
-// else — a copy that differs from its snapshot, a copy with no snapshot, a snapshot with no copy (which the SDK's diff
-// reports as a removal), a file that is not JSON, or a file that cannot be read at all (locked, denied) — is refused with
+// else - a copy that differs from its snapshot, a copy with no snapshot, a snapshot with no copy (which the SDK's diff
+// reports as a removal), a file that is not JSON, or a file that cannot be read at all (locked, denied) - is refused with
 // LEGACY_COPY_CODE and a message that names the files and what to do, and quotes none of their content. The SDK used to
 // report such a copy as an unsent change; hiding it would have made it read as clean. A refusal is not remembered: the next
 // access checks again, so once the obstruction is gone (the file unlocked, or removed by the maker) the run goes on. Only a
@@ -46,12 +46,12 @@
 // This module is the pure part: the wrapper, the pair check and the warning's wording. Listing a file-backed storage's folders
 // reads the disk, so that stays with the Node host (host/workspace-configuration-memory.js), which re-exports everything here.
 
-// The SDK's folder of each sensitive kind (vendor/cds-maker-sdk.v2.core.cjs, the workspace's kind → folder map).
+// The SDK's folder of each sensitive kind (vendor/cds-maker-sdk.core.cjs, the workspace's kind -> folder map).
 const SENSITIVE_FOLDERS = Object.freeze(['environment-variables', 'connection-references']);
 const METADATA_FOLDER = '.metadata';
 const LEGACY_COPY_CODE = 'WORKSPACE_LEGACY_CONFIGURATION_COPY';
 const KIND_NAME = { 'environment-variables': 'environment variable', 'connection-references': 'connection reference' };
-// The SDK's own deepEqual bound (vendor/cds-maker-sdk.v2.core.cjs, `deepEqual exceeded the maximum supported depth of 512`).
+// The SDK's own deepEqual bound (vendor/cds-maker-sdk.core.cjs, `deepEqual exceeded the maximum supported depth of 512`).
 const MAX_DEPTH = 512;
 
 const sensitive = (key) => Array.isArray(key)
@@ -75,7 +75,7 @@ function artifactOf(key) {
   return null;
 }
 
-// The SDK's structural equality of two parsed JSON documents (vendor/cds-maker-sdk.v2.core.cjs `deepEqual`): same keys and equal
+// The SDK's structural equality of two parsed JSON documents (vendor/cds-maker-sdk.core.cjs `deepEqual`): same keys and equal
 // values for objects, same length and equal items for arrays, `===` otherwise.
 function sameJson(a, b, depth = 0) {
   if (a === b) return true;
@@ -232,7 +232,137 @@ function legacyCopyWarning(root, folders) {
     + 'See "Sensitive configuration in the workspace" in the app-builder skill.';
 }
 
+// ---- The other thing a session holds back from its workspace: the synced record of a new app ----------------------------------------
+// A new app's workspace copy says "not finished" until its publish is confirmed.
+//
+// The SDK saves a new app in the workspace before it sends its create, as a copy with no record of a synced state, and writes that record at the end of the push
+// that makes and publishes it:
+//   ['apps', '<id>.json']                          the app
+//   ['.metadata', 'apps', '<id>.baseline.json']    the state it was synced at
+//   ['.metadata', 'apps', '<id>.meta.json']        the header that selects it; written last, and what makes the copy read as synced
+// and beside them, the plugin's own and never the SDK's, from just before that publish until it is confirmed:
+//   ['.metadata', 'apps', '<id>.sent.json']        what the create sent (features/app/app-sent-record.js)
+// An app with no header is what the next run finishes (features/app/unfinished-app.js). An SDK that keeps an app whose publish it cannot show to have worked writes
+// the header all the same, and would so take away the only note that the app is to be finished; to put the note back afterwards leaves a moment, a stop in which
+// has the next run create the app a second time. So the note is never taken away: from before the push, what the SDK writes of an app stays in memory, where the SDK
+// reads it back, and it is written to the storage, in the SDK's order, only once the caller has seen the publish confirmed. A stop at any moment, or a publish
+// that is not confirmed, leaves the copy the create left, which is the note.
+//
+// Every other key, and every key while nothing is held, is the storage's own.
+const HOLD_APP_RECORD = Symbol.for('power-platform-skills.model-apps.hold-app-record');
+const APP_SENT_RECORD = Symbol.for('power-platform-skills.model-apps.app-sent-record');
+
+const APP_FOLDER = 'apps';
+// The list of artifacts too, which the push writes between them, so that all are written in the SDK's own order.
+const MANIFEST = 'manifest.json';
+const ofAnApp = (key) => Array.isArray(key) && (key[0] === APP_FOLDER || (key[0] === METADATA_FOLDER && key[1] === APP_FOLDER) || (key.length === 1 && key[0] === MANIFEST));
+
+// What a storage is held by travels on the storage itself, and on its own wrapper, in a private class field: the SDK claims the storage OBJECT it is given for one live session
+// (SESSION_STORAGE_IN_USE), so every session over one storage must be given the same wrapper, or a second live one would never be refused, and the module keeps no table of storages.
+// Nothing outside this class reads the field, and a copy of a storage has none. The stamping idiom: contract/creates-catalog.js.
+class Stamp {
+  constructor(target) { return target; }
+}
+class HeldStorage extends Stamp {
+  #session;
+  constructor(storage, session) { super(storage); this.#session = session; }
+  /** Makes what ONE session over `storage` is given, or undefined for a storage none has been opened over. */
+  static session(storage) { return #session in storage ? storage.#session() : undefined; }
+}
+
+/**
+ * What ONE session is given, `{ storage, hold, release }`: `storage` is what the SDK is given in place of `workspaceStorage` (which it is itself when it is no storage), and
+ * `hold()` begins to hold and answers `{ confirm, drop }`. `confirm()` writes what was held, and rejects when the storage does; `drop()` forgets it. The first of them ends the hold.
+ * `release()` is called once the session is disposed, once or more. A disposed session writes nothing to an app's record: what it holds is forgotten, so the workspace goes on saying that the
+ * app is not finished, which the next run settles, and it can never write over what a later session recorded. The one exception is a confirmation that had already started: until that write
+ * has settled, whatever touches an app's record waits for it (`settling`).
+ * `sent(op, id, text)` reads, saves or removes the create evidence. It is persisted before publishing and removed after the app record is confirmed.
+ */
+function holdAppRecords(workspaceStorage) {
+  if (workspaceStorage === null || typeof workspaceStorage !== 'object' || typeof workspaceStorage.writeTextAtomic !== 'function') return { storage: workspaceStorage, hold: undefined, sent: undefined, release() {} };
+  const next = HeldStorage.session(workspaceStorage);
+  if (next) return next;
+  let settling = null;
+  const settled = (run) => (settling ? settling.then(run) : run());
+  let held = null; // key -> { key, text, rest }, in the order of the last write of each; `text` null: deleted
+  const sentKey = (id) => [METADATA_FOLDER, APP_FOLDER, `${String(id).toLowerCase()}.sent.json`];
+  const put = (key, text, rest) => { const at = key.join('/'); held.delete(at); held.set(at, { key: [...key], text, rest }); };
+  const entry = (key) => (held && ofAnApp(key) ? held.get(key.join('/')) : undefined);
+  async function replaceHeld(key, expected, text, rest) {
+    if (await own.readText(key) !== expected) return false;
+    put(key, String(text), rest);
+    return true;
+  }
+  const writeHeld = async (key, text, rest) => { put(key, String(text), rest); };
+  const deleteHeld = async (key, rest) => { put(key, null, rest); };
+  const direct = (method, key, rest) => (settling && ofAnApp(key) ? settled(() => workspaceStorage[method](key, ...rest)) : workspaceStorage[method](key, ...rest));
+  // Do not wrap a storage answer in a promise: outside the hold even its promise identity and synchronous throws belong to the storage.
+  const own = {
+    readText(key, ...rest) { const kept = entry(key); return kept ? Promise.resolve(kept.text) : direct('readText', key, rest); },
+    exists(key, ...rest) { const kept = entry(key); return kept ? Promise.resolve(kept.text !== null) : direct('exists', key, rest); },
+    writeTextAtomic(key, text, ...rest) { return held && ofAnApp(key) ? writeHeld(key, text, rest) : direct('writeTextAtomic', key, [text, ...rest]); },
+    deleteFile(key, ...rest) { return held && ofAnApp(key) ? deleteHeld(key, rest) : direct('deleteFile', key, rest); },
+    replaceTextIf(key, expected, text, ...rest) { return held && ofAnApp(key) ? replaceHeld(key, expected, text, rest) : direct('replaceTextIf', key, [expected, text, ...rest]); },
+  };
+  // A method runs ON the storage, which may keep private state, and an optional one is there only when the storage has it (as above).
+  const onStorage = new Map();
+  const storage = new Proxy(Object.create(workspaceStorage), {
+    get(target, name) {
+      const value = Reflect.get(workspaceStorage, name, workspaceStorage);
+      if (typeof value !== 'function' || name === 'constructor') return value;
+      if (Object.prototype.hasOwnProperty.call(own, name)) return own[name];
+      if (!onStorage.has(value)) onStorage.set(value, (...args) => value.apply(workspaceStorage, args));
+      return onStorage.get(value);
+    },
+    set: (target, name, value) => Reflect.set(workspaceStorage, name, value, workspaceStorage),
+  });
+  const writeAll = async (kept) => {
+    for (const { key, text, rest } of kept.values()) await (text === null ? workspaceStorage.deleteFile(key, ...rest) : workspaceStorage.writeTextAtomic(key, text, ...rest));
+  };
+  const forSession = () => {
+    let last = null; // what this session began to hold
+    let disposed = false;
+    const noted = new Set(); // a later session must not clear this session's evidence
+    const letGo = (kept) => { if (kept !== null && held === kept) held = null; };
+    async function sent(op, id, text) {
+      if (disposed) throw new Error('The app record session has ended.');
+      return settled(async () => {
+        if (disposed) throw new Error('The app record session has ended.');
+        if (op === 'read') return workspaceStorage.readText(sentKey(id));
+        if (op === 'write') { await workspaceStorage.writeTextAtomic(sentKey(id), text); noted.add(id); }
+        else if (op === 'remove') { await workspaceStorage.deleteFile(sentKey(id)); noted.delete(id); }
+        else throw new TypeError('Unknown app record operation.');
+        return undefined;
+      });
+    }
+    const hold = () => {
+      if (disposed) return { async confirm() {}, drop() {} };
+      const mine = last = held = new Map();
+      let ended = false;
+      const end = () => { const open = !ended; ended = true; letGo(mine); return open; };
+      return {
+        async confirm() {
+          if (!end() || disposed) return;
+          const written = settled(() => noted.size === 0 ? writeAll(mine) : (async () => {
+            await writeAll(mine);
+            for (const id of noted) try { await workspaceStorage.deleteFile(sentKey(id)); noted.delete(id); } catch { /* already confirmed */ }
+          })());
+          const done = settling = written.then(() => {}, () => {}).then(() => { if (settling === done) settling = null; });
+          await written;
+        },
+        drop() { end(); },
+      };
+    };
+    return { storage, hold, sent, release() { disposed = true; letGo(last); } };
+  };
+  for (const one of [workspaceStorage, storage]) new HeldStorage(one, forSession);
+  return forSession();
+}
+
 module.exports = {
+  holdAppRecords,
+  HOLD_APP_RECORD,
+  APP_SENT_RECORD,
   keepSensitiveConfigurationInMemory,
   checkLegacyConfigurationPair,
   legacyCopyWarning,

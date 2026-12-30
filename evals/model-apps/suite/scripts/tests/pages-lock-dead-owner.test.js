@@ -9,7 +9,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { acquireAppPagesLease } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
-const { ownerStamp, probeProcess } = require('../../../../../plugins/model-apps/scripts/host/process-owner.js');
+const { ownerStamp } = require('../../../../../plugins/model-apps/scripts/host/process-owner.js');
+const { pinDeadLeases } = require('./helpers/pid-gone.js');
 const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
 const { startTarget, tempEnv, privateTempRoot, deadPid, removeWhenTestEnds } = require('./helpers/kill-target-client.js');
 const { deletedWhileOpen, deletedNamesLinger } = require('./helpers/delete-pending.js');
@@ -40,7 +41,7 @@ test('REAL KILL: the lock a killed build left is released by the next build, whi
   // While the build is running its lock holds, in the words it has always had — naming the file that refused, the hashed one a build of this release takes first.
   assert.throws(() => acquireAppPagesLease(dir, APP), refused(canonicalFile(dir)));
 
-  await holder.kill();
+  assert.deepStrictEqual(await holder.kill({ waitForPid: false }), { code: null, signal: 'SIGKILL' });
   assert.ok(fs.existsSync(file), 'a killed process cannot release its lock: it is still there');
   const killedLock = fs.readFileSync(file, 'utf8');
 
@@ -424,12 +425,8 @@ test('a lock or claim name that cannot be inspected for another reason than EPER
 
 // Several builds that start at once, and each finds the lock: not there at all, or left by a build that was killed. Exactly one of them takes it.
 //
-// The build is killed only once every racer has started and loaded the module, and the gate opens at once after it. Windows hands a pid that is
-// free again to a new process after a while when the machine starts many processes (measured on a loaded machine: from about 8 s after the kill
-// at ~90 process starts a second), and then the killed build's lock names a pid that RUNS: process-owner.js cannot tell it from the build, so
-// every racer keeps the lock and is refused — the safe answer, pinned by the next test. Killed before the racers started, the build's
-// pid stayed free for as long as four processes took to start, which on a loaded machine is seconds: one whole-suite run saw all four refused.
-// Killed last, the pid is free only for the milliseconds the race takes, and no racer can be the process that gets it: each was running before.
+// This tests the race between reclaimers, not the OS assigning a PID; the
+// single-reclaimer test above keeps both locks stamped with the real PID.
 for (const [what, holderFate] of [['no lock at all', 'none'], ['the lock of a killed build', 'killed']]) {
   test(`REAL PROCESSES racing for the lock — ${what}: exactly one takes it, the others are refused, and nothing is left but the lock`, async (t) => {
     const RACERS = 4;
@@ -448,14 +445,13 @@ for (const [what, holderFate] of [['no lock at all', 'none'], ['the lock of a ki
       await Promise.all(racers.map((racer) => racer.waitFor(/^ready$/)));
       if (holder) {
         await holder.kill();
-        assert.ok(fs.existsSync(lockFile(dir, app)));
+        const { files } = pinDeadLeases(dir, holder.pid);
+        assert.deepStrictEqual(files.sort(), [lockFile(dir, app), canonicalFile(dir, app)].sort());
       }
       fs.writeFileSync(gate, '');
       const answers = await Promise.all(racers.map((racer) => racer.waitFor(/^(held|refused .*)$/)));
       const winners = racers.filter((racer, i) => answers[i] === 'held');
-      // Should the killed build's pid run again all the same, the failure says so: that refusal is the rule for a running pid, not a lost race.
-      const pidAgain = holder && probeProcess(holder.pid) !== 'gone' ? ` — the killed build's pid ${holder.pid} is a running process's again` : '';
-      assert.strictEqual(winners.length, 1, `round ${round}: one winner, got ${JSON.stringify(answers)}${pidAgain}`);
+      assert.strictEqual(winners.length, 1, `round ${round}: one winner, got ${JSON.stringify(answers)}`);
       assert.ok(answers.filter((a) => a !== 'held').every((a) => a === 'refused pages-locked'), `round ${round}: the others are refused: ${JSON.stringify(answers)}`);
       assert.strictEqual(JSON.parse(fs.readFileSync(lockFile(dir, app), 'utf8')).pid, winners[0].pid, `round ${round}: the lock names the winner`);
       assert.strictEqual(JSON.parse(fs.readFileSync(canonicalFile(dir, app), 'utf8')).pid, winners[0].pid, `round ${round}: both of its files`);

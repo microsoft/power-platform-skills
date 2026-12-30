@@ -63,8 +63,8 @@
       "not-a-guid"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"appId\":\"22222222-2222-4222-8222-222222222222\",\"code\":\"GENPAGE_APP_LEASE_UNRESOLVED\",\"outcome\":\"nothing\",\"error\":\"the unique name of app 22222222-2222-4222-8222-222222222222 could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.), so the lease that keeps a build from editing it at the same time cannot be taken — nothing was changed; run the command again once the app can be read\"}\n",
-    "stderr": "the unique name of app 22222222-2222-4222-8222-222222222222 could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.), so the lease that keeps a build from editing it at the same time cannot be taken — nothing was changed; run the command again once the app can be read\n",
+    "stdout": "{\"ok\":false,\"appId\":\"22222222-2222-4222-8222-222222222222\",\"code\":\"GENPAGE_APP_LEASE_UNRESOLVED\",\"outcome\":\"nothing\",\"error\":\"the unique name of app 22222222-2222-4222-8222-222222222222 could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.), so the lease that keeps a build from editing it at the same time cannot be taken — nothing was changed; run the command again once the app can be read\"}\n",
+    "stderr": "the unique name of app 22222222-2222-4222-8222-222222222222 could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.), so the lease that keeps a build from editing it at the same time cannot be taken — nothing was changed; run the command again once the app can be read\n",
     "files": {},
     "requests": [
       {
@@ -901,17 +901,17 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-2>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-        "headers": {
-          "mscrm.includeunpublished": "true"
-        },
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-3>%20and%20componenttype%20eq%2062",
+        "headers": {},
         "body": null
       },
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-3>%20and%20componenttype%20eq%2062",
-        "headers": {},
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-2>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
         "body": null
       },
       {
@@ -1405,15 +1405,6 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
         "headers": {},
         "body": null
@@ -1423,15 +1414,6 @@
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <guid-1>",
         "headers": {},
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
         "body": null
       },
       {
@@ -1667,17 +1649,17 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-2>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-        "headers": {
-          "mscrm.includeunpublished": "true"
-        },
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-3>%20and%20componenttype%20eq%2062",
+        "headers": {},
         "body": null
       },
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-3>%20and%20componenttype%20eq%2062",
-        "headers": {},
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-2>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
         "body": null
       }
     ]

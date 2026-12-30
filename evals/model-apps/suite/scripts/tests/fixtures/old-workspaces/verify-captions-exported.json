@@ -2,8 +2,7 @@
   "description": "The folder verify captions-exported starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/verify/captions-exported.jsonl",
-    "sha": "a73ed287dc592de94481d792b6f67c9f0f4bea22",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "2a8aa0fb02de8310493e34219886defe04b0a1256c7896d38bbfd112a4b15305"
   },
   "cwd": "<run>/app",
   "files": [

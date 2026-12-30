@@ -18,8 +18,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { createEngine, CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
-const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const { CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+// The answers are proved under hosting through app.plan or app.verify, which the registered hosting profile has 'later' (engine/tests/
+// hosted-scope.test.js pins that refusal): here `profile: 'hosting'` names that profile with those cells on (engine/tests/helpers/registered-engine.js).
+const createEngine = require('../../engine/tests/helpers/registered-engine.js').deploymentEngine();
+const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
 const { undeclared } = require('../../../../../plugins/model-apps/engine/contract/result-schema.js');
 const { snapshot } = require('../../../../../plugins/model-apps/engine/snapshot.js');
 const { readServices } = require('../../../../../plugins/model-apps/engine/services.js');
@@ -233,13 +236,14 @@ BRANCHES.push(
     shows: (r) => r.search === 'alp' && r.count === 1 && r.apps[0].published === false,
   },
 );
-// solution.addPage and dataverse.request have one answer each, made in the operation over the environment port's `request`: an app, a
-// page and a connection reference added; a request answered with its headers. dataverse.request reads the URL with the engine's url
-// service, so its run is handed the facts the engine hands it (engine/services.js).
+// solution.addPage, dataverse.request and dataverse.read have one answer each, made in the operation over the environment port's
+// `request`: an app, a page and a connection reference added; a request answered with its headers. The raw requests read the URL with
+// the engine's url service, so their run is handed the facts the engine hands it (engine/services.js).
 const PAGE_ENV = {
+  origin: () => ENV,
   request: async ({ method, path }) => {
     if (method === 'POST') return { status: 204, data: null };
-    if (path.startsWith('connectionreferences')) return { status: 200, data: { value: [{ connectionreferenceid: '33333333-3333-4333-8333-333333333333' }] } };
+    if (path.startsWith('connectionreferences')) return { status: 200, data: { value: [{ connectionreferenceid: '33333333-3333-4333-8333-333333333333', connectionreferencelogicalname: 'cto_sharepoint' }] } };
     return { status: 200, data: { ObjectTypeCode: 10123 } };
   },
   ensureOk: () => {},
@@ -259,6 +263,14 @@ BRANCHES.push(
     ports: () => ({ environment: { origin: () => ENV, request: async () => ({ status: 200, data: { UserId: 'u1' }, headers: { 'odata-version': '4.0' } }) } }),
     facts: readServices(services).facts,
     shows: (r) => r.status === 200 && r.data.UserId === 'u1' && r.headers['odata-version'] === '4.0',
+  },
+  {
+    op: 'dataverse.read',
+    label: 'a GET answered with its headers',
+    input: { env: ENV, path: 'appmodules?$select=name', includeHeaders: true },
+    ports: () => ({ environment: { origin: () => ENV, request: async ({ method }) => ({ status: 200, data: { UserId: 'u1', method }, headers: { 'odata-version': '4.0' } }) } }),
+    facts: readServices(services).facts,
+    shows: (r) => r.status === 200 && r.data.UserId === 'u1' && r.data.method === 'GET' && r.headers['odata-version'] === '4.0',
   },
 );
 // The read operations answer through the engine's own features (engine/features/…) over in-memory ports in the shapes the command
@@ -344,10 +356,10 @@ BRANCHES.push(
 );
 
 // data.plan and data.add answer the build's sample-data phase: here over a stand-in environment and SDK
-// (engine/tests/helpers/sample-data-op-vectors.js), a keyed and a keyless group of two rows each, the rows by reference through the port.
+// (engine/tests/helpers/sample-data-op-vectors.js), two keyed groups of two rows each, the rows by reference through the port.
 BRANCHES.push(
   { op: 'data.plan', label: 'a plan of two tables', ...sampleDataCase('data.plan'), shows: (r) => r.steps.length === 2 && r.steps.every((s) => s.phase === 'sample-data') },
-  { op: 'data.add', label: 'a keyed and a keyless group inserted', ...sampleDataCase('data.add'), shows: (r) => r.tables.length === 2 && r.tables.every((t) => t.rows === 2) },
+  { op: 'data.add', label: 'two keyed groups inserted', ...sampleDataCase('data.add'), shows: (r) => r.tables.length === 2 && r.tables.every((t) => t.rows === 2) },
 );
 // solution.settings answers what the template and import runs (engine/features/solution/settings-run.js) answer: here over its two
 // ports held in memory (engine/tests/helpers/solution-settings-vectors.js), a fresh world per run. A failed run throws, so only its
@@ -553,7 +565,7 @@ async function rawAnswers(branch) {
   const admitted = snapshot(branch.input, PROFILES.local.limits);
   assert.ok('value' in admitted, `${branch.op} (${branch.label}): the input is admitted`);
   const failure = (code, message) => { throw new Error(`${branch.op} (${branch.label}): the operation failed with ${code}: ${message}`); };
-  const safe = await op.run({ input: admitted.value, ports: branch.ports(), warn: () => {}, failure, CODES, call: {}, copy: admitted.copy, facts: branch.facts || facts, safe: true });
+  const safe = await op.run({ input: admitted.value, ports: branch.ports(), warn: () => {}, failure, CODES, call: {}, copy: admitted.copy, facts: branch.facts || facts, safe: true, wrote: () => {} });
   return { op, answers: { full: full.result, safe } };
 }
 

@@ -207,8 +207,8 @@ test('smoke orchestration reports build assertion and teardown outcomes', async 
                 const api = args[3] || '';
                 let data = {};
                 if (api.startsWith('savedqueries')) data = { value: views };
-                else if (api.startsWith('appmodules(')) data = { appmoduleidunique: 'unique-1' };
-                else if (api.startsWith('appmodulecomponents')) data = { value: [{ objectid: 'sitemap-1' }] };
+                else if (api.startsWith('appmodules(')) data = { appmoduleidunique: '00000000-0000-4000-8000-000000000002' };
+                else if (api.startsWith('appmodulecomponents')) data = { value: [{ objectid: '00000000-0000-4000-8000-000000000003' }] };
                 else if (api.startsWith('sitemaps(')) data = { sitemapxml: xml };
                 return { status: 0, stdout: JSON.stringify({ data }), stderr: '' };
               }
@@ -237,7 +237,7 @@ test('smoke orchestration reports build assertion and teardown outcomes', async 
   }
 
   const enriched = [{ name: 'Active t Orders', layoutxml: '<grid><row><cell name="new_status"/></row></grid>' }];
-  const built = JSON.stringify({ created: { app: 'app-1' } });
+  const built = JSON.stringify({ created: { app: '00000000-0000-4000-8000-000000000001' } });
 
   const ok = await drive({ buildStatus: 0, buildStdout: built, teardownStatus: 0, views: enriched, xml: passingXml });
   assert.strictEqual(ok.code, 0, ok.stdout + ok.stderr);

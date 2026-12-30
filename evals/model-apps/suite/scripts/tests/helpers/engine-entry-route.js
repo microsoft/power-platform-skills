@@ -10,9 +10,13 @@
 //     abort signal), answer a token named for the audience it was asked for, so a request carrying another audience's token is visible
 //     on the wire;
 //   - the sign-in check sends its WhoAmI through the engine bootstrap's request, answered by the same organisation (as
-//     host/dataverse-auth.js preflightAuth does over the command's own transport); the provisioned languages are [1033].
+//     host/dataverse-auth.js preflightAuth does over the command's own transport); the provisioned languages are [1033];
+//   - an apply whose spec grants reads its grant admission's facts on the command's own transport too, before the root exists
+//     (engine/build/grant-admission.js): those GETs alone are answered (by `answer`, then the organisation) and kept in `admissionReads`.
 // What the command would make itself (its SDK, its HTTP client) stays the build-command harness's double, which notes or throws.
 const { PLUGIN_ROOT } = require('./plugin-root.js');
+// A build of a spec that grants keeps an account of its tables under the config folder (scripts/host/first-build-account.js): never the real home's.
+if (!process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR) require('./temp-dirs.js').ownConfigDir();
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert');
@@ -25,6 +29,7 @@ const { appFolder, command, settle } = require('./build-command-harness.js');
 const { makeOrg, spec: orgSpec, ENVIRONMENT } = require('./route-oracle-org.js');
 const { createCloud } = require('./fake-power-platform.js');
 const capture = require('./build-command-capture.js');
+const { declareRoutes, firstResource } = require('./fake-routes.js');
 const { loadCli } = require('./cli-harness.js');
 const powerAppsClient = require('../../../../../../plugins/model-apps/scripts/host/power-apps-service-client.js');
 
@@ -73,13 +78,23 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
   });
   const signIn = [];
   const languageReads = [];
+  const admissionReads = [];
+  const admissionRead = async (env, apiPath, options) => {
+    admissionReads.push(apiPath);
+    const req = { url: `${env}/api/data/v9.2/${apiPath}`, method: 'GET', headers: { ...((options && options.extraHeaders) || {}) } };
+    const res = (answer ? await answer(req, undefined) : null) || await org.request(req);
+    const text = Buffer.isBuffer(res.body) ? res.body.toString('utf8') : res.body === undefined ? '' : String(res.body);
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    return { status: res.statusCode, data, headers: res.headers || {} };
+  };
   const whoAmI = async (env) => {
     const res = await org.request({ url: `${env}/api/data/v9.2/WhoAmI`, method: 'GET', headers: {} });
     return { status: res.statusCode, data: JSON.parse(String(res.body)), headers: res.headers || {} };
   };
   const authModule = {
     ...realAuth,
-    dataverseRequest: async (env, method, apiPath) => { if (apiPath !== 'WhoAmI') throw new Error(`${method} ${apiPath} is not the command's to send on the engine route`); signIn.push('WhoAmI'); return whoAmI(env); },
+    dataverseRequest: async (env, method, apiPath, body, options) => { if (method === 'GET' && isAdmissionRead(apiPath, org)) return admissionRead(env, apiPath, options); if (apiPath !== 'WhoAmI' || !ROUTES.admits(apiPath)) throw new Error(`${method} ${apiPath} is not the command's to send on the engine route`); signIn.push('WhoAmI'); return whoAmI(env); },
     preflightAuth: async (env, deps) => { signIn.push('auth'); await deps.request(env, 'GET', 'WhoAmI', null, { includeHeaders: true, ...(deps.transport || {}) }); return { ok: true }; },
     readProvisionedLanguages: async () => { languageReads.push('provisioned'); return [1033]; },
   };
@@ -95,7 +110,7 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
     return { run: Object.assign(run, { printed }), fixture };
   };
   return {
-    org, wire, tokens, signIn, languageReads, ambientSockets, socket, connections: bridge.connections,
+    org, wire, tokens, signIn, languageReads, admissionReads, ambientSockets, socket, connections: bridge.connections,
     /**
      * One apply of `spec` through runBuildCommand with the engine host; `opts` beside the command line's defaults for an apply.
      * @returns {{ run: object, fixture: object, folder: object, result: Promise<object> }}
@@ -139,10 +154,28 @@ const RULE = { entity: 'contoso_project', name: 'Hide notes when closed', reconc
   conditions: [{ key: 'closed', field: 'contoso_status', operator: 'Equals', value: '100000001', dataType: 'Picklist' }],
   actions: [{ key: 'hide-notes', type: 'SetVisibility', field: 'contoso_notes', visible: false }] };
 const ruleSpec = () => orgSpec({ minimumPluginVersion: '2.21.0', entities: [RULE_TABLE], businessRules: [RULE] });
+// The grant admission's reads (engine/build/grant-admission.js readGrantFacts): the root business unit, roles and what they hold, a table's definition
+// with its privileges (by name, or several in one filtered read), and every table's privileges (which tables each privilege applies to), sent with the headers the admission asks
+// for. Nothing else is the command's to send on the engine route.
+// The first resource is checked first (ROUTES, below): the pattern then holds the rest of the path, never the name.
+const ADMISSION_READ = /^(?:businessunits\?|roles[?(]|roleprivilegescollection\?|EntityDefinitions\?\$select=LogicalName%2CPrivileges$|EntityDefinitions\?\$select=LogicalName%2CMetadataId%2CPrivileges(?:%2CEntitySetName%2COwnershipType)?&\$filter=LogicalName%20eq%20|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges(?:%2CEntitySetName%2COwnershipType)?$|systemusers\([0-9a-f-]{36}\)\/Microsoft\.Dynamics\.CRM\.RetrieveUserSetOfPrivilegesByNames\(PrivilegeNames=@names\)\?@names=)/;
+// The first resources this route sends on (helpers/fake-routes.js): the grant admission's reads, the sign-in, and the workflow table's.
+// Each forwarding below checks it before its pattern, so no pattern can choose or widen a first name.
+const ROUTES = declareRoutes({ served: ['businessunits', 'roles', 'roleprivilegescollection', 'EntityDefinitions', 'WhoAmI', 'workflows', 'systemusers'] });
+const FIRST_BUILD_ROWS = /^\?\$select=([a-z][a-z0-9_]*id)%2C_createdby_value%2C_modifiedby_value(?:%2C_ownerid_value)?%2Ccreatedon%2Cmodifiedon(?:%2Coverriddencreatedon)?&\$top=[1-9][0-9]*$/;
+function isAdmissionRead(apiPath, org) {
+  if (ROUTES.admits(apiPath) && ADMISSION_READ.test(apiPath)) return true;
+  // A first-build row proof is sent only to a real table of this fake, with that table's id in its exact projection.
+  const set = firstResource(apiPath);
+  const row = FIRST_BUILD_ROWS.exec(apiPath.slice(set.length));
+  return !!(row && org && [...org.metadata.tables.values()].some((table) => table.EntitySetName === set && table.PrimaryIdAttribute === row[1]));
+}
 // The lifecycle organisation does not model `workflows`; the in-memory workflow table of the declared-rule tests does
 // (helpers/workflow-wire.js: rules created Draft, If-Match enforced), so the entry's socket hands it those requests.
 function workflowsOn(wf) {
   return async (req, text) => {
+    const where = new URL(req.url).pathname.replace(/^\/api\/data\/v[\d.]+\//, '');
+    if (firstResource(where) !== 'workflows' || !ROUTES.admits(where)) return null;
     if (!/\/api\/data\/v[\d.]+\/workflows(?:\(|\?|$)/i.test(req.url)) return null;
     const res = await wf.request({ url: req.url, method: req.method, headers: req.headers, body: text });
     return { statusCode: res.statusCode, headers: res.headers || {}, body: res.body || '' };
@@ -235,10 +268,12 @@ async function todayRun(spec, { folder, orgOf, answer, argv = RESUME_ARGV, t, re
     requires: { ...(t ? todayInventory(t, orgOf, send) : {}), ...requires },
     request: async (req) => { sent.push({ method: req.method, url: req.url, body: req.body }); return answer ? answer({ ...req, headers: req.headers || {} }, req.body, 'today') : null; } });
   const out = await entry.run();
-  return { exit: out.exit, stderr: out.stderr, wire: sent, payload: out.payload };
+  return { exit: out.exit, stderr: out.stderr, wire: sent, payload: out.payload, ...(out.thrown ? { failure: { code: out.thrown.code, message: out.thrown.message || String(out.thrown) } } : {}) };
 }
 
 module.exports = {
+  ROUTES,
+  isAdmissionRead,
   engineEntryOver, tokenFor, ENVIRONMENT, POWER_APPS, PUBLISH, RESUME_ARGV, mainRun, todayRun, ok, bindingStore, workflowsOn, ruleSpec, PROJECT,
   plainDashboardSpec, dashboardCreates, dashboardJournal, ENVIRONMENT_ID, SHAREPOINT, CONNECTION, INVENTORY, inventorySpec, platformOn, processesStarted,
 };

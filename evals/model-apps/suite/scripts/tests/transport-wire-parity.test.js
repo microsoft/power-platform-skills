@@ -219,6 +219,22 @@ test('each request the policy builds goes on the wire as makeRequest wrote it, b
   }
 });
 
+test('both publish sockets preserve invalid UTF-8 without changing a real replacement character', async () => {
+  const invalid = Buffer.from([0xff]);
+  const valid = Buffer.from('\uFFFD');
+  for (const [body, expected] of [[invalid, invalid], [valid, '\uFFFD']]) {
+    const head = Buffer.from(`HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\n\r\n`);
+    const server = await rawServer(() => Buffer.concat([head, body]));
+    try {
+      const sent = { url: `${server.origin}/api/data/v9.0/PublishXml`, method: 'POST', body: '{}' };
+      assert.deepEqual((await makeRequest(sent)).body, expected);
+      assert.deepEqual((await nodeTransport(server.origin).request(sent)).body, expected);
+    } finally {
+      await server.close();
+    }
+  }
+});
+
 test('an empty body of bytes with no Content-Length among the headers is length-framed too', async () => {
   const server = await rawServer();
   try {

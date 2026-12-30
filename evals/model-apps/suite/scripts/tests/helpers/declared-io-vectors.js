@@ -248,6 +248,7 @@ const ROLE_ID = 'bbbbbbbb-0000-4000-8000-000000000001';
 const ROOT_BU = 'cccccccc-0000-4000-8000-000000000001';
 const SOL_ID = 'dddddddd-0000-4000-8000-000000000001';
 const APP_ID = 'eeeeeeee-0000-4000-8000-000000000001';
+const CALLER = 'ffffffff-0000-4000-8000-000000000001';
 const PRIVS = {
   account: [['Create', 1], ['Read', 2], ['Write', 3], ['Delete', 4]].map(([type, n]) => ({ privilegeId: PG(n), name: `prv${type}Account`, privilegeType: type, scopes: ['user', 'businessUnit', 'parentChild', 'organization'] })),
   contact: [['Create', 11], ['Read', 12], ['Write', 13], ['Delete', 14]].map(([type, n]) => ({ privilegeId: PG(n), name: `prv${type}Contact`, privilegeType: type, scopes: ['organization'] })),
@@ -262,7 +263,7 @@ function personaSdk(over = {}) {
   const marker = require('../../../../../../plugins/model-apps/engine/contract/app-spec.js').SDK_ROLE_MARKER;
   const rows = {
     businessunit: [{ businessunitid: ROOT_BU }],
-    role: [{ roleid: ROLE_ID, name: 'Agent', description: marker, ismanaged: false }],
+    role: [{ roleid: ROLE_ID, name: 'Agent', description: marker, ismanaged: false, _createdby_value: CALLER, _modifiedby_value: CALLER }],
     solution: [{ solutionid: SOL_ID }],
     solutioncomponent: [{ objectid: ROLE_ID, componenttype: 20, rootcomponentbehavior: 0 }],
     appmodule: [{ appmoduleid: APP_ID }],
@@ -299,7 +300,7 @@ async function personaProverAnswers(personaRestore) {
   const out = {};
   for (const [label, over] of Object.entries(PERSONA_CASES)) {
     const sdk = personaSdk(over);
-    const prover = personaRestore.createPersonaProver({ sdk, appUniqueName: 'contoso_app', solutionUniqueName: 'contoso_sol' });
+    const prover = personaRestore.createPersonaProver({ sdk, appUniqueName: 'contoso_app', solutionUniqueName: 'contoso_sol', callerId: async () => CALLER });
     const proof = await settled(() => prover.prove(' Agent '));
     const again = await settled(() => prover.prove('agent'));
     const held = proof.value && proof.value.ok ? await prover.prove('Agent') : null;

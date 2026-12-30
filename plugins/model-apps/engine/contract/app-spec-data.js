@@ -3,10 +3,10 @@
 // admission runs) and the engine's services read them when an engine is built, and an engine that runs no spec operation must not
 // load the whole contract for them. app-spec.js takes each from here, so there is one definition.
 
-// Valid validation profiles. `deploy` (default) is the strictest — every page must be implemented
+// Valid validation profiles. `deploy` (default) is the strictest - every page must be implemented
 // (a real .tsx). `design`/`plan` allow intent-only pages (author designs pages before generate-pages
 // writes their .tsx). `structural` ignores page implementation (teardown/cleanup only cares about refs).
-// See docs/app-builder-design.md §7.1.
+// See docs/app-builder-design.md section 7.1.
 const VALIDATION_PROFILES = Object.freeze(['design', 'plan', 'deploy', 'structural']);
 
 // A canonical GUID (used to validate an author-pinned forms[].formId, which is interpolated UNQUOTED into

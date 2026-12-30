@@ -18,7 +18,7 @@
     "scripts/host/process-owner.js",
     "scripts/host/publication-barrier.js",
     "scripts/host/safe-fs.js",
-    "scripts/vendor/cds-maker-sdk.v2.core.cjs"
+    "scripts/vendor/cds-maker-sdk.core.cjs"
   ],
   "constants": [
     "scripts/host/node/http-headers.js",

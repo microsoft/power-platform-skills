@@ -17,7 +17,7 @@ const sdkBuild = require('../../../../../plugins/model-apps/scripts/host/sdk-bui
 const { entriesOver } = require('../../../../../plugins/model-apps/engine/build/entry-pair.js');
 const { runSdkBuild: body } = require('../../../../../plugins/model-apps/engine/build/writer/entry.js');
 const { settleHaltDebts } = require('../../../../../plugins/model-apps/engine/build/writer/halt-debts.js');
-const { WRITER_PORTS, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, takeWriterPorts } = require('../../../../../plugins/model-apps/engine/ports/writer.js');
+const { WRITER_PORTS, WRITER_OPTIONAL_PORTS, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, takeWriterPorts } = require('../../../../../plugins/model-apps/engine/ports/writer.js');
 const { flippingPorts, readAgain } = require('./helpers/flipping-ports.js');
 
 const spec = Object.freeze({
@@ -154,8 +154,9 @@ test('a writer composed without a port, or without its invocation, is refused by
   const reads = [];
   const trap = (name) => new Proxy({}, { get: (t, k) => { reads.push(`${name}.${String(k)}`); return undefined; }, has: (t, k) => { reads.push(`${name} has ${String(k)}`); return false; } });
   const full = sdkBuild.nodeWriterPorts();
-  assert.deepEqual(Object.keys(full).sort(), [...new Set(Object.keys(WRITER_PORTS).map((k) => k.split('.')[0]))].sort(), 'the Node composition makes every member');
-  for (const missing of Object.keys(full)) {
+  assert.deepEqual(Object.keys(full).sort(), [...new Set([...Object.keys(WRITER_PORTS), ...Object.keys(WRITER_OPTIONAL_PORTS)].map((k) => k.split('.')[0]))].sort(), 'the Node composition makes every member');
+  // An optional port (the host's UTF-8 decoder) is never refused: pages-create-source-scan.test.js, "the writer ports".
+  for (const missing of Object.keys(full).filter((k) => !(k in WRITER_OPTIONAL_PORTS))) {
     const { [missing]: _, ...partial } = full;
     const { runSdkBuild } = entriesOver(body, { portsOf: () => Object.freeze(partial), defaults: sdkBuild.nodeWriterDefaults });
     await assert.rejects(runSdkBuild(trap('spec'), trap('opts')), (e) => e.code === 'PORT_MISSING' && e.message.includes(missing), missing);

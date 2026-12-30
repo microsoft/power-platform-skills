@@ -9,6 +9,9 @@
 // change; running it again after a behaviour change would bless the change, which is the one thing this file exists to catch.
 // The vectors added later (a read that fails after its path was confined, a display-name-only change) were recorded the same way:
 // --write run on a checkout of the released modules with only the new vectors copied in, never on the changed modules.
+// Two answers were re-recorded on purpose when the lookup by name started refusing a row that names another web resource (it was
+// dropped, so an answer of only such rows read as "absent" and the plan created a second resource): 'by name' and 'by name another
+// case only' now answer `unreadable` and plan no create. Every other vector, and every request line, is the one recorded before.
 
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');

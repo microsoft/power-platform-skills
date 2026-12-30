@@ -55,7 +55,7 @@ const { SdkError, ConnectionError } = require('../../../../../plugins/model-apps
 
 const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const BUNDLE = path.join(SCRIPTS, 'host', 'sdk-bundle.js');
-const BUNDLE_TEXT = path.join(SCRIPTS, 'vendor', 'cds-maker-sdk.v2.core.cjs');
+const BUNDLE_TEXT = path.join(SCRIPTS, 'vendor', 'cds-maker-sdk.core.cjs');
 const FIXTURE = path.join(__dirname, 'fixtures', 'sdk-error-codes.json');
 const CATEGORIES = ['connection', 'outcome-unknown', 'wraps-failure', 'page-pre-write', 'typed', 'diagnostic'];
 

@@ -1,10 +1,10 @@
 'use strict';
 // What the command line's own Node host (scripts/host/engine-node-core.js) hands the engine beyond its call contract, and nothing
 // else can: the set of the inputs it made for its runs (createEngine's `ownedInputs`, snapshot.js), made as a LocalInputs, carries
-//   decodeReplace — the host's own UTF-8 decoder (Node's Buffer decode), answering what engine/support/utf8.js decodes in its
+//   decodeReplace - the host's own UTF-8 decoder (Node's Buffer decode), answering what engine/support/utf8.js decodes in its
 //                   REPLACE mode. Where the engine decodes a whole earlier spec (read/prior-snapshot.js), the runtime builds that
 //                   text as one string, where the engine's own decoder needs about twice its size while it builds it;
-//   readOnlyPorts — the port methods, as 'capability.method', that are the host's own stock implementations, which only read the spec
+//   readOnlyPorts - the port methods, as 'capability.method', that are the host's own stock implementations, which only read the spec
 //                   they are handed (spec-lint.js, app-verify.js). An operation hands those the admitted snapshot itself; it hands
 //                   any other port a mutable copy of its own, as it always did.
 // The engine's construction is unchanged by them: `services` and every other option are read exactly as before, a plain WeakSet is

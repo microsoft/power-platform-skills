@@ -2004,7 +2004,10 @@ for (const retry of [false, true]) {
         return originalObserve(arg);
       };
       const restore = org.intercept((c) => retry && attempts === 1 && c.method === 'POST' && c.path === '/PublishXml' && /contoso_other/.test(JSON.stringify(c.body)),
-        async () => ({ status: 503, headers: {}, body: { error: { code: '0x8004f50c', message: 'Service unavailable' } } }));
+        // A SQL deadlock victim: SQL rolled the publish back, so it is known not to have run and the attempt may be retried (any other
+        // 5xx may have run, and would stop the build owed instead). The fake org's client stands in for the engine's, so the answer carries
+        // the engine client's account of the sends, as that client hands it on (helpers/observed-publish-answers.js).
+        async () => ({ status: 500, headers: {}, body: require('./helpers/observed-publish-answers.js').asTheEngineClientAnswers(500, { error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }) }));
       try {
         await buildModelApp(spec, { apply: true, publish: true, env: org.origin, workspaceDir: dir, appDir: dir, retryDelayMs: 0, maxRetries: 1 }, {
           sdk, provisionSdk: sdk, bindingGroups: { store }, publicationBarrier: barrier, sendObserver: observer,

@@ -4,15 +4,15 @@
 // host's entry to it and supplies zlib as the codec; a host without zlib gets ./inflate.js, which answers what zlib answers.
 //
 // WHY ITS OWN READER. The plugin has no dependency to read an archive with, and the export is read by a program that decides,
-// from what it finds, whether a form's captions are right. A reader that is lenient — takes the data's place from a header
-// that disagrees with another, inflates past the size the archive declares, skips the checksum — can turn a damaged answer
+// from what it finds, whether a form's captions are right. A reader that is lenient - takes the data's place from a header
+// that disagrees with another, inflates past the size the archive declares, skips the checksum - can turn a damaged answer
 // into a pass. So an archive is read when every number in it agrees with every other, and is refused, with the reason, in
 // every other case: a refusal costs `--verify` a caption it can only list as unverified, which is where it was before it
 // read exports at all.
 //
 // WHAT IT READS: the layout every ZIP writer produces (https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT)
 //
-//   [local header 0x04034b50 · name · extra][data] … [central header 0x02014b50 · name · extra · comment] … [end record 0x06054b50 · comment]
+//   [local header 0x04034b50 - name - extra][data] ... [central header 0x02014b50 - name - extra - comment] ... [end record 0x06054b50 - comment]
 //
 // e.g. the first bytes of an entry `a.xml`, deflated, flags 0x0002, with a 28-byte extra field on the local header only:
 //   50 4b 03 04 | 14 00 | 02 00 | 08 00 | <time> <date> | <crc32> | <compressed size> | <size> | 05 00 | 1c 00 | 61 2e 78 6d 6c | <28 bytes> | <deflate data>
@@ -23,18 +23,18 @@
 // entry with the place of its local header; the local header says again where its data starts. Both headers are read,
 // because they are written by one program and disagree only when the archive is damaged or hand-made.
 //   - The platform's own export, measured: two deflated entries, flags 0x0002 (the compressor's "maximum" hint, not a data
-//     descriptor), version needed 20 — and an extra field of 28 bytes on each LOCAL header and none on the central one. So the
+//     descriptor), version needed 20 - and an extra field of 28 bytes on each LOCAL header and none on the central one. So the
 //     data is found from the LOCAL header's own name and extra lengths, never from the central directory's. Its entries lie end
 //     to end from the first byte, the central directory follows the last one at once, and the end record follows the central
 //     directory at once: every byte of it belongs to an entry, the directory or the end record.
 //   - A data descriptor (flag bit 3) is accepted when it is there: the local header's checksum and sizes may then be zero, and
-//     the descriptor that follows the data — `0x08074b50` and the checksum and both sizes, or (the older form the format also
-//     allows) those three alone — must hold the central directory's numbers.
+//     the descriptor that follows the data - `0x08074b50` and the checksum and both sizes, or (the older form the format also
+//     allows) those three alone - must hold the central directory's numbers.
 //
 // THE LAYOUT IS CHECKED, for every entry and not only the one asked for: a deflate stream ends where it ends, whatever follows
 // it, so an entry whose declared size runs four bytes into the next entry's header still inflates, to the right size and
-// checksum. What says where an entry ends is therefore the layout as a whole — the entries, in the order of their places, must
-// be every byte before the central directory, one after the other, each the local header, the data and its descriptor — and
+// checksum. What says where an entry ends is therefore the layout as a whole - the entries, in the order of their places, must
+// be every byte before the central directory, one after the other, each the local header, the data and its descriptor - and
 // the deflate stream of the entry read must take up exactly the data the archive gives it.
 //
 // WHAT IT REFUSES, all of it as a `ZipReadError`: a file with no end record (or text after it), an archive in several parts,
@@ -55,7 +55,7 @@ const pureInflate = require('./inflate.js');
 const LOCAL_FILE_HEADER = 0x04034b50;
 const CENTRAL_DIRECTORY_HEADER = 0x02014b50;
 const END_OF_CENTRAL_DIRECTORY = 0x06054b50;
-// The optional signature of a data descriptor (APPNOTE 4.3.9.3: "commonly adopted", not required — so a descriptor without it is read as well).
+// The optional signature of a data descriptor (APPNOTE 4.3.9.3: "commonly adopted", not required - so a descriptor without it is read as well).
 const DATA_DESCRIPTOR = 0x08074b50;
 // The ZIP64 end-of-central-directory locator, which sits right before the end record of a ZIP64 archive (20 bytes).
 const ZIP64_END_LOCATOR = 0x07064b50;
@@ -103,7 +103,7 @@ const fromCodeUnits = (units) => {
 const latin1 = (bytes) => fromCodeUnits(Array.from(bytes));
 // UTF-8 as the WHATWG Encoding Standard decodes it (https://encoding.spec.whatwg.org/#utf-8-decoder), which is what Node's
 // `buffer.toString('utf8')` does: each maximal ill-formed subsequence becomes one U+FFFD, and the byte that ended it is read
-// again. e.g. `61 e2 82 62` (a cut-short € before `b`) is "a\uFFFDb"; `ed a0 80` (a UTF-16 surrogate) is three U+FFFD.
+// again. e.g. `61 e2 82 62` (a cut-short \u20ac before `b`) is "a\uFFFDb"; `ed a0 80` (a UTF-16 surrogate) is three U+FFFD.
 function utf8(bytes) {
   const units = [];
   let i = 0;
@@ -215,7 +215,7 @@ function readCentralDirectory(archive) {
 }
 
 // The size of the data descriptor at `at`, which the flags of `entry` say follows its data: 16 bytes with the signature, 12
-// without — and its numbers must be the central directory's. The bytes there are read as either form only up to `limit`, the
+// without - and its numbers must be the central directory's. The bytes there are read as either form only up to `limit`, the
 // start of the central directory.
 function descriptorSize(archive, entry, at, limit) {
   const holdsTheNumbers = (p) => p + 12 <= limit
@@ -225,7 +225,7 @@ function descriptorSize(archive, entry, at, limit) {
   return refuse(`the entry '${entry.name}' says a data descriptor follows its data and none does (neither the signature 0x08074b50 with the central directory's checksum and sizes, nor those alone)`);
 }
 
-// Where the local header of `entry` puts its data, and where the entry ends (after its data descriptor, if it has one) — once
+// Where the local header of `entry` puts its data, and where the entry ends (after its data descriptor, if it has one) - once
 // that header is found to say what the central directory says.
 function placeOf(archive, entry, directoryStart) {
   const name = entry.name;
@@ -251,7 +251,7 @@ function placeOf(archive, entry, directoryStart) {
 
 // The places of every entry, checked to be what the platform writes: the entries, in the order of their places (which need not
 // be the central directory's order), are every byte from the start of the archive to the central directory, one after the
-// other. Nothing is hidden between them, and no entry's declared data reaches into another — which a deflate stream would not
+// other. Nothing is hidden between them, and no entry's declared data reaches into another - which a deflate stream would not
 // notice (see the header).
 function layoutOf(archive, entries, directoryStart) {
   const places = entries.map((entry) => placeOf(archive, entry, directoryStart)).sort((a, b) => a.start - b.start);

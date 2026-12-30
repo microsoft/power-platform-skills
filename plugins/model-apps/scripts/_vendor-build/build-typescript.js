@@ -5,19 +5,19 @@
  * Not shipped. Re-run only when the SDK moves to another TypeScript, then run scripts/tests/vendor-typescript.test.js.
  *
  * Why a vendored compiler at all: the SDK compiles a page's source itself on every push, with TypeScript's own
- * `transpileModule` and checker, and it accepts ONLY the minor version the maker portal compiles with (5.8 — another is
+ * `transpileModule` and checker, and it accepts ONLY the minor version the maker portal compiles with (5.8 - another is
  * refused, `GENPAGE_COMPILER_VERSION`), because a page must compile byte for byte as the portal compiles it. The SDK's
  * bundle holds no TypeScript (`_vendor-build/build.js` keeps it external); the host passes one in
  * (`MakerSdkOptions.typescript`). A plugin install has no node_modules, so it ships this one.
  *
- * Why this shape (measured): only `lib/typescript.js` is needed — the
+ * Why this shape (measured): only `lib/typescript.js` is needed - the
  * compile reads no `.d.ts` file; minified it is ~3.6 MB, brotli-compressed ~0.8 MB on disk, unpacked in ~15 ms on the
  * first compile. It is minified as a SCRIPT (no `format`): as a module, esbuild renames the top-level `var ts`, and a host
  * that evaluates the file as a plain script then finds no `ts`. Another compiler (esbuild, swc, sucrase) is not an option:
  * it would break byte parity and the checker-based checks the SDK makes.
  *
  * Reproducible: the tarball is pinned by its npm integrity, the source file by its SHA-256, esbuild by its exact version
- * (package.json), and PROVENANCE.json carries no timestamp — a rebuild from the same tarball writes the same files.
+ * (package.json), and PROVENANCE.json carries no timestamp - a rebuild from the same tarball writes the same files.
  */
 'use strict';
 const path = require('node:path');
@@ -52,7 +52,7 @@ if (!tarball) {
 
 const sha = (algo, bytes, enc = 'hex') => crypto.createHash(algo).update(bytes).digest(enc);
 
-// A minimal ustar reader for the four files this needs — npm tarballs are gzip'd ustar, entries under `package/`.
+// A minimal ustar reader for the four files this needs - npm tarballs are gzip'd ustar, entries under `package/`.
 // Header fields (POSIX ustar): name 0..100, size 124..136 (octal), typeflag 156, magic 257..263 ("ustar"), prefix 345..500.
 // A pax header (typeflag 'x'/'g') is skipped with its data: the names read here are short, never carried by one.
 function readTar(buffer) {

@@ -9,12 +9,16 @@ const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { createEngine, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+// The safe answers are proved under hosting through app.plan or app.verify, which the registered hosting profile has 'later' (engine/tests/
+// hosted-scope.test.js pins that refusal): here `profile: 'hosting'` names that profile with those cells on (helpers/registered-engine.js).
+const createEngine = require('./helpers/registered-engine.js').deploymentEngine();
 const { planFiles, planSpec } = require('./helpers/plan-files.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 const { memoryVerifyEnvironment, untouchedVerifyEnvironment, withVerifyRun } = require('./helpers/verify-environment.js');
 const { leftOnDiskWarning } = require('../../../../../plugins/model-apps/engine/support/left-on-disk.js');
 const { projectFailure } = require('../../../../../plugins/model-apps/engine/create-with-profile.js');
+const { createCommandLineEngine } = require('./helpers/command-line-engine.js');
 
 const SDK = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js'));
 
@@ -63,9 +67,9 @@ function assertNothingLeaks(envelope, label) {
 
 // An offline app.plan makes its plan host through ports.files.openPlanHost, whose make throws whatever the case gives it. (A plan is a read:
 // it changes nothing, so its failure says so. The authoring operations run in the engine and have no port to throw.)
-function engineThrowing(thrown, options = {}) {
+function engineThrowing(thrown, options = {}, make = createEngine) {
   const ports = { files: planFiles({ fail: thrown }) };
-  return createEngine(ports, { services: SERVICES, profile: 'local', capabilities: ['files'], ...options });
+  return make(ports, { services: SERVICES, profile: 'local', capabilities: ['files'], ...options });
 }
 const offlinePlan = { op: 'app.plan', input: { spec: planSpec(), env: 'https://fabrikam.crm.dynamics.com', workspaceDir: 'w', options: { livePlan: false } } };
 
@@ -127,7 +131,7 @@ test('the projection says what is known about the target: nothing changed for a 
 test("under 'full' the error is what the command line printed before: the thrown text, and the very thrown value as a non-enumerable cause", async () => {
   for (const [label, make] of THROWS.filter(([l]) => !l.includes('getters'))) {
     const thrown = make();
-    const envelope = await engineThrowing(thrown, { diagnostics: 'full' }).run(offlinePlan);
+    const envelope = await engineThrowing(thrown, { diagnostics: 'full' }, createCommandLineEngine).run(offlinePlan);
     assert.equal(envelope.error.code, CODES.OPERATION_FAILED, label);
     assert.equal(envelope.error.cause, thrown, label);
     assert.equal(Object.getOwnPropertyDescriptor(envelope.error, 'cause').enumerable, false, label);
@@ -136,9 +140,16 @@ test("under 'full' the error is what the command line printed before: the thrown
   }
   // A thrown value that cannot even be turned into text is still answered, with the projection's message and the value as the cause.
   const odd = getters();
-  const envelope = await engineThrowing(odd, { diagnostics: 'full' }).run(offlinePlan);
+  const envelope = await engineThrowing(odd, { diagnostics: 'full' }, createCommandLineEngine).run(offlinePlan);
   assert.equal(envelope.error.cause, odd);
   assert.equal(envelope.error.message, "operation 'app.plan' failed; it changed nothing");
+  // A host that embeds the engine asks for full diagnostics through the public entry: the thrown text read by the engine's rule,
+  // and what was thrown not handed back.
+  const embedded = await engineThrowing(leaky(), { diagnostics: 'full' }).run(offlinePlan);
+  assert.equal(embedded.error.code, CODES.OPERATION_FAILED);
+  assert.equal(Object.getOwnPropertyDescriptor(embedded.error, 'cause'), undefined);
+  assert.ok(embedded.error.message.startsWith(`GET ${URL_TEXT} failed with Bearer <token>`), embedded.error.message);
+  assert.ok(!JSON.stringify(embedded).includes('eyJ0eXAi'));
 });
 
 test('an unknown diagnostics level, or an SDK that is not one, is refused when the engine is made', () => {
@@ -203,7 +214,7 @@ test("under 'safe', an invalid spec's findings are bounded structured findings â
   assert.deepEqual(refused.error.details.findings[0], { code: 'SPEC_ERROR', path: ['entities', 0] });
   assert.deepEqual(refused.error.details.findings[1], { code: 'SPEC_ERROR', path: [] });
   // Under 'full' (the command line) the build's own list is handed back as it always was.
-  const fullPlan = await createEngine(planPorts, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES], diagnostics: 'full' }).run(plan);
+  const fullPlan = await createCommandLineEngine(planPorts, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES], diagnostics: 'full' }).run(plan);
   assert.equal(fullPlan.result.payload.errors, errors);
   // spec.render and app.verify judge the spec in the engine: the real validator's messages name the caller's tables, and under
   // 'safe' they are findings too. There is no delegate to hand them crafted text, so the caller's own values carry the private text.
@@ -240,7 +251,8 @@ test("under 'safe', a refusal never echoes a caller's value in its message: unkn
   assertNoPrivate(unknownKey, 'unknown input key');
   assert.deepEqual(unknownKey.error.details.findings, [{ code: 'unknown-property', path: ['*'] }]);
 
-  const s = { solution: { uniqueName: 'ContosoTasks' }, webResources: [{ name: PRIVATE, contentPath: 'x.js' }],
+  // A style sheet, not a script: hosting has script web resources 'later', and that feature refusal is not what this case is about.
+  const s = { solution: { uniqueName: 'ContosoTasks' }, webResources: [{ name: PRIVATE, type: 'css', contentPath: 'x.css' }],
     entities: [{ schemaName: PRIVATE, existing: true, icon: 'x.svg', primaryAttribute: { schemaName: 'name' } }] };
   const refused = await engine.run({ op: 'app.plan', input: { spec: s, env: 'https://contoso.example', workspaceDir: 'w', options: {} } });
   assert.equal(refused.error.code, CODES.POLICY_REFUSED);
@@ -426,7 +438,9 @@ test("the SDK's projection is read guarded, and only a code the SDK's own table 
   const pinned = require('../../../../../plugins/model-apps/engine/sdk-safe-codes.json');
   const cases = [
     ['a throwing message getter', () => Object.defineProperty({ code: 'AMBIGUOUS_ARTIFACT' }, 'message', { get() { throw new Error(PRIVATE); } }), 'pinned'],
-    ['a throwing trap', () => new Proxy({}, { get() { throw new Error(PRIVATE); }, getOwnPropertyDescriptor() { throw new Error(PRIVATE); } }), 'generic'],
+    // An embedding run reads the projection as it reads what it hands over: a trap that throws is its reading's failure (the fixed
+    // envelope), not the generic answer.
+    ['a throwing trap', () => new Proxy({}, { get() { throw new Error(PRIVATE); }, getOwnPropertyDescriptor() { throw new Error(PRIVATE); } }), 'fixed'],
     ['an unknown code', () => ({ code: PRIVATE, message: PRIVATE }), 'generic'],
     ['a known code with injected text', () => ({ code: 'AMBIGUOUS_ARTIFACT', message: PRIVATE, statusCode: PRIVATE, unknown: 'yes' }), 'pinned'],
     ['a number as the code', () => ({ code: 7, message: 'x' }), 'generic'],
@@ -436,13 +450,43 @@ test("the SDK's projection is read guarded, and only a code the SDK's own table 
     const envelope = await engineThrowing(new FakeSdkError(PRIVATE), { sdk }).run(offlinePlan);
     assert.equal(envelope.error.code, CODES.OPERATION_FAILED, label);
     assertNoPrivate(envelope, label);
-    if (expect === 'generic') {
+    if (expect === 'fixed') {
+      assert.deepEqual(envelope, fallbackEnvelope('app.plan'), label);
+    } else if (expect === 'generic') {
       assert.equal(envelope.error.message, "operation 'app.plan' failed; it changed nothing", label);
       assert.equal(envelope.error.details, undefined, label);
     } else {
       assert.equal(envelope.error.message, `operation 'app.plan' failed: ${pinned.AMBIGUOUS_ARTIFACT.message}`, label);
       assert.deepEqual(envelope.error.details, { sdkCode: 'AMBIGUOUS_ARTIFACT' }, label);
     }
+  }
+});
+
+// Read once: each member of the projection is looked up one time in an embedding run, so a projection whose answer changes between
+// two looks is not read as two answers. The command line's runs read it as they always did.
+test("an embedding run looks up each member of the SDK's projection once", async () => {
+  class FakeSdkError extends Error {}
+  const looked = {};
+  const projection = new Proxy({ code: 'AMBIGUOUS_ARTIFACT', statusCode: 409, transient: true, recoverable: false }, {
+    getOwnPropertyDescriptor(target, key) { looked[key] = (looked[key] || 0) + 1; return Reflect.getOwnPropertyDescriptor(target, key); },
+  });
+  const envelope = await engineThrowing(new FakeSdkError(PRIVATE), { sdk: { SdkError: FakeSdkError, toSafeError: () => projection } }).run(offlinePlan);
+  assert.deepEqual(envelope.error.details, { sdkCode: 'AMBIGUOUS_ARTIFACT', statusCode: 409, transient: true, recoverable: false });
+  assert.ok(Object.values(looked).every((count) => count === 1), JSON.stringify(looked));
+});
+
+// A plan refused with a list read once: a second look that answers otherwise does not turn the refusal into a success.
+test("under 'safe', a refused plan's errors are read once: a list that changes between two looks is still PLAN_REFUSED", async () => {
+  const op = require('../../../../../plugins/model-apps/engine/operations/app-plan.js');
+  const own = op.run;
+  let looks = 0;
+  op.run = async () => ({ ok: false, payload: { get errors() { looks += 1; return looks === 1 ? ['refused'] : null; } } });
+  try {
+    const ports = { files: planFiles({ build: () => ({ ok: true }) }), environment: {} };
+    const envelope = await createEngine(ports, { services: SERVICES, profile: 'local', capabilities: [...CAPABILITIES] }).run(offlinePlan);
+    assert.deepEqual([envelope.ok, envelope.error && envelope.error.code, looks], [false, CODES.PLAN_REFUSED, 1], JSON.stringify(envelope));
+  } finally {
+    op.run = own;
   }
 });
 
@@ -464,7 +508,7 @@ test("under 'safe', every failure envelope is newly built plain data, whatever t
 const { createEngineWithProfile } = require('../../../../../plugins/model-apps/engine/create-with-profile.js');
 const { createSafeProjector } = require('../../../../../plugins/model-apps/engine/safe-envelope.js');
 const { RULE_CODES, KIND_CODE, NOTICE_MESSAGES, REFUSAL_MESSAGES } = require('../../../../../plugins/model-apps/engine/contract/request-policy.js');
-const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
 const PROFILES = require('../../../../../plugins/model-apps/engine/profiles/index.js');
 
 const MARK = 'zqmark';
@@ -495,12 +539,8 @@ const MARKED_CASES = {
     { schemaName: 'zqmark_bad', displayName: 'zqmark', type: 'zqmark' }, { schemaName: 'zqmark_ref', displayName: 'zqmark', type: 'AutoNumber' },
   ] }] }), env: MARKED_ENV, specPath: 'zqmark', workspaceDir: 'zqmark' } }),
   'error:PLAN_REFUSED': () => localEngine(planning({ ok: false, errors: ['zqmark', { message: 'zqmark' }, 'entities[0] zqmark', new Error('zqmark')] })).run(markedPlan(markedSpec())),
-  'error:NOT_ENABLED_IN_PROFILE:operation': () => {
-    const profile = JSON.parse(JSON.stringify(PROFILES.hosting));
-    profile.operations['app.plan'] = 'off';
-    profile.reasons['app.plan'] = 'not offered here';
-    return createEngineWithProfile(planning(), profile, { capabilities: [...CAPABILITIES] }).run(markedPlan(markedSpec()));
-  },
+  // The registered hosting profile, whose app.plan cell is 'later'.
+  'error:NOT_ENABLED_IN_PROFILE:operation': () => createEngineWithProfile(planning(), PROFILES.hosting, { capabilities: [...CAPABILITIES] }).run(markedPlan(markedSpec())),
   'error:NOT_ENABLED_IN_PROFILE:variant': () => hostingEngine().run(markedPlan(markedSpec(), { changedOnly: true })),
   'error:NOT_ENABLED_IN_PROFILE:feature': () => hostingEngine().run(markedPlan(markedSpec({ pages: [{ key: 'zqmark', name: 'zqmark' }] }))),
   'error:FEATURE_DISABLED': () => localEngine(planning()).run(markedPlan(markedSpec({ forms: [{ entity: 'zqmark_task', name: 'zqmark', reconcile: 'declared' }] }))),
@@ -525,6 +565,8 @@ const MARKED_CASES = {
   [`refusal:${RULE_CODES.sampleDataKeyed}`]: () => hostingEngine().run(markedPlan(markedSpec({ sampleData: { zqmark_task: [{ zqmark_notes: 'zqmark' }] } }))),
   [`refusal:${RULE_CODES.sampleDataBounded}`]: () => hostingEngine().run(
     markedPlan(markedSpec({ sampleData: { zqmark_task: Array.from({ length: 201 }, (_, i) => ({ zqmark_name: `zqmark ${i}` })) } }))),
+  [`refusal:${RULE_CODES.noAssignment}`]: () => hostingEngine().run(markedPlan(markedSpec({ personas: [{ name: 'zqmark', assignTo: { teams: ['zqmark'], users: ['zqmark'] } }] }))),
+  [`refusal:${RULE_CODES.chartMeasurePrimaryCount}`]: () => hostingEngine().run(markedPlan(markedSpec({ charts: [{ entity: 'zqmark_task', name: 'zqmark', measure: 'zqmark' }] }))),
   [`refusal:${KIND_CODE}`]: () => hostingEngine().run(markedPlan(markedSpec({ views: [{ entity: 'zqmark_task', name: 'zqmark' }] })), { enabledKinds: ['entities'] }),
   'notice:TEARDOWN_LEAVES_ROWS': () => hostingEngine().run(markedPlan(markedSpec({ entities: [existing()], sampleData: { zqmark_existing: [{ zqmark_name: 'zqmark' }] } }))),
 };

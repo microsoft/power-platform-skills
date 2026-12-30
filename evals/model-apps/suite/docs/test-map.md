@@ -11,21 +11,21 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1185 stamped files.
+1341 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
-| architecture | 2 | 0 | 49 | 4 | 0 | 55 |
-| build | 280 | 62 | 8 | 34 | 0 | 384 |
-| cli | 39 | 16 | 6 | 7 | 0 | 68 |
-| download | 49 | 8 | 0 | 5 | 0 | 62 |
-| engine-core | 100 | 11 | 4 | 3 | 0 | 118 |
-| features | 103 | 5 | 0 | 10 | 0 | 118 |
-| gates | 29 | 3 | 1 | 5 | 0 | 38 |
-| genpage | 92 | 3 | 0 | 10 | 0 | 105 |
-| hosts | 117 | 4 | 6 | 8 | 0 | 135 |
-| support | 47 | 4 | 3 | 1 | 0 | 55 |
-| teardown | 33 | 7 | 5 | 2 | 0 | 47 |
+| architecture | 2 | 0 | 56 | 4 | 0 | 62 |
+| build | 311 | 63 | 10 | 39 | 0 | 423 |
+| cli | 50 | 16 | 9 | 8 | 0 | 83 |
+| download | 51 | 9 | 2 | 5 | 0 | 67 |
+| engine-core | 119 | 11 | 8 | 5 | 0 | 143 |
+| features | 120 | 5 | 2 | 10 | 0 | 137 |
+| gates | 30 | 3 | 1 | 5 | 0 | 39 |
+| genpage | 99 | 3 | 0 | 10 | 0 | 112 |
+| hosts | 135 | 4 | 16 | 8 | 0 | 163 |
+| support | 52 | 4 | 7 | 1 | 0 | 64 |
+| teardown | 34 | 7 | 5 | 2 | 0 | 48 |
 
 ## By area
 
@@ -47,6 +47,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/architecture-engine-layers.test.js`
     - `scripts/tests/architecture-leaf-aliases.test.js`
     - `scripts/tests/architecture-transport-cycle.test.js`
+    - `scripts/tests/ascii-sources.test.js`
     - `scripts/tests/authoring-flow-offers-docs.test.js`
     - `scripts/tests/changelog-brevity.test.js`
     - `scripts/tests/exit-writes-inventory.test.js`
@@ -54,6 +55,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/localization-reference.test.js`
     - `scripts/tests/moved-modules-hosted.test.js`
     - `scripts/tests/no-tests-in-plugin.test.js`
+    - `scripts/tests/odata-filter-values.test.js`
     - `scripts/tests/operations-catalog.test.js`
     - `scripts/tests/oracle-tests.test.js`
     - `scripts/tests/pcf-copies.test.js`
@@ -62,6 +64,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/test-stamps.test.js`
     - `scripts/tests/unattended-skill-contract.test.js`
     - `scripts/tests/vendor-typescript.test.js`
+    - `scripts/tests/write-authority-graph.test.js`
   - pin
     - `scripts/tests/managed-create-chain-pin.test.js`
     - `scripts/tests/released-paths.test.js`
@@ -77,8 +80,11 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/pac-replaced-docs.test.js`
     - `scripts/tests/read-closure.test.js`
     - `scripts/tests/recordings-presence.test.js`
+    - `scripts/tests/sdk-error-names.test.js`
+    - `scripts/tests/sdk-version-label-sweep.test.js`
     - `scripts/tests/skill-markdown-intact.test.js`
     - `scripts/tests/vendor-build-check.test.js`
+    - `scripts/tests/vendor-build-hosting-steps.test.js`
     - `scripts/tests/vendor-build-sdk-names.test.js`
     - `scripts/tests/vendor-dts-hygiene.test.js`
     - `scripts/tests/vendor-sdk-smoke.test.js`
@@ -95,6 +101,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - pin
     - `scripts/tests/ambient-reach.test.js`
     - `scripts/tests/old-path-esm-exports.test.js`
+- recorded
+  - guard
+    - `scripts/tests/dataverse-route-names.test.js`
 
 ### build
 
@@ -168,6 +177,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/final-outcome-veto.test.js`
     - `scripts/tests/form-page-embeds-bare.test.js`
     - `scripts/tests/halt-retry-policy.test.js`
+    - `scripts/tests/lease-dead-claim.test.js`
     - `scripts/tests/live-plan.test.js`
     - `scripts/tests/lookup-label-default.test.js`
     - `scripts/tests/managed-bindings-factory.test.js`
@@ -182,11 +192,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/managed-publication.test.js`
     - `scripts/tests/map-limit.test.js`
     - `scripts/tests/old-workspaces.test.js`
+    - `scripts/tests/pages-check-order.test.js`
     - `scripts/tests/pages-create-bare.test.js`
     - `scripts/tests/pages-parserless-entry.test.js`
     - `scripts/tests/pages-phase-bare-v8.test.js`
     - `scripts/tests/pages-reader-boundary.test.js`
     - `scripts/tests/phase-diff.test.js`
+    - `scripts/tests/plan-rule-receivers.test.js`
     - `scripts/tests/post-create-lag.test.js`
     - `scripts/tests/projection.test.js`
     - `scripts/tests/provision-entities.test.js`
@@ -197,6 +209,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/reach-cli-guards.test.js`
     - `scripts/tests/rebuild-writes-reuse-sites.test.js`
     - `scripts/tests/record-writers-lease.test.js`
+    - `scripts/tests/refusal-before-send.test.js`
     - `scripts/tests/relationship-metadata.test.js`
     - `scripts/tests/relationship-name-collisions.test.js`
     - `scripts/tests/run-notes-bare-v8.test.js`
@@ -287,6 +300,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-header-text-real-bundle.test.js`
     - `scripts/tests/app-main-forms-real-bundle.test.js`
     - `scripts/tests/app-membership-verify.test.js`
+    - `scripts/tests/app-pin-damaged-answer-real-bundle.test.js`
     - `scripts/tests/app-pin-recovery.test.js`
     - `scripts/tests/app-sitemap-link-real-bundle.test.js`
     - `scripts/tests/applied-baseline.test.js`
@@ -332,6 +346,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-root-view-chart-port.test.js`
     - `scripts/tests/build-root-withheld.test.js`
     - `scripts/tests/build-root-workflow-port.test.js`
+    - `scripts/tests/busy-publish-rerun.test.js`
     - `scripts/tests/configuration-create-build-integration.test.js`
     - `scripts/tests/configuration-create-guard.test.js`
     - `scripts/tests/configuration-protected.test.js`
@@ -342,11 +357,14 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-build-host.test.js`
     - `scripts/tests/exact-edit-authority.test.js`
     - `scripts/tests/exact-edit-route-lock.test.js`
+    - `scripts/tests/exact-publish-refused-build.test.js`
     - `scripts/tests/fresh-table-read-lag-real-bundle.test.js`
+    - `scripts/tests/governed-raw-publish-evidence.test.js`
     - `scripts/tests/hardening2-real-bundle.test.js`
     - `scripts/tests/header-nav-real-bundle.test.js`
     - `scripts/tests/hold-route-locks.test.js`
     - `scripts/tests/lcid-real-bundle.test.js`
+    - `scripts/tests/leased-final-outcome-veto.test.js`
     - `scripts/tests/lifecycle-matrix-real-bundle.test.js`
     - `scripts/tests/lifecycle-no-tables-real-bundle.test.js`
     - `scripts/tests/lifecycle-pages-first-real-bundle.test.js`
@@ -355,19 +373,32 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/lost-create-resend.test.js`
     - `scripts/tests/managed-publish-once.test.js`
     - `scripts/tests/managed-settlement-real-bundle.test.js`
+    - `scripts/tests/metadata-create-settlement.test.js`
     - `scripts/tests/nav-titles-base-language-real-bundle.test.js`
+    - `scripts/tests/new-metadata-lag-real-bundle.test.js`
+    - `scripts/tests/new-metadata-write-lag-real-bundle.test.js`
+    - `scripts/tests/new-metadata-write-lag-route.test.js`
     - `scripts/tests/ordinary-view-proof.test.js`
     - `scripts/tests/primary-attribute-keys.test.js`
     - `scripts/tests/prototype-member-names-real-bundle.test.js`
     - `scripts/tests/prototype-member-names.test.js`
     - `scripts/tests/provision-solution.test.js`
     - `scripts/tests/publication-barrier-real-bundle.test.js`
+    - `scripts/tests/publish-answer-shapes.test.js`
+    - `scripts/tests/publish-completeness-real-bundle.test.js`
+    - `scripts/tests/publish-first-credential.test.js`
+    - `scripts/tests/publish-once-build.test.js`
+    - `scripts/tests/publish-refresh-refused.test.js`
+    - `scripts/tests/publish-retry-after-dates.test.js`
     - `scripts/tests/publish-scope-real-bundle.test.js`
+    - `scripts/tests/publish-siblings.test.js`
     - `scripts/tests/push-consumers-differential.test.js`
     - `scripts/tests/push-result-differential.test.js`
     - `scripts/tests/rebuild-writes-real-bundle.test.js`
+    - `scripts/tests/refusal-proof.test.js`
     - `scripts/tests/relationship-identity.test.js`
     - `scripts/tests/retry-policy.test.js`
+    - `scripts/tests/returned-ids-real-bundle.test.js`
     - `scripts/tests/route-oracle-paired.test.js`
     - `scripts/tests/run-cleanup.test.js`
     - `scripts/tests/run-settlements.test.js`
@@ -384,6 +415,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/theme-run-default.test.js`
     - `scripts/tests/throttle-engine-stop.test.js`
     - `scripts/tests/token-helper-lifetime.test.js`
+    - `scripts/tests/unfinished-app-build.test.js`
+    - `scripts/tests/unfinished-app-live-edits.test.js`
     - `scripts/tests/ungated-token-hook.test.js`
     - `scripts/tests/verify-compile-roundtrip-real-bundle.test.js`
     - `scripts/tests/verify-default-form.test.js`
@@ -404,11 +437,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-fold-captures.test.js`
     - `scripts/tests/configuration-foldb-captures.test.js`
     - `scripts/tests/configuration-recovery-captures.test.js`
+    - `scripts/tests/publish-route-trace.test.js`
     - `scripts/tests/writer-library-calls.test.js`
     - `scripts/tests/writer-old-path-captures.test.js`
   - guard
     - `scripts/tests/build-root-containment-scan.test.js`
   - pin
+    - `scripts/tests/app-component-recovery-build.test.js`
     - `scripts/tests/app-exact-pins-real-bundle.test.js`
     - `scripts/tests/app-pin-recovery-build.test.js`
     - `scripts/tests/app-pin-recovery-real-bundle.test.js`
@@ -438,19 +473,29 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-create-state.test.js`
     - `scripts/tests/create-stable-identities.test.js`
     - `scripts/tests/creates-identity.test.js`
+    - `scripts/tests/grant-cli-handoff.test.js`
     - `scripts/tests/managed-bindings.test.js`
     - `scripts/tests/managed-create-batch.test.js`
+    - `scripts/tests/pages-check-route.test.js`
     - `scripts/tests/publish-halt-warning.test.js`
+    - `scripts/tests/sample-key-pass.test.js`
+    - `scripts/tests/sample-key-repeats.test.js`
+    - `scripts/tests/sample-row-keys.test.js`
+    - `scripts/tests/sample-rows-accepted-before.test.js`
     - `scripts/tests/sdk-build-declared.test.js`
     - `scripts/tests/stable-view-refused-create.test.js`
     - `scripts/tests/translation-labels.test.js`
+    - `scripts/tests/unkeyed-sample-rows.test.js`
     - `scripts/tests/verify-model-app.test.js`
     - `scripts/tests/workspace-configuration-memory.test.js`
   - guard
     - `scripts/tests/build-construction.test.js`
     - `scripts/tests/build-route-edges.test.js`
+    - `scripts/tests/offline-plan-composition.test.js`
+    - `scripts/tests/plan-owned-parse.test.js`
     - `scripts/tests/route-oracle-build-faults.test.js`
   - pin
+    - `scripts/tests/app-build-unloadable-module.test.js`
     - `scripts/tests/apply-pins.test.js`
     - `scripts/tests/build-entry-switch.test.js`
     - `scripts/tests/configuration-artifacts-real-bundle.test.js`
@@ -458,10 +503,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-node-app-build-journal.test.js`
     - `scripts/tests/engine-node-app-build.test.js`
     - `scripts/tests/plan-entry-pins.test.js`
+    - `scripts/tests/plan-halt-settles.test.js`
     - `scripts/tests/plan-identity-refusal.test.js`
+    - `scripts/tests/plan-mode-read-once.test.js`
     - `scripts/tests/plan-node-captures.test.js`
     - `scripts/tests/request-seam-continuations.test.js`
     - `scripts/tests/request-seam-refused-names.test.js`
+    - `scripts/tests/stock-apply-roots.test.js`
 - recorded
   - behaviour
     - `scripts/tests/route-oracle-reach-frames.test.js`
@@ -515,6 +563,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - root
   - behaviour
     - `scripts/tests/apps.test.js`
+    - `scripts/tests/create-sitemap-xml-real-bundle.test.js`
     - `scripts/tests/list-command-states.test.js`
     - `scripts/tests/list-languages-real-bundle.test.js`
     - `scripts/tests/list-tables.test.js`
@@ -523,8 +572,17 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/write-app-spec-doc-env.test.js`
   - guard
     - `scripts/tests/cli-goldens-host-tools.test.js`
+  - pin
+    - `scripts/tests/bearer-echo-stand-in.test.js`
 - entry
   - behaviour
+    - `scripts/tests/acquired-read-cold.test.js`
+    - `scripts/tests/app-rerun-cli.test.js`
+    - `scripts/tests/app-rerun-evidence-shapes.test.js`
+    - `scripts/tests/app-rerun-histories.test.js`
+    - `scripts/tests/app-rerun-record-shapes.test.js`
+    - `scripts/tests/app-rerun-repeated.test.js`
+    - `scripts/tests/app-rerun-request-binding.test.js`
     - `scripts/tests/apps-real-bundle.test.js`
     - `scripts/tests/check-auth.test.js`
     - `scripts/tests/check-version.test.js`
@@ -532,7 +590,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/connector.test.js`
     - `scripts/tests/create-connection-reference.test.js`
     - `scripts/tests/dashboard-decision-cli.test.js`
+    - `scripts/tests/data-fix-batch-journal-memory.test.js`
+    - `scripts/tests/data-fix-batch-journal-parity.test.js`
     - `scripts/tests/data-fix-memory.test.js`
+    - `scripts/tests/data-fix-recovery-lifetime.test.js`
     - `scripts/tests/engine-dispatcher.test.js`
     - `scripts/tests/lint-app-spec.test.js`
     - `scripts/tests/list-connections-sdk.test.js`
@@ -569,8 +630,11 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/write-faults-provision-entities.test.js`
     - `scripts/tests/write-scripts-pinned.test.js`
   - guard
+    - `scripts/tests/command-module-count.test.js`
+    - `scripts/tests/dispatcher-freeze.test.js`
     - `scripts/tests/entry-export-shapes.test.js`
     - `scripts/tests/entry-help-lazy.test.js`
+    - `scripts/tests/grant-approval-unloadable.test.js`
     - `scripts/tests/solution-settings-footprint.test.js`
     - `scripts/tests/write-scripts-footprint.test.js`
   - pin
@@ -640,6 +704,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/lookup-label-download.test.js`
   - golden
     - `scripts/tests/download-engine-route.test.js`
+  - guard
+    - `scripts/tests/page-fold-reachability.test.js`
   - pin
     - `scripts/tests/download-navigation-language.test.js`
     - `scripts/tests/download-portable-detail-real-bundle.test.js`
@@ -647,9 +713,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - behaviour
     - `scripts/tests/download-column-paging.test.js`
     - `scripts/tests/download-managed-lifecycle.test.js`
+    - `scripts/tests/download-managed-on-demand.test.js`
     - `scripts/tests/download-model-app.test.js`
+    - `scripts/tests/download-on-demand.test.js`
     - `scripts/tests/download-sign-in.test.js`
     - `scripts/tests/download-stale-stages.test.js`
+  - guard
+    - `scripts/tests/download-floors.test.js`
 - recorded
   - behaviour
     - `scripts/tests/app-read-secured-columns.test.js`
@@ -661,6 +731,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/download-oracle.test.js`
     - `scripts/tests/download-retry-parity.test.js`
     - `scripts/tests/golden-lineage.test.js`
+    - `scripts/tests/natural-key-overlap-golden.test.js`
     - `scripts/tests/restore-membership-golden.test.js`
 
 ### engine-core
@@ -669,6 +740,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - behaviour
     - `engine/tests/admission.test.js`
     - `engine/tests/app-build-bare.test.js`
+    - `engine/tests/app-build-grant-admission.test.js`
     - `engine/tests/app-create-bare-v8.test.js`
     - `engine/tests/app-list.test.js`
     - `engine/tests/app-plan-bare.test.js`
@@ -688,12 +760,17 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/page-write-ops-bare-v8.test.js`
     - `engine/tests/plan-options.test.js`
     - `engine/tests/push-facts.test.js`
+    - `engine/tests/raw-post-attempt.test.js`
     - `engine/tests/read-ops.test.js`
     - `engine/tests/read-scripts-bare-v8.test.js`
     - `engine/tests/read-scripts-ops.test.js`
+    - `engine/tests/redaction-engine-rule.test.js`
     - `engine/tests/redaction-scope.test.js`
+    - `engine/tests/refusal-before-send.test.js`
     - `engine/tests/result-schema.test.js`
     - `engine/tests/safe-errors.test.js`
+    - `engine/tests/sdk-host.test.js`
+    - `engine/tests/sdk-session-behaviours.test.js`
     - `engine/tests/solution-provision.test.js`
     - `engine/tests/solution-settings-bare-v8.test.js`
     - `engine/tests/staging-publish.test.js`
@@ -715,6 +792,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-spec.test.js`
     - `scripts/tests/batch-request.test.js`
     - `scripts/tests/canonical-equal-parity.test.js`
+    - `scripts/tests/chunked-refusal.test.js`
     - `scripts/tests/codec-inflate.test.js`
     - `scripts/tests/dataverse-operations.test.js`
     - `scripts/tests/engine-admission-pins.test.js`
@@ -722,6 +800,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-profile-agreement.test.js`
     - `scripts/tests/engine-profiles.test.js`
     - `scripts/tests/form-preview.test.js`
+    - `scripts/tests/grouped-answer-octets.test.js`
     - `scripts/tests/hash-engine-parity.test.js`
     - `scripts/tests/import-job-proof.test.js`
     - `scripts/tests/leaf-ports.test.js`
@@ -749,11 +828,17 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/zip-read-codec.test.js`
     - `scripts/tests/zip-read-corpus.test.js`
   - guard
+    - `engine/tests/input-declarations.test.js`
+    - `engine/tests/no-contact-nothing.test.js`
+    - `engine/tests/port-roles.test.js`
     - `engine/tests/port-types.test.js`
+    - `engine/tests/thrown-error-access.test.js`
     - `scripts/tests/engine-lazy-operations.test.js`
     - `scripts/tests/result-registries.test.js`
     - `scripts/tests/sdk-codes-real-bundle.test.js`
   - pin
+    - `engine/tests/hosted-boundary.test.js`
+    - `engine/tests/hosted-scope.test.js`
     - `scripts/tests/publication-barrier-shape.test.js`
     - `scripts/tests/surface-resolver.test.js`
 - root
@@ -774,6 +859,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/managed-owner-window.test.js`
     - `scripts/tests/managed-scope-publisher-wiring.test.js`
     - `scripts/tests/managed-set-port.test.js`
+    - `scripts/tests/natural-key-port-shapes.test.js`
+    - `scripts/tests/natural-key-readers.test.js`
     - `scripts/tests/publication-journal-fault.test.js`
     - `scripts/tests/publication-lock.test.js`
     - `scripts/tests/publication-permit.test.js`
@@ -783,9 +870,18 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-navigation.test.js`
     - `scripts/tests/app-spec-doc-access.test.js`
     - `scripts/tests/app-spec-doc.test.js`
+    - `scripts/tests/data-fix-batch-journal-deferred.test.js`
+    - `scripts/tests/data-fix-batch-journal-outcomes.test.js`
+    - `scripts/tests/data-fix-batch-journal-port.test.js`
+    - `scripts/tests/data-fix-batch-journal-settle.test.js`
+    - `scripts/tests/data-fix-batch-journal-strict.test.js`
+    - `scripts/tests/data-fix-batch-journal.test.js`
+    - `scripts/tests/data-fix-batch-kill.test.js`
+    - `scripts/tests/data-fix-result-parts.test.js`
     - `scripts/tests/data-fix-runner.test.js`
     - `scripts/tests/preview-app.test.js`
     - `scripts/tests/preview-form.test.js`
+    - `scripts/tests/private-folder-late.test.js`
   - pin
     - `scripts/tests/promotion-plan.test.js`
 - recorded
@@ -803,7 +899,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/ai-candidates.test.js`
     - `scripts/tests/ai-prompt.test.js`
     - `scripts/tests/ai-summary-optin.test.js`
+    - `scripts/tests/app-create-reconcile-pure.test.js`
     - `scripts/tests/app-header-writes-paired.test.js`
+    - `scripts/tests/app-rerun-pairs-pure.test.js`
     - `scripts/tests/app-theme-default-path.test.js`
     - `scripts/tests/app-theme-reads.test.js`
     - `scripts/tests/app-theme.test.js`
@@ -834,6 +932,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/form-subgrid-placement.test.js`
     - `scripts/tests/form-timeline.test.js`
     - `scripts/tests/formxml-layers.test.js`
+    - `scripts/tests/grant-plan-live-labels.test.js`
+    - `scripts/tests/privilege-map-admission.test.js`
+    - `scripts/tests/role-grant-approval-keys.test.js`
     - `scripts/tests/role-grants.test.js`
     - `scripts/tests/role-privileges.test.js`
     - `scripts/tests/view-assignment.test.js`
@@ -846,6 +947,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-theme-port-lock.test.js`
     - `scripts/tests/app-theme-real-bundle.test.js`
     - `scripts/tests/chart-reconcile-real-bundle.test.js`
+    - `scripts/tests/check-create-answers-live.test.js`
     - `scripts/tests/command-reconcile-real-bundle.test.js`
     - `scripts/tests/command-state-publication-build.test.js`
     - `scripts/tests/command-state-wiring.test.js`
@@ -880,15 +982,25 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/form-reconcile-roundtrip-real-bundle.test.js`
     - `scripts/tests/form-subgrid-placement-real-bundle.test.js`
     - `scripts/tests/form-timeline-real-bundle.test.js`
+    - `scripts/tests/grant-call-record.test.js`
+    - `scripts/tests/grant-decision-binding.test.js`
+    - `scripts/tests/privilege-map-both-sites.test.js`
     - `scripts/tests/publication-selection.test.js`
     - `scripts/tests/quick-find-real-bundle.test.js`
+    - `scripts/tests/role-grant-approval-keyed.test.js`
+    - `scripts/tests/role-grant-approval.test.js`
+    - `scripts/tests/role-grant-boundary.test.js`
+    - `scripts/tests/role-grant-held.test.js`
+    - `scripts/tests/role-grant-lost-create.test.js`
     - `scripts/tests/role-grants-localized-labels-and-inventory-reads.test.js`
+    - `scripts/tests/role-table-recreated.test.js`
     - `scripts/tests/sdk-build-declared-bpf.test.js`
     - `scripts/tests/sdk-build-declared-dashboards.test.js`
     - `scripts/tests/sdk-build-declared-forms.test.js`
     - `scripts/tests/sdk-build-declared-rules.test.js`
     - `scripts/tests/sdk-build-form-page-embeds.test.js`
     - `scripts/tests/verify-dashboard-custom-control.test.js`
+    - `scripts/tests/verify-role-membership.test.js`
     - `scripts/tests/view-filter-labels.test.js`
     - `scripts/tests/view-reconcile-real-bundle.test.js`
     - `scripts/tests/view-refusal-witness.test.js`
@@ -897,6 +1009,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/web-resource-reconcile-real-bundle.test.js`
     - `scripts/tests/workflow-engine-build.test.js`
     - `scripts/tests/workflow-engine-port.test.js`
+  - guard
+    - `scripts/tests/verify-role-membership-retention.test.js`
   - pin
     - `scripts/tests/business-rule-real-bundle.test.js`
     - `scripts/tests/command-real-bundle.test.js`
@@ -916,9 +1030,12 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/dashboard-refused-create.test.js`
     - `scripts/tests/dashboard-settlement-real-bundle.test.js`
     - `scripts/tests/form-field-options.test.js`
+    - `scripts/tests/grant-apply-entry.test.js`
     - `scripts/tests/rule-settlement.test.js`
   - golden
     - `scripts/tests/dashboard-settle-sends.test.js`
+  - guard
+    - `scripts/tests/app-create-inventory.test.js`
   - pin
     - `scripts/tests/app-theme-wiring.test.js`
 - recorded
@@ -943,6 +1060,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/gate-managed-create.test.js`
     - `scripts/tests/gate-run.test.js`
     - `scripts/tests/managed-standalone-fence-engine.test.js`
+    - `scripts/tests/publication-barrier-batch-body.test.js`
     - `scripts/tests/run-scope-ambient-gates.test.js`
     - `scripts/tests/workflow-effect-batch-reading.test.js`
     - `scripts/tests/workflow-effect-late-412.test.js`
@@ -1013,6 +1131,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/page-binding-targets.test.js`
     - `scripts/tests/page-download-rebuild.test.js`
     - `scripts/tests/page-error-reference.test.js`
+    - `scripts/tests/page-lex-once.test.js`
     - `scripts/tests/page-manifest.test.js`
     - `scripts/tests/page-name-taken.test.js`
     - `scripts/tests/page-ownership-records.test.js`
@@ -1049,12 +1168,15 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/genpage-no-pac.test.js`
     - `scripts/tests/genpage-page-inputs-docs.test.js`
     - `scripts/tests/genpage-page-nesting.test.js`
+    - `scripts/tests/genpage-paused-turn-inspection-docs.test.js`
     - `scripts/tests/genpage-prepare-compiler-refresh.test.js`
+    - `scripts/tests/genpage-remote-check-real-bundle.test.js`
     - `scripts/tests/genpage-sdk-real-bundle.test.js`
     - `scripts/tests/genpage-sdk.test.js`
     - `scripts/tests/genpage-turn-real-bundle.test.js`
     - `scripts/tests/genpage-upload-language-real-bundle.test.js`
     - `scripts/tests/genpage-upload-name-taken.test.js`
+    - `scripts/tests/genpage-upload-rerun.test.js`
     - `scripts/tests/genpage-upload-turn-real-bundle.test.js`
     - `scripts/tests/genpage-verbs-real-bundle.test.js`
     - `scripts/tests/genpage.test.js`
@@ -1063,6 +1185,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/page-bindings-real-bundle.test.js`
     - `scripts/tests/page-bindings.test.js`
     - `scripts/tests/page-reference-guard-large-environment.test.js`
+    - `scripts/tests/page-republish-rule.test.js`
     - `scripts/tests/page-structure.test.js`
     - `scripts/tests/sdk-build-pages-deploy.test.js`
   - pin
@@ -1080,6 +1203,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/genpage-plan-provenance.test.js`
     - `scripts/tests/genpage-process.test.js`
     - `scripts/tests/genpage-shared-check.test.js`
+    - `scripts/tests/genpage-upload-prior-build-process.test.js`
+    - `scripts/tests/genpage-upload-rerun-cli.test.js`
     - `scripts/tests/genpage-upload.test.js`
     - `scripts/tests/genpage-worker-output.test.js`
     - `scripts/tests/griffel-styles.test.js`
@@ -1105,6 +1230,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/memory-storage-port.test.js`
     - `engine/tests/ports-checkers.test.js`
     - `engine/tests/ports-requirements.test.js`
+    - `engine/tests/read-only-session-parsed.test.js`
     - `engine/tests/read-only-session.test.js`
     - `engine/tests/read-policy.test.js`
     - `engine/tests/request-policy.test.js`
@@ -1113,6 +1239,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/transport-legacy-request.test.js`
     - `engine/tests/transport-typed-write-once.test.js`
     - `scripts/tests/app-build-lease.test.js`
+    - `scripts/tests/app-create-journal.test.js`
+    - `scripts/tests/app-create-ledger.test.js`
     - `scripts/tests/app-header-text-raw.test.js`
     - `scripts/tests/app-header-text.test.js`
     - `scripts/tests/artemis-service.test.js`
@@ -1121,6 +1249,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-write-parts-compat.test.js`
     - `scripts/tests/build-write-parts.test.js`
     - `scripts/tests/concurrency-stress.test.js`
+    - `scripts/tests/create-intent-store.test.js`
     - `scripts/tests/environment-port-conformance.test.js`
     - `scripts/tests/host-node-conformance.test.js`
     - `scripts/tests/host-node-ports-factory.test.js`
@@ -1138,6 +1267,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/lcid-cultures.test.js`
     - `scripts/tests/output-redaction-differential.test.js`
     - `scripts/tests/output-redaction-rule.test.js`
+    - `scripts/tests/output-shape-sinks.test.js`
+    - `scripts/tests/page-create-record.test.js`
     - `scripts/tests/page-operations-node.test.js`
     - `scripts/tests/page-upload-ports-conformance.test.js`
     - `scripts/tests/plan-ports-conformance.test.js`
@@ -1174,6 +1305,12 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - golden
     - `scripts/tests/sdk-session-paired.test.js`
   - guard
+    - `engine/tests/host-credentials.test.js`
+    - `engine/tests/host-signed-client.test.js`
+    - `engine/tests/host-signed-legacy-request.test.js`
+    - `engine/tests/host-signed-native.test.js`
+    - `engine/tests/host-signed-port.test.js`
+    - `engine/tests/host-signed-read-policy.test.js`
     - `scripts/tests/host-exports-read.test.js`
     - `scripts/tests/host-node-records-harness.test.js`
     - `scripts/tests/sdk-retired-bundle-not-loaded.test.js`
@@ -1184,6 +1321,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/power-apps-service-client.test.js`
 - root
   - behaviour
+    - `engine/tests/bare-core-operation.test.js`
+    - `engine/tests/hosted-engine-url-bare-v8.test.js`
     - `engine/tests/session-root-continuations.test.js`
     - `engine/tests/session-root.test.js`
     - `engine/tests/strict-sdk.test.js`
@@ -1201,10 +1340,14 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/sdk-error-codes-real-bundle.test.js`
     - `scripts/tests/sdk-options-real-bundle.test.js`
     - `scripts/tests/sdk-uptake-contract.test.js`
+    - `scripts/tests/sdk-uptake-observable-changes.test.js`
     - `scripts/tests/write-root-genpage.test.js`
     - `scripts/tests/write-root-node-evidence.test.js`
     - `scripts/tests/write-root-roles.test.js`
     - `scripts/tests/write-root-sdk-compositions.test.js`
+  - guard
+    - `engine/tests/host-signed-reads.test.js`
+    - `engine/tests/host-signed-signer.test.js`
   - pin
     - `scripts/tests/sdk-publication-real-bundle.test.js`
     - `scripts/tests/upsert-created-real-bundle.test.js`
@@ -1212,6 +1355,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - behaviour
     - `scripts/tests/cli-failure.test.js`
     - `scripts/tests/dataverse-auth.test.js`
+    - `scripts/tests/dataverse-request-post-once.test.js`
     - `scripts/tests/dataverse-request.test.js`
     - `scripts/tests/engine-dispatcher-auth.test.js`
     - `scripts/tests/exit-cleanup.test.js`
@@ -1225,30 +1369,40 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/pages-bare-v8.test.js`
     - `scripts/tests/pages-lock-dead-owner.test.js`
     - `scripts/tests/printers-whole-before-exit.test.js`
+    - `scripts/tests/private-folder-lockdown.test.js`
+    - `scripts/tests/private-folder-without-powershell.test.js`
     - `scripts/tests/private-folder.test.js`
     - `scripts/tests/process-owner.test.js`
     - `scripts/tests/process-runner.test.js`
     - `scripts/tests/process-socket.test.js`
     - `scripts/tests/rename-retry.test.js`
     - `scripts/tests/result-whole-before-exit.test.js`
+    - `scripts/tests/shape-prefilter.test.js`
     - `scripts/tests/temp-workspace.test.js`
     - `scripts/tests/unreadable-collection-answers.test.js`
     - `scripts/tests/verify-host-binding.test.js`
+    - `scripts/tests/windows-access-helper.test.js`
+    - `scripts/tests/windows-early-user.test.js`
     - `scripts/tests/windows-folder-acl.test.js`
+    - `scripts/tests/windows-lookup-timeout.test.js`
   - guard
     - `engine/tests/bundle-engine.test.js`
     - `scripts/tests/memory-budget.test.js`
+    - `scripts/tests/page-fold-memory.test.js`
+    - `scripts/tests/sdk-node-entry.test.js`
     - `scripts/tests/transport-entry-socket.test.js`
   - pin
     - `scripts/tests/output-write-hardening.test.js`
     - `scripts/tests/safe-fs.test.js`
 - recorded
   - behaviour
+    - `scripts/tests/cli-sdk-defaults.test.js`
     - `scripts/tests/run-transport-node-parity.test.js`
+    - `scripts/tests/sdk-host-digest.test.js`
   - golden
     - `scripts/tests/schedule-replay-host.test.js`
     - `scripts/tests/schedule-replay-pid.test.js`
-    - `scripts/tests/sdk-facade-slice.test.js`
+    - `scripts/tests/sdk-routes.test.js`
 
 ### support
 
@@ -1261,6 +1415,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/support-base64.test.js`
     - `engine/tests/support-byte-inputs.test.js`
     - `engine/tests/support-bytes.test.js`
+    - `engine/tests/support-clone-observations.test.js`
     - `engine/tests/support-clone.test.js`
     - `engine/tests/support-en-us-number.test.js`
     - `engine/tests/support-errors.test.js`
@@ -1269,10 +1424,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/support-time.test.js`
     - `engine/tests/support-utf8.test.js`
     - `engine/tests/teardown.test.js`
+    - `engine/tests/url-parse.test.js`
     - `scripts/tests/build-failure-diagnostics.test.js`
+    - `scripts/tests/check-playwright-mcp-update.test.js`
     - `scripts/tests/console-event.test.js`
     - `scripts/tests/console-test-skips.test.js`
     - `scripts/tests/fake-lifecycle-org-contract.test.js`
+    - `scripts/tests/known-lookups.test.js`
     - `scripts/tests/launch-playwright-mcp.test.js`
     - `scripts/tests/left-on-disk.test.js`
     - `scripts/tests/modelapps-hook-utils.test.js`
@@ -1285,11 +1443,15 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/remove-tree.test.js`
     - `scripts/tests/replay-retried-rename.test.js`
     - `scripts/tests/schedule-replay.test.js`
+    - `scripts/tests/sort-tests.test.js`
     - `scripts/tests/telemetry-native-exec.test.js`
     - `scripts/tests/virtual-clock.test.js`
   - golden
     - `scripts/tests/promotion-plan-golden.test.js`
   - guard
+    - `engine/tests/support-clone-allocation.test.js`
+    - `scripts/tests/ascii-sources-sites.test.js`
+    - `scripts/tests/ascii-sources-tool.test.js`
     - `scripts/tests/child-ledger-preload.test.js`
     - `scripts/tests/cli-characterization-runner.test.js`
     - `scripts/tests/replay-trace-comparisons.test.js`
@@ -1313,6 +1475,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/telemetry-hook-userprompt.test.js`
     - `scripts/tests/validate-icon-imports.test.js`
     - `scripts/tests/validate-write-safety.test.js`
+  - guard
+    - `scripts/tests/cli-differential.test.js`
 - recorded
   - golden
     - `engine/tests/contract-punycode-label.test.js`
@@ -1353,6 +1517,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/strict-teardown-plan-shapes.test.js`
     - `scripts/tests/teardown-apply-page-readers.test.js`
     - `scripts/tests/teardown-apply-routes.test.js`
+    - `scripts/tests/teardown-chunked-refusal-real-bundle.test.js`
     - `scripts/tests/teardown-dangling-sitemap-real-bundle.test.js`
     - `scripts/tests/teardown-delete-outcomes.test.js`
     - `scripts/tests/teardown-helper-reads.test.js`

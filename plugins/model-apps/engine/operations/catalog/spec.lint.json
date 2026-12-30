@@ -17,7 +17,7 @@
   "reasons": {
     "local": {},
     "hosting": {
-      "spec.lint.appDir": "checking page source files reads a folder the caller names; a sandboxed engine has no app folder and must not read one a caller chooses"
+      "spec.lint.appDir": "[not-hosted] checking page source files reads a folder the caller names; a sandboxed engine has no app folder and must not read one a caller chooses"
     }
   }
 }

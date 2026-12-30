@@ -5,9 +5,9 @@
 // `batch: { apiBase, solution }` (runWithManagedCreateSet). With it, the gate asks this module to read the request, and
 // admits it only when it is EXACTLY the change set the SDK writes for a Custom API push that edits the bound API and adds
 // new children (cds-maker-sdk `renderChangeSet` over the Custom API operations, root PATCH -> new request parameters ->
-// new response properties), or that edits labels on an environment with several languages (below). Anything else —
+// new response properties), or that edits labels on an environment with several languages (below). Anything else -
 // another table, a GET or DELETE, a child PATCH that is not a label edit, a create of a root, another framing, a header
-// or field the SDK does not write — is refused unsent. This module only parses and judges; the gate classifies every
+// or field the SDK does not write - is refused unsent. This module only parses and judges; the gate classifies every
 // constituent through the driver, seals them in ONE store write and reads the answer per constituent.
 //
 // A label edit on an environment with several languages (cds-maker-sdk labelWrites): a plain PATCH of a label column there
@@ -62,7 +62,7 @@
 //   {"@odata.context":"<api base>/$metadata#customapis(customapiid)/$entity","@odata.etag":"W/\"14863812\"","customapiid":"<bound id>"}
 //   --changesetresponse_<uuid>
 //   ... Content-ID: 2 ... HTTP/1.1 201 Created ...
-//   {"@odata.context":"<api base>/$metadata#customapirequestparameters(customapirequestparameterid)/$entity","@odata.etag":"W/\"…\"",
+//   {"@odata.context":"<api base>/$metadata#customapirequestparameters(customapirequestparameterid)/$entity","@odata.etag":"W/\"...\"",
 //    "customapirequestparameterid":"<new id>","_customapiid_value":"<bound id>"}
 //   --changesetresponse_<uuid>--
 //   --batchresponse_<uuid>--
@@ -83,7 +83,7 @@ const { answerRule } = require('./managed-create-answer.js');
 // The gate's refusal code (managed-create-transport.js MISMATCH). It is spelled here, not imported, because the gate
 // loads this module.
 const MISMATCH = 'managed-create-request-mismatch';
-// The SDK's own bound on one change set (cds-maker-sdk MAX_BATCH_PARTS) — and the gate passes a smaller one, the rows the
+// The SDK's own bound on one change set (cds-maker-sdk MAX_BATCH_PARTS) - and the gate passes a smaller one, the rows the
 // set prepared, so no answer or request is read past what could belong to the set.
 const MAX_BATCH_PARTS = 1000;
 const GUID = new RegExp(`^${UUID}$`);
@@ -263,7 +263,7 @@ function parseCustomApiChangeset({ url, body, headers } = {}, config, { limit = 
  * Why a driver's descriptor of one constituent does not describe it (null when it does). A constituent's descriptor
  * is the gate's `rows` descriptor for exactly one row of the constituent's own table, plus what this boundary checks
  * the constituent against: { type: 'rows', token, expectTable, expectKey, rows: [{ kind, key, id, parentId, sentFields,
- * sentSha256 }], prepared, ifMatch? } — `prepared` the exact JSON object the driver prepared for it (compared with what
+ * sentSha256 }], prepared, ifMatch? } - `prepared` the exact JSON object the driver prepared for it (compared with what
  * the request carries, key for key and value for value), and `ifMatch` the version token the driver holds for the bound
  * API (the root PATCH only).
  */
@@ -334,7 +334,7 @@ function judgePart(part, k, admitted, answerOf) {
   } else {
     // The `$select` of the primary key makes the service echo it in the body: the body's own key is the evidence of
     // which row the part wrote. An identity header (Location, OData-EntityId) may agree with it, never stand in for it,
-    // so a body without its key — or a context that did not select it — is unknown however well the headers read.
+    // so a body without its key - or a context that did not select it - is unknown however well the headers read.
     const pk = own(json, role.key) ? json[role.key] : undefined;
     if (typeof pk !== 'string' || !GUID.test(pk)) unknown = true;
     else if (normalizeGuid(pk) !== k.id) conflict = true;
@@ -363,7 +363,7 @@ function judgePart(part, k, admitted, answerOf) {
 //   parseUrl(text)   the WHATWG URL of `text` (its protocol, username, password, search, hash, pathname and origin are read);
 //                    throws for text that is not an absolute URL (on Node: new URL(text))
 //   bytesText(raw)   the UTF-8 text of `raw` when it is the host's byte body, else undefined (on Node: a Buffer's
-//                    toString('utf8'), and undefined for anything else — a plain Uint8Array included, which this module then
+//                    toString('utf8'), and undefined for anything else - a plain Uint8Array included, which this module then
 //                    reads as the object it is, as it always did on the command line)
 //   apiPath(url)     the Web API path of a URL after its version segment (engine/context/workflow-effect-gate.js
 //                    createWorkflowEffectKit `apiPath`), or null for one that is not a URL
@@ -463,8 +463,8 @@ function createManagedCreateBatch(host) {
   const take = portsOnUse('createManagedCreateBatch', host, HOST);
 
   /**
-   * The batch option of a create set: { apiBase, solution }. `apiBase` is the SDK's configured API root — the origin and
-   * `/api/data/v<major>.<minor>` exactly as the SDK prefixes every URL (the bundle uses v9.0) — and `solution` the unique
+   * The batch option of a create set: { apiBase, solution }. `apiBase` is the SDK's configured API root - the origin and
+   * `/api/data/v<major>.<minor>` exactly as the SDK prefixes every URL (the bundle uses v9.0) - and `solution` the unique
    * name the SDK context sends as MSCRM.SolutionUniqueName, or null when it sends none. Both are required: a constituent
    * must carry exactly the solution header the prepared SDK context emits, never one added or stripped.
    */

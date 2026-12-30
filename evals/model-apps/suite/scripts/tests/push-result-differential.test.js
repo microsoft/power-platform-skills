@@ -387,6 +387,12 @@ both('an app created with published:true whose publish is refused (403) throws C
 
 both('deliberate change — an app created with published:true whose publish answers 408: today CONNECTION_ERROR; newer PUSH_OUTCOME_UNKNOWN with the publish unknown, never run again', async (bundle) => {
   const outcome = await pushPublishedApp(bundle, H.dataverseError(408, '0x80040217', 'Request timeout.'));
+  // An SDK that keeps the app answers it saved, its publish unknown: the build's own reader of a new app's push stops on that (push-outcome.js pushWithPublishProof).
+  if (outcome.value !== undefined) {
+    const row = resolved(outcome);
+    assert.deepEqual([row.saved, row.shipped, row.publish.kind, row.publish.error.statusCode, row.pushFacts.outcome, row.pushFacts.local.kind], [true, false, 'unknown', 408, 'saved', 'recorded']);
+    return;
+  }
   assert.deepEqual(thrown(outcome), { code: 'PUSH_OUTCOME_UNKNOWN', retry: RETRY.NEVER });
   assert.deepEqual([outcome.error.pushFacts.outcome, outcome.error.pushFacts.local.kind, outcome.error.pushFacts.publish.kind, outcome.error.pushFacts.resend], ['unknown', 'notAttempted', 'unknown', 'never']);
 });

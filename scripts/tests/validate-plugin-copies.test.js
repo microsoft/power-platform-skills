@@ -53,7 +53,7 @@ module.exports = { ${exports.join(', ')}, shared, emitResult };
     /function emitResult\(result\) \{[\s\S]*?\n\}/,
     "function emitResult(error) {\n  console.log(JSON.stringify({ ok: false, error }));\n}",
   );
-  for (const pair of COPY_SETS[0].verbatim) {
+  for (const pair of COPY_SETS.flatMap((set) => set.verbatim || [])) {
     writeText(root, pair.source, `source for ${pair.source}\n`);
     writeText(root, pair.copy, `source for ${pair.source}\n`);
   }
@@ -82,7 +82,9 @@ test('in sync copies pass', () => withTempRepo((root) => {
   const result = runCheck(root);
   assert.equal(result.ok, true);
   assert.equal(result.findings.length, 0);
-  assert.equal(result.checked, COPY_SETS[0].verbatim.length + COPY_SETS[0].wrappers.length + 1);
+  const expected = COPY_SETS.reduce((sum, set) =>
+    sum + (set.verbatim || []).length + (set.wrappers || []).length + (set.subset ? 1 : 0), 0);
+  assert.equal(result.checked, expected);
 }));
 
 test('CRLF-only differences pass', () => withTempRepo((root) => {
@@ -109,6 +111,21 @@ test('byte-identical telemetry config copies reject EOL-only drift', () => withT
   });
   assert.equal(result.ok, false);
   assert.deepEqual(result.findings.map(item => item.kind), ['drift']);
+}));
+
+test('the vendored SDK core copy is byte-identical: a line ending, a byte-order mark or a final newline changed is drift', () => withTempRepo((root) => {
+  const set = COPY_SETS.find(item => item.name === 'pcf-from-model-apps');
+  const pair = set.verbatim.find(item => item.source === 'plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
+  assert.equal(pair.byteIdentical, true);
+  const content = '/*! banner */\nvar a=1;\nvar b=2;\n';
+  for (const copy of [content.replace(/\n/g, CRLF), content.replace('\n', CRLF), '\uFEFF' + content, content.slice(0, -1)]) {
+    writeText(root, pair.source, content);
+    writeText(root, pair.copy, copy);
+    const result = checkCopySets({ repoRoot: root, sets: [{ name: set.name, verbatim: [pair] }] });
+    assert.deepEqual(result.findings.map(item => item.kind), ['drift'], JSON.stringify(copy));
+  }
+  writeText(root, pair.copy, content);
+  assert.equal(checkCopySets({ repoRoot: root, sets: [{ name: set.name, verbatim: [pair] }] }).ok, true);
 }));
 
 test('byte-identical telemetry config copies reject a one-sided key rotation', () => withTempRepo((root) => {
@@ -392,6 +409,10 @@ test('pcf emitResult must not match the source and must keep JSON error contract
 // unrelated PR instead of the one that broke it. A new copy set adds its row here.
 const COPY_SET_WORKFLOWS = {
   'pcf-from-model-apps': ['model-apps-script-tests.yml', 'pcf-script-tests.yml'],
+  // No plugin workflow: neither the mobile-apps nor the power-pages suite runs this validator, so widening their path
+  // filters would run them for the other plugin's edit and check nothing. This set is enforced only by the repository
+  // metadata workflow, which has no path filter and runs the validator on every pull request.
+  'telemetry-test-dispatchers': [],
 };
 
 // The pull-request path filter of a workflow, as its globs:

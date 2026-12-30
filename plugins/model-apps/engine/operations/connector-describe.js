@@ -1,10 +1,10 @@
 'use strict';
-// connector.describe — what a connector offers, so a generative page can be bound to it: the operations of a REST/action connector
+// connector.describe - what a connector offers, so a generative page can be bound to it: the operations of a REST/action connector
 // (`form: 'operations'`), the parameters and response of one operation (`'operation'`), or the columns of a tabular connector's table
 // (`'table'`). The answer is the connector service's own JSON, with `source` ('sdk' or 'pac') and, when pac answered because the SDK
 // route refused, `fallback` (features/app/connector-request.js answerOf). Read-only. Its one port is the environment's connector reader,
-// `connectorAnswer(request)` → `{ source, value, fallback? }`: the command line (scripts/connector.js) binds the SDK-first rule with
-// its pac fallback (host/sdk-first.js, host/pac-fallback.js — a local tool, which is why that binding is the command line's), and a
+// `connectorAnswer(request)` -> `{ source, value, fallback? }`: the command line (scripts/connector.js) binds the SDK-first rule with
+// its pac fallback (host/sdk-first.js, host/pac-fallback.js - a local tool, which is why that binding is the command line's), and a
 // hosted host binds its own. A host that binds none, or one without that method, is refused CAPABILITY_UNAVAILABLE naming the port
 // before any read. The request is held to the rules the command line holds its flags to before the read; a failed read is the thrown
 // error with its code and the reason pac was asked (OPERATION_FAILED, kept whole under full diagnostics, so the command line prints

@@ -136,9 +136,12 @@ function base64() {
     empty: '', plain: 'SGVsbG8=', 'no-padding': 'SGVsbG8', 'url-alphabet': '-_-_', 'mixed-alphabets': '+/-_', whitespace: 'SG Vs\nbG8=',
     'stops-at-first-pad': 'SGk=SGk=', 'junk-characters': 'S*G!V@s#b$G%8', 'wide-code-unit': 'S\u0147Vs', 'lone-surrogate': 'SG\ud800Vs', 'one-char': 'S',
   };
+  // The pinned decoder reads each UTF-16 code unit by its low byte ('\u0147' reads as 'G'), which Buffer.from does not do on every
+  // Node version. Compare only those low bytes and record the original input.
+  const lowBytes = (text) => text.replace(/[\u0100-\uffff]/g, (c) => String.fromCharCode(c.charCodeAt(0) & 0xff));
   const hex = (bytes) => Buffer.from(bytes).toString('hex');
   const decode = {};
-  for (const [name, text] of Object.entries(decodeInputs)) decode[name] = { input: text, hex: hex(Buffer.from(text, 'base64')) };
+  for (const [name, text] of Object.entries(decodeInputs)) decode[name] = { input: text, hex: hex(Buffer.from(lowBytes(text), 'base64')) };
   const encodeInputs = {
     'buffer': () => Buffer.from([0, 1, 2, 250, 255]),
     'uint8array': () => new Uint8Array([104, 105]),
@@ -237,11 +240,29 @@ function authorize() {
 const SECTIONS = { dispatcher, base64, exports: exportsSection, captures, rules, authorize, sweep };
 
 // The declared differences from the unchanged code, each applied to the recorded reference before `--check` compares it (the
-// reference itself stays the unchanged code's answer). captures: an apply no longer computes the path of the baseline a dry run diffs
-// against (host/deployed-baseline.js baselinePath) — the dry run is the engine's plan (engine/build/plan-run.js), which reads it itself.
+// reference itself stays the unchanged code's answer). captures:
+//   - an apply no longer computes the path of the baseline a dry run diffs against (host/deployed-baseline.js baselinePath) — the
+//     dry run is the engine's plan (engine/build/plan-run.js), which reads it itself;
+//   - the command line's own apply takes its entry from host/sdk-build.js commandLineEngineEntry, handed the token the command line
+//     minted, where it took createEngineEntry: same row otherwise (import, bare, once). The entry it returns is the one that releases
+//     page sources early to use less memory on a large app; a programmatic apply still takes createEngineEntry;
+//   - the apply's lease functions (host/app-operation-lease.js) are taken with the writer's ports by the entry's check at the
+//     invocation's start, which refuses a port the host left out before anything is read or sent, not at its first run after the
+//     configuration create guard: the same calls, on the same receiver, in the same order and number, read early (`import`) where
+//     they were read late (`guard`).
+// Each is an exact rewrite of named rows; a row it does not name is compared as recorded. The reference's node:crypto rows are the
+// one part of it that is not the unchanged code's answer: the apply's digests moved to the host's SHA-256 (first the engine's digest
+// work, then the SDK's for the build bases and the page backend), a count of calls no row rewrite can state, so those rows — and
+// only those, between the same neighbours, with randomBytes and randomUUID totals unchanged — are recorded as the code makes them now.
+const LEASE_TAKEN_AT_CHECK = new Set(['withAppBuildLease', 'applyWorkspaceOf', 'isBuildLeaseActive', 'acquireAppPagesLease'].map((n) => `host/app-operation-lease.js#${n}`));
+const declaredRow = ([name, phase, receiver, count]) => {
+  if (name === 'host/sdk-build.js#createEngineEntry') return ['host/sdk-build.js#commandLineEngineEntry', phase, receiver, count];
+  if (LEASE_TAKEN_AT_CHECK.has(name) && phase === 'guard' && receiver === 'object') return [name, 'import', receiver, count];
+  return [name, phase, receiver, count];
+};
 const DECLARED = Object.freeze({
   captures: (want) => Object.fromEntries(Object.entries(want).map(([key, value]) => [key, value && Array.isArray(value.table)
-    ? { ...value, table: value.table.filter((row) => row[0] !== 'host/deployed-baseline.js#baselinePath') } : value])),
+    ? { ...value, table: value.table.filter((row) => row[0] !== 'host/deployed-baseline.js#baselinePath').map(declaredRow) } : value])),
 });
 
 async function main() {

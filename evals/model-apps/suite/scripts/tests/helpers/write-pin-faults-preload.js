@@ -10,8 +10,12 @@
 //   WRITE_PIN_FAULTS         JSON [ { method?, path, nth?, answer } ]: a request whose method (when given) is `method` and whose path
 //                            below /api/data/v9.x (query included) matches the regular expression `path` is answered `answer` —
 //                            with `nth`, only the nth such request; without it, every one. `answer` is one of
-//                              { status, retryAfter?, message? }  that status, with a Retry-After header when given, and a Dataverse
-//                                                                 error body { "error": { "code", "message" } }
+//                              { status, retryAfter?, message?, code? }  that status, with a Retry-After header when given, and a
+//                                                                 Dataverse error body { "error": { "code", "message" } } (code
+//                                                                 0x80040216 unless given)
+//                              { status, headers, body }          exactly that answer (a change set's multipart answer, say)
+//                              "unsent"   the name did not resolve, so nothing left: the outcome the plugin's Node port gives such a
+//                                         send (host/node/http.js), its not-sent evidence included; the fake never sees it
 //                              "drop"     the connection drops before an answer: the request is not applied, the send rejects
 //                              "lost"     the request IS applied by the fake, then the answer is lost: the send rejects
 //                              "broken"   a 200 whose JSON body is cut off
@@ -90,12 +94,17 @@ function faulted(inner) {
       return new Promise(() => {});
     }
     if (answer === 'broken') return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: '{"value":[{"id":' };
+    if (answer === 'unsent') {
+      const { stampAnswerEvidence } = require(path.resolve(PLUGIN_ROOT, 'engine', 'transport', 'answer-evidence.js'));
+      return stampAnswerEvidence({ error: `getaddrinfo EAI_AGAIN ${new URL(req.url).host}`, code: 'EAI_AGAIN' }, { kind: 'not-sent', cause: 'dns', diagnosed: false });
+    }
+    if (answer.body !== undefined) return { statusCode: answer.status, headers: { ...answer.headers }, body: answer.body };
     if (answer === 'cut') {
       const res = await apply(req);
       return { error: 'Response aborted before it completed', incompleteResponse: true, statusCode: res.statusCode };
     }
     const headers = { 'content-type': 'application/json', ...(answer.retryAfter !== undefined ? { 'retry-after': String(answer.retryAfter) } : {}) };
-    return { statusCode: answer.status, headers, body: JSON.stringify({ error: { code: '0x80040216', message: answer.message || `Refused with ${answer.status}.` } }) };
+    return { statusCode: answer.status, headers, body: JSON.stringify({ error: { code: answer.code || '0x80040216', message: answer.message || `Refused with ${answer.status}.` } }) };
   };
 }
 

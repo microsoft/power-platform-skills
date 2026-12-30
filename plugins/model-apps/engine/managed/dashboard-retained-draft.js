@@ -12,7 +12,7 @@ const lower = (v) => String(v).toLowerCase();
 const hasOwn = (o, k) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
 
 /**
- * Is `a` a dashboard attempt whose create of a new root was dispatched and never acknowledged — the one create a lost answer
+ * Is `a` a dashboard attempt whose create of a new root was dispatched and never acknowledged - the one create a lost answer
  * leaves (managed-bindings.js validateDashboardCreate keeps its shape)? Its receipt names the attempt's root, under the send
  * window's current epoch, with a dispatch token, and the window counts a send that may have reached the service.
  */

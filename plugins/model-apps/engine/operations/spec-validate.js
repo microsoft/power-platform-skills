@@ -1,5 +1,5 @@
 'use strict';
-// spec.validate — the hard App Spec gate (`validateAppSpec`), on the migrated spec, at one strictness profile.
+// spec.validate - the hard App Spec gate (`validateAppSpec`), on the migrated spec, at one strictness profile.
 // Judging a spec is this operation's purpose, so an invalid spec is an ANSWER (`result.ok: false`), not an engine error.
 
 const { R } = require('../contract/result-schema.js');

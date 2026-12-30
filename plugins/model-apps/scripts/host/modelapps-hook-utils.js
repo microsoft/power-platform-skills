@@ -126,7 +126,7 @@ function getValidatorScript(skillName) {
   return TRACKED_SKILLS[skillName]?.validatorScript ?? null;
 }
 
-// Ordered list of tracked skill names — used by the UserPromptSubmit telemetry
+// Ordered list of tracked skill names - used by the UserPromptSubmit telemetry
 // hook to match a `/model-apps:<skill>` slash command in raw prompt text.
 const TRACKED_SKILL_NAMES = Object.keys(TRACKED_SKILLS);
 

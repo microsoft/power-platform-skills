@@ -43,6 +43,7 @@ const TABLE_ENTRY = { entity: 'contoso_item', title: 'Items' };
 const OVERVIEW_ID = '11111111-0000-4000-8000-000000000001';
 const DETAIL_ID = '22222222-0000-4000-8000-000000000002';
 const pageSitemap = (ids) => `<SiteMap><Area><Group>${ids.map((id) => `<SubArea GenPageId="${id}"/>`).join('')}</Group></Area></SiteMap>`;
+const otherAppId = (part, i) => `00000000-0000-4000-${part}-${String(i + 2).padStart(12, '0')}`;
 
 function mockSdk(opts = {}) {
   const calls = [];
@@ -58,25 +59,25 @@ function mockSdk(opts = {}) {
         const m = filter.match(/uniquename eq '([^']+)'/);
         if (m) {
           const oi = (opts.otherApps || []).findIndex((a) => a.uniquename === m[1]);
-          if (oi >= 0) return [{ appmoduleid: `app-${oi + 2}`, appmoduleidunique: `uv-${oi + 2}`, uniquename: m[1] }];
+          if (oi >= 0) return [{ appmoduleid: otherAppId('8000', oi), appmoduleidunique: otherAppId('8001', oi), uniquename: m[1] }];
           return [{ appmoduleid: APP_ID, appmoduleidunique: SELF_UNIQUE_VALUE, uniquename: m[1] }];
         }
         if (opts.failAppList) throw new Error('appmodule list failed');
         const rows = [{ appmoduleid: APP_ID, appmoduleidunique: SELF_UNIQUE_VALUE, uniquename: opts.selfAppUnique }];
-        (opts.otherApps || []).forEach((a, i) => rows.push({ appmoduleid: `app-${i + 2}`, appmoduleidunique: `uv-${i + 2}`, uniquename: a.uniquename }));
+        (opts.otherApps || []).forEach((a, i) => rows.push({ appmoduleid: otherAppId('8000', i), appmoduleidunique: otherAppId('8001', i), uniquename: a.uniquename }));
         return rows;
       }
       if (e === 'appmodulecomponent') {
         const uv = (filter.match(/_appmoduleidunique_value eq (\S+)/) || [])[1];
         if (uv === SELF_UNIQUE_VALUE) return [{ objectid: SELF_SITEMAP_ID, componenttype: 62 }];
-        const idx = (opts.otherApps || []).findIndex((_, i) => `uv-${i + 2}` === uv);
-        return [{ objectid: `sm-${idx + 2}`, componenttype: 62 }];
+        const idx = (opts.otherApps || []).findIndex((_, i) => otherAppId('8001', i) === uv);
+        return idx < 0 ? [] : [{ objectid: otherAppId('8002', idx), componenttype: 62 }];
       }
       if (e === 'sitemap') {
         if (/sitemapnameunique eq/.test(filter)) return [{ sitemapid: 'sm-1' }];
         const smId = (filter.match(/sitemapid eq (\S+)/) || [])[1];
         if (smId === SELF_SITEMAP_ID) return [{ sitemapxml: opts.liveSitemapXml || EMPTY_SITEMAP_XML }];
-        const idx = Number(String(smId).replace('sm-', '')) - 2;
+        const idx = (opts.otherApps || []).findIndex((_, i) => otherAppId('8002', i) === smId);
         return [{ sitemapxml: (opts.otherApps && opts.otherApps[idx] && opts.otherApps[idx].sitemapxml) || '<SiteMap/>' }];
       }
       if (e === 'solution') return [];
@@ -114,10 +115,10 @@ function mockSdk(opts = {}) {
       get: withPageType(async (url) => {
         if (url.startsWith('/appmodules/')) {
           const value = [{ appmoduleid: APP_ID, appmoduleidunique: SELF_UNIQUE_VALUE, uniquename: opts.selfAppUnique, componentstate: 0 }];
-          (opts.otherApps || []).forEach((a, i) => value.push({ appmoduleid: `app-${i + 2}`, appmoduleidunique: `uv-${i + 2}`, uniquename: a.uniquename, componentstate: 0 }));
+          (opts.otherApps || []).forEach((a, i) => value.push({ appmoduleid: otherAppId('8000', i), appmoduleidunique: otherAppId('8001', i), uniquename: a.uniquename, componentstate: 0 }));
           return { status: 200, body: { value } };
         }
-        if (url.startsWith('/sitemaps/')) return { status: 200, body: { value: (opts.otherApps || []).map((a, i) => ({ sitemapid: `sm-${i + 2}`, sitemapxml: a.sitemapxml || '<SiteMap/>', componentstate: 0 })) } };
+        if (url.startsWith('/sitemaps/')) return { status: 200, body: { value: (opts.otherApps || []).map((a, i) => ({ sitemapid: otherAppId('8002', i), sitemapxml: a.sitemapxml || '<SiteMap/>', componentstate: 0 })) } };
         return { status: 404, body: null };
       }),
     },
@@ -664,6 +665,161 @@ test('deploy: create-absent-first mints target ids, uploads each page ONCE, reco
     assert.strictEqual(byKey.overview, OVERVIEW_ID);
     assert.strictEqual(byKey.detail, DETAIL_ID);
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
+});
+
+// The page-source digests of a run are memoised by content (engine/build/writer/pages-create.js): scan and deployed-record generation
+// reuse the digest of each distinct decoded text, and BOM-prefixed file bytes are hashed separately. A page with no navigation to
+// rewrite deploys the text its scan read: without a byte order mark its deployed digest is answered from the scan's; with one, the scan
+// hashes the file's bytes and the deployed record hashes the text. Across the scan and deployed record, an unchanged non-navigation page
+// costs one source hash without a BOM and two with one. A create hashes its own source separately. The recorded digests are those of the
+// bytes and texts as before — a file with a byte order mark records its bytes' digest as the source and its text's (the mark dropped) as
+// deployed — and the same digests with and without the memo's seeding.
+test('deploy: scan and deployed record reuse the digest of a decoded text, a BOM file\'s bytes are hashed separately, and the source and deployed digests are those of the bytes and the text', async () => {
+  const crypto = require('node:crypto');
+  const detailText = 'export default function Detail(){ return "é 😀"; }';
+  for (const bom of [false, true]) {
+    const { appDir, spec } = makeTwoPageApp();
+    const detailBytes = Buffer.concat([Buffer.from(bom ? [0xef, 0xbb, 0xbf] : []), Buffer.from(detailText, 'utf8')]);
+    fs.writeFileSync(path.join(appDir, 'detail.tsx'), detailBytes);
+    const original = crypto.createHash;
+    const hashedDetail = [];
+    crypto.createHash = function counted(...args) {
+      const h = original.apply(this, args);
+      const update = h.update;
+      h.update = function (data, ...rest) {
+        const text = typeof data === 'string' ? data : Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('utf8');
+        if (text.includes('return "é 😀"')) hashedDetail.push(new Error().stack);
+        return update.call(this, data, ...rest);
+      };
+      return h;
+    };
+    try {
+      // Both pages live, so both are UPDATEd through the pages phase's send (a pre-minted navigation target records no deployed digest).
+      const live = [{ pageId: OVERVIEW_ID, name: 'Overview' }, { pageId: DETAIL_ID, name: 'Detail' }];
+      const manifest = Buffer.from(JSON.stringify({ schemaVersion: 1, pages: [{ key: 'overview', name: 'Overview', pageId: OVERVIEW_ID }, { key: 'detail', name: 'Detail', pageId: DETAIL_ID }] }), 'utf8').toString('base64');
+      const { sdk } = mockSdk({ pageManifest: manifest, manifestId: 'wr-manifest', liveSitemapXml: pageSitemap([OVERVIEW_ID, DETAIL_ID]), pageRows: live.map((p) => ({ uxagentprojectid: p.pageId, name: p.name })) });
+      const genpageCli = mockGenpageCli(live);
+      const r = await runSdkBuild(spec, { sdk, apply: true, env: 'https://x', appDir, genpageCli, phases: PHASES });
+      assert.ok(r.ok);
+      const overviewUpload = genpageCli.uploads.find((u) => u.name === 'Overview').content;
+      assert.strictEqual(genpageCli.uploads.find((u) => u.name === 'Detail').content, detailText, 'the deployed text is the file\'s, the mark dropped');
+      assert.deepStrictEqual({ ...r.created.pageSourceShas }, { overview: sha256(fs.readFileSync(path.join(appDir, 'overview.tsx'))), detail: sha256(detailBytes) });
+      assert.deepStrictEqual({ ...r.created.pageDeployedShas }, { overview: sha256(overviewUpload), detail: sha256(detailText) });
+      const inPages = hashedDetail.filter((stack) => /writer[\\/]pages(-create)?\.js/.test(stack));
+      assert.strictEqual(inPages.length, bom ? 2 : 1, `the pages phase hashed the detail page ${inPages.length} times (BOM: ${bom})`);
+    } finally {
+      crypto.createHash = original;
+      fs.rmSync(appDir, { recursive: true, force: true });
+    }
+  }
+});
+
+// A first write through the REAL page backend over the fake SDK, counted by the exact bytes node:crypto is handed, not by stack frames.
+// Scan and deployed-record generation reuse the digest of each distinct decoded text. A create hashes its own source (the source digest
+// of its pending record). These files have no byte order mark, so each file's bytes are its text's: the navigation page's file is hashed
+// once, by its scan (it deploys a resolved copy); the detail page's file by its scan and by its create, which sends the scanned text;
+// the resolved copy by its create and by its deployed record. Fingerprints are other messages and are not counted. The baseline written
+// afterwards (deployed-baseline.js annotateForBaseline) re-reads and hashes each file. The same on every route a build reaches its backend
+// by: one it was handed (`opts.genpage`), the lease's face of one (engine/build/apply-lease-ports.js createPageAcquirer, its methods bound
+// onto a new object, and that face copied as the lease's dependencies copy it), and the one the pages phase makes itself (`opts.transport`).
+test('deploy: a first write through the real backend — handed, leased or made by the phase — the scan and the deployed record reuse each decoded text\'s digest, each create hashes its own source, and the baseline re-reads and hashes each file', async () => {
+  const { createPageAcquirer } = require('../../../../../plugins/model-apps/engine/build/apply-lease-ports.js');
+  const routes = {
+    handed: async (fake) => ({ genpage: makeGenpageSdk('https://x', { sdk: fake }) }),
+    leased: async (fake) => {
+      const face = await createPageAcquirer({ make: async () => makeGenpageSdk('https://x', { sdk: fake }), closed: () => null, adopt: () => {} })();
+      return { genpage: { ...face } };
+    },
+    made: async (fake) => ({ transport: { sdk: fake } }),
+  };
+  for (const [route, backendOf] of Object.entries(routes)) await firstWrite(route, backendOf);
+});
+async function firstWrite(route, backendOf) {
+  const crypto = require('node:crypto');
+  const { appDir, spec } = makeTwoPageApp();
+  const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-deploy-ws-'));
+  const original = crypto.createHash;
+  const hashed = [];
+  crypto.createHash = function counted(...args) {
+    const h = original.apply(this, args);
+    const pieces = [];
+    const update = h.update;
+    const digest = h.digest;
+    h.update = function (data, ...rest) { pieces.push(Buffer.from(typeof data === 'string' ? Buffer.from(data, rest[0] || 'utf8') : data)); return update.call(this, data, ...rest); };
+    h.digest = function (...rest) { hashed.push(Buffer.concat(pieces)); return digest.apply(this, rest); };
+    return h;
+  };
+  const times = (bytes) => hashed.filter((b) => b.equals(bytes)).length;
+  try {
+    const fake = new FakeSdk();
+    const r = await runSdkBuild(spec, { sdk: mockSdk().sdk, apply: true, env: 'https://x', appDir, ...(await backendOf(fake)), phases: PHASES });
+    assert.ok(r.ok, route);
+    assert.strictEqual(fake.count('createArtifact'), 2, `${route}: both pages were created`);
+    const overview = fs.readFileSync(path.join(appDir, 'overview.tsx'));
+    const detail = fs.readFileSync(path.join(appDir, 'detail.tsx'));
+    const resolved = Buffer.from(fake.pages.get(r.created.pages.overview).source, 'utf8');
+    assert.notDeepStrictEqual(resolved, overview, `${route}: the navigation page deployed its resolved copy`);
+    assert.deepStrictEqual([times(overview), times(detail), times(resolved)], [1, 2, 2], `${route}: in the build: the navigation file at its scan; the detail file at its scan and its create; the resolved copy at its create and its deployed record`);
+    assert.deepStrictEqual({ ...r.created.pageSourceShas }, { overview: sha256(overview), detail: sha256(detail) });
+    // Detail has no deployed digest because it was pre-minted as the navigation page's target and then skipped by the deploy loop (its
+    // create was its write), not because its text matched its file; the navigation page's deployed digest is its resolved copy's.
+    assert.deepStrictEqual({ ...r.created.pageDeployedShas }, { overview: sha256(resolved) });
+    writeBaseline(workspaceDir, spec, { appDir, environment: 'https://x', appUniqueName: appUniqueName(spec), created: r.created });
+    assert.deepStrictEqual([times(overview), times(detail)], [2, 3], `${route}: the baseline read each file and hashed it once more`);
+  } finally {
+    crypto.createHash = original;
+    fs.rmSync(appDir, { recursive: true, force: true });
+    fs.rmSync(workspaceDir, { recursive: true, force: true });
+  }
+}
+
+// The same first write with two BOM-prefixed files of one text and no navigation, so both pages are created by the deploy loop: A is
+// `BOM + text`, B is `BOM + BOM + text`. The scan strips one mark, so A decodes to the text and B to `U+FEFF + text`, whose UTF-8 is A's
+// exact bytes. Neither file's bytes are its text's, so the scan hashes each file's bytes separately and records no text's digest. Each
+// create hashes its own source (the text's bytes for A; for B, bytes equal to A's), and each deployed record hashes its decoded text once
+// more, the scan having recorded none. Counted by exact bytes, before and after the baseline, which re-reads and hashes each file.
+test('deploy: two BOM-prefixed files of one text — the counts of each exact byte string hashed, before and after the baseline', async () => {
+  const crypto = require('node:crypto');
+  const { appDir, spec } = makeTwoPageApp();
+  const text = 'export default function Shared(){ return null; }';
+  const bom = Buffer.from([0xef, 0xbb, 0xbf]);
+  const plain = Buffer.from(text, 'utf8');
+  const oneBom = Buffer.concat([bom, plain]);
+  const twoBoms = Buffer.concat([bom, bom, plain]);
+  fs.writeFileSync(path.join(appDir, 'overview.tsx'), oneBom);
+  fs.writeFileSync(path.join(appDir, 'detail.tsx'), twoBoms);
+  spec.pages[0].navigatesTo = [];
+  const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-deploy-ws-'));
+  const original = crypto.createHash;
+  const hashed = [];
+  crypto.createHash = function counted(...args) {
+    const h = original.apply(this, args);
+    const pieces = [];
+    const update = h.update;
+    const digest = h.digest;
+    h.update = function (data, ...rest) { pieces.push(Buffer.from(typeof data === 'string' ? Buffer.from(data, rest[0] || 'utf8') : data)); return update.call(this, data, ...rest); };
+    h.digest = function (...rest) { hashed.push(Buffer.concat(pieces)); return digest.apply(this, rest); };
+    return h;
+  };
+  const times = (bytes) => hashed.filter((b) => b.equals(bytes)).length;
+  try {
+    const fake = new FakeSdk();
+    const genpage = makeGenpageSdk('https://x', { sdk: fake });
+    const r = await runSdkBuild(spec, { sdk: mockSdk().sdk, apply: true, env: 'https://x', appDir, genpage, phases: PHASES });
+    assert.ok(r.ok);
+    assert.strictEqual(fake.count('createArtifact'), 2, 'both pages were created');
+    assert.strictEqual(fake.pages.get(r.created.pages.overview).source, text, 'A deployed its text, the mark dropped');
+    assert.strictEqual(fake.pages.get(r.created.pages.detail).source, `\uFEFF${text}`, 'B deployed its text, one mark dropped');
+    assert.deepStrictEqual([times(oneBom), times(twoBoms), times(plain)], [3, 1, 2], 'in the build: A\'s bytes at its scan and as B\'s text at B\'s create and deployed record; B\'s bytes at its scan; the text at A\'s create and deployed record');
+    assert.deepStrictEqual({ ...r.created.pageSourceShas }, { overview: sha256(oneBom), detail: sha256(twoBoms) });
+    assert.deepStrictEqual({ ...r.created.pageDeployedShas }, { overview: sha256(plain), detail: sha256(oneBom) });
+    writeBaseline(workspaceDir, spec, { appDir, environment: 'https://x', appUniqueName: appUniqueName(spec), created: r.created });
+    assert.deepStrictEqual([times(oneBom), times(twoBoms), times(plain)], [4, 2, 2], 'the baseline re-read each file and hashed its bytes');
+  } finally {
+    crypto.createHash = original;
+    fs.rmSync(appDir, { recursive: true, force: true });
+    fs.rmSync(workspaceDir, { recursive: true, force: true });
+  }
 });
 
 test('deploy: a rebuild re-binds ids from the live enumeration and issues only UPDATEs (no duplicate CREATE)', async () => {
@@ -1429,6 +1585,11 @@ function liveTwoPages(sdk) {
   sdk.seedPage({ id: DETAIL_ID, name: 'Detail', source: 'export default function Detail(){ return null; }', conversation: [{ sender: 'user', message: 'first' }, { sender: 'agent', message: 'ok' }] });
   return sdk;
 }
+// An answer as the plugin's HTTP client hands it to the SDK: its body carries the client's account of the sends (engine/transport/http-client.js HTTP_SEND_HISTORY).
+const answeredByClient = (status, code, message, history = { sends: 1, earlierAmbiguous: false }) => {
+  const body = Object.defineProperty({ error: { code, message } }, Symbol.for('power-platform-skills.http-send-history'), { value: history });
+  return Object.defineProperty(connectionError(status, message), 'cause', { value: body, configurable: true });
+};
 const reset = () => connectionError(0, 'Request failed: read ECONNRESET');
 
 test('deploy: an UPDATE whose outcome is not known stops the build with the build\'s advice, sends nothing again, and the next build converges with one page per name', async () => {
@@ -1469,13 +1630,13 @@ test('deploy: an UPDATE whose publish fails stops the build naming the page, and
   try {
     const live = [{ pageId: OVERVIEW_ID, name: 'Overview' }, { pageId: DETAIL_ID, name: 'Detail' }];
     const manifest = Buffer.from(JSON.stringify({ schemaVersion: 1, pages: [{ key: 'overview', name: 'Overview', pageId: OVERVIEW_ID }, { key: 'detail', name: 'Detail', pageId: DETAIL_ID }] }), 'utf8').toString('base64');
-    const fake = liveTwoPages(new FakeSdk()).script('publish', new Error('PublishXml answered 500: the service is busy'));
+    const fake = liveTwoPages(new FakeSdk()).script('publish', connectionError(400, 'the page is not valid'));
     const genpage = makeGenpageSdk('https://x', { sdk: fake });
     const make = () => mockSdk({ pageManifest: manifest, liveSitemapXml: pageSitemap([OVERVIEW_ID, DETAIL_ID]), pageRows: live.map((p) => ({ uxagentprojectid: p.pageId, name: p.name })) }).sdk;
     await assert.rejects(runSdkBuild(spec, { sdk: make(), apply: true, env: 'https://x', appDir, genpage, phases: PHASES }), (e) => {
       assert.strictEqual(e.phase, 'pages');
       assert.strictEqual(e.code, 'pages-publish-failed');
-      assert.match(e.message, new RegExp(`page "Overview" was updated as ${OVERVIEW_ID} and saved, but publishing it failed \\(PublishXml answered 500: the service is busy\\)`));
+      assert.match(e.message, new RegExp(`page "Overview" was updated as ${OVERVIEW_ID} and saved, but publishing it failed \\(HTTP 400 from \\S+ the page is not valid\\)`));
       assert.match(e.message, /the runtime still serves the previously published copy\. Re-run the build once the cause is cleared: the page is reused, not created again/);
       return true;
     });
@@ -2854,6 +3015,106 @@ test('deploy: pages that link to each other are published once and then left alo
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
+// A page publish the service APPLIED and whose answer was lost, and one it never saw, over the stateful page service, through the build's own retry loop. `applied`: whether the publish runs before its answer is replaced by a
+// 503; `meanwhile`: what another maker does to the page as that answer is on its way.
+function pagesBehindGateway(server, { applied, meanwhile = () => {}, status = 503 }) {
+  const http = server.http();
+  let publishes = 0;
+  return { publishes: () => publishes, client: { ...http, post: async (url, body, options) => {
+    if (!/\/PublishXml$/.test(url)) return http.post(url, body, options);
+    publishes += 1;
+    if (publishes > 1) return http.post(url, body, options);
+    if (applied) await http.post(url, body, options);
+    meanwhile();
+    return { status, headers: {}, body: { error: { code: '0x80040216', message: 'The service is unavailable.' } } };
+  } } };
+}
+test('deploy: a page publish answered 503 AFTER the service applied it is proved by the published copy and not sent again — another maker\'s draft saved meanwhile stays a draft', async () => {
+  const { appDir, spec } = onePageApp('Overview');
+  fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
+  const workspaceDir = path.join(appDir, '.maker-workspace');
+  const server = new FakeGenPageServer();
+  const THEIRS = 'export default function Page() { return null; }\n';
+  const gateway = pagesBehindGateway(server, { applied: true, meanwhile: () => makerSaves(server, [...server.state.projects.keys()][0], THEIRS) });
+  const genpage = makeGenpageSdk('https://contoso.crm.dynamics.com', { httpClient: gateway.client });
+  const warnings = [];
+  try {
+    const out = await driveBuild(spec, appDir, { genpage, runOpts: { workspaceDir }, deps: { warn: (m) => warnings.push(m) } });
+    assert.strictEqual(out.halt, null, out.halt && out.halt.message);
+    assert.strictEqual(out.result.ok, true);
+    assert.deepStrictEqual([out.attempts, gateway.publishes()], [1, 1], 'one run, one publish');
+    const [id] = server.published;
+    assert.strictEqual(server.rowText(id, 'src/pages/page.tsx'), THEIRS, 'the other maker\'s draft is as it was saved');
+    const live = server.publishedPages.get(id).files.find((f) => f.filename === 'src/pages/page.tsx');
+    assert.strictEqual(Buffer.from(live.content).toString('utf8'), PAGE_SOURCE, 'and what runs is what this build saved');
+  } finally { await genpage.dispose(); fs.rmSync(appDir, { recursive: true, force: true }); }
+});
+// The published copy is read in parts, the page's name and then its files, so a publish between two of them can show the name of one publish beside the files of another.
+test('deploy: a page publish answered 503 is not proved by a published copy that was published again while it was read — neither publish is this build\'s page, so it stays owed', async () => {
+  const { appDir, spec } = onePageApp('Overview');
+  fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
+  const server = new FakeGenPageServer();
+  const idOf = () => [...server.state.projects.keys()][0];
+  const publishedAs = (name, text) => { server.state.projects.get(idOf()).name = name; makerSaves(server, idOf(), text); server.publishProject(server.state, idOf()); };
+  let between = false;
+  // This page's name with another source is live when the copy is read, and once its name was read, another name with this page's source.
+  const gateway = pagesBehindGateway(server, { applied: true, meanwhile: () => { publishedAs('Overview', 'export default function Page() { return null; }\n'); between = true; } });
+  const get = async (url, options) => {
+    const answer = await gateway.client.get(url, options);
+    if (between && /\/uxagentprojects\([^)]+\)(\?|$)/.test(url)) { between = false; publishedAs('Renamed', PAGE_SOURCE); }
+    return answer;
+  };
+  const genpage = makeGenpageSdk('https://contoso.crm.dynamics.com', { httpClient: { ...gateway.client, get } });
+  try {
+    const out = await driveBuild(spec, appDir, { genpage, runOpts: { workspaceDir: path.join(appDir, '.maker-workspace') } });
+    assert.strictEqual(between, false, 'the page was published again between the two reads');
+    assert.deepStrictEqual([out.halt && out.halt.code, out.attempts, gateway.publishes()], ['publish-owed', 1, 1]);
+    assert.strictEqual(server.publishedPages.get(idOf()).project.name, 'Renamed', 'what runs is not this build\'s page');
+  } finally { await genpage.dispose(); fs.rmSync(appDir, { recursive: true, force: true }); }
+});
+// 200: an answer that contradicts itself, a success that carries the service's error. Off (the shared owed stop): it says to publish the app, which publishes no page.
+for (const status of [503, 200]) test(`deploy: a page publish answered ${status} that the published copy does not show stays owed — one publish, no run again, and the next build finishes the page`, async () => {
+  const { appDir, spec } = onePageApp('Overview');
+  fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
+  const workspaceDir = path.join(appDir, '.maker-workspace');
+  const server = new FakeGenPageServer();
+  const gateway = pagesBehindGateway(server, { applied: false, status });
+  const backend = () => makeGenpageSdk('https://contoso.crm.dynamics.com', { httpClient: gateway.client });
+  const [first, second] = [backend(), backend()];
+  try {
+    const out = await driveBuild(spec, appDir, { genpage: first, runOpts: { workspaceDir } });
+    assert.deepStrictEqual([out.attempts, gateway.publishes(), out.retried], [1, 1, 0]);
+    assert.strictEqual(out.halt && out.halt.code, 'publish-owed');
+    assert.strictEqual(out.halt.retry, 'never');
+    assert.match(out.halt.message, /: page "Overview" was .+ it was not sent again\. Check the page once the cause is cleared, then re-run the build, which finishes it/);
+    assert.doesNotMatch(out.halt.message, /publish of page|then publish it/);
+    const again = await driveBuild(spec, appDir, { genpage: second, runOpts: { workspaceDir } });
+    assert.strictEqual(again.halt, null, again.halt && again.halt.message);
+    assert.deepStrictEqual([again.attempts, gateway.publishes(), server.published.length], [1, 2, 1], 'the next build publishes the page it finds saved');
+  } finally { await first.dispose(); await second.dispose(); fs.rmSync(appDir, { recursive: true, force: true }); }
+});
+
+// The requests a page's publish is followed by when it is answered: those that prove and record it, and no read-back for a publish in doubt.
+test('deploy: control — a healthy page publish is sent once and followed by the reads of its record alone', async () => {
+  const { appDir, spec } = onePageApp('Overview');
+  fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
+  const server = new FakeGenPageServer();
+  try {
+    await buildPages(spec, appDir, realPageBackend(server));
+    const received = server.requests.filter((r) => !r.batched).map((r) => `${r.method} ${r.path.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, 'ID').replace(/\?.*/, '')}`);
+    const page = ['GET /uxagentprojects(ID)', 'GET /uxagentprojectfiles'];
+    const content = ['GET /uxagentprojectfiles(ID)/filecontent/$value'];
+    assert.deepStrictEqual(received.slice(received.indexOf('POST /PublishXml')), [
+      'POST /PublishXml',
+      ...page, ...content, ...content, ...content, ...content, // the SDK's own proof
+      ...page, ...content, ...content, ...content, ...content,
+      ...page, "GET /EntityDefinitions(LogicalName='uxagentprojectfile')", 'GET /uxagentprojectfiles', "GET /EntityDefinitions(LogicalName='uxagentproject')", 'GET /uxagentprojects', // the versions
+      ...page, ...content, ...content, ...content, // the published copy
+      'GET /uxagentprojectfiles', 'GET /uxagentprojects', // the versions again
+    ]);
+  } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
+});
+
 test('deploy: a rebuild after a publish that FAILED publishes that page — the convergence is kept — and still not the page that was published', async () => {
   const { appDir, spec } = twoPageApp();
   const server = new FakeGenPageServer();
@@ -2861,7 +3122,7 @@ test('deploy: a rebuild after a publish that FAILED publishes that page — the 
     // Build 1 creates both pages; the first publish goes through and every later one is refused (HTTP 500). The second page is written and its id recorded, so the halt says it will be reused.
     let publishes = 0;
     server.failOn = (method, requestPath) => (/PublishXml/.test(requestPath) && (publishes += 1) > 1 ? 500 : undefined);
-    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && e.code === 'pages-publish-failed' && /page "Beta" was created as \S+ and saved, but publishing it failed/.test(e.message));
+    await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && e.code === 'publish-owed' && /page "Beta" was created as \S+ and saved, but its publish was sent and failed .* it was not sent again/.test(e.message));
     const ids = Object.fromEntries(receiptsOf(spec, appDir).map((r) => [r.key, r.pageId]));
     assert.deepStrictEqual(Object.keys(ids).sort(), ['alpha', 'beta'], 'both pages are on the service, and both have a receipt');
     assert.deepStrictEqual([...publishedOf(spec, appDir).keys()], [ids.alpha], 'only the page whose publish took effect is recorded as published');
@@ -2891,7 +3152,7 @@ test('deploy: a page renamed by a rebuild whose publish failed is published by t
     const ids = { ...first.created.pages };
     spec.pages[1].name = 'Beta renamed';
     server.failOn = (method, requestPath) => (/PublishXml/.test(requestPath) ? 500 : undefined);
-    await assert.rejects(rebuildPages(spec, appDir, server, ids), (e) => e.code === 'pages-publish-failed');
+    await assert.rejects(rebuildPages(spec, appDir, server, ids), (e) => e.code === 'publish-owed');
     assert.strictEqual(server.state.projects.get(ids.beta).name, 'Beta renamed', 'the rename was written');
     assert.strictEqual(server.rowText(ids.beta, 'src/pages/page.tsx'), fs.readFileSync(path.join(appDir, 'beta.tsx'), 'utf8'), 'and the source is the one that was published');
 
@@ -3961,6 +4222,31 @@ test('deploy: with --publish the request the placement is handed names the table
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
+// The placement publishes the app itself. A publish of it that may have been applied is owed like any other of the build: the build stops, and the publish phase does not send the app's publish again. One the service
+// refused, which changed nothing, is the warning it always was, and the publish phase publishes the app.
+test('deploy: a placement whose app publish may have been applied stops the build owed, and the app is not published again — one that was refused stays a warning', async () => {
+  const failure = (statusCode) => Object.assign(new Error('the publish failed'), { name: 'ConnectionError', statusCode, url: 'https://x/api/data/v9.0/PublishXml', cause: { error: { code: '0x80040220', message: 'refused' } } });
+  for (const [what, cause, owed] of [['a 503', failure(503), true], ['an answer that does not account for it', undefined, true], ['a 403', failure(403), false]]) {
+    const { appDir, spec } = makeTwoPageApp();
+    try {
+      withTables(spec, { detail: ['contoso_item'] });
+      const genpageCli = mockGenpageCli();
+      const { sdk } = mockSdk();
+      let placed = false;
+      const appPublishes = [];
+      const single = sdk.publishArtifact;
+      sdk.publishArtifact = async (type, ...rest) => { if (placed && type === 'app') appPublishes.push(type); return single(type, ...rest); };
+      genpageCli.placeInApp = async () => { placed = true; throw Object.defineProperty(new Error('the views were saved, but publishing the app failed'), 'appPublish', { value: Object.defineProperty({ kind: 'failed', detail: 'failed' }, 'cause', { value: cause }) }); };
+      const warnings = [];
+      const run = runSdkBuild(spec, { sdk, apply: true, env: 'https://x', appDir, genpageCli, phases: [...PHASES, 'publish'], publish: true, warn: (m) => warnings.push(m) });
+      if (owed) await assert.rejects(run, (e) => e.code === 'publish-owed' && e.retry === 'never' && e.phase === 'pages' && /^publish of app .* was sent and .*it was not sent again, and the build stopped/.test(e.message), what);
+      else assert.ok((await run).ok, what);
+      assert.strictEqual(appPublishes.length, owed ? 0 : 1, `${what}: the publish phase ${owed ? 'sends nothing' : 'publishes the app'}`);
+      assert.strictEqual(warnings.some((m) => /default views could not be added to the app's components/.test(m)), !owed, what);
+    } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
+  }
+});
+
 test('deploy: a table whose view could not be pinned is a warning — the pages were written, so the build does not halt', async () => {
   const { appDir, spec } = makeTwoPageApp();
   try {
@@ -4119,6 +4405,14 @@ const NAME_HALTS = [
     a.spec.pages[0].name = name;
     const genpage = mockGenpageCli();
     const create = genpage.create;
+    genpage.create = async (o) => { const up = await create(o); return o.name === name ? { ...up, publish: { kind: 'failed', detail: 'HTTP 400: the page is not valid', cause: connectionError(400, 'the page is not valid') } } : up; };
+    return { ...a, genpage };
+  } },
+  { code: 'publish-owed', what: 'a publish whose failure does not say whether it was applied', setup: (name) => {
+    const a = makeTwoPageApp();
+    a.spec.pages[0].name = name;
+    const genpage = mockGenpageCli();
+    const create = genpage.create;
     genpage.create = async (o) => { const up = await create(o); return o.name === name ? { ...up, publish: { kind: 'failed', detail: 'PublishXml answered 500: the service is busy' } } : up; };
     return { ...a, genpage };
   } },
@@ -4256,11 +4550,11 @@ test('deploy: a transient failure is still run again for a page called like one 
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
-// A refused publish is the one halt that quotes the page's name AND the service's own words, and the words are what say whether a run again can help ("… try again later"). So it is judged by the
-// service's words alone: the same words that always made it a transient error still do, and the page's name no longer can.
-test('deploy: a refused publish is run again when the service says to try later — and not when only the page\'s name says so', async () => {
+// A failed publish is the one halt that quotes the page's name AND the service's own words. Whether it is run again is decided by what its answer PROVES: a service protection refusal says the publish was not started, so
+// the build runs again and publishes the page; words alone - the service's "try again later" or the page's name - prove nothing, and a publish that may have been applied is never sent again.
+test('deploy: a publish is run again when its answer proves it was refused — and not when only words, the service\'s or the page\'s name, say to try again', async () => {
   const { buildModelApp } = require('./helpers/build-host-for-test.js');
-  const run = async (name, detail) => {
+  const run = async (name, detail, cause) => {
     const { appDir, spec } = makeTwoPageApp();
     spec.pages[0].name = name;
     try {
@@ -4271,7 +4565,7 @@ test('deploy: a refused publish is run again when the service says to try later 
         const up = await create(o);
         if (o.name !== name) return up;
         creates += 1;
-        return creates === 1 ? { ...up, publish: { kind: 'failed', detail } } : up;
+        return creates === 1 ? { ...up, publish: { kind: 'failed', detail, cause } } : up;
       };
       const { sdk } = mockSdk();
       const lines = [];
@@ -4286,15 +4580,20 @@ test('deploy: a refused publish is run again when the service says to try later 
       return { halt, result, creates, retried: lines.some((l) => /transient error in pages — retrying/.test(l)) };
     } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
   };
-  const later = await run(HALT_NAME, TRY_AGAIN_LATER);
+  const later = await run(HALT_NAME, 'HTTP 429', answeredByClient(429, '0x80072322', 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.'));
   assert.strictEqual(later.halt, null, 'the second run publishes it');
-  assert.strictEqual(later.retried, true, 'the service said to try again later, so the build did');
+  assert.strictEqual(later.retried, true, 'the service did not start it, so the build ran again');
   assert.strictEqual(later.creates, 2);
   for (const name of [HALT_NAME, 'Overview']) {
-    const final = await run(name, 'PublishXml answered 500: the service is busy');
-    assert.strictEqual(final.halt && final.halt.code, 'pages-publish-failed', name);
-    assert.strictEqual(final.retried, false, `${name}: the service gave no reason to run again, and a page's name is not one`);
-    assert.strictEqual(final.creates, 1, name);
+    for (const [detail, cause, code] of [
+      [TRY_AGAIN_LATER, undefined, 'publish-owed'], ['PublishXml answered 500: the service is busy', undefined, 'publish-owed'],
+      ['HTTP 400: the page is not valid', connectionError(400, 'the page is not valid'), 'pages-publish-failed'],
+    ]) {
+      const final = await run(name, detail, cause);
+      assert.strictEqual(final.halt && final.halt.code, code, `${name}: ${detail}`);
+      assert.strictEqual(final.retried, false, `${name}: ${detail}`);
+      assert.strictEqual(final.creates, 1, name);
+    }
   }
 });
 
@@ -4339,30 +4638,55 @@ test('deploy: an unchanged rebuild records no prompt however often it runs — a
 
 // The build runs itself again, from its first phase, when a failure it takes for transient comes after the pages were written: a 503 on a later write, say. That run reads every page again and finds it
 // holding what the spec asks for, so it writes none of them and gives none a second turn; the record of what was published (host/page-publish-records.js) spares them a second publish too.
-// The build here is the real one, through its own retry loop, with the first publish of the app — after both pages are written, in the sitemap finalize — refused once with a 503. It answers what the
-// build returned, what it logged, and how many change sets the page service had received when the app's publish was refused.
-async function buildThroughTransientFailure(spec, appDir, server, genpage) {
+// The build here is the real one, through its own retry loop, with the first publish of the app — after both pages are written, in the sitemap finalize — failing once before anything
+// was sent: the name lookup failed, so the session bound the publish's tap (its last argument) and its client was handed no write. It answers what the build returned (or the halt it
+// stopped on), what it logged, how many change sets the page service had received when the app's publish failed, and how many publishes of the app the SDK was asked for. `sent`: the
+// publish was sent instead and answered 503, so it may still take effect (publish-once-build.test.js).
+const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
+async function buildThroughTransientFailure(spec, appDir, server, genpage, { sent = false } = {}) {
   const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { sdk } = mockSdk();
   const publishArtifact = sdk.publishArtifact;
   let refusedAt = null;
-  sdk.publishArtifact = async (type, id, options) => {
+  let appPublishes = 0;
+  sdk.publishArtifact = async (type, id, options, tap) => {
+    if (type === 'app') appPublishes += 1;
     if (type === 'app' && refusedAt === null) {
       refusedAt = { changeSets: requestsOf(server).changeSets };
-      throw Object.assign(new Error('Service Unavailable'), { statusCode: 503 });
+      if (sent) throw Object.assign(new Error('Service Unavailable'), { code: 'CONNECTION_ERROR', statusCode: 503 });
+      if (tap) tap[WRITE_TAP](null);
+      throw Object.assign(new Error('getaddrinfo EAI_AGAIN contoso.crm.dynamics.com'), { code: 'EAI_AGAIN' });
     }
     return publishArtifact(type, id, options);
   };
   const lines = [];
   let result;
+  let halt = null;
   try {
     result = await buildModelApp(spec, { apply: true, env: 'https://contoso.crm.dynamics.com', appDir, workspaceDir: path.join(appDir, '.maker-workspace'), retryDelayMs: 0 }, {
       sdk, provisionSdk: sdk, genpage, sleep: async () => {}, log: (m) => lines.push(m),
       discoverOpDiffState: async () => ({ collision: { appExists: false, solutionExists: false }, forms: [], sitemap: null }),
     });
-  } finally { await genpage.dispose(); }
-  return { result, lines, refusedAt };
+  } catch (e) { halt = e; } finally { await genpage.dispose(); }
+  if (halt && !sent) throw halt;
+  return { result, halt, lines, refusedAt, appPublishes };
 }
+// The same failure after the publish was SENT: a 503 does not show that it was not applied, so the build stops with the app's publish owed - it runs no second time, and
+// sends neither the publish nor a page again.
+test('deploy: an app publish answered 503 after the pages were written stops the build owed — no re-run, and the publish is not sent again', async () => {
+  const { appDir, spec } = twoPageApp();
+  const server = new FakeGenPageServer();
+  try {
+    const { halt, lines, refusedAt, appPublishes } = await buildThroughTransientFailure(spec, appDir, server, realPageBackend(server), { sent: true });
+    assert.ok(halt && halt.code === 'publish-owed' && halt.retry === 'never', String(halt));
+    assert.match(halt.message, /publish of app .* was sent and PublishXml answered HTTP 503, so it may still take effect; it was not sent again, and the build stopped/);
+    assert.deepStrictEqual(refusedAt, { changeSets: 2 });
+    assert.ok(!lines.some((l) => /retrying/.test(l)), 'the build did not run again');
+    assert.strictEqual(appPublishes, 1, 'the app\u2019s publish was asked for once');
+    const all = requestsOf(server);
+    assert.deepStrictEqual([all.changeSets, all.publishes, all.otherWrites], [2, 2, 0], 'each page written and published once');
+  } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
+});
 test('deploy: the build\'s automatic re-run after a transient failure later in the same run sends no page again — each is written once, published once, and has its turn once', async () => {
   const { appDir, spec } = twoPageApp();
   const server = new FakeGenPageServer();
@@ -4522,24 +4846,29 @@ test('deploy: a creation receipt that cannot be saved stops the build once, in a
 
 // The page backend reports a publish the service refused, or one that threw, BY VALUE, and the build used to take the words of what it caught as the service's: a file error on the maker's machine, with a path
 // in it, read as a transient service error, and an error marked never-retry lost its mark on the way. The backend now passes the error it caught on, and the halt follows its structure.
-test('deploy: a publish that fails on the maker\'s own machine is final and one the service refuses with a 503 is run again — the page is sent once either way, whatever it is called', async () => {
+// Whether the publish is made again is then what its answer proves: a refusal that says it was not started or was rolled back is run again, and one that may sit in front of a publish that ran is not.
+test('deploy: a publish that fails on the maker\'s own machine is final, one proved not applied is run again, and one that may have been applied is owed — the page is sent once either way, whatever it is called', async () => {
   const cases = [
     { what: 'a file error whose path holds "SQL Timeout"', failure: () => Object.assign(new Error("EACCES: permission denied, open 'C:\\Work\\SQL Timeout\\genPages\\page.json'"), { code: 'EACCES' }), runs: 1 },
     { what: 'an error that says it must never be retried', failure: () => Object.assign(new Error('The service is unavailable. Please try again later.'), { transient: false }), runs: 1 },
     { what: 'a 400 from the service', failure: () => connectionError(400, 'Bad request'), runs: 1 },
-    { what: 'a 503', failure: () => connectionError(503, 'The service is unavailable.'), runs: 2 },
-    { what: 'a 429', failure: () => connectionError(429, 'Too many requests.'), runs: 2 },
-    { what: 'a reset of the connection', failure: () => connectionError(0, 'Request failed: read ECONNRESET'), runs: 2 },
+    { what: 'a service protection refusal', failure: () => answeredByClient(429, '0x80072322', 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.'), runs: 2 },
+    { what: 'a deadlock victim', failure: () => answeredByClient(500, '0x80044150', ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205'), runs: 2 },
+    { what: 'a service protection refusal after a send in doubt', failure: () => answeredByClient(429, '0x80072322', 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.', { sends: 1, earlierAmbiguous: true }), runs: 1, owed: true },
+    { what: 'a 503', failure: () => connectionError(503, 'The service is unavailable.'), runs: 1, owed: true },
+    { what: 'a 429 that is not the service protection limits\'', failure: () => connectionError(429, 'Too many requests.'), runs: 1, owed: true },
+    { what: 'a reset of the connection', failure: () => connectionError(0, 'Request failed: read ECONNRESET'), runs: 1, owed: true },
   ];
-  for (const { what, failure, runs } of cases) {
+  for (const { what, failure, runs, owed } of cases) {
     const { appDir, spec } = onePageApp('SQL Timeout Report');
     const fake = new FakeSdk().script('publish', failure());
     const genpage = makeGenpageSdk('https://contoso.crm.dynamics.com', { sdk: fake, newId: () => UNCERTAIN_PAGE_ID });
     try {
       const out = await driveBuild(spec, appDir, { genpage, runOpts: { workspaceDir: path.join(appDir, '.maker-workspace') } });
       assert.strictEqual(out.attempts, runs, `${what}: the build ran ${runs} time(s)`);
-      if (runs === 1) assert.strictEqual(out.halt && out.halt.code, 'pages-publish-failed', what);
+      if (runs === 1) assert.strictEqual(out.halt && out.halt.code, owed ? 'publish-owed' : 'pages-publish-failed', what);
       else assert.strictEqual(out.result && out.result.ok, true, `${what}: and the run again finished it`);
+      assert.strictEqual(fake.of('publishArtifact').filter((c) => c.args[0] === 'genPage').length, runs, `${what}: the page's publish was sent once a run`);
       assert.strictEqual(fake.count('pushArtifact'), 1, `${what}: the create was sent once`);
     } finally {
       await genpage.dispose();

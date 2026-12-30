@@ -1,12 +1,12 @@
 'use strict';
 // The build's table publishes over a managed binding store (engine/managed/managed-bindings.js): every publish of a table a committed
 // managed group publishes in goes through the managed coverage protocol (managed-feature-contract.js publishManagedScope),
-// whoever in the build asked for it — a declared view's or chart's own debt, a reconciled form or view of the same table, the
+// whoever in the build asked for it - a declared view's or chart's own debt, a reconciled form or view of the same table, the
 // default-view enrichment, the publish phase, or the tables published before the app.
 //
 // WHY. A table publish ships the saved layer of EVERYTHING on the table (PublishXml, entity scope). A managed group on that
-// table may have a saved layer its store did not prove — a maker's draft saved since, or a change of this tool whose outcome
-// was lost — or a publish of it may already have been sent with no confirmation. A plain publish would put that live, or send
+// table may have a saved layer its store did not prove - a maker's draft saved since, or a change of this tool whose outcome
+// was lost - or a publish of it may already have been sent with no confirmation. A plain publish would put that live, or send
 // it a second time. So the build routes such a table (publication-barrier.js `route`): a plain publish of it is refused at
 // every path and remembered as wanted, and this publisher sends it once, after publishManagedScope has read every covered group
 // with its family's shared reader and shown each one safe, confirming every debt the send pays in one store write.
@@ -19,7 +19,7 @@
 // safe, or whose send is not confirmed, is blocked for the rest of the run, and its debt stays in the store for the next run.
 //
 // Every publish is sent with `carry`, so the store journals it whether or not it pays debt: every covered group the send does
-// not pay — owed and unpaid, confirmed, or not-needed with or without a desired hash — is marked dispatching under the send's
+// not pay - owed and unpaid, confirmed, or not-needed with or without a desired hash - is marked dispatching under the send's
 // token in the same write as any debt, with its published and saved layers read just before the send (carried). A publish
 // whose answer is lost therefore fences its table across runs: the next build sends neither a change of a managed group on
 // that table nor another publish of it. Only a fresh read that shows a layer the send changed settles it; a publish that
@@ -90,7 +90,7 @@ function createManagedTablePublisher({ publishManagedScope }, { store, barrier, 
    * Publish `tables` (those of them that are routed) through the managed coverage protocol, one at a time and one
    * publish each. Answers { published: [table], withheld: [table] }; throws the halt for a refusal. Serialized: two
    * flushes never interleave, so a table is never published twice in parallel.
-   * `onHalt(partial)`, optional: told, just before a table's halt is thrown, what this flush settled before it —
+   * `onHalt(partial)`, optional: told, just before a table's halt is thrown, what this flush settled before it -
    * { published, withheld, failed } where `failed` names that table when its publish was handed to the transport (an
    * observer must not report it as never sent). It is only told: what it does or throws never changes the halt.
    * `sayRefusal(outcome)`, optional: words a refused or unanswered PublishXml (publishTablesXml's `{ ok: false, facts }`, asked for its

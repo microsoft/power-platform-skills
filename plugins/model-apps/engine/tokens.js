@@ -1,20 +1,20 @@
 'use strict';
-// Access tokens, held by ONE engine instance for the callers it serves — never by the module, so two engines (two callers of a hosted
+// Access tokens, held by ONE engine instance for the callers it serves - never by the module, so two engines (two callers of a hosted
 // service, two environments) cannot see each other's tokens, and a batch of operations on one engine reads each token once.
 //
 // The host supplies the token source as the `tokens` port:
-//   identity()          → an opaque string naming who the host would sign in as right now, or null when it cannot tell. It is read once
-//                         per operation (a snapshot), so a change of signed-in account is seen by the NEXT operation — the rule a CLI that
-//                         is a process per step has always had — and never half-way through one.
-//   read({ resource, identity })
-//                       → { token, expiresOn, identity? } (expiresOn: epoch milliseconds, or null when the host cannot tell), or
+//   identity()          -> an opaque string naming who the host would sign in as right now, or null when it cannot tell. It is read once
+//                         per operation (a snapshot), so a change of signed-in account is seen by the NEXT operation - the rule a CLI that
+//                         is a process per step has always had - and never half-way through one.
+//   read({ resource, identity, fresh? })
+//                       -> { token, expiresOn, identity? } (expiresOn: epoch milliseconds, or null when the host cannot tell), or
 //                         { token: null, failure } (failure: a short kind the host's wording knows, e.g. 'timeout' | 'missing' | 'failed').
 //                         `identity` in the question is the operation's snapshot (null when the host named no one). A host that can
 //                         acquire for a given identity (a service holding each caller's credential) does so, and may leave `identity`
 //                         out of its answer. A host that can only ask an ambient sign-in (the Azure CLI) MUST say in its answer whom the
 //                         token was issued to, so a change of account in the middle of an operation is caught here (see get below).
 //                         Synchronous: the legacy HTTP client asks for its token synchronously (engine/transport/http-client.js ensureToken).
-//   now()               → epoch milliseconds. The engine reads no clock of its own.
+//   now()               -> epoch milliseconds. The engine reads no clock of its own.
 //
 // What is cached, and for how long:
 //   - a token, under identity + resource, until `refreshBeforeMs` before its expiry (or for the engine's life when the host cannot
@@ -40,7 +40,7 @@ const IDENTITY_CHANGED_MESSAGE = 'The signed-in account changed while this opera
   + 'the new account\'s token. Run the operation again; it will run as the account that is signed in now.';
 
 /**
- * @param {{ read: (q: { resource: string, identity: string | null }) => { token: string | null, expiresOn?: number | null, identity?: string | null, failure?: string },
+ * @param {{ read: (q: { resource: string, identity: string | null, fresh?: boolean }) => { token: string | null, expiresOn?: number | null, identity?: string | null, failure?: string },
  *           now: () => number, refreshBeforeMs?: number }} source
  */
 function createTokenCache({ read, now, refreshBeforeMs = DEFAULT_REFRESH_BEFORE_MS }) {
@@ -68,7 +68,7 @@ function createTokenCache({ read, now, refreshBeforeMs = DEFAULT_REFRESH_BEFORE_
     reads.count += 1;
     let answer;
     try {
-      answer = read({ resource, identity: identity === '' ? null : identity });
+      answer = read(fresh ? { resource, identity: identity === '' ? null : identity, fresh: true } : { resource, identity: identity === '' ? null : identity });
     } catch {
       answer = { token: null, failure: 'failed' };
     }

@@ -4,7 +4,8 @@
 
 const { entityTablesOfSiteMap } = require('../../features/app/genpage-sdk.js');
 const { tableRefs, publishAppComponents, declaredAppPins } = require('../../managed/app-components.js');
-const { reconcileUnconfirmedPin } = require('../../features/app/app-pin-recovery.js');
+const { reconcileUnconfirmedPin, pinWarningOf } = require('../../features/app/app-pin-recovery.js');
+const { pushFailed, requireSuccessfulPush, reportPartialPush, pushWithPublishProof } = require('../../managed/push-outcome.js');
 const { createAppPublication } = require('../../features/app/app-publication-policy.js');
 const {
   appWriteTables,
@@ -15,16 +16,20 @@ const {
   describeUnreadAppComponents,
 } = require('../../managed/table-publish.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../managed/membership.js');
-const { RETRY } = require('../../transport/retry-policy.js');
-const { describeWithheldApp } = require('../../support/publication-withheld-text.js');
+const { RETRY, causeChain } = require('../../transport/retry-policy.js');
+const { noteAppCreated } = require('../../transport/write-outcome.js');
+const { describeWithheldApp } = require('../../support/publication-withheld-text.js'); const HOLD_APP_RECORD = Symbol.for('power-platform-skills.model-apps.hold-app-record'); // transport/sensitive-configuration.js
 const { serviceAnswerText } = require('../../contract/command-state-contract.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { BuildHalt } = require('./common.js');
+const { takePorts } = require('../../support/required-ports.js');
 const { pushAppHeader } = require('./app-header.js');
 const { reconciledPublishHalt } = require('./publication.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { diagnosticText } = require('../../contract/token-shapes.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -50,14 +55,14 @@ function setupPublishAndApp(run) {
 
   // Solution membership of the components this run REUSES (solution-membership.js): read once, at first use,
   // and a component the solution is PROVEN to hold is not added again. A component this run creates is added
-  // directly — a component made a moment ago cannot already be a member — with one exception: the page
+  // directly - a component made a moment ago cannot already be a member - with one exception: the page
   // manifest is persisted after every page create and once more at the end (persistPageManifest), so it always
   // goes through `ensureSolutionComponent`, and a build that deploys pages makes the read even when it is the
   // first. That costs a read and never an add: a manifest the solution lacks is still added.
   //
   // A reused view, chart or form is also proven by its TABLE: one the build created is held by the solution with
   // all its subcomponents, which the platform does not list one by one, so these three have no row of their own to
-  // find. The membership asks for the table's MetadataId — the `objectid` of the table's row — only when it needs
+  // find. The membership asks for the table's MetadataId - the `objectid` of the table's row - only when it needs
   // it, once per table, through the raw client the build already uses for table metadata (`tableRefs`). A client
   // without `get`, a table that does not resolve, any failure at all: no proof, and the component is added.
   const resolveTableId = async (logical) => (await tableRefs(requestClientOf(provision), [logical])).get(String(logical).toLowerCase()).metadataId;
@@ -94,7 +99,7 @@ function setupPublishAndApp(run) {
           await ensureInSolution(id, componentType);
         } catch (err) {
           membershipError = err;
-          r.unknown.push({ key: label, code: 'managed-membership-failed', message: `${id} is saved but could not be added to solution '${sol.uniqueName}' (${String((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 200)})` });
+          r.unknown.push({ key: label, code: 'managed-membership-failed', message: `${id} is saved but could not be added to solution '${sol.uniqueName}' (${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 200)})` });
           r.managedBindings = [];
           break;
         }
@@ -116,14 +121,14 @@ function setupPublishAndApp(run) {
 
   // With --publish, phase 8 publishes the table of every view and form the reconcile paths touch (an entity
   // PublishXml ships every pending customization on that table), so a reconcile's own publish would only
-  // repeat it, one ~2.5 s PublishXml per artifact. It is deferred to phase 8 and recorded as owed — the same
-  // record the default-view enrichment (4b) keeps — so a build that halts first still gets it published by its
+  // repeat it, one ~2.5 s PublishXml per artifact. It is deferred to phase 8 and recorded as owed - the same
+  // record the default-view enrichment (4b) keeps - so a build that halts first still gets it published by its
   // caller (settleOwedPublishes); and the owed table is itself a phase 8 target, so deferring cannot leave an
   // entity out of it.
   //
   // One artifact publishes its whole table, so the record keeps the first artifact deferred onto the table as the
   // target and collects the NAMES of every one (`view Open Tickets`, `form Ticket events`, `default views of
-  // new_ticket`, …): when that publish fails — or cannot be confirmed — the line says which saved changes are not
+  // new_ticket`, ...): when that publish fails - or cannot be confirmed - the line says which saved changes are not
   // live, as the per-artifact publish it replaces did, instead of naming whichever form happened to stand for the
   // table (publishTargets). The reconcile paths and the default-view enrichment (4b) both owe through this, so the
   // record is the same whichever of them reaches the table first.
@@ -146,7 +151,7 @@ function setupPublishAndApp(run) {
   const reconciledTables = new Set();
   const publishReconciled = async (type, id, entityLogical, label) => {
     const logical = String(entityLogical || '').toLowerCase();
-    // A routed table: the managed publisher pays it — now, as this publish would have been, or with phase 8 (the plain
+    // A routed table: the managed publisher pays it - now, as this publish would have been, or with phase 8 (the plain
     // refusal below remembers it as wanted).
     if (logical && isRouted(logical)) {
       owed.barrier.allow(logical, label);
@@ -201,14 +206,14 @@ function setupPublishAndApp(run) {
     if (!targets.length) return;
     // commandStates (host/command-state-run.js): a table this SDK publication proved published, by a request that named it, is a publication
     // of the table after its command-row writes (the commands phase sends them all before any app write, and a later write would undo the
-    // confirmation: noteRowWrite), so createTablePublication tells the observer — the refused envelope that sent the table here recorded only
+    // confirmation: noteRowWrite), so createTablePublication tells the observer - the refused envelope that sent the table here recorded only
     // `failed`, and the table is not named again before the app (namedBeforeApp). A table it reports refused, or answered with a no-request
     // kind (`notApplicable`, `none`, `notRequested`), an unknown kind, nothing, or a publishScope that is not the table's, stays as it was.
     const tableOf = (target) => logicals.find((logical) => owed.tables.get(logical) === target) || null;
     const { failed } = await tablePublication.sdk(targets, null, { tableOf, observed: 'sdk-before-app' });
     if (!failed.length) return;
     // A table whose publish the SDK refused (by value: it never throws for one) still holds its saved labels
-    // unpublished, and the app's publish below would strand them for good — so the build stops before it writes the
+    // unpublished, and the app's publish below would strand them for good - so the build stops before it writes the
     // app. Nothing is lost: the halt carries every table this run owes (runSdkBuild), the CLI re-runs a transient
     // refusal at once, and once no retry follows it publishes them without the app (settleOwedPublishes).
     throw reconciledPublishHalt(failed, { checked: tablePublication.checked });
@@ -216,13 +221,13 @@ function setupPublishAndApp(run) {
 
   // ...and the tables the app is PROVEN to hold a form or chart of, and the charts this run wrote. The measured strand follows from the order of the
   // publishes, not from who saved the label. The app's publish ships the forms it holds, so a label a maker saved in Maker and never published on one
-  // of them can be held back the same way by the app's publish — the sitemap finalize of every rebuild of an existing app, the create of a new one, the
+  // of them can be held back the same way by the app's publish - the sitemap finalize of every rebuild of an existing app, the create of a new one, the
   // hidden-table pin. The chart is the case 2.13.0 left unmeasured: its description is a PATCH of the saved row, made in the charts phase, and was
   // published only with phase 8, after the app's own publish; whether the platform holds that text back as it holds a form's labels was not measured,
   // so the table of a chart this run wrote is published before the app too. So the app step publishes, in ONE PublishXml before it writes the app, the
   // tables the reconcile published, the tables of the charts this run wrote, and the tables whose forms or charts the app holds once this build has
   // written it: those its component list on the server proves it holds (readAppFormChartTables), whether or not the spec names the table, and those whose
-  // Main forms the build's own write of the app adds (appPushTables: the tables of the Entity entries of the navigation that write SENDS, which the SDK expands when it writes the app) — the forms
+  // Main forms the build's own write of the app adds (appPushTables: the tables of the Entity entries of the navigation that write SENDS, which the SDK expands when it writes the app) - the forms
   // of the second kind are not in the component list yet, so no read could prove them, and an existing form that is live with a label saved and not
   // published would be pinned and published by this very write: the same strand, inside one build (preAppTables).
   // Only a form or chart the app holds, or is about to hold, counts, because a table's publish ships everything saved on it, whoever saved it: naming a
@@ -230,8 +235,8 @@ function setupPublishAndApp(run) {
   // only declared, nor the target of a lookup column, nor one only a page reads (the pages phase pins its default VIEW, which is no form or chart), nor one
   // that only `app.tables` pins (a table component: the SDK expands no form of it). The components are read for an EXISTING app, on every build that
   // publishes: a new app has nothing on the server to read, and what it is created with are the forms and charts this build creates or reconciles,
-  // which are covered above, and the Main forms its own write adds. The read is complete or it does not count — a component the lookup cannot place, or
-  // places ambiguously, and a row of the component list that cannot be placed, make it unreadable — and then the request names what the build changed and what its write
+  // which are covered above, and the Main forms its own write adds. The read is complete or it does not count - a component the lookup cannot place, or
+  // places ambiguously, and a row of the component list that cannot be placed, make it unreadable - and then the request names what the build changed and what its write
   // of the app adds, and the build says which proof failed (describeUnreadAppComponents). A write adds Main forms only when it PUSHES the app through the SDK, and then those of the
   // tables of the navigation IT sends, which is not always the spec's, so each writer says which tables its write adds forms of (`addedTables`): the spec's navigation for the writers that write
   // the spec's app (the create, the app step's push and the pages finalizer's: appWriteTables); the navigation the SERVER holds for the placement of a default view the app lost, which fetches
@@ -244,8 +249,8 @@ function setupPublishAndApp(run) {
   // publishes took 10-19 s, one envelope 3.6-3.8 s, as the SDK measured).
   //
   // EVERY write of the app asks for it (appWriters, below), and each asks for what ITS write needs: a build whose app step has made the request sends nothing more, because the
-  // later writers add only the tables it did not name, which on a full build is none; a run that reaches the app by another writer first — the changed-only re-upload of a page
-  // that has to pin a view the app lost has no app step at all — makes the request there, before that writer's first write. The tables a request named are remembered even when it
+  // later writers add only the tables it did not name, which on a full build is none; a run that reaches the app by another writer first - the changed-only re-upload of a page
+  // that has to pin a view the app lost has no app step at all - makes the request there, before that writer's first write. The tables a request named are remembered even when it
   // was refused: the refusal is said once, and a later writer does not send the same request again. Concurrent writers cannot interleave (`beforeApp` runs them one after the other).
   //
   // By name through the raw client rather than the SDK's artifact publish, which names a table only through a form, view or chart that
@@ -253,13 +258,13 @@ function setupPublishAndApp(run) {
   // It is the request the SDK's envelope sends for tables. What it does not do is re-baseline the workspace copies of the views and forms
   // it publishes (the SDK does, so that a push after a publish is not refused as stale): nothing pushes one again in this run, and the
   // next run fetches each one before it edits it. If the request is refused, nothing is assumed published: the reconciled tables go
-  // through the SDK as before, so a refusal of THEIRS still stops the build before the app, and the others — what this build saved on them, and
-  // what other people saved — only get a warning that says the protection did not apply and what that leaves open (describePreAppRefusal).
+  // through the SDK as before, so a refusal of THEIRS still stops the build before the app, and the others - what this build saved on them, and
+  // what other people saved - only get a warning that says the protection did not apply and what that leaves open (describePreAppRefusal).
   // Stopping every build over a table it did not change would be out of proportion, and the client has already re-sent a throttled request.
   // Only with --publish: without it nothing here publishes a table the build did not change, as `--publish` gates the bulk publish; and an
   // SDK with no raw client (a test double) publishes the reconciled tables as before. The gate is the flag and not the publish phase: a run that does not have the
   // phase (the changed-only re-upload of a page) and still writes the app is protected when it was asked to publish. It is checked FIRST: what a write adds (`addedTables`, a function
-  // for that reason) is worked out only once the request is going to be made, so a run that does not publish prepares nothing for it — and a writer that applies none of the spec's
+  // for that reason) is worked out only once the request is going to be made, so a run that does not publish prepares nothing for it - and a writer that applies none of the spec's
   // `app.mainForms` list never looks its names up, which would fail a repair over a form renamed on the server that the repair has no use for.
   const namedBeforeApp = new Set();
   let appHolds; // what the app holds, read by the first writer that finds the app on the server: { tables, forms }, or {} when it could not be read or there was nothing to read
@@ -285,7 +290,7 @@ function setupPublishAndApp(run) {
           }
         }
       };
-      // An app write or publish puts live the saved forms the app holds, ahead of their table's publish — which, for a table whose publish is withheld in this run (owed.barrier), would leave the
+      // An app write or publish puts live the saved forms the app holds, ahead of their table's publish - which, for a table whose publish is withheld in this run (owed.barrier), would leave the
       // forms' saved labels unpublished for good. So while a table is withheld, an app that holds, or whose write adds, a form of it is not written. A declared dashboard that did not settle or publish in
       // this run is withheld the same way (host/dashboard-reconcile.js): a new app pins every dashboard the build resolved (and names the ones its navigation shows), and its publish would put that
       // dashboard's saved layer live. Only a withheld id counts, so a build with no declared dashboard is checked as before; an existing app whose holdings are not read is held while any dashboard is withheld.
@@ -352,20 +357,85 @@ function setupPublishAndApp(run) {
   // Only the create and the push write the spec's app, and so apply the spec's Main-form list (resolvedMainForms: the names are looked up, once); a publish and the placement apply none,
   // and look nothing up.
   // The publish phase publishes the app in the same envelope as the tables the build has artifacts of, and asks for the request too, because a run can reach that phase without the app step.
+  // An app whose component pin the reconciler left unconfirmed (reconcileUnconfirmedPin's `incomplete`) stops the build at this push. Publishing the app,
+  // or making any later write (settings, roles, privileges, the publish phase), would ship an app whose membership nobody could establish, and the
+  // build's own words would then say every phase ran. So the push fails here, before its caller publishes the app.
+  //  - A repair answered by value with a failure the push reader already calls final (never-resend facts, already-exists, a version conflict, a typed
+  //    refusal: requireSuccessfulPush's RETRY.NEVER halts) keeps that halt, with its own code and remedy. A failure of the service it would retry
+  //    (a 503 behind CONNECTION_ERROR: RETRY.SERVICE) is not let out to the retry loop: the first push's change set may have committed, and a re-run
+  //    of the attempt would send it again unproven, so it ends as the pin halt below. Any other exception is not this halt's to change.
+  //  - Otherwise the reconciler's own error is the halt (run.js finishes it at the step driver, by this identity on the attempt's own `run`). The
+  //    callers' requireSuccessfulPush -> reportPartialPush is skipped by the throw, so the push's warnings are said here first, under the caller's
+  //    label - except the reconciler's own line (its last, by its text before the message is replaced) and this app's APP_PIN_OUTCOME_UNKNOWN lines,
+  //    which the halt says in its place.
+  const pinUnconfirmedHalt = (settled, appId, name, resendsCopy) => {
+    const label = has('pages') ? 'app sitemap finalize' : resendsCopy ? `app ${name} routing description` : `app ${name}`;
+    if (pushFailed(settled.pushed)) {
+      try {
+        requireSuccessfulPush(settled.pushed, label, opts.warn);
+      } catch (err) {
+        if (!(err instanceof BuildHalt) || err.retry === RETRY.NEVER) throw err;
+      }
+    }
+    const error = settled.error;
+    const warnings = Array.isArray(settled.pushed && settled.pushed.warnings) ? [...settled.pushed.warnings] : [];
+    const own = warnings.lastIndexOf(error.message);
+    if (own !== -1) warnings.splice(own, 1);
+    reportPartialPush({ warnings: warnings.filter((w) => !pinWarningOf({ warnings: [w] }, appId)) }, label, opts.warn);
+    error.message = `App ${name}: the build could not confirm all intended app components. App publication and the remaining steps were withheld. Diagnosis: ${settled.diagnosis}. Earlier changes may remain. Keep this workspace and rerun the full build after checking the app and connection.`;
+    error.transient = false;
+    run.pinHaltSignal = error;
+    run.markIncomplete({ phase: 'app-shell', code: error.code, message: error.message });
+    throw error;
+  };
+  let unfinished = null; // the app this run took over, until its first own write of it (features/app/unfinished-app.js `guarded`)
+  const pushNew = (view, id, name) => pushWithPublishProof(() => require('../../features/app/app-sent-record.js').notingSent(view, id).pushArtifact('app', id), (error) => tablePublication.owed(`app ${name}`, error, 'app-shell'), (kept) => require('../../features/app/unfinished-app.js').sayOfKept(kept, name, opts.warn), view[HOLD_APP_RECORD]);
   const appWriters = {
     // The SDK's create of a new app: it sends the spec's navigation, adds the active Main forms of its tables and publishes the app by the push that makes it. Answers the push.
     async create(def, carriesStepAsk) {
       await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()), carriesStepAsk });
-      const art = await provision.createArtifact('app', def);
+      // The navigation's id is chosen here, so that the workspace holds it before the create is sent, as it holds the app's: a run after a stop knows by it which navigation is this
+      // app's (engine/features/app/unfinished-app.js). It is drawn when the SDK reads it, after the SDK drew the app's own, as the SDK drew it itself when it sent.
+      let drawn = null;
+      const art = await provision.createArtifact('app', { ...def, get sitemapId() { if (!drawn) { const { uuid } = takePorts('the app\u2019s create', run.ports, { entropy: ['uuid'] }).entropy; drawn = uuid(); } return drawn; } });
       if (art && art.id) appsCreatedByThisRun.add(String(art.id).toLowerCase());
-      return provision.pushArtifact('app', art.id);
+      noteAppCreated(opts.createdTables, 'sent', art && art.id);
+      try {
+        const pushed = await pushNew(provision, art.id, def.name);
+        noteAppCreated(opts.createdTables, 'live');
+        return pushed;
+      } catch (error) {
+        const { nameTakenHalt, withoutRemovalAdvice } = require('../../features/app/unfinished-app.js');
+        throw causeChain(error).some((e) => e && e.statusCode === 400) ? await nameTakenHalt(provision, def.uniqueName, withoutRemovalAdvice(error)) : withoutRemovalAdvice(error);
+      }
+    },
+    // The app of the spec's unique name that an earlier run created and did not finish: finished here, by that run's own create, and its id answered; null when there is none. The
+    // workspace says whether to look: it holds the app of a create that was not confirmed. This run may then do to it what it may do to an app it creates: one changed since comes this
+    // far only once the guard let it be updated. `liveId`: the live app of that name, taken only when that record is of it; an update the guard let through has replaced it.
+    async finishUnfinished(def, liveId, judged) {
+      const unsent = judged && judged.sent ? new Set([judged.id]) : await require('../../support/unsynced-edits.js').unconfirmedApps(provision, liveId);
+      if (!unsent.size) return null;
+      noteAppCreated(opts.createdTables, 'sent');
+      unfinished = await require('../../features/app/unfinished-app.js').finishUnfinishedApp(provision, def.uniqueName, unsent, {
+        // The first is set by the guard for an app it met as one that exists (build/apply-preflight.js); the flag alone stands where the guard could not read it.
+        judged, spec, approved: opts.authorizedSitemapRemovals instanceof Set || opts.allowDestructive === true,
+        push: async (view, appId) => {
+          await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()) });
+          requireSuccessfulPush(await pushNew(view, appId, def.name), `app ${def.name}`, opts.warn);
+        },
+      });
+      if (!unfinished) return null;
+      noteAppCreated(opts.createdTables, 'live');
+      appsCreatedByThisRun.add(unfinished.id);
+      return unfinished.id;
     },
     // A push of an existing app: the SDK adds the Main forms of the tables of the navigation it sends on every one, whatever it changes. The app step's and the finalizer's write the spec's
     // navigation into the workspace copy before they push it. The push that only carries the routing description writes none (`resendsCopy`): it re-sends the workspace copy's, which is the
     // server's, so the tables are those that navigation names, read when the push is about to be made. The spec's Main-form list is applied to either (pushAppHeader).
     // `mainFormsOnUpdate: "exact"` and `pinDeclaredArtifacts` ride every such push (the app step's and the finalizer's). A push whose component pin answered
     // APP_PIN_OUTCOME_UNKNOWN is reconciled once from a read of the app (engine/features/app/app-pin-recovery.js): confirmed with no write, repaired by ONE more push of
-    // this writer (`repair`, which never reconciles again), or recorded as incomplete work; a pin that answered is never re-read.
+    // this writer (`repair`, which never reconciles again), or left unconfirmed, which stops the build right here (pinUnconfirmedHalt); a pin
+    // that answered is never re-read.
     async push(appId, name, headerChanged, { resendsCopy = false, repair = false } = {}) {
       const mainFormsOnUpdate = spec.app && spec.app.mainFormsOnUpdate;
       // "exact" takes the other Main forms of each listed table OUT of an app that existed before this run: a removal from its membership (no form is
@@ -373,19 +443,21 @@ function setupPublishAndApp(run) {
       // refuses it without --allow-destructive; this stops a caller that skipped that gate before the push writes anything of the app.
       if (mainFormsOnUpdate === 'exact' && opts.allowDestructive !== true && !appsCreatedByThisRun.has(String(appId).toLowerCase())) {
         const tables = Object.keys((spec.app && spec.app.mainForms) || {}).map((table) => table.toLowerCase()).join(', ');
-        throw new BuildHalt(`app ${name}: "mainFormsOnUpdate": "exact" takes the other Main forms of ${tables} out of the existing app's membership (no form is deleted) — refusing without --allow-destructive`,
+        throw new BuildHalt(`app ${name}: "mainFormsOnUpdate": "exact" takes the other Main forms of ${tables} out of the existing app's membership (no form is deleted) \u2014 refusing without --allow-destructive`,
           { phase: 'app-shell', code: 'APP_MAIN_FORMS_EXACT_UNAUTHORIZED', retry: RETRY.NEVER });
       }
       const mainFormsByTable = await run.resolvedMainForms();
       await publishTablesBeforeApp(appId, {
         addedTables: async () => (resendsCopy
-          ? appPushTables(entityTablesOfSiteMap(((await provision.getArtifact('app', appId)) || {}).siteMap), mainFormsByTable)
+          ? appPushTables(entityTablesOfSiteMap(((await familiesOf(provision).session.getArtifact('app', appId)) || {}).siteMap), mainFormsByTable)
           : appWriteTables(spec, mainFormsByTable)),
       });
       const declared = spec.app && spec.app.pinDeclaredArtifacts === true ? declaredAppPins(result.created) : undefined;
       let intent;
-      const pushed = await pushAppHeader(provision, appId, name, headerChanged, mainFormsByTable, opts.warn,
+      const send = () => pushAppHeader(provision, appId, name, headerChanged, mainFormsByTable, opts.warn,
         { mainFormsOnUpdate, declared, onIntent: (recorded) => { intent = recorded; } });
+      const taken = unfinished; unfinished = null;
+      const pushed = await (taken && taken.id === String(appId).toLowerCase() ? taken.guarded(send) : send());
       // The saved exact list is owed a publication until one is accepted (the caller's publishApp, or the final flush once
       // more when that one was withheld); recordExact pays it at once when the push itself published the proven layer.
       if (mainFormsOnUpdate === 'exact' && pushed && pushed.saved !== false) {
@@ -400,20 +472,20 @@ function setupPublishAndApp(run) {
         // own navigation (resendsCopy) and carries no header change.
         push: () => appWriters.push(appId, name, false, { resendsCopy: true, repair: true }),
       });
-      if (settled.outcome === 'incomplete') run.markIncomplete({ phase: 'app-shell', code: settled.error.code, message: `app ${name}: ${settled.error.message}` });
+      if (settled.outcome === 'incomplete') pinUnconfirmedHalt(settled, appId, name, resendsCopy);
       return settled.pushed;
     },
     // The publish of an app: it ships the forms the app holds, whoever last saved them. It adds none.
     async publish(appId) {
       await publishTablesBeforeApp(appId);
-      return provision.publishArtifact('app', appId);
+      return tablePublication.app(`app ${(spec.app && spec.app.name) || appId}`, (tap) => provision.publishArtifact('app', appId, undefined, tap));
     },
     // The publish of the app that makes the table components pinned after its create live.
     async publishPinned(appId) {
       // A raw PublishXml skips the SDK's exact-membership guard: refused for an app that holds an exact obligation.
       appPublication.assertRawPublishAllowed(appId);
       await publishTablesBeforeApp(appId);
-      return publishAppComponents(requestClientOf(provision), appId);
+      return tablePublication.raw([`app ${(spec.app && spec.app.name) || appId}`], () => publishAppComponents(requestClientOf(provision), appId));
     },
     // The page backend's placement of default views: it reads the app, and pushes and publishes it by itself only when it finds a view to pin, so it is handed the request to await
     // right before its first write, and a placement that finds nothing to pin sends nothing and asks for nothing. It pushes the app as the server holds it, not the spec's navigation,
@@ -423,10 +495,11 @@ function setupPublishAndApp(run) {
     // publication like any other app publish: an accepted one must prove an exact Main-form list again, and a failed one leaves it unproven. A placement that sent no publish
     // reports nothing, and an app with no exact list has nothing the report changes.
     // An app that holds an exact Main-form obligation is not published by the backend's SDK at all: that SDK does not hold the obligation, so it would send the PublishXml this
-    // build's SDK withholds. Its publish is handed back (`publishApp`) to appPublication.publishApp, which asks the build's SDK — sending nothing while it withholds — and reports the
+    // build's SDK withholds. Its publish is handed back (`publishApp`) to appPublication.publishApp, which asks the build's SDK - sending nothing while it withholds - and reports the
     // answer itself, so it is not reported a second time. An app without one is published by the backend exactly as before.
     async placeViews(genpage, appId, options) {
       const guarded = appPublication.holdsExact(appId);
+      const stopOf = (published) => (published && published.cause && published.cause.stopsServiceWrites === true ? published.cause : null);
       const report = async (published) => {
         if (published && !guarded) await appPublication.noteAppPublication(appId, { answer: { publish: { kind: published.kind, error: published.cause } } });
       };
@@ -438,10 +511,16 @@ function setupPublishAndApp(run) {
           ...(guarded ? { publishApp: () => appPublication.publishApp(appId) } : {}),
         });
       } catch (error) {
-        await report(error && error.appPublish);
-        throw error;
+        const published = error && error.appPublish;
+        await report(published);
+        // One that may have been applied is owed, not a view that could not be pinned: the publish phase would send the app's publish again.
+        if (published && published.kind === 'failed' && !guarded) tablePublication.placed(`app ${(spec.app && spec.app.name) || appId}`, published.cause);
+        throw stopOf(published) || error;
       }
       await report(placed && placed.appPublish);
+      // The backend answers a publish that threw as a failed one; one the build stopped on (handed back through publishApp) stops it here.
+      const stop = stopOf(placed && placed.appPublish);
+      if (stop) throw stop;
       return placed;
     },
   };
@@ -496,4 +575,26 @@ function setupPublishAndApp(run) {
   run.appPublication = appPublication;
 }
 
-module.exports = { setupPublishAndApp };
+// The halt of an app whose component pin stayed unconfirmed (pinUnconfirmedHalt, above), finished where the steps stop. Only the
+// step runner's wrapper (entity-provision.js makeRunner) of that very error is changed: the signal is the error object this attempt's writer
+// threw, kept on its own `run`, so no other failure - one that merely shares the code included - is read or touched. The wrapper object itself is
+// kept, because the step driver has already put on it what the attempt owes (halt-debts.js settleHaltDebts) and the pages phase what its disposal
+// left (keep-primary.js); only the words and the policy the runner gave it by default are replaced: the pin's phase and code, recoverable (a full
+// re-run finishes it), never retried by this run (the change set may have committed, so sending it again is no repair), and the run's incomplete
+// work, earlier entries included, as the end-of-build halt carries it. `stopsServiceWrites` makes the settlement after the halt send nothing
+// (apply-body.js), so no deferred table publish or name column length is written after the build stopped short of the app's publish.
+function finishPinHalt(run, err) {
+  const signal = run.pinHaltSignal;
+  if (!signal || !(err instanceof BuildHalt) || err.cause !== signal) return;
+  err.phase = 'app-shell';
+  err.code = signal.code;
+  err.message = signal.message;
+  err.recoverable = true;
+  err.retry = RETRY.NEVER;
+  err.transient = false;
+  // Not enumerable, like owedPublishes: they ride along for the caller, never into a serialized error or the journal.
+  Object.defineProperty(err, 'incomplete', { value: run.incomplete, enumerable: false, configurable: true, writable: true });
+  Object.defineProperty(err, 'stopsServiceWrites', { value: true, enumerable: false, configurable: true });
+}
+
+module.exports = { setupPublishAndApp, finishPinHalt };

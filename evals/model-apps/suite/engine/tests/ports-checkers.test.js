@@ -29,6 +29,8 @@ const TRUSTED_OPTIONS = {
   checkSink: ['warn'], takeSink: ['warn'],
   checkSinkEntry: [SINK_RULES], takeSinkEntry: [SINK_RULES],
   takeOwnerName: ['distrust-marker'],
+  takeBoundRead: [{ issuanceId: 'issuance-0001' }],
+  takeBoundOutcome: [Object.freeze({ issuanceId: 'issuance-0001', tenant: 'tenant-placeholder', subject: 'subject-placeholder', organisation: 'https://contoso.crm.dynamics.com', audience: 'https://contoso.crm.dynamics.com', generation: 'generation-1' })],
 };
 
 // Every exported checker and taker, with a call that takes one value (and the trusted options it needs). A taker answers
@@ -37,6 +39,16 @@ const CHECKERS = [];
 const unwrap = (key, answer) => {
   if (!key.startsWith('take')) return answer;
   if (key === 'takeSendCall') return answer.ok ? Object.freeze([]) : answer.problems;
+  // takeBoundRead answers { ok, read } or { ok: false, why }: a refusal's words, never the value's own text.
+  if (key === 'takeBoundRead') {
+    assert.ok(Object.isFrozen(answer) && (answer.ok === true ? Object.isFrozen(answer.read) : typeof answer.why === 'string' && !answer.why.includes(HOST_TEXT)), `${key}: a frozen answer quoting no host text`);
+    return Object.freeze([]);
+  }
+  // takeBoundOutcome answers { outcome } or { refusal: { kind, why } }: again the refusal's words, never the value's own text.
+  if (key === 'takeBoundOutcome') {
+    assert.ok(Object.isFrozen(answer) && (answer.refusal === undefined ? Object.isFrozen(answer.outcome) : Object.isFrozen(answer.refusal) && typeof answer.refusal.why === 'string' && !answer.refusal.why.includes(HOST_TEXT)), `${key}: a frozen answer quoting no host text`);
+    return Object.freeze([]);
+  }
   assert.ok(Object.isFrozen(answer) && Array.isArray(answer.problems), `${key}: a frozen { problems, … }`);
   const slot = 'port' in answer ? 'port' : 'value';
   assert.deepEqual(Object.keys(answer).sort(), ['problems', slot].sort(), `${key}: only problems and ${slot}`);
@@ -280,10 +292,10 @@ test('http: idleTimeout is a declared boolean (absent is false), and the snapsho
 });
 
 test('http: the three outcomes, the closed cause list and the phase rules', () => {
-  const { checkHttpOutcome, HTTP_CAUSES } = ports.http;
+  const { checkHttpOutcome, HTTP_CAUSES, NOT_SENT_ONLY_CAUSES } = ports.http;
   const ok = (v) => assert.deepEqual(codes(checkHttpOutcome(v)), [], JSON.stringify(v));
   for (const cause of HTTP_CAUSES) ok({ kind: 'not-sent', cause });
-  for (const cause of HTTP_CAUSES.filter((c) => c !== 'refused-url' && c !== 'no-credential')) ok({ kind: 'no-answer', cause, phase: 'before-headers' });
+  for (const cause of HTTP_CAUSES.filter((c) => !NOT_SENT_ONLY_CAUSES.includes(c))) ok({ kind: 'no-answer', cause, phase: 'before-headers' });
   ok({ kind: 'no-answer', cause: 'too-large', phase: 'during-body', status: 200, headers: { 'content-type': ['application/json'] } });
   ok({ kind: 'no-answer', cause: 'reset', phase: 'during-body' });
   ok({ kind: 'reply', status: 204, headers: {}, body: bytes() });

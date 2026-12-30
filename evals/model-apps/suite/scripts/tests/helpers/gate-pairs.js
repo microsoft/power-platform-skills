@@ -68,9 +68,9 @@ const MCB = require('../../../../../../plugins/model-apps/scripts/host/managed-c
 const { notStartedAnswer, dataverseErrorCode } = require('../../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
 const { apiPath } = require('../../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
 
-// The vendored SDK: the Node adapters load first (they install the headless `window` the core needs at load).
+// The vendored SDK: the Node adapters load first, in the order host/sdk-bundle.js loads them.
 const SDK_NODE = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-const SDK_CORE = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const SDK_CORE = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 
 // Every real AsyncLocalStorage call made while an explicit side ran, and every event its realm recorded (countingProcessStores, pair).
 const denied = [];
@@ -471,6 +471,11 @@ function recordedAmbient(scenario, options, fixture = AMBIENT_FIXTURE) {
   return decodeAmbient(sides[key]);
 }
 
+// The ambient sides were recorded while the SDK asked for every table's collection name, and they cannot be recorded again. So the
+// explicit side of a pair over the real SDK asks for them too: the platform tables' known names (transport/dataverse-shim.js
+// KNOWN_SET_NAMES) are set aside for it, and the lookups stay among the requests the gates are compared on.
+const NAMES_ASKED = { file: 'transport/sdk-session.js', after: 'Object.hasOwn(KNOWN_SET_NAMES, asked[1])', insert: ' && false' };
+
 /**
  * Run `scenario(mode)` in the explicit mode, and answer it beside the ambient side recorded for it (recordedAmbient).
  * Answers { ambient, explicit, lookups }: each side's result with its trace, and what
@@ -480,7 +485,7 @@ function recordedAmbient(scenario, options, fixture = AMBIENT_FIXTURE) {
  */
 async function pair(scenario, { marks = 'plain', sdk = 'fake', plant = null, changes = [], scan = true, themeReads = false, managedCreate = false } = {}) {
   const ambient = recordedAmbient(scenario, { marks, sdk, themeReads, managedCreate });
-  const e = explicitMode({ marks, sdk, plant, changes, scan, themeReads, managedCreate });
+  const e = explicitMode({ marks, sdk, plant, changes: sdk === 'real' ? [NAMES_ASKED, ...changes] : changes, scan, themeReads, managedCreate });
   const from = denied.length;
   const events = e.realm.events.length;
   const result = await countingProcessStores(() => scenario(e));

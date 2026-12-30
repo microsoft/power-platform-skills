@@ -1,8 +1,8 @@
 'use strict';
-// The `url` port: the host's URL parser, as a service. The engine has none of its own (it may not use the URL global), and it does
-// not hand-roll one. `parse(text, base?)` is SYNCHRONOUS and answers the facts engine/support/url-facts.js defines, or null where
-// the URL Standard says parsing fails. Conformance is engine/support/url-facts.corpus.json; this module checks the port's shape and
-// holds one answer to the facts contract.
+// The `url` port: the host's URL parser, as a service. The engine may not use the URL global; a host hands it a parser, its own or
+// the engine's (support/url-parse.js, for a host with none). `parse(text, base?)` is SYNCHRONOUS and answers the facts
+// engine/support/url-facts.js defines, or null where the URL Standard says parsing fails. Conformance is
+// engine/support/url-facts.corpus.json; this module checks the port's shape and holds one answer to the facts contract.
 
 const { PORT_PROBLEMS, problem, portObject, takeMethod, attempt, taking, takingPort } = require('./shape.js');
 const { checkUrlFacts } = require('../support/url-facts.js');
@@ -47,7 +47,7 @@ const checkUrlAnswer = (value) => takeUrlAnswer(value).problems;
 
 /**
  * The parser as the App Spec contract takes it (engine/contract/app-spec.js `facts.parseUrl`): text in, the checked facts out, and
- * a THROW where the text is no URL — the shape of `new URL(text)`, which the contract was written against and catches to refuse.
+ * a THROW where the text is no URL - the shape of `new URL(text)`, which the contract was written against and catches to refuse.
  * A taken port's answer goes through takeUrlAnswer, so the facts the contract reads are the frozen copy that was checked; an
  * answer that is not consistent facts throws the same as no URL, so a host whose parser misbehaves has every URL refused (fail
  * closed) rather than one accepted on facts that do not agree.

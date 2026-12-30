@@ -28,7 +28,7 @@ const namespaceRow = (kind, names, pattern, family, under, actions, what, { ungu
 const RECORDS_WRITTEN_WHOLE = ['create', 'replace', 'remove'];
 /**
  * The canonical record names of a workspace, each with the family whose lease covers it, the lease's name ('self': the record's
- * own; otherwise the record whose lease it is — a derived sibling right under that handle) and the actions that lease permits.
+ * own; otherwise the record whose lease it is - a derived sibling right under that handle) and the actions that lease permits.
  * `names` spells the pattern for a reader; `match` is it. A name no row matches is OTHER_RECORD: a record of no known kind,
  * which its own record lease replaces or removes and never creates.
  */

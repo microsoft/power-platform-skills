@@ -16,7 +16,6 @@
 // Options:
 //   --only <name>         this scenario only (repeatable)
 //   --operation <name>    this operation's scenarios only (repeatable; teardown, build, data, verify)
-//   --source-sha <sha>    the source revision written into a recording (default: `git rev-parse HEAD`)
 //   --deny <module>       a module, relative to the plugin, that must not load in the run (repeatable)
 //   --preload <file>      a file `--require`d into the run after the recorder (repeatable)
 //   --out-dir <dir>       where a recording writes (default: evals/model-apps/engine/recordings/route-oracle)
@@ -37,9 +36,9 @@ const REPLAY_SEED = 20250101;
 const CONCURRENCY = Math.max(1, Math.min(4, (os.availableParallelism ? os.availableParallelism() : os.cpus().length) - 1));
 
 function parseArgs(argv) {
-  const opts = { check: false, only: [], operation: [], deny: [], preload: [], sourceSha: null, outDir: null, fixturesDir: RECORDINGS, workDir: null };
+  const opts = { check: false, only: [], operation: [], deny: [], preload: [], outDir: null, fixturesDir: RECORDINGS, workDir: null };
   const many = { '--only': 'only', '--operation': 'operation', '--deny': 'deny', '--preload': 'preload' };
-  const one = { '--source-sha': 'sourceSha', '--out-dir': 'outDir', '--fixtures-dir': 'fixturesDir', '--work-dir': 'workDir' };
+  const one = { '--out-dir': 'outDir', '--fixtures-dir': 'fixturesDir', '--work-dir': 'workDir' };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--check') opts.check = true;
@@ -58,12 +57,6 @@ function parseArgs(argv) {
 // Git checks a fixture out with CRLF line ends where `core.autocrlf` is on; the oracle's own line end is LF, and no line of it
 // carries a raw CR (JSON escapes one), so reading CRLF as LF loses nothing.
 const readFixture = (file) => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-
-function sourceSha(opts) {
-  if (opts.sourceSha) return opts.sourceSha;
-  const { execFileSync } = require('node:child_process');
-  return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: recorder.PLUGIN_DIR, encoding: 'utf8' }).trim();
-}
 
 // The operations: each folder with a scenario module (to record) or JSONL recordings (to check).
 function operations(root, file, only = []) {
@@ -134,9 +127,9 @@ function unsettled(text) {
 // (`route: 'product'`) is refused here, before anything runs, because a header without source.route makes buildRouteOf answer
 // undefined, and the recorder refuses to run the build command line on anything but the product's own selection. Replays still
 // read buildRouteOf, so a committed recording is replayed exactly as its header says.
-function sourceOf(mod, scenario, sha) {
+function sourceOf(mod, scenario) {
   if (mod.route !== 'product') throw new Error(`the route oracle records only on the product route; the scenario module for ${mod.entry} must set route: 'product'`);
-  return { sha, entry: scenario.entry || mod.entry, level: scenario.level || 'command-line', ...(scenario.note ? { note: scenario.note } : {}), route: 'product' };
+  return { entry: scenario.entry || mod.entry, level: scenario.level || 'command-line', ...(scenario.note ? { note: scenario.note } : {}), route: 'product' };
 }
 
 async function record(operation, name, opts, work) {
@@ -150,7 +143,7 @@ async function record(operation, name, opts, work) {
     operation,
     scenario: name,
     summary: scenario.summary,
-    source: sourceOf(mod, scenario, opts.sha),
+    source: sourceOf(mod, scenario),
     scope: recorder.SCOPE,
     replaySeed: REPLAY_SEED,
     inputs: {
@@ -215,7 +208,6 @@ async function main() {
       }
     }
   } else {
-    opts.sha = sourceSha(opts);
     for (const operation of operations(SCENARIOS, 'scenarios.js', opts.operation)) {
       for (const name of Object.keys(require(path.join(SCENARIOS, operation, 'scenarios.js')).scenarios)) {
         if (opts.only.length && !opts.only.includes(name)) continue;

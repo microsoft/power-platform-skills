@@ -24,6 +24,7 @@
 // only: never an artifact body, an environment variable's value or a connection id.
 const { readOnlyHttpClient, findingOf } = require('../support/readonly-operations.js');
 const { SUPPORTED_KINDS, LIMITS } = require('../contract/solution-inventory-kinds.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // fetchSolution() overlaps its per-component reads in a window of this size (the SDK accepts 1-8 and defaults to 1).
 // Four matches the page backend (host/genpage-sdk.js): each component is a handful of reads, and a solution can hold
@@ -68,7 +69,7 @@ async function inspectSolution({ httpClient, makeSdk, solution, includeArtifacts
   let info;
   try {
     sdk = makeSdk(client);
-    info = await sdk.getSolution(solution.trim());
+    info = await familiesOf(sdk).solutions.getSolution(solution.trim());
   } catch (error) {
     return { ok: false, error: findingOf(error, 'SOLUTION_READ_FAILED'), cost: cost() };
   }
@@ -78,7 +79,7 @@ async function inspectSolution({ httpClient, makeSdk, solution, includeArtifacts
   let fetched;
   try {
     await sdk.initWorkspace();
-    fetched = await sdk.fetchSolution(info.solutionId);
+    fetched = await familiesOf(sdk).session.fetchSolution(info.solutionId);
   } catch (error) {
     return { ...result, ok: false, error: findingOf(error, 'SOLUTION_INVENTORY_FAILED'), cost: cost() };
   }

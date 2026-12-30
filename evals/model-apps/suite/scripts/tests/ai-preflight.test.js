@@ -259,7 +259,7 @@ test('settingIsOn reads Dataverse string values, not JS truthiness', () => {
 });
 
 test('effectiveSettingValue prefers app scope, then environment, then the default', async () => {
-  const def = [{ settingdefinitionid: 'def-1', defaultvalue: '0' }];
+  const def = [{ settingdefinitionid: '00000000-0000-4000-8000-000000000011', defaultvalue: '0' }];
   const reader = (appRows, envRows) => ({
     queryRecords: async (entity) => {
       if (entity === 'settingdefinition') return def;
@@ -270,13 +270,13 @@ test('effectiveSettingValue prefers app scope, then environment, then the defaul
   });
 
   assert.deepStrictEqual(
-    await effectiveSettingValue(reader([{ value: '9' }], [{ value: '2' }]), 'app-1', 'S'),
+    await effectiveSettingValue(reader([{ value: '9' }], [{ value: '2' }]), '00000000-0000-4000-8000-000000000012', 'S'),
     { value: '9', scope: 'app' });
   assert.deepStrictEqual(
-    await effectiveSettingValue(reader([], [{ value: '2' }]), 'app-1', 'S'),
+    await effectiveSettingValue(reader([], [{ value: '2' }]), '00000000-0000-4000-8000-000000000012', 'S'),
     { value: '2', scope: 'environment' });
   assert.deepStrictEqual(
-    await effectiveSettingValue(reader([], []), 'app-1', 'S'),
+    await effectiveSettingValue(reader([], []), '00000000-0000-4000-8000-000000000012', 'S'),
     { value: '0', scope: 'default' });
   // No app in scope: skip the app layer entirely rather than erroring.
   assert.deepStrictEqual(
@@ -288,7 +288,7 @@ test('effectiveSettingValue reports a setting the environment does not declare a
   // Distinct from "off": there is no admin action that would satisfy it, so the caller must be able
   // to say so precisely instead of alleging a missing override.
   const read = { queryRecords: async () => [] };
-  const r = await effectiveSettingValue(read, 'app-1', 'm365copilotmodelappenabled');
+  const r = await effectiveSettingValue(read, '00000000-0000-4000-8000-000000000012', 'm365copilotmodelappenabled');
   assert.ok(r.error);
   assert.strictEqual(r.unsupported, true);
   assert.strictEqual(r.value, undefined);

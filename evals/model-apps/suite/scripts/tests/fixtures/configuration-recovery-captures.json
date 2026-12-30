@@ -80,9 +80,9 @@
     ],
     "locked": [],
     "outcomes": {
-      "lost@2:accept-current": "8152f1503eb0853d",
-      "lost@4:defer": "d7210ff24346a951",
-      "500@3:accept-current": "7562e49fbcb07cfa",
+      "lost@2:accept-current": "a0976f4e56cbc740",
+      "lost@4:defer": "c53f001ec543f274",
+      "500@3:accept-current": "89125af82038b2d1",
       "inspectNoSeams": "08cf22660e266811",
       "leaseGone": "9d4610b2148a8672",
       "warned": [
@@ -221,9 +221,9 @@
     ],
     "locked": [],
     "outcomes": {
-      "lost@2:accept-current": "8152f1503eb0853d",
-      "lost@4:defer": "d7210ff24346a951",
-      "500@3:accept-current": "7562e49fbcb07cfa",
+      "lost@2:accept-current": "a0976f4e56cbc740",
+      "lost@4:defer": "c53f001ec543f274",
+      "500@3:accept-current": "89125af82038b2d1",
       "inspectNoSeams": "08cf22660e266811",
       "leaseGone": "9d4610b2148a8672",
       "warned": [
@@ -435,10 +435,10 @@
     },
     "loads": {
       "specifiers": [
+        "./host/maker-sdk.js",
         "./host/node-transport.js",
         "./host/node/workspace-upgrade.js",
-        "./lib/maker-sdk.js",
-        "./lib/sdk-http-client.js"
+        "./host/sdk-http-client.js"
       ],
       "unseamed": "ok"
     },

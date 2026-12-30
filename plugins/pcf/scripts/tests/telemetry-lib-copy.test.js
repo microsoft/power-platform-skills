@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 
 // Marketplace installs contain only this plugin. Compare bytes, not normalized
 // text, so a refresh cannot silently change the bundled sources' line endings.

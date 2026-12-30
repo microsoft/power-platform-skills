@@ -6,7 +6,7 @@
 // looked them up.
 const fs = require('node:fs');
 
-// The skill writes these inputs — the prompt, agent-message and page-name files, connectors.json, actions.json —
+// The skill writes these inputs - the prompt, agent-message and page-name files, connectors.json, actions.json -
 // into the working directory just before the upload, and a write through a link left at one of those names (a
 // symbolic link, a junction, or a hard link whose other name lives elsewhere) rewrites the file it points to,
 // outside the working directory included. The skill checks each name before it writes (SKILL.md Phase 6); this is
@@ -27,19 +27,26 @@ function notPlainFile(abs) {
   return linkProblemText(abs, { file: st.isFile(), link: st.isSymbolicLink(), names: st.nlink });
 }
 
-// The page backend's methods, each called on the backend as the command line called it.
-function backendPort(genpage) {
+// The page backend's methods, each called on the backend as the command line called it. A create that places its page (--add-to-sitemap with --app-id, no --page-id, no --turn-id)
+// keeps a record on this machine, so a rerun after its answer was lost finds the page instead of making a second one: for it, and only it, `recordArgs` answers the port's three
+// more arguments - the upload's `flags`, `records` (loads host/page-create-record.js, which keeps the record; this module reaches no file store) and the upload's `warn`.
+// The run that finishes such a page (--page-id added) is handed them too: its placement removes the record the create left.
+const placing = (flags) => Boolean(flags) && (flags['add-to-sitemap'] === true || flags['add-to-sitemap'] === 'true') && typeof flags['app-id'] === 'string' && flags['app-id'] !== '' && flags['turn-id'] === undefined;
+const recordArgs = (flags, records, warn) => (placing(flags) ? [flags, records, warn] : []);
+function backendPort(genpage, flags, records, warn) {
+  const record = placing(flags) && records ? records() : null;
+  const finishing = record && flags['page-id'] !== undefined ? { env: flags.env, appId: flags['app-id'], pageId: flags['page-id'], warn } : undefined;
   return {
     solutionTarget: (...args) => genpage.solutionTarget(...args),
     read: (...args) => genpage.read(...args),
     enumeratePages: (...args) => genpage.enumeratePages(...args),
     baseLanguage: (...args) => genpage.baseLanguage(...args),
-    create: (...args) => genpage.create(...args),
+    create: (...args) => (record && !finishing ? record.recordedPageCreate(genpage, flags, args[0], warn) : genpage.create(...args)),
     update: (...args) => genpage.update(...args),
-    placeInApp: (...args) => genpage.placeInApp(...args),
+    placeInApp: (...args) => (record ? record.watchedBackend(genpage, finishing) : genpage).placeInApp(...args),
     addToSolution: (...args) => genpage.addToSolution(...args),
     // The backend itself, for the calls the command line made on it with arguments built after the method was looked up.
-    backend: () => genpage,
+    backend: () => (record ? record.watchedBackend(genpage, finishing) : genpage),
   };
 }
 
@@ -67,4 +74,4 @@ function filesPort({ path, readFile, chooseBase, captured }) {
   return port;
 }
 
-module.exports = { notPlainFile, backendPort, filesPort };
+module.exports = { notPlainFile, backendPort, filesPort, recordArgs };

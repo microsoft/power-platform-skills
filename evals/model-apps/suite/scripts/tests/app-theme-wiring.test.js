@@ -143,6 +143,21 @@ test('a theme that does not read back live after its publication ends the build 
 });
 
 test('a theme whose app publication is still owed is not read back: the owed publication is what the build reports', async (t) => {
+  // A publish the service refused outright (an answered 400) took no effect: the build runs to its end and reports it.
+  const fake = membershipSdk({ existing: true });
+  recordTheme(t, fake);
+  fake.sdk.publishArtifact = async (kind, id) => {
+    fake.events.push(['publish', kind]);
+    return { type: kind, id, shipped: true, publish: { kind: 'failed', error: require('./helpers/refused-publish.js').answeredPublish('PublishXml refused (test)') } };
+  };
+  await assert.rejects(runSdkBuild(themed({ hidden: false, mainForms: false }), { sdk: fake.sdk, apply: true, phases: ['app-shell'] }), (error) => {
+    assert.deepEqual((error.incomplete || []).map((entry) => entry.code), ['CONNECTION_ERROR'], 'the build ran to its end and reports the owed publication, not the theme');
+    return true;
+  });
+  assert.equal(count(fake.events, 'verify'), 0, JSON.stringify(fake.events.map(([e]) => e)));
+});
+
+test('a theme whose app publication was sent and its answer lost is not read back, and the publish is not sent again', async (t) => {
   const fake = membershipSdk({ existing: true });
   recordTheme(t, fake);
   fake.sdk.publishArtifact = async (kind, id) => {
@@ -150,9 +165,11 @@ test('a theme whose app publication is still owed is not read back: the owed pub
     return { type: kind, id, shipped: true, publish: { kind: 'failed', error: { code: 'CONNECTION_ERROR' } } };
   };
   await assert.rejects(runSdkBuild(themed({ hidden: false, mainForms: false }), { sdk: fake.sdk, apply: true, phases: ['app-shell'] }), (error) => {
-    assert.deepEqual((error.incomplete || []).map((entry) => entry.code), ['CONNECTION_ERROR'], 'the build ran to its end and reports the owed publication, not the theme');
+    assert.equal(error.code, 'publish-owed', error.message);
+    assert.equal(error.retry, 'never');
     return true;
   });
+  assert.equal(count(fake.events, 'publish'), 1, 'sent once');
   assert.equal(count(fake.events, 'verify'), 0, JSON.stringify(fake.events.map(([e]) => e)));
 });
 

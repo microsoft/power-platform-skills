@@ -1,5 +1,5 @@
 'use strict';
-// dashboard-create-journal.js — the workspace record of the plain dashboards a build creates, and the maker's decisions on it.
+// dashboard-create-journal.js - the workspace record of the plain dashboards a build creates, and the maker's decisions on it.
 //
 // One file per environment, app and solution (the same key as dashboard-creation-records.js), written before a create is sent:
 //   dashboard-publication.<sha256 of [environment fingerprint, app, solution]>.json
@@ -20,7 +20,7 @@
 //     byte, and no plain dashboard of that solution is created, adopted, published or added until the maker sets it aside
 //     (`relinquish:dashboard-record:<sha256 of its bytes>`);
 //   - every change is one compare-and-swap under the record's lease (record-lease.js): read, compare the WHOLE entry this run holds (decision
-//     included), write atomically, read back. Anything else — a different entry, a failed or unverifiable write, a file over BOUND — answers
+//     included), write atomically, read back. Anything else - a different entry, a failed or unverifiable write, a file over BOUND - answers
 //     not-ok and the caller revokes its authority for the rest of the invocation; `uncertain` says the file may hold the old OR the new entry;
 //   - nothing is ever evicted: a write that would cross BOUND is refused, so the create it would have guarded is not sent.
 // Every writer runs inside the build lease of the app (app-operation-lease.js withAppBuildLease), which a decision invocation takes too.
@@ -34,10 +34,11 @@ const { writeFileAtomic } = require('./apply-snapshot-store.js');
 const { environmentFingerprint, workspaceRoot } = require('./page-ownership-records.js');
 const { dashboardNameKey } = require('../../engine/contract/app-spec.js');
 const { withRecordLease } = require('./record-lease.js');
+const { parseDashboardDecision } = require('../../engine/contract/dashboard-reconcile.js');
 
 const PREFIX = 'dashboard-publication.';
 const SCHEMA = 2;
-// 256 KiB: an entry is ~450 bytes and a veto ~90, so ~500 open entries or ~2,800 vetoes — far beyond any spec — and a quarter of what the shared
+// 256 KiB: an entry is ~450 bytes and a veto ~90, so ~500 open entries or ~2,800 vetoes - far beyond any spec - and a quarter of what the shared
 // record reader accepts (dashboard-creation-records.js MAX_BYTES).
 const BOUND = 256 * 1024;
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -233,28 +234,6 @@ function openDashboardJournal({ workspaceDir, environment, appUniqueName, soluti
   };
 }
 
-// The maker's keys, one family, its own strict parser (never handed on to another --authorize family):
-//   resume:dashboard-create:<id>/<32 hex>  keep:dashboard-create:<id>/<32 hex>  relinquish:dashboard-create:<id>/<32 hex>
-//   relinquish:dashboard-record:<64 hex>
-// Answers null when no token is of this family; { error } when one is but the set is not exactly one well-formed key of it; else the key.
-const KEY = /^(resume|keep|relinquish):dashboard-create:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{32})$/;
-const RECORD_KEY = /^relinquish:dashboard-record:([0-9a-f]{64})$/;
-const ours = (t) => /^(resume|keep|relinquish):/i.test(t) || /:dashboard-(create|record):/i.test(t);
-function parseDashboardDecision(tokens) {
-  const all = (tokens || []).map((t) => String(t).trim()).filter(Boolean);
-  const mine = all.filter(ours);
-  if (!mine.length) return null;
-  const token = mine[0];
-  if (mine.length > 1) return { token, error: 'more than one dashboard key was given' };
-  if (all.length > 1) return { token, error: 'a dashboard key must be given alone, without other --authorize keys' };
-  if (/[*?]/.test(token)) return { token, error: 'a dashboard key names exactly one id; wildcards are not accepted' };
-  const m = KEY.exec(token);
-  if (m) return { token, action: m[1], id: m[2], decision: m[3] };
-  const r = RECORD_KEY.exec(token);
-  if (r) return { token, action: 'set-aside', hash: r[1] };
-  return { token, error: 'it is not a dashboard key as the build prints it (lower case, exactly as shown)' };
-}
-
 const EARLIER = ' An earlier create or publish of this dashboard may still take effect.';
 // Which action a held entry admits. `resume` only for a suspended entry; `keep` for a row the build found and cannot prove (or a missing field);
 // `relinquish` for anything the build cannot settle on its own.
@@ -267,8 +246,8 @@ function admits(entry, action) {
 }
 
 // Records one decision and sends nothing. Runs inside the app's build lease (the caller's), on the one record of the environment, app and solution
-// of THIS invocation — its file name recomputed here, never taken from the key — so a key can touch no other app's or environment's record.
-// Answers { ok, message } — ok false on any refusal.
+// of THIS invocation - its file name recomputed here, never taken from the key - so a key can touch no other app's or environment's record.
+// Answers { ok, message } - ok false on any refusal.
 function applyDashboardDecision({ workspaceDir, environment, appUniqueName, solutionUniqueName, leaseOk = () => false, recordLease } = {}, key) {
   const refuse = (why) => ({ ok: false, message: `--authorize ${key.token} was not used: ${why}. Nothing was recorded or sent.` });
   const unsure = (why) => ({ ok: false, message: `--authorize ${key.token} may or may not have been recorded (${why}). No service writes were made; run the build again without the key to see where it stands.` });
@@ -296,7 +275,7 @@ function applyDashboardDecision({ workspaceDir, environment, appUniqueName, solu
     } catch (e) {
       return unsure((e && e.message) || e);
     }
-    return { ok: true, message: `Set the unreadable record aside as ${aside}, unchanged. Every protection it held — its dashboards, the ids given up in it and any create or publish an earlier build sent — no longer applies: a later build may create those dashboards again.${EARLIER} Nothing was sent; run the build again.` };
+    return { ok: true, message: `Set the unreadable record aside as ${aside}, unchanged. Every protection it held \u2014 its dashboards, the ids given up in it and any create or publish an earlier build sent \u2014 no longer applies: a later build may create those dashboards again.${EARLIER} Nothing was sent; run the build again.` };
   }
   const journal = file && openDashboardJournal({ workspaceDir, environment, appUniqueName, solutionUniqueName, leaseOk, recordLease });
   const entry = journal && journal.entries().find((e) => e.id === key.id || e.reported === key.id);

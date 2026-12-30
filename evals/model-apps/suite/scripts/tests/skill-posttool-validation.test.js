@@ -44,23 +44,22 @@ function stagePlugin() {
     path.join(PLUGIN_ROOT, "scripts", "host", "modelapps-hook-utils.js"),
     path.join(root, "scripts", "host", "modelapps-hook-utils.js")
   );
-  copy(
-    path.join(PLUGIN_ROOT, "scripts", "host", "output-redaction.js"),
-    path.join(root, "scripts", "host", "output-redaction.js")
-  );
+  // ...the output guard...
+  copy(path.join(PLUGIN_ROOT, "scripts", "host", "output-redaction.js"), path.join(root, "scripts", "host", "output-redaction.js"));
   // output-redaction.js takes its list of the texts of a token from the engine's scrubber.
   fs.mkdirSync(path.join(root, "engine", "support"), { recursive: true });
   copy(
     path.join(PLUGIN_ROOT, "engine", "support", "token-scrub.js"),
     path.join(root, "engine", "support", "token-scrub.js")
   );
-  // ...its pure rule from the engine's contract/ (the text rule, a token's spellings, masking bytes), which reads UTF-8 and base64 through the engine's
+  // ...its pure rule from the engine's contract/ (the text rule, a token's shapes and spellings, masking bytes), which reads UTF-8 and base64 through the engine's
   // support helpers; the hook utilities read a stream's UTF-8 from the same folder...
   fs.mkdirSync(path.join(root, "engine", "contract"), { recursive: true });
-  for (const name of ["output-redaction.js", "token-spellings.js", "token-bytes.js", "utf8-stream.js"]) {
+  for (const name of ["output-redaction.js", "token-shapes.js", "token-spellings.js", "token-bytes.js", "utf8-stream.js"]) {
     fs.copyFileSync(path.join(PLUGIN_ROOT, "engine", "contract", name), path.join(root, "engine", "contract", name));
   }
-  for (const name of ["utf8.js", "base64.js", "bytes.js", "errors.js"]) {
+  // (url-query.js: a URL's query string, which the rule's error text is read without)
+  for (const name of ["utf8.js", "base64.js", "bytes.js", "errors.js", "url-query.js"]) {
     fs.copyFileSync(path.join(PLUGIN_ROOT, "engine", "support", name), path.join(root, "engine", "support", name));
   }
   // ...and its guard of a storage's writes from the engine's stored-text scrub.

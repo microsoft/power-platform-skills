@@ -126,6 +126,43 @@ test('two controls with the same caption stay two rows; editing one leaves the o
   assert.strictEqual(srv.rows.get(b).buttonlabeltext, 'Send later');
 });
 
+test('a command bar that cannot be read completely is not written, and the finding says so in words', async () => {
+  const srv = createCommandBarServer();
+  const ports = { managed: fakeManaged(), creates: fakeCreates() };
+  await reconcile(srv, baseCommands(), ports);
+  srv.clearLog();
+  const { get } = srv.httpClient;
+  srv.httpClient.get = async (url) => (/\/appactions\?/.test(url) ? { status: 403, headers: {}, body: { error: { code: '0x80040220', message: 'Principal user is missing prvReadAppAction privilege.' } } } : get(url));
+  const sdk = await srv.newSdk();
+  const edited = baseCommands();
+  edited[0].label = 'Approve now';
+  const ctx = { managed: ports.managed, creates: ports.creates, appUniqueName: 'cr_app', environmentFingerprint: 'env-1' };
+  const plan = await planCommandReconcile({ entity: 'account', commands: edited, sdk, webResources: WEB, defaultParameters: DEFAULTS }, ctx);
+  const result = await applyCommandReconcile(plan, { sdk }, ctx);
+  assert.deepStrictEqual(nonGet(srv), []);
+  assert.deepStrictEqual(result.unknown, [{ key: 'account', code: 'command-bar-unreadable', message: 'the table\'s command bar could not be read completely, so nothing on it was changed' }]);
+});
+
+test('a command bar whose list is not whole - answered 202, counting more than it lists, or with a removed row - is not written', async () => {
+  for (const [how, as] of Object.entries({
+    'answered 202': (a) => ({ ...a, status: 202 }),
+    'counting more than it lists': (a) => ({ ...a, body: { ...a.body, '@odata.count': a.body.value.length + 1 } }),
+    'with a removed row': (a) => ({ ...a, body: { value: a.body.value.map((row, i) => (i ? row : { ...row, '@removed': { reason: 'deleted' } })) } }),
+  })) {
+    const srv = createCommandBarServer();
+    const ports = { managed: fakeManaged(), creates: fakeCreates() };
+    await reconcile(srv, baseCommands(), ports);
+    srv.clearLog();
+    const { get } = srv.httpClient;
+    srv.httpClient.get = async (url) => { const answer = await get(url); return /\/appactions\?/.test(url) ? as(answer) : answer; };
+    const edited = baseCommands();
+    edited[0].label = 'Approve now';
+    const { result } = await reconcile(srv, edited, ports);
+    assert.deepStrictEqual(result.unknown.map((u) => u.code), ['command-bar-unreadable'], how);
+    assert.deepStrictEqual(nonGet(srv), [], how);
+  }
+});
+
 test('a foreign control on the bar is kept (never deleted, its caption untouched)', async () => {
   const srv = createCommandBarServer();
   srv.seed({ appactionid: 'f0f0f0f0-0000-4000-8000-000000000001', buttonlabeltext: 'Theirs', location: 0, sequence: 0 });
@@ -412,6 +449,35 @@ test('an unknown command bar push carries what its facts proved, on the create a
   await reconcile(srv, baseCommands(), ports);
   const edit = await apply(srv, [{ ...baseCommands()[0], label: 'Approve now' }, baseCommands()[1]], ports, []);
   assert.deepStrictEqual(edit.unknown.map((u) => [u.key, u.code, u.message, u.writeReceipt.recording]), [['account/approve', 'ECONNRESET', said(''), null]]);
+});
+// A bar is written a row at a time. "not applied" is said of a push the service refused at its first row, and never of one it
+// refused after another row was stored: the SDK answers that one as a partial push, which is unknown here.
+test('a command bar push the service refuses says the edit was not applied only when no row changed', async () => {
+  for (const conflictAt of [1, 2]) {
+    const srv = createCommandBarServer();
+    const ports = { managed: fakeManaged(), creates: fakeCreates() };
+    await reconcile(srv, baseCommands(), ports);
+    const labels = () => ['account/approve', 'account/more'].map((key) => srv.rows.get(ports.managed.lookup('command', key).id).buttonlabeltext);
+    const { patch } = srv.httpClient;
+    let patches = 0;
+    srv.httpClient.patch = async (...args) => {
+      patches += 1;
+      return patches === conflictAt ? { status: 412, headers: {}, body: { error: { code: '0x80060882', message: 'The row changed.' } } } : patch(...args);
+    };
+    const [approve, more] = baseCommands();
+    const { result } = await reconcile(srv, [{ ...approve, label: 'Approve now' }, { ...more, label: 'More now' }], ports);
+    assert.strictEqual(patches, conflictAt, 'the push stops at the refused row');
+    const stored = labels().filter((label) => / now$/.test(label)).length;
+    assert.strictEqual(stored, conflictAt - 1);
+    const said = [...result.refused, ...result.unknown].map((r) => r.message || '');
+    assert.strictEqual(said.length, 2, 'both edits are reported');
+    if (conflictAt === 1) {
+      assert.deepStrictEqual([result.refused.length, said[0]], [2, 'the command bar push was refused; the edit was not applied']);
+    } else {
+      assert.strictEqual(result.unknown.length, 2, JSON.stringify(result.refused));
+      assert.ok(said.every((message) => message.startsWith('written for certain: ')), said.join('\n'));
+    }
+  }
 });
 test('an explicit rowId that contradicts the stored binding is refused with zero writes; the same id in another form is not a conflict', async () => {
   const A = 'a4a4a4a4-0000-4000-8000-000000000001';

@@ -111,7 +111,8 @@ function editedSpec() {
 const EDITED_PAGE_SOURCE = "import * as React from 'react';\nexport default function KitchenPage() { return <div>Kitchen, edited</div>; }\n";
 
 // The phases of the lifecycle over one harness, in order: each { phase, before, run }. `before` is what the maker does between two
-// phases (the edit of the page's source), which is not part of the phase's trail.
+// phases (the edit of the page's source), which is not part of the phase's trail. The rebuild and the edit pass no grant key: their
+// roles hold what the first build gave them.
 function lifecycleSteps(harness) {
   const spec = kitchenSinkSpec();
   const edited = editedSpec();

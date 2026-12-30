@@ -32,7 +32,7 @@
 // (managed-bindings.js noteRowsNotStarted), so the run can release an attempt nothing of which exists (#847).
 // Every local refusal or store failure is also recorded in the scope: the SDK may catch the thrown error and report its
 // own (or nothing), so runWithManagedCreateSet answers the FIRST local failure as `localError`, and a caller must surface
-// it as the typed local failure it is — never as a network error to retry, and never as a saved result.
+// it as the typed local failure it is - never as a network error to retry, and never as a saved result.
 
 const { sha256Hex } = require('../support/sha256.js');
 const { portsOnUse } = require('../support/required-ports.js');
@@ -95,7 +95,7 @@ function inManagedCreateSet() {
 
 /**
  * One gate for the client's one slot, from several (null entries are skipped). Every gate is asked; a throw from any
- * refuses the request unsent; a request two gates both claim (two send handles) is refused unsent — it would have two
+ * refuses the request unsent; a request two gates both claim (two send handles) is refused unsent - it would have two
  * owners; otherwise the one handle, or null. A request no gate claims is sent exactly as before.
  * Inside a protected create-set scope the WHOLE composed boundary is latched: whichever gate throws, in whatever order
  * the gates were composed (the workflow effect gate's refusal included), and a claimed handle's `dispatching()` refusal,
@@ -276,7 +276,7 @@ function createManagedCreateTransport(host) {
     if (!req || req.method !== 'POST' || !rows.every((r) => r.mode === 'create') || typeof store.noteRowsNotStarted !== 'function') return null;
     const { rejectionReaders } = take('rejectionReaders');
     // One pair per rejection, held here: the code reader is the one read with the predicate, called after it (and after the note)
-    // as it is — one that is no function fails after the note, with no fact, as this path always did.
+    // as it is - one that is no function fails after the note, with no fact, as this path always did.
     const { notStartedAnswer, dataverseErrorCode } = rejectionReaders();
     if (!notStartedAnswer(req, res)) return null;
     try {
@@ -322,7 +322,7 @@ function createManagedCreateTransport(host) {
    *   - the request must parse as exactly that change set (framing, order, headers, fields, the bound id), with no more
    *     parts than the set's attempts prepare rows;
    *   - every constituent is classified on its own by the driver, as one prepared row of its own table, of ONE attempt of
-   *     this set whose root is the bound API — kept as a bound row (an update), never created here — and carrying exactly
+   *     this set whose root is the bound API - kept as a bound row (an update), never created here - and carrying exactly
    *     the change and the held version token the driver prepared (constituentFault), then checked as any row request is
    *     (checkRows: prepared under that id and parent, never sent before, a sealed projection of what it carries).
    * Then ALL constituents are sealed in ONE sealRowDispatch, counted as one possible send, and the request goes out once:
@@ -451,7 +451,7 @@ function createManagedCreateTransport(host) {
    *                                   `$batch` is refused;
    *   }
    * Answers { value, error, localError, facts } and never throws for `fn`: `error` is what `fn` threw (or null), `localError`
-   * the first local refusal or store failure inside the scope (or null) — the one to surface when set — and `facts` the
+   * the first local refusal or store failure inside the scope (or null) - the one to surface when set - and `facts` the
    * in-memory answers [{ type: 'row', token, kind, key, id, mode, outcome, status, answeredId? } | { type: 'effect', token,
    * kind, id, outcome, status }]; a request dispatched and not answered when `fn` settled is an `unknown` fact with
    * `unanswered: true`. A change set's row facts also carry their `contentId`, the outer `batchStatus` and, when the

@@ -66,7 +66,7 @@ module.exports = {
   catalogueKeys,
   specScript: 'build-model-app.js',
   featureFlags: () => require('../../../../../../plugins/model-apps/scripts/host/feature-flags.js').KNOWN_FLAGS,
-  operations: () => require('../../../../../../plugins/model-apps/engine/operations/registry.js').OPERATIONS,
+  operations: () => require('../../../../../../plugins/model-apps/engine/operations/registry.js').allOperations(),
   localProfile: () => require('../../../../../../plugins/model-apps/engine/profiles/local.json'),
   text: {
     specKey: '(read by the validator or listed in engine/contract/spec-features.js)',

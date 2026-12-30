@@ -4180,7 +4180,9 @@
               "roleid",
               "name",
               "description",
-              "ismanaged"
+              "ismanaged",
+              "_createdby_value",
+              "_modifiedby_value"
             ],
             "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
             "top": 5
@@ -4282,7 +4284,9 @@
               "roleid",
               "name",
               "description",
-              "ismanaged"
+              "ismanaged",
+              "_createdby_value",
+              "_modifiedby_value"
             ],
             "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
             "top": 5
@@ -4321,7 +4325,9 @@
               "roleid",
               "name",
               "description",
-              "ismanaged"
+              "ismanaged",
+              "_createdby_value",
+              "_modifiedby_value"
             ],
             "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
             "top": 5
@@ -4360,7 +4366,9 @@
               "roleid",
               "name",
               "description",
-              "ismanaged"
+              "ismanaged",
+              "_createdby_value",
+              "_modifiedby_value"
             ],
             "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
             "top": 5
@@ -4399,7 +4407,9 @@
               "roleid",
               "name",
               "description",
-              "ismanaged"
+              "ismanaged",
+              "_createdby_value",
+              "_modifiedby_value"
             ],
             "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
             "top": 5
@@ -4463,7 +4473,9 @@
               "roleid",
               "name",
               "description",
-              "ismanaged"
+              "ismanaged",
+              "_createdby_value",
+              "_modifiedby_value"
             ],
             "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
             "top": 5
@@ -4499,7 +4511,7 @@
       "proof": {
         "value": {
           "ok": false,
-          "why": "whether the app is associated with its role could not be read (the association rows: HTTP 500 from /appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid)"
+          "why": "whether the app is associated with its role could not be read (the association rows: HTTP 500 from /appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association)"
         }
       },
       "memoised": true,
@@ -4526,7 +4538,9 @@
               "roleid",
               "name",
               "description",
-              "ismanaged"
+              "ismanaged",
+              "_createdby_value",
+              "_modifiedby_value"
             ],
             "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
             "top": 5
@@ -4604,7 +4618,9 @@
               "roleid",
               "name",
               "description",
-              "ismanaged"
+              "ismanaged",
+              "_createdby_value",
+              "_modifiedby_value"
             ],
             "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
             "top": 5
@@ -4706,7 +4722,9 @@
               "roleid",
               "name",
               "description",
-              "ismanaged"
+              "ismanaged",
+              "_createdby_value",
+              "_modifiedby_value"
             ],
             "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
             "top": 5
@@ -4811,7 +4829,9 @@
               "roleid",
               "name",
               "description",
-              "ismanaged"
+              "ismanaged",
+              "_createdby_value",
+              "_modifiedby_value"
             ],
             "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
             "top": 5
@@ -4945,7 +4965,9 @@
               "roleid",
               "name",
               "description",
-              "ismanaged"
+              "ismanaged",
+              "_createdby_value",
+              "_modifiedby_value"
             ],
             "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
             "top": 5
@@ -5047,7 +5069,9 @@
               "roleid",
               "name",
               "description",
-              "ismanaged"
+              "ismanaged",
+              "_createdby_value",
+              "_modifiedby_value"
             ],
             "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
             "top": 5
@@ -5141,7 +5165,9 @@
               "roleid",
               "name",
               "description",
-              "ismanaged"
+              "ismanaged",
+              "_createdby_value",
+              "_modifiedby_value"
             ],
             "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
             "top": 5

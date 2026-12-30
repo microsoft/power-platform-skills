@@ -775,11 +775,16 @@ test('sampleData: duplicate primary-name values are rejected at author time, not
   unique.sampleData = { contoso_order: [{ contoso_name: 'A' }, { contoso_name: 'B' }] };
   assert.ok(!validateAppSpec(unique, { profile: 'plan' }).errors.some((e) => /duplicate contoso_name/.test(e)), 'unique names must stay valid');
 
-  // A single-column alternate key is enforced-unique by Dataverse, so it is what matchOn uses and
-  // the primary name never comes into it.
+  // A single-column alternate key on a declared text column is enforced-unique by Dataverse, so it is what matchOn uses and the
+  // primary name never comes into it. On a column the spec does not declare, its type is not known until the build reads it, but the key
+  // still tells the rows apart: repeated names are a warning, which names the column to declare.
   const keyed = base();
   keyed.entities[0].alternateKeys = [{ name: 'k', columns: ['contoso_code'] }];
   keyed.sampleData = { contoso_order: [{ contoso_name: 'X', contoso_code: '1' }, { contoso_name: 'X', contoso_code: '2' }] };
+  const undeclared = validateAppSpec(keyed, { profile: 'plan' });
+  assert.ok(!undeclared.errors.some((e) => /contoso_name/.test(e)), 'an undeclared key column still tells the rows apart');
+  assert.ok(undeclared.warnings.some((w) => /Declare contoso_code among contoso_order's columns/.test(w)), 'and the warning names it');
+  keyed.entities[0].columns = [...(keyed.entities[0].columns || []), { schemaName: 'contoso_code', type: 'Text' }];
   assert.ok(!validateAppSpec(keyed, { profile: 'plan' }).errors.some((e) => /duplicate contoso_name/.test(e)), 'a safe alternate key makes the primary irrelevant');
 
   // A safe alternate key is what matchOn USES, so duplicates in it break the same way — and used to

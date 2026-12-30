@@ -36,7 +36,7 @@ const MAX_BATCH_TEXT = 8 * 1024 * 1024;
 // which is the service's limit of 1,000 requests per batch
 // (https://learn.microsoft.com/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api).
 const MAX_BATCH_PARTS = 1000;
-// The most XML elements one screen walks — a lone PublishXml, or every PublishXml part of one batch together — counted as
+// The most XML elements one screen walks - a lone PublishXml, or every PublishXml part of one batch together - counted as
 // openings (a `<` not followed by `/`: comments, CDATA and declarations count too) in one linear pass BEFORE the strict reader
 // walks any of them, so the work a screen may spend is bounded by its input's element count, not only by its length. A
 // teardown's reset publish names a few tables (two openings in the committed recordings); 2,048 is room for the 1,024 names
@@ -90,7 +90,7 @@ function makeWithholdAllBatch(ports) {
    * @param {{ isPublishAll(path: string): boolean, isPublishXml(path: string): boolean, withhold(targets: string[]): string[] }} kinds
    *   the barrier's own reading of a publish address, and its withholding of the targets one part names (it records each as
    *   skipped and answers the names it withholds)
-   * @returns {{ pass: true } | { named: string[] }} send it as it came, or refuse it as a batch that publishes `named` — none
+   * @returns {{ pass: true } | { named: string[] }} send it as it came, or refuse it as a batch that publishes `named` - none
    *   named when the batch publishes everything or could not be read, so the refusal's slot stays empty (the gate admits a batch
    *   refusal in that one template only: engine/gates/leave-loop.js WITHHELD)
    */
@@ -115,8 +115,8 @@ function makeWithholdAllBatch(ports) {
 
   /**
    * The withhold-all barrier's screen of a PublishXml or a `$batch` (its body read as the gate reads it, publish-request.js
-   * `textOf`): { req } to send it as it came, or { answer } — the kind's own 409, the same text the gate reconstructs
-   * (engine/gates/leave-loop.js WITHHELD) — and, for a PublishXml that names targets, the evidenced whole cut with `hit`.
+   * `textOf`): { req } to send it as it came, or { answer } - the kind's own 409, the same text the gate reconstructs
+   * (engine/gates/leave-loop.js WITHHELD) - and, for a PublishXml that names targets, the evidenced whole cut with `hit`.
    * @param {{ body?: *, headers?: object }} req
    * @param {boolean} batch whether the request is a `$batch` (else a PublishXml)
    * @param {() => string[]} all the barrier's names of what it withholds now, each recorded as skipped (an unread PublishXml's slot)

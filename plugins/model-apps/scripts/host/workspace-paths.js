@@ -6,7 +6,7 @@
 // later rebuild skip tables that no longer exist.
 //
 // The hazard (#587 item 8): `--workspace <dir>` lets the caller name that directory, and cleanup
-// then ran `fs.rmSync(dir, { recursive: true, force: true })` on whatever was passed — no check that
+// then ran `fs.rmSync(dir, { recursive: true, force: true })` on whatever was passed - no check that
 // it was a workspace at all. A mistyped or shell-expanded path (a repo root, a home directory,
 // `.`) was therefore recursively deleted on a SUCCESSFUL teardown, which is the moment an operator
 // is least expecting data loss.
@@ -19,7 +19,7 @@ const fs = require('node:fs');
 const WORKSPACE_DIR_NAME = '.maker-workspace';
 
 // The SDK writes this at the workspace root. Its shape is the durable marker: `instanceUrl` plus an
-// `artifacts` array. Checking the CONTENT rather than just the filename matters — plenty of
+// `artifacts` array. Checking the CONTENT rather than just the filename matters - plenty of
 // directories contain some `manifest.json`, and deleting one of those would be the original bug
 // wearing a different hat. The name is engine/state/workspace-manifest.js's, which the workspace-binding logic reads without Node.
 const { WORKSPACE_MANIFEST } = require('../../engine/state/workspace-manifest.js');
@@ -36,7 +36,7 @@ function looksLikeSdkWorkspace(dir, readFileSync) {
     return !!m && typeof m === 'object' && !Array.isArray(m)
       && typeof m.instanceUrl === 'string' && Array.isArray(m.artifacts);
   } catch {
-    return false; // a manifest.json belonging to something else (npm, a bundler, …)
+    return false; // a manifest.json belonging to something else (npm, a bundler, ...)
   }
 }
 
@@ -58,21 +58,21 @@ function checkWorkspaceClearable(dir, deps = {}) {
 
   // 1. Never a UNC/network path. MEASURED: `\\server\share\proj\.maker-workspace` resolves with root
   //    `\\server\share\` and dirname `\\server\share\proj`, so the filesystem-root rules below do NOT
-  //    reject it and it reaches `lstatSync` — which BLOCKS on an unreachable share until the SMB
+  //    reject it and it reaches `lstatSync` - which BLOCKS on an unreachable share until the SMB
   //    timeout. No try/catch helps a hang, and this cleanup runs immediately after a SUCCESSFUL
   //    teardown, so the operator is left staring at a command that appears wedged for no reason.
   //
   //    Checked FIRST so the refusal names the real problem. `\\server\share\.maker-workspace` would
   //    otherwise be caught by the root rule below and reported as "directly inside a filesystem root"
-  //    — true of its UNC root, but it tells the operator nothing about the path they typed.
+  //    - true of its UNC root, but it tells the operator nothing about the path they typed.
   //
   //    Refusing is also right on the merits: the workspace is a LOCAL metadata cache by design, and a
   //    recursive delete over SMB is slow and partially-fails in ways a local one does not. The cost is
-  //    a stale cache directory the operator can remove by hand — the same trade the rest of this guard
-  //    makes. A MAPPED DRIVE (`Z:\…`) is not a UNC path and is unaffected, so the ordinary way of
+  //    a stale cache directory the operator can remove by hand - the same trade the rest of this guard
+  //    makes. A MAPPED DRIVE (`Z:\...`) is not a UNC path and is unaffected, so the ordinary way of
   //    working from a network location still clears.
   //
-  //    `\\?\C:\…` is the extended-length form of a LOCAL path and is allowed; `\\?\UNC\…` is not.
+  //    `\\?\C:\...` is the extended-length form of a LOCAL path and is allowed; `\\?\UNC\...` is not.
   if (/^\\\\/.test(resolved) && !/^\\\\\?\\[A-Za-z]:\\/.test(resolved)) {
     return {
       ok: false,
@@ -101,7 +101,7 @@ function checkWorkspaceClearable(dir, deps = {}) {
   try {
     st = lstatSync(resolved);
   } catch (e) {
-    // Nothing there is not an error for a cleanup step — there is simply nothing to remove.
+    // Nothing there is not an error for a cleanup step - there is simply nothing to remove.
     return { ok: false, reason: `nothing to clear at '${resolved}' (${e.code || e.message})` };
   }
   if (st.isSymbolicLink()) {
@@ -133,7 +133,7 @@ function checkWorkspaceClearable(dir, deps = {}) {
   //
   //    The default NAME is deliberately NOT accepted as an alternative. `--workspace` is
   //    caller-supplied, so `--workspace /some/important/.maker-workspace` would otherwise reach
-  //    recursive deletion on nothing more than a matching basename — and a name is not identity.
+  //    recursive deletion on nothing more than a matching basename - and a name is not identity.
   //    Refusing costs a stale cache directory the operator can delete by hand; accepting costs
   //    whatever was really in that directory.
   //

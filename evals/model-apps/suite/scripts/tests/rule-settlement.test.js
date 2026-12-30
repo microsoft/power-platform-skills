@@ -130,7 +130,6 @@ test('a new declared rule is created Draft, proved by a read, then activated by 
   assert.equal(out.result.committed, true);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(out.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows?$select',
     'GET EntityDefinitions(LogicalName=\'account\')/Attributes?$select',
@@ -166,7 +165,6 @@ test('a new declared rule is created Draft, proved by a read, then activated by 
   assert.equal(again.result.noop, true);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(again.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     'GET workflows(<id>)/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson',
@@ -383,7 +381,6 @@ test('with the switch, an Active rule is edited as Draft, body, Active: three wr
   assert.ifError(out.error);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(out.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     'GET workflows(<id>)/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson',
@@ -518,6 +515,21 @@ test('an edit stopped between its body and its own activation: only a conditiona
   assert.deepEqual(write.body, { statecode: 1, statuscode: 2 });
   assert.equal(ifMatchOf(write), `W/"${wire.row(id).version - 1}"`, 'against the version just read');
   assert.equal(wire.row(id).statecode, 1);
+});
+
+test('recovery describes an answered 412 on a rule edit as not applied, even if the maker later sets the same state', async () => {
+  const { wire, dir, id } = await created();
+  const draft = { ...RULE, status: 'Draft' };
+  wire.script((e) => e.method === 'PATCH' && e.body && e.body.statecode === 0,
+    { statusCode: 412, unapplied: true, body: { error: { code: '0x80060882', message: 'precondition failed' } } });
+  const out = await settle(wire, dir, draft, { opts: SWITCH });
+  assert.equal(out.error && out.error.code, 'rule-drift');
+  assert.deepEqual(writeLines(wire, out.from), ['PATCH workflows(<id>)']);
+  Object.assign(wire.row(id), { statecode: 0, statuscode: 1, version: wire.row(id).version + 1 });
+  const again = await settle(wire, dir, draft, { opts: SWITCH });
+  assert.equal(again.error && again.error.code, CODES.pending);
+  assert.match(again.error.cause.message, /a write from an earlier edit of this rule was not applied/);
+  assert.deepEqual(writesSince(wire, again.from), []);
 });
 
 test('an answered refusal of an activation is not proof that it never started: it is never sent again', async () => {
@@ -825,7 +837,6 @@ test('a state-only change is one conditional state write with no body, and is re
   assert.ifError(out.error);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(out.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     'GET workflows(<id>)/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson',

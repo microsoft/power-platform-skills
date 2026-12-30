@@ -13,7 +13,7 @@
   "reasons": {
     "local": {},
     "hosting": {
-      "data.plan": "the sample-data preview reads its rows from the host's own object (environment.sampleRows), which no hosted host supplies yet, and it has not been verified through a hosted host"
+      "data.plan": "[later] the sample-data preview reads its rows from the host's own object (environment.sampleRows), which no hosted host supplies yet, and it has not been verified through a hosted host"
     }
   }
 }

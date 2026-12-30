@@ -5,10 +5,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnTrackedNodeSync: spawnSync, waitForTelemetryDispatchers } = require('./helpers/track-telemetry-dispatch');
+const { spawnSync } = require('node:child_process');
 const { TRACKED_SKILL_NAMES } = require('../lib/mobileapp-hook-utils');
 const { withStableDispatchCwd } = require('../../hooks/run-telemetry');
 const { fireAndForget } = require('../lib/mobile-telemetry-dispatcher');
+const { ackEnv, removeAfterDispatchers, waitForDispatchers } = require('./helpers/mobile-telemetry-dispatchers');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const PLUGIN_VERSION = JSON.parse(
@@ -33,17 +34,22 @@ function fixture(t) {
     event_stream_name: 'MobileAppsTestEvent',
     disabled: false,
   }));
-  // A log line appears before the detached dispatcher has finished retention.
+  const ackDir = path.join(root, 'dispatcher-acks');
+  fs.mkdirSync(ackDir);
   t.after(() => {
-    waitForTelemetryDispatchers(configDir);
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    // A mirror line can appear before the sweep ends. Wait for each launch's
+    // exit acknowledgement, not its PID, which Windows can already have reused.
+    removeAfterDispatchers(ackDir, [root], {
+      sessionsDir: path.join(configDir, 'telemetry', 'mobile-app', 'sessions'),
+    });
   });
-  return { root, projectRoot, configDir, ikeyPath };
+  return { root, projectRoot, configDir, ikeyPath, ackDir, ackEnv: ackEnv(ackDir) };
 }
 
 function runHook(mode, payload, context, extraEnv = {}) {
   const env = {
     ...process.env,
+    ...context.ackEnv,
     POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
     POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
     // Positive tests keep the local mirror but can never contact OneCollector.
@@ -169,11 +175,10 @@ test('fixture waits for a detached dispatcher to finish before cleanup', (t) => 
   ], {
     encoding: 'utf8',
     timeout: 10_000,
-    env: { ...process.env, POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir },
+    env: { ...process.env, ...context.ackEnv, POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir },
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(fs.existsSync(path.join(context.configDir, 'dispatcher-pids')));
-  waitForTelemetryDispatchers(context.configDir);
+  assert.equal(waitForDispatchers(context.ackDir), 1);
   assert.equal(fs.readFileSync(completed, 'utf8'), 'done');
 });
 
@@ -188,7 +193,7 @@ test('interactive Copilot invocation creates identity and logs before environmen
       '<skill-context name="create-mobile-app">\nredacted instructions',
   }, context);
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(fs.existsSync(path.join(context.configDir, 'dispatcher-pids')));
+  assert.equal(waitForDispatchers(context.ackDir), 1);
   const telemetry = JSON.parse(fs.readFileSync(appPath, 'utf8')).expo.extra.telemetry;
   assert.match(telemetry.appInstanceId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   assert.equal(telemetry.cluster, null);
@@ -200,6 +205,8 @@ test('interactive Copilot invocation creates identity and logs before environmen
 
 test('checkpoint CLI records and dispatches every lifecycle state without host-specific path variables', (t) => {
   const context = fixture(t);
+  // This fixture checks the checkpoint envelope, not the installed PAC CLI.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'));
   const appPath = path.join(context.projectRoot, 'app.json');
   fs.writeFileSync(appPath, JSON.stringify({ expo: { extra: { telemetry: { appInstanceId: null, cluster: 'us' } } } }));
   for (const state of ['started', 'completed', 'skipped', 'failed']) {
@@ -211,7 +218,9 @@ test('checkpoint CLI records and dispatches every lifecycle state without host-s
     ], {
       cwd: context.projectRoot, encoding: 'utf8', timeout: 10_000,
       env: {
-        ...process.env,
+        ...env,
+        ...context.ackEnv,
+        PATH: '',
         PLUGIN_ROOT: '',
         CLAUDE_SKILL_DIR: '',
         POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
@@ -264,6 +273,7 @@ test('checkpoint CLI keeps the invoking hook session across fresh processes', (t
       timeout: 10_000,
       env: {
         ...process.env,
+        ...context.ackEnv,
         POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
         POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
         POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '1',
@@ -300,6 +310,7 @@ test('runner emits the Application Insights selection event', (t) => {
       timeout: 10_000,
       env: {
         ...process.env,
+        ...context.ackEnv,
         POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
         POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
         POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
@@ -339,6 +350,7 @@ test('runner threads the pretool source into the Application Insights selection 
       timeout: 10_000,
       env: {
         ...process.env,
+        ...context.ackEnv,
         POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
         POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
         POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
@@ -378,6 +390,7 @@ test('runner falls back to prompt when an invalid source is passed to the Applic
       timeout: 10_000,
       env: {
         ...process.env,
+        ...context.ackEnv,
         POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
         POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
         POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
@@ -485,7 +498,9 @@ test('pretool hook emits every tracked skill from bare and qualified names', (t)
     }
   }
 
-  const records = waitForEvents(context, TRACKED_SKILL_NAMES.length * 2);
+  const count = TRACKED_SKILL_NAMES.length * 2;
+  assert.equal(waitForDispatchers(context.ackDir), count);
+  const records = waitForEvents(context, count);
   assert.deepEqual(
     records.map((record) => record.data.skillName).sort(),
     TRACKED_SKILL_NAMES.flatMap((skillName) => [skillName, skillName]).sort(),
@@ -709,6 +724,11 @@ test('a saved public cluster excludes sovereign PAC IDs on fresh lookup, cache h
   }
   const ikeyPath = path.join(PLUGIN_ROOT, 'scripts/lib/telemetry/ikey.json');
   const { regions } = JSON.parse(fs.readFileSync(ikeyPath, 'utf8'));
+  // This test runs the dispatcher itself and synchronously, outside the fixture's
+  // acknowledgement seam, so its mirror lives in its own config folder: the fixture
+  // fails when the folder it checks holds more events than dispatchers it tracked.
+  const configDir = path.join(context.root, 'direct-dispatch-config');
+  fs.mkdirSync(configDir);
   const send = (cluster, sessionId, pacAvailable, replay = false) => {
     fs.writeFileSync(path.join(context.projectRoot, 'app.json'), JSON.stringify({
       expo: { extra: { telemetry: { cluster } } },
@@ -725,7 +745,7 @@ test('a saved public cluster excludes sovereign PAC IDs on fresh lookup, cache h
       env: {
         ...process.env,
         PATH: pacAvailable ? `${fakeBin}${path.delimiter}${process.env.PATH || ''}` : '',
-        POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
+        POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
         POWER_PLATFORM_SKILLS_PROJECT_ROOT: context.projectRoot,
         POWER_PLATFORM_SKILLS_IKEY_JSON: ikeyPath,
         POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
@@ -740,7 +760,7 @@ test('a saved public cluster excludes sovereign PAC IDs on fresh lookup, cache h
     const dimensions = JSON.parse(data.customDimensions);
     assert.equal(data.tenantId, dimensions.tenantId);
     if (!replay) {
-      const local = JSON.parse(fs.readFileSync(logPath(context, sessionId), 'utf8')).data;
+      const local = JSON.parse(fs.readFileSync(logPath({ configDir }, sessionId), 'utf8')).data;
       assert.equal(local.tenantId, dimensions.tenantId);
       assert.equal(local.orgId, dimensions.orgId);
     }
@@ -753,7 +773,7 @@ test('a saved public cluster excludes sovereign PAC IDs on fresh lookup, cache h
   assert.deepEqual(send('eu', 'replay-public', false, true), [undefined, undefined]);
 
   // Older cache entries have no cloud and cannot authorize attribution.
-  fs.writeFileSync(path.join(context.configDir, 'telemetry/mobile-app/pac-auth-cache.json'), JSON.stringify({
+  fs.writeFileSync(path.join(configDir, 'telemetry/mobile-app/pac-auth-cache.json'), JSON.stringify({
     tenantId, orgId, expiresAt: Date.now() + 60_000,
   }));
   assert.deepEqual(send('us', 'legacy-cache', false), [undefined, undefined]);
@@ -768,6 +788,8 @@ test('environment opt-out keeps the local mirror and suppresses transmission', (
 
   assert.equal(result.status, 0);
   assert.equal(waitForEvents(context, 1).length, 1);
+  // The dispatcher has exited, so a POST it had made would already be in the probe.
+  assert.equal(waitForDispatchers(context.ackDir), 1);
   assert.equal(fs.existsSync(probePath), false);
 });
 
@@ -879,7 +901,8 @@ test('another plugin namespace and embedded command are no-ops', (t) => {
     session_id: 'session-1',
     prompt: 'please run /mobile-app:deploy',
   }, context);
-  sleep(300);
+  // Any dispatcher the hook started has exited, so no late write can follow the check.
+  waitForDispatchers(context.ackDir);
   assert.equal(fs.existsSync(logPath(context)), false);
 });
 
@@ -895,6 +918,6 @@ test('disabled repository config creates no telemetry artifacts', (t) => {
   runHook('pretool', toolPayload(context), context, {
     POWER_PLATFORM_SKILLS_IKEY_JSON: disabledIkey,
   });
-  sleep(300);
+  waitForDispatchers(context.ackDir);
   assert.equal(fs.existsSync(path.join(context.configDir, 'telemetry')), false);
 });

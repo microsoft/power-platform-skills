@@ -28,7 +28,7 @@ function validateManagedCommands(spec) {
   }
   for (const [entity, cmds] of byEntity) {
     if (!isManagedEntity(cmds)) {
-      for (const c of cmds) if (c && c.rowId !== undefined) errors.push(`commands: '${entity}' — rowId is only allowed on a command that has a key`);
+      for (const c of cmds) if (c && c.rowId !== undefined) errors.push(`commands: '${entity}' \u2014 rowId is only allowed on a command that has a key`);
       continue;
     }
     const rowIds = new Set();
@@ -37,33 +37,33 @@ function validateManagedCommands(spec) {
       for (const c of list) {
         if (!c || typeof c !== 'object') continue;
         if (typeof c.key !== 'string' || !KEY_RE.test(c.key)) {
-          errors.push(`commands: '${entity}'${where} — every command on a table with keyed commands needs a key (letters, digits, '_', '.', '-'; at most 64)`);
+          errors.push(`commands: '${entity}'${where} \u2014 every command on a table with keyed commands needs a key (letters, digits, '_', '.', '-'; at most 64)`);
           continue;
         }
         const keyPath = parentPath ? `${parentPath}/${c.key}` : c.key;
-        if (seen.has(c.key)) errors.push(`commands: '${entity}' — key '${keyPath}' is used twice`);
+        if (seen.has(c.key)) errors.push(`commands: '${entity}' \u2014 key '${keyPath}' is used twice`);
         seen.add(c.key);
         const type = c.type || 'Button';
-        if (!TYPES.has(type)) errors.push(`commands: '${entity}/${keyPath}' — type must be Button, FlyoutAnchor or SplitButton`);
-        if (c.location !== undefined && !BARS.includes(c.location)) errors.push(`commands: '${entity}/${keyPath}' — location must be MainTab, HomeTab or ContextualTab`);
+        if (!TYPES.has(type)) errors.push(`commands: '${entity}/${keyPath}' \u2014 type must be Button, FlyoutAnchor or SplitButton`);
+        if (c.location !== undefined && !BARS.includes(c.location)) errors.push(`commands: '${entity}/${keyPath}' \u2014 location must be MainTab, HomeTab or ContextualTab`);
         const bar = parentBar || c.location || 'MainTab';
         if (parentBar && c.location !== undefined && c.location !== parentBar) {
-          errors.push(`commands: '${entity}/${keyPath}' — a child is served only at its parent's location (${parentBar}); it cannot state ${c.location}`);
+          errors.push(`commands: '${entity}/${keyPath}' \u2014 a child is served only at its parent's location (${parentBar}); it cannot state ${c.location}`);
         }
         for (const flag of ['hidden', 'disabled']) {
-          if (c[flag] !== undefined && typeof c[flag] !== 'boolean') errors.push(`commands: '${entity}/${keyPath}' — ${flag} must be true or false`);
+          if (c[flag] !== undefined && typeof c[flag] !== 'boolean') errors.push(`commands: '${entity}/${keyPath}' \u2014 ${flag} must be true or false`);
         }
         if (c.rowId !== undefined) {
           const id = normalizeGuid(c.rowId);
-          if (!id) errors.push(`commands: '${entity}/${keyPath}' — rowId must be a GUID`);
-          else if (rowIds.has(id)) errors.push(`commands: '${entity}/${keyPath}' — rowId is used by another command`);
+          if (!id) errors.push(`commands: '${entity}/${keyPath}' \u2014 rowId must be a GUID`);
+          else if (rowIds.has(id)) errors.push(`commands: '${entity}/${keyPath}' \u2014 rowId is used by another command`);
           else rowIds.add(id);
         }
         if (c.position !== undefined || c.after !== undefined || c.before !== undefined) {
-          errors.push(`commands: '${entity}/${keyPath}' — placing a control at a position in an existing bar is not supported; new controls are appended`);
+          errors.push(`commands: '${entity}/${keyPath}' \u2014 placing a control at a position in an existing bar is not supported; new controls are appended`);
         }
         if (Array.isArray(c.children) && c.children.length) {
-          if (!CONTAINER_TYPES.has(type)) errors.push(`commands: '${entity}/${keyPath}' — only a FlyoutAnchor or SplitButton has children`);
+          if (!CONTAINER_TYPES.has(type)) errors.push(`commands: '${entity}/${keyPath}' \u2014 only a FlyoutAnchor or SplitButton has children`);
           walk(c.children, keyPath, bar, ` under '${keyPath}'`);
         }
       }

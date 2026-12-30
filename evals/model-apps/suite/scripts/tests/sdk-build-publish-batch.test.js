@@ -50,11 +50,23 @@ function batchSdk({ envelope = (targets) => targets.map(({ type, id }) => ({ typ
     return { updated, results: [], pendingPublish: [{ scope: { envelope: 'entity', entityLogicalName: logical }, artifacts: [{ type: 'view', id: `defview-${logical}` }] }] };
   };
   sdk.publishArtifact = async (type, id) => { calls.push(['publishArtifact', type, id]); return { type, id, shipped: true, publish: { kind: 'verified' } }; };
-  if (withBatch) sdk.publishArtifacts = async (targets) => { calls.push(['publishArtifacts', targets]); return envelope(targets); };
+  if (withBatch) sdk.publishArtifacts = async (targets, options, tap) => { calls.push(['publishArtifacts', targets]); return envelope(targets, options, tap); };
   return { sdk, calls };
 }
 
 const named = (calls, name) => calls.filter((c) => c[0] === name);
+// A publish the service refused by its answer (an HTTP 400): nothing was applied, so the build may send it again on its own. A failure
+// that does not prove that (a throw with no answer, a 5xx, a cut or short answer) may have been applied, and is never sent again
+// (publish-once-build.test.js).
+const { answeredPublish: answered400, answeredWords } = require('./helpers/refused-publish.js');
+// A publish refused before anything was sent: the session bound the call's tap (its last argument) and its client was handed no write
+// (engine/transport/sdk-session.js watching), then the SDK threw - a preflight refusal such as a target the workspace does not hold.
+const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
+const refusedUnsent = (message) => async (...args) => {
+  const tap = args[args.length - 1];
+  if (tap && typeof tap[WRITE_TAP] === 'function') tap[WRITE_TAP](null);
+  throw new Error(message);
+};
 
 test('with --publish, the enrichment defers its publish and the final phase sends one envelope', async () => {
   const { sdk, calls } = batchSdk();
@@ -95,7 +107,7 @@ test('an SDK without publishArtifacts publishes per target, entities before the 
 test('a failed envelope publishes each failed target again on its own', async () => {
   const failing = (targets) => targets.map(({ type, id }, i) => (i === 0
     ? { type, id, shipped: true, publish: { kind: 'verified' } }
-    : { type, id, shipped: false, publish: { kind: 'failed', error: new Error('envelope 400') } }));
+    : { type, id, shipped: false, publish: { kind: 'failed', error: answered400('envelope 400') } }));
   const { sdk, calls } = batchSdk({ envelope: failing });
   const warnings = [];
   await runSdkBuild(spec(), { sdk, apply: true, publish: true, warn: (w) => warnings.push(w) });
@@ -107,11 +119,67 @@ test('a failed envelope publishes each failed target again on its own', async ()
 });
 
 test('a refused envelope falls back to the per-target path unchanged', async () => {
-  const { sdk, calls } = batchSdk({ envelope: () => { throw new Error('ARTIFACT_NOT_FOUND: view/x not in workspace'); } });
-  await runSdkBuild(spec(), { sdk, apply: true, publish: true });
+  const { sdk, calls } = batchSdk({ envelope: refusedUnsent('ARTIFACT_NOT_FOUND: view/x not in workspace') });
+  const caught = await runSdkBuild(spec(), { sdk, apply: true, publish: true }).then(() => null, (e) => e);
+  // What was sent comes first: the envelope once, then each target on its own.
   assert.equal(named(calls, 'publishArtifacts').length, 1);
   const singles = named(calls, 'publishArtifact').map((c) => c[1]);
   assert.deepEqual(singles, ['form', 'view', 'app']);
+  assert.equal(caught, null, caught && caught.message);
+});
+
+// What the SDK answers for a publish it sent and got no usable answer to: no publish, and no refusal either. Counted as published, it let the
+// build end green over a table or an app that may not be live.
+const unaccounted = ({ type, id }) => ({ type, id, shipped: false, publish: { kind: 'unknown', error: new Error('the answer was lost') } });
+for (const [route, sdkOptions, sent] of [
+  ['the envelope', { envelope: (targets) => targets.map((t, i) => (i === 1 ? unaccounted(t) : { ...t, shipped: true, publish: { kind: 'verified' } })) }, ['publishArtifacts']],
+  ['the app\u2019s share of the envelope', { envelope: (targets) => targets.map((t) => (t.type === 'app' ? unaccounted(t) : { ...t, shipped: true, publish: { kind: 'verified' } })) }, ['publishArtifacts']],
+  ['a publish of its own', { withBatch: false }, ['publishArtifact']],
+]) {
+  test(`a publish answered \`unknown\` (${route}) is no publish: the build stops owed, and nothing is sent again`, async () => {
+    const { sdk, calls } = batchSdk(sdkOptions);
+    if (sdkOptions.withBatch === false) sdk.publishArtifact = async (type, id) => { calls.push(['publishArtifact', type, id]); return unaccounted({ type, id }); };
+    const halt = await runSdkBuild(spec(), { sdk, apply: true, publish: true, publishConcurrency: 1 }).then(() => assert.fail('the build ended green'), (e) => e);
+    const published = calls.filter((c) => /^publishArtifact/.test(c[0]));
+    assert.deepEqual([...new Set(published.map((c) => c[0]))], sent);
+    assert.equal(new Set(published.map((c) => JSON.stringify(c))).size, published.length, 'no publish is sent twice');
+    assert.equal(halt.code, 'publish-owed', halt.message);
+    assert.equal(halt.retry, 'never');
+    assert.match(halt.message, /it was not sent again/);
+    if (route === 'the envelope') assert.match(halt.message, /publish of default views of cnt_task was sent/, 'only the target left open is owed');
+  });
+}
+
+test('an envelope whose answers stand at other targets\' places proves none of them: the build stops owed, and nothing is sent again', async () => {
+  const answerOf = ([type, id]) => ({ type, id, shipped: type === 'view', publish: { kind: type === 'view' ? 'verified' : 'notApplicable' } });
+  const [view, app] = [['view', 'v1'], ['app', '0A000000-0000-4000-8000-000000000001', 'app One']];
+  const singles = [];
+  const runner = { mapLimit: (items, limit, fn) => Promise.all(items.map(fn)) };
+  const publish = (answers) => publishTargets({ publishArtifacts: async () => answers, publishArtifact: async (type, id) => { singles.push(id); return { type, id, publish: { kind: 'verified' } }; } }, runner, 1, [view], app, () => {});
+  await assert.rejects(publish([answerOf(app), answerOf(view)]), (e) => e.code === 'publish-owed' && e.retry === 'never' && /publish of view v1; app One was sent/.test(e.message));
+  // An answer that does not say whose it is proves nothing either: the SDK's names its type and id.
+  for (const drop of ['type', 'id']) {
+    const answers = [answerOf(view), answerOf(app)];
+    delete answers[0][drop];
+    await assert.rejects(publish(answers), (e) => e.code === 'publish-owed', `no ${drop}`);
+  }
+  // In place, each answer is its own target's, its id in whatever form.
+  const out = await publish([answerOf(view), { ...answerOf(app), id: `{${app[1].toLowerCase()}}` }]);
+  assert.deepEqual([out.appPublished, out.publishedTargets], [false, [view]], 'the app is published by its own answer alone');
+  assert.deepEqual(singles, []);
+});
+
+test('publishTargets counts a publish only by a kind that proves one: the app is not published by `unknown`, `notApplicable` or no kind', async () => {
+  const runner = { mapLimit: async (items, _limit, fn) => { const out = []; for (const item of items) out.push(await fn(item)); return out; } };
+  for (const [publish, proved, warned] of [
+    [{ kind: 'submitted' }, true, 0], [{ kind: 'verified' }, true, 0], [{ kind: 'unverifiable', reason: 'not read back' }, true, 1],
+    [{ kind: 'unknown' }, false, 1], [{ kind: 'someday' }, false, 1], [{ kind: 'notApplicable' }, false, 0], [{ kind: 'none' }, false, 0], [undefined, false, 0],
+  ]) {
+    const warnings = [];
+    const out = await publishTargets({ publishArtifact: async (type, id) => ({ type, id, publish }) }, runner, 1, [], ['app', 'a1', 'app A'], (w) => warnings.push(w), { keepGoing: true });
+    assert.equal(out.appPublished, proved, JSON.stringify(publish));
+    assert.equal(warnings.length, warned, `${JSON.stringify(publish)}: ${warnings.join('\n')}`);
+  }
 });
 
 const failure = (promise) => promise.then(() => assert.fail('the build was expected to halt'), (e) => e);
@@ -226,10 +294,10 @@ test('settleOwedPublishes: nothing owed is a no-op, and one target that cannot b
   // A's publish throws, B's succeeds.
   const publishOne = async (type, id) => {
     calls.push(`publishArtifact ${id}`);
-    if (id === 'defview-a') throw new Error('publish down');
+    if (id === 'defview-a') throw answered400('publish down');
     return { type, id, shipped: true, publish: { kind: 'verified' } };
   };
-  const refused = { publishArtifacts: async () => { calls.push('publishArtifacts'); throw new Error('envelope refused'); }, publishArtifact: publishOne };
+  const refused = { publishArtifacts: async (...args) => { calls.push('publishArtifacts'); return refusedUnsent('envelope refused')(...args); }, publishArtifact: publishOne };
   for (const nothing of [[], undefined, null, [['view']], 'defview-a']) await settleOwedPublishes(refused, nothing, () => assert.fail('no warning'));
   await settleOwedPublishes(null, [owedView('a')], () => assert.fail('no warning'));
   assert.deepEqual(calls, []);
@@ -239,13 +307,13 @@ test('settleOwedPublishes: nothing owed is a no-op, and one target that cannot b
   await settleOwedPublishes(refused, [owedView('a'), owedView('b')], (w) => warnings.push(w));
   assert.deepEqual(calls, ['publishArtifacts', 'publishArtifact defview-a', 'publishArtifact defview-b']);
   assert.equal(warnings.length, 1, warnings.join('\n'));
-  assert.match(warnings[0], /^the build stopped before its publish phase; publish view defview-a FAILED: publish down — the change is SAVED/);
+  assert.ok(warnings[0].startsWith(`the build stopped before its publish phase; publish view defview-a FAILED: ${answeredWords('publish down')} — the change is SAVED but the runtime still serves the previously published copy`), warnings[0]);
 
   // A failed envelope: each target is published again on its own, and again A throwing does not stop B.
   calls.length = 0;
   warnings.length = 0;
   const failed = {
-    publishArtifacts: async (targets) => { calls.push('publishArtifacts'); return targets.map(({ type, id }) => ({ type, id, shipped: false, publish: { kind: 'failed', error: new Error('envelope 400') } })); },
+    publishArtifacts: async (targets) => { calls.push('publishArtifacts'); return targets.map(({ type, id }) => ({ type, id, shipped: false, publish: { kind: 'failed', error: answered400('envelope 400') } })); },
     publishArtifact: publishOne,
   };
   await settleOwedPublishes(failed, [owedView('a'), owedView('b')], (w) => warnings.push(w));
@@ -257,9 +325,14 @@ test('settleOwedPublishes: nothing owed is a no-op, and one target that cannot b
 });
 
 test('publishTargets in the publish phase still halts on a thrown per-target publish, as it always did', async () => {
-  const provision = { publishArtifact: async () => { throw new Error('publish down'); } };
+  const provision = { publishArtifact: async () => { throw answered400('publish down'); } };
   const runner = { mapLimit: async (items, n, fn) => Promise.all(items.map(fn)) };
   await assert.rejects(publishTargets(provision, runner, 2, [['form', 'f1']], null, () => {}), /publish down/);
+  // One that threw with no answer may have been applied: it halts too, owed and never run again, and is not sent a second time.
+  let sent = 0;
+  const lost = { publishArtifact: async () => { sent += 1; throw new Error('socket hang up'); } };
+  await assert.rejects(publishTargets(lost, runner, 2, [['form', 'f1']], null, () => {}), (e) => e.code === 'publish-owed' && e.retry === 'never' && /publish of form f1 was sent/.test(e.message));
+  assert.equal(sent, 1);
 });
 
 test('publishTargets: a single target and an empty list never use the envelope', async () => {
@@ -274,8 +347,13 @@ test('publishTargets: a single target and an empty list never use the envelope',
   calls.length = 0;
   await publishTargets(provision, runner, 2, [], null, () => {});
   assert.deepEqual(calls, []);
-  // A result list of the wrong length is not trusted: every target is published on its own.
-  await publishTargets(provision, runner, 2, [['form', 'f1'], ['view', 'v1']], ['app', 'a1', 'app One'], () => {});
+  // A result list of the wrong length is not trusted, and does not show that nothing was sent: every target is owed, none is sent again.
+  await assert.rejects(publishTargets(provision, runner, 2, [['form', 'f1'], ['view', 'v1']], ['app', 'a1', 'app One'], () => {}), (e) => e.code === 'publish-owed' && e.retry === 'never');
+  assert.deepEqual(calls.map((c) => c[0]), ['publishArtifacts']);
+  // The same short answer from an envelope the session saw send nothing: every target is published on its own.
+  calls.length = 0;
+  const unsent = { ...provision, publishArtifacts: async (t, options, tap) => { calls.push(['publishArtifacts', t]); if (tap) tap[WRITE_TAP](null); return []; } };
+  await publishTargets(unsent, runner, 2, [['form', 'f1'], ['view', 'v1']], ['app', 'a1', 'app One'], () => {});
   assert.deepEqual(calls.map((c) => c[0]), ['publishArtifacts', 'publishArtifact', 'publishArtifact', 'publishArtifact']);
 });
 
@@ -284,7 +362,7 @@ test('publishTargets: a single target and an empty list never use the envelope',
 // build takes whenever tables and the app publish together, so it answers for itself.
 test('publishTargets reports whether the app\u2019s own publish went through, in the envelope or on its own', async () => {
   const runner = { mapLimit: async (items, n, fn) => Promise.all(items.map(fn)) };
-  const publishOf = (kind) => (kind === 'failed' ? { kind, error: new Error('publish refused') } : kind === 'unverifiable' ? { kind, reason: 'the published copy was not read back' } : { kind });
+  const publishOf = (kind) => (kind === 'failed' ? { kind, error: answered400('publish refused') } : kind === 'unverifiable' ? { kind, reason: 'the published copy was not read back' } : { kind });
   const outcome = (type, id, kind) => ({ type, id, shipped: kind === 'verified', publish: publishOf(kind) });
   // `envelope`: what the one envelope answers for [form, app]; `single`: what a publish on its own answers, by type.
   const run = async ({ envelope, single = {}, entities = [['form', 'f1']], app = ['app', 'a1', 'app One'] }) => {
@@ -308,8 +386,8 @@ test('publishTargets reports whether the app\u2019s own publish went through, in
 test('publishTargets: a refused envelope falls back to per-target publishes, and the app\u2019s own decides', async () => {
   const runner = { mapLimit: async (items, n, fn) => Promise.all(items.map(fn)) };
   const run = async (appKind) => (await publishTargets({
-    publishArtifacts: async () => { throw new Error('ARTIFACT_NOT_FOUND: view/x not in workspace'); },
-    publishArtifact: async (type, id) => ({ type, id, publish: type === 'app' && appKind === 'failed' ? { kind: 'failed', error: new Error('refused') } : { kind: appKind === 'unverifiable' && type === 'app' ? 'unverifiable' : 'verified' } }),
+    publishArtifacts: refusedUnsent('ARTIFACT_NOT_FOUND: view/x not in workspace'),
+    publishArtifact: async (type, id) => ({ type, id, publish: type === 'app' && appKind === 'failed' ? { kind: 'failed', error: answered400('refused') } : { kind: appKind === 'unverifiable' && type === 'app' ? 'unverifiable' : 'verified' } }),
   }, runner, 2, [['form', 'f1']], ['app', 'a1', 'app One'], () => {})).appPublished;
   assert.equal(await run('verified'), true);
   assert.equal(await run('unverifiable'), true);
@@ -321,7 +399,7 @@ test('publishTargets: a refused envelope falls back to per-target publishes, and
 // publish then took must not be in it, nor the app's own failure, nor an outcome that is not a refusal.
 test('publishTargets names each table whose publish stayed refused, in the envelope and on its own, and nothing else', async () => {
   const runner = { mapLimit: async (items, n, fn) => Promise.all(items.map(fn)) };
-  const refused = new Error('PublishXml refused');
+  const refused = answered400('PublishXml refused');
   const outcome = (type, id, kind) => ({ type, id, publish: kind === 'failed' ? { kind, error: refused } : { kind } });
   const failedOf = async ({ envelope, single = {}, batch = true }) => (await publishTargets({
     ...(batch ? { publishArtifacts: async (targets) => targets.map(({ type, id }, i) => outcome(type, id, envelope[i])) } : {}),
@@ -356,8 +434,8 @@ function aiBatchSdk({ envelope, single } = {}) {
   sdk.fetchArtifact = async (type, id, ...rest) => { calls.push(['fetchArtifact', type, id]); return fetched(type, id, ...rest); };
   const query = sdk.queryRecords;
   sdk.queryRecords = async (entity, ...rest) => {
-    if (entity === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (entity === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (entity === 'appmodule') return [{ appmoduleid: '00000000-0000-4000-8000-000000000012' }];
+    if (entity === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     if (entity === 'appsetting') return state.inForce ? [{ value: '2' }] : [];
     return query(entity, ...rest);
   };
@@ -384,7 +462,7 @@ test('with --publish, an app the envelope published is not published again for a
 });
 
 test('with --publish, an app the envelope could not publish is published again for a saved AI override, and the result is the proof\u2019s', async () => {
-  const failedApp = { kind: 'failed', error: new Error('publish refused') };
+  const failedApp = { kind: 'failed', error: answered400('publish refused') };
   const { sdk, calls } = aiBatchSdk({
     envelope: (targets) => targets.map(({ type, id }) => (type === 'app'
       ? { type, id, shipped: false, publish: failedApp }
@@ -402,7 +480,7 @@ test('with --publish, an app the envelope could not publish is published again f
 test('with --publish, an app the envelope could not publish but its own publish then did is not published a third time', async () => {
   const { sdk, calls } = aiBatchSdk({
     envelope: (targets) => targets.map(({ type, id }) => (type === 'app'
-      ? { type, id, shipped: false, publish: { kind: 'failed', error: new Error('envelope 400') } }
+      ? { type, id, shipped: false, publish: { kind: 'failed', error: answered400('envelope 400') } }
       : { type, id, shipped: true, publish: { kind: 'verified' } })),
   });
   const r = await runSdkBuild(aiSpec(), { sdk, apply: true, publish: true });
@@ -414,7 +492,7 @@ test('with --publish, an app the envelope could not publish but its own publish 
 // table, or the app's label. A line about a publish that failed or could not be confirmed says that, not `form <guid>`.
 test('publishTargets names what a target is for in every line it prints, and falls back to `type id` for one that is not named', async () => {
   const runner = { mapLimit: async (items, n, fn) => Promise.all(items.map(fn)) };
-  const down = (type, id) => ({ type, id, shipped: false, publish: { kind: 'failed', error: new Error('PublishXml 500') } });
+  const down = (type, id) => ({ type, id, shipped: false, publish: { kind: 'failed', error: answered400('PublishXml 400') } });
   const targets = [['form', 'f1', ['view Open Tickets', 'form Ticket']], ['view', 'v2']];
 
   // One envelope that fails, then each failed target alone (which fails again).

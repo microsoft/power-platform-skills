@@ -1,6 +1,6 @@
 'use strict';
 // The teardown command line's arguments (scripts/teardown-model-app.js), read: its usage text, its flag list, and what a parsed command
-// line asks for, or why it is refused. Pure — the parse is the host's (host/dataverse-auth.js parseArgs, validateFlags), and printing a
+// line asks for, or why it is refused. Pure - the parse is the host's (host/dataverse-auth.js parseArgs, validateFlags), and printing a
 // refusal and ending the process is the host's tail (scripts/host/teardown-arguments.js).
 
 const USAGE =
@@ -28,7 +28,7 @@ const TEARDOWN_FLAGS = Object.freeze({
  *   | { ok: false, code: 'ARGUMENT_MISSING', text: string, flags: object, env: unknown, specArg: unknown, workspaceArg: unknown }}
  */
 function readTeardownArguments({ positional, flags }, flagError) {
-  if (flagError) return { ok: false, code: 'FLAG_INVALID', text: `✗ ${flagError}\n${USAGE}\n` };
+  if (flagError) return { ok: false, code: 'FLAG_INVALID', text: `\u2717 ${flagError}\n${USAGE}\n` };
   const env = flags.env;
   const specArg = flags.spec || positional[0];
   const workspaceArg = flags.workspace;

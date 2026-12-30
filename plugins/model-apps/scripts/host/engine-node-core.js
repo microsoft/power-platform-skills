@@ -1,12 +1,12 @@
 'use strict';
 // The Node host of the model-apps engine (engine/index.js) over the ports its caller injects: what the engine may not reach for
-// itself — the legacy implementations the operations still delegate to, the capabilities a machine with the plugin installed has,
-// and the rollout flags read from this plugin's own switches — and the engine services (Node's URL parser and this plugin's
+// itself - the legacy implementations the operations still delegate to, the capabilities a machine with the plugin installed has,
+// and the rollout flags read from this plugin's own switches - and the engine services (Node's URL parser and this plugin's
 // version). The engine stays free of Node; this file is where Node meets it.
 //
 // A CLI shim calls createNodeEngine({ env, legacy, environment }) with the functions it ALREADY holds (its own module-scope
 // bindings), and never has them re-required here: several tests load a CLI with stubbed requires (tests/helpers/cli-harness.js
-// loadCli), and a port fetched from the real module would bypass those stubs. `env` is passed in for the same reason — the sandbox
+// loadCli), and a port fetched from the real module would bypass those stubs. `env` is passed in for the same reason - the sandbox
 // replaces `process`, and this file must not read the real one behind it.
 //
 // This module names none of the command-line scripts and none of the build: a shim that injects its own ports (verify among them)
@@ -18,7 +18,7 @@
 // engine and every operation descriptor are some 140 modules). A module that fails to load throws the same error, at the first creation.
 
 // The capabilities a machine with the plugin installed has. In this first cut the legacy implementations still do their own file,
-// network and process work, so these objects say only THAT the host can — they are not yet the conduit the work goes through,
+// network and process work, so these objects say only THAT the host can - they are not yet the conduit the work goes through,
 // except where a port adds a method (environment.readAppAccess, environment.verifyDeployment).
 const NODE_CAPABILITIES = Object.freeze({
   // 'files' also carries the one method an engine operation calls on it: spec.lint asks which page and web resource source files
@@ -39,13 +39,13 @@ const NODE_CAPABILITIES = Object.freeze({
 //
 // verify-model-app.js hands its check to ownVerifyCheck once, while Node is still evaluating it as the process's main module, and
 // keeps what it gets back in a binding of its own, which it hands to createNodeVerifyEngine. ownVerifyCheck wraps the check only
-// then: when the module it is handed IS require.main, is verify-model-app.js, and has not finished loading — so it is the real
+// then: when the module it is handed IS require.main, is verify-model-app.js, and has not finished loading - so it is the real
 // command, `node verify-model-app.js`, and nothing but that module's own first evaluation (and what it requires as it does) can
 // be running. The wrapper holds the check it was handed and calls only that: nothing here reads the module's public export
-// `verifyDeployment`, to recognise the check or to call it, so what the export holds later — another function, a non-function,
-// a getter, nothing — changes no verify. Asked at any other time, by any other module, or by the same script's source evaluated
+// `verifyDeployment`, to recognise the check or to call it, so what the export holds later - another function, a non-function,
+// a getter, nothing - changes no verify. Asked at any other time, by any other module, or by the same script's source evaluated
 // some other way (an in-process test harness compiles it with requires of its own, and is not the command line), it hands the
-// check back as it is, and that check, as any caller's, is handed a copy of its own — as every verify was before this host had a
+// check back as it is, and that check, as any caller's, is handed a copy of its own - as every verify was before this host had a
 // copy-free path. It wraps once per process: a second call, even one that meets every condition, gets its check back as it is.
 // It reads require.main and not require(): the engine calls the port while that module's first turn is still running, and a
 // require() of a module still loading hands back its exports marked as a circular dependency, and the build route's edge check
@@ -65,9 +65,61 @@ function ownVerifyCheck(entry, check) {
 // With no check at all, the verify host refuses: there is nothing it could verify with.
 const NO_VERIFY_CHECK = () => { throw new Error('the command line\'s own deployment check runs only in verify-model-app.js'); };
 
+// The build command line's own dry run (build-model-app.js main, then planThroughEngine), told apart from every other caller of
+// this module by a private token, never by an option, a flag, a port or anything else a caller can hand in. build-model-app.js asks
+// ownPlanEntry once, while Node is still evaluating it as the process's main module and before its first await, and keeps the token
+// in a binding of its own; a token is minted only then, by the test ownVerifyCheck and command-line-build.js ownBuildEntry make
+// (the module handed in IS require.main, is build-model-app.js and has not finished loading), and only with main()'s own builder of
+// its files ports, kept with the token. Any other time or caller gets null.
+//
+// The token is spent by runStockBuildCliPlanInternal, once: it builds the files ports with main()'s builder, composes one engine of
+// its own over them and runs the one request it is handed, so no caller's ports, options or engine ever hold the grant. The grant:
+//   stock validation  app.plan validates its spec copy with the stock build CLI's validator (engine/contract/app-spec.js
+//                     validateStockBuildCliPlanCopyInternal): the copy is reached only by the ports main() built itself, for every
+//                     dry run main() makes, whatever its flags;
+//   the parsed spec   for the ordinary offline plan alone (engine/support/stages.js ownedPlanSpecArg), the spec file is read and parsed HERE, by
+//                     readOwnedPlanSpec, and a plain schemaVersion 2 root is handed to the engine once as it is, rather than copied
+//                     by the encoding below and copied again for the plan: nothing but this process's own JSON.parse made it, main()
+//                     only reads it, and the engine freezes it in place in the bounded walk it makes of every input (snapshot.js
+//                     adopt). A large spec is then held once, not three times (a 220,000-row sample table is ~13 MiB per copy).
+// Any other spec - one migrateAppSpec replaced, a file that does not parse to such a root, a command line outside the grammar -
+// takes the copies every plan always took. This is trusted internal composition, kept to these call sites by the repository's
+// import and call-site checks (evals/model-apps/suite/scripts/tests/plan-owned-parse.test.js), not authenticated at run time; the
+// exported constructor, whatever it is handed, composes an ordinary engine, as createNodeEngine does: a caller's ports are handed
+// copies of their own and the general validator checks the spec.
+const BUILD_ENTRY = __dirname.slice(0, -'host'.length) + 'build-model-app.js';
+const PLAN_ENTRIES = new WeakMap();
+let planEntryMinted = false;
+function ownPlanEntry(entry, argv, buildFiles) {
+  const main = require.main;
+  if (planEntryMinted || !main || entry !== main || main.loaded !== false || main.filename !== BUILD_ENTRY || typeof buildFiles !== 'function') return null;
+  planEntryMinted = true;
+  const token = Object.freeze(Object.create(null));
+  PLAN_ENTRIES.set(token, { spec: Array.isArray(argv) ? require('../../engine/support/stages.js').ownedPlanSpecArg(argv) : null, root: undefined, read: false, files: buildFiles });
+  return token;
+}
+
+// The spec file of the ordinary offline plan, read and parsed as dataverse-auth.js readJsonArg reads `--spec @<file>` for
+// build-model-app.js (the path resolved as main() resolves it, then one readFileSync of it as UTF-8 and one JSON.parse), so a
+// missing, unreadable or malformed file throws the very error it always did, with nothing read twice. Answers { value } for
+// main() to use in place of its own read, or null when the token is not a minted one, was asked already, or its command line is
+// outside the grammar (main() then reads the file itself). Only a plain object with an own schemaVersion of 2 - which
+// migrateAppSpec hands back as it is - is kept as the root the engine may take as it is; a file is never opened or examined
+// beyond that one read to decide it.
+function readOwnedPlanSpec(token) {
+  const state = token !== null && typeof token === 'object' ? PLAN_ENTRIES.get(token) : undefined;
+  if (state === undefined || state.read || state.spec === null) return null;
+  state.read = true;
+  const file = require('node:path').resolve(state.spec.startsWith('@') ? state.spec.slice(1) : state.spec);
+  const value = JSON.parse(require('node:fs').readFileSync(file, 'utf8'));
+  const plain = value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
+  if (plain && Object.getOwnPropertyDescriptor(value, 'schemaVersion')?.value === 2) state.root = value;
+  return { value };
+}
+
 // The port methods of `ports` that are this host's own stock implementations, which only read the spec they are handed, by
 // identity with the fixed wrappers above, which this module alone makes (the command's check only through ownVerifyCheck). Nothing this module exports adds to
-// them: a function a caller hands in — whatever it is called, whatever it wraps — is never one of them, so it is handed a copy of
+// them: a function a caller hands in - whatever it is called, whatever it wraps - is never one of them, so it is handed a copy of
 // its own, as it always was. scripts/tests/spec-read-only.test.js runs the page-file check on deeply frozen specs, and pins that
 // a caller's writing delegate is handed a writable copy however it is passed in; the recorders run the command line's lint and
 // verify through both with the engine's frozen snapshot.
@@ -85,7 +137,7 @@ const hostPluginVersion = () => require('./plugin-version.js').pluginVersionOnce
 
 /**
  * The rollout flags, as data: the GenPage flags (feature-flags.js: env var, then the committed file, then off) and the declared
- * feature switches (declared-features.js), the latter under `declared:<name>` — the names engine/contract/spec-features.js uses.
+ * feature switches (declared-features.js), the latter under `declared:<name>` - the names engine/contract/spec-features.js uses.
  * @param {Record<string, string | undefined>} env
  */
 function rolloutFlags(env) {
@@ -106,7 +158,7 @@ const hostEnv = (options) => (options.env && typeof options.env === 'object' ? o
 // given as `undefined`. This turns such a request into the plain data it stands for, the way JSON would carry it:
 //   { input: { options: { authorizedDestructive: new Set(['x']), sampleData: undefined,
 //                         configurationBindings: { environmentVariables: new Map([['k', { value: 'v' }]]) } } } }
-//   →  { input: { options: { authorizedDestructive: ['x'], configurationBindings: { environmentVariables: [['k', { value: 'v' }]] } } } }
+//   ->  { input: { options: { authorizedDestructive: ['x'], configurationBindings: { environmentVariables: [['k', { value: 'v' }]] } } } }
 // An undefined property is left out (an absent key reads the same). A Set becomes the list of its members and a Map the list of
 // its [key, value] entries ONLY at ENCODED_POSITIONS, the plan options that engine/operations/app-plan.js PLAN_OPTIONS rebuilds;
 // there, a value that is not that collection or a list (an object, even one with a "length"; a collection of the other kind; a
@@ -117,12 +169,12 @@ const hostEnv = (options) => (options.env && typeof options.env === 'object' ? o
 // list, and the command line has always handed the engine just the entries), and a hole stays undefined, for the engine to refuse.
 // A cycle is kept as a cycle.
 //
-// Each object's own properties are read once, as descriptors (no getter runs), and copied by DEFINING own keys — never by
+// Each object's own properties are read once, as descriptors (no getter runs), and copied by DEFINING own keys - never by
 // assignment, which for a key "__proto__" would set the copy's prototype instead (JSON.parse makes "__proto__" an own data key).
 // The walk is iterative, so any depth a parsed file has is copied without overflowing the stack.
 const ENCODED_POSITIONS = Object.freeze([
   ...['authorizedDestructive', 'authorizedAdoption', 'authorizedOverwrite', 'authorizedWebResourceAdoption', 'authorizedWebResourceOverwrite',
-    'publicationRisk', 'configurationApprovals', 'configurationRetirements'].map((name) => ({ path: ['input', 'options', name], kind: 'set' })),
+    'publicationRisk', 'configurationApprovals', 'configurationRetirements', 'authorizedRoleGrants'].map((name) => ({ path: ['input', 'options', name], kind: 'set' })),
   ...['rows', 'tables'].map((name) => ({ path: ['input', 'options', 'commandStateApprovals', name], kind: 'set' })),
   ...['environmentVariables', 'connectionReferences'].map((name) => ({ path: ['input', 'options', 'configurationBindings', name], kind: 'map' })),
 ].map((p) => Object.freeze({ path: Object.freeze(p.path), kind: p.kind })));
@@ -132,7 +184,7 @@ const KIND_AT = new Map(ENCODED_POSITIONS.map((p) => [JSON.stringify(p.path), p.
 // A request this plugin's own command line hands over (lint-app-spec.js, verify-model-app.js): heldRequest(request) keeps it in a holder
 // this module makes and alone opens, so no frame of the command's holds the spec it parsed, only the holder. Handed to `run` as the
 // request itself, the holder is opened while the request is encoded, at the call: its request is encoded in its place and the holder
-// is emptied, so the parsed spec is let go of before the engine starts — it runs much of an operation within the call, and a caller's
+// is emptied, so the parsed spec is let go of before the engine starts - it runs much of an operation within the call, and a caller's
 // frames, still on the stack there, would otherwise hold a second copy beside the engine's (~18 MiB at 220,000 sample rows). It is
 // opened at the root, which every encoding visits, so a request the encoder passes on as it is (one made in another realm, say) still
 // reaches the engine whole, to be copied as any such request is. A holder is recognised by identity only (no trap or getter runs):
@@ -143,6 +195,20 @@ function heldRequest(request) {
   const holder = Object.freeze(Object.create(null));
   HELD_REQUESTS.set(holder, { request });
   return holder;
+}
+// The operation a request names: its own DATA property `op`, when that is a string - read as a descriptor, so no getter runs, and
+// off the request a holder keeps without opening the holder. Anything else (no request, no name, a name behind an accessor, a
+// proxy that refuses the look) names none here, and the engine answers it as it always did.
+function namedOperation(request) {
+  const slot = request !== null && typeof request === 'object' ? HELD_REQUESTS.get(request) : undefined;
+  const header = slot ? slot.request : request;
+  if (header === null || typeof header !== 'object') return undefined;
+  try {
+    const held = Reflect.getOwnPropertyDescriptor(header, 'op');
+    return held && 'value' in held && typeof held.value === 'string' ? held.value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 function openHeldRequest(value, path) {
   const slot = path && path.length === 0 && HELD_REQUESTS.get(value);
@@ -221,12 +287,16 @@ function collectionEntries(kind, value) {
 // or function is passed on as it is (anything that is not plain data here) or a cycle is kept as one. Only an owned encoding is
 // handed to the engine to freeze in place (createNodeEngine): nothing of the caller's is in it, so the caller cannot change it
 // afterwards, and every object and list in it is a fresh one of this realm, which the engine's own copy would accept as it is.
-function encode(request) {
+// `kept` is the parsed spec root of the build command line's ordinary offline plan (readOwnedPlanSpec), or null: found at the
+// request's input.spec, it is passed on as it is - not walked and not copied - and the encoding still counts as owned, since this
+// module made it from the file it read and nothing else holds it but main(), which only reads it.
+function encode(request, kept = null) {
   const ancestors = new Map();
   const stack = [];
   let owned = true;
   // The encoded form of `value` at `path` (null past the deepest position): a value now, or a copy whose frame is filled below.
   const enter = (value, path) => {
+    if (kept !== null && value === kept && path && path.length === 2 && path[0] === 'input' && path[1] === 'spec') return value;
     value = openHeldRequest(value, path);
     if (typeof value === 'function') owned = false;
     if (value === null || typeof value !== 'object') return value;
@@ -280,12 +350,14 @@ function encodeRequest(request) {
  * @param {object} [options.journal] methods of the journal port (app.teardown's lease, fence and workspace evidence)
  * @param {object} [options.tokens] a token source for the engine (engine/tokens.js); with one, each run's own tokens are scrubbed from
  *   its envelope
- * @param {string} [options.profile] 'local', the default and the only one — this host is the command line
+ * @param {string} [options.profile] 'local', the default and the only one - this host is the command line
  * @param {string[]} [options.capabilities] which capabilities to supply (default: all a Node host has)
  * @param {string} [options.pluginVersion] the version the engine's 'facts' service is given in place of this plugin's own
  * @param {boolean} [options.defaults] fill the ports the caller did not give from `fill` (only host/engine-node-host.js passes one)
  * @param {{ legacy: () => object, environment: () => object, tokens: (env: object) => object }} [fill] the default ports, as factories:
- *   each is called only at the point that needs it, so a capability that is not supplied never has its default made or its port read
+ *   each is called only at the point that needs it, so a capability that is not supplied never has its default made or its port read.
+ *   `environment` and `files` are told whether the caller left every port to them (no `legacy`, `environment`, `files` or `journal` of
+ *   its own): only then are app.build's defaults the stock composition (host/build-apply-node.js), whose root may hold a write permission
  */
 function createNodeEngine(options, fill = null) {
   return composeNodeEngine(options, fill, null);
@@ -304,21 +376,56 @@ function createNodeVerifyEngine(options, check) {
   return composeNodeEngine(options, null, { verifyDeployment: typeof check === 'function' ? check : NO_VERIFY_CHECK });
 }
 
-function composeNodeEngine(options, fill, stockEnvironment) {
-  // `options` is read property by property, by name, in this order — never copied or spread — so an inherited profile or capability
+/**
+ * The engine build-model-app.js's dry run falls back to when it holds no token (main() was not the process's main module): exactly
+ * createNodeEngine's engine, over whatever options it is handed. It never grants stock validation or the parsed spec, whatever
+ * else it is handed (extra arguments are ignored): a caller's ports are handed copies of their own and the general validator checks
+ * the spec, as with any other engine (the dispatcher's, an embedding host's through the public entry). The grant is
+ * runStockBuildCliPlanInternal's alone.
+ * @param {object} options as createNodeEngine's
+ */
+function createStockBuildCliPlanEngineInternal(options) {
+  return composeNodeEngine(options, null, null);
+}
+
+/**
+ * Only for build-model-app.js's dry run (planThroughEngine), with the token ownPlanEntry minted for it: the token is taken first,
+ * before the request is looked at, any port is built or anything yields, so a token runs at most one request. With a minted token,
+ * the files ports are built once with main()'s own builder, one engine is composed over them that tells app.plan the spec copy it
+ * validates is reached by no caller's port, reader, plan host or delegate, so validation may build each sample table's choice
+ * index once per traversal (engine/contract/app-spec.js validateStockBuildCliPlanCopyInternal), and, for the ordinary offline plan,
+ * hands app.plan the spec main() parsed (see ownPlanEntry); its one run is answered. Answers null, having built and run nothing,
+ * for anything but a token not yet taken: the caller then composes an ordinary engine.
+ * @param {object} entry the token ownPlanEntry handed build-model-app.js
+ * @param {object} request the request to run, as engine.run takes it
+ */
+function runStockBuildCliPlanInternal(entry, request) {
+  const plan = entry !== null && typeof entry === 'object' ? PLAN_ENTRIES.get(entry) : undefined;
+  if (plan === undefined) return null;
+  PLAN_ENTRIES.delete(entry);
+  const buildFiles = plan.files;
+  plan.files = null;
+  return composeNodeEngine({ env: process.env, files: buildFiles() }, null, null, plan).run(request);
+}
+
+function composeNodeEngine(options, fill, stockEnvironment, plan = null) {
+  // `options` is read property by property, by name, in this order - never copied or spread - so an inherited profile or capability
   // list counts and an own property this function does not name is never evaluated (a getter included).
-  const { legacy = {}, environment = {}, files = {}, journal = {}, defaults = false, profile = 'local' } = options;
+  const { legacy: ownLegacy, environment: ownEnvironment, files: ownFiles, journal: ownJournal, defaults = false, profile = 'local' } = options;
+  const [legacy, environment, files, journal] = [ownLegacy, ownEnvironment, ownFiles, ownJournal].map((own) => (own === undefined ? {} : own));
   // This host is the command line: its ports are this machine's files, `az` and browser, and its diagnostics are full. A service
   // builds its own host with its own ports under `hosting`; it never borrows this one. The name is checked before any default is
   // made, so a refused profile constructs nothing.
   if (profile !== 'local') throw new TypeError(`createNodeEngine: the Node host is the command line and runs the 'local' profile only (got ${JSON.stringify(profile)})`);
   const filled = defaults && fill ? fill : null;
+  // Whether every port is this host's own default: a caller's port, even an empty one, is not the stock composition.
+  const stock = filled !== null && [ownLegacy, ownEnvironment, ownFiles, ownJournal].every((own) => own === undefined);
   const env = hostEnv(options);
   const supplied = options.capabilities || Object.keys(NODE_CAPABILITIES);
   const ports = { legacy: { ...(filled && filled.legacy ? filled.legacy() : {}), ...legacy } };
   for (const name of supplied) if (Object.prototype.hasOwnProperty.call(NODE_CAPABILITIES, name)) ports[name] = NODE_CAPABILITIES[name];
-  if (ports.environment) ports.environment = { ...ports.environment, ...stockEnvironment, ...(filled ? filled.environment() : {}), ...environment };
-  if (ports.files) ports.files = { ...ports.files, ...(filled && filled.files ? filled.files() : {}), ...files };
+  if (ports.environment) ports.environment = { ...ports.environment, ...stockEnvironment, ...(filled ? filled.environment(stock) : {}), ...environment };
+  if (ports.files) ports.files = { ...ports.files, ...(filled && filled.files ? filled.files(stock) : {}), ...files };
   if (ports.journal) ports.journal = { ...ports.journal, ...journal };
   // The dispatcher's engine reads each token once per identity and environment for the whole batch, and scrubs each run's own tokens
   // from that run's envelope (engine/tokens.js, engine/redaction.js). A CLI shim is given neither: it is a process per step, and keeps
@@ -332,7 +439,7 @@ function composeNodeEngine(options, fill, stockEnvironment) {
   // an engine in a service keeps the default ('safe') and answers a throw with the engine's projection instead.
   // The engine services: Node's WHATWG URL parser, for the App Spec contract's URL rules, and this plugin's own version, read from
   // its manifest once, here. Null when it cannot be read: the engine then has no 'facts' service and refuses the operations that
-  // need it by name (SERVICE_UNAVAILABLE) — an unreadable running version is not a finding about the spec. `options.pluginVersion`
+  // need it by name (SERVICE_UNAVAILABLE) - an unreadable running version is not a finding about the spec. `options.pluginVersion`
   // is a caller's version in its place: app-teardown-plan.js, which has shown the version is never compared, and verify-model-app.js,
   // which hands the version as the engine compares it ('0' when the manifest's is unusable) and puts a refusal back in its own words.
   const version = options.pluginVersion !== undefined ? options.pluginVersion : hostPluginVersion();
@@ -342,26 +449,84 @@ function composeNodeEngine(options, fill, stockEnvironment) {
   // (a 220,000-row sample table is ~13 MiB per copy). A request with anything passed on as it is is copied by the engine as before.
   // The set is a LocalInputs (engine/support/local-inputs.js), which also hands the engine what only this host gives it: Node's own UTF-8
   // decoder, for the earlier spec a download decodes whole, and the names of the port methods that are this host's own stock
-  // implementations and only read the spec they are handed, recognised by identity — the plugin's own functions, never a
-  // caller's (readOnlyPorts) — so a run hands those the admitted spec itself and any other a copy of its own.
+  // implementations and only read the spec they are handed, recognised by identity - the plugin's own functions, never a
+  // caller's (readOnlyPorts) - so a run hands those the admitted spec itself and any other a copy of its own.
   const { LocalInputs } = require('../../engine/support/local-inputs.js');
   const ownedInputs = new LocalInputs({ decodeReplace: require('./node/ports/utf8.js').utf8Port().decodeReplace, readOnlyPorts: readOnlyPorts(ports) });
   // The engine is handed ONE capability object (engine/index.js): the ports bound above are its members, so which capabilities this
   // host has is read off the bindings themselves (one source: the names and the ports cannot disagree), and the engine takes each
   // member once, here. A run still checks, once a request is admitted, that each method it needs is bound.
-  const engine = require('../../engine/index.js').createEngine({
+  // The capability object is taken as the public entry takes it (engine/capability-object.js), and the engine is made by the internal
+  // factory, because this host hands one thing the public entry does not accept: the command line's own reading of what a run hands
+  // back (command-line-redaction.js says why it is not the reading an embedding host gets). This module is the only one outside the
+  // engine that requires the factory, and the only one that hands a reading (scripts/tests/architecture-engine-layers.test.js).
+  const taken = require('../../engine/capability-object.js').takeCapabilities({
     profile, diagnostics: 'full', rollout: rolloutFlags(env), url, pluginVersion: version, ...ports, inputs: ownedInputs,
   });
+  // The token's grant (runStockBuildCliPlanInternal), asked by the engine once, as it admits an app.plan request, with the input it
+  // is about to snapshot (create-with-profile.js): 'owned' when that is the input this engine's first run encoded for app.plan and
+  // that input's spec is the root readOwnedPlanSpec parsed, passed on as it is; 'stock' when it is that input otherwise; null for
+  // any other value, and from the second asking on (the asking is spent before the identity is compared). A function, not a flag:
+  // no Boolean, own or inherited, grants either.
+  let planInput;
+  let handOff = false;
+  const planGrant = plan === null ? null : (offered) => {
+    const asked = planInput;
+    planInput = null;
+    return asked !== undefined && asked !== null && offered === asked ? (handOff ? 'owned' : 'stock') : null;
+  };
+  const engine = require('../../engine/create-with-profile.js').createEngineWithProfile(taken.ports, taken.profile, taken.options, {
+    redaction: require('./command-line-redaction.js').openCommandLineReading,
+    ...(planGrant !== null ? { stockBuildCliPlan: planGrant } : {}),
+  });
   const run = (request, hooks) => {
-    const { value, owned } = encode(request);
+    // The token binds this engine's FIRST run only, and only an app.plan one: the right to it is spent here, before anything below
+    // can throw or reject, so a run that fails before encoding leaves no grant behind; the parsed root is passed on at most once.
+    const first = plan !== null && planInput === undefined;
+    if (first) planInput = null;
+    // The operation the request names is loaded, and its descriptor checked, BEFORE the request's input is looked at (the encoding
+    // below walks all of it). While every descriptor was loaded as the engine was made, an operation whose file could not be loaded
+    // was the answer before any request existed; it is still the answer before anything of the request but its name is read. This
+    // host's diagnostics are full (below), under which the engine rejects with the module's own error: so does this.
+    const named = namedOperation(request);
+    if (named !== undefined) {
+      try { require('../../engine/operations/registry.js').findOperation(named); } catch (error) { return Promise.reject(error); }
+    }
+    const kept = first && named === 'app.plan' && plan.root !== undefined ? plan.root : null;
+    const { value, owned } = encode(request, kept);
     const input = owned && value !== null && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'input') ? value.input : null;
     if (input !== null && typeof input === 'object') ownedInputs.add(input);
+    if (first) {
+      planInput = named === 'app.plan' && input !== null && typeof input === 'object' ? input : null;
+      handOff = planInput !== null && kept !== null && planInput.spec === kept;
+    }
     // The request is read now, at the call (a caller that changes its object afterwards changes nothing), and the engine starts
     // within the call: it snapshots the input and reads the identity, the hooks and the ports before it first yields
     // (engine/tokens.js), and a host serving several callers names the next one as soon as the call returns.
     return engine.run(value, hooks);
   };
   return Object.freeze({ describe: engine.describe, run });
+}
+
+/**
+ * Loads what a run of the native operation `id` through createNodeEngine loads anyway, ahead of it: for a command that is waiting for
+ * something else meanwhile (the download's sign-in, host/app-read-download.js signInCheck). It makes no engine and runs nothing. A module
+ * that cannot be loaded is left alone here: Node keeps none whose evaluation threw, so the run loads it again at the point it always did
+ * and answers with that module's own error.
+ * @param {string} id
+ */
+function prepareNodeRun(id) {
+  for (const load of [
+    () => require('./node/url.js'),
+    () => require('../../engine/support/local-inputs.js'),
+    () => require('./node/ports/utf8.js'),
+    () => require('../../engine/capability-object.js'),
+    () => require('../../engine/create-with-profile.js').prepareNativeRuns(),
+    () => require('./command-line-redaction.js'),
+    () => { const { findOperation, loadImplementation } = require('../../engine/operations/registry.js'); loadImplementation(findOperation(id)); },
+  ]) {
+    try { load(); } catch { /* the run meets it, and says so */ }
+  }
 }
 
 /**
@@ -377,4 +542,15 @@ function rethrow(envelope) {
   throw failure;
 }
 
-module.exports = { createNodeEngine, createNodeVerifyEngine, ownVerifyCheck, encodeRequest, ENCODED_POSITIONS, heldRequest, rolloutFlags, rethrow, NODE_CAPABILITIES };
+/**
+ * What a preview shim does with a `spec.render` envelope that is not ok: a SPEC_INVALID answer has the validator's errors printed one
+ * to a line and the process exit 1, so the maker is told what to fix rather than shown a stack; any other is rethrown (above).
+ */
+function rethrowOrExitOnInvalidSpec(envelope) {
+  if (!envelope.error || envelope.error.code !== 'SPEC_INVALID') rethrow(envelope);
+  require('./output-redaction.js').makeWritesBlocking(process.stdout, process.stderr);
+  process.stderr.write(`Invalid App Spec:\n${envelope.error.details.errors.map((e) => `  - ${e}`).join('\n')}\n`);
+  process.exit(1);
+}
+
+module.exports = { createNodeEngine, createNodeVerifyEngine, createStockBuildCliPlanEngineInternal, runStockBuildCliPlanInternal, prepareNodeRun, ownVerifyCheck, ownPlanEntry, readOwnedPlanSpec, encodeRequest, ENCODED_POSITIONS, heldRequest, rolloutFlags, rethrow, rethrowOrExitOnInvalidSpec, NODE_CAPABILITIES };

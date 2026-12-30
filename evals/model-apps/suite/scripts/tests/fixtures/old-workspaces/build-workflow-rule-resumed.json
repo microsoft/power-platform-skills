@@ -2,8 +2,7 @@
   "description": "The folder build workflow-rule-resumed starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/build/workflow-rule-resumed.jsonl",
-    "sha": "a73ed287dc592de94481d792b6f67c9f0f4bea22",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "90930f40d0fd5728cd8443997e06f7094ee5435d710a625fcde816708443796b"
   },
   "cwd": "<run>/app",
   "files": [

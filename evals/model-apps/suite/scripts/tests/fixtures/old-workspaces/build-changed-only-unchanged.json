@@ -2,8 +2,7 @@
   "description": "The folder build changed-only-unchanged starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/build/changed-only-unchanged.jsonl",
-    "sha": "6ff71046fde22abf6a8a54ec381aafe0d9ecbb5a",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "206d148bb2bdef80c6ba73f2b99410cd493fdb82ae6fe1b636c0bc2cf82123cc"
   },
   "cwd": "<run>/app",
   "files": [

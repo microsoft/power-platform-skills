@@ -62,7 +62,7 @@ function validateAppTheme(theme, { path = KEY } = {}) {
       only(theme.logo, LOGO_FIELDS, `${path}.logo`);
       if (theme.logo.webResourceName === undefined && theme.logo.tooltip === undefined) errors.push(`${path}.logo needs webResourceName or tooltip`);
       const name = theme.logo.webResourceName;
-      // The header logo is an image web resource of the environment, e.g. "contoso_/images/logo.svg" — never a URL:
+      // The header logo is an image web resource of the environment, e.g. "contoso_/images/logo.svg" - never a URL:
       // the app would load it from another origin, which the SDK's logo check refuses anyway (APP_THEME_LOGO_INVALID).
       if (name !== undefined && (typeof name !== 'string' || !name.trim() || /^[a-z][a-z0-9+.-]*:|^\/\//i.test(name))) {
         errors.push(`${path}.logo.webResourceName must name an image web resource (e.g. "contoso_/images/logo.svg"), not a URL`);

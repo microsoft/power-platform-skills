@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -36,6 +36,22 @@ test('lint-pcf rejects valued --strict before reading manifests', async () => {
   assert.equal(cli.exitCode, 1);
   assert.match(cli.stderrText(), /--strict does not take a value/);
   assert.equal(cli.stdoutText(), '');
+});
+
+test('lint-pcf masks a credential a manifest or a file name holds: it starts no program and obtains no token, so it reads what it prints itself', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-lint-named-'));
+  try {
+    const manifest = path.join(dir, 'ControlManifest.Input.xml');
+    fs.writeFileSync(manifest, fs.readFileSync(fixture, 'utf8').replace(/ of-type="[^"]*"/, ' of-type-group="client_secret=Fak3~N0t.1A~R3al-Va1ue_7x"'));
+    for (const argv of [['--manifest', manifest], ['--manifest', path.join(dir, 'client_secret=Fak3~N0t.1A~R3al-Va1ue_7x')]]) {
+      const cli = await run(argv);
+      assert.equal(cli.exitCode, 1);
+      assert.match(cli.stdoutText(), /client_secret=<token>/);
+      assert.equal(`${cli.stdoutText()}${cli.stderrText()}`.includes('Fak3~N0t.1A~R3al-Va1ue_7x'), false, cli.stdoutText());
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
 });
 
 test('lint-pcf fails with structured JSON when a project contains no manifests', async () => {

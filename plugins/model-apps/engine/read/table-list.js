@@ -1,9 +1,9 @@
 'use strict';
-// The tables of an environment, optionally the ones named by a search — what `pac model list-tables [--search <terms>]` answered, read
+// The tables of an environment, optionally the ones named by a search - what `pac model list-tables [--search <terms>]` answered, read
 // through one port method, `findTables(term, options)`: the vendored SDK's findTables, which reads the environment's table definitions
-// once per call —
+// once per call -
 //   GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity
-// — and keeps the tables whose logical name, schema name or display name contains `term`, whatever the letter case (no term: every
+// - and keeps the tables whose logical name, schema name or display name contains `term`, whatever the letter case (no term: every
 // table). `options` is `{ customOnly: true }` for --type custom (the SDK's own option, the platform's IsCustomEntity flag) and
 // absent otherwise. scripts/list-tables.js says what each flag means to the planner; this module is that script's logic, unchanged.
 
@@ -66,7 +66,7 @@ async function mapBounded(items, limit, fn) {
 }
 
 /**
- * The terms of a listing, and its type checked — the part read before any table is: scripts/list-tables.js's export runs it before it
+ * The terms of a listing, and its type checked - the part read before any table is: scripts/list-tables.js's export runs it before it
  * makes its SDK, as it always did. The arguments are read as they always were (terms once, then type), whatever their type: a caller's
  * bag is used as given, and only the operation's declared input is typed.
  * @param {{ terms?: string[], type?: 'custom'|'standard'|'all' }} args
@@ -105,7 +105,7 @@ async function listTablesOf(args, terms, findTables) {
     for (const table of await find(undefined)) if (!every.has(keyOf(table))) every.set(keyOf(table), table);
     for (const term of terms) if (every.has(term.toLowerCase())) add(every.get(term.toLowerCase()));
   } else {
-    // One read per term, a few at a time (each is a read of the environment's whole table list, which the SDK does not cache) — or one read, for
+    // One read per term, a few at a time (each is a read of the environment's whole table list, which the SDK does not cache) - or one read, for
     // every table. The answers are joined in the order of the terms, whichever read finishes first.
     const answers = await mapBounded(terms.length ? terms : [undefined], READ_CONCURRENCY, find);
     for (const answer of answers) for (const table of answer) add(table);

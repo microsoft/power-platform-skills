@@ -2,11 +2,11 @@
 // The reviewed catalogue of BUILT-IN Dataverse operations a generative page may bind: exactly WhoAmI and RetrieveVersion.
 //
 // WHY A FIXED CATALOGUE, AND WHAT IT DOES NOT CLAIM. Custom API discovery (list-custom-apis.js) reads the `customapi` table, and these two are
-// not rows of it: they are messages the platform defines, described only in the service's $metadata document (many megabytes — about 19.6 MB was
+// not rows of it: they are messages the platform defines, described only in the service's $metadata document (many megabytes - about 19.6 MB was
 // measured on one environment), and even that document would not prove that the page's player supports a call or that the signed-in user may make
 // it. So nothing here asks an environment anything. The two entries were checked against their documented contracts, and every answer says what
 // was NOT checked: the environment, the player runtime and the user's privileges (VERIFICATION). Listing an operation is an offer, not a check
-// that the environment has it — a page's first call can still answer 404 — and growing the set is a reviewed code change, never a setting.
+// that the environment has it - a page's first call can still answer 404 - and growing the set is a reviewed code change, never a setting.
 //   WhoAmI           https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/whoami
 //                    -> WhoAmIResponse { BusinessUnitId, UserId, OrganizationId: Edm.Guid }
 //   RetrieveVersion  https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveversion
@@ -42,8 +42,8 @@ function deepFreeze(value) {
 
 const VERIFICATION = deepFreeze({ mode: 'catalogue-only', environment: 'not-checked', runtime: 'not-checked', privileges: 'not-checked' });
 
-// The descriptors, in catalogue order. `parameters: []` is "no inputs" — unlike a Custom API's empty `parameterKinds`, which can sit beside
-// lookup inputs (list-custom-apis.js lookupParameters) — and `parameterKinds: {}` is the wire map that says the same. `outputPrivacy` names what
+// The descriptors, in catalogue order. `parameters: []` is "no inputs" - unlike a Custom API's empty `parameterKinds`, which can sit beside
+// lookup inputs (list-custom-apis.js lookupParameters) - and `parameterKinds: {}` is the wire map that says the same. `outputPrivacy` names what
 // a result reveals: WhoAmI answers the signed-in user's identifiers, so a page shows them only as the maker-requested feature, never logs them.
 const OPERATIONS = deepFreeze([
   {
@@ -103,7 +103,7 @@ function authoringError(code) {
 const isPlainEntry = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
- * The frozen descriptor of a reviewed operation, for an EXACT name only — no case, prefix, namespace or display-name folding — or null.
+ * The frozen descriptor of a reviewed operation, for an EXACT name only - no case, prefix, namespace or display-name folding - or null.
  * @param {unknown} name
  * @returns {object|null}
  */
@@ -121,7 +121,7 @@ function getDataverseOperationCatalogue() {
 
 /**
  * The `actionBindings` wire entry of a reviewed operation: a fresh object of exactly four keys, built from the catalogue. It accepts only a
- * descriptor structurally equal to the current canonical one — an altered descriptor is refused, not repaired — and throws an Error with a
+ * descriptor structurally equal to the current canonical one - an altered descriptor is refused, not repaired - and throws an Error with a
  * fixed `code` and message otherwise. It checks no gate and no selection: its caller must already hold an enabled gate and the maker's
  * affirmative selection of this operation. Discovery never calls it.
  */
@@ -135,7 +135,7 @@ function toActionBinding(descriptor) {
 
 /**
  * Whether `entry` is a NEWLY AUTHORED wire row of a reviewed operation: exactly the four keys toActionBinding gives it, with the catalogue's
- * values — `isFunction: true`, no bound target, no inputs, no other property. { ok: true } or { ok: false, code, message }. It is not used to
+ * values - `isFunction: true`, no bound target, no inputs, no other property. { ok: true } or { ok: false, code, message }. It is not used to
  * judge or repair a binding a page already holds: a preserved or downloaded entry stays as it is.
  */
 function validateReviewedDataverseBinding(entry) {

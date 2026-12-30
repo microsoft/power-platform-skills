@@ -375,6 +375,20 @@ test('a lost dashboard publish the org never applied blocks the dashboard in lat
   });
 });
 
+test('a contradictory SDK dashboard publish stops owed and is not sent again', async () => {
+  await withDashboards(true, async () => {
+    const wire = createManagedWire();
+    const dir = makeTempDir('declared-dash-');
+    wire.script((e) => e.method === 'POST' && /^PublishXml$/i.test(e.path), {
+      statusCode: 200, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, unapplied: true,
+    });
+    const r = await build(wire, dir, makeSpec());
+    assert.equal(r.err?.code, 'publish-owed', chainText(r.err));
+    assert.equal(r.publishes.length, 1);
+    assert.equal(storeOf(dir).readGroup('dashboard', KEY).committed.publication.state, 'unconfirmed');
+  });
+});
+
 // --- the round trip: the typed dashboard approvals, verify and the explicit managed download ----------------------------------
 
 test('--authorize adopt|overwrite:dashboard:<key> and a tile\'s overwrite are read in any case, typed or not; an adopt of a tile, an undeclared key or an ambiguous one is refused', async () => {

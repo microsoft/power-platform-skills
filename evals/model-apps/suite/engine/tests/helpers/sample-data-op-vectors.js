@@ -4,13 +4,26 @@
 // calls it, over the same stand-in SDK and reads: the steps, the warning lines, every insert sent, the ids recorded and the refusal must
 // be the phase's own, call for call. Plain ECMAScript, so the SAME vectors run in Node and inside a hosted realm (helpers/hosted-realm.js).
 //
-// The scenarios: a plan with and without the data-model phase in the same build; an insert of a keyed and a keyless group; an insert
-// whose answer is lost (a dropped connection after the request left), which must stop with SAMPLE_DATA_OUTCOME_UNKNOWN and not send the
-// insert again; a re-run after that stop, which must find the keyed rows already there and insert none of them twice; a re-run within one
-// invocation after a later step stopped, which must not send a keyless group's proved insert again. Then a host missing a port method:
+// The scenarios: a plan with and without the data-model phase in the same build; an insert of two keyed groups; a keyless group (rows a
+// later build could not match), added while its table is empty and left out, with a warning, once it has rows; an insert whose answer is lost (a dropped connection after the request left),
+// which must stop with SAMPLE_DATA_OUTCOME_UNKNOWN and not send the insert again; a re-run after that stop, which must find the keyed rows
+// already there and insert none of them twice; a re-run within one invocation after a later step stopped, which must insert neither group
+// twice. Then a host missing a port method:
 // refused CAPABILITY_UNAVAILABLE, naming it, before any row is read or any request is sent.
 
 const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
+// The engine these vectors run through: the public entry's, unless a caller hands another for the length of its call (a test of what
+// the command line is answered hands the command line's: helpers/command-line-engine.js). One call at a time.
+let makeEngine = createEngine;
+async function withEngine(given, body) {
+  const before = makeEngine;
+  makeEngine = given || createEngine;
+  try {
+    return await body();
+  } finally {
+    makeEngine = before;
+  }
+}
 const { makeRunner } = require('../../../../../../plugins/model-apps/engine/features/tables/entity-provision.js');
 const { sampleDataPhase } = require('../../../../../../plugins/model-apps/engine/build/writer/sample-data.js');
 const { sampleSteps } = require('../../../../../../plugins/model-apps/engine/build/sample-rows.js');
@@ -21,7 +34,7 @@ const CAPABILITIES = ['environment'];
 const plain = (value) => (value === undefined ? '<undefined>' : JSON.parse(JSON.stringify(value)));
 const GUID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-// A customer table whose rows are keyed by their name, and a ticket table whose rows have no name (no key a re-run can match them by).
+// A customer and a ticket table whose rows are keyed by their name; KEYLESS_TICKETS have no name (no key a re-run can match them by).
 const SPEC = {
   solution: { uniqueName: 'ContosoSolution', publisherPrefix: 'contoso' },
   app: { name: 'Contoso' },
@@ -35,8 +48,9 @@ const SPEC = {
 };
 const ROWS = {
   contoso_customer: [{ contoso_name: 'Fabrikam', contoso_tier: 'Pro' }, { contoso_name: 'Northwind', contoso_tier: 'Basic' }],
-  contoso_ticket: [{ contoso_note: 'first' }, { contoso_note: 'second' }],
+  contoso_ticket: [{ contoso_name: 'T1', contoso_note: 'first' }, { contoso_name: 'T2', contoso_note: 'second' }],
 };
+const KEYLESS_TICKETS = [{ contoso_note: 'first' }, { contoso_note: 'second' }];
 const DATA_MODEL = {
   entities: {
     contoso_customer: { logicalName: 'contoso_customer', entitySetName: 'contoso_customers' },
@@ -51,10 +65,12 @@ function environment() {
 }
 
 // A stand-in Maker SDK over `env`: seedRecordGraph inserts a group's rows as CreateMultiple does — a keyed group (matchOn) finds each
-// row already there by its key and inserts only the rest, a keyless one inserts every row — and answers one id per row. `lose` names a
+// row already there by its key and inserts only the rest, a group without one inserts every
+// row — and answers one id per row. `lose` names a
 // table whose insert leaves and whose answer is lost (the rows are written, the connection drops): the SDK's ConnectionError of status 0.
 function standInSdk(env, log, { lose = null } = {}) {
   return {
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
     async seedRecordGraph(groups) {
       const group = groups[0];
       const table = group.entityLogical;
@@ -81,10 +97,17 @@ function standInSdk(env, log, { lose = null } = {}) {
   };
 }
 
-// The provisioning library's reads the phase may make (an entity's metadata for a table the data model does not name): none here.
-function provisionFor(log) {
-  const refuse = (name) => async () => { log.push(`provision.${name}`); throw new Error(`unexpected provision.${name}`); };
-  return { fetchEntityMetadata: refuse('fetchEntityMetadata'), dataverse: { get: refuse('dataverse.get') } };
+// The provisioning library's reads the phase may make: a table and how many rows it has (`env.rows`), for a keyless group alone. An entity's
+// metadata for a table the data model does not name: none here.
+function provisionFor(env, log) {
+  const get = async (url) => {
+    log.push(`provision.dataverse.get ${url}`);
+    const table = (/LogicalName='([^']+)'/.exec(url) || /^\/(\w+)s\?/.exec(url))[1];
+    if (url.startsWith('/EntityDefinitions')) return { status: 200, body: { LogicalName: table, EntitySetName: `${table}s`, PrimaryIdAttribute: `${table}id` } };
+    const rows = env.rows[table] || [];
+    return { status: 200, body: { '@odata.count': rows.length, value: rows.slice(0, 1).map((row) => ({ [`${table}id`]: row.id })) } };
+  };
+  return { fetchEntityMetadata: async () => { log.push('provision.fetchEntityMetadata'); throw new Error('unexpected provision.fetchEntityMetadata'); }, dataverse: { get } };
 }
 
 function failureOf(error) {
@@ -96,7 +119,7 @@ async function direct(env, { spec, dataModelInRun = false, seeded = null, lose =
   const out = { events: [], lines: [], log: [], records: {} };
   const runner = makeRunner({ emit: (event) => out.events.push(plain(event)), total: sampleSteps(spec, dataModelInRun).length });
   const callInputs = {
-    spec, sdk: standInSdk(env, out.log, { lose }), provision: provisionFor(out.log),
+    spec, sdk: standInSdk(env, out.log, { lose }), provision: provisionFor(env, out.log),
     has: (phase) => phase === 'sample-data' || (phase === 'data-model' && dataModelInRun),
     opts: { seededSamples: seeded, env: ORG },
     ports: { diagnostics: { line: (text) => out.lines.push(String(text)) } },
@@ -114,7 +137,7 @@ function enginePorts(env, out, { rows, seeded = null, lose = null }) {
   return {
     environment: {
       sampleRows: () => rows,
-      withSampleRun: (work) => work({ origin: ORG, sdk: standInSdk(env, out.log, { lose }), provision: provisionFor(out.log), dataModel: DATA_MODEL, seeded, records: out.records }),
+      withSampleRun: (work) => work({ origin: ORG, sdk: standInSdk(env, out.log, { lose }), provision: provisionFor(env, out.log), dataModel: DATA_MODEL, seeded, records: out.records }),
       emit: (event) => out.events.push(plain(event)),
       line: (text) => out.lines.push(String(text)),
     },
@@ -122,7 +145,7 @@ function enginePorts(env, out, { rows, seeded = null, lose = null }) {
 }
 
 function engineOver(ports) {
-  return createEngine(ports, { profile: 'local', capabilities: CAPABILITIES, diagnostics: 'full', services: {} });
+  return makeEngine(ports, { profile: 'local', capabilities: CAPABILITIES, diagnostics: 'full', services: {} });
 }
 
 // The same run through the engine's data.add: the spec without its rows in the request, the rows by reference through the port.
@@ -141,7 +164,7 @@ async function planOf(spec, dataModelInRun) {
   const { sampleData: rows, ...rest } = spec;
   const engine = engineOver({ environment: { sampleRows: () => rows } });
   const envelope = await engine.run({ op: 'data.plan', input: { spec: rest, ...(dataModelInRun ? { dataModelInRun } : {}) } });
-  return { viaOp: envelope.ok ? plain(envelope.result) : failureOf(envelope.error), direct: { steps: plain(sampleSteps(spec, dataModelInRun)).map(({ phase, label }) => ({ phase, label })) } };
+  return { viaOp: envelope.ok ? plain(envelope.result) : failureOf(envelope.error.cause !== undefined ? envelope.error.cause : envelope.error), direct: { steps: plain(sampleSteps(spec, dataModelInRun)).map(({ phase, label }) => ({ phase, label })) } };
 }
 
 // Each scenario, run directly and through the operation, each over its own copy of the environment: the two must match.
@@ -198,24 +221,30 @@ async function sharedRecords() {
   };
 }
 
-async function sampleDataOpVectors() {
+const sampleDataOpVectors = ({ createEngine: given } = {}) => withEngine(given, allVectors);
+async function allVectors() {
   const spec = { ...SPEC, sampleData: ROWS };
   // A seeded secured column: the plan secures it first, unless the data-model phase runs in the same build (it secures it itself).
   const secured = { ...spec, entities: [{ ...SPEC.entities[0], columns: [...SPEC.entities[0].columns, { schemaName: 'contoso_limit', displayName: 'Limit', type: 'Text', maxLength: 100, isSecured: true }] }, SPEC.entities[1]],
     sampleData: { ...ROWS, contoso_customer: ROWS.contoso_customer.map((row) => ({ ...row, contoso_limit: '5000' })) } };
   const plans = { alone: await planOf(spec, false), withDataModel: await planOf(spec, true), secured: await planOf(secured, false), securedWithDataModel: await planOf(secured, true) };
+  // The plan of a keyless group: its step, as for any other (the plan reads nothing, so it cannot say whether the table is empty).
+  const keylessPlan = (await planOf({ ...spec, sampleData: { ...ROWS, contoso_ticket: KEYLESS_TICKETS } }, false)).viaOp;
   const scenarios = [];
-  scenarios.push(await both('insert a keyed and a keyless group', null, { spec }));
+  scenarios.push(await both('insert two keyed groups', null, { spec }));
+  const keylessSpec = { ...spec, sampleData: { ...ROWS, contoso_ticket: KEYLESS_TICKETS } };
+  scenarios.push(await both('a keyless group into an empty table', null, { spec: keylessSpec }));
+  scenarios.push(await both('a keyless group whose table has rows', (env) => direct(env, { spec: keylessSpec }), { spec: keylessSpec }));
   scenarios.push(await both('with the data model in the same build', null, { spec, dataModelInRun: true }));
   scenarios.push(await both('an insert whose answer is lost', null, { spec, lose: 'contoso_customer' }));
   // The re-run after that stop: the customers were written by the lost insert; found by their key, none is inserted again.
   scenarios.push(await both('a re-run after a lost answer', (env) => direct(env, { spec, lose: 'contoso_customer' }), { spec }));
-  // One invocation's whole-run retry: the first attempt inserted both groups, then stopped on a later step; the keyless one is not sent again.
+  // One invocation's whole-run retry: the first attempt inserted both groups, then stopped on a later step; neither is inserted twice.
   scenarios.push(await both('a re-run in the same invocation', null, { spec, seeded: true }));
   const refusals = {};
   for (const method of ['sampleRows', 'withSampleRun', 'emit', 'line', null]) refusals[method || 'no environment port'] = await missingPort(method);
   const withheld = { undefined: await rowsWithheld(undefined), null: await rowsWithheld(null) };
-  return { plans, scenarios: plain(scenarios), refusals, withheld, shared: plain(await sharedRecords()) };
+  return { plans, keylessPlan, scenarios: plain(scenarios), refusals, withheld, shared: plain(await sharedRecords()) };
 }
 
 // One run's request and a factory of fresh ports for it (the result-schema tests): data.plan or data.add over the spec's rows, a fresh

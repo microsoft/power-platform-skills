@@ -16,6 +16,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { treeOf } = require('./helpers/records-trace.js');
+const { pinDeadLeases } = require('./helpers/pid-gone.js');
 const harness = require('./helpers/records-harness.js');
 const { writeFileAtomic, markDistrusted, readSnapshot } = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
 const { makeEnvelope, serializeEnvelope, tombstone, isTombstoned } = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot.js');
@@ -117,6 +118,7 @@ test('KILLED a release that leaves the fence, after each step, by either side: e
         assert.deepEqual(got, { ids: ['teardown-1', 'teardown-2'], generation: 'g-tomb', tombstoned: true }, `${side} killed after ${whole[n - 1]}`);
       }
       const next = n % 2 ? 'adapter' : 'legacy';
+      pinDeadLeases(root, c.proc.pid);
       assert.equal((await harness.runOne(next, root, 'tombstone-release', { teardownId: 'teardown-1' })).outcome, 'left', `the ${next} release after the kill`);
       assert.deepEqual(state(root).ids, ['teardown-2']);
       assert.ok(!treeOf(root).some(([file]) => file.endsWith('.lock')), 'no lock is left once the next release is done');

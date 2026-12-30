@@ -4,7 +4,7 @@
 // disagree about what the App Spec can describe.
 //
 // The SDK types a tile by its control's class, and reads a grid or a chart that a CUSTOM control hosts (the Power Apps grid, say) by
-// the grid parameters it carries (`ChartGridMode`, or `indicationOfSubgrid`) — as `list` or `chart`, exactly as it does a native
+// the grid parameters it carries (`ChartGridMode`, or `indicationOfSubgrid`) - as `list` or `chart`, exactly as it does a native
 // tile, with the same `TargetEntityType`, `ViewId` and `ChartGridMode`. Only its class tells them apart:
 //   <control id="Component1" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}" indicationOfSubgrid="true">                       native
 //   <control id="Component2" classid="{F9A8A302-114E-466A-B582-6771B2AE0D92}" uniqueid="{GUID}" indicationOfSubgrid="true">    hosted

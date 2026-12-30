@@ -6,7 +6,7 @@
 // registration channel, so a family that is handed a runner can run an attempt but can neither open a window of its own,
 // end one its commit never earned, nor register a selection.
 //
-// Why the owner is not simply handed to the family as `args.dispatchOwner`: a key on family input is not authority — the
+// Why the owner is not simply handed to the family as `args.dispatchOwner`: a key on family input is not authority - the
 // family could hand any object there, and runManagedFeature checks only its shape (managed-send-ports.js sendWindowOf).
 // So the runner refuses a caller's own `dispatchOwner` and `sendObserver` (by presence, so a getter never runs, and even
 // when it is `undefined`), refuses a store that is not the one the build latched, and builds a FRESH invocation record in
@@ -14,7 +14,7 @@
 //
 // Which selection's owner an attempt uses is fixed after the family's preflight, not when runManagedFeature first reads
 // the owner's members (it does so before preflight): a dashboard's preflight may move its work into an isolated workspace
-// (dashboard-reconcile.js preflightDashboard → activateIsolated), and the attempt must then count on the isolate's dispatch,
+// (dashboard-reconcile.js preflightDashboard -> activateIsolated), and the attempt must then count on the isolate's dispatch,
 // not its source's. The owner half is taken at the first window, once per selection for the lease's life.
 //
 // The fence on the taken owner (engine/gates/build-dispatch.js fences liveness at `window` only):
@@ -55,7 +55,7 @@ const isObject = (o) => o !== null && (typeof o === 'object' || typeof o === 'fu
 const isFresh = (claim) => isObject(claim.expected) && claim.expected.baseObservation === null;
 const RECEIPT_KEYS = Object.freeze(['rootId', 'draftSha256', 'bodySha256']);
 const HEX64 = /^[0-9a-f]{64}$/;
-// `fn()`'s answer, with `end()` run once it settles — or at once, when `fn` throws before answering.
+// `fn()`'s answer, with `end()` run once it settles - or at once, when `fn` throws before answering.
 function settling(end, fn) {
   try {
     return Promise.resolve(fn()).finally(end);
@@ -133,8 +133,8 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
       let [fixed, opened] = [null, null]; // `opened`: this invocation's own window, the one its membership runs over
       const handles = new WeakMap();
       // This invocation's private key (managed-epoch-hold.js WITNESS): its claim arms the witness of a late send, and only its
-      // own claim, saved note and window notes carry it. Fresh per invocation, so another invocation on this lease — or any
-      // write through the latched store itself — breaks the continuity instead of passing for this one's.
+      // own claim, saved note and window notes carry it. Fresh per invocation, so another invocation on this lease - or any
+      // write through the latched store itself - breaks the continuity instead of passing for this one's.
       const key = Object.freeze({});
       // The attempt and epoch this invocation's own reclaim claim (`claim: 'reclaim'`) succeeded for, or null: the duplicate
       // state-pending note its claimed apply then makes is that claim's checked read (managed-bindings noteSaved `fence`
@@ -204,8 +204,8 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
         },
       });
       // A workflow family's `apply(arg, keyed)` on a base selection, over this invocation's own window, open under its claim (recovery, `prove` and no-op paths
-      // get none): `keyed.store` takes the writes its work makes — its `state-pending` note, its own effects' records and notes
-      // — and `keyed.effect` its effect's one send, all carrying this invocation's key, so only its own writes keep the witness
+      // get none): `keyed.store` takes the writes its work makes - its `state-pending` note, its own effects' records and notes
+      // - and `keyed.effect` its effect's one send, all carrying this invocation's key, so only its own writes keep the witness
       // of its late send. Each refuses, before an argument is read, once `apply` settled, the window closed or the lease
       // finished; only a reply already admitted may still note its own dispatch's outcome.
       const keyedApply = (own, live, lost) => {
@@ -238,7 +238,7 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
           },
         });
         // The lease's own effect entrance (the workflow port's) over a copy of the record, read once: the copy carries a private
-        // ingress, which the gate alone reads and calls only for that copy's effect — its mark (refused once this facet is
+        // ingress, which the gate alone reads and calls only for that copy's effect - its mark (refused once this facet is
         // revoked) and its own dispatch's reply (an admitted reply is still noted). A replay of a record through the port has none.
         // The mark carries this window's claim (its attempt token and epoch, fixed when the window opened): `check()` only proves the
         // facet is still live, and a rival may claim the attempt after this invocation's last look, so the store proves the claim
@@ -288,11 +288,11 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
           : `${said} for another run, which claimed it after this one did. Wait for that run to finish, then rerun before any manual action`;
         return Object.assign(new Error(message), { ...err, code: err.code, cause: err });
       };
-      // The activation reclaim (engine/managed/managed-activation-reclaim.js), handed to runManagedFeature as its second argument — never a
-      // field of the feature's, so no family can switch it on or stand in for it — and only for a workflow family on a base
+      // The activation reclaim (engine/managed/managed-activation-reclaim.js), handed to runManagedFeature as its second argument - never a
+      // field of the feature's, so no family can switch it on or stand in for it - and only for a workflow family on a base
       // selection whose feature reads its Draft (`activationPending`, a read that sends nothing). The store is fingerprinted
       // (digest and revision) BEFORE that read, from the reading the attempt is being recovered from: the claim compares both
-      // under the record lease, so a write since — another invocation's claim, another group's write, a change undone — refuses
+      // under the record lease, so a write since - another invocation's claim, another group's write, a change undone - refuses
       // the send. Only an attempt whose own refused, unsent activation the pure check finds is read at all; any other answer
       // than a Draft at the held version leaves the recovery to `prove`, which sends nothing.
       const reclaim = where.base && isWorkflow(family) && typeof activationPending === 'function' ? async ({ token }) => {
@@ -317,12 +317,12 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
         armed = once('prepareDraft', family, s.rowId);
         return Object.freeze({ observation });
       } : null;
-      // A stable view's or chart's runner on a base selection is sealed once per invocation, when its plan writes — before its
+      // A stable view's or chart's runner on a base selection is sealed once per invocation, when its plan writes - before its
       // attempt is prepared: its `sealApply` is called with a binder of its own, binds its actual composite create port to it,
       // once and synchronously, and answers its apply; a runner that binds no port with its own `run` and `protects`, or
       // answers no apply, is not composed. The paired `run` delegates each create once and hands back the port's own answer;
       // only a normal return, while this invocation's apply and window are live, of a create of the claim's own kind and group
-      // the port protects, answered `created` at the claim's reserved root, records the observation — in the apply's own cell,
+      // the port protects, answered `created` at the claim's reserved root, records the observation - in the apply's own cell,
       // never found by kind, key or id afterwards.
       const seal = () => {
         const s = { cell: null, port: null, done: false };
@@ -376,7 +376,7 @@ function createManagedLifecycle({ publication, takeOwner, workspaces, ordinary, 
       // A declared dashboard's apply on its fixed dashboard selection, over this invocation's own window. A create of a new root
       // is handed `{prepareDashboardReceipt}`: called once, synchronously, with exactly its root (the claim's reserved one) and
       // its draft's and body's lowercase SHA-256, it notes the draft carrying this invocation's key and answers `runReceipt(work)`,
-      // which takes — once, while the apply and its window are live — the receipt the dispatch paired with this window: its
+      // which takes - once, while the apply and its window are live - the receipt the dispatch paired with this window: its
       // dispatch and answer notes carry the key, fixed to the attempt's token, epoch and body, and its hold stays three-argument.
       // Each of its three notes is refused before it writes unless this invocation's witness of its claim is unbroken (any other write since).
       const dashboardApply = (own, claim, arg) => {

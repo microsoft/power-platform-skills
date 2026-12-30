@@ -14,61 +14,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
-const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
 const PROFILES = require('../../../../../plugins/model-apps/engine/profiles/index.js');
 const { policyOnlyIn } = require('../../../../../plugins/model-apps/engine/contract/request-policy.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
+const { registeredEngine } = require('./helpers/registered-engine.js');
 
-const ENV = 'https://contoso.crm.dynamics.com';
-const PAGE = '0f8fad5b-d9cb-469f-a165-70867728950e';
-const APP = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
-const SPEC = {
-  solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' },
-  app: { name: 'Task Tracker' },
-  entities: [{ schemaName: 'contoso_task', displayName: 'Task', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] }],
-};
-// A valid input for each operation, chosen so that every input-dependent capability and service applies (spec.lint's appDir, spec.render's
-// doc view with an environment and its form view, app.plan's live plan, spec.writeDoc's envUrl): the input is checked before the ports.
-const INPUTS = {
-  'spec.validate': [{ spec: SPEC }],
-  'spec.lint': [{ spec: SPEC, appDir: 'app' }],
-  'spec.render': [{ spec: SPEC, view: 'doc', envUrl: ENV }, { spec: SPEC, view: 'form' }],
-  'app.plan': [{ spec: SPEC, env: ENV, workspaceDir: 'w', options: {} }],
-  'app.build': [{ spec: SPEC, env: ENV, workspaceDir: 'w', options: { apply: true } }],
-  'app.verify': [{ spec: SPEC, env: ENV, specPath: 'spec.json', workspaceDir: 'w' }],
-  'app.read': [{ app: 'contoso_tasks' }],
-  'app.teardown.plan': [{ spec: SPEC }],
-  'app.teardown': [{ spec: SPEC }],
-  'solution.provision': [{ uniqueName: 'ContosoCore', friendlyName: 'Contoso Core' }],
-  'app.list': [{}],
-  'ai.preflight': [{}],
-  'page.sharedCheck': [{ pageId: PAGE, appId: APP, confirmed: [] }],
-  'page.baseCheck': [{ pageId: PAGE, appId: APP, file: 'page.tsx' }],
-  'table.lookupMetadata': [{ tables: ['opportunity'] }],
-  'app.commandStates': [{ app: 'contoso_Support' }],
-  'connector.describe': [{ form: 'operations', connector: 'shared_office365users', connectionId: 'shared-office365users-0f8fad5b' }],
-  'connection.list': [{}],
-  'customApi.list': [{}],
-  'language.list': [{}],
-  'table.list': [{}],
-  'solution.inspect': [{ solution: 'ContosoCore' }],
-  'spec.writeDoc': [{ specFile: 'spec.json', envUrl: ENV }],
-  'promotion.plan': [{ package: 'pkg.zip', app: 'contoso_Tickets' }],
-  'solution.addPage': [{ solutionUniqueName: 'ContosoCore', pageIds: [PAGE], connectionRefs: [] }],
-  'dataverse.request': [{ env: ENV, method: 'GET', path: 'accounts' }],
-  'data.plan': [{ spec: SPEC }],
-  'data.add': [{ spec: SPEC }],
-  'data.fix': [{ verb: 'plan', appDir: 'app' }],
-  'solution.settings': [{ command: 'template', solution: 'ContosoCore' }],
-  'dataverseOperation.list': [{}],
-  'connectionReference.create': [{ env: ENV, logicalName: 'contoso_office365users', connectorId: '/providers/Microsoft.PowerApps/apis/shared_office365users' }],
-  // entities.provision needs its environment only to apply, so both: the applied run takes it, the dry run is answered without it.
-  'entities.provision': [{ document: { solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' }, entities: [{ schemaName: 'contoso_task', displayName: 'Task', pluralName: 'Tasks', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }], relationships: [] }, apply: true }, { document: { solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' }, entities: [{ schemaName: 'contoso_task', displayName: 'Task', pluralName: 'Tasks', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] }], relationships: [] }, apply: false }],
-  'app.create': [{ env: ENV, name: 'Task Tracker', solution: 'ContosoCore', pageIds: [PAGE] }],
-  'page.upload': [{ env: ENV, codeFile: 'page.tsx', appId: APP, addToSitemap: true }],
-  'page.command': [{ verb: 'list', args: {} }, { verb: 'download', args: { pageIds: [PAGE], outputDirectory: 'pages' } }],
-  'configuration.recover': [{ command: 'inspect', appDir: 'app' }],
-};
+const { ENV, SPEC, INPUTS } = require('./helpers/catalogue-inputs.js');
 
 // What a run needs, as capability-object members: its ports (and the delegates), and its services by the member that carries each.
 const SERVICE_MEMBER = { url: 'url', facts: 'pluginVersion' };
@@ -219,15 +171,18 @@ test('the members are taken through takePorts: every bad member is named in one 
 
 // "Absent is undefined or null" holds for every member: null composes exactly as the member left out, and a hosted engine's
 // diagnostics stay safe.
+// table.list is 'later' under the registered hosting profile, so the hosting runs take a copy with its cell on.
 test('null is absent for diagnostics, sdk and inputs, as for every other member', async () => {
+  const opened = registeredEngine({ hostingOn: ['table.list'] }).engine.createEngine;
   for (const profile of ['local', 'hosting']) {
+    const make = profile === 'hosting' ? opened : createEngine;
     const throwing = new Proxy({}, { get: (_, key) => (typeof key === 'string' && key !== 'then' ? () => { throw new Error('the host\'s own words'); } : undefined) });
     const failing = { environment: throwing, url: SERVICES.url };
-    const omitted = createEngine({ profile, ...failing });
+    const omitted = make({ profile, ...failing });
     const omittedAnswer = await omitted.run({ op: 'table.list', input: {} });
     assert.equal(omittedAnswer.error.code, CODES.OPERATION_FAILED);
     for (const name of ['diagnostics', 'sdk', 'inputs']) {
-      const engine = createEngine({ profile, ...failing, [name]: null });
+      const engine = make({ profile, ...failing, [name]: null });
       assert.deepEqual(engine.describe(), omitted.describe(), `${profile}, ${name}: null`);
       assert.deepEqual(await engine.run({ op: 'table.list', input: {} }), omittedAnswer, `${profile}, ${name}: null`);
     }

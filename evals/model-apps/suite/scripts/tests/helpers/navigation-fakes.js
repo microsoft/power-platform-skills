@@ -70,8 +70,9 @@ function jpSet(obj, pointer, value) {
   at[last] = value;
 }
 
-// `existing`: the app is already deployed, with `existingSitemap` as its navigation.
-function pagesEnvironment({ existing = false, existingSitemap = { areas: [] } } = {}) {
+// `existing`: the app is already deployed, with `existingSitemap` as its navigation. `appId`: the id the SDK finds it by; a whole build, which reads the app before it writes, needs the
+// one its rows have (APP_ID).
+function pagesEnvironment({ existing = false, existingSitemap = { areas: [] }, appId = 'app-existing' } = {}) {
   const store = {};
   let nextId = 0;
   const base = {
@@ -90,8 +91,8 @@ function pagesEnvironment({ existing = false, existingSitemap = { areas: [] } } 
       if (set === 'organization') return [{ languagecode: 1033 }];
       return [{ publisherid: 'pub-1' }];
     },
-    findArtifact: async (kind) => (kind === 'app' && existing ? 'app-existing' : null),
-    listArtifacts: async (kind) => (kind === 'app' && existing ? [{ type: 'app', id: 'app-existing', isDirty: false }] : []),
+    findArtifact: async (kind) => (kind === 'app' && existing ? appId : null),
+    listArtifacts: async (kind) => (kind === 'app' && existing ? [{ type: 'app', id: appId, isDirty: false }] : []),
     // A deployed app as the SDK fetches it: `name` and `description` are always there (the adapter reads a description the row does not
     // hold as ''), and here they are what `specFor` writes — an app whose header already says what the spec says.
     fetchArtifact: async (type, id) => {

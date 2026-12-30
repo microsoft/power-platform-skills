@@ -76,6 +76,7 @@ async function runLifecycle() {
     chart: (one('savedqueryvisualizations', (c) => c.name === 'Projects by Priority') || {}).savedqueryvisualizationid,
     page: ([...org.pageServer.state.projects.values()].find((p) => p.name === 'Kitchen Page') || {}).id,
   };
+  // The same command again: its roles hold what the first build gave them, so it needs no approval key.
   await stage('rebuild', () => harness.build(spec));
   out.afterRebuild = org.inventory();
   await stage('download', () => harness.download(appUniqueName(spec), path.join(harness.appDir, '..', 'download')));
@@ -164,9 +165,7 @@ const REBUILD_WRITES = {
   'PATCH sitemaps': 1, // the sitemap of an existing app is rewritten by the pages finalize, byte for byte
   'POST AddAppComponents': 1, // ...and the push re-adds the app's components
   'POST SaveSettingValue': 1, // the new look setting is saved again
-  'POST roles/Microsoft.Dynamics.CRM.ReplacePrivilegesRole': 1, // a persona role converges with replace semantics on every build
   'POST appmodules/appmoduleroles_association/$ref': 1, // re-associated; the platform refuses the duplicate and the build reads that as "already linked"
-  'POST roles/Microsoft.Dynamics.CRM.AddPrivilegesRole': 1, // a role grant is additive and re-sent
   'POST PublishXml': 4, // see REBUILD_PUBLISHES
 };
 const REBUILD_PUBLISHES = [
@@ -298,7 +297,8 @@ const BUILT = {
   settings: { NewLookAlwaysOn: 'true', HeaderAndNavigationRefresh: '1' },
   page: { name: 'Kitchen Page', published: true },
   // The persona's jobs, unioned: businessUnit is Local (2), user Basic (1), and the app's read (Global, 8) for appAccess.
-  personaRole: ['prvCreatecontoso_project 2', 'prvReadappmodule 8', 'prvReadcontoso_project 2', 'prvReadcontoso_task 1', 'prvWritecontoso_project 2'],
+  // Among them the four privileges the platform itself keeps in every role (helpers/fake-lifecycle-org.js SERVICE_ROLE_PRIVILEGES).
+  personaRole: ['prvCreateSharePointData 8', 'prvCreatecontoso_project 2', 'prvReadSharePointData 8', 'prvReadSharePointDocument 8', 'prvReadappmodule 8', 'prvReadcontoso_project 2', 'prvReadcontoso_task 1', 'prvWriteSharePointData 8', 'prvWritecontoso_project 2'],
   basicUserGrants: ['prvReadcontoso_tag 8'],
   records: { projects: ['Apollo status 100000000'], tasks: ['Kickoff -> Apollo'] },
   unpublished: [],

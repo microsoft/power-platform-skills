@@ -5,8 +5,8 @@
 // Without the opt-in the build keeps its additive behaviour (sdk-build's field/topology passes). With it:
 //   - EXISTING form (planDeclaredFormLayout): for each declared section the cells of declared fields are
 //     packed again in the declared reading order, each at the first free slot at or after the previous one.
-//     Every other cell — a maker's field, a sub-grid, a quick view, a timeline, a spacer this build did not
-//     write, a row's own payload — is a FIXED OBSTACLE that keeps its row, column and spans as they are at
+//     Every other cell - a maker's field, a sub-grid, a quick view, a timeline, a spacer this build did not
+//     write, a row's own payload - is a FIXED OBSTACLE that keeps its row, column and spans as they are at
 //     the section's OLD width. A declared field found in another section moves here in the same write,
 //     keeping its ids and metadata. A free slot a later cell must skip is held by a spacer cell (`control:
 //     null`, the SDK's shape for one); only spacers this build recorded as its own, still where it put them,
@@ -15,8 +15,8 @@
 //     never moved and a section the spec places in a form column the tab lacks refuses; an existing sub-grid
 //     / quick view must already show what is requested (a different target, or any stated placement,
 //     refuses rather than being silently kept).
-//   - NEW form (planCreate): the complete composite — packed fields, the timeline, sub-grids, quick views
-//     and event handlers — is built locally with every id supplied (the form's and each child's from the
+//   - NEW form (planCreate): the complete composite - packed fields, the timeline, sub-grids, quick views
+//     and event handlers - is built locally with every id supplied (the form's and each child's from the
 //     creation catalog) and sent in ONE push.
 // Positions come from the column-slot model (form-occupancy.js slotGrid), not the width-only
 // rowOccupancy the additive path uses: a maker's cell in column 1 beside a row-spanning cell needs one.
@@ -39,13 +39,13 @@
 // (create-completion-required) instead of being re-found by name.
 //
 // Proof (projectFormComposite / proveFormComposite). One composite proof serves the write, recovery,
-// verify, publication and download: each child's ASSOCIATION (what it is and where it stands — its parent,
+// verify, publication and download: each child's ASSOCIATION (what it is and where it stands - its parent,
 // name or field, slot and spans, class and host target), the SEMANTIC projection of the form (layout, every
 // handler, host targets, the rendering timeline) and the PRESERVATION of everything the spec does not own.
 // Ids alone prove nothing: two sub-grids whose targets were swapped under unchanged ids hold the same ids.
 //
 // Publication. The committed group records the publication it owes; publishDeclaredFormTable pays it per
-// table through the handed-in contract's publishManagedScope — the only way this helper publishes —
+// table through the handed-in contract's publishManagedScope - the only way this helper publishes -
 // once the table's forms have settled, a no-op included.
 
 const { slotGrid } = require('../../contract/form-occupancy.js');
@@ -106,11 +106,12 @@ const FORM_EVENTS = new Set(['onload', 'onsave', 'onchange']);
 const MARKERS = ['__fresh', '__track', '__skey', '__repaired'];
 const { lc, isDeclaredForm, tableOf, formTypeOf, formLayoutKey } = require('../../contract/form-layout-reconcile.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 const idText = (v) => normalizeGuid(v) || lc(v);
 const sameId = (a, b) => !!idText(a) && idText(a) === idText(b);
 const clone = (v) => JSON.parse(JSON.stringify(v));
 // A form type as the systemform `type` code, so the spec's name ('QuickView'), the SDK's name and a raw
-// code compare alike (systemform type: Main 2, QuickViewForm 6, QuickCreate 7, Card 11 —
+// code compare alike (systemform type: Main 2, QuickViewForm 6, QuickCreate 7, Card 11 -
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/systemform).
 const FORM_TYPE_CODES = { main: 2, quickview: 6, quickviewform: 6, quickcreate: 7, card: 11 };
 const formTypeCode = (t) => {
@@ -138,7 +139,7 @@ function declaredOptions(formSpec) {
   const fo = formSpec && formSpec.fieldOptions;
   if (fo && typeof fo === 'object' && !Array.isArray(fo)) for (const k of Object.keys(fo)) take(k, fo[k]);
   // Inline entries win over the form-level fieldOptions default, as in the additive compiler. Both tab
-  // shapes the spec accepts are walked — `tabs[].sections` and `tabs[].columns[].sections` — through
+  // shapes the spec accepts are walked - `tabs[].sections` and `tabs[].columns[].sections` - through
   // formColumnsOf, the compiler's own reading of them.
   for (const tab of rawTabs(formSpec)) {
     for (const column of formColumnsOf(tab)) {
@@ -228,7 +229,7 @@ function applyFlags(cell, f) {
 }
 
 // A cell for a declared field the form does not hold yet: the compiled cell (it carries isRequired and
-// the flags the spec sets to true) without ids or compiled spans — the ids come from the creation port
+// the flags the spec sets to true) without ids or compiled spans - the ids come from the creation port
 // at write time, the spans from the raw spec.
 function newFieldCell(name, template) {
   const cell = template ? clone(template) : fieldCellIntent(name);
@@ -256,15 +257,15 @@ function newFieldCell(name, template) {
  *                may drop or recycle; every other spacer is an obstacle
  *   append       start packing after the last obstacle instead of at the top (adding fields to a section
  *                whose existing cells all stay)
- * Answers { rows } — new cells carry `__fresh` child keys, carried ones `__track` — or { refused: code }.
+ * Answers { rows } - new cells carry `__fresh` child keys, carried ones `__track` - or { refused: code }.
  */
 function packDeclaredLayout({ rows = [], width, oldWidth, fields = [], owned = new Set(), carried = {}, templates = {}, sectionKey = '', ownedSpacers = new Set(), append = false }) {
   const w = clampWidth(width);
   const ow = clampWidth(oldWidth === undefined ? width : oldWidth);
   const live = slotGrid(rows, ow);
-  // A row's own payload — attributes or child nodes on the <row> element beyond its cells, read as a
-  // non-empty `bag` (the SDK's round-trip store), e.g. `<row data-x="1">` → { cells, bag: { a: [['data-x',
-  // '1']], c: [] } }; a plain row reads `bag: { a: [], c: [] }` — is a fixed obstacle like a maker's cell:
+  // A row's own payload - attributes or child nodes on the <row> element beyond its cells, read as a
+  // non-empty `bag` (the SDK's round-trip store), e.g. `<row data-x="1">` -> { cells, bag: { a: [['data-x',
+  // '1']], c: [] } }; a plain row reads `bag: { a: [], c: [] }` - is a fixed obstacle like a maker's cell:
   // the row is never dropped, and no row above it is.
   const payloadRows = new Set();
   rows.forEach((row, r) => { if (rowHasPayload(row)) payloadRows.add(r); });
@@ -347,7 +348,7 @@ function packDeclaredLayout({ rows = [], width, oldWidth, fields = [], owned = n
     for (let c = 0; c < w; c += 1) {
       const slot = slots[c];
       if (!slot) {
-        // A free slot is written only when a later cell of the row must skip it — as the helper spacer
+        // A free slot is written only when a later cell of the row must skip it - as the helper spacer
         // already standing there, else a new one. A trailing free slot needs nothing.
         pending.push(recyclable[`${r},${c}`] || { control: null, __fresh: `spacer:${sectionKey}:${r}:${c}` });
         continue;
@@ -364,7 +365,7 @@ function packDeclaredLayout({ rows = [], width, oldWidth, fields = [], owned = n
       }
     }
     // A row that holds nothing and is not crossed by a span above is a blank line. One the maker left
-    // (empty in the live layout) stays. One this pack emptied goes — but only below the last row an
+    // (empty in the live layout) stays. One this pack emptied goes - but only below the last row an
     // obstacle covers: dropping a row above one moves that control (and every later row) up.
     const liveRow = rows[r];
     const wasEmpty = !!liveRow && !((liveRow.cells || []).length);
@@ -402,7 +403,7 @@ function declaredSlotRows(cells, width) {
 
 // Where a section stands, qualified by its tab and form column: `<tab name>/<column index>/<section name>`
 // (`#<index>` for a nameless tab or section). Section names are unique only within a tab, so a bare name
-// would make a section of another tab — and a field moved into it — look like the declared one.
+// would make a section of another tab - and a field moved into it - look like the declared one.
 function sectionPath(tab, ti, ci, section, si) {
   return `${lc(tab && tab.name) || `#${ti}`}/${ci}/${lc(section && section.name) || `#${si}`}`;
 }
@@ -487,7 +488,7 @@ function freshKeys(tabs) {
 /**
  * The planned tree with ids set: each `__fresh` object takes its id from `childIds` (the creation catalog's
  * reservation), markers are stripped. Answers { tabs, ids, freshIds, fresh } where `ids` maps every child locator
- * the write relies on — fresh objects and tracked existing ones (`__track`) — to its id, and `fresh` is the set of
+ * the write relies on - fresh objects and tracked existing ones (`__track`) - to its id, and `fresh` is the set of
  * locators this write adds.
  */
 function materialize(planned, childIds = {}) {
@@ -519,8 +520,8 @@ const codeError = (code, message) => Object.assign(new Error(message || code), {
 // the stored one) and answer it, { missing: true } when the row is gone, or null when it cannot be read.
 async function readForm(sdk, formId) {
   try {
-    await sdk.fetchArtifact(ARTIFACT, formId, { overwrite: true });
-    const form = await sdk.getArtifact(ARTIFACT, formId);
+    await familiesOf(sdk).session.fetchArtifact(ARTIFACT, formId, { overwrite: true });
+    const form = await familiesOf(sdk).session.getArtifact(ARTIFACT, formId);
     return form && Array.isArray(form.tabs) ? form : null;
   } catch (err) {
     const status = err && (err.status || err.statusCode);
@@ -560,7 +561,7 @@ const keyOfHandler = (event, attribute, fn, library) => `${event}|${event === 'o
 const handlerKey = (ev) => keyOfHandler(ev.event, ev.attribute, ev.function, ev.library);
 const requestedHandlers = (events) => (events || []).filter((ev) => ev && FORM_EVENTS.has(ev.event) && ev.library && ev.function);
 // The options a <Handler> node carries, as comparable text: enabled and passExecutionContext as lower-cased flags
-// ('true'/'false'), parameters exactly. An attribute the node lacks reads as '' — never as a default — so a handler
+// ('true'/'false'), parameters exactly. An attribute the node lacks reads as '' - never as a default - so a handler
 // whose options cannot be shown equal to the declared ones is never certified as declared.
 function handlerOptionsOf(node) {
   const at = (name) => (((node && node.a) || []).find((a) => Array.isArray(a) && a[0] === name) || [])[1];
@@ -570,7 +571,7 @@ function handlerOptionsOf(node) {
 // The options a declared handler is written with (formEventsRegionIntent: enabled and passExecutionContext true unless
 // stated false, parameters '' when absent), comparable with handlerOptionsOf.
 const requestedOptionsOf = (ev) => handlerOptionsOf(formEventsRegionIntent([ev]).c[0].c[0].c[0]);
-// The declared handlers whose identity the form holds with other options — or which the spec declares twice with
+// The declared handlers whose identity the form holds with other options - or which the spec declares twice with
 // different options. Changing the options of a handler that is already on the form is not supported (a write adds only
 // missing handlers), so these refuse before anything is written, and verify and download never pass them.
 function handlerOptionConflicts(form, events) {
@@ -588,12 +589,12 @@ function handlerOptionConflicts(form, events) {
 }
 const handlerLabel = (ev) => `the ${ev.event} handler ${ev.function} (${ev.library})${ev.event === 'onchange' && ev.attribute ? ` for ${ev.attribute}` : ''}`;
 
-// Add `handlers` (all of them must be missing) to the form's <events> region in the local copy — a new
-// region when there is none, else appended to it — exactly as sdk-build's wireFormEvents does, so the
+// Add `handlers` (all of them must be missing) to the form's <events> region in the local copy - a new
+// region when there is none, else appended to it - exactly as sdk-build's wireFormEvents does, so the
 // handlers travel in the same push as the layout.
 async function addHandlers(sdk, formId, handlers) {
   if (!handlers.length) return;
-  const bagC = ((((await sdk.getArtifact(ARTIFACT, formId)) || {}).bag) || {}).c || [];
+  const bagC = ((((await familiesOf(sdk).session.getArtifact(ARTIFACT, formId)) || {}).bag) || {}).c || [];
   const regionIdx = bagC.findIndex((e) => e && e.node && e.node.n === 'events');
   if (regionIdx < 0) {
     const nextI = bagC.reduce((max, e) => Math.max(max, Number(e && e.i)), -1) + 1;
@@ -605,7 +606,7 @@ async function addHandlers(sdk, formId, handlers) {
 
 // What a declared write must leave exactly as it was: every cell the build does not own (by id, else by its
 // slot) with its slot, spans and whole content; every section's own properties and parent (tab and form
-// column) — its rows and width are compared elsewhere; every tab's own properties and its columns' widths
+// column) - its rows and width are compared elsewhere; every tab's own properties and its columns' widths
 // and bags; and every row's own payload (row attributes and children) at its section and row index. `owned` are the
 // ids of the cells and controls the build owns (written, recycled or repaired); `fresh` the ids of the tabs
 // and sections it added. Answers { key: value } for canonical comparison.
@@ -685,7 +686,7 @@ function parentOf(tabs, section) {
 
 // The spacers of `section` this build recorded at the slot they stand in now ({ lowercased id: locator }): a helper
 // spacer is known by its slot (`spacer:<section key>:<row>:<column>`), and is the build's only while its last proof
-// still holds — `holds(id, locator)` — so a stale record of a spacer an earlier write dropped steers nothing.
+// still holds - `holds(id, locator)` - so a stale record of a spacer an earlier write dropped steers nothing.
 function recordedSpacers(recorded, sectionKey, section, holds = () => true) {
   const owned = new Map();
   const rows = (section && section.rows) || [];
@@ -739,8 +740,8 @@ function freshSection(compiledSection, childKey, columns) {
   return section;
 }
 
-// The target a special host control shows, as comparable text — a sub-grid's relationship, child table and
-// view; a quick view's lookup, target table and quick view form — or '' for any other control. The quick
+// The target a special host control shows, as comparable text - a sub-grid's relationship, child table and
+// view; a quick view's lookup, target table and quick view form - or '' for any other control. The quick
 // view's form travels as an XML fragment in its QuickForms parameter, e.g.
 //   <QuickFormIds><QuickFormId entityname="contact">{0d4f...}</QuickFormId></QuickFormIds>
 // (braces and case vary; the build writes it unbraced through quickViewCellIntent, and one quick view
@@ -762,7 +763,7 @@ const requestedQuickViewTarget = (qv) => `quickview|${lc(qv.lookupFieldName)}|${
 const statesPlacement = (host) => host.placement !== undefined && host.placement !== null;
 
 // The requested sub-grids and quick views. A host the form already carries must already be what the spec
-// asks for — same target (child table and view; target table and quick view form) — and, when this build
+// asks for - same target (child table and view; target table and quick view form) - and, when this build
 // recorded its cell and control, be those very objects; it is then left exactly as it is. A missing one is
 // added (a sub-grid as its own section on the first tab, a quick view as a new last row of `qvSection`).
 // Refuses, rather than substituting something else for the request:
@@ -835,13 +836,13 @@ function addHosts(tabs, hosts, qvSection, recorded = {}) {
 }
 
 // Make sure a form that asks for the timeline carries one that renders. Answers a refusal code or ''.
-//   - none at all: a Notes section is added at the end of the first tab's first column — unless another
+//   - none at all: a Notes section is added at the end of the first tab's first column - unless another
 //     control already holds the id `notescontrol` or a section is already named section_notes, where adding
 //     one would make a second;
 //   - one that renders: nothing;
 //   - exactly one that does not, alone in its section: its rows are replaced by the platform's shape
 //     (the cell keeps its id). Rows are written whole because the rows a span needs would otherwise be
-//     inserted under it, moving whatever sits there — a host with other controls refuses instead;
+//     inserted under it, moving whatever sits there - a host with other controls refuses instead;
 //   - more than one, none rendering: which one to repair is not this build's to choose.
 function ensureTimeline(tabs, notesTemplate) {
   const found = timelinesOf(tabs);
@@ -934,7 +935,7 @@ function validateDesired(liveTabs, planned, { formType, declaredHome = {}, mobil
 
 /**
  * Plan the declared layout of an EXISTING form. Reads the form; writes nothing.
- *   form        the RAW spec form (its `reconcile`, flags and spans are read from it — a compiled def carries
+ *   form        the RAW spec form (its `reconcile`, flags and spans are read from it - a compiled def carries
  *               none of them, so passing one plans nothing)
  *   spec        the app spec (wantsTimeline)
  *   formId      the id the coordinator resolved by table, type and name, or undefined
@@ -955,7 +956,7 @@ function validateDesired(liveTabs, planned, { formType, declaredHome = {}, mobil
  *
  * What this build recorded is authoritative: a form of another type or table under the resolved id, or a
  * recorded tab, section, field cell or control, timeline or host that is gone or was replaced by another
- * object, refuses before anything is written — it is never re-found by name and silently re-bound.
+ * object, refuses before anything is written - it is never re-found by name and silently re-bound.
  */
 function planDeclaredFormLayout({ form, spec, formId, live, intentTabs, hosts, events }, ctx = {}) {
   const key = formLayoutKey(form);
@@ -1025,29 +1026,29 @@ function planDeclaredFormLayout({ form, spec, formId, live, intentTabs, hosts, e
       const tKey = `tab:${lc(entry.tab)}`;
       const t = resolveContainer(records, tKey, allTabs(), allTabs(), entry.tab);
       if (t.missing) return refuse('create-completion-required', `the tab '${entry.tab}' this form was built with is gone; run a full build after restoring it, or repair the binding`);
-      if (t.renamed !== undefined) return refuse('form-layout-container-moved', `the tab this form was built with as '${entry.tab}' is now named '${t.renamed}'; renaming a declared tab is not supported — rename it back in the form designer, or repair the binding`);
+      if (t.renamed !== undefined) return refuse('form-layout-container-moved', `the tab this form was built with as '${entry.tab}' is now named '${t.renamed}'; renaming a declared tab is not supported \u2014 rename it back in the form designer, or repair the binding`);
       if (t.ambiguous) return refuse('form-layout-container-ambiguous', `the form has more than one tab named '${entry.tab}'`);
       let tab = t.found;
       if (tab) { if (tab.id) tab.__track = tKey; } else { tab = freshTab(entry.compiledTab, tKey); tabs.push(tab); }
       // The column a section is declared in must exist: placing it in another column instead would put
       // the layout somewhere the spec did not ask for.
       if (!((tab.columns || [])[entry.ci])) {
-        return refuse('form-layout-column-unsupported', `the spec puts the section '${entry.section}' in column ${entry.ci + 1} of the tab '${entry.tab}', which has ${(tab.columns || []).length}; adding a form column to an existing tab is not supported — add it in the form designer first`);
+        return refuse('form-layout-column-unsupported', `the spec puts the section '${entry.section}' in column ${entry.ci + 1} of the tab '${entry.tab}', which has ${(tab.columns || []).length}; adding a form column to an existing tab is not supported \u2014 add it in the form designer first`);
       }
       const sKey = `section:${lc(entry.tab)}/${lc(entry.section)}`;
       const inTab = [];
       eachSection([tab], (s) => inTab.push(s));
       const s = resolveContainer(records, sKey, inTab, allSections(), entry.section);
       if (s.missing) return refuse('create-completion-required', `the section '${entry.section}' this form was built with is gone; run a full build after restoring it, or repair the binding`);
-      if (s.renamed !== undefined) return refuse('form-layout-container-moved', `the section this form was built with as '${entry.section}' is now named '${s.renamed}'; renaming or exchanging declared sections is not supported — rename it back in the form designer, or repair the binding`);
+      if (s.renamed !== undefined) return refuse('form-layout-container-moved', `the section this form was built with as '${entry.section}' is now named '${s.renamed}'; renaming or exchanging declared sections is not supported \u2014 rename it back in the form designer, or repair the binding`);
       if (s.ambiguous) return refuse('form-layout-container-ambiguous', `the tab '${entry.tab}' has more than one section named '${entry.section}'`);
       let section = s.found;
       if (section) {
-        // A section is never moved: one standing under another tab — or, when the spec states columns, in
-        // another column — than the spec declares refuses.
+        // A section is never moved: one standing under another tab - or, when the spec states columns, in
+        // another column - than the spec declares refuses.
         const where = parentOf(tabs, section);
         if (!where || where.tab !== tab || (entry.columnsStated && where.ci !== entry.ci)) {
-          return refuse('form-layout-container-moved', `the section '${entry.section}' stands somewhere other than the tab and column the spec declares; moving a section is not supported — move it in the form designer, or declare it where it is`);
+          return refuse('form-layout-container-moved', `the section '${entry.section}' stands somewhere other than the tab and column the spec declares; moving a section is not supported \u2014 move it in the form designer, or declare it where it is`);
         }
         if (section.id) section.__track = sKey;
       } else {
@@ -1068,7 +1069,7 @@ function planDeclaredFormLayout({ form, spec, formId, live, intentTabs, hosts, e
   } else {
     // No authored tabs: the compiler's section_general is its own invention, so the deployed form keeps its
     // geometry. Declared fields it holds keep their place (their stated spans and flags are applied there);
-    // the ones it lacks are added after the last cell of the home section — the section of the first
+    // the ones it lacks are added after the last cell of the home section - the section of the first
     // declared field the form holds, else the first section of the first tab.
     const fields = layout.sections.flatMap((s) => s.fields);
     let home = null;
@@ -1130,7 +1131,7 @@ function planDeclaredFormLayout({ form, spec, formId, live, intentTabs, hosts, e
   if (hostCode) return refuse(hostCode, {
     'form-host-ambiguous': 'the form holds a requested sub-grid or quick view more than once; remove the extra one in the form designer first',
     'form-host-unsupported': 'a stated placement for a sub-grid or quick view is not supported on a declared form: a new one cannot be placed without moving a control the spec does not own, and an existing one is never moved; remove the placement',
-    'form-host-target-mismatch': 'a requested sub-grid or quick view is already on the form showing another view, table or quick view form; retargeting it is not supported — change it in the form designer, or request what it shows',
+    'form-host-target-mismatch': 'a requested sub-grid or quick view is already on the form showing another view, table or quick view form; retargeting it is not supported \u2014 change it in the form designer, or request what it shows',
     'form-prerequisite-missing': 'a requested sub-grid or quick view names a view, relationship or quick view form that was not found',
     'create-completion-required': 'a sub-grid or quick view this form was built with is gone or was replaced; restore it, or repair the binding, before the layout is written again',
   }[hostCode] || 'the form has no section to add the requested controls to');
@@ -1156,7 +1157,7 @@ function planDeclaredFormLayout({ form, spec, formId, live, intentTabs, hosts, e
   plan.hostTargets = hostTargetsOf(hosts);
   plan.handlers = requestedHandlers(events);
   const optionConflict = handlerOptionConflicts(live, events)[0];
-  if (optionConflict) return refuse('form-handler-options-unsupported', `${handlerLabel(optionConflict)} is on the form with other options (enabled, parameters or passExecutionContext) than the spec declares, or is declared twice with different ones; changing the options of an existing handler is not supported — change them in the form designer, or declare what the form holds`);
+  if (optionConflict) return refuse('form-handler-options-unsupported', `${handlerLabel(optionConflict)} is on the form with other options (enabled, parameters or passExecutionContext) than the spec declares, or is declared twice with different ones; changing the options of an existing handler is not supported \u2014 change them in the form designer, or declare what the form holds`);
   const haveHandlers = handlerKeysOf(live);
   plan.addHandlers = plan.handlers.filter((ev, i) => !haveHandlers.has(handlerKey(ev)) && plan.handlers.findIndex((o) => handlerKey(o) === handlerKey(ev)) === i);
   const tabsUnchanged = canonicalJson(desired) === canonicalJson(liveTabs);
@@ -1178,7 +1179,7 @@ function planDeclaredFormLayout({ form, spec, formId, live, intentTabs, hosts, e
 
 // ---------------------------------------------------------------------------------------------------------
 // Child identities. Every tab, section, cell, control and helper spacer the build relies on is a child of the
-// form's managed group, named by a LOCATOR that says what it is — never by where it happens to stand:
+// form's managed group, named by a LOCATOR that says what it is - never by where it happens to stand:
 //   tab:<tab>                        formTab           [tab]
 //   section:<tab>/<section>          formSection       [tab, section]
 //   section:timeline                 formHostSection   ['timeline', 'timeline']
@@ -1243,7 +1244,7 @@ function reserveChildIds(catalog, key, formId, locators) {
 // The composite proof (projectFormComposite / proveFormComposite). One projection of a stored form serves the
 // write's proof, recovery, verify, the publication decision and hydrate:
 //   association  what each child IS, by id: a tab (name), a section (its tab and form column, and name), a cell
-//                (its section, slot, spans and field), a control (its cell, field, class and host target — the
+//                (its section, slot, spans and field), a control (its cell, field, class and host target - the
 //                relationship, table and view of a sub-grid; the lookup, table and form of a quick view). Ids
 //                alone prove nothing: two sub-grids whose targets were swapped under unchanged ids hold the same
 //                id set and differ only here;
@@ -1251,7 +1252,7 @@ function reserveChildIds(catalog, key, formId, locators) {
 //                (event, attribute, library, function, enabled, parameters, execution context), the multiset of
 //                host targets and the number of timelines that render;
 //   preservation what a declared write must leave as it was: every cell, row payload, tab and section the build
-//                does not own (foreignInventory) and — on an existing form — the root bag outside its events
+//                does not own (foreignInventory) and - on an existing form - the root bag outside its events
 //                region (header, footer, navigation, libraries...).
 // ---------------------------------------------------------------------------------------------------------
 const omitKeys = (o, keys) => { const c = { ...(o || {}) }; for (const k of keys) delete c[k]; return c; };
@@ -1306,7 +1307,7 @@ const variantHashes = (variants) => (variants || []).map((v) => intentSha256(v))
 // Every handler node of the root bag's <events> region, canonical and sorted (a multiset): the per-handler
 // `handlerUniqueId` the store mints is left out and attributes are compared as a set. Shape, as the SDK holds it:
 //   { n: 'event', a: [['name','onload'], ['application','false'], ['active','false']], c: [ { n: 'Handlers',
-//     c: [ { n: 'Handler', a: [['functionName','app.onLoad'], ['libraryName','new_/app.js'], ['handlerUniqueId','{…}'],
+//     c: [ { n: 'Handler', a: [['functionName','app.onLoad'], ['libraryName','new_/app.js'], ['handlerUniqueId','{...}'],
 //     ['enabled','true'], ['passExecutionContext','true'], ['parameters','']] } ] } ] }
 function handlerNodesOf(bag) {
   const norm = (node) => {
@@ -1440,8 +1441,8 @@ function newChildrenOf(key, children, m, liveTabs) {
     .map((c) => ({ kind: c.kind, key: c.key, id: c.id }));
 }
 
-// How deep the store file nests what a completion writes (data → groups → [i] → consumerState → declaration → tabs →
-// [j] → sections …): every line of it carries this many two-space indents at most, beyond its own. Deeper than any
+// How deep the store file nests what a completion writes (data -> groups -> [i] -> consumerState -> declaration -> tabs ->
+// [j] -> sections ...): every line of it carries this many two-space indents at most, beyond its own. Deeper than any
 // line of a form group, so the count is an upper bound.
 const COMPLETION_NESTING = 8;
 // A completion's bytes, as the store file holds them, are bounded from the plan, then given this much more (a quarter)
@@ -1631,7 +1632,7 @@ function declaredHostsOf(specForm, def, { quickViewFormIdOf } = {}) {
 const requiredPort = (name) => codeError('managed-not-settled', `a declared form settles only with the build's ${name}`);
 
 // The place of a container as a read of `comp` (compositeOf) sees it: its name and, for a section, its tab and form
-// column — the 'fresh' association variant, which a maker's label or flag edit does not change.
+// column - the 'fresh' association variant, which a maker's label or flag edit does not change.
 const placeShaOf = (comp, id) => {
   const v = (comp.at.get(idText(id)) || []).find((x) => x && x.v === 'fresh');
   return v ? intentSha256(v) : null;
@@ -1688,7 +1689,7 @@ function stillProven(children, lastChildren, tabs) {
  * sent again as the same create when its root reads absent in both layers (resumeCreate), and otherwise proved by its
  * stored expected proof and committed, never sent again. Each resend rebuilds exactly the plan the attempt recorded
  * (same ids, expected proof, declaration and publication) or stops. Never publishes: the committed group records the
- * publication it owes, and the caller pays it per table with publishDeclaredFormTable — after a no-op too.
+ * publication it owes, and the caller pays it per table with publishDeclaredFormTable - after a no-op too.
  *   input  { form (RAW spec form), spec, def (compileFormIntent's), sdk, hosts (declaredHostsOf), events,
  *            beforePush(id) (optional local edits of a new row that travel in its push),
  *            resolveExisting() (only for a form the store does not hold: '<id>' | { id } of the one form of this
@@ -1852,7 +1853,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
     // association as the group's own (no override approval changes that: moving a container is not supported).
     const lastChildren = (committed && committed.consumerState && committed.consumerState.children) || {};
     const moved = committed ? movedContainer(children, lastChildren, live.tabs) : null;
-    if (moved) throw codeError('form-layout-container-moved', `the ${moved.startsWith('tab:') ? 'tab' : 'section'} '${moved.slice(moved.indexOf(':') + 1)}' this form was built with is now named or placed otherwise; moving or renaming it is not supported — put it back in the form designer, or repair the binding`);
+    if (moved) throw codeError('form-layout-container-moved', `the ${moved.startsWith('tab:') ? 'tab' : 'section'} '${moved.slice(moved.indexOf(':') + 1)}' this form was built with is now named or placed otherwise; moving or renaming it is not supported \u2014 put it back in the form designer, or repair the binding`);
     const planned = { formType: live.formType, entityLogicalName: live.entityLogicalName, tabs: m.tabs, bag: withHandlers(live.bag, p.addHandlers || []) };
     // Nothing the spec does not own may change: the planned tree must keep every foreign cell, row payload, tab,
     // section and root bag entry exactly as the live form holds them (the declared fields this plan moves, the
@@ -1913,7 +1914,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
     });
     // The id is the form's identity for every later run; a store that minted its own would orphan it.
     if (!art || !sameId(art.id, formId)) throw codeError('form-layout-write-unknown', 'the new form did not keep the id it was created with');
-    const seed = (((await sdk.getArtifact(ARTIFACT, formId)) || {}).tabs || []).length;
+    const seed = (((await familiesOf(sdk).session.getArtifact(ARTIFACT, formId)) || {}).tabs || []).length;
     // In order: addElement appends, and tab order is the on-form order. The adapter's seed tab(s) go after, only
     // once the declared tabs are in, so the form is never tab-less.
     for (const tab of p.m.tabs) await sdk.addElement(ARTIFACT, formId, '/tabs', tab);
@@ -1937,7 +1938,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
   const resetOwnCopy = async (p, formId) => {
     try {
       if (p.create) await sdk.deleteArtifact(ARTIFACT, formId);
-      else await sdk.fetchArtifact(ARTIFACT, formId, { overwrite: true });
+      else await familiesOf(sdk).session.fetchArtifact(ARTIFACT, formId, { overwrite: true });
     } catch { /* see above */ }
   };
 
@@ -2054,7 +2055,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
  * and throws only when the transport failed. A 2xx answer is returned UNCHANGED, for the shared publication to judge
  * (publishAnswerFailure) and confirm by a fresh read. Anything else is a failure this callback knows of, and is thrown
  * with the answer and the platform's or SDK's own error kept as the cause:
- *   { status: 503, body: { error: { code: '0x80040216', message: '…' } } }        an HTTP refusal or lost run
+ *   { status: 503, body: { error: { code: '0x80040216', message: '...' } } }        an HTTP refusal or lost run
  *   { shipped: false, publish: { kind: 'failed', error: { code: 'CONNECTION_ERROR' } } }   the SDK's failed answer
  *   a thrown transport error                                                         an answer that never came
  * None of them is a definite no-start: the request passed the permit and was sent, and a refused or lost publish may
@@ -2080,7 +2081,7 @@ async function publishTableOnce(dataverse, table) {
 
 /**
  * Pay the publication the committed declared forms of ONE table owe, at most once, through the shared managed
- * publication (the handed-in contract's publishManagedScope) — the only way this helper publishes. Call it once
+ * publication (the handed-in contract's publishManagedScope) - the only way this helper publishes. Call it once
  * per table after its forms settled, a no-op included (a retry that changes nothing still owes what an earlier run
  * saved and did not publish).
  *   { store, barrier, sdk, table, keys }  keys: the form keys this run settled on the table; every committed form
@@ -2126,7 +2127,7 @@ async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [],
  *   input  { form, spec, intentTabs, hosts, events, liveForm, group }
  *          group  optional: this form's committed managed group (store.readGroup('form', key).committed, or the
  *                 `group` of a snapshot unit). With it the stored form must also be that id (form-identity) and
- *                 hold every child of the group's last proof as what and where it was proved — a sub-grid or
+ *                 hold every child of the group's last proof as what and where it was proved - a sub-grid or
  *                 quick view still showing its target, a field cell in its section and slot (form-managed-child).
  * Each host is matched exactly, a sub-grid by its relationship, child table and view id: a caller that cannot resolve
  * the view the build embeds leaves the host out (and says so), never passes a wildcard.
@@ -2222,7 +2223,7 @@ function managedChildProblems(group, tabs) {
 /**
  * Explicit download (hydrate-spec): the declared form a committed managed group restores for the downloaded form,
  * only when the group is this form's (same id, type and table), every child of its last proof is still what and where
- * it was proved, and the form still shows exactly what that proof saw — its layout, every handler, every sub-grid and
+ * it was proved, and the form still shows exactly what that proof saw - its layout, every handler, every sub-grid and
  * quick view target and its timeline (the semantic hash). Answers { form } (the declared raw form to put in the spec,
  * `fieldOptions` included as written) or { stale: reason } (hydrate the form as today and report it unverified).
  *   group  store.readGroup('form', key).committed, or the `group` of a snapshot unit
@@ -2252,7 +2253,7 @@ function hydrateDeclaredForm(group, { formId, liveForm } = {}) {
  * The settlement of declared forms over a managed feature contract the host hands in (engine/managed/managed-feature-contract.js
  * createManagedFeatureContract's runManagedFeature and publishManagedScope). The contract is not made here: its instance holds
  * what one process remembers across settlements (a halt that stops every later one, an attempt already sent in this process), so
- * the host hands in the ONE instance it runs everything else on — the Node library hands in its own. Both ports are read once,
+ * the host hands in the ONE instance it runs everything else on - the Node library hands in its own. Both ports are read once,
  * here, and a missing one is refused (PORT_MISSING) before anything is read or written.
  *   reconcileDeclaredForm(input, ctx = {}, runFeature)   runFeature defaults to the handed-in runManagedFeature; the engine route
  *                                                       passes its bound runner (engine/managed/bound-runner.js)

@@ -2,8 +2,7 @@
   "description": "The folder build custom-api-lost-rerun starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/build/custom-api-lost-rerun.jsonl",
-    "sha": "6ff71046fde22abf6a8a54ec381aafe0d9ecbb5a",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "8f30d9c2b519d510464894c3b112462502904f16f03ce02fec061c764623ba60"
   },
   "cwd": "<run>/app",
   "files": [

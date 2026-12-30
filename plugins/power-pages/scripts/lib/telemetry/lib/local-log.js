@@ -103,9 +103,11 @@ function appendLocal(record, { configDir } = {}) {
 //     plus the entries it skips to reach its continuation point, see "Pass" below),
 //     dirs it examines (PRUNE_MAX_ENTRIES), queue bytes it reads (about one 4 KiB
 //     chunk beyond what it examines), and all of it together in time
-//     (PRUNE_TIME_BUDGET_MS). The budget is checked between file operations, not
-//     inside them: one slow operation (a stat on a stalled share, removing a large
-//     expired dir, writing the queue) can overrun it by its own duration;
+//     (PRUNE_TIME_BUDGET_MS). The budget limits STARTING more work: it is checked
+//     before the sweep starts on another entry or file, not inside that work, so the
+//     one in progress (a stat on a stalled share, removing a large expired dir,
+//     writing the queue, a leftover temporary file's two stats and unlink) can
+//     overrun it by its own duration;
 //   * a lock file makes concurrent dispatchers sweep one at a time; losing the race
 //     only skips a sweep. The lock is ADVISORY — it only avoids duplicate work (see
 //     acquireSweepLock): two sweeps that do overlap are harmless;
@@ -561,8 +563,13 @@ function listSegment(sessionsRoot, skip, maxListed, deadline) {
 
 // Remove temporary files left by a sweep that died between creating and renaming
 // one. Only old regular files of ours: a fresh one may belong to a sweep in progress.
-function removeStrayTemps(sessionsRoot, strays, now) {
+// Same deadline as the rest of the sweep, checked before each file, with no first-file
+// allowance: a leftover is never read, and the next pass lists it again. No state
+// carries them over, so in a folder so large that every sweep spends its budget
+// listing, a leftover stays, taking its disk space, until a sweep has budget left.
+function removeStrayTemps(sessionsRoot, strays, now, deadline) {
   for (const name of strays) {
+    if (monotonicMs() >= deadline) return;
     const filePath = path.join(sessionsRoot, name);
     const stat = lstatOrNull(filePath);
     if (stat && ownedFile(stat) && agedOrFuture(stat.mtimeMs, now, PRUNE_STALE_LOCK_MS)) removeOwnFile(filePath);
@@ -636,7 +643,7 @@ function startPass(sessionsRoot, queuePath, hadQueue, listed, now, limits, sweep
   let seg = listSegment(sessionsRoot, listed, limits.maxListed, sweep.deadline);
   // The directory shrank below the continuation point: begin the next round now.
   if (seg.skipEnded) seg = listSegment(sessionsRoot, 0, limits.maxListed, sweep.deadline);
-  removeStrayTemps(sessionsRoot, seg.strays, now);
+  removeStrayTemps(sessionsRoot, seg.strays, now, sweep.deadline);
   let next = 0;
   while (next < seg.names.length && examineAllowed(sweep)) examineOne(seg.names[next++], sweep);
   // Every dir this round removed was listed before the continuation point; see "Pass".

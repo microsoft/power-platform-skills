@@ -10,16 +10,15 @@
 // folder tree: .maker-workspace is ignored by git (.gitignore `*-workspace/`), and the recordings hold the files the same way.
 //
 //   node scripts/tests/helpers/old-workspaces.js --write    writes the fixtures that are missing, never one already there
-const { REPO_ROOT } = require('./plugin-root.js');
+const { REPO_ROOT, PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { canonicalJson } = require(path.join(PLUGIN_ROOT, 'engine', 'contract', 'canonical.js'));
 
 const REPO = path.resolve(REPO_ROOT);
 const RECORDINGS = path.join(REPO, 'evals', 'model-apps', 'engine', 'recordings', 'route-oracle');
 const DIR = path.join(__dirname, '..', 'fixtures', 'old-workspaces');
-// The commit these fixtures were taken at; each fixture also names the source commit its recording was made from.
-const TAKEN_AT = 'a0e20087dd908f181d5ca1a4296217b5ff39be83';
 
 // One recording per distinct set of workspace files (ids aside) among the recordings whose command starts from an earlier run.
 const FIXTURES = Object.freeze([
@@ -46,6 +45,10 @@ const nameOf = (id) => id.replace('/', '-');
 const fixturePath = (id) => path.join(DIR, `${nameOf(id)}.json`);
 const sha256 = (text) => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 
+// Hash the starting folder before adding per-file digests, so a frozen fixture can be tied to a recording by what it starts with.
+const workspaceSha256 = ({ cwd, files }) => sha256(canonicalJson({ cwd, files }));
+const workspaceOf = ({ cwd, files }) => ({ cwd, files: files.map(({ sha256: _digest, ...file }) => file) });
+
 function recordingHeader(id) {
   const file = path.join(RECORDINGS, `${id}.jsonl`);
   return JSON.parse(fs.readFileSync(file, 'utf8').split('\n')[0]);
@@ -55,11 +58,12 @@ function recordingHeader(id) {
 // (the recorder writes the lock with that holder when it sets the run up); both are kept as recorded, a text file with its digest.
 function fixtureOf(id) {
   const header = recordingHeader(id);
+  const { cwd, files } = header.inputs;
   return {
     description: `The folder ${header.operation} ${header.scenario} starts in, from its route-oracle recording; helpers/old-workspaces.js.`,
-    source: { recording: `evals/model-apps/engine/recordings/route-oracle/${id}.jsonl`, sha: header.source.sha, takenAt: TAKEN_AT },
-    cwd: header.inputs.cwd,
-    files: header.inputs.files.map((f) => (typeof f.text === 'string' ? { ...f, sha256: sha256(f.text) } : { ...f })),
+    source: { recording: `evals/model-apps/engine/recordings/route-oracle/${id}.jsonl`, workspaceSha256: workspaceSha256({ cwd, files }) },
+    cwd,
+    files: files.map((f) => (typeof f.text === 'string' ? { ...f, sha256: sha256(f.text) } : { ...f })),
   };
 }
 
@@ -70,9 +74,9 @@ function readFixture(id) {
 // Lays a fixture's files out under `run` (the `<run>` its paths start with) and returns the folder the command starts in. The
 // recorder's own writer does it, so a lock entry is stamped for this machine as the killed run would have stamped it here.
 function materialize(id, run) {
-  const fixture = readFixture(id);
-  require('./route-oracle-recorder.js').writeInputs({ run }, fixture.files.map(({ sha256: _digest, ...file }) => file));
-  return path.join(run, ...fixture.cwd.replace(/^<run>\/?/, '').split('/').filter(Boolean));
+  const { cwd, files } = workspaceOf(readFixture(id));
+  require('./route-oracle-recorder.js').writeInputs({ run }, files);
+  return path.join(run, ...cwd.replace(/^<run>\/?/, '').split('/').filter(Boolean));
 }
 
 if (require.main === module && process.argv.includes('--write')) {
@@ -84,4 +88,4 @@ if (require.main === module && process.argv.includes('--write')) {
   }
 }
 
-module.exports = { FIXTURES, TAKEN_AT, fixturePath, fixtureOf, readFixture, recordingHeader, materialize, sha256 };
+module.exports = { FIXTURES, fixturePath, fixtureOf, readFixture, materialize, sha256, workspaceOf, workspaceSha256 };

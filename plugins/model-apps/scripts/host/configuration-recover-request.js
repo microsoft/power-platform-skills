@@ -1,6 +1,6 @@
 'use strict';
 // The dispatcher's (scripts/modelapps.js) command line for configuration.recover: read exactly as scripts/configuration-recovery.js
-// reads it, so the same flags do the same thing on either line — its flags checked first (host/dataverse-auth.js validateFlags, with the
+// reads it, so the same flags do the same thing on either line - its flags checked first (host/dataverse-auth.js validateFlags, with the
 // command's own rules), then parsed (parseArgs), then held to the command's own rules for its arguments in their order
 // (engine/features/configuration/configuration-recovery-arguments.js argumentsOf, with the Dataverse origin check it is always given),
 // and only then handed to the engine as the operation's input, each flag under its input name (engine/contract/configuration-recover-ports.js).
@@ -9,7 +9,7 @@
 // A value flag is handed on as the string read. A switch is handed on as `true` only when it was given bare: the command acts on a
 // switch only when it reads `true` (configuration-recovery-run.js reads `=== true`; argumentsOf refuses a quarantine whose
 // acknowledgment is not), and every check of a switch's mere presence has already been made above, so a switch given any value
-// (`=false`, an empty or a whitespace value) is the switch not given — as the command reads it — rather than an input the operation's
+// (`=false`, an empty or a whitespace value) is the switch not given - as the command reads it - rather than an input the operation's
 // types refuse. The engine still admits the input it is handed: a malformed id or token, or a blank value, is refused there.
 const { recoverInputName } = require('../../engine/contract/configuration-recover-ports.js');
 

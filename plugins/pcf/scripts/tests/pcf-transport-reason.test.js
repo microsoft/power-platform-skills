@@ -1,9 +1,10 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // A failed Dataverse read prints what pcf printed before the SDK update, and nothing more. These run each command that reads Dataverse —
 // pcf-inventory.js, verify-pcf.js and the read-back of pcf-push.js — as a real process, with the real SDK bundle and HTTP client, over
 // stand-ins for `az` and `pac` (helpers/fake-cli.js) and a network that only the test answers (helpers/fake-net.js: nothing leaves the
 // machine, in any case). Every expected text — stdout, stderr, a push's receipt — and every request count was captured by running the
-// earlier pcf (1.0.x) on the same failure; none is derived from the code under test.
+// earlier pcf (1.0.x) on the same failure; none is derived from the code under test. One thing was changed since, on purpose: the address of a
+// failed connection is printed without its query, which can name what a maker looked for, so a cut reason shows more of the reason.
 //   signed out        `az` has no account: the token read fails before any request is sent
 //   connection fails  `az` signs in; the host does not resolve
 //   token in reason   as above, with the token this process obtained quoted in the network error: the output guard withholds it
@@ -18,8 +19,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
-const { fakeCliEnv, resolveOnPath } = require('./helpers/fake-cli.js');
+const { fakeCliEnv, resolveOnPath, spawnFakeCli, writeFakeNetRoutes } = require('./helpers/fake-cli.js');
 
 const SCRIPTS = path.join(__dirname, '..');
 const FAKE_NET = path.join(__dirname, 'helpers', 'fake-net.js');
@@ -37,8 +37,8 @@ const META = [
   { match: '/systemforms\\?', body: { value: [{ formid: FORM_ID, name: 'Information', type: 2 }] } },
 ];
 
-const LEAD = "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')?$select=EntitySetName";
-const PUSH_LEAD = "Transport failure reaching https://contoso.crm.dynamics.com/…'customcontrol')?$select=EntitySetName";
+const LEAD = "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')";
+const PUSH_LEAD = "Transport failure reaching https://contoso.crm.dynamics.com/…'customcontrol')";
 const SIGNED_OUT = "Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.";
 const PUSH_SIGNED_OUT = "Failed to get Azure CLI token for https://contoso.crm.dynamics.com./… Run 'az login' first.";
 const NO_HOST = 'Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com';
@@ -64,7 +64,7 @@ function run(script, args, { token = false, suffix, routes = [], base, roots } =
   const log = path.join(root, 'requests.log');
   const { env, cli } = fakeCliEnv(root, {
     PCF_FAKE_NET_LOG: log,
-    PCF_FAKE_NET_ROUTES: JSON.stringify(routes),
+    PCF_FAKE_NET_ROUTES_FILE: writeFakeNetRoutes(root, routes),
     ...(token ? { PCF_FAKE_AZ_TOKEN: TOKEN } : {}),
     ...(suffix ? { PCF_FAKE_NET_SUFFIX: suffix } : {}),
   }, base);
@@ -74,11 +74,19 @@ function run(script, args, { token = false, suffix, routes = [], base, roots } =
   }
   const workdir = cwd || path.join(root, 'cwd');
   fs.mkdirSync(workdir, { recursive: true });
-  const result = spawnSync(process.execPath, ['--require', FAKE_NET, path.join(SCRIPTS, script), ...args], { cwd: workdir, env, encoding: 'utf8', timeout: 120000 });
+  const result = spawnFakeCli(['--require', FAKE_NET, path.join(SCRIPTS, script), ...args], { cwd: workdir, env, encoding: 'utf8', timeout: 120000 });
   assert.equal(result.error, undefined, `${script} could not be run: ${result.error}`);
   const requests = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split(/\r?\n/).filter(Boolean).length : 0;
   return { status: result.status, stdout: result.stdout, stderr: result.stderr, requests };
 }
+
+test('fixture launches reject oversized environment strings, arguments and totals before spawning', () => {
+  const env = { FIXTURE: 'é'.repeat(65536) };
+  assert.throws(() => spawnFakeCli([], { env }), /environment variable FIXTURE is 131081 bytes, exceeding 131072 bytes/);
+  assert.throws(() => spawnFakeCli(['x'.repeat(131072)], { env: {} }), /argument 1 is 131073 bytes, exceeding 131072 bytes/);
+  const many = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`FIXTURE${i}`, 'x'.repeat(110000)]));
+  assert.throws(() => spawnFakeCli([], { env: many }), /arguments and environment total \d+ bytes, exceeding 1048576 bytes \(largest: environment variable FIXTURE0, 110010 bytes\)/);
+});
 
 // The printed result is one JSON line: built here from the captured value, so the bytes compared include the key order.
 const line = (value) => `${JSON.stringify(value)}\n`;
@@ -145,13 +153,13 @@ test('verify-pcf.js, FormXML answered 404 with a body: the status only, as befor
 test('verify-pcf.js, FormXML read cannot reach the host: the SDK\'s failure as it is, as before', () => {
   const routes = [...META, { match: 'systemforms\\(', fail: true }];
   const ran = run('verify-pcf.js', VERIFY_ARGS, { token: true, routes });
-  const error = `Transport failure reaching ${ORG}/api/data/v9.0/systemforms(${FORM_ID})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml: ${NO_HOST}`;
+  const error = `Transport failure reaching ${ORG}/api/data/v9.0/systemforms(${FORM_ID})/Microsoft.Dynamics.CRM.RetrieveUnpublished(): ${NO_HOST}`;
   assert.deepEqual(ran, { status: 1, stdout: line({ ok: false, error, control: REGISTERED, bindings: [], runtime: 'not-checked' }), stderr: `${error}\n`, requests: 5 });
 });
 
 for (const [name, route, reason, requests] of [
   ['cannot reach the host: the reason cut to 200 characters, as before', { fail: true },
-    `Transport failure reaching ${ORG}/api/data/v9.0/RetrieveDependentComponents(ObjectId=@o,ComponentType=@t)?@o=${CONTROL.customcontrolid}&@t=66: Request failed: getad`, 3],
+    `Transport failure reaching ${ORG}/api/data/v9.0/RetrieveDependentComponents(ObjectId=@o,ComponentType=@t): ${NO_HOST}`, 3],
   ['answered 500: the status and the service\'s message, as before', { status: 500, body: { error: { code: '0x80040216', message: MARK } } }, `HTTP 500: ${MARK}`, 8],
   ['answered 403 with a text body: the status only, as before', { status: 403, text: `Forbidden ${MARK}` }, 'HTTP 403', 3],
   ['answered 403 with `Error.message`: the status and that message, as before', { status: 403, body: { Error: { code: '0x80040220', message: MARK } } }, `HTTP 403: ${MARK}`, 3],

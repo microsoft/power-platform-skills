@@ -3,7 +3,7 @@
 // the author's files and a write never lands outside the folder (the entry is scripts/generate-page-manifest.js).
 //
 // Pure: the folder is the `files` port (engine/contract/page-manifest-ports.js), taken once before anything is read; the Node host is
-// scripts/host/page-manifest-node.js, which owns the one effect this module cannot decide — the atomic replace of a file (a fresh temp
+// scripts/host/page-manifest-node.js, which owns the one effect this module cannot decide - the atomic replace of a file (a fresh temp
 // file renamed over the name, with the short Windows lock retry).
 
 const { takePorts } = require('../../support/required-ports.js');
@@ -14,11 +14,11 @@ const coded = (message, code) => Object.assign(new Error(message), { code });
 
 // The root every output is confined to: the working directory's realpath, taken ONCE and re-checked at write time (see writeIfAllowed).
 // The working directory ITSELF must not be a link. Callers create this directory (`mkdir -p <folder>`), and `mkdir -p` succeeds silently
-// on a symlink or junction that is already there — so a link pre-planted at that path would redirect every write the run makes, with
+// on a symlink or junction that is already there - so a link pre-planted at that path would redirect every write the run makes, with
 // `--force` overwriting whatever it points at. A linked ANCESTOR is still followed: that is a normal setup (macOS temp dirs sit under a
 // symlinked `/var`), not a redirect of the directory the caller named. Answers `{ approvedRoot }` or `{ refused }` (the line after
-// "error: "). Each refusal is said through `report.refuse` where it is decided — inside the inspection's `try`, as the command always
-// said it — so a report that fails there is answered as a failure to inspect the folder.
+// "error: "). Each refusal is said through `report.refuse` where it is decided - inside the inspection's `try`, as the command always
+// said it - so a report that fails there is answered as a failure to inspect the folder.
 function approveWorkingFolder(workingDir, ports) {
   const { files, report } = takePorts('approveWorkingFolder', ports, PAGE_MANIFEST_PORTS.folder);
   const refuse = (line) => {
@@ -54,7 +54,7 @@ function checkExisting(files, filePath, expectedPkg) {
   let existing;
   try {
     // One leading UTF-8 byte-order mark is dropped: Windows PowerShell's `Set-Content -Encoding UTF8` writes one, npm reads such a
-    // manifest fine, and JSON.parse refuses it — so a valid package.json halted every rerun. The file itself is left as it is.
+    // manifest fine, and JSON.parse refuses it - so a valid package.json halted every rerun. The file itself is left as it is.
     existing = JSON.parse(files.readText(filePath).replace(/^\uFEFF/, ''));
   } catch (err) {
     throw coded(`existing package.json could not be parsed, so its dependencies cannot be verified (${err.message}); fix it or rerun with --force`, 'STALE_MANIFEST');
@@ -101,7 +101,7 @@ function writeConfined(files, filePath, content, force, approvedRoot) {
   } catch (err) {
     throw coded(`refusing to write ${filePath}: its directory could not be resolved (${err.code || err.message})`, 'UNSAFE_OUTPUT');
   }
-  // `realpath` succeeds on a REGULAR FILE — it only resolves links, it does not assert a kind. So a parent that is a file (or a link to
+  // `realpath` succeeds on a REGULAR FILE - it only resolves links, it does not assert a kind. So a parent that is a file (or a link to
   // one) passes resolution and the escape is caught only by the write failing, which is an I/O error rather than a safety refusal.
   // MEASURED on Windows, where `lstat` of a child under a file reports ENOENT rather than ENOTDIR, so the fail-closed probe below never
   // sees it either. Prove the parent is a directory here instead.
@@ -118,8 +118,8 @@ function writeConfined(files, filePath, content, force, approvedRoot) {
     throw coded(`refusing to write ${filePath}: it resolves to ${resolved}, outside the working directory ${approvedRoot}`, 'UNSAFE_OUTPUT');
   }
 
-  // 2. PROBE THE LINK, NOT THE TARGET, AND FAIL CLOSED. An `exists` that FOLLOWS symlinks reports "nothing here" for a DANGLING link —
-  //    one whose target does not exist yet — and the write then CREATED the file at the outside target. MEASURED: a `package.json`
+  // 2. PROBE THE LINK, NOT THE TARGET, AND FAIL CLOSED. An `exists` that FOLLOWS symlinks reports "nothing here" for a DANGLING link -
+  //    one whose target does not exist yet - and the write then CREATED the file at the outside target. MEASURED: a `package.json`
   //    symlinked to a non-existent path outside the working directory was created there. Only ENOENT means "genuinely nothing there":
   //    a probe that could not determine safety (EACCES, ENOTDIR) is refused, not read as a clear slot.
   let st = null;
@@ -129,7 +129,7 @@ function writeConfined(files, filePath, content, force, approvedRoot) {
     if (err.code !== 'ENOENT') throw coded(`refusing to write ${filePath}: it could not be inspected (${err.code || err.message})`, 'UNSAFE_OUTPUT');
   }
 
-  // Without --force nothing that exists is written, whatever it is — so it is simply skipped. The refusals below apply only to a write
+  // Without --force nothing that exists is written, whatever it is - so it is simply skipped. The refusals below apply only to a write
   // that would really happen; checking them first made a hard-linked `package.json` abort a plain run, which then never wrote
   // `genpage.d.ts` either.
   if (st && !force) return { wrote: false, reason: 'exists (use --force to overwrite)' };

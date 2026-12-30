@@ -5,7 +5,7 @@
 // call, as the command line looked them up.
 
 // The page backend's methods, each called on the backend as the command line called it.
-function backendPort(genpage, prepareCompilerRefresh) {
+function backendPort(genpage, prepareCompilerRefresh, env, records) {
   return {
     enumerateEnv: (...args) => genpage.enumerateEnv(...args),
     enumeratePages: (...args) => genpage.enumeratePages(...args),
@@ -13,7 +13,11 @@ function backendPort(genpage, prepareCompilerRefresh) {
     runtimeTypes: (...args) => genpage.runtimeTypes(...args),
     describe: (...args) => genpage.describe(...args),
     baseLanguage: (...args) => genpage.baseLanguage(...args),
-    placeInApp: (...args) => genpage.placeInApp(...args),
+    // A page an upload created and did not place is recorded on this machine (host/page-create-record.js): the placement of that page removes the record.
+    placeInApp: (appId, options) => {
+      const [page] = records && options && Array.isArray(options.pages) ? options.pages : [];
+      return (page ? records().watchedBackend(genpage, { env, appId, pageId: page.pageId }) : genpage).placeInApp(appId, options);
+    },
     removeFromApp: (...args) => genpage.removeFromApp(...args),
     delete: (...args) => genpage.delete(...args),
     // The vendored compiler parses the source: the CLI takes no compiler of its own, and only syntax is checked (host/compiler-refresh.js).
@@ -28,7 +32,7 @@ function filesPort({ fs, path, assertSafeOutputDir, assertPlainFileTarget, write
     join: (folder, name) => path.join(folder, name),
     // lstat, not `fs.existsSync`: existsSync follows a link and answers "no" for a DANGLING one (a link whose target is missing), which
     // would let a pre-flight skip the very entry it exists to refuse, and the write would then refuse it after the pages before it had
-    // been written. Any answer but "nothing there" — an unreadable entry, a file where a folder should be — counts as present, so it
+    // been written. Any answer but "nothing there" - an unreadable entry, a file where a folder should be - counts as present, so it
     // reaches `assertSafeOutputDir`, which refuses it in its own words.
     isThere: (target) => {
       try {
@@ -58,8 +62,9 @@ function filesPort({ fs, path, assertSafeOutputDir, assertPlainFileTarget, write
   };
 }
 
-function pageCommandPorts(genpage, captured) {
-  return { environment: backendPort(genpage, captured.prepareCompilerRefresh), files: filesPort(captured) };
+// `env` (the environment's origin) names the records of a create, and `records` loads host/page-create-record.js, which keeps them: this module reaches no file store.
+function pageCommandPorts(genpage, captured, env, records, warn) {
+  return { environment: backendPort(genpage, captured.prepareCompilerRefresh, env, records), files: filesPort(captured), ...(warn ? { warn } : {}) };
 }
 
 module.exports = { pageCommandPorts };

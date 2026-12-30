@@ -1,10 +1,10 @@
 'use strict';
 // What the teardown preview (app.teardown.plan) may send to Dataverse: a bodyless GET, on the session's pinned origin and the SDK's
-// API root, to a TARGET in the preview's own closed list — an entity set, or a Function bound to one, each listed by name, never
+// API root, to a TARGET in the preview's own closed list - an entity set, or a Function bound to one, each listed by name, never
 // matched by a pattern. A recording holds the reads one environment happened to answer, not every read the code can send (a live run
 // reached one the recordings never held, and a policy admitted read-by-read from them refused it), so the list is the code's: an
-// inventory test (scripts/tests/teardown-plan-read-inventory.test.js) extracts every target the preview's read path can request —
-// the planner's own code, the helpers it calls, and the SDK members its facade exposes — and fails when the code can request a target
+// inventory test (scripts/tests/teardown-plan-read-inventory.test.js) extracts every target the preview's read path can request -
+// the planner's own code, the helpers it calls, and the SDK members its facade exposes - and fails when the code can request a target
 // this list lacks, or the list holds one nothing requests. What a static reading cannot see (inside the vendored SDK) is listed
 // there by hand with the reason.
 //
@@ -19,8 +19,8 @@
 // The set's name is matched in any case (the Web API resolves it ignoring case, and the service may frame a continuation link in
 // another case than the request it continues, as read-policy.js ENTITY_SEGMENT says); a Function's name, a metadata set and a key are
 // matched exactly. Nothing else is a target: no `$batch`, no unbound Function, no navigation past the set or Function, no
-// `$value`. The query's option NAMES are the read options, each at most once and unencoded; their VALUES — the columns, filter,
-// expansion and paging — are not pinned: an option only narrows or shapes what a GET of an admitted target answers. Continuation
+// `$value`. The query's option NAMES are the read options, each at most once and unencoded; their VALUES - the columns, filter,
+// expansion and paging - are not pinned: an option only narrows or shapes what a GET of an admitted target answers. Continuation
 // links are judged the same way, after the session's continuation chain (continuation-chain.js) has checked that each is the next
 // link of a chain it issued.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-data-web-api for the options and
@@ -34,7 +34,7 @@ const deepFreeze = (value) => {
   return Object.freeze(value);
 };
 
-// The SDK builds every Web API URL on this root (scripts/vendor/cds-maker-sdk.v2.core.cjs), and the preview's own reads go through
+// The SDK builds every Web API URL on this root (scripts/vendor/cds-maker-sdk.core.cjs), and the preview's own reads go through
 // the SDK's Dataverse client (`apiUrl`, `get`), so it is the one root the preview's reads leave on.
 const API_ROOT = '/api/data/v9.0/';
 const UNPUBLISHED_MULTIPLE = 'Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()';
@@ -130,7 +130,7 @@ const TEARDOWN_PLAN_SURFACE = Object.freeze({
 // is mutated or let through. Each own property of the answer and of its body is read ONCE, by its descriptor, and the snapshot is
 // built from those same descriptors WHATEVER the check decides: a Proxy that answers 429 or 204 to the check and 200, with a plain
 // body, to a later read cannot turn what the check saw into a success. `marks` (a surface's own `answerMarks`) are left out of the
-// body only when that snapshot is a real HTTP failure — an integer status from 100 to 599 outside 2xx — whose body's symbols are all
+// body only when that snapshot is a real HTTP failure - an integer status from 100 to 599 outside 2xx - whose body's symbols are all
 // approved marks held as non-enumerable data; otherwise every symbol is kept, and the copy refuses it as before. Without marks (app.read)
 // the value is handed on as it always was. Nothing here throws on purpose; a Proxy whose trap throws ends in the caller's catch.
 const isHttpFailure = (status) => Number.isInteger(status) && status >= 100 && status <= 599 && (status < 200 || status >= 300);

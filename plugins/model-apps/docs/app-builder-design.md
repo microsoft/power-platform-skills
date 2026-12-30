@@ -484,9 +484,9 @@ code-gen (main loop)
 run 2:  build --apply --verify [--sample-data] [--publish]   # the full monolithic build
 ```
 
-Run 1 **omits `--sample-data`** so sample rows are created **once** in run 2 (dedup via `matchOn` is
-conditional — `matchOn` can be absent, `entity-provision.js` — so running sample-data twice is not
-safe).
+Run 1 **omits `--sample-data`** so sample rows are created **once** in run 2. (A second
+sample-data run finds rows that have a unique single-column alternate key or primary name instead of adding
+them again, and adds rows without one only to an empty table.)
 
 **Retry idempotency fix.** Because full-build re-run is the recovery mechanism, commands and
 dashboards — today **re-created without discovery** (`sdk-build.js:951-975`) — must become

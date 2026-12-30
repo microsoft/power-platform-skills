@@ -32,11 +32,13 @@ const {
 } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { BuildHalt, makeRunner, requireSuccessfulPush, findExistingTable, resolveLanguageCode, checkLocalizedLabelLanguages } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { decideUnkeyedSampleRows } = require('../../../../../plugins/model-apps/engine/features/tables/unkeyed-sample-rows.js');
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
 const { SdkError, ConnectionError, createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { serviceFailure } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
 const { acquireLease } = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
+const { directWriterRoute } = require('./helpers/direct-writer-route.js');
 
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 // What a maker may call anything — a view, a role, a persona, a flow, a folder — and what no halt may be judged by.
@@ -62,6 +64,11 @@ const POLICY = {
   'view-continuation-refused': { kinds: ['never'] },
   'version-conflict': { kinds: ['never'] },
   'table-probe-inconclusive': { kinds: ['by-failure'] },
+  // Sample rows with no key (engine/features/tables/unkeyed-sample-rows.js): their table could not be read, and rows that bind to rows left out.
+  'SAMPLE_DATA_STATE_UNREAD': { kinds: ['by-failure'] },
+  'SAMPLE_DATA_PARENT_NOT_ADDED': { kinds: ['never'] },
+  // Two sample rows whose key is one value in the text column a read has just shown it to be: a run again reads the same rows.
+  'SAMPLE_DATA_KEY_REPEATED': { kinds: ['never'], via: 'unkeyed-sample-rows.test.js' },
   // The table list the build falls back to, answered with a success that is no list of tables (engine/transport/collection-answers.js): a run again reads the same answer, and signing in
   // again is the maker's. Its message quotes the table's name in lower case, so it is held by a test of its own below rather than by a row of ROWS.
   'table-list-unreadable': { kinds: ['never'], via: 'unreadable-table-list-callers.test.js' },
@@ -70,6 +77,7 @@ const POLICY = {
   // failure, through the real data-model phase, beside its doubles.
   'alt-key-name-length-not-set': { kinds: ['by-failure'], via: 'table-columns-in-create.test.js' },
   'relationship-name-taken': { kinds: ['never'], via: 'entity-provision.test.js' },
+  'app-name-taken': { kinds: ['never'], via: 'unfinished-app-build.test.js' },
   'view-filter-label-unresolved': { kinds: ['by-failure'], via: 'view-filter-labels.test.js' },
   'pages-locked': { kinds: ['never'] },
   // The build lease (host/app-operation-lease.js): another build of the app holds the workspace, or a lease handed to an apply is not a live one for it.
@@ -85,8 +93,13 @@ const POLICY = {
   'publication-risk-record-unconfirmed': { kinds: ['never'], via: 'sdk-build-declared-forms.test.js' },
   'app-header-unpublished': { kinds: ['never'] },
   'app-copy-unpushed-edits': { kinds: ['never'] },
+  // The workspace's own copy of a form or view that cannot be read, before a build edits it (engine/managed/push-outcome.js unreadableCopyHalt): the maker frees the file.
+  'workspace-copy-unreadable': { kinds: ['never'] },
   'sitemap-removal-unapproved': { kinds: ['never'] },
   'reconciled-publish-failed': { kinds: ['by-failure'] },
+  // A governed publish that was sent and left open by its answer (engine/build/writer/publication.js owedPublishHalt): it may still take effect, so it is
+  // never sent again - by a later attempt, a cleanup or a run of the phases - and the maker checks it once the cause is cleared.
+  'publish-owed': { kinds: ['never'], via: 'publish-once-build.test.js' },
   'publication-withheld': { kinds: ['never'], via: 'publication-barrier-real-bundle.test.js' },
   'bpf-unique-name-conflict': { kinds: ['never'] },
   'pages-sitemap-read-failed': { kinds: ['by-failure'], via: 'sdk-build.test.js' },
@@ -129,7 +142,13 @@ const POLICY = {
   'role-grant-persona-overlap': { kinds: ['never'] },
   'role-grant-duplicate-target': { kinds: ['never'] },
   'role-grant-failed': { kinds: ['by-failure'] },
-  'bpf-role-unresolved': { kinds: ['never'] },
+  // A flow's persona with no role id in this build. A persona role's answer is checked by the view the security phase sends it through
+  // (engine/build/writer/grant-boundary.js) before the flow grant reads it, so on the real route an answer without an id meets the view's
+  // refusal first: the test below holds both.
+  'bpf-role-unresolved': { kinds: ['never'], via: 'halt-retry-policy.test.js' },
+  // A grant the security phase cannot send through a view over the provisioning SDK's own client (one with no `withTransport`): nothing
+  // is sent, and a run again meets the same SDK.
+  'grant-view-unavailable': { kinds: ['never'] },
   'bpf-role-grant-failed': { kinds: ['by-failure'] },
   // The build's own loop stops with it when the next wait a throttle costs does not fit the run's budget (build-model-app.js), and the engine's runner when a step would start after the budget refused a wait (entity-provision.js,
   // makeRunner; throttle-engine-stop.test.js): held beside the loop's doubles.
@@ -157,10 +176,13 @@ const DYNAMIC = [
   { file: '../engine/build/writer/run.js', expr: 'incomplete[0].code', kind: 'never', what: 'the end of a build that ran every phase and saved its changes, but left a publication owed or an exact Main-form list unproven (error.incomplete): running the phases again would push the saved change again and cannot settle what is withheld or unknown; the maker re-runs once the cause is cleared' },
   { file: '../engine/build/build-halts.js', expr: 'err.code', kind: 'never', what: 'a halt that stops service writes (the retirement the build could not confirm, managed-not-settled), said again on a later attempt of the run (stoppedAfterEarlierAttempts): the code of the halt it says again; never retried, as that halt is not' },
   { file: '../engine/features/configuration/configuration-build.js', expr: 'haltCode', kind: 'never', what: 'the configuration step left work undone (configuration-incomplete, a refusal or an unknown outcome): an unknown write is inspected, never replayed' },
-  { file: '../engine/features/commands/command-state-run.js', expr: 'error.code', kind: 'never', what: 'a commandStates refusal or unknown outcome (commandStateHalt, a CommandStateError: approval required or stale, version conflict, not confirmed, publish unconfirmed, …): an unknown write is read back, never sent again, and a refusal reads the same rows again (command-state-build.test.js)' },
+  { file: '../engine/contract/command-state-contract.js', expr: 'error.code', kind: 'never', what: 'a commandStates refusal or unknown outcome (commandStateHalt, a CommandStateError: approval required or stale, version conflict, not confirmed, publish unconfirmed, …): an unknown write is read back, never sent again, and a refusal reads the same rows again (command-state-build.test.js)' },
   { file: '../engine/build/writer/run.js', expr: 'commandStateModeOfRun.code', kind: 'never', what: 'a run that cannot apply commandStates (command-state-phase-unsupported, -publish-required, -keyed-unsupported), refused before anything is read or written: the same options stop again' },
   { file: '../engine/build/writer/commands.js', expr: 'COMMAND_STATE_CODES.legacyCreateConflict', kind: 'never', what: 'commands[] would create a bar on a table whose rows commandStates edits (command-state-legacy-create-conflict), refused before the create: the same spec stops again' },
   { file: '../engine/features/configuration/configuration-create-guard.js', expr: 'error.code', kind: 'never', what: 'the configuration create receipt guard every entry runs before configuration work (toBuildHalt of a ConfigurationCreateHalt: an open, deferred, quarantined, unreadable or foreign receipt, configuration-create-*): a run again reads the same receipt, and only an explicit recovery or acknowledgment changes it (configuration-create-guard.test.js)' },
+  { file: '../engine/build/grant-admission.js', expr: 'ROLE_GRANT_UNAUTHORIZED', kind: 'never', what: 'an apply whose writer would grant security privileges without a verdict admission minted (requireAdmission, at the writer\'s entry and before its first build step): nothing was sent, and the same entry stops again' },
+  { file: '../engine/build/entry-pair.js', expr: 'ROLE_GRANT_UNAUTHORIZED', kind: 'never', what: 'an apply that grants security privileges handed to the ambient entry, which belongs to no invocation that admitted anything: refused before the body reads or sends anything, and the same entry refuses again' },
+  { file: '../engine/build/writer/grant-boundary.js', expr: 'ROLE_GRANT_UNAUTHORIZED', kind: 'never', what: 'the security phase\'s view refused a grant (an approval missing, a table it could not confirm it created, a request other than the one admitted): the run is incomplete and only the maker\'s approval or check changes it' },
   { file: '../engine/features/configuration/configuration-build.js', expr: 'preflightCode', kind: 'never', what: 'the protected configuration preflight, before any write (configuration-edit-unsupported, create-identity-unverified, create-identity-opt-in-required, managed-settlement-pending for an attempt the binding store holds for an item the App Spec no longer declares, and the other codes of the first item it stops): the same plan stops again' },
 ];
 // Object literals that carry `phase`, `code` and `recoverable` and are not halts.
@@ -384,51 +406,60 @@ const buildHalt = (spec, sdk, phases) => haltOf(() => runSdkBuild(spec, { sdk, p
 const orderSpec = (extra) => ({ ...loopSpec(), ...extra });
 const persona = (name) => ({ persona: name, jobs: [{ name: 'Read', privileges: [{ entity: 'contoso_order', access: ['read'] }] }] });
 const grant = (extra) => ({ privileges: [{ entity: 'contoso_order', access: ['read'] }], ...extra });
-const roleRow = (name = LABEL) => ({ roleid: ROLE, name, ismanaged: false });
-function securityDouble(over = {}) {
-  return {
-    queryRecords: async (entity) => (entity === 'businessunit' ? [{ businessunitid: BU }] : []),
-    createPersonaRole: async (s) => ({ roleId: ROLE, name: s.name, reused: false, appliedPrivileges: [] }),
-    addEntityPrivilegesToRole: async () => [],
-    addSolutionComponent: async () => ({}),
-    associateRecords: async () => ({}),
-    disassociateRecords: async () => ({}),
-    ...over,
-  };
+// The security phase grants privileges, so its halts are raised over the route a maker's apply takes (helpers/direct-writer-route.js): the
+// real SDK over the fake environment, admitted first. The order table is made in the same run, so its grants need no key. A failure no HTTP
+// answer can carry (a typed refusal, a local error) is raised by the SDK method it replaces (`failing`), which sends nothing.
+const ORDER_PHASES = ['solution', 'data-model', 'security'];
+const BPF_PHASES = ['solution', 'data-model', 'business-process-flows', 'security'];
+const SDK_ROLE_MARK = 'Authored by @maker-studio/cds-maker-sdk (persona/security role).';
+// A role named LABEL in the root business unit, made by the caller (the fake's maker).
+const seedRole = (extra = {}) => (org) => org.seedRow('roles', { roleid: ROLE, name: LABEL, description: null, _businessunitid_value: org.IDS.businessUnit, ismanaged: false, _createdby_value: org.IDS.user, _modifiedby_value: org.IDS.user, ...extra });
+async function securityHalt(spec, phases, failing, seed) {
+  const route = directWriterRoute({ failing, orgOptions: { processFlowTables: true } });
+  if (seed) seed(route.org);
+  const run = await route.apply(spec, { phases, emit: () => {}, warn: () => {} });
+  if (run.result) throw new Error('expected a halt, and the build finished');
+  return run.error || run.refusal;
 }
 // The business process flow rows: a persona named in the flow's securityRoles is granted on the flow's backing table.
 const bpfSpec = (name) => ({
   ...loopSpec(),
-  entities: [{ schemaName: 'contoso_ticket', displayName: 'Ticket', primaryAttribute: { schemaName: 'contoso_name' }, columns: [{ schemaName: 'contoso_notes', type: 'Text' }] }],
+  // The persona's order table is declared and made in the same run, so its grant needs no key.
+  entities: [...loopSpec().entities, { schemaName: 'contoso_ticket', displayName: 'Ticket', primaryAttribute: { schemaName: 'contoso_name' }, columns: [{ schemaName: 'contoso_notes', type: 'Text' }] }],
   personas: [persona('Dispatcher')],
   businessProcessFlows: [{ name, entity: 'contoso_ticket', status: 'Active', stages: [{ name: 'Triage', steps: [{ name: 'Notes', field: 'contoso_notes' }] }], securityRoles: { personas: ['Dispatcher'] } }],
 });
-const bpfDouble = (over = {}) => securityDouble({
+// The SDK as the flow phase alone uses it.
+const flowDouble = (over = {}) => ({
+  queryRecords: async (entity) => (entity === 'businessunit' ? [{ businessunitid: BU }] : []),
   createArtifact: (type, def) => ({ id: '66666666-6666-6666-6666-666666666666', type, def }),
   pushArtifact: async (type, id) => ({ ok: true, id }),
   activateArtifact: async () => ({ ok: true }),
   updateRecord: async () => ({}),
+  addSolutionComponent: async () => ({}),
   ...over,
 });
 
 // Each row raises one halt. `make({ failure })` — `failure` is the error a `by-failure` halt wraps, absent for a halt with none or for the refusal the production
 // code itself makes — returns the halt. `quotes` says the halt's message holds the label (the control: its words alone read as transient).
 const ROWS = {
-  'security-role-failed': ({ failure }) => buildHalt(orderSpec({ personas: [persona(LABEL)] }), securityDouble({ createPersonaRole: async () => { throw failure || new Error('same-name role is managed and cannot be adopted'); } }), ['security']),
-  'role-grant-unresolved': ({ failure }) => buildHalt(orderSpec({ roleGrants: [grant({ role: LABEL })] }), securityDouble({ queryRecords: async (entity) => { if (entity === 'role' && failure) throw failure; return entity === 'businessunit' ? [{ businessunitid: BU }] : []; } }), ['security']),
-  'role-grant-persona-overlap': () => buildHalt(orderSpec({ personas: [persona(LABEL)], roleGrants: [grant({ roleId: ROLE })] }), securityDouble({ queryRecords: async (entity) => (entity === 'role' ? [roleRow()] : entity === 'businessunit' ? [{ businessunitid: BU }] : []) }), ['security']),
-  'role-grant-duplicate-target': () => buildHalt(orderSpec({ roleGrants: [grant({ role: LABEL }), grant({ roleId: ROLE })] }), securityDouble({ queryRecords: async (entity) => (entity === 'role' ? [roleRow()] : entity === 'businessunit' ? [{ businessunitid: BU }] : []) }), ['security']),
-  'role-grant-failed': ({ failure }) => buildHalt(orderSpec({ roleGrants: [grant({ role: LABEL })] }), securityDouble({ queryRecords: async (entity) => (entity === 'role' ? [roleRow()] : entity === 'businessunit' ? [{ businessunitid: BU }] : []), addEntityPrivilegesToRole: async () => { throw failure || new Error('entity does not support share access'); } }), ['security']),
-  'bpf-role-unresolved': () => buildHalt(bpfSpec(LABEL), bpfDouble({ createPersonaRole: async (s) => ({ name: s.name }) }), ['business-process-flows', 'security']),
-  'bpf-role-grant-failed': ({ failure }) => buildHalt(bpfSpec(LABEL), bpfDouble({ addEntityPrivilegesToRole: async () => { throw failure || new Error('read access unavailable on backing table'); } }), ['business-process-flows', 'security']),
+  'security-role-failed': ({ failure }) => securityHalt(orderSpec({ personas: [persona(LABEL)] }), ORDER_PHASES, { view: { createPersonaRole: () => async () => { throw failure || new Error('same-name role is managed and cannot be adopted'); } } }),
+  'role-grant-unresolved': ({ failure }) => securityHalt(orderSpec({ roleGrants: [grant({ role: LABEL })] }), ORDER_PHASES, { provision: { queryRecords: (real) => async (entity, query) => { if (entity !== 'role') return real(entity, query); if (failure) throw failure; return []; } } }, seedRole()),
+  'role-grant-persona-overlap': () => securityHalt(orderSpec({ personas: [persona(LABEL)], roleGrants: [grant({ roleId: ROLE })] }), ORDER_PHASES, undefined, seedRole({ description: SDK_ROLE_MARK })),
+  'role-grant-duplicate-target': () => securityHalt(orderSpec({ roleGrants: [grant({ role: LABEL }), grant({ roleId: ROLE })] }), ORDER_PHASES, undefined, seedRole()),
+  'role-grant-failed': ({ failure }) => securityHalt(orderSpec({ roleGrants: [grant({ role: LABEL })] }), ORDER_PHASES, { view: { addEntityPrivilegesToRole: () => async () => { throw failure || new Error('entity does not support share access'); } } }, seedRole()),
+  'bpf-role-grant-failed': ({ failure }) => securityHalt(bpfSpec(LABEL), BPF_PHASES, { view: { addEntityPrivilegesToRole: () => async () => { throw failure || new Error('read access unavailable on backing table'); } } }),
+  'grant-view-unavailable': () => securityHalt(orderSpec({ personas: [persona(LABEL)] }), ORDER_PHASES, { provision: { withTransport: () => () => null } }),
   'bpf-unique-name-conflict': () => {
     let asked = 0;
     // The reuse query finds nothing; the query by the derived unique name finds a flow of another table, which a create would collide with.
-    return buildHalt(bpfSpec(LABEL), bpfDouble({ queryRecords: async (entity) => { if (entity === 'workflow') { asked += 1; return asked === 1 ? [] : [{ workflowid: ROLE, name: 'Another flow', primaryentity: 'contoso_other' }]; } return entity === 'businessunit' ? [{ businessunitid: BU }] : []; } }), ['business-process-flows']);
+    // The flow phase alone grants nothing, so it runs on a double of the SDK.
+    return buildHalt(bpfSpec(LABEL), flowDouble({ queryRecords: async (entity) => { if (entity === 'workflow') { asked += 1; return asked === 1 ? [] : [{ workflowid: ROLE, name: 'Another flow', primaryentity: 'contoso_other' }]; } return entity === 'businessunit' ? [{ businessunitid: BU }] : []; } }), ['business-process-flows']);
   },
   'already-exists': () => haltOf(() => requireSuccessfulPush({ saved: false, error: Object.assign(new Error('permanent refusal'), { code: 'ARTIFACT_ALREADY_EXISTS' }) }, `view ${LABEL}`)),
   'ARTIFACT_CREATE_OUTCOME_UNKNOWN': () => haltOf(async () => { throw require('../../../../../plugins/model-apps/scripts/host/push-outcome.js').unansweredCreateHalt(new ConnectionError(`${ENV}/api/data/v9.0/savedqueries?$select=savedqueryid`, 503, 'Service Unavailable', 'Service Unavailable'), { type: 'view', id: ROLE, name: LABEL }); }),
   'view-continuation-refused': () => haltOf(async () => { throw require('../../../../../plugins/model-apps/scripts/host/push-outcome.js').viewContinuationRefused(LABEL, ROLE, 'its record of that create cannot be read'); }),
+  'workspace-copy-unreadable': () => haltOf(async () => { throw require('../../../../../plugins/model-apps/engine/managed/push-outcome.js').unreadableCopyHalt('view', ROLE, { name: LABEL, entityLogicalName: 'contoso_project' }, new Error(LABEL)); }),
   'version-conflict': () => haltOf(() => requireSuccessfulPush({ saved: false, error: Object.assign(new Error('permanent refusal'), { code: 'VERSION_CONFLICT' }) }, `view ${LABEL}`)),
   'app-header-unpublished': () => haltOf(() => haltOnUnpublishedAppHeader({ fetchArtifact: async () => ({}) }, APP, { saved: false, error: Object.assign(new Error('publish first'), { code: 'APP_DRAFT_HEADER_NOT_WRITABLE' }) }, LABEL)),
   'app-copy-unpushed-edits': () => haltOf(() => refuseUnpushedAppCopy({ listArtifacts: async () => [{ id: APP, isDirty: true }] }, APP, LABEL)),
@@ -464,7 +495,18 @@ const ROWS = {
   'language-not-provisioned': () => haltOf(() => resolveLanguageCode({ spec: {}, languageCode: 1031, provisionedLanguages: async () => [1033] })),
   'localized-label-language-not-provisioned': () => haltOf(() => checkLocalizedLabelLanguages({ entities: [{ schemaName: LABEL, displayName: { 1033: 'Name', 3082: 'Nombre' }, columns: [] }] }, async () => [1033])),
   'table-probe-inconclusive': ({ failure }) => haltOf(() => findExistingTable({ dataverse: { get: async () => { throw failure || Object.assign(new Error('bad request'), { statusCode: 400 }); } } }, LABEL, { hasLocalizedLabels: true, attempts: 1 })),
+  'SAMPLE_DATA_STATE_UNREAD': ({ failure }) => haltOf(() => decideUnkeyedSampleRows({ spec: keylessSpec(), provision: { dataverse: { get: async () => { throw failure || Object.assign(new Error('bad request'), { statusCode: 400 }); } } } })),
+  'SAMPLE_DATA_PARENT_NOT_ADDED': () => haltOf(() => decideUnkeyedSampleRows({ spec: keylessSpec(), provision: { dataverse: { get: async (url) => ({ status: 200, body: /EntityDefinitions/.test(url) ? { EntitySetName: 'contoso_logs', PrimaryIdAttribute: 'contoso_logid' } : { '@odata.count': 1, value: [{ contoso_logid: APP }] } }) } } })),
 };
+// A table named as a transient error reads, whose one sample row has no key, and a row of another table bound to it.
+function keylessSpec() {
+  const table = (schemaName) => ({ schemaName, displayName: schemaName, primaryAttribute: { schemaName: 'contoso_name' }, columns: [] });
+  return {
+    entities: [table(LABEL), table('contoso_entry')],
+    relationships: [{ type: 'OneToMany', referenced: LABEL, referencing: 'contoso_entry', lookup: { schemaName: 'contoso_parentid' } }],
+    sampleData: { [LABEL]: [{ contoso_note: 'first' }], contoso_entry: [{ contoso_name: 'E', $parent: { entity: LABEL, match: { contoso_note: 'first' } } }] },
+  };
+}
 
 for (const [code, make] of Object.entries(ROWS)) {
   const row = POLICY[code];
@@ -499,6 +541,16 @@ for (const [code, make] of Object.entries(ROWS)) {
   });
 }
 
+// 'bpf-role-unresolved' is raised when a flow's persona has no role id in this build. On the real route a persona role's answer is checked by
+// the view the security phase sends it through before the flow grant reads it, so an answer without an id stops there, never retried.
+test('halt policy: a persona role answered with no id (bpf-role-unresolved) is stopped by the security phase\'s view first, and is never run again', async () => {
+  const halt = await securityHalt(bpfSpec(LABEL), BPF_PHASES, { view: { createPersonaRole: () => async (s) => ({ name: s.name }) } });
+  assert.strictEqual(halt.code, 'ROLE_GRANT_UNAUTHORIZED');
+  assert.match(halt.message, /The refused request was not sent\./);
+  assert.strictEqual(isTransientHalt(halt, { spec: loopSpec() }), false);
+  assert.deepStrictEqual(await attemptsFor(halt), { attempts: 1, retried: 0 });
+});
+
 // The halts without a row here are held beside their own doubles: the table must say where, and the file must hold them.
 test('every halt without a row in this file names the test file that holds it, and that file raises it', () => {
   for (const [code, row] of Object.entries(POLICY)) {
@@ -529,6 +581,45 @@ test('halt policy: the runner\'s halt follows the failure it wraps — typed ref
   assert.strictEqual(isTransientHalt(await wrap(connectionError(500, 'Sql error: Generic SQL error. Sql Number: 1205'))), false, 'the deadlock signature in a 500 that names no code is words, and a status that says no is final: a deadlock victim is the generic SQL error code AND the signature, in the service\'s own answer');
   assert.strictEqual(isTransientHalt(await wrap(new ConnectionError(`${ENV}/api/data/v9.2/roles`, 500, ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205', { error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }))), true, 'a deadlock victim the service answered with a 500 is run again: the generic SQL error code and the signature');
   assert.strictEqual(isTransientHalt(await wrap(connectionError(500, 'Internal server error', `${ENV}/api/data/v9.2/x?$filter=name eq '${LABEL}'`))), false, 'a url is not the service\'s words');
+});
+
+// The SDK writes a failed request's url in its message; from SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0 on it writes it WITHOUT the query (everything from the first `?` up to a `#`),
+// while `url` and a hidden transport reason's `diagnosticMessage` keep it whole:
+//   earlier bundle   Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(contoso_code='timed out')?$select=contoso_name: <the transport's words>
+//   that SDK         Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(contoso_code='timed out'): <the transport's words>
+// The build's retry loop must run a failure as often in either case: the real bundle's own errors (whichever bundle this tree vendors), then the same failures in the shorter spelling, made as
+// that SDK makes them so this holds on any bundle. A reset is run again three times; a sign-in failure on a path that names a timeout, and a 500 on a path that quotes the deadlock's signature, once.
+test('halt policy: the real retry loop runs a failure the SDK words with the url without its query exactly as often as the same failure worded with the whole url', async () => {
+  const PATH_WORDS = `${ENV}/api/data/v9.2/contoso_tasks(contoso_code='timed out')?$select=contoso_name`;
+  const DEADLOCK_PATH = `${ENV}/api/data/v9.2/roles(name='Sql Number: 1205')?$select=roleid`;
+  const WITH_LABEL = `${ENV}/api/data/v9.2/roles?$filter=name eq '${LABEL}'`;
+  const SIGN_IN = "Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.";
+  const GENERIC = 'Sql error: Generic SQL error.';
+  const DEADLOCK = ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205';
+  const own = (error, name, value) => Object.defineProperty(error, name, { value, enumerable: false, writable: false, configurable: true });
+  // As the bundle makes them: a reason it hides (the cause handed to its constructor), the plugin's transport (engine/transport/dataverse-shim.js: the cause attached after), an answer's body.
+  const real = {
+    reset: () => new ConnectionError(WITH_LABEL, 0, 'Request failed: read ECONNRESET', new Error('Request failed: read ECONNRESET')),
+    signIn: () => own(new ConnectionError(PATH_WORDS, 0, SIGN_IN), 'cause', new Error(SIGN_IN)),
+    generic: () => new ConnectionError(DEADLOCK_PATH, 500, GENERIC, { error: { code: '0x80044150', message: GENERIC } }),
+    deadlock: () => new ConnectionError(DEADLOCK_PATH, 500, DEADLOCK, { error: { code: '0x80044150', message: DEADLOCK } }),
+  };
+  const shown = (url) => url.replace(/^([^?#]*)\?[^#]*/, '$1');
+  const sdkShaped = (message, statusCode, url) => Object.assign(new Error(message), { code: 'CONNECTION_ERROR', statusCode, url });
+  const shorter = {
+    reset: () => own(own(sdkShaped(`Transport failure reaching ${shown(WITH_LABEL)}.`, 0, WITH_LABEL), 'diagnosticMessage', `Transport failure reaching ${WITH_LABEL}: Request failed: read ECONNRESET`), 'cause', new Error('Request failed: read ECONNRESET')),
+    signIn: () => own(sdkShaped(`Transport failure reaching ${shown(PATH_WORDS)}: ${SIGN_IN}`, 0, PATH_WORDS), 'cause', new Error(SIGN_IN)),
+    generic: () => own(sdkShaped(`HTTP 500 from ${shown(DEADLOCK_PATH)}: ${GENERIC}`, 500, DEADLOCK_PATH), 'cause', { error: { code: '0x80044150', message: GENERIC } }),
+    deadlock: () => own(sdkShaped(`HTTP 500 from ${shown(DEADLOCK_PATH)}: ${DEADLOCK}`, 500, DEADLOCK_PATH), 'cause', { error: { code: '0x80044150', message: DEADLOCK } }),
+  };
+  const RUN_AGAIN = { attempts: 4, retried: 3 };
+  const ONCE = { attempts: 1, retried: 0 };
+  for (const [what, made] of [['the bundle', real], ['the url without its query', shorter]]) {
+    assert.deepStrictEqual(await attemptsFor(made.reset()), RUN_AGAIN, `${what}: a reset with no code, its reason hidden, is run again`);
+    assert.deepStrictEqual(await attemptsFor(made.signIn()), ONCE, `${what}: a sign-in failure is not, whatever the path names`);
+    assert.deepStrictEqual(await attemptsFor(made.generic()), ONCE, `${what}: a 500 under the generic SQL code is not, whatever the path quotes`);
+    assert.deepStrictEqual(await attemptsFor(made.deadlock()), RUN_AGAIN, `${what}: a deadlock victim is`);
+  }
 });
 
 // The table list the build falls back to when the narrow read of a table is inconclusive, answered with a success that is no list of tables — a sign-in page, here — through the
@@ -603,7 +694,7 @@ test('halt policy: the real SDK\'s sentence around a failed publish of the defau
       const sdk = { enrichDefaultViews: enriching.enrichDefaultViews.bind(enriching) };
       const halt = await buildHalt(defaultViewsSpec(table), sdk, ['views']);
       assert.strictEqual(halt.code, 'ENRICH_DEFAULT_VIEWS_PUBLISH_FAILED', `${what}, ${table}: the halt the runner raises for the SDK's own error`);
-      assert.match(halt.cause.message, new RegExp(`^enrichDefaultViews: 2 view\\(s\\) on '${table}' were saved but the publish FAILED, so none of them is live \\(`), `${what}, ${table}: the sentence is the bundle's`);
+      assert.match(halt.cause.message, new RegExp(`^enrichDefaultViews: 2 view\\(s\\) on '${table}' were saved but the (?:publish FAILED, so none of them is live|answer to the publish did not show whether it applied, so they may not be live) \\(`), `${what}, ${table}: the sentence is the bundle's`);
       assert.strictEqual(isTransientHalt(halt), attempts > 1, `${what}, ${table}`);
       assert.deepStrictEqual(await attemptsFor(halt), { attempts, retried: attempts - 1 }, `${what}, ${table}: how often the real retry loop runs the build`);
     }
@@ -668,35 +759,38 @@ test('halt policy: the real SDK\'s read of a table called like a lock is run onc
 // A persona's role is created by the REAL SDK (`createPersonaRole` posts the role under the persona's name), in the real security phase and the real retry loop. The name a maker gives a persona is the role's name, and a role whose name is
 // taken is refused with a SQL unique-key violation (2627) that QUOTES the name: so a persona called `Sql Number: 1205` is in the answer to a failure that no run again can change. The platform's own diagnostic comes after the name.
 async function personaRoleRefused(label, messageFor) {
-  const businessUnit = '44444444-4444-4444-8444-444444444444';
   const names = [];
-  const sdk = createMakerSdk({
-    instanceUrl: ENV,
-    workspaceStorage: createNodeWorkspaceStorage(tempDir('halt-policy-sdk')),
-    httpClient: {
-      get: async (url) => {
-        if (/businessunits/i.test(url)) return { status: 200, headers: {}, body: { value: [{ businessunitid: businessUnit }] } };
-        // The SDK reads the caller before it creates a role, so a role it made is later told apart from one it did not.
-        // https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/whoami
-        if (/\/WhoAmI(\(\))?$/i.test(String(url))) return { status: 200, headers: {}, body: { UserId: '55555555-5555-4555-8555-555555555555', BusinessUnitId: businessUnit, OrganizationId: '66666666-6666-4666-8666-666666666666' } };
-        const table = /EntityDefinitions\(LogicalName='([^']+)'\)/.exec(String(url));
-        if (table) return { status: 200, headers: {}, body: { LogicalName: table[1], Privileges: [{ PrivilegeId: table[1] === 'appmodule' ? '33333333-3333-4333-8333-333333333333' : '11111111-1111-4111-8111-111111111111', Name: `prvRead${table[1]}`, PrivilegeType: 'Read', CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true }] } };
-        return { status: 200, headers: {}, body: { value: [] } };
+  // The real SDK's role create, answered by the service with `messageFor(name)`; everything else is the fake environment's.
+  const route = directWriterRoute({ transport: (request) => async (req) => {
+    if (req.method !== 'POST' || !/\/roles$/.test(new URL(req.url).pathname)) return request(req);
+    const { name } = JSON.parse(req.body);
+    names.push(name);
+    return { statusCode: 500, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80044150', message: messageFor(name) } }) };
+  } });
+  const spec = orderSpec({ personas: [persona(label)] });
+  // The order table is made by an earlier run, so each attempt of this one is admitted afresh with the keys the refusal prints for it.
+  assert.ok((await route.apply(loopSpec(), { phases: ['solution', 'data-model'] })).result);
+  const asked = await route.apply(spec, { phases: ['security'] });
+  const authorize = asked.refusal.lines.filter((l) => /^\s*--authorize /.test(l)).map((l) => l.trim().slice('--authorize '.length));
+  let attempts = 0;
+  try {
+    await buildModelApp(spec, { apply: true, env: ENV, retryDelayMs: 0, appDir: tempDir('halt-policy-app') }, {
+      sdk: {}, provisionSdk: {}, sleep: async () => {}, log: () => {}, warn: () => {}, verify: async () => ({ ok: true }),
+      discoverOpDiffState: async () => ({ collision: { appExists: false, solutionExists: false }, forms: [], sitemap: null }),
+      runBuild: async () => {
+        attempts += 1;
+        const run = await route.apply(spec, { phases: ['security'], authorize, emit: () => {}, warn: () => {} });
+        if (run.error || run.refusal) throw run.error || run.refusal;
+        return run.result;
       },
-      post: async (url, body) => {
-        assert.match(String(url), /\/roles$/, 'the only write the security phase makes here is the role');
-        names.push(body.name);
-        return { status: 500, headers: {}, body: { error: { code: '0x80044150', message: messageFor(body.name) } } };
-      },
-    },
-  });
-  await sdk.initWorkspace();
-  const engine = { queryRecords: async (entity) => (entity === 'businessunit' ? [{ businessunitid: businessUnit }] : []), createPersonaRole: sdk.createPersonaRole.bind(sdk) };
-  const attempts = await attemptsOfTheLoop(orderSpec({ personas: [persona(label)] }), engine, ['security']);
+    });
+  } catch { /* the halt the loop ends with */ }
   return { attempts, sends: names.length, names };
 }
 
-test('halt policy: a persona named like the deadlock signature does not make the unique-key violation its role gets a deadlock — through the real SDK\'s role create, the real security phase and the real loop — while a genuine deadlock still runs the phase again', async () => {
+// A role create is a grant-bearing write: it is sent once, and whatever answer it gets ends the run without running the phase again
+// (a deadlock too), so the run never sends it twice. What this still pins is that the name cannot make the halt read as anything else.
+test('halt policy: a persona named like the deadlock signature does not make the unique-key violation its role gets a deadlock — through the real SDK\'s role create, the real security phase and the real loop — and a genuine deadlock on that create is not sent again either', async () => {
   const unique = (name) => ` Sql error: Violation of UNIQUE KEY constraint 'ndx_name'. Cannot insert duplicate key. The duplicate key value is (${name}). CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 2627`;
   const constraint = (name) => unique(name).replace('Sql Number: 2627', 'Sql Number: 547');
   const deadlock = () => ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205';
@@ -704,8 +798,8 @@ test('halt policy: a persona named like the deadlock signature does not make the
     ['an ordinary name, a unique-key violation (SQL 2627)', 'Dispatcher', unique, 1],
     ['a name spelled like the deadlock signature, a unique-key violation (SQL 2627)', 'Sql Number: 1205', unique, 1],
     ['the same name, a constraint (SQL 547)', 'Sql Number: 1205', constraint, 1],
-    ['an ordinary name, a genuine deadlock (SQL 1205)', 'Dispatcher', deadlock, 4],
-    ['a name spelled like the deadlock signature, a genuine deadlock (SQL 1205)', 'Sql Number: 1205', deadlock, 4],
+    ['an ordinary name, a genuine deadlock (SQL 1205)', 'Dispatcher', deadlock, 1],
+    ['a name spelled like the deadlock signature, a genuine deadlock (SQL 1205)', 'Sql Number: 1205', deadlock, 1],
   ];
   for (const [what, label, messageFor, attempts] of CASES) {
     const out = await personaRoleRefused(label, messageFor);

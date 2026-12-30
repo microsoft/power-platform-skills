@@ -1,15 +1,15 @@
 'use strict';
 
-// dashboard-create-projection.js — the digest a plain dashboard create is remembered by, and the same digest of the saved row
+// dashboard-create-projection.js - the digest a plain dashboard create is remembered by, and the same digest of the saved row
 // read later, so that a build can tell whether the saved dashboard still holds exactly what its own create sent
 // (scripts/host/dashboard-plain-publication.js). It is the second condition of that build's publish, never its licence: the
 // licence is the receipt written before the create was sent.
 //
 // The create the build sends (the bundled SDK's push of a new dashboard), as the transport carries it:
 //   POST /systemforms?$select=formid
-//   { "name": "Ops", "description": "", "formxml": "<form><tabs><tab …>…</tab></tabs></form>", "istabletenabled": false, "type": "0", "formid": "<id>" }
+//   { "name": "Ops", "description": "", "formxml": "<form><tabs><tab ...>...</tab></tabs></form>", "istabletenabled": false, "type": "0", "formid": "<id>" }
 // The saved row, read with RetrieveUnpublished and the root fields (systemform-published.js, `{ rootFields: true, tablet: true }`):
-//   { "formid": "<id>", "name": "Ops", "description": "", "formxml": "<form>…", "type": 0, "objecttypecode": "none", "istabletenabled": false }
+//   { "formid": "<id>", "name": "Ops", "description": "", "formxml": "<form>...", "type": 0, "objecttypecode": "none", "istabletenabled": false }
 //
 // What the projection holds, and how each field is normalised (the same on both sides):
 //   name, formxml       exact text;
@@ -17,14 +17,14 @@
 //   type                0 or "0" is 0; any other value gives no projection (null): only a standard dashboard is settled;
 //   istabletenabled     projected only when the create sent it, and then only a boolean; the saved value must be the same boolean.
 // A create that sends any other key gives no projection. Fields the create does not send, and fields neither read returns, are
-// NOT covered: a change to one of them is not seen here. A saved read that lacks a field the projection needs — `istabletenabled`
-// when the create sent it, or `objecttypecode` — proves nothing either way (missingSavedField): no recording shows the service
+// NOT covered: a change to one of them is not seen here. A saved read that lacks a field the projection needs - `istabletenabled`
+// when the create sent it, or `objecttypecode` - proves nothing either way (missingSavedField): no recording shows the service
 // answering a global dashboard's `objecttypecode` as anything but "none", so a missing or null one is not taken for it.
 // The one change of the platform's own that is set aside: in the SAVED text, a `<labels>` that is the FIRST child of a `<tab>` or a
-// `<section>` and holds exactly one empty caption in the one language every caption with text is in — the service inserts one into
+// `<section>` and holds exactly one empty caption in the one language every caption with text is in - the service inserts one into
 // a tab or section created without a caption (live-verified on 9.2.26115.1), e.g.
-//   sent   <tab id="{…}" name="General" showlabel="true"><columns>…
-//   saved  <tab id="{…}" name="General" showlabel="true"><labels><label description="" languagecode="1033" /></labels><columns>…
+//   sent   <tab id="{...}" name="General" showlabel="true"><columns>...
+//   saved  <tab id="{...}" name="General" showlabel="true"><labels><label description="" languagecode="1033" /></labels><columns>...
 // The bundled SDK sends its form XML with no whitespace between tags and no caption on a tab or section it creates bare, so a sent
 // body that already holds such an empty caption, or captions with text in more than one language, gives no projection: it is not
 // the create this rule was measured on. Every caption with text, every translation and every other node counts byte for byte; an
