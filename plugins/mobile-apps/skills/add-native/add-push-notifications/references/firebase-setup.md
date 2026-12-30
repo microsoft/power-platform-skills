@@ -37,3 +37,7 @@ Run `/add-native push-notifications` and give it the two downloaded files; it va
 3. Target the app (**User segment** → your Android or iOS app) or the topic **allUsers**, which every signed-in device subscribes to, then publish.
 
 Notifications appear in the system tray while the app is in the background, and as an in-app alert while it is open. A topic receives its first messages a few minutes after its first device subscribes.
+
+## 7. Automate sending from Power Automate (optional)
+
+To send notifications automatically from Power Automate (broadcast or per-user) without storing a Google service-account private key, follow [power-automate-wif-sender.md](power-automate-wif-sender.md).
