@@ -132,6 +132,23 @@ test('pinDeclaredArtifacts: union only — existing pins stay, duplicates are no
   assert.deepEqual(untouched.calls, [], 'nothing declared reads nothing');
 });
 
+// A pin outside the Main-form list is dropped when it is a Main form of a listed table and kept when it is another kind of form. One
+// whose kind cannot be read is neither: keeping it could add a Main form the list leaves out, so nothing is written.
+test('a form pin whose kind cannot be read stops the Main-form list, and the pinning of declared forms, before anything is written', async () => {
+  const writes = (p) => p.calls.filter(([kind]) => kind === 'updateElement' || kind === 'addElement');
+  for (const rows of [[], [{ formid: FORM_B, objecttypecode: 'contoso_item', name: 'Alternate' }], [{ formid: FORM_B, type: 2, name: 'Alternate' }]]) {
+    const listed = recordingProvision({ components: { forms: [FORM_A, FORM_B] } }, rows);
+    await assert.rejects(applyAppMainForms(listed, APP, MAIN), (e) => e.code === 'APP_MAIN_FORMS_UNVERIFIED' && e.message.toLowerCase().includes(FORM_B));
+    assert.deepEqual(writes(listed), []);
+    const declared = recordingProvision({ components: { forms: [], mainFormsByTable: MAIN } }, rows);
+    await assert.rejects(pinDeclaredArtifacts(declared, APP, { forms: [FORM_A, FORM_B] }), { code: 'APP_MAIN_FORMS_UNVERIFIED' });
+    assert.deepEqual(writes(declared), []);
+  }
+  const quick = recordingProvision({ components: { forms: [FORM_A, FORM_B] } }, [{ formid: FORM_B, type: 7, objecttypecode: 'contoso_item', name: 'Quick' }]);
+  await applyAppMainForms(quick, APP, MAIN);
+  assert.deepEqual(quick.artifact.components.forms, [FORM_A, FORM_B], 'control: a form of another kind stays');
+});
+
 test('declaredAppPins: the ids the build resolved, dashboards included', () => {
   assert.deepEqual(declaredAppPins({ forms: { contoso_item: FORM_A }, views: { a: VIEW }, charts: { c: CHART, empty: '' }, dashboards: { Overview: OFFNAV_CHART } }),
     { forms: [FORM_A], views: [VIEW], charts: [CHART], dashboards: [OFFNAV_CHART] });
