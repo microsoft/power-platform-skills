@@ -293,6 +293,41 @@ test('today changed-only noop opens a journal but does not enter the build, veri
   ]);
 });
 
+test('a full build refused for its spec, or for a source file it names, leaves the last build\'s record: the next changed-only run has nothing to do', async (t) => {
+  const app = pageSpec();
+  const f = fixture(t, { app });
+  assert.equal((await f.run(['--changed-only'])).exit, 0);
+  const page = path.join(path.dirname(f.specPath), 'KitchenPage.tsx');
+  const [good, source] = [fs.readFileSync(f.specPath), fs.readFileSync(page)];
+  const write = (change) => () => { const s = structuredClone(app); change(s); fs.writeFileSync(f.specPath, JSON.stringify(s)); };
+  const rows = write((s) => { s.sampleData = { contoso_project: [{ contoso_name: 'Acme' }, { contoso_name: 'ACME' }] }; });
+  for (const [what, spoil, args, words] of [
+    ['sample rows', rows, ['--sample-data'], /one value to Dataverse/],
+    ['sample rows, the data stage alone', rows, ['--sample-data', '--stage', 'data'], /one value to Dataverse/],
+    ['a view on a table the spec does not have', write((s) => { s.views = [{ entity: 'contoso_nothing', name: 'Lost', columns: ['contoso_name'] }]; }), [], /contoso_nothing/],
+    ['a page whose file is not there', () => fs.unlinkSync(page), [], /KitchenPage\.tsx/],
+  ]) {
+    const [snapshot, status, logged] = [f.snapshot(), f.status(), f.log().length];
+    spoil();
+    f.trace.length = 0;
+    const refused = await f.run(args);
+    assert.equal(refused.exit, 1, `${what}: ${refused.stderr}`);
+    assert.match(refused.payload.errors.join('\n'), words, what);
+    assert.deepEqual(only(f.trace, 'journal open', 'invalidate', 'open groups', 'first send', 'journal close'), [], `${what}: nothing was opened, marked or sent`);
+    assert.deepEqual([f.snapshot(), f.status(), f.log().length], [snapshot, status, logged], `${what}: the records are as they were`);
+    fs.writeFileSync(f.specPath, good);
+    fs.writeFileSync(page, source);
+    const next = await f.run(['--changed-only']);
+    assert.deepEqual([next.exit, next.payload.noop], [0, true], `${what}: ${next.stderr}`);
+  }
+  // A build that starts still marks the record before the first thing it sends.
+  f.trace.length = 0;
+  const built = await f.run([]);
+  assert.equal(built.exit, 0, built.stderr);
+  assert.deepEqual(only(f.trace, 'journal open', 'invalidate', 'first send').slice(0, 3), ['journal open', 'invalidate', 'first send']);
+  assert.equal(f.snapshot().eligible, false);
+});
+
 test('changed-only validates the full fallback strictly but warns on fast and no-op runs that do not load rows', async (t) => {
   const app = pageSpec();
   app.sampleData = { contoso_project: [{ contoso_name: 'Acme' }, { contoso_name: 'ACME' }] };

@@ -135,7 +135,7 @@ const WAITS = [
     'a create whose answer was lost is never sent again', 'a Custom API create the service refused holds nothing',
     'a dropped item whose create answer was lost is let go only', 'an edit needs its exact field approval',
     'removing the opt-in, a missing bound row or an unreadable store', 'a changed-only apply whose snapshot says nothing changed still stops on',
-    'a changed-only apply runs the whole build', 'no phase selection, changed-only or dry run', 'a duplicate rule answered without a row version',
+    'a changed-only apply runs the whole build', 'a changed-only apply refused for its spec', 'no phase selection, changed-only or dry run', 'a duplicate rule answered without a row version',
   ].map((name) => [`protected configuration through the build command: ${name}`, (w) => PUBLICATION_POLL(w, 1)]),
 ];
 let seen = 0;
@@ -978,6 +978,24 @@ for (const [variant, code, change] of NOOP_BYPASS) {
     assert.deepEqual(out.org.unexpected, []);
   });
 }
+
+test('protected configuration through the build command: a changed-only apply refused for its spec says that it was the whole build, and touches nothing', async () => {
+  const spec = protectedSpec();
+  const out = await runCommand(spec);
+  assert.equal(out.exitCode, 0, out.stderr.slice(-600));
+  seedEligibleSnapshot(out.appDir, spec, liveIdentityOf(out.org));
+  const store = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
+  const ws = path.join(out.appDir, '.maker-workspace');
+  const [before, mark] = [store.readSnapshot(ws), out.org.requests.length];
+  const refused = await changedOnlyAgain({ ...spec, views: [{ entity: 'contoso_nothing', name: 'Lost', columns: ['contoso_name'] }] }, out);
+  assert.equal(refused.thrown, undefined);
+  assert.equal(refused.payload.ok, false);
+  assert.match(refused.payload.errors.join('\n'), /contoso_nothing/);
+  assert.deepEqual(refused.payload.changedOnly, { decision: 'full', reason: /changed-only: FULL \u2014 (.*)/.exec(refused.stderr)[1] });
+  assert.match(refused.payload.changedOnly.reason, /^protected configuration is in play/);
+  assert.equal(refused.stderr.split('changed-only: FULL').length, 2, 'said once');
+  assert.deepEqual([out.org.writes(mark), store.readSnapshot(ws)], [[], before]);
+});
 
 // The fake org models the configuration endpoints only, so a whole build, which a protected --changed-only apply is, ends at the first
 // phase past them: the web-resources phase's read of its icon (a 404 here). Reaching it proves the apply ran whole, past

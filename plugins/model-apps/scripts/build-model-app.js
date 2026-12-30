@@ -131,8 +131,8 @@ const entryCaptures = () => ({
 
 // The build's rules (engine/build/apply-rules.js), made over this entry's own bindings: each member calls its binding bare, as the
 // rule called it here - a function taken at import, or in its lazy group at the first call of any.
-const { gatePredicates, validateForBuild, parseLanguageCode, persistAppliedBaseline } = createApplyRules({
-  protectedConfigurationInPlay: bare(protectedConfigurationInPlay), openerPorts: OPENER_PORTS, validateAppSpec: bare(validateAppSpec),
+const { gatePredicates, validateForBuild, checkForBuild, parseLanguageCode, persistAppliedBaseline } = createApplyRules({
+  protectedConfigurationInPlay: bare(protectedConfigurationInPlay), openerPorts: OPENER_PORTS, validateAppSpec: bare(validateAppSpec), appSourceFileErrors: bare(appSourceFileErrors),
   normalizeLanguageCode: bare(normalizeLanguageCode), writeBaseline: bare(writeBaseline),
 });
 
@@ -190,7 +190,7 @@ const applyCaptures = () => ({
   openBuildBindingGroups, collectOwedPublishes, settleOwedPublishes, settleOwedLengths, appUniqueName, normalizePageSource, readVerifyManifest,
   applyWorkspaceOf, normalizeFormId, openJournal, readBaseline, baselineForBuild, persistAppliedBaseline, protectedConfigurationFull,
   assertSnapshotInvalidated, transport: nodeTransport, readOrgLanguageCode, preflightAuth, resolveAuthoringLanguage, dataverseOrigin,
-  gates: gatePredicates, makeGenpageSdk, verifySpec, inlineVerifyReader, engineBuildDeps, validateForBuild, runChangedOnlyApply, resolveLiveIdentity,
+  gates: gatePredicates, makeGenpageSdk, verifySpec, inlineVerifyReader, engineBuildDeps, validateForBuild: checkForBuild, runChangedOnlyApply, resolveLiveIdentity,
   signIn: () => require('./host/build-write-parts.js').SIGN_IN, probeWorkspaceBindingError, makerSdk: () => entryRequire('./host/maker-sdk.js'), buildModelApp, createEngineEntry: openApplyEntry,
 });
 

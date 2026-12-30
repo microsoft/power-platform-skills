@@ -21,9 +21,10 @@ const { runRecoveryCommand } = require('../../../../../../plugins/model-apps/scr
 const createPlan = require('../../../../../../plugins/model-apps/scripts/host/configuration-create-plan.js');
 const createState = require('../../../../../../plugins/model-apps/scripts/host/configuration-create-state.js');
 
-async function engineRun(t, spec, { folder, orgOf, answer, argv = RESUME_ARGV }) {
+// `roots`: how many roots the run makes: none where its spec is refused, which is before anything is opened.
+async function engineRun(t, spec, { folder, orgOf, answer, argv = RESUME_ARGV, roots = 1 }) {
   const r = await mainRun(t, spec, { folder, orgOf, argv, answer: answer ? (req, text) => answer(req, text, 'engine') : null });
-  assert.strictEqual(r.fixture.log.roots.length, 1, 'the run went through the production root');
+  assert.strictEqual(r.fixture.log.roots.length, roots, 'the run went through the production root');
   return { exit: r.settled.exitCode === undefined ? 1 : r.settled.exitCode, stderr: r.run.cli.stderrText(), wire: r.route.wire, payload: r.run.printed.payload };
 }
 const ROUTES = { engine: engineRun, today: (t, spec, o) => todayRun(spec, o.inventory ? { ...o, t } : o) };
@@ -33,7 +34,7 @@ test('a data-stage apply warns about rows it will not load, but refuses them bef
   const app = org.spec({ entities: [PROJECT], sampleData: { contoso_project: [{ contoso_name: 'Acme' }, { contoso_name: 'ACME' }] } });
   for (const [name, run] of Object.entries(ROUTES)) {
     for (const load of [false, true]) {
-      const r = await run(t, app, { folder: appFolder(app), orgOf: org.makeOrg(), argv: ['--stage', 'data', ...(load ? ['--sample-data'] : [])] });
+      const r = await run(t, app, { folder: appFolder(app), orgOf: org.makeOrg(), argv: ['--stage', 'data', ...(load ? ['--sample-data'] : [])], roots: load ? 0 : 1 });
       assert.strictEqual(r.exit, load ? 1 : 0, name + ': ' + r.stderr);
       assert.match((load ? r.payload.errors : r.payload.warnings).join('\n'), /one value to Dataverse/);
       if (load) assert.ok(r.wire.every(({ method }) => method === 'GET'), name + ': no write before refusal');
