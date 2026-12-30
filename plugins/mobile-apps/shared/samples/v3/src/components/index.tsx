@@ -1191,7 +1191,7 @@ export function ScreenHeader({
               <Text
                 fontFamily="heading"
                 fontSize={isAndroid ? 20 : 17}
-                lineHeight="1.3"
+                lineHeight={isAndroid ? '26px' : '22px'}
                 fontWeight={isAndroid ? '600' : '700'}
                 letterSpacing={isAndroid ? -0.3 : -0.2}
                 color="text0"
@@ -1248,7 +1248,7 @@ export function ScreenHeader({
             <Text
               fontFamily="heading"
               fontSize={16}
-              lineHeight="1.3"
+              lineHeight="21px"
               fontWeight="700"
               letterSpacing={-0.2}
               color="text0"
@@ -1330,11 +1330,11 @@ export function ScreenHeader({
             </Text>
           ) : null}
           <XStack items="center" gap="2" flexWrap="wrap">
-            {/* Relative unitless line height keeps multi-line titles readable across all Dynamic Type sizes. */}
+            {/* Explicit line height prevents wrapped multi-line titles from colliding on web. */}
             <Text
               fontFamily="heading"
               fontSize={isAndroid ? 28 : 32}
-              lineHeight="1.25"
+              lineHeight={isAndroid ? '34px' : '38px'}
               fontWeight="700"
               letterSpacing={-0.6}
               color="text0"
@@ -1406,7 +1406,7 @@ export function ModalHeader({
       <Text
         fontFamily="heading"
         fontSize={isAndroid ? 19 : 17}
-        lineHeight="1.35"
+        lineHeight="24px"
         fontWeight="700"
         color="text0"
         numberOfLines={1}
@@ -1777,8 +1777,8 @@ export function ConfirmDialog({
           borderWidth={1}
           borderColor="surface3"
         >
-          <AlertDialog.Title fontSize="6" lineHeight="1.35" fontWeight="700" color="text0">{title}</AlertDialog.Title>
-          <AlertDialog.Description fontSize="4" lineHeight="1.45" color="text1">{message}</AlertDialog.Description>
+          <AlertDialog.Title fontSize="6" lineHeight="24px" fontWeight="700" color="text0">{title}</AlertDialog.Title>
+          <AlertDialog.Description fontSize="4" lineHeight="22px" color="text1">{message}</AlertDialog.Description>
           <XStack gap="2" mt="2">
             <AlertDialog.Cancel asChild>
               <Button flex={1} minH={44} variant="outlined" borderColor="surface3" disabled={loading}>
@@ -2002,7 +2002,7 @@ export function BottomSheet({
       </YStack>
       <XStack px="4" py="2.5" items="center" justify="space-between" gap="3" borderBottomWidth={1} borderBottomColor="surface3">
         <YStack flex={1} gap="0.5" minW={0}>
-          <Text fontFamily="heading" fontSize="5" lineHeight="1.35" fontWeight="700" color="text0" numberOfLines={1}>
+          <Text fontFamily="heading" fontSize="5" lineHeight="22px" fontWeight="700" color="text0" numberOfLines={1}>
             {title}
           </Text>
           {subtitle && (
