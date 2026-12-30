@@ -806,6 +806,32 @@ test('verify after a build: definitions and bindings match; an unregistered Cust
   assert.deepEqual(h.org.writes(mark), []);
 });
 
+// A rule the spec means to be in force that is not: publishing is a queued job, and a maker can unpublish a rule in the admin centre.
+test('a duplicate rule meant to be published that is not fails verify and is not ready; one the spec leaves unpublished is neither', async () => {
+  const h = await harness();
+  const rulesOnly = (status) => {
+    const { environmentVariables, connectionReferences, customApis, ...rest } = spec();
+    return { ...rest, duplicateDetectionRules: [{ ...rest.duplicateDetectionRules[0], ...(status ? { status } : {}) }] };
+  };
+  const s = rulesOnly();
+  const built = await h.run(s);
+  assert.deepEqual(C.configurationReadiness(built.result), [], 'control: a published rule is ready');
+  const publicationOf = async (declared) => (await C.verifyConfiguration(declared, { sdk: h.sdk })).filter((c) => c.kind === 'duplicateRule' && c.name === 'publication');
+  assert.deepEqual(await publicationOf(s), [{ kind: 'duplicateRule', key: 'email', name: 'publication', ok: true }]);
+
+  Object.assign(h.org.rows('duplicaterules')[0], { statecode: 0, statuscode: 0 });
+  const mark = h.org.requests.length;
+  const wire = () => C.configurationContext({ sdk: h.sdk, creates: h.creates, solutionUniqueName: 'ContosoSol' });
+  const published = rulesOnly('published');
+  assert.deepEqual(await publicationOf(published), [{ kind: 'duplicateRule', key: 'email', name: 'publication', ok: false, code: 'DUPLICATE_RULE_NOT_PUBLISHED' }]);
+  assert.deepEqual((await C.configurationBlocking(published, wire())).map((b) => [b.kind, b.key, b.code]), [['duplicateRule', 'email', 'DUPLICATE_RULE_NOT_PUBLISHED']]);
+  const off = rulesOnly('unpublished');
+  assert.deepEqual(await publicationOf(off), []);
+  assert.deepEqual(await C.configurationBlocking(off, wire()), []);
+  assert.deepEqual(h.org.writes(mark), [], 'telling sends nothing');
+  assert.deepEqual(h.org.unexpected, []);
+});
+
 // The build's wiring, exactly as the integration contract writes it: the ctx comes from configurationContext with the
 // normalized `--authorize` Set, and the halt is what the build turns into a BuildHalt.
 test('build wiring: one step per phase; authority is the normalized token Set; an unregistered API blocks pages, not the step', async () => {
