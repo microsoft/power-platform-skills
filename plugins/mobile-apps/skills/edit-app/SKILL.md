@@ -881,7 +881,12 @@ package-name presence check; missing/unknown records remain a hard block.
    does not prove runtime integration. Token-only changes usually do not require
    screen TSX rewrites; component/density/negative-rule changes may. Rebuild
    affected screens in Step 6 rather than returning early.
-   For an approved custom dark palette, execute the reference's **Approved dark
+   For an approved custom dark palette on declarative projects (`brand/look.ts`),
+   preserve `const customConfig = { look }` in `tamagui.config.ts`, wire the
+   approved palettes via `brand/look.ts` (for example `light: brandTokens.color`
+   and `dark: darkTokens.color`, or re-run `apply-look.js`), and leave
+   `app/_layout.tsx` untouched. On legacy hosts (no `brand/look.ts`), execute the
+   reference's **Approved dark
    palette** branch: wire `darkTokens.color` into `appDarkTheme`, then into the
    provider's `brandedDarkTheme`. Verify the export/keys and resolved dark
    surface/text values; writing `brand/tokens.dark.ts` alone is not completion.
