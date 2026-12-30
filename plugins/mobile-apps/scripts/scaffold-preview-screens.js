@@ -48,10 +48,8 @@ const PLACEHOLDER_MARKER = '// PREVIEW PLACEHOLDER - written by scaffold-preview
 
 const APP_GROUP = 'app/(app)';
 const OUTER_LAYOUT = `${APP_GROUP}/_layout.tsx`;
-// Snapshot of the acquired published template's original protected Stack layout, saved before
-// this script first converts `app/(app)/_layout.tsx` to Tabs or Drawer so reruns always rebuild
-// from the app's own template rather than a bundled plugin copy.
-const STARTER_OUTER_LAYOUT = '.tmp/starter-outer-layout.tsx';
+const STARTER_RETURN_PREFIX = '// Starter return: ';
+const DEFAULT_STACK_RETURN = 'return (\n    <Stack screenOptions={{ headerShown: false }} />\n  );';
 
 // expo-router's root index (`app/index.tsx`) sends a signed-in user to this route, so it is the
 // screen the preview opens on and the one built first.
@@ -279,7 +277,9 @@ function focusedIconName(icon, known) {
 }
 
 function outerLayout(base, navigation, entries, known = null) {
-  if (!TEMPLATE_RETURN.test(base)) return null;
+  const returnMatch = TEMPLATE_RETURN.exec(base);
+  if (!returnMatch) return null;
+  const originalReturn = returnMatch[0];
   const isTabs = navigation === 'Tabs';
   const item = isTabs ? 'Tabs.Screen' : 'Drawer.Screen';
   const iconProp = isTabs ? 'tabBarIcon' : 'drawerIcon';
@@ -346,7 +346,11 @@ ${screens}
   out = out.replace(/(const \{[^}]*\} = useAuth\(\);\n)/, '$1  const theme = useThemeTokens();\n');
   if (!isTabs) out = out.replace("import { Platform } from 'react-native';\n", '');
   if (!/useThemeTokens\(\)/.test(out) || !out.includes(`<${navigator}`)) return null;
-  return stamped(LAYOUT_MARKER, out);
+  // Embed the exact original Stack return statement inside the stamped generated file itself so
+  // switching back to Stack (or rerunning Tabs/Drawer) restores the app's published template
+  // byte-for-byte without storing a separate snapshot under a replaceable `.tmp/` directory.
+  const encodedReturn = Buffer.from(originalReturn, 'utf8').toString('base64');
+  return stamped(LAYOUT_MARKER, `${STARTER_RETURN_PREFIX}${encodedReturn}\n${out}`);
 }
 
 /** Generated files open with a marker and the hash of what follows, so a rerun can tell its own work from an edit. */
@@ -413,13 +417,26 @@ function owned(root, relative, marker) {
 }
 
 /**
- * Reconstructs the published template's protected Stack layout from a generated Tabs/Drawer file
- * when `.tmp/starter-outer-layout.tsx` is absent (for example after `.tmp/` was cleaned).
+ * Reconstructs the published template's exact protected Stack layout from a stamped Tabs/Drawer
+ * file (using the embedded `// Starter return:` header when present, or the canonical Stack
+ * return for layouts written by earlier versions). No external `.tmp/` snapshot file is read or
+ * written, eliminating parent-directory symlink races entirely.
  */
 function restoreStarterOuterLayout(generated) {
-  const body = generated.startsWith(LAYOUT_MARKER)
+  let body = generated.startsWith(LAYOUT_MARKER)
     ? generated.slice(generated.indexOf('\n') + 1)
     : generated;
+  let stackReturn = DEFAULT_STACK_RETURN;
+  const starterMatch = /^\/\/ Starter return: ([A-Za-z0-9+/=]+)\n/.exec(body);
+  if (starterMatch) {
+    body = body.slice(starterMatch[0].length);
+    const decoded = Buffer.from(starterMatch[1], 'base64').toString('utf8');
+    // Accept the decoded snippet ONLY if the entire decoded string is a pure TEMPLATE_RETURN match.
+    const verified = TEMPLATE_RETURN.exec(decoded);
+    if (verified && verified[0] === decoded) {
+      stackReturn = decoded;
+    }
+  }
   const restored = body
     .replace(/import \{ Redirect, Tabs \} from 'expo-router';/, "import { Redirect, Stack } from 'expo-router';")
     .replace(/import \{ Redirect \} from 'expo-router';\nimport \{ Drawer \} from 'expo-router\/drawer';/, "import { Redirect, Stack } from 'expo-router';")
@@ -428,84 +445,8 @@ function restoreStarterOuterLayout(generated) {
       "import { useAuth } from '@microsoft/power-apps-native-host';\n",
     )
     .replace(/  const theme = useThemeTokens\(\);\n/, '')
-    .replace(/return \(\s*<(?:Tabs|Drawer)\b[\s\S]*?<\/(?:Tabs|Drawer)>\s*\);/, 'return (\n    <Stack screenOptions={{ headerShown: false }} />\n  );');
+    .replace(/return \(\s*<(?:Tabs|Drawer)\b[\s\S]*?<\/(?:Tabs|Drawer)>\s*\);/, () => stackReturn);
   return TEMPLATE_RETURN.test(restored) ? restored : null;
-}
-
-const NOFOLLOW_FLAG = typeof fs.constants.O_NOFOLLOW === 'number' ? fs.constants.O_NOFOLLOW : 0;
-
-/**
- * Rejects symlinked `.tmp` or `.tmp/starter-outer-layout.tsx` paths so snapshot reads and writes
- * can never escape the app root or overwrite a customer file outside it.
- */
-function assertSafeSnapshotPath(root) {
-  const tmpDir = path.join(root, '.tmp');
-  const snapshotPath = path.join(root, STARTER_OUTER_LAYOUT);
-  try {
-    const dirStat = fs.lstatSync(tmpDir);
-    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
-      throw new Blocked(`${path.posix.dirname(STARTER_OUTER_LAYOUT)} must be a regular directory inside the app root.`);
-    }
-  } catch (error) {
-    if (error instanceof Blocked) throw error;
-    if (error?.code !== 'ENOENT') throw error;
-  }
-  try {
-    const fileStat = fs.lstatSync(snapshotPath);
-    if (fileStat.isSymbolicLink() || !fileStat.isFile()) {
-      throw new Blocked(`${STARTER_OUTER_LAYOUT} must be a regular file inside the app root.`);
-    }
-  } catch (error) {
-    if (error instanceof Blocked) throw error;
-    if (error?.code !== 'ENOENT') throw error;
-  }
-  return snapshotPath;
-}
-
-function readStarterOuterLayout(root, currentGenerated) {
-  const snapshotPath = assertSafeSnapshotPath(root);
-  let saved = null;
-  try {
-    const fd = fs.openSync(snapshotPath, fs.constants.O_RDONLY | NOFOLLOW_FLAG);
-    try {
-      const stat = fs.fstatSync(fd);
-      if (stat.isFile()) {
-        saved = fs.readFileSync(fd, 'utf8').replace(/\r\n/g, '\n');
-      }
-    } finally {
-      fs.closeSync(fd);
-    }
-  } catch (error) {
-    if (error?.code === 'ELOOP') {
-      throw new Blocked(`${STARTER_OUTER_LAYOUT} must not be a symbolic link.`);
-    }
-    if (error?.code !== 'ENOENT') throw error;
-  }
-  if (saved && TEMPLATE_RETURN.test(saved)) return saved;
-  return currentGenerated ? restoreStarterOuterLayout(currentGenerated) : null;
-}
-
-function writeStarterOuterLayoutSnapshot(root, content) {
-  const snapshotPath = assertSafeSnapshotPath(root);
-  const tmpDir = path.dirname(snapshotPath);
-  fs.mkdirSync(tmpDir, { recursive: true });
-  // Re-verify after mkdir in case `.tmp` was replaced concurrently, then write via an exclusive
-  // temp sibling and atomic rename so an existing file is replaced cleanly without following symlinks.
-  assertSafeSnapshotPath(root);
-  const stagePath = path.join(tmpDir, `.starter-outer-layout.${process.pid}.${Date.now()}.tmp`);
-  const fd = fs.openSync(stagePath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | NOFOLLOW_FLAG, 0o600);
-  try {
-    fs.writeFileSync(fd, content, 'utf8');
-  } finally {
-    fs.closeSync(fd);
-  }
-  try {
-    assertSafeSnapshotPath(root);
-    fs.renameSync(stagePath, snapshotPath);
-  } catch (error) {
-    fs.rmSync(stagePath, { force: true });
-    throw error;
-  }
 }
 
 function writeIfChanged(root, relative, content, written) {
@@ -555,9 +496,7 @@ function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
   if (unbuildable) throw new Blocked(unbuildable);
   const stylingProblem = newAppTailwindProblem(inspectTamaguiSupport(root));
   if (stylingProblem) throw new Blocked(stylingProblem);
-  // Preflight Home replacement and snapshot path safety before writing layouts so an invalid or
-  // symlinked path blocks cleanly with zero partial writes.
-  assertSafeSnapshotPath(root);
+  // Preflight Home replacement before writing layouts so a deleted/changed approved Home blocks cleanly with zero partial writes.
   if (!entryScreen.kept) {
     canReplaceHome(root, replaceHomeIfSha256, placeholder(entryScreen, navigation));
   }
@@ -586,10 +525,10 @@ function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
   } else if (navigation === 'Stack') {
     const current = outer;
     if (current && current.startsWith(LAYOUT_MARKER)) {
-      // An earlier run wrote Tabs or Drawer here, and the graph is now a Stack. Put the acquired
-      // template's protected stack back as it shipped, auth guard and all: without the marker, a
-      // later Tabs or Drawer rerun treats it as the untouched template again.
-      const starter = readStarterOuterLayout(root, current);
+      // An earlier run wrote Tabs or Drawer here, and the graph is now a Stack. Restore the
+      // acquired template's protected stack directly from the stamped file (auth guard and all):
+      // without the marker, a later Tabs or Drawer rerun treats it as the untouched template again.
+      const starter = restoreStarterOuterLayout(current);
       if (starter) {
         writeIfChanged(root, OUTER_LAYOUT, starter, written);
         layouts.push(OUTER_LAYOUT);
@@ -602,13 +541,8 @@ function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
     }
   } else {
     const current = outer;
-    // Snapshot the acquired template's untouched outer layout before our first rewrite so later
-    // reruns start from this app's own published template, never a bundled plugin copy.
-    if (current && !current.startsWith(LAYOUT_MARKER) && TEMPLATE_RETURN.test(current)) {
-      writeStarterOuterLayoutSnapshot(root, current);
-    }
     const base = current && current.startsWith(LAYOUT_MARKER)
-      ? readStarterOuterLayout(root, current)
+      ? restoreStarterOuterLayout(current)
       : current;
     const icons = navigationIcons(root, navigation, screens);
     const generated = base ? outerLayout(base, navigation, icons.entries, installedIcons(root)) : null;
