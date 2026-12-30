@@ -138,8 +138,13 @@ function defineTests() {
   const ENV_URL = 'https://contoso.crm.dynamics.com';
   const QUIET = process.env.DISPATCHER_FREEZE_QUIET === '1';
   const PARENT = process.env.DISPATCHER_FREEZE_PARENT ? path.resolve(process.env.DISPATCHER_FREEZE_PARENT) : null;
-  const RELEASE = process.env.DISPATCHER_FREEZE_RELEASE ? path.resolve(process.env.DISPATCHER_FREEZE_RELEASE) : null;
+  const { RELEASES, releaseRoot } = require('../helpers/downgrade-release.js');
+  const RELEASE = process.env.DISPATCHER_FREEZE_RELEASE ? path.resolve(process.env.DISPATCHER_FREEZE_RELEASE) : QUIET ? releaseRoot(RELEASES[0]) : null;
   const OPT_OUTS = { POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1' };
+  // The seconds, and the sampled peak against a fixed ceiling a few percent above it, are judged on a developer's quiet machine alone:
+  // both move with the machine. The CI job that runs these limits (test-model-apps-limits) sets LIMITS_ON_HOSTED_RUNNER=1 and judges the
+  // rest: that a run completes under its heap limit, with the same output and requests, and holds no more than the release beside it.
+  const QUIET_MACHINE = process.env.LIMITS_ON_HOSTED_RUNNER !== '1';
   const MIB = 1024 * 1024;
 
   // The two samples the build-plan goldens are made from (golden.test.js: planFor with sampleData and publish), planned the same way on
@@ -452,10 +457,12 @@ function defineTests() {
       await t.test('every unrestricted run exits 0', () => {
         for (const s of [...samples, ...release]) assert.equal(s.status, 0, s.stderr.slice(-2000));
       });
-      await t.test(`unrestricted peak within ${gate.peakMiB} MiB`, () => {
-        for (const s of samples) assert.ok(s.peakMiB <= gate.peakMiB, `${gate.input}: peak heap ${s.peakMiB} MiB over ${gate.peakMiB} MiB`);
-      });
-      if (gate.seconds !== null) {
+      if (QUIET_MACHINE) {
+        await t.test(`unrestricted peak within ${gate.peakMiB} MiB`, () => {
+          for (const s of samples) assert.ok(s.peakMiB <= gate.peakMiB, `${gate.input}: peak heap ${s.peakMiB} MiB over ${gate.peakMiB} MiB`);
+        });
+      }
+      if (gate.seconds !== null && QUIET_MACHINE) {
         await t.test(`unrestricted wall within ${gate.seconds} s`, () => {
           for (const s of samples) assert.ok(s.seconds <= gate.seconds, `${gate.input}: ${s.seconds} s over ${gate.seconds} s`);
         });

@@ -367,6 +367,33 @@ jobs:
               working-directory: evals/model-apps/suite
               run: node scripts/run-tests.js --oracles
 
+    # The memory limits the suite skips (scripts/tests/run-limits.js says which and why once): how much heap a dry plan, a download, a
+    # verify and a teardown preview need at full size, against a fixed heap limit and the 2.30.0 release, whose code is
+    # read from its commit. Windows and Node 26 are where the limits were set. About two minutes on four cores.
+    test-model-apps-limits:
+        name: test-model-apps-limits
+        runs-on: windows-latest
+        timeout-minutes: 15
+        env:
+            POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: setup-node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 26
+
+            - name: fetch-release
+              shell: bash
+              run: git fetch --no-tags --depth=1 origin 91e5124e714a784608f0589fa61571df224e3bcb
+
+            - name: run-limits
+              shell: bash
+              working-directory: evals/model-apps/suite
+              run: node scripts/tests/run-limits.js
+
     # The vendor build's own guards - the drift guard over the SDK's hosting steps, the scan of the production core, the compiler
     # evidence - are held to the variants they must refuse in scripts/tests/architecture/vendor-build-hosting-steps.test.js, which needs the build's
     # pinned esbuild and ESLint. The suite job installs no dependency, so there those tests skip. This job installs the build's locked

@@ -885,6 +885,20 @@ test('the model-apps CI workflow gives every suite run the earlier releases the 
   }
 });
 
+// The limits the suite skips run in one job, which must have the release they compare with and must run them all: run-limits.js counts them.
+test('the model-apps CI workflow runs the memory limits once, against the release this one replaces', () => {
+  const { RELEASES } = require('../helpers/downgrade-release.js');
+  const { FILES, SWITCHES, resultsOf } = require('../run-limits.js');
+  const job = workflowJob(fs.readFileSync(WORKFLOW, 'utf8'), 'test-model-apps-limits');
+  const fetchAt = job.indexOf(`git fetch --no-tags --depth=1 origin ${RELEASES[0].commit}\n`);
+  const runAt = job.search(/^ {14}run: node scripts\/tests\/run-limits\.js$/m);
+  assert.ok(fetchAt >= 0 && runAt > fetchAt, 'the job fetches the release, then runs the limits');
+  const sources = FILES.map((file) => fs.readFileSync(path.join(SORTED_TESTS_DIR, file), 'utf8'));
+  for (const name of Object.keys(SWITCHES)) assert.ok(sources.some((text) => text.includes(`process.env.${name}`)), `a listed file reads ${name}`);
+  assert.deepStrictEqual(resultsOf('ok 1 - quiet: a\n    ok 1 - inner\nnot ok 2 - quiet: b\nok 3 - quiet: c # SKIP set X\n'),
+    [{ ok: true, name: 'quiet: a' }, { ok: false, name: 'quiet: b' }], 'a skipped limit is not one that ran');
+});
+
 // The strict XML reader's oracle test (strict-xml-oracle.test.js) needs the xmldom the vendored SDK bundles, which the bundle no longer
 // installs as a global, and FAILS in CI without it (helpers/xmldom-oracle.js): the job that runs the suite installs it at the version the
 // provenance records - read from the provenance in the step, never written again here, so a re-vendor that moves xmldom moves the oracle

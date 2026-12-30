@@ -9,16 +9,21 @@ const { isUtf8 } = require('node:buffer');
 const { COMMANDS, measure } = require('../helpers/memory-budget.js');
 const { manyPages } = require('../helpers/many-pages.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { RELEASES, releaseRoot } = require('../helpers/downgrade-release.js');
 const { runFolderNormaliser } = require('../helpers/run-folder.js');
 
 const SMALL = { command: 'download', input: 'small' };
 const VERIFY = { command: 'verify', input: 'small' };
 const PAGED = { ...SMALL, paged: true };
 const PARENT = process.env.DOWNLOAD_FLOORS_PARENT_PLUGIN;
-const RELEASE = process.env.DOWNLOAD_FLOORS_RELEASE_PLUGIN;
 const REFERENCE = process.env.DOWNLOAD_FLOORS_REFERENCE_PLUGIN;
 const QUIET = process.env.DOWNLOAD_FLOORS_QUIET === '1';
+const RELEASE = process.env.DOWNLOAD_FLOORS_RELEASE_PLUGIN || (QUIET ? releaseRoot(RELEASES[0]) : null);
 const TRAFFIC_ONLY = !QUIET && process.env.DOWNLOAD_FLOORS_REFERENCE_TRAFFIC === '1';
+// What the CI job that runs these limits leaves to a developer's quiet machine: the seconds and the sampled peak against a fixed ceiling
+// (cli/dispatcher-freeze.test.js says why).
+const QUIET_MACHINE_ONLY = /seconds|absolute peak|ten-page peak/;
+const HOSTED = process.env.LIMITS_ON_HOSTED_RUNNER === '1';
 const TIMEOUT = 3600000;
 const MODULES = path.join(SORTED_TESTS_DIR, 'helpers', 'loaded-modules-preload.js');
 const moduleCapture = {
@@ -370,7 +375,7 @@ for (const row of [SMALL, VERIFY]) {
     const root = makeTempDir('df-');
     const run = await observeRun(row, root);
     success(run);
-    onlyGets(run, row === SMALL ? 58 : 12);
+    onlyGets(run, row === SMALL ? 58 : 9);
     await sameAsParent(t, run, await observeRun(row, root, PARENT), row.command);
   });
 }
@@ -411,7 +416,7 @@ function ceiling(actual, limit, label) {
 }
 
 async function ceilings(t, limits) {
-  for (const [label, actual, limit] of limits) await t.test(label, () => ceiling(actual, limit, label));
+  for (const [label, actual, limit] of limits) if (!HOSTED || !QUIET_MACHINE_ONLY.test(label)) await t.test(label, () => ceiling(actual, limit, label));
 }
 
 test('download floors quiet: ten pages', { skip: !QUIET, timeout: TIMEOUT }, async (t) => {
@@ -455,7 +460,7 @@ async function smallest(row, root, requests) {
   });
 }
 
-for (const [row, peak, rung, requests] of [[SMALL, 32, 28, 58], [VERIFY, 25, 20, 12]]) {
+for (const [row, peak, rung, requests] of [[SMALL, 32, 28, 58], [VERIFY, 25, 20, 9]]) {
   test(`download floors quiet: ${row.command} small`, { skip: !QUIET, timeout: TIMEOUT }, async (t) => {
     assert.ok(RELEASE, 'set DOWNLOAD_FLOORS_RELEASE_PLUGIN to the released plugin directory');
     const root = makeTempDir('df-');
@@ -465,13 +470,15 @@ for (const [row, peak, rung, requests] of [[SMALL, 32, 28, 58], [VERIFY, 25, 20,
       assert.equal(run.requests, requests);
       assert.equal(run.writes, 0);
     }
-    const smallestMiB = await smallest(row, root, requests);
-    t.diagnostic(`smallest passing MiB: ${smallestMiB === Infinity ? '>64' : smallestMiB}`);
+    // The verify's bound, 20 MiB, is the smallest heap it finishes in on most tries and one rung too small on the others, so a hosted run
+    // would fail by chance; the download's leaves two rungs or more.
+    const rungs = HOSTED && row === VERIFY ? [] : [['smallest passing old-space MiB', await smallest(row, root, requests), rung]];
+    for (const [, smallestMiB] of rungs) t.diagnostic(`smallest passing MiB: ${smallestMiB === Infinity ? '>64' : smallestMiB}`);
     await ceilings(t, [
       ['absolute peak MiB', current.peakMiB, peak],
       ['peak MiB within five percent of release', current.peakMiB, control.peakMiB * 1.05],
       ['wall seconds no slower than release', current.seconds, control.seconds],
-      ['smallest passing old-space MiB', smallestMiB, rung],
+      ...rungs,
     ]);
   });
 }

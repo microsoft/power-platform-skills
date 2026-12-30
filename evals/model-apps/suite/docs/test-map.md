@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1340 stamped files.
+1341 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 56 | 4 | 0 | 62 |
-| build | 311 | 63 | 10 | 39 | 0 | 423 |
+| build | 311 | 63 | 10 | 39 | 1 | 424 |
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 119 | 11 | 8 | 5 | 0 | 143 |
@@ -1547,3 +1547,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/teardown/route-oracle.test.js`
     - `scripts/tests/teardown/teardown-plan-native-differential.test.js`
     - `scripts/tests/teardown/teardown-plan-oracle.test.js`
+
+## Retire when the test seam is ported
+
+These compare the engine route with the old build route, or cover the old route itself. Each goes when the old route's
+test seam is ported; a behaviour they still hold moves into a root or unit test first.
+
+### build
+
+- recorded
+  - `scripts/tests/build/old-workspaces-reopened.test.js`
