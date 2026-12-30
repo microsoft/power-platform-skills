@@ -151,7 +151,7 @@ GET /EntityDefinitions(LogicalName='<table>')/OneToManyRelationships
 
 Each returns `MetadataId`, `SchemaName`, `ReferencingEntity`, `ReferencedEntity`, etc. Use `MetadataId` as `relationshipid` and `SchemaName` as `relationshipname`.
 
-**For file/image columns** (Image 5 "Images (0/1)"): these are exposed as attributes of type `Image` or `File`, not as separate relationships. The maker portal renders them in a separate tree but the underlying storage is still a `mobileofflineprofileitemassociation` row. The architect agent enumerates them via `EntityDefinitions(LogicalName='<x>')/Attributes?$filter=AttributeType eq 'Image' or AttributeType eq 'File'`.
+**For file/image columns:** these are attributes of type `Image` or `File`, not table relationships. Do **not** create `mobileofflineprofileitemassociation` rows for them (the Web API rejects attribute pseudo-relationships). Include each screen-referenced Image and File column logical name in the parent table's `selectedcolumns` so the Mobile Offline runtime syncs their attachments automatically.
 
 ### Read-only state fields
 

@@ -701,8 +701,12 @@ each row to one short line.
     `### Cross-entity Reads` row. `external-projection-required` maps to
     `Defer` with that blocker.
   - A field the model cannot hold maps to `Defer` with the reason.
-- **Query rows.** One per named Query, naming the server-side approach, such
-  as `count: true` on a filter or one bounded `getAll` with `select`,
+- **Query rows.** One per named Query, naming the native-safe data approach:
+  for count/summary queries, specify a paginated minimal-column `getAll`
+  (`select` primary key + only the grouping/filter columns, generous
+  `maxPageSize` such as `500`, following `skipToken`) instead of `@odata.count`
+  / `count: true` (which is unreliable in generated services and the native
+  offline SQLite runtime); for list queries, specify `getAll` with `select`,
   `filter`, and `orderBy`. A query never counts a capped page.
 - Device actions are not mapped here; `## Native Capabilities` covers them.
 
@@ -724,7 +728,7 @@ plus the `Site` entity it references:
 | `Inspection.siteName` | formatted-lookup on `_cr123_siteid_value` | Cross-entity Reads: Site name |
 | `Inspection.notes` | `cr123_inspection.cr123_notes` (memo) | |
 | `Inspection.photo` | `cr123_inspection.cr123_photo` (image) | |
-| `Inspection.stats(today)` | `count: true` on `cr123_inspection` | open: `cr123_status ne 100000002`; overdue: open and `cr123_scheduledfor lt <today>` |
+| `Inspection.stats(today)` | paginated minimal-column `getAll` on `cr123_inspection` (`select` id, status, scheduledfor; follow `skipToken`) | open: `cr123_status ne 100000002`; overdue: open and `cr123_scheduledfor lt <today>` (same predicates as the list) |
 | `Site` | `dataverse cr123_site` | Create, Tier 0 |
 | `Site.name` | `cr123_site.cr123_name` | primary name |
 ```
