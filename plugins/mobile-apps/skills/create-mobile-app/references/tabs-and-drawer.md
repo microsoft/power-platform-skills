@@ -10,23 +10,27 @@ A `Stack` app keeps the template's return.
 Give each entry a title people recognise and the `Ionicons` name that shows what it holds in this app: `medkit-outline` for medication, `school-outline` for courses, `receipt-outline` for expense claims.
 Use the `-outline` set and a different icon for every destination, never `apps-outline` as a stand-in. `tsc` rejects a name that does not exist.
 
-Add the imports that are missing: `Ionicons` from `@expo/vector-icons`, `useThemeTokens` from `@microsoft/power-apps-native-host`, and, for tabs, `Platform` from `react-native`. After the auth state is read, add `const theme = useThemeTokens();`.
+Add the imports that are missing: `Ionicons` from `@expo/vector-icons`, `useThemeTokens` from `@microsoft/power-apps-native-host`, and, for tabs, `Platform` from `react-native` plus `useSegments` from `expo-router`. After the auth state is read, add `const theme = useThemeTokens();` (and for tabs, `const segments = useSegments() as readonly string[];` plus `const hideTabBar = segments.length > 2 && segments[2] !== 'index';` so pushed detail/form routes hide the tab bar and never stack a sticky footer above it).
 Every colour below comes from the theme, because React Navigation's own defaults stay white in dark mode.
 
-**Tabs** (`import { Tabs } from 'expo-router'`):
+**Tabs** (`import { Tabs, useSegments } from 'expo-router'`):
 
 ```tsx
 return (
   <Tabs
     screenOptions={{
       headerShown: false,
+      popToTopOnBlur: true,
       tabBarActiveTintColor: theme.accentDeep,
       tabBarInactiveTintColor: theme.text1,
       // A browser has no bottom inset, and react-native-web clips the label to a 10px line.
+      // Hide the tab bar on pushed child routes so sticky detail actions sit directly above
+      // the home indicator instead of stacking over the bottom tabs.
       tabBarStyle: {
         backgroundColor: theme.surface1,
         borderTopColor: theme.surface3,
         ...(Platform.OS === 'web' ? { height: 56 } : null),
+        display: hideTabBar ? 'none' : 'flex',
       },
       tabBarLabelStyle: {
         fontSize: 11,

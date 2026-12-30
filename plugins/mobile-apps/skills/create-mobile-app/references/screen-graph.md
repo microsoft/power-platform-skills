@@ -88,7 +88,7 @@ Match the app's primary workflow instead of defaulting to a plain `Home + List +
 
 | App workflow | Signature mobile composition (name these in `layout`) |
 |---|---|
-| Visual catalog, retail, or ordering | Featured `ScrollRow` (`MediaCard`) + `SegmentedControl` categories + inline `Stepper` quantities + `BottomSheet` cart/quick-add + `ToastBanner` confirmation |
+| Visual catalog, retail, or ordering | `ScreenHeader variant="search"` + `SegmentedControl`/category chips + **2-column `MediaCard` grid** (`numColumns={2}`, `imageHeight={120}`) or featured `ScrollRow` + tap-to-open `BottomSheet` quick-add/action (`Stepper`) + `ToastBanner` confirmation |
 | Booking, room, or appointment scheduling | `SegmentedControl` (Today / Week / Availability) + time-ordered `TimelineItem` agenda + `AvatarGroup` attendees + `BottomSheet` quick-book confirmation |
 | Personal goals, wellness, learning, or finance | `ProgressRing` goal gauge + `Sparkline` 7-day trend or `BarStrip` breakdown + one-tap quick-log `BottomSheet` + activity `TimelineItem` |
 | Field operations, delivery, or maintenance | `MetricPill` filter strip + priority queue (`SwipeableRow` quick actions + `StatusPill`) + scan/photo-proof detail + `TimelineItem` history + `OfflineBanner` (when offline-capable) |
@@ -118,6 +118,7 @@ Example of a non-inspection Home row (shows how `layout` specifies rich mobile c
 - `navigation` is `Stack` (up to about three screens, or one main flow), `Tabs + Stack` (three to five peer areas), or `Drawer` (five or more peer areas / admin hubs — supported out of the box on Expo SDK 57 via `expo-router/drawer`; older SDK templates without `@react-navigation/drawer` fall back to `Tabs + Stack`).
   With tabs or drawer, each top-level file or folder under `app/(app)/` is a top-level destination.
 - A folder under `app/(app)/` needs an `index.tsx`. Put an entity's list at `app/(app)/<entities>/index.tsx` and its detail at `app/(app)/<entities>/[id].tsx`; a detail that owns child screens moves to `[id]/index.tsx`.
+  **Owning-tab detail routing:** never place a record's pushed Detail route inside an unrelated tab's folder (tapping a row on one tab must not flip the active tab highlight to another tab). When the landing tab (`app/(app)/home.tsx`) opens an entity whose list lives on another tab, keep the detail inside that entity's own folder and push with `router.push(target, { withAnchor: true })` (or `<Link withAnchor>`) so the folder's `initialRouteName: 'index'` mounts underneath (and the scaffolded `<Tabs>` layout hides the bottom tab bar on pushed child routes so the user sees a clean single-row `ScreenHeader variant="compact" onBack={...}`).
   A flat detail (`app/(app)/inspection.tsx` with an `id` param) suits a Stack with one entity.
 - `params` lists everything the route receives, typed `string`: `id: string` for a record, `editId?: string` for a create-or-edit form.
 - `opens` lists each navigation the screen starts: `to` (a route in the graph), the `params` it sends, `from` (the control's label), and `intent`.

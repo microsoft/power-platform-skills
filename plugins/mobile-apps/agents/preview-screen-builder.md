@@ -104,13 +104,12 @@ Prompt gives `working_dir`, `screen_name`, `route`, `target_file` (absolute), `s
   `justify-between` so bottom buttons align; keep phone rows to 2–3 horizontal
   columns; use WAI-ARIA (`aria-label`, `role`, `aria-live`); and use `"px"` /
   `leading-[20px]` for pixel `lineHeight` (bare numbers multiply on v3).
-- Build the sections your row's `layout` names, and add no others.
-  Design Home for this app's first job — never stamp one layout across apps (compact action strip, visual shelf, schedule/timeline, typographic stat, search-first list, or optional `<Hero>` card; real content in the first viewport, no bulky KPI grids).
-  Show a photo only for a contract `image` field on visual items (`MediaCard`, or `Image` with `onError` fallback); otherwise keep rows text-first or `AvatarInitials`-first.
-  Match `brand/tokens.ts` craft: `tracking-tight` on large titles, `tabular-nums` on counts/metrics, `shadows.sm` when `surface.cardShadow !== 'none'`, and press feedback on tappable cards/rows.
-  Use `ScrollRow` (`itemWidth` for cards) for sideways rows; keep filterable counts in one `MetricPill` row and `StatTile` at most two per row.
+- Build only sections your row's `layout` names. Match Home to its first job via `ScreenHeader` variants (`large`, `context`, `search`; single-row `compact` + `onBack` on details — never double-stack headers); user requests win.
+  Photo catalogs (`image` fields) default to a 2-col `MediaCard` grid (`numColumns={2}`, `imageHeight={120}`) opening a `BottomSheet`; non-photo rows stay text- or `AvatarInitials`-first.
+  Max 1 solid `accentBase` CTA/screen (other/row actions `outlined`/`quiet`, gated CTAs `disabled` + reason); max 1–2 pills/card, no nested cards or repeated `"Open … >"` links, concise 1-line Settings rows.
+  Follow `brand/tokens.ts` (`tracking-tight`, `tabular-nums`, `shadows.sm`, press feedback); `ScrollRow` (`itemWidth` for cards), one `MetricPill` row, max 2 `StatTile`/row.
 - Icons are `Ionicons` from `@expo/vector-icons`.
-- Cover each safe-area edge once and paint it: `<SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.surface0.val }}>` inside `<Tabs>` (never `'bottom'`), and default compact `BottomActionBar` (`includeSafeArea` only on non-tab screens).
+- Paint each safe-area edge once: `SafeAreaView edges={['top']}` (`backgroundColor: theme.surface0.val`) + compact `BottomActionBar` on visible tab roots; use `BottomActionBar includeSafeArea` (or `edges={['top', 'bottom']}`) on Stack and pushed tab-child routes (tab bar hidden).
 - Left-align content (centre only empty states). Give icon-only controls `aria-label`, pressable views `role="button"` + `tabIndex={0}`, every touch target >= 44pt, and `relative` on parents of `absolute` children.
 - Format dates via `Intl.DateTimeFormat` or `@/utils`; save ISO strings.
 

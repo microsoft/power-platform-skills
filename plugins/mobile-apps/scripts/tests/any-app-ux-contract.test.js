@@ -117,15 +117,42 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
 
   const media = src.slice(src.indexOf('export function MediaCard'), src.indexOf('// ─── Hero'));
   assert.match(media, /justify="space-between"/);
+  assert.match(media, /height:\s*imageHeight/, 'MediaCard Image must use explicit pixel height so 2-column web grids never collapse to 0px');
   assert.match(media, /accessibilityLabel=\{title\}/, 'MediaCard Image must pass accessibilityLabel for expo-image web alt');
 
   const search = src.slice(src.indexOf('export function SearchField'), src.indexOf('// ─── ScreenHeader'));
   // minH={44} rather than fixed height={44} so iOS Dynamic Type scaling never clips search text.
   assert.match(search, /minH=\{44\}/);
+  assert.match(search, /trailingAction\?:\s*React\.ReactNode/);
 
   const screenHeader = src.slice(src.indexOf('export function ScreenHeader'), src.indexOf('// ─── ModalHeader'));
   assert.match(screenHeader, /letterSpacing=\{-0\.6\}/, 'ScreenHeader display title should use tight optical tracking');
   assert.match(screenHeader, /fontFamily="heading"/, 'ScreenHeader display title should use the heading font role');
+  assert.match(screenHeader, /bordered = false/, 'ScreenHeader must be borderless at scroll y = 0 by default');
+  assert.match(src, /export type ScreenHeaderVariant = 'large' \| 'compact' \| 'context' \| 'search'/);
+  assert.match(screenHeader, /resolvedVariant === 'compact'/);
+  assert.match(screenHeader, /resolvedVariant === 'context'/);
+  assert.match(screenHeader, /resolvedVariant === 'search'/);
+  assert.match(screenHeader, /isAndroid \? 'arrow-back' : 'chevron-back'/);
+  assert.match(screenHeader, /<XStack items="center" gap="1" maxW="100%" minW=\{0\}>[\s\S]*?shrink=\{1\}/, 'context ScreenHeader title must bound width and shrink before caret');
+
+  const metricPill = src.slice(src.indexOf('export function MetricPill'), src.indexOf('// ─── ScrollRow'));
+  assert.match(metricPill, /\{!selected && \(/, 'MetricPill omits the redundant dot when selected');
+
+  const infoRow = src.slice(src.indexOf('export function InfoRow'), src.indexOf('// ─── ActionRow'));
+  assert.match(infoRow, /shrink=\{1\} numberOfLines=\{1\}/, 'InfoRow label stays single-line beside short values');
+  assert.match(infoRow, /maxW="60%"/, 'InfoRow caps long right values so labels remain readable');
+
+  // Generic App Store / Play Store UX craft defaults live in mobile-design-philosophy.md with user override precedence.
+  const philosophy = read('shared/references/mobile-design-philosophy.md');
+  assert.match(philosophy, /unless the user explicitly asks/i);
+  assert.match(philosophy, /variant="compact"/);
+  assert.match(philosophy, /variant="context"/);
+  assert.match(philosophy, /variant="search"/);
+  assert.match(philosophy, /at most one solid primary CTA/i);
+  assert.match(philosophy, /numColumns=\{2\}/);
+  assert.match(philosophy, /Hide the tab bar on pushed Detail\/Form screens/i);
+  assert.match(philosophy, /grouped settings rows/i);
 
   const modalHeader = src.slice(src.indexOf('export function ModalHeader'), src.indexOf('// ─── FormField'));
   assert.match(modalHeader, /Platform\.OS === 'android'/, 'ModalHeader must adapt to Android Material 3');

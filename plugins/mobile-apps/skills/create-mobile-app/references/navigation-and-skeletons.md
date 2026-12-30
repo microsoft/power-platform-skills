@@ -45,6 +45,10 @@ For each entry in the Inner stacks list, create the folder if missing and write 
 ```tsx
 import { Stack } from 'expo-router';
 
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
+
 export default function <FolderName>Layout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
@@ -58,6 +62,7 @@ export default function <FolderName>Layout() {
 
 Rules:
 - `headerShown: false` at the Stack level — each screen sets its own header inline via `<Stack.Screen options={{...}}>` at the top of its component (the Expo Router idiom).
+- `export const unstable_settings = { initialRouteName: 'index' }` declares the folder stack's anchor route; when pushing in-app from another tab (such as Home) directly into a nested child route in an unvisited tab stack, pair it with `router.push(target, { withAnchor: true })` or `<Link withAnchor>` so `index` mounts underneath and Back pops cleanly to the list ([Expo router settings](https://docs.expo.dev/router/advanced/router-settings/)).
 - `<Stack.Screen name="index" />` is required — without it, the folder root won't render.
 - `presentation: 'modal'` and `presentation: 'formSheet'` come from the Screen Map's Presentation column. Skip the `options` prop entirely for `default` presentation.
 - `name` for `[id].tsx` is literally `[id]` (with brackets). When `[id]` owns child routes, create `<folder>/[id]/_layout.tsx` with `<Stack.Screen name="index" />` and child entries; do not register both `[id].tsx` and a `[id]/` folder.

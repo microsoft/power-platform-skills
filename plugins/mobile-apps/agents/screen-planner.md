@@ -207,10 +207,10 @@ Every user-facing screen must map to one of seven **screen archetypes** defined 
 **Home is designed for this app — never one fixed template.** Replace the template home at `app/(app)/home.tsx` with the user's real first screen, following [`mobile-design-philosophy.md#home-screen`](${PLUGIN_ROOT}/shared/references/mobile-design-philosophy.md#home-screen): choose the opening and section rhythm that genuinely belong to this app's first job (a compact action strip, visual shelf, live timeline, typographic summary, search-first list, or an optional `<Hero>` card), with real content in the first viewport. Set `Operational pattern: home-dashboard`, or `visual-catalog-home` when people open the app to find things by picture.
 
 **Home quality contract:** the Home spec's `Layout delta` names each of these in the app's own words, so the builder has nothing to invent:
-- The header title and at most one or two quiet header controls, if needed
-- The opening element that serves the main job (compact action bar, editorial banner, featured shelf, schedule/timeline, typographic stat, or `<Hero>`) and its single primary action
-- Each section in order: its heading, the fields a row shows, and what a tap opens
-- Any compact `MetricPill` filter strip, only when rows have statuses people filter by
+- The `ScreenHeader` variant (`large` scrolling borderless title with optional `eyebrow`, `context` single-row switcher for site/location-anchored apps, or `search` pill bar for catalog/directory apps) and at most one or two quiet top-right icon/avatar controls
+- The opening element that serves the main job (compact action bar, editorial banner, featured `ScrollRow` or **2-column `MediaCard` grid** for visual photo catalogs, schedule/timeline, typographic stat, or `<Hero>`) and its **single** solid primary action per screen
+- Each section in order: its heading, the fields a row shows (max 1–2 semantic pills per card, no nested card-in-card chrome), and what a tap opens (keeping pushed `[id]` Detail routes inside the owning entity's folder, never tucked under an unrelated tab)
+- Any compact `MetricPill` filter strip, only when rows have statuses people filter by (skip counts on visual browse catalogs)
 - Each section's empty state and what it tells the user to do next
 
 Home is never only a welcome message, a sign-out screen, a full copy of another tab, or a grid of number tiles.

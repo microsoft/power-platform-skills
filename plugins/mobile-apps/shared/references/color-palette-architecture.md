@@ -37,10 +37,10 @@ One brand hue, three variants. This enforces the single-accent-color discipline.
 
 | Token | Role | Usage |
 |---|---|---|
-| `accentDeep` | Dark variant for text-on-light and pressed states | Links, pressed buttons |
-| `accentBase` | Mid variant for interactive elements | Primary buttons, active tab, focus ring |
-| `accentSoft` | Light tint for backgrounds and badges | Badge fills, selection highlight, avatar backgrounds |
-| `accentOnAccent` | Text color on accent-filled backgrounds | Button label on primary button |
+| `accentDeep` (`primary`) | WCAG AA (`>= 4.5:1` light / `>= 5.5:1` dark) foreground accent | Text links, active tab labels, spinners, small icons on light/dark surfaces |
+| `accentBase` (`primaryFill`) | Vivid brand fill (`>= 3.0:1` WCAG 1.4.11 UI contrast) | Primary buttons, active chips, Hero cards, progress bars, toggles — preserves bright brand hues (orange, yellow, green, cyan, coral) instead of darkening them into dull tones |
+| `accentSoft` (`accent`) | Light tint for backgrounds and badges | Badge fills, selection highlight, avatar backgrounds |
+| `accentOnAccent` (`onPrimary`) | Auto-selected WCAG AA (`>= 4.5:1`) ink on `accentBase` (`#FFFFFF` on deep/medium brands, `#111111` on bright warm/vivid fills) | Button labels and text drawn over `accentBase` |
 
 ---
 

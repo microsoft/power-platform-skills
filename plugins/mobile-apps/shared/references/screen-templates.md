@@ -16,7 +16,7 @@ Pick the row style that surfaces what matters for the entity. Never pick `status
 | `avatar-row` | Entity is a person, company, or assigned-to record | Circular avatar/initials (40pt) + name + subtitle + chevron |
 | `stat-card` | Entity has a key numeric metric (count, amount, percentage, duration) | Large number prominent, entity name secondary, supporting metadata tertiary |
 | `media-tile` | Entity has a photo or image field | Square/rect image left or top, title + metadata text right/below |
-| `media-showcase-card` | People choose or recognise items by picture, and the entity has an image field | Full-width image on top (`132–168px`, `resizeMode="cover"`, `onError` falls back to an `accentSoft` icon tile), optional overlay badge, left-aligned title (`text-left`), the one or two facts that decide the choice, and an inline 44pt+ action when there is one |
+| `media-showcase-card` | People choose or recognise items by picture, and the entity has an image field | Compact tile for a **2-column grid** (`FlatList numColumns={2}`, `columnWrapperStyle={{ gap: 12 }}`, `imageHeight={120}`, `contentFit="cover"`, `onError` fallback to `accentSoft` icon tile) or horizontal `ScrollRow`; optional overlay badge, left-aligned title (`text-left`), 1–2 deciding facts, and tap-to-open `BottomSheet` or detail instead of repeating twin action buttons under every photo |
 | `sentence-row` | Entity reads naturally as a sentence (activity, event, log entry) | No card border, full-width separator only, icon left, text right |
 | `timeline-row` | Entity is time-ordered with a date/time as primary signal | Date displayed prominently (left column or above title), no card bg |
 | `checklist-row` | Entity is a task or completable item | Checkbox left, title + metadata, strike-through on completed |
@@ -42,7 +42,7 @@ Use these pattern names when the user's app has dashboard or workflow behavior. 
 | Key | Use when | Required layout pieces |
 |---|---|---|
 | `home-dashboard` | Home summarises the current state and the next action, in any kind of app | Domain-authentic opening and sections per [mobile-design-philosophy.md#home-screen](mobile-design-philosophy.md#home-screen), with real content and one clear primary action in the first viewport |
-| `visual-catalog-home` | People open the app to find or choose items by picture | Search and categories, a short row of suggested `media-showcase-card` items in the first view, the full collection below, and a summary bar once something is selected. No counts above the collection |
+| `visual-catalog-home` | People open the app to find or choose items by picture | `ScreenHeader variant="search"` (with optional inline scan/filter action) and category chips, optional featured `ScrollRow`, then a **2-column `MediaCard` grid** (`numColumns={2}`, `imageHeight={120}`) where tapping a tile opens a quick `BottomSheet` or detail view. No status-count `MetricPill` rows above the catalog |
 | `assignment-dashboard` | A worker starts from one active assignment, route, job, visit, or flight | `Hero` with the current assignment and its action, a `ProgressBar` when the job has steps, one `MetricPill` row when its records have statuses, recent activity rows |
 | `walkaround-stepper` | A task has ordered zones/steps that can be revisited | Sticky step header with Step N / total, previous/next controls, evidence section, per-step defect chips, completion gate copy |
 | `wizard-progress-stepper` | A workflow is split into multiple form-like steps: onboarding, appointment creation, quote/order creation, request forms | Current step and total steps, optional step labels, Back/Next/Save or Finish, current-step validation gate, draft preservation across steps, dirty-cancel confirmation, final save action |
@@ -143,7 +143,8 @@ Example:
 ```
 
 **Required:**
-- Back button (native Expo Router header handles this)
+- Single-row back navigation (`ScreenHeader variant="compact" onBack={() => router.back()}` when the navigator hides its header, or the native Expo Router header — never a separate `< Back` bar stacked above a second `ScreenHeader`)
+- When pushed inside a tab stack with a sticky footer action, the owning `<Tabs>` layout hides the bottom tab bar so `<BottomActionBar includeSafeArea>` sits cleanly above the home indicator with at most one primary CTA
 - `ConfirmDialog` with `destructive` before anything that cannot be undone
 - Loading + error states for the fetch
 
@@ -205,6 +206,13 @@ Usually wraps a List archetype or a Home/Feed. The tab itself is configured in `
 ### Home
 
 Home is the first screen after sign-in. Design it for this app's actual first job per [mobile-design-philosophy.md#home-screen](mobile-design-philosophy.md#home-screen) rather than stamping one layout across apps.
+
+### Settings / Profile
+
+Render Profile and Settings using native iOS Settings / Material 3 **grouped settings rows**:
+- A compact identity header (`AvatarInitials`, name, role/workspace on 1–2 lines) — no dead-looking gray `surface2` summary boxes nested inside the card.
+- Grouped `surface1` sections with hairline `<Separator />` dividers holding crisp 1-line `InfoRow` (concise labels that never wrap onto 2 lines), `SwitchRow`, and `ActionRow` items so user preferences and toggles stay visible above the fold.
+- Status/sync summaries take **one concise line** (e.g. `"Connected · 4 items cached · Synced 14:09"`), never a multi-sentence explanatory paragraph inside a card.
 
 ## Archetype: Modal / Sheet
 
