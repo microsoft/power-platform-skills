@@ -198,6 +198,7 @@ async function rawCells(c, keep) {
   const pages = c.record[0].manifest.pages.map((p, n) => ({ id: p.id, title: c.record[0].manifest.report.titles[n] }));
   const pc = E.pinsContext(raws, pages);
   const pb = await I.replayPins(H.PLUGIN_ROOT, raws, c.input.env, pages);
+  assert.deepEqual(await I.replayPins(H.PLUGIN_ROOT, raws, c.input.env, pages, { disk: true }), pb, 'a workspace on the disk reads the same pins with the same requests');
   const calls = ordinals(raws.map((x) => `${x.verb.toUpperCase()} ${I.siteOf(x.url)}`));
   for (const m of I.rawMutations(raws)) {
     const { requests, ...r } = await I.replayPins(H.PLUGIN_ROOT, m.raws, c.input.env, pages);
