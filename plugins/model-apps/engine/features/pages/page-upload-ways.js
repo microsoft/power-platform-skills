@@ -109,10 +109,20 @@ function uploadWays({ flags, pageId, solution, draft, creating, finishing, recor
 const GIVEN_BY = { name: ['name', 'name-file'], dataSources: ['data-sources', 'clear-data-sources'], model: ['model'], connectorBindings: ['connectors'], actionBindings: ['actions'] };
 // What works whether the earlier runs of a turn stopped before their send or sent it and got no answer, which cannot be told apart: the page put back to a state of ours, and the
 // very same command. Its send carries the ids of the earlier one, so of the two only one can land.
-const settleTurn = (inMaker) => ` To replace it, finish the turn first. An earlier run under this turn id either stopped before it sent this edit, or sent it and got no answer; then it can still arrive. What works in both cases: put the page back - ${inMaker || 'run the command of your last answered upload of the page again, with its code file as it was then, --overwrite-deployed added and --turn-id left out'} - and then run this same command again, unchanged. Make any other change after that, as an edit of its own.`;
-// The ways on from a source someone changed, which the upload finds before anything else (page-upload.js). `held`: the turn has a record, so its command cannot change; `arrived`: the history holds it.
-const changedSourceWays = (held, arrived) => `To keep it, review the page and publish it in Maker.${held && !arrived ? settleTurn()
-  : ` To replace the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added${held ? ' and --turn-id left out' : ''}.`}`;
+const settleTurn = (inMaker) => `finish the turn first. An earlier run under this turn id either stopped before it sent this edit, or sent it and got no answer; then it can still arrive. What works in both cases: put the page back - ${inMaker || 'run the command of your last answered upload of the page again, with its code file as it was then, --overwrite-deployed added and --turn-id left out'} - and then run this same command again, unchanged. Make any other change after that, as an edit of its own.`;
+// The stop over a deployed source the base marker does not vouch for, which the upload finds before anything else (page-upload.js). `same`: it is the code file's own, which says neither who
+// saved it nor what else they changed. `held`: the turn has a record, so its command cannot change; whether it arrived is for the maker to see, not to be guessed from a prompt.
+function changedSource({ flags, lines, same, deployedCopy, copyError, held }) {
+  const file = flags['code-file'];
+  return `the deployed page ${flags['page-id']} ${same
+    ? `is not as the base marker recorded it: it holds the very source of ${file}, saved by an earlier run of this command whose answer was lost or by someone else \u2014 refusing to update, because what else was changed with it is not known. `
+    : `has changed since the base marker was recorded (${lines.added} lines added, ${lines.removed} removed versus ${file}) \u2014 refusing to update, because this upload would discard those edits. `}`
+    + (deployedCopy ? `A copy of the deployed page is at ${deployedCopy}. ` : '') + (copyError ? `The deployed copy could not be written (${copyError}). ` : '')
+    + `To keep it, review the page and publish it in Maker. To replace ${held
+      ? `it, look at the page's history first (in Maker, or in the prompt.txt that genpage.js download writes). If it holds this edit, run this command again with --overwrite-deployed added and --turn-id left out. If it does not, ${settleTurn()}`
+      : 'the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added.'}`
+    + (same ? ' A compiled output that someone replaced under this same source can stay as it is.' : '');
+}
 function changedPageWays(error, { flags, pageId, solution, placing, replaceable }) {
   const views = flags['app-id'] && error.readsTables ? `, then run ${placePage(flags, pageId, ' --views-only')} for the default views of the tables it reads` : '';
   const added = [flags['page-id'] ? '' : `--page-id ${pageId}`, '--overwrite-deployed'].filter(Boolean).join(' and ');
@@ -122,7 +132,7 @@ function changedPageWays(error, { flags, pageId, solution, placing, replaceable 
   const settable = (error.putBack || error.first) && error.differing.every((name) => ['name', 'model'].includes(name));
   const settle = settleTurn(settable && `in Maker, set the ${error.differing.join(' and the ')} to what ${error.putBack ? 'this command' : 'your last answered upload of the page'} gives, and save it`);
   return `${error.message} To keep ${error.differing.length ? 'that change' : 'what it holds'}, review it and publish page ${pageId} in Maker${placing ? `, then run ${placePage(flags, pageId)}` : views}${solution ? `, and then ${joinSolution(flags, pageId, solution)}` : ''}.${flags['turn-id'] ? ' That finishes the page, not the turn: this command, run again under its turn id, still stops here.' : ''}`
-    + (error.turnOpen ? settle : replaceable ? ` To replace it with what this command gives, run this same command again with ${added} added${newTurn} (what the command leaves out stays as the page has it).` : '')
+    + (error.turnOpen ? ` To replace it, ${settle}` : replaceable ? ` To replace it with what this command gives, run this same command again with ${added} added${newTurn} (what the command leaves out stays as the page has it).` : '')
     + (leaveOut.length && !error.turnOpen ? ` To keep it and still save the rest of this command's edit, review it and run this same command again without ${without}: the page is then published with the ${error.differing.join(', ')} it has now.` : '');
 }
 
@@ -132,4 +142,4 @@ const publishedUnread = (error, { flags, pageId, solution }) => `${error.message
 // The write got no answer, and the marker that tells the next run it was this maker's could not be written (`error`).
 const notOnRecord = (error, flags, pageId) => ` The base marker beside ${flags['code-file']} could not record this write either (${(error && error.message) || error}), so the next run cannot tell it from someone else's change. Before you run it again, open page ${pageId} in Maker and look at its code and its settings: if they are what this command gave, the write arrived, and a stop with deployed-changed is over your own change.`;
 
-module.exports = { uploadWays, changedPageWays, changedSourceWays, publishedUnread, notOnRecord, placePage, joinSolution };
+module.exports = { uploadWays, changedPageWays, changedSource, publishedUnread, notOnRecord, placePage, joinSolution };

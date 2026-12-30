@@ -6472,6 +6472,20 @@
      "page.tsx.deployed.tsx"
     ],
     [
+     "call",
+     "host/genpage-base.js:pageHash",
+     "run+52",
+     "module",
+     1
+    ],
+    [
+     "call",
+     "host/genpage-base.js:pageHash",
+     "run+53",
+     "module",
+     1
+    ],
+    [
      "file",
      "fs:readFileSync",
      "run",
@@ -6566,7 +6580,7 @@
     [
      "call",
      "host/output-redaction.js:makeWritesBlocking",
-     "run+61",
+     "run+63",
      "module",
      2
     ]

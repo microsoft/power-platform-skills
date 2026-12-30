@@ -13,7 +13,7 @@ const { takePorts } = require('../../support/required-ports.js');
 const { PAGE_UPLOAD_PORTS } = require('../../contract/page-upload-ports.js');
 const { dataSourcesOf, createdFieldsOf } = require('./content.js');
 const { contentMarks } = require('../../state/page-content-marks.js');
-const { uploadWays, changedPageWays, changedSourceWays, publishedUnread, notOnRecord } = require('./page-upload-ways.js');
+const { uploadWays, changedPageWays, changedSource, publishedUnread, notOnRecord } = require('./page-upload-ways.js');
 const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelWarning } = require('./griffel-styles.js');
 const { checkPageName } = require('./page-name-taken.js');
 // The first phase, and what the second reads again under a turn, are the checks' own module.
@@ -312,8 +312,7 @@ async function deploy(context) {
         });
       }
       const own = ((completing || owedMarker || {}).later || []).some((marks) => marks.source === base.pageHash(probe.deployedText)); // of this maker's write whose answer was lost
-      const arrived = Boolean(turnHeld) && (deployed.conversation || []).some((entry) => entry.sender === 'user' && entry.message === prompt.value); // the turn: a page with its very source is its work
-      if (cmp.deployed === 'changed' && !own && !(arrived && base.pageHash(checkedText) === base.pageHash(probe.deployedText))) {
+      if (cmp.deployed === 'changed' && !own) {
         const lines = base.lineDelta(checkedText, probe.deployedText);
         let deployedCopy, copyError;
         try {
@@ -330,12 +329,7 @@ async function deploy(context) {
           appId: flags['app-id'],
           deployedCopy,
           lines,
-          error: `the deployed page ${flags['page-id']} has changed since the base marker was recorded `
-            + `(${lines.added} lines added, ${lines.removed} removed versus ${flags['code-file']}) \u2014 refusing to update, `
-            + 'because this upload would discard those edits. '
-            + (deployedCopy ? `A copy of the deployed page is at ${deployedCopy}. ` : '')
-            + (copyError ? `The deployed copy could not be written (${copyError}). ` : '')
-            + changedSourceWays(turnHeld, arrived),
+          error: changedSource({ flags, lines, same: base.pageHash(checkedText) === base.pageHash(probe.deployedText), deployedCopy, copyError, held: turnHeld }),
         });
       }
     }

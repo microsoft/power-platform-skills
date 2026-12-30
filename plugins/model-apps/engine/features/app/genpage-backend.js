@@ -966,7 +966,7 @@ function createGenpageBackend(host) {
         // create (it reads the page before sending again) instead of making a second page under a new id. The id is bound before the SDK is made, so a create whose record
         // is written and whose SDK then fails is resumed the same way: by reading the page first.
         let turnOut = {};
-        let id, compiledNow; // compiledNow: what this attempt compiled (outputToSend), when an earlier output is recorded to tell it from
+        let id;
         if (turnReq) {
           if (turnReq.held) given = turnReq.held.pageId;
           id = (given === undefined ? String(newId()) : given).toLowerCase();
@@ -1015,13 +1015,12 @@ function createGenpageBackend(host) {
           // against the page's entries, so an entry keeps what the spec could not state. Without a turn id, a create plans as it always did.
           const edits = turnReq ? planEdits(fields, page, { specBindings: turnReq.request.specBindings }) : planEdits(fields, page);
           // The page's conversation holds this very turn: the create was applied, so a field that differs is someone's change since, which is not put back (finishing-page.js).
-          // The compiled output is held to what the caller recorded, or to what this attempt compiled: the page may be the one it sent.
+          // The compiled output is held to what the caller recorded. A page this attempt itself made is never met here: the SDK's answer to a send it cannot account for is final.
           const applied = turnReq && turnReq.held && turnHeldIn(page.conversation, turn);
           if (applied || compiledSent) {
             const own = turnReq.request.specBindings ? { connectorBindings: page.connectorBindings, actionBindings: page.actionBindings } : {};
             const wanted = applied ? { ...fields, ...own, ...Object.fromEntries(edits.map((e) => [e.key, e.value])) } : page;
-            const mine = compiledNow && compiledNow.runtime === finishingPage().contentMarks(page, sha256Of).runtime ? compiledNow.runtime : compiledSent || null;
-            finishingPage().changedSinceSent({ sent: { ...finishingPage().contentMarks(wanted, sha256Of), runtime: mine } }, page, id, sha256Of);
+            finishingPage().changedSinceSent({ sent: { ...finishingPage().contentMarks(wanted, sha256Of), runtime: compiledSent || null } }, page, id, sha256Of);
           }
           if (gateFirst) await gate();
           if (edits.length) {
@@ -1094,7 +1093,6 @@ function createGenpageBackend(host) {
         } catch (error) {
           throw notSent(error);
         }
-        if (compiledSent) compiledNow = await finishingPage().outputToSend(sdk, id, sha256Of, (error) => notSent(nestingRefusalOf(error)));
         await gate();
 
         const warnings = [];

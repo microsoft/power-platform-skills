@@ -178,4 +178,4 @@ function removalPublishFailure(published, saved, { appId, pageId }) {
   { code: owed ? 'publish-owed' : 'GENPAGE_APP_PUBLISH_FAILED', ...(owed ? { cause: published.cause } : {}), saved: true, appId, pageId });
 }
 
-module.exports = { contentMarks, heldBy, changedSinceSent, remakes, outputToSend, beforeSend, cannotTell, publishedCopy, publishedAlready, appShows, placementPublishFailure, removalPublishFailure };
+module.exports = { contentMarks, heldBy, changedSinceSent, remakes, beforeSend, cannotTell, publishedCopy, publishedAlready, appShows, placementPublishFailure, removalPublishFailure };

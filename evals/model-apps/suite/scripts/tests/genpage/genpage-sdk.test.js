@@ -205,22 +205,11 @@ test('create: an answer that is LOST is settled by READING the minted id — the
   assert.match(out.warnings.join('\n'), /answer to creating page "P" was lost.*showed that it had been written/s);
 });
 
-// Off (what this attempt compiled left out of what the page may hold): what was just compiled, by another compiler or over other columns, is taken for someone's change.
-test('create: a page met under the id holds the recorded compiled output, or the one this very attempt compiled', async () => {
+test('create: a page met under the id is held to the recorded compiled output', async () => {
   const turnBindings = { get: async () => null, bind: async (id, record) => record };
-  const create = (sdk) => backend(sdk, { turnBindings, turnCompilerIdentity: 'test compiler' }).create({ name: 'P', source: 'src', prompt: 'p', pageId: ID, turnId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301', compiledSent: 'a'.repeat(64) });
-  const output = (text) => ({ status: 'available', data: Buffer.from(text).toString('base64') });
-  for (const [holds, adopted] of [['mine', true], ['theirs', false]]) {
-    const sdk = new FakeSdk().script('push', { lose: reset() });
-    sdk.preparePush = async () => ({ payload: { files: [{ name: 'src/pages/page.compiled', content: output('mine') }] } });
-    const read = sdk.fetchArtifact.bind(sdk);
-    sdk.fetchArtifact = async (...args) => { const page = await read(...args); return { ...page, bag: { ...page.bag, output: output(holds) } }; };
-    if (adopted) assert.strictEqual((await create(sdk)).pageId, ID);
-    else await assert.rejects(create(sdk), (e) => e.code === 'deployed-changed' && e.differing.join() === 'compiled output');
-    assert.strictEqual(sdk.count('publishArtifact'), adopted ? 1 : 0, holds);
-  }
   const found = seeded({ name: 'P', source: 'src' });
-  await assert.rejects(create(found), (e) => e.code === 'deployed-changed' && e.differing.join() === 'compiled output');
+  await assert.rejects(backend(found, { turnBindings, turnCompilerIdentity: 'test compiler' }).create({ name: 'P', source: 'src', prompt: 'p', pageId: ID, turnId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301', compiledSent: 'a'.repeat(64) }),
+    (e) => e.code === 'deployed-changed' && e.differing.join() === 'compiled output');
   assert.deepStrictEqual([found.count('pushArtifact'), found.count('publishArtifact')], [0, 0]);
 });
 

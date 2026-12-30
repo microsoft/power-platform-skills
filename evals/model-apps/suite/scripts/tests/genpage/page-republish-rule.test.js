@@ -686,17 +686,6 @@ test('a page that cannot be prepared is not sent, and the stop says why', async 
   assert.deepStrictEqual([env.unread, env.sent, out.outcome, out.code], [null, [], 'nothing', 'VALIDATION_ERROR'], JSON.stringify(out));
   assert.match(out.error, /failed and wrote nothing: [^]*data source 'account' could not be read/);
   ok(await env.again(...TABLE));
-
-  const made = world();
-  const run = () => made.upload(...PLACED, ...TABLE, '--turn-id', TURN);
-  made.fault = { at: 'page', applied: false };
-  failed(await run());
-  made.sent = [];
-  made.absent = (route) => route.toLowerCase().startsWith(`/uxagentprojects(${made.page()})`);
-  failsOnce(made);
-  const create = failed(await run());
-  assert.deepStrictEqual([made.unread, made.sent, create.code], [null, [], 'VALIDATION_ERROR'], JSON.stringify(create));
-  assert.match(create.error, /was not sent this time \([^]*data source 'account' could not be read/);
 });
 
 test('the same lost write is on record once, and its source is its own with other line endings too', async () => {
@@ -919,7 +908,8 @@ test('each way a stop names works: with no turn, with one refused before its sen
       const said = out.error;
       // A changed source is found before the turn is recorded, so a turn with no record yet is not bound to this command by the stop.
       const bound = Boolean(turn) && (saved.record || field !== 'source');
-      const settles = Boolean(open) && bound;
+      // The stop over a source leaves it to the maker to see whether the turn arrived, and names the way for each; here the history is looked at.
+      const settles = bound && (open || field === 'source');
       const finished = (how) => {
         const live = layersOf(env, env.page())[1];
         const { model, dataSources, connectorBindings, actionBindings } = JSON.parse(live['config.json']);
@@ -927,6 +917,7 @@ test('each way a stop names works: with no turn, with one refused before its sen
         assert.ok(!live['src/pages/page.compiled'].includes('theirs'), what);
       };
       const edits = () => env.server.messagesOf(env.page()).filter((m) => m.message === 'the edit of the turn').length;
+      const arrived = turn && edits() > 0;
       let ways = 0;
 
       if (/To keep (?:that change|it), review (?:it|the page) and publish/.test(said)) {
@@ -935,7 +926,7 @@ test('each way a stop names works: with no turn, with one refused before its sen
         assert.deepStrictEqual(layersOf(env, env.page())[0], layersOf(env, env.page())[1], `${what}: their page is live`);
       }
       assert.strictEqual(/What works in both cases/.test(said), settles, `${what}: ${said}`);
-      if (settles) {
+      if (settles && !arrived) {
         assert.match(said, /either stopped before it sent this edit, or sent it and got no answer; then it can still arrive/);
         for (const arrives of late ? ['before', 'after'] : ['never']) {
           ways += 1;
@@ -950,7 +941,12 @@ test('each way a stop names works: with no turn, with one refused before its sen
           }
           const land = env.land;
           if (arrives === 'before') await land();
-          ok(await run(...TURN_ID));
+          const last = await run(...TURN_ID);
+          // It arrived over the page that was put back, whose marker knows nothing of it.
+          if (arrives === 'before' && !inMaker) {
+            assert.match(failed(last).error, /holds the very source of .* If it holds this edit, run this command again with --overwrite-deployed added and --turn-id left out\./);
+            ok(await run('--overwrite-deployed'));
+          } else ok(last);
           if (arrives === 'after') await land();
           finished(`finishing the turn, the lost send arriving ${arrives}`);
           assert.strictEqual(edits(), 1, `${what}: the history holds the edit once`);
@@ -977,3 +973,31 @@ test('each way a stop names works: with no turn, with one refused before its sen
     }
   }
 });
+
+// The page then holds the very source of the code file, and the base marker vouches for none of it. Off (a source that is the command's own taken for the turn's work, by the prompt
+// in the page's history): the first two publish someone's draft, the last two do too, or write over their model, and report a turn that never arrived as done.
+for (const [what, { prompt, fault, args, change }] of Object.entries({
+  'its own prompt, their compiled output': { prompt: 'an edit', fault: LOST, args: TABLE, change: (env) => CHANGES['the compiled output alone'].make(env, env.page()) },
+  'its own prompt, their model, which the command leaves out': { prompt: 'an edit', fault: LOST, args: ['--data-sources', 'account'], change: (env) => THEIR_MODEL.make(env, env.page()) },
+  'a prompt used before, their model, which the command gives': { prompt: 'p', fault: { at: '/$batch', refused: true }, args: [...TABLE, '--agent-message', 'another reply'], change: (env) => { env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', fs.readFileSync(env.file, 'utf8')); THEIR_MODEL.make(env, env.page()); } },
+  'a prompt used before, their model, which the command leaves out': { prompt: 'p', fault: { at: '/$batch', refused: true }, args: ['--data-sources', 'account'], change: (env) => { env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', fs.readFileSync(env.file, 'utf8')); THEIR_MODEL.make(env, env.page()); } },
+})) {
+  test(`a turn run again over a page that holds its source and someone's change beside it stops, with nothing sent: ${what}`, async () => {
+    const env = world();
+    ok(await env.upload(...PLACED, ...TABLE));
+    env.prompt = prompt;
+    const run = (...extra) => env.edit().upload('--page-id', env.page(), ...args, ...extra);
+    env.fault = fault;
+    failed(await run('--turn-id', TURN));
+    change(env);
+    env.sent = [];
+    const layers = layersOf(env, env.page());
+    const out = failed(await run('--turn-id', TURN));
+    assert.deepStrictEqual([out.code, env.sent, layersOf(env, env.page())], ['deployed-changed', [], layers], JSON.stringify(out));
+    assert.match(out.error, /holds the very source of .*, saved by an earlier run of this command whose answer was lost or by someone else/);
+    assert.doesNotMatch(out.error, /0 lines added|would discard/);
+    assert.match(out.error, / --overwrite-deployed added and --turn-id left out/);
+    ok(await run('--overwrite-deployed'));
+    assert.strictEqual(layersOf(env, env.page())[1]['src/pages/page.tsx'], fs.readFileSync(env.file, 'utf8'));
+  });
+}
