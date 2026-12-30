@@ -468,13 +468,16 @@ function sampleRowKeyRoute(problem, errors, warnings, keyFindings, refusedBefore
   return keyFindings;
 }
 
+// What a finding is headed with where the rows are not added. Shared with the values no column takes (./sample-row-values.js).
+const NOT_LOADED = 'Sample rows were not checked for loading. A full build that loads these rows would stop: ';
+
 // Outside a loading build, keep an error only when both the released and current rules refuse the rows.
 function reportSampleRowKey({ entity, table, rows, problem, errors, warnings, keyFindings, notLoaded, resolved }) {
   const refusedBefore = () => repeatsOlderKey(entity, resolved());
   if (notLoaded && refusesSampleRows(problem)) {
     const finding = sampleRowKeyFinding(table, entity, problem, rows);
     if (refusedBefore()) errors.push(finding);
-    else warnings.push('Sample rows were not checked for loading. A full build that loads these rows would stop: ' + finding);
+    else warnings.push(NOT_LOADED + finding);
     return;
   }
   const into = sampleRowKeyRoute(problem, errors, warnings, keyFindings, refusedBefore);
@@ -586,4 +589,4 @@ function apartFinding(at, table, entity, problem, q) {
   return `${at}: ${pair}, so a later build cannot find ${table}'s sample rows by ${name || 'a name'}.${wrote}${keys} ${added} ${sampleRowKeyAdvice(entity, problem)}`;
 }
 
-module.exports = { sentKeyValue, textKeyColumns, sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, reportSampleRowKey, refusesSampleRows, sampleKeyAsk, sampleRowKeyAdvice, sampleRowKeyFinding, FOLD_WORDS };
+module.exports = { NOT_LOADED, sentKeyValue, textKeyColumns, sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, reportSampleRowKey, refusesSampleRows, sampleKeyAsk, sampleRowKeyAdvice, sampleRowKeyFinding, FOLD_WORDS };

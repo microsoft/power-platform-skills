@@ -8,8 +8,8 @@
       "modulesInCycles": 17
     },
     "closureSize": {
-      "engine/contract/spec-lint.js": 42,
-      "scripts/host/app-spec.js": 38
+      "engine/contract/spec-lint.js": 43,
+      "scripts/host/app-spec.js": 39
     },
     "hardIoKinds": {
       "engine/bindings.js": 0,
@@ -206,6 +206,7 @@
       "engine/contract/row-version.js": 0,
       "engine/contract/rule-settlement.js": 0,
       "engine/contract/sample-row-key.js": 0,
+      "engine/contract/sample-row-values.js": 0,
       "engine/contract/schema-feature-contract.js": 0,
       "engine/contract/solution-component-types.js": 0,
       "engine/contract/solution-inventory-kinds.js": 0,

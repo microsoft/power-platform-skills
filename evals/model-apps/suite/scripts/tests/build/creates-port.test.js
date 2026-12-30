@@ -431,7 +431,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // and this user's own account of it, first-build-account.js, over the private records of create-intent-store.js (with private-folder.js, its
 // parts and the system tools it asks, and config-root.js) - no stable-identity module.
 // The ids sample rows without a key are sent with moved out of unkeyed-sample-rows.js (already on the route) into sample-row-ids.js - no stable-identity module.
-const TODAYS_ROUTE = { modules: 809, sha256: 'cb2927115d194834eb3d6bc883060235c24b49342c04e5fd16e0a167435d4a4d' };
+// 810 with engine/contract/sample-row-values.js, the values a sample row's column cannot take: a lazy edge, taken only for a spec that has
+// sample rows - no stable-identity module.
+const TODAYS_ROUTE = { modules: 810, sha256: 'd3b1ccb9383b2025304cf503e3dccc7837b38e269e22ef39c40b735855d99e84' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
