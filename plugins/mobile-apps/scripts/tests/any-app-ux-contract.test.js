@@ -581,6 +581,7 @@ export default function Bad() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.surface0.val }}>
       <Button height={40}>Submit</Button>
+      <Button height="5">Token clipped</Button>
       <Button height={40} minH={40}>Still clipped</Button>
       <Button height={40} px={0}>Also clipped</Button>
       <Input h={44} placeholder="Search" />
@@ -596,8 +597,8 @@ export default function Bad() {
     const badRules = new Set(badIssues.map((i) => i.rule));
     assert.equal(
       badIssues.filter((i) => i.rule === 'fixed-height-text-control').length,
-      4,
-      'must catch plain height, height+minH, height+px={0} text Buttons, and fixed-h Input',
+      5,
+      'must catch numeric height, token height="5", height+minH, height+px={0} text Buttons, and fixed-h Input',
     );
     assert.ok(badRules.has('tight-pixel-line-height'), 'must catch explicit pixel lineHeight < 1.2x fontSize');
     assert.ok(badRules.has('bare-numeric-line-height'), 'must catch bare numeric lineHeight >= 4 on Tamagui v3 text');

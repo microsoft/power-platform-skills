@@ -576,18 +576,21 @@ function findStatusVisualProblems(content) {
 function findDynamicTypeProblems(content, { tamaguiFamily = null } = {}) {
   const violations = [];
 
-  // 8a. Fixed numeric `height={N}` / `h={N}` on text-bearing controls pins the vertical box
-  // (even when paired with `minH` or `px={0}`) and clips enlarged Dynamic Type / Android font text.
-  // Share the body-aware `isIconOnlyButton` classifier so icon-only buttons (both `icon={...}`
-  // self-closing and `<Button ...><Ionicons ... /></Button>`) stay exempt while text buttons never escape.
+  // 8a. Fixed `height` / `h` (numeric `height={40}` or token/pixel string `height="5"` / `h="44px"`)
+  // on text-bearing controls pins the vertical box (even when paired with `minH` or `px={0}`) and
+  // clips enlarged Dynamic Type / Android font text. Allow only `auto` or percentage values and
+  // icon-only buttons classified by the shared body-aware `isIconOnlyButton` helper.
   for (const el of findJsxOpeningTags(content, ['Button', 'Input', 'MetricPill', 'SegmentedControl', 'FilterChipRow'])) {
     const { name, tag } = el;
-    if (!/\b(?:height|h)=\{\s*\d+(?:\.\d+)?\s*\}/.test(tag)) continue;
+    const hasFixedHeight = /\b(?:height|h)=\{\s*\d+(?:\.\d+)?\s*\}/.test(tag)
+      || /\b(?:height|h)=["'](?!auto["']|\d+(?:\.\d+)?%["'])\$?\d+(?:\.\d+)?(?:px)?["']/.test(tag)
+      || /\b(?:height|h)=\{\s*['"](?!auto['"]|\d+(?:\.\d+)?%['"])\$?\d+(?:\.\d+)?(?:px)?['"]\s*\}/.test(tag);
+    if (!hasFixedHeight) continue;
     if (name === 'Button' && isIconOnlyButton(content, el)) continue;
     violations.push({
       rule: 'fixed-height-text-control',
       match: tag.slice(0, 180),
-      fix: 'Remove fixed `height={...}` / `h={...}` and use `minH={...}` plus vertical padding (`py`) so the control grows vertically under iOS Dynamic Type and Android font scaling without clipping text.',
+      fix: 'Remove fixed `height={...}` / `h={...}` (including token strings like `height="5"`) and use `minH={...}` plus vertical padding (`py`) so the control grows vertically under iOS Dynamic Type and Android font scaling without clipping text.',
     });
   }
 

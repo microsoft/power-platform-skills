@@ -552,13 +552,13 @@ export function Hero({
               <Ionicons name={iconName} size={22} color={variant === 'card' ? theme.accentDeep.val : 'white'} />
             </YStack>
           )}
-          <YStack gap="1" flex={1}>
+          <YStack gap="1" flex={1} minW={0}>
             {eyebrow && (
-              <Text fontSize="1" fontWeight="700" color={fg} text="left" numberOfLines={2}>
+              <Text fontSize="1" fontWeight="700" color={fg} text="left" numberOfLines={2} dynamicTypeRamp="caption1">
                 {eyebrow.toUpperCase()}
               </Text>
             )}
-            <Text fontFamily="heading" fontSize="6" fontWeight="700" color={fg} text="left" numberOfLines={3}>
+            <Text fontFamily="heading" fontSize="6" fontWeight="700" color={fg} text="left" numberOfLines={3} dynamicTypeRamp="title3">
               {title}
             </Text>
           </YStack>
@@ -567,7 +567,9 @@ export function Hero({
           <Button
             size="sm"
             minH={44}
+            maxW="100%"
             px="3.5"
+            py="2"
             rounded="10"
             bg={variant === 'card' ? 'surface1' : 'transparent'}
             borderColor={variant === 'card' ? 'surface1' : 'rgba(255,255,255,0.7)'}
@@ -577,11 +579,11 @@ export function Hero({
             scale="press:0.97"
             onPress={action.onPress}
           >
-            <XStack items="center" gap="1.5">
+            <XStack items="center" gap="1.5" maxW="100%">
               {action.iconName && (
                 <Ionicons name={action.iconName} size={16} color={variant === 'card' ? theme.accentDeep.val : 'white'} />
               )}
-              <Button.Text fontWeight="600" color={variant === 'card' ? 'accentDeep' : 'white'}>
+              <Button.Text fontWeight="600" color={variant === 'card' ? 'accentDeep' : 'white'} shrink={1} numberOfLines={2}>
                 {action.label}
               </Button.Text>
             </XStack>
