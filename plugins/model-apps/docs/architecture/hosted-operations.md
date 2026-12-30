@@ -103,7 +103,9 @@ of a spec, asks the environment nothing, and is unchanged.
 
 - **Input:** `{ spec }`, the rows in it. The request policy decides on that spec as for a plan or a build, `enabledKinds` included, so
   every table's rows have a key and are at most 200. The invocation is the one every native operation takes (`ports`, `target`,
-  `deadlineMs`, `maxResponseBytes`, and `app`: the app the host opened the plan for, which the spec must name).
+  `deadlineMs`, `maxResponseBytes`, and `app`: the app the host opened the plan for, which the spec must name). `describe()` lists it, marked
+  `native`, for a host that gave the engine a URL parser and the plugin version; the ports come with each call, and a call without one
+  is refused by its name before anything is read.
 - **Reads only, and only of what it plans.** It is handed a read session and nothing else, and `engine/transport/data-plan-reads.js` admits
   exactly the reads it makes: the app's solution, the definitions of the tables the spec has sample rows for, and their sample rows,
   looked up by the key. The last is admitted only for an entity set and id column that this session was told by a definition read of

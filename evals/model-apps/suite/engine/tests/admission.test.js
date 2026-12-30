@@ -903,7 +903,11 @@ test('a hosted engine is offered what its capabilities cover, and refuses the re
   // (engine/tests/hosted-scope.test.js pins the registered cells), so the capability gate is proved for each as it will be once open.
   const { createEngine } = registeredEngine({ hostingOn: ['app.plan', 'app.build', 'app.verify', 'solution.provision', 'app.list', ...HOSTED_READS, 'solution.addPage', 'dataverse.request'] }).engine;
   const hosted = createEngine(untouchable(), { profile: 'hosting', capabilities: ['files', 'environment'], services: SERVICES });
-  assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.verify', 'solution.provision', 'app.list', ...HOSTED_READS, 'solution.addPage', 'dataverse.request'], 'every operation hosting has on, and this host\'s capabilities cover, is offered: app.plan runs in the engine over the files port, and needs no delegate');
+  assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.verify', 'data.plan', 'solution.provision', 'app.list', ...HOSTED_READS, 'solution.addPage', 'dataverse.request'], 'every operation hosting has on, and this host\'s capabilities cover, is offered: app.plan runs in the engine over the files port, and needs no delegate');
+  // data.plan is native: its ports come with each call, so no capability of the host decides it. It says so, and a call without them is refused.
+  assert.deepEqual(hosted.describe().operations.filter((o) => o.native).map((o) => o.id), ['data.plan']);
+  const unported = await hosted.run({ op: 'data.plan', input: { spec: spec() } });
+  assert.deepEqual([unported.error.code, unported.error.details], [CODES.CAPABILITY_UNAVAILABLE, { operation: 'data.plan', capability: 'sdk' }]);
   // The read operations need the environment port and nothing else: a host that does not declare it is not offered them, and each is
   // refused naming that port before any port is read (`untouchable` throws on the first read). connector.describe and connection.list
   // start no process of their own: the command line's pac fallback is ITS binding of their environment methods, so a host reaches pac
