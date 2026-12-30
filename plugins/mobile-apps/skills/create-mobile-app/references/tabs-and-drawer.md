@@ -10,7 +10,7 @@ A `Stack` app keeps the template's return.
 Give each entry a title people recognise and the `Ionicons` name that shows what it holds in this app: `medkit-outline` for medication, `school-outline` for courses, `receipt-outline` for expense claims.
 Use the `-outline` set and a different icon for every destination, never `apps-outline` as a stand-in. `tsc` rejects a name that does not exist.
 
-Add the imports that are missing: `Ionicons` from `@expo/vector-icons`, `useThemeTokens` from `@microsoft/power-apps-native-host`, and, for tabs, `Platform` from `react-native` plus `useSegments` from `expo-router`. After the auth state is read, add `const theme = useThemeTokens();` (and for tabs, `const segments = useSegments() as readonly string[];` plus `const hideTabBar = segments.length > 2 && segments[2] !== 'index';` so pushed detail/form routes hide the tab bar and never stack a sticky footer above it).
+Add the imports that are missing: `Ionicons` from `@expo/vector-icons`, `useThemeTokens` from `@microsoft/power-apps-native-host`, and, for tabs, `Platform, Text` from `react-native` plus `useSegments` from `expo-router`. After the auth state is read, add `const theme = useThemeTokens();` (and for tabs, `const segments = useSegments() as readonly string[];` plus `const hideTabBar = segments.length > 2 && segments[2] !== 'index';` so pushed detail/form routes hide the tab bar and never stack a sticky footer above it).
 Every colour below comes from the theme, because React Navigation's own defaults stay white in dark mode.
 
 **Tabs** (`import { Tabs, useSegments } from 'expo-router'`):
@@ -37,6 +37,17 @@ return (
         fontWeight: '600',
         ...(Platform.OS === 'web' ? { lineHeight: 13 } : null),
       },
+      // Cap bottom tab label growth at 1.35x (Apple HIG / Material 3 chrome cap) so AX5
+      // keeps navigation chrome usable while screen body, lists, and forms scale uncapped.
+      tabBarLabel: ({ color, children }) => (
+        <Text
+          maxFontSizeMultiplier={1.35}
+          numberOfLines={1}
+          style={{ color, fontSize: 11, fontWeight: '600', ...(Platform.OS === 'web' ? { lineHeight: 13 } : null) }}
+        >
+          {children}
+        </Text>
+      ),
       sceneStyle: { backgroundColor: theme.surface0 },
     }}
   >

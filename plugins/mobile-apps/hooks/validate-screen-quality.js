@@ -534,6 +534,63 @@ function findStatusVisualProblems(content) {
   return violations;
 }
 
+// ─── Rule 8: Mobile Dynamic Type & text-scaling guards ───────────────────────
+
+function findDynamicTypeProblems(content) {
+  const violations = [];
+
+  // 8a. Fixed numeric `height={N}` / `h={N}` without `minH`/`minHeight` on text-bearing controls
+  // slices glyphs vertically when iOS Dynamic Type (AX1-AX5) or Android 200% font scale expands text.
+  // Icon-only square buttons (`px={0}` or self-closing with `icon=` and no children) are exempt.
+  for (const { name, tag } of findJsxOpeningTags(content, ['Button', 'Input', 'MetricPill', 'SegmentedControl', 'FilterChipRow'])) {
+    const hasFixedHeight = /\b(?:height|h)=\{\s*\d+(?:\.\d+)?\s*\}/.test(tag);
+    if (!hasFixedHeight) continue;
+    if (/\b(?:minH|minHeight)=/.test(tag)) continue;
+    const isIconOnlyButton = name === 'Button' && (/\bpx=\{\s*0\s*\}/.test(tag) || (/\bicon=/.test(tag) && /\/>\s*$/.test(tag)));
+    if (isIconOnlyButton) continue;
+    violations.push({
+      rule: 'fixed-height-text-control',
+      match: tag.slice(0, 180),
+      fix: 'Replace fixed `height={...}` / `h={...}` with `minH={...}` plus vertical padding (`py`) so the control grows vertically under iOS Dynamic Type and Android font scaling without clipping text.',
+    });
+  }
+
+  // 8b. Tight explicit pixel lineHeight (`lineHeight / fontSize < 1.2`) clips ascenders, descenders,
+  // Android `includeFontPadding`, custom serif fonts, and non-Latin fallback glyphs.
+  const textTags = ['Text', 'Paragraph', 'Heading', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'];
+  const importsTamaguiText = /from\s+['"](?:tamagui|@tamagui\/tailwind)['"]/.test(content);
+  for (const { tag } of findJsxOpeningTags(content, textTags)) {
+    const fsMatch = tag.match(/\bfontSize=\{\s*(\d+(?:\.\d+)?)\s*\}/);
+    const lhPxMatch = tag.match(/\blineHeight=(?:"(\d+(?:\.\d+)?)px"|'(\d+(?:\.\d+)?)px'|\{\s*['"](\d+(?:\.\d+)?)px['"]\s*\})/);
+    if (fsMatch && lhPxMatch) {
+      const sz = Number(fsMatch[1]);
+      const lh = Number(lhPxMatch[1] || lhPxMatch[2] || lhPxMatch[3]);
+      if (sz > 0 && lh / sz < 1.2) {
+        violations.push({
+          rule: 'tight-pixel-line-height',
+          match: tag.slice(0, 180),
+          fix: `Increase lineHeight to at least ${Math.ceil(sz * 1.25)}px (or omit lineHeight on single-line text) so glyphs never clip across iOS, Android, custom fonts, and non-Latin scripts.`,
+        });
+      }
+    }
+
+    // 8c. Bare numeric lineHeight >= 4 on Tamagui v3 text multiplies fontSize (e.g. 20 * 14 = 280px).
+    // Gate on Tamagui imports so raw `react-native` Text (which expects numeric pixel lineHeight) is unaffected.
+    if (importsTamaguiText) {
+      const bareLhMatch = tag.match(/\blineHeight=\{\s*(\d+(?:\.\d+)?)\s*\}/);
+      if (bareLhMatch && Number(bareLhMatch[1]) >= 4) {
+        violations.push({
+          rule: 'bare-numeric-line-height',
+          match: tag.slice(0, 180),
+          fix: `Tamagui v3 multiplies bare numeric lineHeight (${bareLhMatch[1]} x fontSize). Use an explicit pixel string like lineHeight="${bareLhMatch[1]}px" (paired >= 1.25x fontSize) or omit lineHeight on single-line text.`,
+        });
+      }
+    }
+  }
+
+  return violations;
+}
+
 // ─── Rule 5: No raw grays — soft warning, fold into raw-hex catch ────────────
 // Already handled by findRawHex (any #color is caught). Specific gray warning
 // would just duplicate. Skip as a separate rule.
@@ -551,6 +608,7 @@ function findAllViolations(content) {
     ...findScannerOverlayProblems(content),
     ...findA11yControlProblems(content),
     ...findStatusVisualProblems(content),
+    ...findDynamicTypeProblems(content),
   ];
 }
 
@@ -590,6 +648,9 @@ function buildBlockMessage(filePath, violations) {
     'custom-pressable-missing-role': 'Custom tappable stacks missing accessibility roles',
     'nested-touch-targets': 'Nested touch targets can intercept parent taps',
     'dynamic-type-disabled': 'Dynamic type disabled on readable text',
+    'fixed-height-text-control': 'Fixed numeric height without minH on text-bearing control (clips under Dynamic Type)',
+    'tight-pixel-line-height': 'Tight explicit pixel lineHeight (< 1.2x fontSize) clips ascenders/descenders',
+    'bare-numeric-line-height': 'Bare numeric lineHeight >= 4 on Tamagui v3 text multiplies fontSize',
     'dominant-red-detail-header': 'Over-dominant failure/error header treatment',
   };
 

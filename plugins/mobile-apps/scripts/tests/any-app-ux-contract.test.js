@@ -535,3 +535,114 @@ test('enqueueMutation strictly serializes per QueryClient so hash-equivalent, pr
   await pA;
   assert.deepEqual(order, ['B', 'A'], 'separate QueryClient instances must not block each other');
 });
+
+test('mobile Dynamic Type components omit single-line lineHeight, apply dynamicTypeRamp & chrome caps, and scaffold caps tab labels', () => {
+  const src = read('shared/samples/v3/src/components/index.tsx');
+  assert.match(src, /dynamicTypeRamp="largeTitle"/, 'ScreenHeader large title must apply Apple largeTitle curve on iOS');
+  assert.match(src, /dynamicTypeRamp="headline"/, 'compact/modal/sheet headers must apply headline curve');
+  assert.match(src, /dynamicTypeRamp="title2"/, 'SectionHeader must apply title2 curve');
+  assert.match(src, /dynamicTypeRamp="body"/, 'ConfirmDialog description must apply uncapped body curve');
+  assert.match(src, /dynamicTypeRamp="caption1"/, 'StatusPill/MetricPill/SegmentedControl must apply caption1 curve');
+  assert.match(src, /maxFontSizeMultiplier=\{1\.5\}/, 'compact chrome must cap extreme AX5 expansion');
+
+  // Single-line ModalHeader title omits fixed lineHeight so OS font metrics size naturally.
+  const modalHeader = src.slice(src.indexOf('export function ModalHeader'), src.indexOf('// ─── FormField'));
+  assert.doesNotMatch(modalHeader, /lineHeight=/, 'single-line ModalHeader title must omit fixed lineHeight');
+
+  // Extended FloatingActionButton uses minH instead of rigid height so enlarged text never clips.
+  const fab = src.slice(src.indexOf('export function FloatingActionButton'), src.indexOf('// ─── FilterChipRow'));
+  assert.match(fab, /height=\{extended \? undefined : 56\}[\s\S]*minH=\{56\}/);
+
+  // Scaffolded bottom tab bar caps label scaling at 1.35x while preserving tabBarLabelStyle.
+  const scaffold = read('scripts/scaffold-preview-screens.js');
+  assert.match(scaffold, /tabBarLabel:[\s\S]*maxFontSizeMultiplier=\{1\.35\}/);
+});
+
+test('validate-screen-quality catches fixed-height text controls, tight pixel lineHeight, and bare numeric Tamagui lineHeight without false positives', () => {
+  const { spawnSync } = require('node:child_process');
+  const os = require('node:os');
+  const validator = path.join(pluginRoot, 'hooks', 'validate-screen-quality.js');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dynamic-type-'));
+  try {
+    const appDir = path.join(tmp, 'app', '(app)');
+    const compDir = path.join(tmp, 'src', 'components');
+    fs.mkdirSync(appDir, { recursive: true });
+    fs.mkdirSync(compDir, { recursive: true });
+
+    const badFile = path.join(appDir, 'bad.tsx');
+    fs.writeFileSync(badFile, `
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Button, Input, Text } from 'tamagui';
+export default function Bad() {
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.surface0.val }}>
+      <Button height={40}>Submit</Button>
+      <Input h={44} placeholder="Search" />
+      <Text fontSize={32} lineHeight="34px">Tight</Text>
+      <Text fontSize={16} lineHeight={24}>Explodes</Text>
+    </SafeAreaView>
+  );
+}
+`);
+    const badReport = spawnSync(process.execPath, [validator, '--report', badFile], { encoding: 'utf8' });
+    assert.equal(badReport.status, 0);
+    const badRules = new Set(JSON.parse(badReport.stdout).issues.map((i) => i.rule));
+    assert.ok(badRules.has('fixed-height-text-control'), 'must catch Button/Input with fixed height without minH');
+    assert.ok(badRules.has('tight-pixel-line-height'), 'must catch explicit pixel lineHeight < 1.2x fontSize');
+    assert.ok(badRules.has('bare-numeric-line-height'), 'must catch bare numeric lineHeight >= 4 on Tamagui text');
+
+    // Valid patterns: icon-only square Button, minH controls, paired >= 1.25x pixel lineHeight, and raw RN Text numeric lineHeight.
+    const okFile = path.join(appDir, 'ok.tsx');
+    fs.writeFileSync(okFile, `
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text as RNText } from 'react-native';
+import { Button, Input, Text } from 'tamagui';
+export default function Ok() {
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.surface0.val }}>
+      <Button width={44} height={44} px={0} aria-label="Close" icon={<Icon />} />
+      <Button minH={44} py="2.5">Submit</Button>
+      <Input minH={44} placeholder="Search" />
+      <Text fontSize={32} lineHeight="40px">Paired</Text>
+    </SafeAreaView>
+  );
+}
+`);
+    const okReport = spawnSync(process.execPath, [validator, '--report', okFile], { encoding: 'utf8' });
+    assert.equal(okReport.status, 0);
+    const okRules = new Set(JSON.parse(okReport.stdout).issues.map((i) => i.rule));
+    assert.equal(okRules.has('fixed-height-text-control'), false, 'icon-only Button and minH controls must not be flagged');
+    assert.equal(okRules.has('tight-pixel-line-height'), false, 'paired >= 1.25x pixel lineHeight must not be flagged');
+    assert.equal(okRules.has('bare-numeric-line-height'), false);
+
+    // Raw react-native Text without Tamagui imports allows numeric pixel lineHeight.
+    const rawRnFile = path.join(appDir, 'raw-rn.tsx');
+    fs.writeFileSync(rawRnFile, `
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text } from 'react-native';
+export default function RawRn() {
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff' }}>
+      <Text lineHeight={22}>Native RN text</Text>
+    </SafeAreaView>
+  );
+}
+`);
+    const rawReport = spawnSync(process.execPath, [validator, '--report', rawRnFile], { encoding: 'utf8' });
+    assert.equal(rawReport.status, 0);
+    const rawRules = new Set(JSON.parse(rawReport.stdout).issues.map((i) => i.rule));
+    assert.equal(rawRules.has('bare-numeric-line-height'), false, 'raw RN Text must not trigger Tamagui bare-numeric-line-height');
+
+    // Copy bundled v3 components into a watched src/components/ path so isWatchedFile() actually scans it.
+    const copiedV3 = path.join(compDir, 'index.tsx');
+    fs.copyFileSync(path.join(pluginRoot, 'shared', 'samples', 'v3', 'src', 'components', 'index.tsx'), copiedV3);
+    const v3Report = spawnSync(process.execPath, [validator, '--report', copiedV3], { encoding: 'utf8' });
+    assert.equal(v3Report.status, 0);
+    const v3Rules = new Set(JSON.parse(v3Report.stdout).issues.map((i) => i.rule));
+    assert.equal(v3Rules.has('fixed-height-text-control'), false, 'bundled v3 components must pass fixed-height-text-control');
+    assert.equal(v3Rules.has('tight-pixel-line-height'), false, 'bundled v3 components must pass tight-pixel-line-height');
+    assert.equal(v3Rules.has('bare-numeric-line-height'), false, 'bundled v3 components must pass bare-numeric-line-height');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

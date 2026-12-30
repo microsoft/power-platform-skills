@@ -111,7 +111,7 @@ First-run or empty-account state. Elements: illustration, 1-sentence value prop,
 - [ ] Each safe-area edge has one owner (native chrome/scroll adjustment or explicit `SafeAreaView` from `react-native-safe-area-context`, never both: `edges={['top']}` inside bottom `<Tabs>` navigators; `edges={['top', 'bottom']}` on standalone non-tab screens)
 - [ ] Layout matches the app's Tamagui major: `View`/`Text` from `@tamagui/tailwind` with `className` for v3/Tailwind apps (`text-left` on `<Text>` inside `<Pressable>` on web), or Tamagui `YStack`/`XStack` for v2 apps
 - [ ] Spacing and colors use verified theme tokens (bare names or Tailwind utilities such as `p-4 bg-surface0 text-text0` in v3/Tailwind; `$1`-`$10` and `$background`/`$color12` in v2), never raw hex
-- [ ] Pixel `lineHeight` on Tamagui v3 text uses explicit `"px"` strings or `leading-[Npx]` (never bare numbers `>= 4`, which multiply font size on Android/iOS)
+- [ ] Mobile Dynamic Type & `lineHeight`: use `minH` + `py` (never fixed `height` / `h`) on text-bearing controls; omit `lineHeight` on single-line (`numberOfLines={1}`) text; keep paired pixel `"px"` / `leading-[Npx]` (`>= 1.25×` `fontSize`) on multi-line Tamagui v3 text (never bare numbers `>= 4`); use iOS `dynamicTypeRamp` by role and cap `maxFontSizeMultiplier` only on compact chrome (`1.35` tabs, `1.5` compact headers/badges — body/lists/forms stay uncapped)
 - [ ] WAI-ARIA props (`aria-label`, `role`, `aria-live`) on Tamagui v3 elements so Expo Web renders with zero React DOM prop warnings
 - [ ] Has loading, empty, and error state components
 - [ ] Works in light AND dark mode (test by toggling)
