@@ -65,8 +65,7 @@ test('without the sample phase only a finding that both releases refuse is an er
     assert.equal(without.ok, accepted || strict.ok, name + ': ' + without.errors.join(' | '));
     if (!accepted && strict.ok) {
       assert.match(name, /^key lookup /);
-      assert.match(without.warnings.join('\n'), /contoso_custid.*earlier build/i);
-      assert.doesNotMatch(without.warnings.join('\n'), /full build that loads these rows would stop/);
+      assert.deepEqual(without.warnings, strict.warnings, name);
       lookupRepeats += 1;
     }
     if (accepted) for (const error of strict.errors) {

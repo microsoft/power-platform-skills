@@ -68,9 +68,9 @@ function resolvePhases({ only, skip, from, to } = {}) {
 }
 
 // Match the writer and plan: sample rows need both the option and the phase.
-const buildValidationOptions = (opts, deciding = false) => ({
+const buildValidationOptions = (opts) => ({
   profile: opts.profile || 'deploy',
-  ...(deciding ? { deferSampleRowKeys: true } : opts.sampleData && (opts.phases || PHASES).includes('sample-data') ? {} : { sampleDataKeys: 'warn', sampleDataNotLoaded: true }),
+  ...(opts.deferSampleRowKeys ? { deferSampleRowKeys: true } : opts.sampleData && (opts.phases || PHASES).includes('sample-data') ? {} : { sampleDataKeys: 'warn', sampleDataNotLoaded: true }),
 });
 
 // Whether a build handed `phases` grants security privileges: the spec declares a persona or a role grant, and the phases run the security

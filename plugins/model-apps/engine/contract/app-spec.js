@@ -1862,8 +1862,8 @@ function sampleKeyNote(entity, rows, spec) {
 }
 // The same on app.plan's stock plan copy (validateStockBuildCliPlanCopyInternal): one resolver per traversal, made at the first row it can be,
 // a row it would only copy kept as it is, and the repeat passes made by index (sample-row-key.js sampleRowKeyOfStockPlanCopyInternal).
-function sampleRowKeyResolvedOnce(entity, rows, spec, includeResolved) {
-  return sampleRowKeyOfStockPlanCopyInternal(entity, rows, (report) => sampleRecordResolver(entity, spec, report), (list) => sampleRowKeyFacts(entity, spec, list), includeResolved);
+function sampleRowKeyResolvedOnce(entity, rows, spec) {
+  return sampleRowKeyOfStockPlanCopyInternal(entity, rows, (report) => sampleRecordResolver(entity, spec, report), (list) => sampleRowKeyFacts(entity, spec, list));
 }
 
 // Identity of a dashboard NAME, shared by the author-time gate in `validateAppSpec` and the download's
@@ -4420,8 +4420,8 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         // release before built such specs, so the structural profile and read-only verification take them as warnings in the same words.
         const isRow = (r) => r && typeof r === 'object' && !Array.isArray(r);
         if (ent && !opts.deferSampleRowKeys && v.every(isRow)) {
-          const { problem, resolved } = (stockCopy ? sampleRowKeyResolvedOnce : sampleRowKeyResolved)(ent, v, spec, opts.sampleDataNotLoaded);
-          reportSampleRowKey({ entity: ent, table: k, rows: v, problem, errors, warnings, keyFindings: sampleDataKeyFindings, notLoaded: opts.sampleDataNotLoaded === true, resolved: () => resolved || sampleRowsResolved(ent, v, spec) });
+          const { problem } = (stockCopy ? sampleRowKeyResolvedOnce : sampleRowKeyResolved)(ent, v, spec);
+          if (problem) reportSampleRowKey({ entity: ent, table: k, rows: v, problem, errors, warnings, keyFindings: sampleDataKeyFindings, notLoaded: opts.sampleDataNotLoaded === true, resolved: () => sampleRowsResolved(ent, v, spec) });
         }
         const tokensOf = stockCopy ? choiceTokenChecker(spec, ent) : null;
         for (const rec of v) {

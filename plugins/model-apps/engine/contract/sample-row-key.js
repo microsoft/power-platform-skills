@@ -244,7 +244,7 @@ function sampleRowKeyChoice(entity, rows, facts, indexed) {
 // (plainOwnRow) is kept as it is rather than copied, since the copy would hold the same values under the same own names. The repeat
 // passes are then made by index; a row kept as written because it did not resolve, or a hole, leaves the whole decision to the
 // ordinary passes, which read each row as they always have.
-function sampleRowKeyOfStockPlanCopyInternal(entity, rows, resolverOf, factsOf, includeResolved) {
+function sampleRowKeyOfStockPlanCopyInternal(entity, rows, resolverOf, factsOf) {
   const list = Array.isArray(rows) ? rows : [];
   const report = { identity: false };
   let resolve = null;
@@ -257,8 +257,7 @@ function sampleRowKeyOfStockPlanCopyInternal(entity, rows, resolverOf, factsOf, 
       return indexed && report.identity && plainOwnRow(r) ? r : resolve(r);
     } catch { indexed = false; return r; }
   });
-  const key = sampleRowKeyDecision(entity, keyed, factsOf(keyed), indexed);
-  return includeResolved ? { ...key, resolved: keyed } : key;
+  return sampleRowKeyDecision(entity, keyed, factsOf(keyed), indexed);
 }
 // A row the resolver copies to an object with the same values under the same own names: made with Object.prototype (the copy's), and
 // each own name an enumerable data property other than '__proto__' (the copy takes only enumerable names, calls a getter once, and
@@ -471,15 +470,15 @@ function sampleRowKeyRoute(problem, errors, warnings, keyFindings, refusedBefore
 
 // Outside a loading build, keep an error only when both the released and current rules refuse the rows.
 function reportSampleRowKey({ entity, table, rows, problem, errors, warnings, keyFindings, notLoaded, resolved }) {
-  if (notLoaded) {
-    const legacy = repeatsOlderKey(entity, resolved());
-    if (legacy && refusesSampleRows(problem)) errors.push(sampleRowKeyFinding(table, entity, legacy, rows));
-    else if (legacy) warnings.push(`sampleData['${table}']: ${legacy.column} repeats in rows ${legacy.otherRow} and ${legacy.row}. An earlier build refused this repeat; the current build accepts it.`);
-    else if (problem) warnings.push((refusesSampleRows(problem) ? 'Sample rows were not checked for loading. A full build that loads these rows would stop: ' : '') + sampleRowKeyFinding(table, entity, problem, rows));
-  } else {
-    const into = sampleRowKeyRoute(problem, errors, warnings, keyFindings, () => repeatsOlderKey(entity, resolved()));
-    if (into) into.push(sampleRowKeyFinding(table, entity, problem, rows));
+  const refusedBefore = () => repeatsOlderKey(entity, resolved());
+  if (notLoaded && refusesSampleRows(problem)) {
+    const finding = sampleRowKeyFinding(table, entity, problem, rows);
+    if (refusedBefore()) errors.push(finding);
+    else warnings.push('Sample rows were not checked for loading. A full build that loads these rows would stop: ' + finding);
+    return;
   }
+  const into = sampleRowKeyRoute(problem, errors, warnings, keyFindings, refusedBefore);
+  if (into) into.push(sampleRowKeyFinding(table, entity, problem, rows));
 }
 
 // Whether 2.30.0 refused these rows (resolved, each a record): its one sample-key rule, kept for the commands that read a spec whose app may be
@@ -491,15 +490,7 @@ function repeatsOlderKey(entity, rows) {
   const valueOf = (rec, col) => rec[Object.keys(rec).find((k) => k.toLowerCase() === col)];
   const columns = [...(Array.isArray(entity.alternateKeys) ? entity.alternateKeys : []).map((k) => (k && Array.isArray(k.columns) ? k.columns : [])).filter((c) => c.length === 1).map(([c]) => c), primary].map((c) => String(c).toLowerCase());
   const chosen = columns.find((col) => rows.every((r) => ![undefined, null, ''].includes(valueOf(r, col))));
-  if (chosen === undefined) return false;
-  const seen = new Map();
-  for (let row = 0; row < rows.length; row++) {
-    const value = valueOf(rows[row], chosen);
-    const id = sampleKeyIdentity(value);
-    if (seen.has(id)) return { kind: 'duplicate', column: chosen, value, row, otherRow: seen.get(id), source: chosen === String(primary).toLowerCase() ? 'primary' : 'alternateKey' };
-    seen.set(id, row);
-  }
-  return false;
+  return chosen !== undefined && new Set(rows.map((r) => sampleKeyIdentity(valueOf(r, chosen)))).size < rows.length;
 }
 
 // What the same-text findings say of the fold, in one place.

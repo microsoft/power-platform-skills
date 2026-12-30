@@ -158,7 +158,7 @@ async function runApplyCommand(input, ports) {
   let observed = null;
   if (declaresGrants(spec) && changedOnly && !engineIn.managed) {
     // An invalid spec builds nothing (it is refused below, as before), so it is neither classified nor admitted.
-    if (environment.validateForBuild(spec, opts, !!opts.sampleData).ok) {
+    if (environment.validateForBuild(spec, opts.sampleData ? { ...opts, deferSampleRowKeys: true } : opts).ok) {
       // The live identity the classification decides on, read as the flow reads it (changed-only/flow.js resolveLiveIdentity) but over the
       // GET-only transport, before any client exists: the cached WhoAmI and the SDK's own app lookup, sent as the SDK sends it, e.g.
       //   appmodules?$select=appmoduleid&$filter=uniquename%20eq%20%27contoso_app%27&$top=1
@@ -270,7 +270,7 @@ async function runApplyCommand(input, ports) {
       // (WhoAmI orgId + app discovery). It calls the build itself (injected) and manages the snapshot lifecycle (invalidate-before-write
       // + re-bless-on-success).
       // Check the rules common to all branches first. Only a full apply can seed rows; check that branch before it changes the snapshot.
-      const gate = environment.validateForBuild(spec, opts, !!opts.sampleData);
+      const gate = environment.validateForBuild(spec, opts.sampleData ? { ...opts, deferSampleRowKeys: true } : opts);
       if (!gate.ok) r = { ok: false, errors: gate.errors };
       else r = await environment.runChangedOnlyApply({
         spec, opts,
