@@ -1863,7 +1863,7 @@
     ],
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,TableType"
     ],
     [
      "raw.get",
@@ -1913,7 +1913,7 @@
     ],
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,TableType"
     ],
     [
      "raw.get",

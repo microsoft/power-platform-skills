@@ -499,6 +499,108 @@ test('parents whose insert ran although its answer was lost are known by their i
   }
 });
 
+// Child rows found by their names, below parents without a key: their insert is lost and commits after the next build looked them up, before or after its own insert.
+const isEntryInsert = (req) => req.method === 'POST' && /^\/contoso_entrys\/Microsoft\.Dynamics\.CRM\.CreateMultiple$/.test(pathOf(req));
+const NAMED = CHILDREN.map((row, i) => ({ ...row, contoso_name: `E${i}` }));
+async function childHeld(entries, prepare = () => {}, isHeld = isEntryInsert) {
+  const org = createLifecycleOrg();
+  const build = maker(org);
+  await build(spec(null));
+  prepare(org);
+  const s = spec(NO_KEY, { entries });
+  let held = null;
+  const lost = await build(s, (req) => { if (!isHeld(req)) return null; held = req; return RESET; });
+  assert.deepEqual([lost.code, notes(org)], ['SAMPLE_DATA_OUTCOME_UNKNOWN', ['first', 'second']], lost.message);
+  const late = () => { const req = held; held = null; return req && org.request(req); };
+  return { org, build, s, late, children: () => org.find('contoso_entrys', () => true) };
+}
+for (const commitFirst of [true, false]) {
+  test(`child rows found by name below parents without a key are added once although their first insert commits ${commitFirst ? 'before' : 'after'} the next build's own`, LIMIT, async () => {
+    for (const entry of ['the build', 'data.add', 'provision-entities']) {
+      const { org, build, s, late, children } = await childHeld(NAMED);
+      let answered = null;
+      const on = async (req) => {
+        if (!isEntryInsert(req)) return null;
+        if (commitFirst) { answered = await late(); return null; }
+        const own = await org.request(req);
+        answered = await late();
+        return own;
+      };
+      const r = entry === 'the build' ? await build(s, on) : await through(entry, org, s, on);
+      assert.equal(children().length, 3, `${entry}: ${r.message}`);
+      assert.deepEqual([r.ok, childrenOf(org), answered.statusCode], [true, BOUND, commitFirst ? 200 : 412], `${entry}: ${r.message}`);
+      if (commitFirst && entry === 'the build') {
+        assert.ok(r.said.includes(THERE_SAID(3, 'contoso_entry')), r.said.join('\n'));
+        assert.deepEqual(r.records.contoso_entry.map((id) => children().find((c) => c.contoso_entryid === id).contoso_name), ['E0', 'E1', 'E2']);
+      }
+      const again = await build(s);
+      assert.deepEqual([again.ok, children().length], [true, 3], again.message);
+    }
+  });
+}
+
+test('child rows whose insert was refused and that are not all found by name stop the build, which says so; run again it adds what is missing, and a renamed row is never added twice', LIMIT, async () => {
+  // The spec has one more child row since: the late insert holds the others.
+  const { org, build, late, children } = await childHeld(NAMED.slice(0, 2));
+  const more = spec(NO_KEY, { entries: NAMED });
+  const r = await build(more, async (req) => { if (isEntryInsert(req)) await late(); return null; });
+  assert.deepEqual([r.ok, r.code, children().length], [false, 'SAMPLE_DATA_ROWS_NOT_THERE', 2], r.message);
+  assert.match(r.message, /^sample-data failed: Dataverse refused the 3 sample row\(s\) for contoso_entry as duplicates of rows that are there, and added none of them\. Looked up again by contoso_name, 2 of them are there\. Not found: 'E2'\. Run the same command again: it adds the rows that are not there\./);
+  assert.deepEqual([(await build(more)).ok, childrenOf(org)], [true, BOUND]);
+  // Renamed by a maker: it still has the id, so the service refuses another one.
+  const [row] = org.find('contoso_entrys', (d) => d.contoso_name === 'E0');
+  assert.equal((await org.request({ method: 'PATCH', url: `${org.origin}/api/data/v9.2/contoso_entrys(${row.contoso_entryid})`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contoso_name: 'Mine' }) })).statusCode, 204);
+  const renamed = await build(more);
+  assert.deepEqual([renamed.code, children().length, /If it stops here again, a build added one of these rows before and its contoso_name was changed since/.test(renamed.message)], ['SAMPLE_DATA_ROWS_NOT_THERE', 3, true], renamed.message);
+});
+
+test('child rows of a table that is not Standard have no id to be refused by, so the build stops as it does at parents it does not know', LIMIT, async () => {
+  for (const [what, entries] of [['found by name', NAMED], ['without a key', CHILDREN]]) {
+    const { build, s, late, children } = await childHeld(entries, (org) => { org.metadata.tables.get('contoso_entry').TableType = 'Elastic'; });
+    const r = await build(s, async (req) => { if (isEntryInsert(req)) await late(); return null; });
+    assert.deepEqual([r.ok, r.code, children().length], [false, 'SAMPLE_DATA_PARENT_NOT_ADDED', 0], `${what}: ${r.message}`);
+    await late();
+    assert.deepEqual([(await build(s)).ok, children().length], [true, 3], what);
+  }
+});
+
+test('rows with a key further below keyless ones, and a later part of rows that refer to one another, are added once too', LIMIT, async () => {
+  const up = (name) => ({ entity: 'contoso_entry', match: { contoso_name: name } });
+  const whole = (s, entries, subs) => ({ ...s, entities: [...s.entities, table('contoso_sub', 'Sub')],
+    relationships: [...s.relationships, lookup('contoso_entry', 'contoso_entry', 'contoso_up'), lookup('contoso_entry', 'contoso_sub', 'contoso_entryref')], sampleData: { contoso_log: NO_KEY, contoso_entry: entries, ...(subs ? { contoso_sub: subs } : {}) } });
+  const first = below('first');
+  const cases = [
+    // The second part's insert: a row below the first part's.
+    ['a later part', whole(spec(null), [{ contoso_name: 'E0', ...first }, { contoso_name: 'E1', $parents: [first.$parent, up('E0')] }]), (req) => isEntryInsert(req) && targets(req)[0].contoso_name === 'E1', null, 'contoso_entrys'],
+    // One row of the table between was removed, so the next build adds it again and goes on to the rows below.
+    ['a table further below', whole(spec(null), [{ contoso_name: 'E0', ...first }, { contoso_name: 'E1', ...first }], [{ contoso_name: 'S0', $parent: up('E0') }]), (req) => /^\/contoso_subs\/.*CreateMultiple$/.test(pathOf(req)), 'E1', 'contoso_subs'],
+  ];
+  for (const [what, s, isHeld, removed, set] of cases) {
+    const org = createLifecycleOrg();
+    const build = maker(org);
+    let held = null;
+    const lost = await build(s, (req) => { if (held || !isHeld(req)) return null; held = req; return RESET; });
+    assert.equal(lost.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN', `${what}: ${lost.message}`);
+    if (removed) await org.request({ method: 'DELETE', url: `${org.origin}/api/data/v9.2/contoso_entrys(${org.find('contoso_entrys', (d) => d.contoso_name === removed)[0].contoso_entryid})`, headers: {} });
+    let landed = null;
+    const r = await build(s, async (req) => { if (isHeld(req)) landed = await org.request(held); return null; });
+    assert.deepEqual([r.ok, landed && landed.statusCode, org.find('contoso_entrys', () => true).length, org.find(set, () => true).length], [true, 200, 2, set === 'contoso_subs' ? 1 : 2], `${what}: ${r.message}`);
+    assert.equal((await build(s)).ok, true, what);
+  }
+});
+
+test('child rows of a table whose kind cannot be read are not sent without their ids', LIMIT, async () => {
+  const org = createLifecycleOrg();
+  const build = maker(org);
+  await build(spec(null));
+  const isKind = (req) => req.method === 'GET' && /^\/EntityDefinitions\(LogicalName='contoso_entry'\)\?\$select=LogicalName,EntitySetName,PrimaryIdAttribute,TableType$/.test(pathOf(req));
+  const s = spec(NO_KEY, { entries: NAMED });
+  const r = await build(s, (req) => (isKind(req) ? refusal(403, '0x80040220') : null));
+  assert.deepEqual([r.code, org.find('contoso_entrys', () => true).length], ['SAMPLE_DATA_STATE_UNREAD', 0], r.message);
+  const after = await build(s);
+  assert.deepEqual([after.ok, after.gets.filter((g) => isKind({ method: 'GET', url: `/v9.2${g}` })).length, childrenOf(org)], [true, 1, BOUND], after.message);
+});
+
 test('parents that are not all this spec\'s by their ids are left as before, and stop the build at the child rows before it writes', LIMIT, async () => {
   const cases = [
     ['one was deleted', NO_KEY, 1, (org) => drop(org, 'second')],

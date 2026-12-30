@@ -1,5 +1,5 @@
 'use strict';
-// The primary ids the rows of a keyless group are sent with (unkeyed-sample-rows.js, THE ROWS' IDS, says what they are for): how each is made, and what finding some of them says of the
+// The primary ids the rows of a keyless group are sent with (unkeyed-sample-rows.js, THE ROWS' IDS, says what they are for; keyed-sample-rows.js makes those of rows with a key below them): how each is made, and what finding some of them says of the
 // group. Nothing here reads or sends anything but the organization's id, by the reader it is handed.
 const { sampleRecordsFor, sampleRowKeyResolved, sampleRowsResolved } = require('../../contract/app-spec.js');
 const { sampleRowWrites } = require('../../contract/sample-row-key.js');
@@ -70,6 +70,11 @@ async function sampleRowIds({ logical, records, first, table, who, digestOf }) {
   });
   return { column: table.id, ids, anchor: own[first] === undefined ? first : null, ofGroup };
 }
+/** What the ids take of a table this run made, of which nothing was read: the id its create was answered with (`entities`, the data model's; else `claimed()`), and what every table a build makes is. */
+function madeTableFacts(logical, entities, claimed) {
+  const own = Object.values(entities).find((t) => t && t.metadataId && t.logicalName === logical);
+  return { id: `${logical}id`, tableType: 'Standard', metadataId: own ? own.metadataId : claimed() };
+}
 /** What reading them back (`{ there }`, one Boolean a row; none when it could not be told) says of the group (`rowIds`, sampleRowIds): the places `missing`; `shared`, that the only row known is the one whose id every spec's first row has; and `all`, that every one is there and they are this group's. */
 function groupThere({ there = null }, { ids, anchor, ofGroup }) {
   if (!there) return { missing: [], shared: false, all: false };
@@ -80,4 +85,4 @@ function groupThere({ there = null }, { ids, anchor, ofGroup }) {
   return { missing, shared, all: !missing.length && !shared };
 }
 
-module.exports = { anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, groupThere };
+module.exports = { madeTableFacts, hashedId, anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, groupThere };

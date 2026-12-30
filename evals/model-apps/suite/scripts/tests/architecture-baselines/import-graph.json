@@ -387,6 +387,7 @@
       "engine/features/tables/entity-provision.js": 0,
       "engine/features/tables/field-security.js": 0,
       "engine/features/tables/filter-labels.js": 0,
+      "engine/features/tables/keyed-sample-rows.js": 0,
       "engine/features/tables/language-code.js": 0,
       "engine/features/tables/lookup-labels.js": 0,
       "engine/features/tables/lookup-tables.js": 0,

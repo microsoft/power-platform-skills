@@ -2220,7 +2220,9 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   the signed-in account may not read, is left as it is: its keyless rows are not added, a warning
   names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. When rows of another table are still to be added
   below them, the run first reads whether they are this spec's own by the ids it gave them - an earlier run's whose answer was lost, for one - and, when all are, adds the rows below them.
-  An id that the spec states itself does not show that, so a table whose rows all state their own id, or all but the first, is not looked at so, nor is one with a single row or one that is not standard. Two
+  An id that the spec states itself does not show that, so a table whose rows all state their own id, or all but the first, is not looked at so, nor is one with a single row or one that is not standard.
+  Rows with a key that are added below keyless ones also get ids, made of the key's value, so that a lost insert that arrives late does not add them twice. If you rename such a row, a later run stops when it
+  would have to add it again (`SAMPLE_DATA_ROWS_NOT_THERE`): give the row its name back, or write the new one in the App Spec. In a child table that is not standard nothing refuses the second insert, so there the run stops as for parents it does not know. Two
   things stop the run: a table whose rows, or whether they are this spec's, cannot be read for another reason (`SAMPLE_DATA_STATE_UNREAD`, before any sample row of that table is added; run it again), and rows
   to add that bind through `$parent` to a row that is left out and not known by its id (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
   anything is written).
