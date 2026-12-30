@@ -2185,6 +2185,8 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   anything for that table and names the rows it found, rather than guessing; rename one of them in the
   environment or the spec. Seeding reads those answers through the SDK's own view of its transport
   (`withTransport`); an SDK without one is refused before any sample row is looked up or written.
+- **When a build or its plan skips loading sample rows**, the sample-row key checks added in 2.31.0 warn instead of stopping it.
+  The warning explains what would stop a build with `--sample-data`. Errors that also stopped a 2.30.0 build still stop it.
 - **A key on a column the spec does not declare**, that every row fills, is the rows' key when the column is a text one, ahead of the name: a row that a maker
   renamed is then still that row, and what binds to it still finds it. Only the environment knows the type, so a run that adds sample data reads it, with one
   request for each such table, also on an unchanged rebuild. Declare the column to save the request. If the type cannot be read, rows that would be found by

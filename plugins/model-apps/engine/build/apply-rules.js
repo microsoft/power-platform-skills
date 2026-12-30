@@ -10,7 +10,7 @@
 // spec, options), each the Node entry's own binding.
 
 const { portsOnUse, HELD } = require('../support/required-ports.js');
-const { PHASES, languageReaderOver } = require('../support/stages.js');
+const { PHASES, buildValidationOptions, languageReaderOver } = require('../support/stages.js');
 const { declaredFeatureOn } = require('../contract/declared-features.js');
 require('../managed/form-caption-sharing.js'); // loaded here for its place in the load order alone: the note it leaves on a stop is read by haltDisplay
 const { outcomeWords: { haltDisplay } } = require('../contract/reconcile-common.js');
@@ -39,12 +39,12 @@ const gatesOf = ({ spec, env, workspaceDir, opts }, protectedConfigurationInPlay
 // is for reading a spec (teardown, preview), and it takes the findings an earlier release accepted - an unknown key on a view, which the build drops -
 // as warnings, so a build under it would write the view without that part. The same gate runs before a --changed-only apply may report a success
 // without building (see main), so a spec a build refuses is never certified by a no-op.
-function validateForBuild(spec, opts) {
+function validateForBuild(spec, opts, deciding) {
   const { validateAppSpec } = take('validateAppSpec');
   if (opts.apply && opts.profile === 'structural') {
     return { ok: false, errors: ["a build that applies cannot validate under the 'structural' profile, which reads a spec to tear it down or preview it and lets findings through that a build must refuse: use 'plan' or 'deploy'"] };
   }
-  return validateAppSpec(spec, { profile: opts.profile || 'deploy' });
+  return validateAppSpec(spec, buildValidationOptions(opts, deciding));
 }
 
 const parseLanguageCode = languageReaderOver(take);

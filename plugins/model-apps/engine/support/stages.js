@@ -67,6 +67,12 @@ function resolvePhases({ only, skip, from, to } = {}) {
   return active.filter((p) => (!onlySet || onlySet.has(p)) && (!skipSet || !skipSet.has(p)));
 }
 
+// Match the writer and plan: sample rows need both the option and the phase.
+const buildValidationOptions = (opts, deciding = false) => ({
+  profile: opts.profile || 'deploy',
+  ...(deciding ? { deferSampleRowKeys: true } : opts.sampleData && (opts.phases || PHASES).includes('sample-data') ? {} : { sampleDataKeys: 'warn', sampleDataNotLoaded: true }),
+});
+
 // Whether a build handed `phases` grants security privileges: the spec declares a persona or a role grant, and the phases run the security
 // phase (no list runs every phase). It is the writer's backstops' predicate (engine/build/grant-admission.js requireAdmission and the step
 // driver); which applies are admitted is admittedBuild below. It lives here, among the phases, so a build that grants nothing never loads
@@ -130,4 +136,4 @@ function ownedPlanSpecArg(argv) {
   return /^@?\s*[[{]/.test(seen.spec) ? null : seen.spec;
 }
 
-module.exports = { PHASES, STAGES, phasesForStage, stagePhasesOrResolve, resolvePhases, grantsInBuild, declaresGrants, admittedBuild, languageReaderOver, ownedPlanSpecArg, OFFLINE_PLAN_FLAGS };
+module.exports = { PHASES, STAGES, phasesForStage, stagePhasesOrResolve, resolvePhases, buildValidationOptions, grantsInBuild, declaresGrants, admittedBuild, languageReaderOver, ownedPlanSpecArg, OFFLINE_PLAN_FLAGS };

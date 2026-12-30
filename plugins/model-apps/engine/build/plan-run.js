@@ -23,6 +23,7 @@ const { dataverseOrigin } = require('../contract/dataverse-origin.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { settleNet } = require('./root-settle.js');
 const { planBody } = require('./plan-body.js');
+const { buildValidationOptions } = require('../support/stages.js');
 
 // The operation's plan never retries (its retry allowance is 0: app-plan.js PLAN_OPTIONS has no maxRetries), so it never waits, reads
 // the clock or draws a backoff. The body still takes all three, and a table settlement checks its wait is a function before it looks
@@ -92,7 +93,7 @@ async function runPlanCommand(input, { files: given, validate, url, tokens, wait
       const prior = readLastApplied();
       if (prior !== undefined) report(`\n\u25b8 ${summarizeDiff(diffPhases(files.annotateContentHashes(spec, readContent), prior))}\n`);
     } catch { /* advisory only - never block a dry-run */ }
-    const v = validate(spec, { profile: opts.profile || 'deploy' });
+    const v = validate(spec, buildValidationOptions(opts));
     if (!v.ok) {
       r = { ok: false, errors: v.errors };
     } else {

@@ -9,6 +9,7 @@ const { appFiles, command, json, watch } = require('./helpers/build-command-capt
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { spec } = require('./helpers/route-oracle-org.js');
 const store = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
+const writeSnapshot = store.casWriteSnapshot;
 const journal = require('../../../../../plugins/model-apps/scripts/host/build-journal.js');
 const engine = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const changedOnly = require('../../../../../plugins/model-apps/scripts/host/changed-only-flow.js');
@@ -290,6 +291,38 @@ test('today changed-only noop opens a journal but does not enter the build, veri
   assert.deepEqual(only(f.trace, ...fullEvents, 'invalidate', 'verify backend', 'dispose SDK'), [
     'identity WhoAmI', 'journal open', 'dispose SDK', 'dispose build SDK', 'dispose SDK', 'dispose build SDK', 'exit 0',
   ]);
+});
+
+test('changed-only validates the full fallback strictly but warns on fast and no-op runs that do not load rows', async (t) => {
+  const app = pageSpec();
+  app.sampleData = { contoso_project: [{ contoso_name: 'Acme' }, { contoso_name: 'ACME' }] };
+  const f = fixture(t, { app });
+  const planned = ['--changed-only', '--sample-data'];
+  const rejected = await f.run(planned);
+  assert.equal(rejected.exit, 1, rejected.stderr);
+  assert.match(rejected.payload.errors.join('\n'), /one value to Dataverse/);
+  assert.equal(f.attempts.length, 0, 'refused before the writer');
+  assert.equal(f.snapshot(), null, 'refused before claiming a baseline');
+
+  const seed = await f.run(['--changed-only']);
+  assert.equal(seed.exit, 0, seed.stderr);
+  assert.equal(seed.payload.changedOnly.decision, 'full');
+  assert.match(seed.payload.warnings.join('\n'), /--sample-data would stop/);
+  const baseline = writeSnapshot(f.workspace, { ...f.snapshot(), sampleDataApplied: true }, f.snapshot().generation);
+  assert.ok(baseline.ok, 'an eligible baseline from an earlier apply that loaded these rows');
+
+  f.orchestration.length = 0;
+  const noop = await f.run(planned);
+  assert.equal(noop.exit, 0, noop.stderr);
+  assert.equal(noop.payload.changedOnly.decision, 'noop');
+  assert.match(noop.payload.warnings.join('\n'), /--sample-data would stop/);
+  assert.deepEqual(f.orchestration, [], 'the no-op did not build');
+
+  f.writePage('Edited');
+  const fast = await f.run(planned);
+  assert.equal(fast.exit, 0, fast.stderr);
+  assert.equal(fast.payload.changedOnly.decision, 'fast');
+  assert.match(fast.payload.warnings.join('\n'), /--sample-data would stop/);
 });
 
 test('today a generation moved during the build is detected after journal and approval, before fresh identity', async (t) => {

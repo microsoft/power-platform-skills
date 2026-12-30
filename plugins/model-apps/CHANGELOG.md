@@ -5,6 +5,11 @@ All notable changes to the **model-apps** plugin.
 Entries are deliberately short: what changed and why it matters to you. The reasoning,
 evidence and trade-offs behind a change live in its PR, in `docs/`, or in the linked issue.
 
+## [2.31.1]
+
+- **Rebuild without loading sample rows:** Plans and builds that skip sample data now warn about newer sample-row checks instead of stopping.
+- **Safer sample data in 2.31.0:** When loading sample rows, builds check for values that could cause rows to be lost, added twice, or rejected after some rows have already been added.
+
 ## [2.31.0]
 
 - **Lost or unclear answers:** The plugin checks what went through before calling it done or trying again. If it cannot tell, it stops instead of reporting success or risking duplicate writes, including when repairing data.
