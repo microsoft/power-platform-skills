@@ -131,7 +131,9 @@ async function runChain(v, { id, steps, seed }) {
     const step = current;
     if (!step) { problems.push(`a request between steps: ${request.method} ${request.url}`); return NEVER_SEEN; }
     const where = request.url.slice(ENVIRONMENT.length);
-    const entry = { method: request.method, where, write: request.method !== 'GET' && request.method !== 'HEAD', status: null };
+    // What is put into a solution is said in the body alone: {"ComponentId":"…","ComponentType":60,…}
+    const type = /\/AddSolutionComponent$/.test(where) && /"ComponentType":\s*(\d+)/.exec(String(request.body || ''));
+    const entry = { method: request.method, where: type ? `${where} (ComponentType ${type[1]})` : where, write: request.method !== 'GET' && request.method !== 'HEAD', status: null };
     step.requests.push(entry);
     if (late && late.step !== step && step.requests.length > LATE_AFTER) await landLate();
     const respond = () => respondTo(step, request);

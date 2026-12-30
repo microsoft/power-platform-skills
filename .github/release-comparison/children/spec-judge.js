@@ -79,7 +79,7 @@ async function sound(command, judge) {
     await sound(profile, judge);
     for (const [id, text] of specs) {
       // An exception is no verdict on the spec: the command ends with it, and says nothing a maker can use.
-      try { const errors = await judge(JSON.parse(text)); if (errors.length) refused[id] = [...new Set(errors.map(String))]; } catch (error) { crashed[id] = String(error && error.message); }
+      try { const errors = await judge(JSON.parse(text)); if (errors.length) refused[id] = [...new Set(errors.map(String))]; } catch (error) { crashed[id] = `${error && error.constructor && error.constructor.name}: ${error && error.message}`; }
       judged += 1;
     }
     out[profile] = { digest: require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0, 12), judged, refused, crashed };

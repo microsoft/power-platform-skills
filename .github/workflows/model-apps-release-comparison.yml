@@ -23,6 +23,8 @@ on:
             - "plugins/pcf/.plugin/plugin.json"
             - ".github/release-comparison/**"
             - ".github/workflows/model-apps-release-comparison.yml"
+            # The recorder the comparison is made with: its controls hold it too.
+            - "evals/model-apps/suite/scripts/tests/helpers/cli-differential*.js"
 
 permissions:
     contents: read
@@ -75,7 +77,7 @@ jobs:
             fail-fast: false
             matrix:
                 part: >-
-                    ${{ fromJSON(needs.baseline.outputs.full != 'true' && '["proof all"]' ||
+                    ${{ fromJSON(needs.baseline.outputs.full != 'true' && '["controls all"]' ||
                     '["cross 1/6", "cross 2/6", "cross 3/6", "cross 4/6", "cross 5/6", "cross 6/6", "surface 1/2", "surface 2/2", "pcf 1/1", "controls all"]') }}
         steps:
             # The files as the repository holds them: with Windows line ends, a file is not the one the reviewed differences were recorded with.
@@ -174,4 +176,5 @@ jobs:
                       judged/*-merged/*.json
                       judged/*-merged/*.txt
                       judged/*-merged/judged.log
+                      judged/cross-*-merged/cells/*.json
                   retention-days: 7

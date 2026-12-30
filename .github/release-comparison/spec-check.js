@@ -132,7 +132,7 @@ async function specCheck({ base, head, out, say, list = reviewed('specs'), again
   const taken = ({ refused, crashed }) => ({ ...refused, ...Object.fromEntries(Object.entries(crashed).map(([id, error]) => [id, [error]])) });
   const [accepts, refuses] = [was, is].map((side) => Object.fromEntries(Object.entries(side).map(([name, x]) => [name, taken(x)])));
   const { explained, red, problems } = heldTo(groupsOf(accepts, Object.fromEntries(JUDGES.map((name) => [name, is[name].refused])), specs), list);
-  // No row explains a crash. One the released version has too, on the same spec and in the same words, is told and is not this version's.
+  // No row explains a crash. One the released version has too, on the same spec, of the same class and in the same words, is told and is not this version's.
   const crashes = JUDGES.map((name) => { const all = Object.entries(is[name].crashed); const own = all.filter(([id, error]) => was[name].crashed[id] !== error); return { name, own, both: all.length - own.length }; });
   for (const { name, own } of crashes) if (own.length) problems.push(`CRASH ${name} on ${own.length} specs, for example ${own[0].join(': ')}`);
   for (const { name, both } of crashes) if (both) say(`  crashes in both versions: ${name} on ${both} specs`);
@@ -147,7 +147,7 @@ async function specCheck({ base, head, out, say, list = reviewed('specs'), again
   for (const p of problems) say(`  REVIEWED LIST ${p}`);
   if (red.length) say(`  every spec of each group: ${path.join(out, 'specs-red.json')}`);
   say(`specs: ${red.length} groups red, ${explained.length} explained, ${problems.length} problems of the list`);
-  return { ...found, explained: explained.length, crashesInBoth: crashes.reduce((n, { both }) => n + both, 0), red: red.map((g) => `${of(g)}, for example ${g.example.id}`), problems };
+  return { ...found, explained: explained.length, crashesInBoth: Object.fromEntries(crashes.filter(({ both }) => both).map(({ name, both }) => [name, both])), red: red.map((g) => `${of(g)}, for example ${g.example.id}`), problems };
 }
 
 const codeOf = ({ red, problems }) => (red.length || problems.length ? 1 : 0);

@@ -89,6 +89,12 @@ function surfaceControls(v) {
     seen('another exit code', 'exit', 'preview', 'preview-app.js', "process.on('exit', () => { process.exitCode = 5; });"),
     seen('a file written and removed again', 'fileOps', 'preview', 'preview-app.js', "require('node:fs').writeFileSync('gone.txt', 'x'); require('node:fs').rmSync('gone.txt');"),
     seen('one more request header', 'requests', 'raw-read', 'dataverse-request.js', "{ const h = require('node:https'); const r = h.request; h.request = function altered(...a) { return r.apply(this, a.map((o) => (o && o.headers ? { ...o, headers: { ...o.headers, 'x-altered': '1' } } : o))); }; }"),
+    ...[['a command that throws', 'preview', 'preview-app.js', "throw new TypeError('planted');", () => scenario('preview')], ['a hook that throws', 'hook', null, null, (plugin) => hookScenarios('model-apps', plugin, ['run-user-prompt-telemetry.js']).filter((s) => s.id.endsWith('-prompt'))]].map(([title, name, script, code, make]) => [`${title} is a problem of the run, which no row explains`, async () => {
+      const copy = altered(`stops-${name}`, script, code);
+      if (!script) fs.writeFileSync(path.join(copy.plugin, 'hooks', 'run-user-prompt-telemetry.js'), "throw new TypeError('planted');\n");
+      const { problems } = await compareTrees(cli, v.P, copy, make, { jobs: 2 });
+      return holds('it was not said', problems.length === 1 && /^under test .* crashed: it crashed: .*TypeError: planted/.test(problems[0]), problems);
+    }]),
     ['another field of a hook\'s telemetry event is found', async () => {
       const copy = altered('event');
       const file = path.join(copy.plugin, 'scripts', 'lib', 'telemetry', 'lib', 'emit-spawn.js');

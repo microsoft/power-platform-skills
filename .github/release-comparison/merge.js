@@ -63,7 +63,8 @@ function redsOf({ expected, cells = {}, cellProblems = [], controls = {}, specs,
   for (const cell of new Set([...expected.cells, ...Object.keys(cells)])) {
     const [result, verdict, why, stopped] = cells[cell] || [];
     if (!result || !expected.cells.includes(cell)) reds.push(`cell ${cell}: ${result ? 'is not expected' : 'not there'}`);
-    else if (result === 'INVALID' || (involved(cell) && verdict !== 'ok' && !why)) reds.push(`cell ${cell}: ${stopped ? `${stopped.toUpperCase()}, no refusal` : result === 'REFUSES' ? 'refuses cleanly' : result}, and not in the released version`);
+    else if (result === 'INVALID' || stopped) reds.push(`cell ${cell}: ${stopped ? `${stopped.toUpperCase()}, no refusal` : result}`);
+    else if (involved(cell) && verdict !== 'ok' && !why) reds.push(`cell ${cell}: ${result === 'REFUSES' ? 'refuses cleanly' : result}, and not in the released version`);
   }
   reds.push(...gapsOf(specs).map((x) => `specs: ${x}`), ...((specs || {}).red || []).map((x) => `specs refused now: ${x}`), ...((specs || {}).problems || []).map((x) => `specs: ${x}`));
   for (const which of ['surface', 'pcf']) {
@@ -85,7 +86,7 @@ function report(v) {
     const count = (truth) => mine.filter(truth).length;
     say(`CELLS ${what} ${mine.length}: ${count(([r]) => r === 'WORKS')} work, ${count(([r]) => r === 'REFUSES')} refuse cleanly, ${count(([r, , , s]) => r === 'FAILS' && !s)} fail, ${count(([, , , s]) => s === 'crashed')} crash, ${count(([, , , s]) => s === 'timed out')} time out, ${count(([r]) => r === 'INVALID')} invalid; ${count(([, , why]) => why === 'same in production')} of them as the released version does`);
   }
-  say(`SPECS ${v.specs.count} (${v.specs.digest}) by ${Object.keys(v.specs.judged).length} judges: ${v.specs.red.length} groups refused now, ${v.specs.explained} explained, ${v.specs.crashesInBoth} crashes that both versions have`);
+  say(`SPECS ${v.specs.count} (${v.specs.digest}) by ${Object.keys(v.specs.judged).length} judges: ${v.specs.red.length} groups refused now, ${v.specs.explained} explained, crashes both versions have: ${Object.entries(v.specs.crashesInBoth).map(([name, n]) => `${name} ${n}`).join(', ') || 'none'}`);
   for (const which of ['surface', 'pcf']) say(`${which.toUpperCase()} ${v[which].scenarios} recorded scenarios and inventories: ${v[which].reviewed} differences reviewed, ${v[which].unexplained.length} not, ${v[which].other.length} other`);
   for (const r of reds.slice(0, 80)) say(`RED ${r.slice(0, 400)}`);
   if (reds.length > 80) say(`... ${reds.length - 80} more`);
@@ -166,7 +167,8 @@ async function main(argv) {
   return report(verdict);
 }
 
-async function rejudge(dir, versions = setup.versions) {
+/** `lists`: what the run is held to, those of this checkout unless a test gives its own. */
+async function rejudge(dir, { versions = setup.versions, lists = { cells: reviewed('cells').entries, specs: reviewed('specs'), windows: windowsEntries() } } = {}) {
   const verdict = setup.readJson(path.join(dir, 'verdict.json'));
   const v = versions({ head: verdict.versions.T.commit });
   if (v.P.commit !== verdict.versions.P.commit) throw new setup.Unusable(`${dir} compares with ${verdict.versions.P.commit}, which is not the released version of this checkout`);
@@ -176,9 +178,9 @@ async function rejudge(dir, versions = setup.versions) {
     if (at.length !== 1) throw new setup.Unusable(`${dir} holds ${at.length} runs of ${kind}`);
     return path.join(dir, at[0]);
   };
-  verdict.specs = await specCheck({ out: of('specs'), say: () => {}, again: true });
+  verdict.specs = await specCheck({ out: of('specs'), say: () => {}, again: true, list: lists.specs });
   const { cells } = setup.readJson(path.join(of('cross'), 'summary.json'));
-  const again = judge.applyReviewed(cells.map(({ reviewed: was, ...c }) => c), reviewed('cells').entries, new Set(cells.map((c) => c.cell)), { whole: true });
+  const again = judge.applyReviewed(cells.map(({ reviewed: was, ...c }) => c), lists.cells, new Set(cells.map((c) => c.cell)), { whole: true });
   Object.assign(verdict, { cells: cellsOf(again.cells), cellProblems: again.problems });
   for (const which of ['surface', 'pcf']) {
     const s = setup.readJson(path.join(of(which), 'surface.json'));
@@ -187,7 +189,7 @@ async function rejudge(dir, versions = setup.versions) {
     const [a, b] = setup.readJson(path.join(of(which), `${name}-recordings.json`)).sides.map((x) => x.recording);
     for (const id of new Set([...Object.keys(a.scenarios), ...Object.keys(b.scenarios)])) { if (!s.ids.includes(id)) { delete a.scenarios[id]; delete b.scenarios[id]; } else if (!cli.SCENARIOS.some((x) => x.id === id)) cli.SCENARIOS.push({ id }); }
     s.differences = [...s.differences.filter((d) => d.scenario === `${name}-inventory`), ...differencesOf(cli, a, b, v.P[side], v.T[side]).differences];
-    const { problems: listProblems, verdict: found } = judged(cli, s.differences, windowsEntries(), [...new Set(s.ids)], { whole: s.plugins });
+    const { problems: listProblems, verdict: found } = judged(cli, s.differences, lists.windows, [...new Set(s.ids)], { whole: s.plugins });
     fs.writeFileSync(path.join(of(which), 'rows-again.txt'), rowsFor(found.unexplained));
     verdict[which] = seenOf({ ...s, listProblems, verdict: found });
   }

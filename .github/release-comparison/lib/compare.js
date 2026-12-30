@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const access = require('./access.js');
 const { isReason } = require('./lists.js');
+const { crashed } = require('./judge.js');
 
 const versionOf = (plugin) => JSON.parse(fs.readFileSync(path.join(plugin, '.plugin', 'plugin.json'), 'utf8')).version;
 const digest = (text) => crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
@@ -48,6 +49,18 @@ const withoutDrawn = (text) => text.replace(/(?<=[.-])(?:[0-9a-f]{32}|[0-9a-f]{1
 
 /** Entries with those names taken out, as the differences have them. */
 const entriesWithoutDrawn = (entries) => entries.map((e) => (e && e.match && DRAWN_IN.includes(e.match.part) && typeof e.match.subject === 'string' ? { ...e, match: { ...e.match, subject: withoutDrawn(e.match.subject) }, ...Object.fromEntries(['before', 'after'].map((k) => [k, typeof e[k] === 'string' ? withoutDrawn(e[k]) : e[k]])) } : e));
+
+/**
+ * The scenarios in which a command stopped without a decision of its own: a problem of the run, which no reviewed row can explain, whichever version it was. A hook
+ * runs inside children/hook-child.js, which prints "exit <code or signal>" and both of its streams; what a hook or a command says when it refuses is no stop.
+ */
+function stopsOf(recording) {
+  return Object.entries(recording.scenarios).filter(([, s]) => !s.absent).flatMap(([id, s]) => {
+    const hook = /(?:^|-)hook-/.test(id) ? /^exit (\S+)\n([\s\S]*)/.exec(s.stdout.join('\n')) : null;
+    const how = crashed({ ...s, stderr: s.stderr.join('\n') }) || (hook && crashed({ exit: Number(hook[1]), signal: hook[1], stderr: hook[2] }));
+    return how ? [`${id} ${how[0]}: ${how[1]}`] : [];
+  });
+}
 
 /** The differences of two recordings as they are judged. */
 function differencesOf(cli, a, b, basePlugin, headPlugin) {
@@ -123,4 +136,4 @@ function judged(cli, all, entries, scenarioIds, { platform = process.platform, w
   return { problems, verdict: { ...verdict, stale: verdict.stale.map(rowOf), overBroad: verdict.overBroad.map(rowOf) } };
 }
 
-module.exports = { differencesOf, withVersionOf, withoutDrawn, entriesWithoutDrawn, namedRecords, withoutVolatile, judged };
+module.exports = { differencesOf, stopsOf, withVersionOf, withoutDrawn, entriesWithoutDrawn, namedRecords, withoutVolatile, judged };

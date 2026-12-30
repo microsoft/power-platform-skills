@@ -1341,6 +1341,8 @@ function inspectRun({ run, r, setupPids, plugin, scenario, arrivals, before, azB
   const describe = ({ norm, blank }, digest) => {
     const problems = [...faults.problems(), ...sequencer.problems];
     if (r.timedOut) problems.push('the run was killed: it did not end in time');
+    // Said for an unchanged file too, which is in no other part of the recording.
+    for (const [when, held] of [['before', before], ['after', after]]) for (const [rel, e] of held) if (e.access === 'not read') problems.push(`who may open ${norm(rel)} was not read ${when} the run`);
     if (!tape.some((e) => e.e === 'start')) problems.push('the recorded process wrote no tape (the preload did not load)');
     const requests = tapeRequests.map((t) => {
       const text = t.body && t.body.length ? textOf(t.body) : null;

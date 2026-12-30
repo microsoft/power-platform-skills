@@ -13,7 +13,7 @@ const path = require('node:path');
 const setup = require('./lib/setup.js');
 const { inventory, inventoryDifferences } = require('./lib/surface-inventory.js');
 const access = require('./lib/access.js');
-const { differencesOf, judged } = require('./lib/compare.js');
+const { differencesOf, stopsOf, judged } = require('./lib/compare.js');
 const { rowsFor, entriesHere } = require('./lib/lists.js');
 const { workingScenarios, hookScenarios, gapScenarios, NOT_RUN } = require('./lib/surface-scenarios.js');
 
@@ -23,15 +23,16 @@ const GUARD = path.join(setup.TMP, `guard-${process.pid}.js`);
 
 /** One version's recording of the scenarios. One that cannot be recorded ends the run: a comparison without it would not be whole. */
 const NEEDS_HELPER = /^(?:import|plan)-private-recovers$/;
-async function recordAll(cli, plugin, scenarios, { jobs, label, parts = null }) {
+async function recordAll(cli, plugin, scenarios, { jobs, label, parts = null, commit = null }) {
   const recorded = {};
   const root = fs.mkdtempSync(path.join(setup.TMP, 'surface-'));
   let done = 0;
   await setup.pool(scenarios.map((s) => async () => {
     // Each recording is kept as it ends (--resume <out folder> goes on from there), so a run that is stopped loses nothing.
     const part = parts && path.join(parts, label, `${s.id}.json`);
-    if (part && fs.existsSync(part)) {
-      const kept = setup.readJson(part);
+    // One of another commit is not this version's, and is made again.
+    const kept = part && fs.existsSync(part) ? setup.readJson(part) : null;
+    if (kept && kept.commit === commit) {
       if (kept.id !== s.id || kept.label !== label) throw new setup.Unusable(`${part} holds ${kept.label} ${kept.id}`);
       recorded[s.id] = kept.recording;
       done += 1;
@@ -39,7 +40,7 @@ async function recordAll(cli, plugin, scenarios, { jobs, label, parts = null }) 
     }
     try {
       recorded[s.id] = await cli.recordScenario(plugin, s, { root, texts: true, accessOf: process.platform === 'win32' ? access.accessOf : null });
-      if (part) { fs.mkdirSync(path.dirname(part), { recursive: true }); fs.writeFileSync(part, JSON.stringify({ id: s.id, label, recording: recorded[s.id] })); }
+      if (part) { fs.mkdirSync(path.dirname(part), { recursive: true }); fs.writeFileSync(part, JSON.stringify({ id: s.id, label, commit, recording: recorded[s.id] })); }
     } catch (error) { throw new setup.Unusable(`INCOMPLETE: ${s.id} could not be recorded on ${label === 'head' ? 'the version under test' : 'the released version'}: ${String((error && error.message) || error).slice(0, 700)}`); }
     done += 1;
     if (done % 25 === 0) progress(`${label} ${done}/${scenarios.length}`);
@@ -66,15 +67,15 @@ async function compareTrees(cli, base, head, make, { jobs = 8, save = null, part
   // --shard: that part of both lists is recorded and nothing is compared. --complete: everything is there, or it is named and nothing is compared.
   const mine = lists.map((list) => (shard ? list.filter((s, k) => shard.has(k)) : list));
   if (complete) {
-    const missing = lists.flatMap((list, i) => list.filter((s) => !fs.existsSync(path.join(parts, ['base', 'head'][i], `${s.id}.json`))).map((s) => `${['production', 'under test'][i]} ${s.id}`));
-    if (missing.length) throw new setup.Unusable(`${missing.length} of ${lists[0].length + lists[1].length} recordings are missing: ${missing.slice(0, 12).join(', ')}`);
+    const missing = lists.flatMap((list, i) => list.filter((s) => { const file = path.join(parts, ['base', 'head'][i], `${s.id}.json`); return !fs.existsSync(file) || setup.readJson(file).commit !== [base, head][i].commit; }).map((s) => `${['production', 'under test'][i]} ${s.id}`));
+    if (missing.length) throw new setup.Unusable(`${missing.length} of ${lists[0].length + lists[1].length} recordings are missing or of another commit: ${missing.slice(0, 12).join(', ')}`);
   }
   // Two scenarios need the plugin's PowerShell helper, which has 20 seconds for an answer, in a home folder no PowerShell was ever started in: they
   // run first and alone, so that what they show is the plugin and not a busy machine. What they leave is taken up by the run of all below.
-  if (!complete && parts) for (const [i, tree] of [base, head].entries()) await recordAll(cli, tree.plugin, mine[i].filter((s) => NEEDS_HELPER.test(s.id)), { jobs: 1, label: ['base', 'head'][i], parts });
+  if (!complete && parts) for (const [i, tree] of [base, head].entries()) await recordAll(cli, tree.plugin, mine[i].filter((s) => NEEDS_HELPER.test(s.id)), { jobs: 1, label: ['base', 'head'][i], parts, commit: tree.commit });
   const [a, b] = await Promise.all([
-    recordAll(cli, base.plugin, mine[0], { jobs: half, label: 'base', parts }),
-    recordAll(cli, head.plugin, mine[1], { jobs: half, label: 'head', parts }),
+    recordAll(cli, base.plugin, mine[0], { jobs: half, label: 'base', parts, commit: base.commit }),
+    recordAll(cli, head.plugin, mine[1], { jobs: half, label: 'head', parts, commit: head.commit }),
   ]);
   if (shard) {
     // The connections that were refused while this part ran, for the run that judges all parts.
@@ -85,8 +86,7 @@ async function compareTrees(cli, base, head, make, { jobs = 8, save = null, part
   const problems = [];
   if (process.platform === 'win32' && ![a, b].every((x) => access.recorded(x.recording))) problems.push('who may open the files left was not recorded');
   const { differences, refused } = differencesOf(cli, a.recording, b.recording, base.plugin, head.plugin);
-  for (const p of cli.problemsOf(a.recording)) problems.push(`production ${p}`);
-  for (const p of cli.problemsOf(b.recording)) problems.push(`under test ${p}`);
+  for (const [side, { recording }] of [['production', a], ['under test', b]]) problems.push(...[...cli.problemsOf(recording), ...stopsOf(recording)].map((p) => `${side} ${p}`));
   // Refused renamings: their raw differences are in `differences` already, so they are red by themselves; this says why there are so many.
   const notes = refused.map((r) => `${r.scenario}: ids could not be renamed one to one (${r.reason})`);
   const refusedIn = complete ? path.join(path.dirname(parts), 'egress.jsonl') : EGRESS;
@@ -112,7 +112,7 @@ async function main(argv) {
   const all = { differences: [], problems: [], notes: [], uncovered: [], ids: [] };
 
   for (const which of plugins) {
-    const side = (t) => ({ plugin: which === 'pcf' ? t.pcf : t.plugin, fixtures: path.join(v.T.pcf, 'scripts', 'tests', 'fixtures'), label: t.label });
+    const side = (t) => ({ plugin: which === 'pcf' ? t.pcf : t.plugin, fixtures: path.join(v.T.pcf, 'scripts', 'tests', 'fixtures'), label: t.label, commit: t.commit });
     const [base, head] = [side(v.P), side(v.T)];
     progress(`${which}: reading what each version accepts`);
     const [invP, invT] = [await inventory(base.plugin, which, { jobs }), await inventory(head.plugin, which, { jobs })];

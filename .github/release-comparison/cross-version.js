@@ -73,6 +73,9 @@ async function oneRelay(v, catalogue, order, kind = 'relay') {
   return { ...base, result: !wrong.length ? 'WORKS' : wrong.every(([, leg]) => leg.result === 'REFUSES') ? 'REFUSES' : 'FAILS', reasons, refusal: wrong.length ? wrong[0][1].refusal : null, stopped: wrong.map(([, leg]) => leg.stopped).find(Boolean) || null, outcome: { ...judge.outcome(chain.steps), census: Object.assign({}, ...chain.steps.slice(-2).map((s) => Object.fromEntries(Object.entries(judge.census(s.after)).map(([k, n]) => [`after ${s.id}: ${k}`, n])))) } };
 }
 
+/** The cell of the released version beside a cell: what a maker has today with the same state and command. A state only T wrote has none, so P's own is taken. */
+const productionOf = (name) => name.replace(/^(\w)>\w(?= )/, (all, W) => `${W === 'T' ? 'P' : W}>P`);
+
 /** What a recorded cell is instead of the one it is taken for, by what it holds: whose state it was, who read it, and which versions really ran. Null when it is that one. */
 function misplaced(raw, { cell, of }) {
   const [first, last] = raw.result === 'INVALID' ? of : [raw.steps[0], raw.steps[raw.steps.length - 1]].map((s) => s && s.version);
@@ -94,11 +97,11 @@ async function main(argv) {
   const catalogue = makeCatalogue(v);
   const jobs = Number(o.jobs || 6);
   const everything = tasksOf(v, catalogue);
-  // --cells: the cell of that name, or every one that has the text in its name, and what each is held to.
+  // --cells: the cell of that name, or every one that has the text in its name, and what each is held to: the same work inside its version, and the released version's.
   const named = o.cells && new Set(o.cells.split(',').flatMap((text) => {
     const found = everything.map((t) => t.cell).filter((cell, i, all) => (all.includes(text) ? cell === text : cell.includes(text)));
     if (!found.length) throw new setup.Unusable(`no cell is named ${text}`);
-    return found.flatMap((cell) => [cell, controlOf(cell)]);
+    return found.flatMap((cell) => [cell, controlOf(cell), productionOf(cell)]);
   }));
   const tasks = named ? everything.filter((t) => named.has(t.cell)) : everything;
   if (!tasks.length) throw new setup.Unusable('no cell is selected');
@@ -143,21 +146,15 @@ async function main(argv) {
     return judge.besideControl(c, control, catalogue.READERS[c.command] || {});
   });
   // A red cell that production has in the same words, on a state production made too, is no loss of this version: it is said as such, never hidden.
-  // In the same words and with as many writes, and never a crash. A state the version under test made counts for nothing here: what both versions do with a broken one is this version's doing.
-  // A state may name a margin for the number of writes, and then the files that go with them are not held to each other either.
-  const alike = (a, b) => {
-    const { margin = 0 } = catalogue.STATES.find((s) => s.id === a.state);
-    const words = (c) => (margin ? judge.saysOf(c).replace(/after \d+ write\(s\)|changed the folder: [^|]*/g, '…') : judge.saysOf(c));
-    return words(a) === words(b) && Math.abs(a.outcome.writes - b.outcome.writes) <= margin;
-  };
+  // Never a crash. A state the version under test made counts for nothing here: what both versions do with a broken one is this version's doing.
   const byCell = new Map(compared.map((c) => [c.cell, c]));
   for (const c of compared) {
     if (![c.W, c.X].includes('T') || c.verdict === 'INVALID' || !c.outcome) continue;
-    const twin = byCell.get(cellName(c.W === 'T' ? 'P' : c.W, 'P', c.state, c.command));
+    const twin = byCell.get(productionOf(c.cell));
     // The version under test refusing its own state too makes its control refuse: production, asked the same, is what a maker has today.
     if (twin && c.X === 'T') Object.assign(c, judge.besideProduction(c, twin));
     if (c.verdict === 'ok') continue;
-    if (twin) { c.production = twin.result; c.sameInProduction = !c.stopped && Boolean(twin.outcome) && alike(c, twin); }
+    if (twin) { c.production = twin.result; c.sameInProduction = !c.stopped && judge.alike(c, twin, catalogue.STATES.find((s) => s.id === c.state).aside); }
   }
   const verdict = judge.applyReviewed(compared, reviewed('cells').entries, new Set(compared.map((c) => c.cell)), { whole: !o.cells });
 
@@ -172,7 +169,7 @@ async function main(argv) {
     for (const line of [...c.reasons, ...(c.verdict === 'GAP' && c.refusal ? [`it said: ${c.refusal.text}`] : []), ...c.differences].slice(0, 8)) say(`    ${String(line).replace(/\s+/g, ' ').slice(0, 300)}`);
   }
   for (const p of verdict.problems) say(`REVIEWED LIST ${p}`);
-  fs.writeFileSync(path.join(out, 'cell-rows.txt'), verdict.red.map((c) => `    ${JSON.stringify({ cell: c.cell, verdict: c.verdict, says: judge.saysOf(c), why: '?' })},\n`).join(''));
+  fs.writeFileSync(path.join(out, 'cell-rows.txt'), verdict.red.filter((c) => c.result === 'REFUSES').map((c) => `    ${JSON.stringify({ cell: c.cell, says: judge.saysOf(c), why: '?' })},\n`).join(''));
   const count = (what) => verdict.cells.filter((c) => c.verdict === what && !c.reviewed).length;
   say(`\n${verdict.cells.length} cells: ${count('ok')} ok, ${count('GAP')} gap, ${count('FAIL')} fail, ${count('INVALID')} invalid, ${verdict.cells.filter((c) => c.reviewed).length} reviewed; ${Math.round((Date.now() - started) / 1000)} s; ${out}`);
   if (count('INVALID')) return 2;
@@ -180,4 +177,4 @@ async function main(argv) {
 }
 
 if (require.main === module) setup.run(main);
-module.exports = { oneCell, oneRelay, tasksOf, controlOf, misplaced };
+module.exports = { oneCell, oneRelay, tasksOf, controlOf, productionOf, misplaced };

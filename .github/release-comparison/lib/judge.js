@@ -22,8 +22,8 @@ const undeclaredOf = (changes, mayWrite = DIAGNOSTICS) => changes.filter((c) => 
 // Files a maker writes. No command but a download may change one.
 const AUTHORED = [/(?:^|\/)app-spec\.json$/, /(?:^|\/)[^/]+\.tsx$/, /(?:^|\/)pcf-intent\.json$/, /^app\/StarRating\//];
 // A stack of the product, or Node's own report of an error nothing handled: a crash, whatever the exit code.
-const CRASH = /^\s+at .+\(?(?:[A-Za-z]:\\|\/|node:).+:\d+:\d+\)?$/m;
-const UNCAUGHT = /^Node\.js v\d+\.\d+\.\d+$/m;
+const CRASH = /^\s+at .+\(?(?:[A-Za-z]:\\|\/|node:|<[A-Za-z][\w ]*>).+:\d+:\d+\)?$/m;
+const UNCAUGHT = /^Node\.js (?:v\d+\.\d+\.\d+|<node version>)$/m;
 
 function folderChanges(before, after) {
   const out = [];
@@ -117,10 +117,13 @@ function refusalOf(step) {
 }
 
 // How a step stopped without a decision of its own, as [kind, words]: never a refusal. The words name the error, so that one crash is not taken for another.
+// A recording writes the version of Node as <node version>, and a path as <PLUGIN>\scripts\x.js, <RUN>\app or <NODE>.
 const crashed = (step) => {
+  const stderr = step.stderr.replace(/\r/g, '');
   if (step.timedOut) return ['timed out', 'it did not end in time'];
-  if (UNCAUGHT.test(step.stderr) || CRASH.test(step.stderr)) return ['crashed', `it crashed: ${(/^(?!\s*at )(.*\S.*)\n\s+at /m.exec(step.stderr) || ['', 'a stack on stderr'])[1].trim().slice(0, 300)}`];
-  return [0, 1, 2, 3].includes(step.exit) ? null : ['crashed', `it ended with ${step.signal || step.exit}`];
+  if (UNCAUGHT.test(stderr) || CRASH.test(stderr)) return ['crashed', `it crashed: ${(/^(?!\s*at )(.*\S.*)\n\s+at /m.exec(stderr) || ['', 'a stack on stderr'])[1].trim().slice(0, 300)}`];
+  // A script ends with a code of its own, up to 128; a signal gives none or more, and Windows a status such as 3221225477.
+  return step.exit >= 0 && step.exit <= 128 && step.exit !== null ? null : ['crashed', `it ended with ${step.signal || step.exit}`];
 };
 
 /**
@@ -187,7 +190,7 @@ function judgeCell({ reader, steps, problems = [], edits = [] }) {
 /** What the environment is left as, for the comparison of a cell with its control. */
 function outcome(steps) {
   const [first, last] = [steps[0], steps[steps.length - 1]];
-  return { census: census(last.after), foreign: foreignChanges(first.before, last.after), writes: steps.reduce((n, s) => n + s.writes.length, 0) };
+  return { census: census(last.after), foreign: foreignChanges(first.before, last.after), did: steps.flatMap((s) => [...s.writes.map((w) => `${s.id} ${w.method} ${withoutIds(w.where)}`), ...folderChanges(s.folderBefore, s.folderAfter).map((c) => `${s.id} ${c.change} ${withoutIds(c.rel)}`)]).sort() };
 }
 
 /**
@@ -221,31 +224,40 @@ function besideProduction(cell, twin) {
 const saysOf = (c) => withoutIds([c.result, ...(c.refusal ? [`${c.refusal.code}: ${c.refusal.text}`] : []), ...c.reasons, ...c.differences].join(' | '));
 
 /**
- * Takes the reviewed cells out of the red ones. An entry names one cell and the one refusal or failure that is right there, word for word:
- * { cell, verdict, says, why }. Another failure of the same cell is red. An entry that matches nothing it should, or names no reason, is
- * itself red: a list may not outlive what it explains.
+ * Whether two failures are one: the same words, the same requests that write and the same files changed. `aside` names what is left out of a state in which some
+ * of them are chance; how many there were, and the files the words name, are then not held to each other either.
+ */
+function alike(a, b, aside = null) {
+  const words = (c) => (aside ? saysOf(c).replace(/after \d+ write\(s\)|changed the folder: [^|]*/g, '…') : saysOf(c));
+  const did = (c) => JSON.stringify(c.outcome.did.filter((line) => !aside || !aside.test(line)));
+  return Boolean(a.outcome && b.outcome) && words(a) === words(b) && did(a) === did(b);
+}
+
+/**
+ * Takes the reviewed cells out of the red ones. An entry names one cell and the one clean refusal that is right there, word for word: { cell, says, why }.
+ * Nothing else can be right: not a crash or a hang, and not a failure after something was written. An entry that matches nothing it should, or names no
+ * reason, is itself red: a list may not outlive what it explains.
  */
 function applyReviewed(cells, entries, ran, { whole = false } = {}) {
   const problems = [];
   const used = new Set();
   const seen = new Set();
   for (const e of entries) {
-    if (!e.cell || !['GAP', 'FAIL'].includes(e.verdict) || !e.says || !isReason(e.why)) problems.push(`reviewed cell ${JSON.stringify(e).slice(0, 160)}: needs cell, verdict (GAP or FAIL), says and why`);
+    if (!e.cell || !e.says || !isReason(e.why)) problems.push(`reviewed cell ${JSON.stringify(e).slice(0, 160)}: needs cell, says and why`);
     if (/[*?]/.test(e.cell || '')) problems.push(`reviewed cell ${e.cell}: a pattern would approve cells nobody looked at`);
     if (seen.has(e.cell)) problems.push(`reviewed cell ${e.cell} is listed twice`);
     seen.add(e.cell);
   }
   const judged = cells.map((c) => {
-    // Nothing is right about a crash or a run that did not end, so no entry can say so.
-    if (c.verdict === 'ok' || c.verdict === 'INVALID' || c.stopped) return c;
-    const entry = entries.find((e) => e.cell === c.cell && e.verdict === c.verdict && e.says === saysOf(c));
+    if (c.verdict !== 'GAP' || c.result !== 'REFUSES' || c.stopped) return c;
+    const entry = entries.find((e) => e.cell === c.cell && e.says === saysOf(c));
     if (!entry) return c;
     used.add(entry);
     return { ...c, reviewed: entry.why };
   });
   for (const e of entries) if (whole && !ran.has(e.cell)) problems.push(`reviewed cell ${e.cell} names a cell there is not`);
-  for (const e of entries) if (!used.has(e) && ran.has(e.cell)) problems.push(`reviewed cell ${e.cell} (${e.verdict}) explains nothing: the cell is ${judged.filter((c) => c.cell === e.cell).map((c) => (c.verdict === 'ok' ? 'ok' : `${c.verdict}, ${saysOf(c)}`.slice(0, 600)))}`);
+  for (const e of entries) if (!used.has(e) && ran.has(e.cell)) problems.push(`reviewed cell ${e.cell} explains nothing: the cell is ${judged.filter((c) => c.cell === e.cell).map((c) => (c.verdict === 'ok' ? 'ok' : `${c.verdict}, ${saysOf(c)}`.slice(0, 600)))}`);
   return { cells: judged, problems, red: judged.filter((c) => c.verdict !== 'ok' && !c.reviewed) };
 }
 
-module.exports = { judgeCell, outcome, besideControl, besideProduction, saysOf, applyReviewed, folderChanges, census, refusalOf, withoutIds };
+module.exports = { judgeCell, outcome, besideControl, besideProduction, saysOf, alike, crashed, applyReviewed, folderChanges, census, refusalOf, withoutIds };

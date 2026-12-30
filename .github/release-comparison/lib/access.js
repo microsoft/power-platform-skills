@@ -47,11 +47,12 @@ function textOf(sddl, me, folder = null) {
   return [a.closed ? 'closed to the folder\'s' : null, own.length ? `own [${own.join(', ')}]` : null, taken.length ? `from the folder [${taken.join(', ')}]` : null].filter(Boolean).join(', ') || 'no one';
 }
 
-/** Map of '/'-separated path under `dir` to its access; what cannot be read is not in it, and the recorder writes that down. */
+/** Map of '/'-separated path under `dir` to its access. One that cannot be read is an error; one that is not in it, the recorder names. */
 function accessOf(dir) {
   const file = path.join(path.dirname(dir), `${path.basename(dir)}.access`);
   // /L: a link's own access, and what it leads to is not gone into. /C: go on after one that cannot be read.
-  spawnSync(system('icacls.exe'), [dir, '/save', file, '/T', '/C', '/L', '/Q'], { windowsHide: true });
+  const { status, stderr } = spawnSync(system('icacls.exe'), [dir, '/save', file, '/T', '/C', '/L', '/Q'], { encoding: 'utf8', windowsHide: true });
+  if (status !== 0) throw new Error(`icacls ended ${status}: who may open the files of ${dir} is not known: ${String(stderr).trim().slice(0, 300)}`);
   const lines = fs.readFileSync(file, 'utf16le').replace(/^\uFEFF/, '').split(/\r?\n/);
   fs.rmSync(file);
   const sddl = new Map();

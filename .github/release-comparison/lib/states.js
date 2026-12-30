@@ -13,8 +13,21 @@ const PAGE = 'Kitchen Page';
 const NEW_COLUMN = 'contoso_regress';
 const PCF_TEMPLATE = 'field-standard';
 
+// A download lists columns by their names and relationships in the order it read them, wherever the maker put them, so each is compared with the one of its name.
+// The prompt of a page is its whole conversation, to which every upload adds, and the inventory only names what is not carried: neither is the maker's text.
+const nameOf = { columns: (c) => c.schemaName, relationships: (r) => [r.type, r.referenced || r.entity1, r.referencing || r.entity2, r.lookup && r.lookup.schemaName].join(' ') };
+const plain = (spec) => JSON.parse(JSON.stringify(spec), (key, value) => (['prompt', 'descriptionInventory'].includes(key) ? undefined : nameOf[key] && Array.isArray(value) ? Object.fromEntries(value.map((x) => [nameOf[key](x), x])) : value));
+/** What a maker has in a folder: the spec, and the source of each page where the spec says it is. */
+function authored(dir) {
+  const spec = JSON.parse(fs.readFileSync(path.join(dir, 'app-spec.json'), 'utf8'));
+  return { spec: plain(spec), pages: spec.pages.map(({ source }) => { const file = path.join(dir, source.codeFile); return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : `${source.codeFile} is not there`; }) };
+}
+/** Every value two of them hold otherwise, a line each. */
+const unlike = (a, b, at = '') => (a && b && typeof a === 'object' && typeof b === 'object' ? [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) => unlike(a[k], b[k], `${at}/${k}`)) : JSON.stringify(a) === JSON.stringify(b) ? [] : [`${at}: ${JSON.stringify(a)} became ${JSON.stringify(b)}`.slice(0, 300)]);
+
 function makeCatalogue(v) {
   const life = v.helper('lifecycle-harness');
+  const rules = v.helper('expected-download');
   const kitchen = () => life.kitchenSinkSpec();
   // Declared view and chart under stable ids: the store of managed bindings, its journal of attempts, and what a managed download restores.
   const managed = () => ({
@@ -137,6 +150,9 @@ function makeCatalogue(v) {
   const first = (kind) => ({ before: layDown(kind) });
   const cutBuild = (cut) => (W) => [build(W, 'kitchen', { ...first('kitchen'), id: 'build-cut', cut })];
   const AFTER_BUILD = ['plan', 'verify', 'rebuild', 'edit', 'changed-only', 'download', 'teardown-plan', 'teardown', 'rebuild-same-command', 'edit-same-command'];
+  // The forms of a build, which it writes side by side: the create of one, its place in the solution (component type 60 is a form:
+  // https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/solutioncomponent), and the files the workspace keeps of it.
+  const BESIDE = /^rebuild(?:-again)? (?:POST \S+\/(?:systemforms\?\$select=formid|AddSolutionComponent \(ComponentType 60\))|(?:created|changed) app\/\.maker-workspace\/(?:\.metadata\/)?forms\/<id>(?:\.baseline|\.meta)?\.json)$/;
   const AFTER_CUT = ['plan', 'rebuild-twice', 'teardown'];
   const STATES = [
     { id: 'built', kind: 'kitchen', writes: (W) => [build(W, 'kitchen', first('kitchen'))], readers: AFTER_BUILD },
@@ -150,8 +166,8 @@ function makeCatalogue(v) {
     // Views are created side by side, and so are forms, so which one a cut meets first is chance: it is named, and what a rebuild makes of it depends on it.
     { id: 'cut-view', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/savedqueries(?:\?|$)/, body: /"name":"Open Tasks"/ }), readers: AFTER_CUT },
     { id: 'cut-view-projects', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/savedqueries(?:\?|$)/, body: /"name":"Open Projects"/ }), readers: ['rebuild-twice'] },
-    // The build that finds this form unsettled stops while others are written beside it, so how many it finishes is chance too, on every version: 21 to 25 writes were seen of the released one alone.
-    { id: 'cut-form', kind: 'kitchen', margin: 6, writes: cutBuild({ how: 'after', method: 'POST', path: /\/systemforms(?:\?|$)/, body: /"name":"Task Quick Create"/ }), readers: ['rebuild-twice'] },
+    // The build that finds this form unsettled stops while others are written beside it, so which of them it finishes is chance too, on every version.
+    { id: 'cut-form', kind: 'kitchen', aside: BESIDE, writes: cutBuild({ how: 'after', method: 'POST', path: /\/systemforms(?:\?|$)/, body: /"name":"Task Quick Create"/ }), readers: ['rebuild-twice'] },
     { id: 'cut-app-unsent', kind: 'kitchen', writes: cutBuild({ how: 'before', method: 'POST', path: /\/appmodules(?:\?|$)/ }), readers: ['rebuild-twice'] },
     { id: 'cut-app', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/appmodules(?:\?|$)/ }), readers: AFTER_CUT },
     { id: 'cut-app-late', kind: 'kitchen', writes: cutBuild({ how: 'late', method: 'POST', path: /\/appmodules(?:\?|$)/ }), readers: ['rebuild-twice'] },
@@ -227,20 +243,17 @@ function makeCatalogue(v) {
     return [build(a, kind, first(kind)), build(b, kind, { id: 'edit-one', before: edit('one'), granted: true }), build(c, kind, { id: 'edit-two', before: edit('two'), granted: true }), { ...verify(c), leg: { reads: true } }, { ...teardown(c), leg: { tearsDown: true } }];
   };
   // A ROUND TRIP of the whole kitchen app: built by one version, downloaded, edited and rebuilt by the next, downloaded again, and opened and downloaded once more by the
-  // last. What each download holds is compared with the folder before it, word for word: the spec and every page.
-  // A download lists columns by their names, wherever the maker put them, so each is compared with the one of its name. The prompt of a page is its whole
-  // conversation, to which every upload adds, so it is no text of the maker's to compare.
-  const byName = (key, value) => (key === 'prompt' ? undefined : key === 'columns' && value.every((c) => c && c.schemaName) ? Object.fromEntries(value.map((c) => [c.schemaName, c])) : value);
-  const authored = (dir) => Object.fromEntries(fs.readdirSync(dir).filter((name) => /^app-spec\.json$|\.tsx$/.test(name)).sort().map((name) => { const text = fs.readFileSync(path.join(dir, name), 'utf8'); return [name, name.endsWith('.json') ? JSON.parse(text, byName) : text]; }));
-  const unlike = (a, b, at = '') => (a && b && typeof a === 'object' && typeof b === 'object' ? [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) => unlike(a[k], b[k], `${at}/${k}`)) : JSON.stringify(a) === JSON.stringify(b) ? [] : [`${at}: ${JSON.stringify(a)} became ${JSON.stringify(b)}`.slice(0, 300)]);
+  // last. The first download is held to the authored app by the suite's own rules for what a download may lose (helpers/expected-download.js), each later one to
+  // the folder before it, word for word: the spec and the source of every page it names.
+  const expected = (ctx) => ({ spec: plain(rules.expectedDownload(kitchen(), rules.downloadIds(ctx.org))), pages: [life.PAGE_SOURCE] });
   const again = (tree, from, out) => download(tree, 'kitchen', { id: `download-${out}`, out, leg: { downloads: out }, check: (ctx) => unlike(authored(path.join(ctx.run, from)), authored(path.join(ctx.run, out))) });
   const trip = (order) => {
     const [a, b, c] = order.map((label) => v[label]);
-    return [build(a, 'kitchen', first('kitchen')), download(b, 'kitchen', { id: 'download-out', leg: { downloads: 'out' } }), build(b, 'kitchen', { id: 'edit-downloaded', before: (ctx) => { inFolder('out')(ctx); edit('one')(ctx); }, granted: true }),
+    return [build(a, 'kitchen', first('kitchen')), download(b, 'kitchen', { id: 'download-out', leg: { downloads: 'out' }, check: (ctx) => unlike(expected(ctx), authored(path.join(ctx.run, 'out'))) }), build(b, 'kitchen', { id: 'edit-downloaded', before: (ctx) => { inFolder('out')(ctx); edit('one')(ctx); }, granted: true }),
       again(b, 'out', 'again'), { ...verify(c, 'reopen'), before: inFolder('again'), leg: { reads: true } }, again(c, 'again', 'reopened')];
   };
 
   return { STATES, READERS, RELAYS, relay, TRIPS: [['P', 'T', 'P']], trip, seed: (ctx) => life.seedForeignWork(ctx.org) };
 }
 
-module.exports = { makeCatalogue };
+module.exports = { makeCatalogue, authored, unlike };
