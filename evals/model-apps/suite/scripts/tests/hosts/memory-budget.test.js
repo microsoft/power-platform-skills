@@ -35,7 +35,31 @@ const { planFiles, planSpec } = require('../../../engine/tests/helpers/plan-file
 const { MEASURING_NODE_FLAGS, PAGE_KINDS, measurePageCheckRetention } = require('../helpers/page-check-retention.js');
 // Loaded here, at the top of the file, so its removal of the temp folders is a hook of the file's root test: loaded first inside one of
 // the concurrent cases below, it would be that case's hook and remove the other cases' certificates the moment that case ended.
-require('../helpers/temp-dirs.js');
+const { makeTempDir } = require('../helpers/temp-dirs.js');
+
+test('cancelling a memory measurement joins its child before removing the run folder', async () => {
+  const root = makeTempDir('mem-cancel-');
+  const continued = path.join(root, 'continued');
+  fs.mkdirSync(path.join(root, 'scripts'));
+  fs.writeFileSync(path.join(root, 'scripts', 'probe.js'), `
+    require('node:https').get('https://contoso.crm.dynamics.com/api/data/v9.0/WhoAmI', (res) => {
+      require('node:fs').writeFileSync(${JSON.stringify(continued)}, 'the child kept running');
+      res.resume();
+    });
+  `);
+  const controller = new AbortController();
+  const reason = new Error('planted case cancellation');
+  let runDir;
+  let observed = false;
+  await assert.rejects(measure({
+    command: { script: 'probe.js', args: () => [] }, input: 'small', plugin: root, root,
+    signal: controller.signal, prepare: (dir) => { runDir = dir; },
+    observe: ({ complete }) => { if (complete) { observed = true; controller.abort(reason); } },
+  }), (error) => error === reason);
+  assert.ok(observed, 'the child had reached the fake service');
+  assert.ok(!fs.existsSync(continued), 'the cancelled child did not continue after its request');
+  assert.ok(!fs.existsSync(runDir), 'the measurement joined the child and removed its folder');
+});
 
 // The plan rows (a dry, live or sample-data plan of a large spec): what the engine admitted must not stay live beside the copy its
 // plan's build is handed (the plan runs in the engine; its build's phases are this test's, engine/tests/helpers/plan-files.js).
@@ -197,7 +221,7 @@ test('the command line\'s pages scan holds one copy of each decoded source', { t
 // a 220,000-row spec over a 32,000-row one, in copies of the spec (one more copy of each, measured there too). The branch before the
 // command handed its spec over held two (1.47x: the parsed spec is smaller than the copy the engine builds); now only the engine's
 // is (1.02x). The limit, 1.25x, is a fifth from each. Both children run at once, and the reading is the child's own.
-const lintHoldsOneCopy = async () => {
+const lintHoldsOneCopy = async ({ signal }) => {
   const probe = ['--require', path.join(SORTED_TESTS_DIR, 'helpers', 'memory-port-probe.js')];
   const read = (r) => {
     assert.equal(r.status, 0, r.stderr.slice(-2000));
@@ -205,7 +229,7 @@ const lintHoldsOneCopy = async () => {
     assert.ok(m, `the files port was asked: ${r.stderr.slice(-500)}`);
     return { held: Number(m[1]), one: Number(m[2]) };
   };
-  const [small, large] = (await Promise.all(['r32', 'r220'].map((input) => measure({ command: 'lint', input, traceGc: false, nodeFlags: probe })))).map(read);
+  const [small, large] = (await Promise.all(['r32', 'r220'].map((input) => measure({ command: 'lint', input, traceGc: false, nodeFlags: probe, signal })))).map(read);
   const ratio = (large.held - small.held) / (large.one - small.one);
   assert.ok(ratio < 1.25, `live while the operation runs: ${ratio.toFixed(2)}x one copy of the spec (${((large.one - small.one) / 1048576).toFixed(1)} MiB)`);
 };
@@ -223,8 +247,8 @@ const lintHoldsOneCopy = async () => {
 // baselineForBuild returning the snapshot as read) keeps +15.4, +15.6 and +14.9 MiB on Node 26, 20 and 22 (87.8 against 72.2 on 20);
 // this branch -0.6, -0.4 and -1.1 MiB. The limit, half the resource, leaves about 8 MiB over the one and 7 under the other.
 const FULL_ONLY = ['--gc-global'];
-const warmApplyHoldsOneSpec = async () => {
-  const [again, ...overs] = await Promise.all(['again', 'over', 'over'].map((command) => measure({ command, input: 'w16', budget: 160, nodeFlags: FULL_ONLY })));
+const warmApplyHoldsOneSpec = async ({ signal }) => {
+  const [again, ...overs] = await Promise.all(['again', 'over', 'over'].map((command) => measure({ command, input: 'w16', budget: 160, nodeFlags: FULL_ONLY, signal })));
   for (const run of [again, ...overs]) assert.equal(run.status, 0, `exit ${run.status} after ${run.requests} requests: ${run.stderr.slice(-2000)}`);
   assert.deepEqual(again.leftovers, { temp: [], locks: [] });
   // Two readings of the reference, the higher kept: a reference read low could only overstate the difference.
@@ -255,11 +279,11 @@ const CASES = [
 ];
 
 const references = new Map();
-const referenceOf = (command) => {
+const referenceOf = (command, signal) => {
   if (!references.has(command)) {
     references.set(command, Promise.all([
-      measure({ command, input: 'small', traceGc: false }),
-      measure({ command, input: 'small', nodeFlags: YOUNG_1MIB }),
+      measure({ command, input: 'small', traceGc: false, signal }),
+      measure({ command, input: 'small', nodeFlags: YOUNG_1MIB, signal }),
     ]).then(([free, counted]) => {
       assert.equal(free.status, 0, `the reference ${command} of small failed: ${free.stderr.slice(-2000)}`);
       assert.equal(counted.status, 0, `the counted reference ${command} of small failed: ${counted.stderr.slice(-2000)}`);
@@ -277,8 +301,8 @@ test('command lines', { concurrency: true }, async (t) => {
     t.test('a warm apply: the build holds no copy of the previous deployed spec\'s content beside the spec it applies', { timeout: 120000 }, warmApplyHoldsOneSpec),
     // The no-op row (helpers/memory-budget.js `noop`) measures a changed-only apply with nothing to send, not an ineligible one that
     // falls back to a full build: measure() fails a noop run that reports another decision or writes.
-    t.test('the no-op benchmark: a changed-only apply over a certified baseline sends no write', async () => {
-      const run = await measure({ command: 'noop', input: 'small', traceGc: false });
+    t.test('the no-op benchmark: a changed-only apply over a certified baseline sends no write', async ({ signal }) => {
+      const run = await measure({ command: 'noop', input: 'small', traceGc: false, signal });
       assert.equal(run.status, 0, run.stderr.slice(-2000));
       assert.equal(run.writes, 0);
       assert.match(run.stdout, /"changedOnly":\{"decision":"noop"/);
@@ -289,11 +313,12 @@ test('command lines', { concurrency: true }, async (t) => {
     const counts = totalCount ? ` and makes at most ${totalCount} young collections in total` : `, at most ${countTimes}x its young collections`;
     return t.test(`${command} of ${input}: completes within the small reference's peak + ${margin} MiB${counts}`, { timeout: 90000 }, async (st) => {
       // Only the bounded run needs the reference's peak, so the other two start beside the reference.
-      const unbounded = Promise.all([measure({ command, input, traceGc: false }), measure({ command, input, nodeFlags: YOUNG_1MIB })]);
+      const { signal } = st;
+      const unbounded = Promise.all([measure({ command, input, traceGc: false, signal }), measure({ command, input, nodeFlags: YOUNG_1MIB, signal })]);
       unbounded.catch(() => {}); // awaited below; a failed reference must not leave its rejection unhandled
-      const reference = await referenceOf(command);
+      const reference = await referenceOf(command, t.signal);
       const budget = Math.ceil(reference.peakMiB + margin);
-      const [[free, counted], bounded] = await Promise.all([unbounded, measure({ command, input, budget, traceGc: false })]);
+      const [[free, counted], bounded] = await Promise.all([unbounded, measure({ command, input, budget, traceGc: false, signal })]);
       assert.equal(free.status, 0, `the unconstrained run failed: ${free.stderr.slice(-2000)}`);
       for (const [run, what] of [[bounded, `within ${budget} MiB (reference peak ${reference.peakMiB} + ${margin})`], [counted, 'with a 1 MiB young generation']]) {
         assert.equal(run.status, 0, `exit ${run.status} after ${run.requests} requests ${what}: ${run.stderr.slice(-2000)}`);
