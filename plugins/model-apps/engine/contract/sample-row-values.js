@@ -7,8 +7,8 @@
 // The column is judged as the App Spec declares it: nothing is read here, so a column that is there already with another type than the
 // declared one (a text column the spec calls a number) is not told apart.
 //
-// Only what no reading of the declared type could take is found here. A value the service may still accept is sent as it always was:
-// refusing it would stop a spec that builds today.
+// Only what the service was seen to refuse is found here (measured live, one row a value). A value it takes, or that was not measured, is sent
+// as it always was: refusing it would stop a spec that builds today.
 
 const { NOT_LOADED } = require('./sample-row-key.js');
 
@@ -21,27 +21,59 @@ const NUMBER_COLUMNS = Object.freeze({
   Double: 'a floating point number column', Money: 'a money column',
 });
 
-// Text in a column of numbers that some reader could take for a number, so it is not refused: '12', ' 12 ', '-3.5', '1,000', '(5)', '$12',
-// '1e5', '0x1F', a digit of another script, and the words a floating point reader knows. Whether the service takes each is not known. An
-// empty string is let through too. What is left holds no digit ('n/a', '-'), or a letter that is no part of a number ('12 pcs').
-const NUMBER_WORDS = /^[+-]?(?:inf|infinity|nan|\u221e)$/i;
-function mayBeNumber(text) {
-  const t = text.trim();
-  if (!t) return text === '';
-  if (!/\p{N}/u.test(t)) return NUMBER_WORDS.test(t);
-  return /^[+-]?0x[\da-f]+$/i.test(t) || !/\p{L}/u.test(t.replace(/(\d\.?)e(?=[+-]?\d)/i, '$1'));
+// What Dataverse does with text in a column of numbers (each refusal is 400 0x80048d19 but for infinity and NaN):
+//   Decimal, Money, BigInt   takes no text at all: '12' is refused
+//   Integer                  takes '12', ' 12 ' and '+5'; refuses '1,000', '1.5', '.5', '12.' and '1e5'
+//   Double                   takes '12', ' 12 ', '+5', '1,000', '1.5', '1e5', '.5' and '12.'
+//   each of them             refuses '', only spaces, 'lots', '12 pcs', '0x1F', '$12', '(5)', '1 000', '1.000,5', digits of another script, NaN,
+//                            infinity and true; takes null, which means no value
+// Text of another shape ('5%', '2026-01-01') was not measured and is let through where a type takes any text.
+const TAKES_NO_TEXT = new Set(['Decimal', 'Money', 'BigInt']);
+const isNumber = (text) => /\d/.test(text) && !/[^\P{N}0-9]|\p{L}/u.test(text.replace(/(\d\.?)e(?=[+-]?\d)/i, '$1'));
+const NOT_PLAIN = /[\p{Sc}()]|\S\s+\S|\.[^,]*,/u; // a currency sign, brackets, a space inside, or a comma after the point
+const NOT_WHOLE = /[,.]|\de[+-]?\d/i;
+
+// Whether a number written without quotes, which a spec's JSON holds as a double, is the number the text says: not '9007199254740993', which
+// becomes 9007199254740992. Text that is not plain digits says nothing of it.
+function keptWithoutQuotes(text) {
+  const parts = (t) => { const m = /^(?=.*\d)([+-]?)0*(\d*)(?:\.(\d*?)0*)?$/.exec(t); return m && [m[1] === '-' ? '-' : '', m[2], m[3] || ''].join('|'); };
+  const said = parts(text.trim());
+  return said === null || said === parts(String(Number(text)));
 }
-const numberProblem = (what) => (value) => {
-  if (typeof value !== 'string' || mayBeNumber(value)) return null;
-  return { said: `is ${what}, and ${value.trim() ? `'${value}' is not a number` : 'its value here is only spaces'}`, advice: 'Write a number without quotes, or leave the column out of the row.' };
+const WRITE_A_NUMBER = 'Write a number without quotes, or leave the column out of the row.';
+const numberProblem = (type, what) => (value) => {
+  if (value === true) return { said: `is ${what}, and true is not a number`, advice: WRITE_A_NUMBER };
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  let said;
+  if (!text) said = `its value here is ${value ? 'only spaces' : 'empty text'}`;
+  else if (!isNumber(text)) said = `'${value}' is not a number`;
+  else if (TAKES_NO_TEXT.has(type)) said = `it does not take '${value}', which is text`;
+  else if (NOT_PLAIN.test(text)) said = `'${value}' is not a plain number`;
+  else if (type === 'Integer' && NOT_WHOLE.test(text)) said = `'${value}' is not a plain whole number`;
+  else return null;
+  return { said: `is ${what}, and ${said}`, advice: keptWithoutQuotes(value) ? WRITE_A_NUMBER
+    : 'Written without quotes this number would lose digits, so leave the column out of the row and set the value after the build.' };
 };
 
-// A plain value in a lookup column. The Web API has no property of a lookup's own name that takes one: a lookup is set through its navigation
-// property (`<lookup>@odata.bind`), so a create with `"contoso_projectid": "Apollo"` is refused with 400 0x80048d19 (live). null and an
-// object are let through: null may be read as no parent, and an object as a row created with this one.
+// A value in a lookup column under the column's own name. The Web API has no such property: a lookup is set through its navigation property
+// (`<lookup>@odata.bind`), so a create with `"contoso_projectid": "Apollo"` is refused with 400 0x80048d19, and one with null or an object there
+// as well (live). The navigation property has the lookup's schema name (`contoso_ProjectId`): under that spelling a plain value is refused too, but
+// the service says that it expects an object or null there, so those two are let through.
 // See https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-entity-web-api#associate-table-rows-on-create
-const lookupProblem = (advice) => (value) => (['string', 'number', 'boolean', 'bigint'].includes(typeof value)
-  ? { said: `is a lookup column, and a plain value (${typeof value === 'string' ? `'${value}'` : value}) does not set one`, advice: advice() } : null);
+const LEAVE_OUT = 'Leave the column out of the row.';
+const lookupProblem = (navigation, advice) => (value, key) => {
+  const plain = ['string', 'number', 'boolean', 'bigint'].includes(typeof value);
+  if (!plain && (value === undefined || key === navigation || key !== lower(key))) return null;
+  if (value === null) return { said: 'is a lookup column, and null under this name is refused too', advice: LEAVE_OUT };
+  return { said: `is a lookup column, and ${plain ? `a plain value (${typeof value === 'string' ? `'${value}'` : value})` : 'an object under this name'} does not set one`, advice: advice() };
+};
+// A Customer column has two navigation properties, named for the account and the contact, and none of its own name: text (an id among it) and null
+// are refused under it (live). `$parent` cannot set one, since no relationship of the spec places it. Another value was not measured.
+const customerProblem = (column) => (value) => (typeof value === 'string' || value === null ? {
+  said: `is a Customer column, which is a lookup, and ${value === null ? 'null' : `a plain value ('${value}')`} does not set one`,
+  advice: value ? `For a row that is already there: "${column}_account@odata.bind": "/accounts(<row id>)", or "${column}_contact@odata.bind": "/contacts(<row id>)".` : LEAVE_OUT,
+} : null);
 // How to set the lookup `rel` declares. `$parent` selects a sample row of a table that entities[] declares; `lookup` names the relationship
 // where the two tables have several (app-spec.js resolveParentRelationship).
 function bindAdvice(spec, rel) {
@@ -55,20 +87,20 @@ function bindAdvice(spec, rel) {
 }
 
 // The columns of a table whose values are looked at, by logical name, each with its check: the lookups relationships[] places on it, then its
-// declared columns. The primary name column is text whatever a columns[] entry of its name says. A Customer column is not looked at: `$parent`
-// cannot set one, and what the service answers to a plain value in it is not known.
+// declared columns. The primary name column is text whatever a columns[] entry of its name says.
 function checksOf(spec, entity) {
   const checks = new Map();
   for (const r of listOf(spec.relationships)) {
     const name = isRecord(r) && r.type === 'OneToMany' && lower(r.referencing) === lower(entity.schemaName) ? lower(r.lookup && r.lookup.schemaName) : '';
-    if (name && !checks.has(name)) checks.set(name, lookupProblem(() => bindAdvice(spec, r)));
+    if (name && !checks.has(name)) checks.set(name, lookupProblem(r.lookup.schemaName, () => bindAdvice(spec, r)));
   }
   const primary = lower(entity.primaryAttribute && entity.primaryAttribute.schemaName);
   for (const c of listOf(entity.columns)) {
     const name = isRecord(c) ? lower(c.schemaName) : '';
     if (!name || name === primary || checks.has(name)) continue;
-    if (c.type === 'Lookup') checks.set(name, lookupProblem(() => `Use "$parent", over a OneToMany relationship that declares this lookup, to bind a sample row, or "<navigation property>@odata.bind" for a row that is already there.`));
-    else if (Object.hasOwn(NUMBER_COLUMNS, String(c.type))) checks.set(name, numberProblem(`${NUMBER_COLUMNS[c.type]} (${c.type})`));
+    if (c.type === 'Lookup') checks.set(name, lookupProblem(c.schemaName, () => `Use "$parent", over a OneToMany relationship that declares this lookup, to bind a sample row, or "<navigation property>@odata.bind" for a row that is already there.`));
+    else if (c.type === 'Customer') checks.set(name, customerProblem(name));
+    else if (Object.hasOwn(NUMBER_COLUMNS, String(c.type))) checks.set(name, numberProblem(c.type, `${NUMBER_COLUMNS[c.type]} (${c.type})`));
   }
   return checks;
 }
@@ -77,8 +109,8 @@ const MAX_ROWS_NAMED = 10;
 const alsoIn = (rows) => (!rows.length ? '' : ` The same goes for row${rows.length === 1 ? '' : 's'} ${rows.slice(0, MAX_ROWS_NAMED).join(', ')}${rows.length > MAX_ROWS_NAMED ? ` and ${rows.length - MAX_ROWS_NAMED} more` : ''}.`);
 
 /**
- * The findings of a table's sample rows (as the author wrote them), one a column: the first row it is found in, and which others.
- * A column is found in whatever case a row writes it, since the service takes the value under neither spelling.
+ * The findings of a table's sample rows (as the author wrote them), one a column and way out of it: the first row it is found in, and which others.
+ * A column is found in whatever case a row writes it, since the service takes such a value under neither spelling.
  * @param {object} spec
  * @param {object} entity
  * @param {object[]} rows
@@ -95,10 +127,11 @@ function sampleRowValueFindings(spec, entity, rows, table = Object.keys(spec.sam
     for (const key of Object.keys(row)) {
       if (!checkOf.has(key)) checkOf.set(key, checks.get(key.toLowerCase()) || null);
       const check = checkOf.get(key);
-      const problem = check && check(row[key]);
+      const problem = check && check(row[key], key);
       if (!problem) continue;
-      const first = found.get(check);
-      if (!first) found.set(check, { row: i, key, problem, others: [] });
+      const same = `${key.toLowerCase()} ${problem.advice}`;
+      const first = found.get(same);
+      if (!first) found.set(same, { row: i, key, problem, others: [] });
       else if (![first.row, first.others.at(-1)].includes(i)) first.others.push(i); // a row can write one column twice, in two letter cases
     }
   });

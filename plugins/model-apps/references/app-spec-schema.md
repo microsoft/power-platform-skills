@@ -2185,11 +2185,12 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   anything for that table and names the rows it found, rather than guessing; rename one of them in the
   environment or the spec. Seeding reads those answers through the SDK's own view of its transport
   (`withTransport`); an SDK without one is refused before any sample row is looked up or written.
-- **A number column takes a number.** Text (`"lots"`, `"12 pcs"`, `"n/a"`), or only spaces, in an `Integer`, `BigInt`, `Decimal`, `Double` or
-  `Money` column is refused before anything is written, naming the table, the row and the column: Dataverse would refuse the row after the
-  tables were made. Write a number without quotes, or leave the column out. Text that may be read as a number (`"12"`, `"1,000"`) is sent as you wrote it.
+- **A number column takes a number.** Write it without quotes, or leave the column out (`null` does the same). What Dataverse refuses in an `Integer`,
+  `BigInt`, `Decimal`, `Double` or `Money` column is refused before anything is written, naming the table, the row and the column: any text in a
+  `Decimal`, `Money` or `BigInt` column (`"12"` too), and text that is no plain number (`"lots"`, `"$12"`, `""`) or `true` in every one. An `Integer`
+  column takes `"12"` and not `"1,000"` or `"1.5"`; a `Double` column takes all three.
 - **A lookup column takes no plain value.** `"new_customerid": "Northwind"` is refused before anything is written, since Dataverse refuses such a
-  row: bind the parent with `$parent`, or, for a row that is already in the environment, write
+  row (one with `null` or an object under the lookup's lower-case name as well, and one with text or `null` in a `Customer` column): bind the parent with `$parent`, or, for a row that is already in the environment, write
   `"new_CustomerId@odata.bind": "/new_customers(<row id>)"`, whose name before `@` is the lookup's `schemaName` exactly as the relationship writes it.
 - **Lint, spec validation, and plans or builds that skip loading sample rows** warn about newer sample-row key findings, and about values a column cannot take.
   The warning explains what would stop a full build that loads these rows. Only key findings that stop both a 2.30.0 build and a current loading build remain errors.

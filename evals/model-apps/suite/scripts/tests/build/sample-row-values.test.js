@@ -115,14 +115,45 @@ test('one finding a column names the first row and the others, in whatever case 
   assert.deepEqual(twice({ contoso_effort: 'a' }, { contoso_effort: 'b', Contoso_Effort: 'c' }), [finding(' The same goes for row 1.')]);
 });
 
-// Whether the service takes each of these is not known, so none is refused: a spec that builds today goes on building.
-test('a value that may be read as a number, an empty one, and any that is not text are accepted everywhere and sent unchanged', async () => {
-  const values = ['12', ' 12 ', '-3.5', '1,000', '1.000,5', '(5)', '$12', '5%', '1e5', '1.5E-3', '0x1F', '2026-01-01', '\u0665', 'NaN', 'INF', '-Infinity', '', 0, 7.5, null, true, { a: 1 }];
+// What Dataverse answered to each value in a column of each type, measured live with one row a request (CreateMultiple): the types that took it. Each
+// other one was refused, so a build that sends it stops part way. Both directions are held: nothing that was taken may be refused here.
+const ANY = NUMBERS.map(([type]) => type);
+const NONE = [];
+const TEXT = ['Integer', 'Double'];
+const MEASURED = [
+  ['12', TEXT], [' 12 ', TEXT], ['+5', TEXT], ['1,000', ['Double']], ['1.5', ['Double']], ['1e5', ['Double']], ['.5', ['Double']], ['12.', ['Double']], [null, ANY], [12, ANY],
+  ...['', ' ', '  ', '\t', '\n', '\u00a0', 'abc', '12 pcs', 'n/a', '-', 'true', 'false', 'null', 'USD 12', '12d', '12L', 'one', '$12', '(5)', '0x1F', '1 000', '1.000,5', '\uff11\uff12', '\u0661\u0662', 'NaN', 'Infinity', '-INF', true].map((v) => [v, NONE]),
+];
+test('every value measured live is refused before anything is written exactly where Dataverse refuses it', () => {
+  assert.equal(MEASURED.length, 38);
+  for (const [type, what] of NUMBERS) for (const [value, taken] of MEASURED) {
+    const { errors } = validateAppSpec(specOf(named([{ contoso_effort: 3 }, { contoso_effort: value }]), { type }), { profile: 'deploy' });
+    if (taken.includes(type)) assert.deepEqual(errors, [], `${type} ${JSON.stringify(value)}`);
+    else assert.ok(errors.length === 1 && errors[0].startsWith(`sampleData['contoso_task'][1]: contoso_effort is ${what} (${type}), and `), `${type} ${JSON.stringify(value)}: ${errors}`);
+  }
+});
+
+test('a number written as text says what is wrong with it for its column, and never advises a number that would lose digits', async () => {
+  const LOSES = 'Written without quotes this number would lose digits, so leave the column out of the row and set the value after the build.';
+  for (const [type, value, said, advice = WRITE_A_NUMBER] of [
+    ['Money', '12', "and it does not take '12', which is text"], ['Decimal', '-1.50', "and it does not take '-1.50', which is text"], ['BigInt', '9007199254740991', "and it does not take '9007199254740991', which is text"],
+    ['BigInt', '9007199254740993', "and it does not take '9007199254740993', which is text", LOSES], ['Decimal', '12345678901.1234567891', "and it does not take '12345678901.1234567891', which is text", LOSES],
+    ['Double', '', 'and its value here is empty text'], ['Double', '$12', "and '$12' is not a plain number"], ['Integer', '1,000', "and '1,000' is not a plain whole number"], ['Integer', true, 'and true is not a number'],
+  ]) {
+    const what = NUMBERS.find(([t]) => t === type)[1];
+    await judgedEverywhere(specOf(named([{ contoso_effort: value }]), { type }), [refusal(0, 'contoso_effort', `${what} (${type})`, said, advice)], `${type} ${JSON.stringify(value)}`);
+  }
+});
+
+// What was not measured is not refused: a spec that may build today goes on being sent.
+test('a value Dataverse takes, or that was not measured, is accepted everywhere and sent unchanged', async () => {
+  const numbers = [0, 7.5, -3, null, false, { a: 1 }];
+  const values = { Integer: ['12', ' 12 ', '+5', '-3', '007', '5%', '2026-01-01', ...numbers], Double: ['12', '1,000', '1.5', '-3.5', '1e5', '1.5E-3', '.5', '12.', '5%', '2026-01-01', ...numbers], Decimal: numbers, Money: numbers, BigInt: numbers };
   for (const [type] of NUMBERS) {
-    const spec = specOf(named(values.map((v) => ({ contoso_effort: v }))), { type });
+    const spec = specOf(named(values[type].map((v) => ({ contoso_effort: v }))), { type });
     await judgedEverywhere(spec, [], type);
     const sent = buildSeedGroup({ spec, e: spec.entities[1], records: spec.sampleData.contoso_task, statusReasonValues: {} }).records.map((r) => r.body.contoso_effort);
-    assert.deepEqual(sent, values, type);
+    assert.deepEqual(sent, values[type], type);
   }
   // Text is what a text column holds, the name among them whatever a columns[] entry of its name says; an undeclared column's type is not known.
   const spec = specOf([{ contoso_name: 'lots', contoso_note: 'lots', contoso_other: 'lots' }]);
@@ -146,17 +177,33 @@ test('a plain value in a lookup column is refused with the advice to use $parent
   assert.match(adviceOf((s) => { s.relationships = []; s.entities[1].columns.push({ schemaName: 'contoso_ProjectId', displayName: 'Project', type: 'Lookup' }); }), /Use "\$parent", over a OneToMany relationship/);
 });
 
-test('$parent, a bind the row writes itself, null and an object are accepted everywhere, and sent as they were', async () => {
+// The navigation property of a lookup has its schema name: the service reads null and an object there.
+test('$parent, a bind the row writes itself, and null or an object under the navigation property are accepted everywhere, and sent as they were', async () => {
   const bind = { 'contoso_ProjectId@odata.bind': `/contoso_projects(${ID})` };
-  const rows = named([{ $parent: { entity: 'contoso_Project', match: { contoso_name: 'Apollo' } } }, bind, { contoso_projectid: null }, { contoso_ProjectId: { contoso_name: 'New' } }]);
+  const rows = named([{ $parent: { entity: 'contoso_Project', match: { contoso_name: 'Apollo' } } }, bind, { contoso_ProjectId: null }, { contoso_ProjectId: { contoso_name: 'New' } }]);
   const spec = specOf(rows);
   await judgedEverywhere(spec, [], 'accepted');
   const group = buildSeedGroup({ spec, e: spec.entities[1], records: spec.sampleData.contoso_task, statusReasonValues: {} });
-  assert.deepEqual(group.records.map((r) => [r.body, r.binds.length]), [[{ contoso_name: 'T0' }, 1], [{ contoso_name: 'T1', ...bind }, 0], [{ contoso_name: 'T2', contoso_projectid: null }, 0], [{ contoso_name: 'T3', contoso_ProjectId: { contoso_name: 'New' } }, 0]]);
-  // A Customer column takes no $parent, and what the service answers to a plain value in it is not known.
-  const customer = specOf(named([{ contoso_buyerid: 'Fabrikam' }]));
-  customer.entities[1].columns.push({ schemaName: 'contoso_BuyerId', displayName: 'Buyer', type: 'Customer' });
-  assert.deepEqual(validateAppSpec(customer, { profile: 'deploy' }).errors, []);
+  assert.deepEqual(group.records.map((r) => [r.body, r.binds.length]), [[{ contoso_name: 'T0' }, 1], [{ contoso_name: 'T1', ...bind }, 0], [{ contoso_name: 'T2', contoso_ProjectId: null }, 0], [{ contoso_name: 'T3', contoso_ProjectId: { contoso_name: 'New' } }, 0]]);
+});
+
+test('null or an object under a lookup\'s logical name, and text or null in a Customer column, are refused as the service refuses them', async () => {
+  const [at0, last] = ["sampleData['contoso_task'][0]: ", 'Leave the column out of the row.'];
+  const bindParent = /does not set one\. .* Use "\$parent" to bind a sample row of contoso_Project/;
+  const errorsOf = (row) => { const spec = specOf(named([row])); spec.entities[1].columns.push({ schemaName: 'contoso_BuyerId', displayName: 'Buyer', type: 'Customer' }); return validateAppSpec(spec, { profile: 'deploy' }).errors; };
+  await judgedEverywhere(specOf(named([{ contoso_projectid: null }])), [refusal(0, 'contoso_projectid', 'a lookup column', 'and null under this name is refused too', last)], 'null under the logical name');
+  const [object] = errorsOf({ contoso_projectid: { contoso_name: 'New' } });
+  assert.ok(object.startsWith(`${at0}contoso_projectid is a lookup column, and an object under this name`) && bindParent.test(object), object);
+  for (const value of [ID, 'Fabrikam', '', null]) {
+    const errors = errorsOf({ contoso_buyerid: value });
+    assert.ok(errors.length === 1 && errors[0].startsWith(`${at0}contoso_buyerid is a Customer column, which is a lookup, and `), String(errors));
+    assert.ok(errors[0].endsWith(value ? '"contoso_buyerid_account@odata.bind": "/accounts(<row id>)", or "contoso_buyerid_contact@odata.bind": "/contacts(<row id>)".' : last), errors[0]);
+  }
+  for (const row of [{}, { 'contoso_buyerid_account@odata.bind': `/accounts(${ID})` }]) assert.deepEqual(errorsOf(row), []);
+  // A row to be bound and one to be left empty need two different things, so each is told.
+  const spec = specOf(named([{ contoso_projectid: null }, { contoso_projectid: 'Apollo' }, { contoso_projectid: null }]));
+  const { errors } = validateAppSpec(spec, { profile: 'deploy' });
+  assert.deepEqual(errors.map((e) => [/\]\[(\d)\]/.exec(e)[1], /The same goes for row 2\.$/.test(e)]), [['0', true], ['1', false]]);
 });
 
 test('the command refuses the rows before it opens the workspace; without --sample-data it builds as it did', async () => {
