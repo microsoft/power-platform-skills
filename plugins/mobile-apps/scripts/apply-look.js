@@ -455,7 +455,24 @@ function replaceable(file) {
 
 /** True when `source` exports a named binding `name`. */
 function hasNamedExport(source, name) {
-  return new RegExp(`\\bexport\\s+(?:(?:const|let|var|function)\\s+${name}\\b|\\{[^}]*\\b${name}\\b[^}]*\\})`).test(source);
+  if (new RegExp(`\\bexport\\s+(?:const|let|var|function)\\s+${name}\\b`).test(source)) {
+    return true;
+  }
+  // Parse each specifier inside `export { ... }` so renamed exports such as
+  // `export { look as other }` (which only exports `other`) are rejected, while
+  // `export { look }` and `export { myLook as look }` are accepted.
+  const listRe = /\bexport\s*(?!type\b)\{([^}]*)\}/g;
+  let match;
+  while ((match = listRe.exec(source)) !== null) {
+    for (const raw of match[1].split(',')) {
+      const cleaned = raw.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      if (!cleaned || /^type\s+/.test(cleaned)) continue;
+      const asMatch = cleaned.match(/^[A-Za-z_$][\w$]*\s+as\s+([A-Za-z_$][\w$]*)$/);
+      const exportedName = asMatch ? asMatch[1] : cleaned;
+      if (exportedName === name) return true;
+    }
+  }
+  return false;
 }
 
 // ─── Declarative Host Look Wiring ────────────────────────────────────────────

@@ -32,10 +32,10 @@ silently replace them with Config v6.
 
 | Condition | Action |
 |---|---|
-| `brand/look.ts` exists (or installed host supports `PowerAppsLook`) | **Highest priority (preferred).** Use [Declarative Look](#declarative-look-brandlookts--preferred-on-supporting-hosts): preserve `const customConfig = { look }` in `tamagui.config.ts`, leave `app/_layout.tsx` untouched, and do **not** overwrite `{ look }` with legacy `appLightTheme`/`appDarkTheme` exports. When approved custom light/dark palettes exist (`brand/tokens.ts` / `brand/tokens.dark.ts`), wire them via `light: brandTokens.color` / `dark: darkTokens.color` in `brand/look.ts` (or re-run `apply-look.js`). |
-| Legacy host (no `brand/look.ts`) and approved design includes a custom dark palette | Apply brand-import mode plus the conditional dark-palette branch below; require its approved artifact and export shape. |
-| Legacy host (no `brand/look.ts`) and `brand/tokens.ts` exists | Apply the brand-import implementation below. |
-| `## Design` requires custom tokens but `brand/tokens.ts` is missing | Materialize the approved tokens first, then apply Declarative Look (supporting hosts) or brand-import mode (legacy hosts). |
+| (`brand/look.ts` exists or installed host supports `PowerAppsLook`) **and** `app/_layout.tsx` does **not** import legacy `appLightTheme`/`appDarkTheme` or `../brand/fonts` | **Highest priority (preferred).** Use [Declarative Look](#declarative-look-brandlookts--preferred-on-supporting-hosts): preserve `const customConfig = { look }` in `tamagui.config.ts`, leave `app/_layout.tsx` untouched, and do **not** overwrite `{ look }` with legacy `appLightTheme`/`appDarkTheme` exports. When approved custom light/dark palettes exist (`brand/tokens.ts` / `brand/tokens.dark.ts`), wire them via `light: brandTokens.color` / `dark: darkTokens.color` in `brand/look.ts` (or re-run `apply-look.js`). |
+| Legacy host (no `brand/look.ts`), or an upgraded host whose `app/_layout.tsx` still imports `appLightTheme`/`appDarkTheme` or `../brand/fonts`, and approved design includes a custom dark palette | Retain legacy wiring so `app/_layout.tsx` imports keep working: apply brand-import mode plus the conditional dark-palette branch below; require its approved artifact and export shape. |
+| Legacy host (no `brand/look.ts`), or an upgraded host whose `app/_layout.tsx` still imports legacy theme/font exports, and `brand/tokens.ts` exists | Retain legacy wiring: apply the brand-import implementation below. |
+| `## Design` requires custom tokens but `brand/tokens.ts` is missing | Materialize the approved tokens first, then apply Declarative Look (eligible supporting hosts) or brand-import mode (legacy hosts / legacy layouts). |
 | No custom design tokens exist | Verify the template calls `createPowerAppsTamaguiConfig({})`; make no config edit. |
 
 The alias-only path is now a verification step. The host factory already

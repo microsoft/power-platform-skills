@@ -602,7 +602,7 @@ test('uses declarative brand/look.ts on hosts supporting PowerAppsLook without t
   assert.doesNotMatch(defaultLook, /fonts:/);
   assert.match(fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8'), /display:\s*\{ family: 'Inter',/);
 
-  // Hand-edited brand/look.ts is protected without --replace, and missing `look` export blocks rewire.
+  // Hand-edited brand/look.ts is protected without --replace, and missing/aliased-away `look` export blocks rewire.
   fs.writeFileSync(path.join(root, 'brand', 'look.ts'), 'export const customOnly = {};\n');
   const blockedOverwrite = applyLook({ workingDir: root, direction: 'saas' });
   assert.equal(blockedOverwrite.status, 'blocked');
@@ -610,6 +610,17 @@ test('uses declarative brand/look.ts on hosts supporting PowerAppsLook without t
   const blockedRewire = applyLook({ workingDir: root });
   assert.equal(blockedRewire.status, 'blocked');
   assert.match(blockedRewire.problems[0], /does not export `look`/);
+
+  // `export { look as other }` exports only `other`, not `look` — must stay blocked.
+  fs.writeFileSync(path.join(root, 'brand', 'look.ts'), 'const look = {};\nexport { look as other };\n');
+  const blockedAliasedAway = applyLook({ workingDir: root });
+  assert.equal(blockedAliasedAway.status, 'blocked');
+  assert.match(blockedAliasedAway.problems[0], /does not export `look`/);
+
+  // `export { customLook as look }` exports `look` — must succeed when wiring directly.
+  fs.writeFileSync(path.join(root, 'brand', 'look.ts'), "import { brandTokens } from './tokens';\nimport { darkTokens } from './tokens.dark';\nconst customLook = { light: brandTokens.color, dark: darkTokens.color };\nexport { customLook as look };\n");
+  const okAliasedToLook = applyLook({ workingDir: root });
+  assert.equal(okAliasedToLook.status, 'ok');
 
   // Following the suggested `--replace` recovery regenerates brand/look.ts from brand/tokens*.ts.
   const recovered = applyLook({ workingDir: root, replace: true });
