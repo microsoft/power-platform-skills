@@ -77,11 +77,11 @@ test('the command line host is the only module that loads the factory from outsi
   assert.deepEqual(named(/require\((['"])[^'"]*command-line-redaction(?:\.js)?\1\)/), ['scripts/host/engine-node-core.js']);
   assert.deepEqual(named(/\bopenCommandLineReading\b/), ['scripts/host/command-line-redaction.js', 'scripts/host/engine-node-core.js'], 'the reading is made in one module and handed to the factory in one other');
   // The engine's side: the public entry passes the factory a fourth argument of its own only — EMBEDDING, a fixed module constant
-  // whose two members are the maker of the SDK's host functions and the early check of an App Spec, neither of which the command line
-  // may load — never a reading, and never anything a host hands it.
+  // whose members are the maker of the SDK's host functions, the early check of an App Spec, the operations with a hosted file and the reads
+  // of the hosted sample-data plan, none of which the command line may load — never a reading, and never anything a host hands it.
   const entry = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'index.js'), 'utf8');
   assert.deepEqual(entry.match(/createEngineWithProfile\([^)]*\)/g), ['createEngineWithProfile(taken.ports, taken.profile, taken.options, EMBEDDING)', 'createEngineWithProfile(host, profile, rest, EMBEDDING)']);
-  assert.deepEqual(entry.match(/^const EMBEDDING = .*$/gm), ["const EMBEDDING = Object.freeze({ sdkHost: (views) => require('./transport/sdk-host.js').sdkHostFunctions(views), earlyCheck: () => require('./contract/unsupported-items.js') });"]);
+  assert.deepEqual(entry.match(/^const EMBEDDING = .*$/gm), ["const EMBEDDING = Object.freeze({ sdkHost: (views) => require('./transport/sdk-host.js').sdkHostFunctions(views), earlyCheck: () => require('./contract/unsupported-items.js'), hosted: () => require('./hosted-operations.js'), planReads: () => require('./transport/data-plan-reads.js') });"]);
 });
 
 test('the factory rule reads ES-module loads too, and a first-party consumer in a sibling plugin is reported', () => {

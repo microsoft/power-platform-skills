@@ -17,7 +17,8 @@ can be enabled.
 | `app.teardown.plan` | yes | on | off | the engine, over the host's per-call ports |
 | `app.teardown` | yes | on | off | the engine, over the host's environment and journal ports (the command line's `scripts/teardown-model-app.js --apply`) |
 | `app.build` | under `local` yes; under `hosting` **no — policy only** | on | later | under `local`, the engine over the host's files and environment ports (the command line's `scripts/build-model-app.js --apply`); under `hosting`, nothing: a call is refused `OPERATION_NOT_CALLABLE` |
-| `data.plan`, `data.add` | yes | on | off | the engine, over the host's per-call ports |
+| `data.plan` | yes | on | on | under `local`, the engine, from the spec alone; under `hosting`, the engine, reading the environment over the host's invocation ports ("The sample-data plan", below) |
+| `data.add` | yes | on | off | the engine, over the host's per-call ports |
 
 The callable names are the operations in `engine/operations/registry.js`. The policy-only names are
 `POLICY_ONLY_OPERATIONS` in `engine/contract/request-policy.js` (none today), plus, per profile, the registered
@@ -33,7 +34,7 @@ name is in both lists, or in neither. For a policy-only name, a profile's cell d
   The refusal has `outcome: 'nothing'` and `retry: false`, and its details are
   `{ operation, profile, cell }`. A name the policy does not know is still `UNKNOWN_OPERATION`.
 
-So a hosted engine today validates, lints and renders, and nothing else. Every other hosting cell is
+So a hosted engine today validates, lints and renders a spec, and plans its sample data; nothing else. Every other hosting cell is
 `later` or `off`, the general Web API request (`dataverse.request`) and the reads included. The read-only
 Web API request (`dataverse.read`: one GET, sent once, of a target the model-app download reads, never a
 `$batch`, under the bound environment) is `later`, and the two App Spec facets that put a maker's code into the
@@ -55,9 +56,8 @@ The `hosting` profile turns on seven rules, all `off` under `local`. Two of them
 because who holds a role is the environment administrator's decision; `chartMeasurePrimaryCount` refuses a
 chart whose `measure` is not a count (`HOSTED_CHART_MEASURE_UNSUPPORTED`), because a chart's series is its
 table's primary key. Rules are checked for every operation that carries an App Spec, apart from the three
-authoring ones (validate, lint, render); under `hosting` every such operation is `later` or `off`, so today
-neither of the two refuses any operation a hosted engine admits; the early check below lists what they would
-refuse. A refusal names the App Spec section and
+authoring ones (validate, lint, render); under `hosting` the sample-data plan is the one that is on, and the early
+check below lists what they refuse. A refusal names the App Spec section and
 index it is about (`personas`, `fieldSecurityProfiles` or `charts`), and the safe projection a hosted caller
 receives keeps that section.
 
@@ -91,6 +91,73 @@ has one more field, `unsupported`: everything in the spec that a build would be 
 
 `spec.render` also takes `envLabel` on a hosted engine (doc view only, never beside `envUrl`): the environment
 to name in the design document, in the words `envUrl` gives it. It is text: no port, token or service is read for it.
+
+## The sample-data plan
+
+A hosted `data.plan` answers what adding the spec's sample rows would do in the environment now, by the sample-data step ALONE, as
+`data.add` runs it: no table, column or status reason is made first, as a whole build would. It is the same name as the
+command line's and another operation: `engine/operations/catalog/data.plan.json` names a `hostedModule`, the file a hosted
+engine runs, describes and loads under that name in place of the command line's. Only the public entry, `engine/index.js`, names
+the list of such files (`engine/hosted-operations.js`), so the command line cannot load one. The command line's `data.plan` counts the rows
+of a spec, asks the environment nothing, and is unchanged.
+
+- **Input:** `{ spec }`, the rows in it. The request policy decides on that spec as for a plan or a build, `enabledKinds` included, so
+  every table's rows have a key and are at most 200. The invocation is the one every native operation takes (`ports`, `target`,
+  `deadlineMs`, `maxResponseBytes`, and `app`: the app the host opened the plan for, which the spec must name).
+- **Reads only, and only of what it plans.** It is handed a read session and nothing else, and `engine/transport/data-plan-reads.js` admits
+  exactly the reads it makes: the app's solution, the definitions of the tables the spec has sample rows for, and their sample rows,
+  looked up by the key. The last is admitted only for an entity set and id column that this session was told by a definition read of
+  one of those tables. A table takes about a dozen GETs. A plan makes at most 1000, and at most 20 for one table.
+- **It agrees with the step.** The key, the rows as they are sent, their parents and the lookup of the rows there are the sample-data step's own
+  functions (`engine/build/live-data-plan.js` says which). `scripts/tests/data-plan-live.test.js` plans, runs `data.add` on the
+  same environment, and holds what it did to the plan: the same inserts, none, or a stop.
+
+| `status` | What it means | `approval` |
+|---|---|---|
+| `ready` | everything was decided and at least one row is missing | yes |
+| `nothing` | every row is there | no |
+| `stops` | the step would stop, for certain: a table's `stops` says at what (below) | no |
+| `undecided` | something could not be decided, whatever else is known | no |
+
+Each of `tables` has `exists`, `owner` (`app`: the spec makes it and the app's solution holds it, unmanaged; else `other`), `key`, and its
+`rows` by position, each `present`, `missing` or `undecided`. A row is `missing` only when the environment answered the whole
+lookup and its option values stand. What would stop the step is in the table's `stops`:
+
+| `stops` | |
+|---|---|
+| `table-missing` | the table is not there |
+| `column-not-secured` | a column the spec secures is there, and not secured |
+| `rows-refused` | two rows are one under the key, or their parents go in a circle |
+| `status-reason` | a row has a `statusReason`. The step takes a reason's value from the run that made the reason, and alone it has none. It stops at the table even when every row is there |
+
+What is not decided is in its `undecided`, as `{ what, why }`:
+
+| `what` | What is then not known |
+|---|---|
+| `table` | whether it exists, and so everything of it |
+| `owner` | whose table it is; its rows are still answered |
+| `key` | which column its rows are found by, and so its rows |
+| `columns` | whether the columns the spec secures are secured |
+| `rows` | which of its rows are there |
+| `values` | whether the option values of the rows not there stand; those there are still `present` |
+
+| `why` | |
+|---|---|
+| `forbidden`, `failed` | the read was answered 401 or 403; or failed in another way |
+| `partial` | the answer was not the whole one, or not one the step could match. A next-page link that is not the same lookup, or was followed before, is one: it is not followed |
+| `limit` | it would take more reads than a plan makes |
+| `ambiguous` | two rows there could be the one sample row: the step stops at it too |
+| `value` | an option value the live table does not have, or has under another option's label, or that is not of the live column's kind (one number for a choice, a list for a multi-select) |
+| `no-key`, `refused` | nothing says how a row is found; the step refuses the table's rows |
+
+**`approval` is what an approval is bound to, whole:** the environment, app and solution; for each table its id, entity set, owner and key, and the
+option values its rows use with their live labels; for each row its key, and either the id it was found under or the values and
+parents that would be sent. The engine does not sign it, and it does not name the maker. The host adds its own identity and
+expiry, and plans again before it writes: a row added in between is then `present`, and the approval no longer matches.
+
+An option renamed in the environment still stands when nothing there says its number is another option's, as in a view filter
+(`engine/features/tables/filter-labels.js`); `approval` then has its live label for the maker to see. The plan does not check
+that every other column a row fills exists, nor that the account may create rows.
 
 ## Ports are inert declarations
 

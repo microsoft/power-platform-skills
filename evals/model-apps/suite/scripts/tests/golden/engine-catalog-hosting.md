@@ -9,6 +9,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `spec.validate` | Check an App Spec against the schema and deploy rules, without touching an environment. | no | — |
 | `spec.lint` | Validate and lint an App Spec (schema errors first, then authoring advice), without touching an environment. | no | `files` when appDir is given |
 | `spec.render` | Render an App Spec for review: the whole-app preview, form wireframes, or the design document. | no | `environment` when view is doc and envUrl is given |
+| `data.plan` | Preview what adding the spec's sample data would do in the environment now: each table, how its rows are found, and which are there, missing or not decided. Reads only. | no | the host's ports, given with each call |
 
 Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
 
@@ -48,6 +49,16 @@ Not offered under this profile: `spec.render.envUrl`, when view is doc and envUr
 | `entity` | string | no | form view only: the table whose forms to draw (default: every form) |
 | `envUrl` | string | no | doc view only: the environment whose app roles to read and label the document with |
 | `envLabel` | string | no | doc view only: the environment to label the document with, as text; nothing is read from it |
+
+## `data.plan`
+
+Preview what adding the spec's sample data would do in the environment now: each table, how its rows are found, and which are there, missing or not decided. Reads only.
+
+Every App Spec feature the spec uses must be allowed (see the feature list below).
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | object | yes | the App Spec, with its sampleData |
 
 ## App Spec features allowed
 

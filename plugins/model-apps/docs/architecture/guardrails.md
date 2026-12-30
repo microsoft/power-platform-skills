@@ -144,7 +144,7 @@ they need is declared too: the engine services (`services`, `conditionalServices
 running plugin's version), refused by name as `SERVICE_UNAVAILABLE` at admission when the host did not give one, and
 the views run() is handed (`uses`, `tokens`), so a run gets a frozen context of exactly those, and only a run whose
 tokens go to a port its input needs reads the token source, the identity or the redactor.
-A native operation (`native: true`, today `app.read` and `app.teardown.plan`) is handed no port at all: it declares the views it may call
+A native operation (`native: true`, today `app.read`, `app.teardown.plan` and a hosted engine's `data.plan`) is handed no port at all: it declares the views it may call
 (`views: [...]`, each one of the catalogue in `engine/contract/native-views.js`, checked by the registry when it loads the operation's descriptor: at the first ask for the operation, and for every operation by `operations-catalog.js --check`), and
 the engine hands it frozen groups holding only those members. Its crossings are its declared views, in the baseline's
 own `declared` group (`<operation file> <view>`, counted once however often it is called), and not counted again among

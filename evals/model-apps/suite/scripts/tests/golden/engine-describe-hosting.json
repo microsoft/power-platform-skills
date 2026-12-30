@@ -140,6 +140,28 @@
           }
         }
       }
+    },
+    {
+      "id": "data.plan",
+      "summary": "Preview what adding the spec's sample data would do in the environment now: each table, how its rows are found, and which are there, missing or not decided. Reads only.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [],
+      "conditionalCapabilities": [],
+      "features": "spec",
+      "native": true,
+      "input": {
+        "type": "object",
+        "required": [
+          "spec"
+        ],
+        "properties": {
+          "spec": {
+            "type": "object",
+            "description": "the App Spec, with its sampleData"
+          }
+        }
+      }
     }
   ],
   "features": [

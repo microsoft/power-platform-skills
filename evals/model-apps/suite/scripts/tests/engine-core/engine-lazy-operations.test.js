@@ -167,7 +167,7 @@ test('a defective descriptor fails its own operation\'s runs and the check of ev
   assert.equal(out.runs[0].ok, true);
   for (const run of [out.runs[1], out.runs[2]]) assert.match((run.thrown && run.thrown.message) || '', /spec\.lint/, JSON.stringify(run));
   assert.equal(out.runs[3].ok, true);
-  assert.equal(child({ CHECK_EVERY: '1' }).checked, Object.keys(implementationRequires()).length, 'the check of every descriptor counts every registered operation');
+  assert.equal(child({ CHECK_EVERY: '1' }).checked, Object.keys(implementationRequires()).filter((id) => !id.endsWith(' (hosted)')).length, 'the check of every descriptor counts every registered operation');
 });
 
 // A request refused for its shape is answered from the request and the operation asked for. The names a refusal may quote (every
@@ -517,7 +517,7 @@ const isOperationFile = (m) => /^engine\/operations\/(?:shared\/)?[^/]+\.js$/.te
 
 test('creating the engine and --describe evaluate no module of an operation\'s run-body closure, read from the operation sources', async () => {
   const operations = operationFiles().map(runRoots);
-  assert.equal(operations.length, 38, `${operations.length} operation files were read`);
+  assert.equal(operations.length, 39, `${operations.length} operation files were read`);
   for (const { file, roots } of operations) assert.ok(roots.length, `${file}: no module of its run body was found, so the reading of its source is broken`);
   // The run-body closure of each operation: every plugin module a fresh process evaluates when it requires the operation's run
   // roots, nothing subtracted.

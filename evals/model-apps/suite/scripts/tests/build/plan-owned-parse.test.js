@@ -1479,7 +1479,7 @@ function defineTests() {
       'engine/index.js createEngine(): taken.ports | taken.profile | taken.options | EMBEDDING',
       "scripts/host/engine-node-core.js composeNodeEngine(): taken.ports | taken.profile | taken.options | {redaction:require('./command-line-redaction.js').openCommandLineReading,...(planGrant!==null?{stockBuildCliPlan:planGrant}:{}),}",
     ], "the factory's callers, and every argument each hands it");
-    assert.match(fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'index.js'), 'utf8'), /\nconst EMBEDDING = Object\.freeze\(\{ sdkHost: \(views\) => require\('\.\/transport\/sdk-host\.js'\)\.sdkHostFunctions\(views\), earlyCheck: \(\) => require\('\.\/contract\/unsupported-items\.js'\) \}\);\r?\n/, "the public entry's fourth argument is its own fixed, frozen embedding");
+    assert.match(fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'index.js'), 'utf8'), /\nconst EMBEDDING = Object\.freeze\(\{ sdkHost: \(views\) => require\('\.\/transport\/sdk-host\.js'\)\.sdkHostFunctions\(views\), earlyCheck: \(\) => require\('\.\/contract\/unsupported-items\.js'\), hosted: \(\) => require\('\.\/hosted-operations\.js'\), planReads: \(\) => require\('\.\/transport\/data-plan-reads\.js'\) \}\);\r?\n/, "the public entry's fourth argument is its own fixed, frozen embedding");
     // The grant's name: read by the factory, handed on by the engine's bindings to app.plan, which reads it; supplied by the Node host
     // in that one call alone, and never by the public entry.
     assert.deepEqual(files(where('stockBuildCliPlan')), ['engine/bindings.js', 'engine/create-with-profile.js', 'engine/operations/app-plan.js', 'scripts/host/engine-node-core.js'], 'the modules naming the grant');

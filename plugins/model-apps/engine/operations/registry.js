@@ -379,6 +379,9 @@ if (implementationIds.length !== OPERATION_IDS.length || OPERATION_IDS.some((id)
   throw new TypeError('engine: engine/operations/index.js IMPLEMENTATIONS does not list exactly the registered operations; regenerate it');
 }
 
+// An operation's entry in the list of hosted files an engine was made with (engine/hosted-operations.js), or null.
+const hostedEntry = (hosted, id) => (hosted !== null && Object.prototype.hasOwnProperty.call(hosted, id) ? hosted[id] : null);
+
 /**
  * The registered operation of that id with its result schema, or undefined: its descriptor, loaded now if this is the first ask, and
  * checked in full (checkDescriptor). The id is looked up as the table's OWN key, so a name every object
@@ -387,12 +390,15 @@ if (implementationIds.length !== OPERATION_IDS.length || OPERATION_IDS.some((id)
  * called itself something else would run under another operation's policy. `record` is what this ask read of the descriptor, once
  * (readDescriptor), and checked: a description is built from it, a run admitted with it and its answer assembled from its result
  * schema. `op` is the descriptor itself, for the two members the record leaves to its reader (`mutates`, `refusal`).
+ * `hosted`: the operations that run from a file of their own on a hosted engine (engine/hosted-operations.js), whose descriptor is then that file's, checked
+ * the same way. Only the public entry names that list (engine/index.js EMBEDDING), so the command line can neither load nor describe one.
  * @param {string} id
+ * @param {object | null} [hosted]
  * @returns {{ op: object, record: object } | undefined}
  */
-function findChecked(id) {
+function findChecked(id, hosted = null) {
   if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(DESCRIPTORS, id)) return undefined;
-  const op = DESCRIPTORS[id]();
+  const op = (hostedEntry(hosted, id)?.descriptor || DESCRIPTORS[id])();
   const declared = op && op.id; // read once: the message quotes what was compared
   if (declared !== id) throw new TypeError(`engine: engine/operations/index.js lists '${id}' for a file that declares ${JSON.stringify(declared)}; regenerate it`);
   return { op, record: checkDescriptor(op, id) };
@@ -429,9 +435,10 @@ function pathTokensOf(profileName) {
  * runs rather than at creation. Node keeps no module whose evaluation threw, so each later run tries it again and fails alike, and
  * the other operations keep running. Once loaded, a module is in the require cache and this is a lookup.
  * @param {object} op a registered operation
+ * @param {object | null} [hosted] the operations with a hosted file (findChecked)
  */
-function loadImplementation(op) {
-  IMPLEMENTATIONS[op.id]();
+function loadImplementation(op, hosted = null) {
+  (hostedEntry(hosted, op.id)?.implementation || IMPLEMENTATIONS[op.id])();
 }
 
 module.exports = { OPERATION_IDS, findOperation, findChecked, allOperations, checkDescriptor, inputPropertyProblem, loadImplementation, pathTokensOf };
