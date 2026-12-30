@@ -88,14 +88,14 @@ function sampleDataShapes() {
 const digestOf = (shapes) => createHash('sha256').update(JSON.stringify(shapes)).digest('hex');
 const toHex = (bits) => bits.join('').match(/.{1,4}/g).map((b) => parseInt(b.padEnd(4, '0'), 2).toString(16)).join('');
 
-/** The shapes with what 2.30.0 said of each (`accepted`, `built`). A shape added or changed without recording again is refused. */
+/** The shapes with what 2.30.0 said of each. A shape added or changed without recording again is refused. */
 function shapesWithVerdicts() {
   const shapes = sampleDataShapes();
   const golden = JSON.parse(fs.readFileSync(GOLDEN, 'utf8'));
   if (golden.count !== shapes.length || golden.digest !== digestOf(shapes)) throw new Error('the shapes are not the ones the golden was recorded from: record it again (see the head of this file)');
   const bits = (hex) => [...hex].flatMap((h) => [...parseInt(h, 16).toString(2).padStart(4, '0')]);
-  const [accepted, built] = [bits(golden.accepted), bits(golden.built)];
-  return shapes.map((s, i) => ({ ...s, accepted: accepted[i] === '1', built: built[i] === '1' }));
+  const [accepted, built, linted] = [bits(golden.accepted), bits(golden.built), bits(golden.linted)];
+  return shapes.map((s, i) => ({ ...s, accepted: accepted[i] === '1', built: built[i] === '1', linted: linted[i] === '1' }));
 }
 
 module.exports = { shapesWithVerdicts };
@@ -106,6 +106,7 @@ if (require.main === module) {
   const { version } = JSON.parse(fs.readFileSync(path.join(root, '.plugin', 'plugin.json'), 'utf8'));
   if (version !== '2.30.0') { console.error(`the plugin at ${root} is ${version}, not 2.30.0`); process.exit(2); }
   const { validateAppSpec } = require(path.join(root, 'scripts', 'host', 'app-spec.js'));
+  const { lintSpec } = require(path.join(root, 'scripts', 'lint-app-spec.js'));
   const shapes = sampleDataShapes();
   const { buildSeedGroup } = require(path.join(root, 'engine', 'features', 'tables', 'entity-provision.js'));
   const seeds = (spec) => {
@@ -114,6 +115,7 @@ if (require.main === module) {
   const verdicts = (profile, also = () => true) => shapes.map((s) => (validateAppSpec(structuredClone(s.spec), { profile }).ok && also(structuredClone(s.spec)) ? 1 : 0));
   const bits = verdicts('structural');
   const built = verdicts('deploy', seeds);
-  fs.writeFileSync(GOLDEN, `${JSON.stringify({ release: version, count: shapes.length, digest: digestOf(shapes), accepted: toHex(bits), built: toHex(built) }, null, 1)}\n`);
+  const linted = shapes.map(({ spec }) => Number(lintSpec(structuredClone(spec)).ok));
+  fs.writeFileSync(GOLDEN, `${JSON.stringify({ release: version, count: shapes.length, digest: digestOf(shapes), accepted: toHex(bits), built: toHex(built), linted: toHex(linted) }, null, 1)}\n`);
   console.log(`${shapes.length} shapes, ${bits.filter(Boolean).length} accepted and ${built.filter(Boolean).length} built by ${version}`);
 }

@@ -469,15 +469,13 @@ function sampleRowKeyRoute(problem, errors, warnings, keyFindings, refusedBefore
   return keyFindings;
 }
 
-// A non-loading build keeps the released exact-repeat rule even when the new key finds the rows differently.
+// Outside a loading build, keep an error only when both the released and current rules refuse the rows.
 function reportSampleRowKey({ entity, table, rows, problem, errors, warnings, keyFindings, notLoaded, resolved }) {
   if (notLoaded) {
     const legacy = repeatsOlderKey(entity, resolved());
-    if (legacy) errors.push(sampleRowKeyFinding(table, entity, legacy, rows));
-    else if (problem) {
-      const note = refusesSampleRows(problem) ? 'Sample rows were not checked for loading on this run. A build with --sample-data would stop: ' : '';
-      warnings.push(note + sampleRowKeyFinding(table, entity, problem, rows));
-    }
+    if (legacy && refusesSampleRows(problem)) errors.push(sampleRowKeyFinding(table, entity, legacy, rows));
+    else if (legacy) warnings.push(`sampleData['${table}']: ${legacy.column} repeats in rows ${legacy.otherRow} and ${legacy.row}. An earlier build refused this repeat; the current build accepts it.`);
+    else if (problem) warnings.push((refusesSampleRows(problem) ? 'Sample rows were not checked for loading. A full build that loads these rows would stop: ' : '') + sampleRowKeyFinding(table, entity, problem, rows));
   } else {
     const into = sampleRowKeyRoute(problem, errors, warnings, keyFindings, () => repeatsOlderKey(entity, resolved()));
     if (into) into.push(sampleRowKeyFinding(table, entity, problem, rows));

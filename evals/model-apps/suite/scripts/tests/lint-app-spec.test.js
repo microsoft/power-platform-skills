@@ -30,6 +30,22 @@ test('a clean spec reports ok with no errors', () => {
   assert.strictEqual(r.profile, 'plan', 'the default profile is plan, not deploy');
 });
 
+test('the skill lint command succeeds on a sample-row warning without adding a flag', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-sample-rows-'));
+  const file = path.join(dir, 'app-spec.json');
+  try {
+    const spec = good();
+    spec.sampleData = { c_order: [{ c_name: 'Na' }, { c_name: 'na ' }] };
+    fs.writeFileSync(file, JSON.stringify(spec));
+    const report = JSON.parse(execFileSync(process.execPath, [CLI, '--spec', '@' + file, '--json'], { encoding: 'utf8' }));
+    assert.strictEqual(report.ok, true);
+    assert.deepStrictEqual(report.errors, []);
+    assert.match(report.warnings.join('\n'), /schema: Sample rows were not checked for loading\. A full build that loads these rows would stop: .*'na '.*'Na'/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // Regression contract. validateAppSpec defaults to the DEPLOY profile, which requires every generative
 // page to be implemented and every persona job to carry privileges. Both are deliberately absent
 // while a spec is being authored — which is exactly when the documented gates run this CLI — so a

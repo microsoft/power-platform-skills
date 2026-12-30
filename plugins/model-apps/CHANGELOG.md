@@ -7,7 +7,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 
 ## [2.31.1]
 
-- **Rebuild without loading sample rows:** Plans and builds that skip sample data now warn about newer sample-row checks instead of stopping.
+- **Rebuild without loading sample rows:** Lint, spec validation, and plans or builds that skip sample data now warn about newer sample-row findings instead of stopping.
 - **Safer sample data in 2.31.0:** When loading sample rows, builds check for values that could cause rows to be lost, added twice, or rejected after some rows have already been added.
 
 ## [2.31.0]

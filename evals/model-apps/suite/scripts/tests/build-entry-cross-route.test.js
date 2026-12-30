@@ -38,7 +38,7 @@ test('a data-stage apply warns about rows it will not load, but refuses them bef
       assert.match((load ? r.payload.errors : r.payload.warnings).join('\n'), /one value to Dataverse/);
       if (load) assert.ok(r.wire.every(({ method }) => method === 'GET'), name + ': no write before refusal');
       else {
-        assert.match(r.stderr, /Sample rows were not checked for loading.*--sample-data would stop/);
+        assert.match(r.stderr, /Sample rows were not checked for loading\. A full build that loads these rows would stop:/);
         assert.ok(r.wire.some(({ method }) => method !== 'GET'), name + ': the data-model step ran');
         assert.ok(!r.wire.some(({ body }) => /Acme|ACME/.test(String(body))), name + ': no sample row was sent');
       }

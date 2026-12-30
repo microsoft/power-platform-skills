@@ -3,7 +3,7 @@
 // guardrails, on an App Spec, without touching an environment.
 //   1. migrateAppSpec  - upgrade a legacy spec to schemaVersion 2 (mints page keys, rewrites name-refs). Skipping it lints a
 //                        shape the build never sees.
-//   2. validateAppSpec - the hard gate. Its errors are what `--apply` refuses on.
+//   2. validateAppSpec - the schema gate, without assuming the build will load sample rows.
 //   3. lintAppSpec     - advisory guardrails: errors AND warnings. The builder does NOT run this; it migrates and validates
 //                        only. The `lint:` findings are therefore ADDITIONAL to what the builder reports, which is the point -
 //                        the skill's plan gate is where they are meant to be caught.
@@ -35,9 +35,9 @@ function lintReport(rawSpec, opts, { facts, appSourceFileErrors } = {}) {
   }
   const spec = migrateAppSpec(rawSpec);
 
-  // validateAppSpec is the gate `--apply` enforces, so its findings are reported FIRST and tagged as such: an author who fixes
+  // Schema findings are reported FIRST and tagged as such: an author who fixes
   // lint advice while a schema error stands has fixed nothing.
-  const validation = validateAppSpec(spec, { profile }, facts);
+  const validation = validateAppSpec(spec, { profile, sampleDataNotLoaded: true }, facts);
   const validationErrors = (validation && validation.errors) || [];
   // validateAppSpec also emits non-blocking advisories the build narrates (e.g. a Customer-column description Dataverse will not
   // store). Dropping them here would make this report quieter than the build it stands in for, and would let `--strict` pass on

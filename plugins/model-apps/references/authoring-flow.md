@@ -787,7 +787,7 @@ Replace `<abs-path-to-app-spec.json>` with the actual absolute path to
 The CLI runs migration and `validateAppSpec` — the gates the build itself runs on load — plus
 the `lintAppSpec` authoring guardrails, which the builder does **not** run. It exits non-zero on
 errors. It validates under the `plan` profile, which allows pages that are still intents (they
-are generated in Phase 1.5, after this gate); `plan` relaxes only that rule. Errors are tagged
+are generated in Phase 1.5, after this gate). Fix sample-row warnings before a build that loads those rows. Errors are tagged
 `schema:` (the hard gate) or `lint:` (authoring guardrails); fix the `schema:` ones first,
 because lint advice on a spec that fails the gate is advice on a spec that cannot build.
 

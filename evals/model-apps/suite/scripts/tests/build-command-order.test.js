@@ -307,7 +307,7 @@ test('changed-only validates the full fallback strictly but warns on fast and no
   const seed = await f.run(['--changed-only']);
   assert.equal(seed.exit, 0, seed.stderr);
   assert.equal(seed.payload.changedOnly.decision, 'full');
-  assert.match(seed.payload.warnings.join('\n'), /--sample-data would stop/);
+  assert.match(seed.payload.warnings.join('\n'), /A full build that loads these rows would stop/);
   const baseline = writeSnapshot(f.workspace, { ...f.snapshot(), sampleDataApplied: true }, f.snapshot().generation);
   assert.ok(baseline.ok, 'an eligible baseline from an earlier apply that loaded these rows');
 
@@ -315,14 +315,14 @@ test('changed-only validates the full fallback strictly but warns on fast and no
   const noop = await f.run(planned);
   assert.equal(noop.exit, 0, noop.stderr);
   assert.equal(noop.payload.changedOnly.decision, 'noop');
-  assert.match(noop.payload.warnings.join('\n'), /--sample-data would stop/);
+  assert.match(noop.payload.warnings.join('\n'), /A full build that loads these rows would stop/);
   assert.deepEqual(f.orchestration, [], 'the no-op did not build');
 
   f.writePage('Edited');
   const fast = await f.run(planned);
   assert.equal(fast.exit, 0, fast.stderr);
   assert.equal(fast.payload.changedOnly.decision, 'fast');
-  assert.match(fast.payload.warnings.join('\n'), /--sample-data would stop/);
+  assert.match(fast.payload.warnings.join('\n'), /A full build that loads these rows would stop/);
 });
 
 test('today a generation moved during the build is detected after journal and approval, before fresh identity', async (t) => {
