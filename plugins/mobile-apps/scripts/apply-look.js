@@ -222,12 +222,29 @@ function withVibrantFill(palette, brand, { toward, minUiRatio = 3.0 }) {
   };
 }
 
+// Saturated dark-mode button fills (`primaryFill` -> `accentBase`) for built-in directions so
+// active dark primary CTAs stay visibly rich instead of inheriting pale pastel AA text accents
+// (which read like disabled buttons in dark mode). Every value meets >= 3.0:1 UI contrast on dark
+// canvas/surface and >= 4.5:1 AA text contrast with its paired ink.
+const DARK_PRIMARY_FILLS = {
+  saas: '#5B52EE',
+  product: '#65A058',
+  showcase: '#3B82F6',
+  'polished-inspection': '#3FB57A',
+  inspection: '#F97316',
+  airline: '#2B8AE2',
+};
+
 /** Ensures every emitted palette carries `primaryFill` and `onPrimary`, even without `--primary`. */
-function withDefaultFill(palette) {
+function withDefaultFill(palette, direction = null, mode = 'light') {
+  const defaultFill = mode === 'dark' && direction && DARK_PRIMARY_FILLS[direction]
+    ? DARK_PRIMARY_FILLS[direction]
+    : palette.primary;
+  const primaryFill = palette.primaryFill || defaultFill;
   return {
     ...palette,
-    primaryFill: palette.primaryFill || palette.primary,
-    onPrimary: palette.onPrimary || pickReadableInk(palette.primaryFill || palette.primary) || '#FFFFFF',
+    primaryFill,
+    onPrimary: palette.onPrimary || pickReadableInk(primaryFill) || '#FFFFFF',
   };
 }
 
@@ -812,8 +829,8 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
       if (light.primaryFill !== brand) adjusted.lightFill = light.primaryFill;
       if (dark.primaryFill !== brand) adjusted.darkFill = dark.primaryFill;
     } else {
-      light = withDefaultFill(light);
-      dark = withDefaultFill(dark);
+      light = withDefaultFill(light, direction, 'light');
+      dark = withDefaultFill(dark, direction, 'dark');
     }
     const kept = [files.light, files.dark].filter((file) => !replace && !replaceable(file));
     if (kept.length) {

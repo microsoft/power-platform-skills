@@ -558,8 +558,12 @@ Then execute, in order, using your own `EnterPlanMode` + `AskUserQuestion`:
      `Task`, passing `Approved native capabilities:` and
      `Approved connectors:` verbatim along with the foreground
      snapshot/evidence paths, plus the approved `## Screens` section with its
-     Data Contract. Present its result as the data model gate and require
-     approval before Step 11.
+     Data Contract. Present its result as the data model gate — **promoting any
+     unresolved domain questions or `DONE_WITH_CONCERNS` items (roles/personas,
+     region/team security scoping, implied parent write-backs such as updating
+     due dates on task completion) into explicit choices with recommended
+     defaults** rather than silently accepting footnotes — and require approval
+     before Step 11.
 
   **MUST forward the approved architecture in the direct architect prompt.**
   Include the exact native capabilities and connectors approved at the

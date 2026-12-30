@@ -53,8 +53,12 @@ import { gradients, shadows, type GradientName } from '@/tokens';
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
 // React Native has no `aria-pressed`, and browsers reject `aria-selected` on a button.
+// Emit both `aria-selected` and `accessibilityState={{ selected }}` on native so VoiceOver,
+// TalkBack, and static accessibility checks all detect selected segments and chips.
 const selectedState = (selected: boolean) =>
-  Platform.OS === 'web' ? { 'aria-pressed': selected } : { 'aria-selected': selected };
+  Platform.OS === 'web'
+    ? { 'aria-pressed': selected }
+    : { 'aria-selected': selected, accessibilityState: { selected } };
 
 // Tracks whether a child (such as `SelectSheet`) is already mounted inside a `BottomSheet` Modal,
 // preventing nested React Native `<Modal>` stacks that silently freeze on iOS UIKit.
@@ -1187,7 +1191,7 @@ export function ScreenHeader({
               <Text
                 fontFamily="heading"
                 fontSize={isAndroid ? 20 : 17}
-                lineHeight={isAndroid ? '26px' : '22px'}
+                lineHeight="1.3"
                 fontWeight={isAndroid ? '600' : '700'}
                 letterSpacing={isAndroid ? -0.3 : -0.2}
                 color="text0"
@@ -1244,7 +1248,7 @@ export function ScreenHeader({
             <Text
               fontFamily="heading"
               fontSize={16}
-              lineHeight="21px"
+              lineHeight="1.3"
               fontWeight="700"
               letterSpacing={-0.2}
               color="text0"
@@ -1326,11 +1330,11 @@ export function ScreenHeader({
             </Text>
           ) : null}
           <XStack items="center" gap="2" flexWrap="wrap">
-            {/* Explicit line height prevents wrapped multi-line titles from colliding on web. */}
+            {/* Relative unitless line height keeps multi-line titles readable across all Dynamic Type sizes. */}
             <Text
               fontFamily="heading"
               fontSize={isAndroid ? 28 : 32}
-              lineHeight={isAndroid ? '34px' : '38px'}
+              lineHeight="1.25"
               fontWeight="700"
               letterSpacing={-0.6}
               color="text0"
@@ -1402,7 +1406,7 @@ export function ModalHeader({
       <Text
         fontFamily="heading"
         fontSize={isAndroid ? 19 : 17}
-        lineHeight="24px"
+        lineHeight="1.35"
         fontWeight="700"
         color="text0"
         numberOfLines={1}
@@ -1773,8 +1777,8 @@ export function ConfirmDialog({
           borderWidth={1}
           borderColor="surface3"
         >
-          <AlertDialog.Title fontSize="6" lineHeight="24px" fontWeight="700" color="text0">{title}</AlertDialog.Title>
-          <AlertDialog.Description fontSize="4" lineHeight="22px" color="text1">{message}</AlertDialog.Description>
+          <AlertDialog.Title fontSize="6" lineHeight="1.35" fontWeight="700" color="text0">{title}</AlertDialog.Title>
+          <AlertDialog.Description fontSize="4" lineHeight="1.45" color="text1">{message}</AlertDialog.Description>
           <XStack gap="2" mt="2">
             <AlertDialog.Cancel asChild>
               <Button flex={1} minH={44} variant="outlined" borderColor="surface3" disabled={loading}>
@@ -1998,7 +2002,7 @@ export function BottomSheet({
       </YStack>
       <XStack px="4" py="2.5" items="center" justify="space-between" gap="3" borderBottomWidth={1} borderBottomColor="surface3">
         <YStack flex={1} gap="0.5" minW={0}>
-          <Text fontFamily="heading" fontSize="5" lineHeight="22px" fontWeight="700" color="text0" numberOfLines={1}>
+          <Text fontFamily="heading" fontSize="5" lineHeight="1.35" fontWeight="700" color="text0" numberOfLines={1}>
             {title}
           </Text>
           {subtitle && (
@@ -3364,17 +3368,28 @@ export function SelectionBar({
         </Text>
         {visibleActions.map((act, idx) => {
           const isPrimary = !act.destructive && idx === visibleActions.length - 1;
-          const bg = act.destructive ? 'statusOverdueBg' : isPrimary ? 'accentBase' : 'accentSoft';
-          const fg = act.destructive ? 'statusOverdue' : isPrimary ? 'accentOnAccent' : 'text0';
+          const bg = act.disabled
+            ? 'surface2'
+            : act.destructive
+              ? 'statusOverdueBg'
+              : isPrimary
+                ? 'accentBase'
+                : 'accentSoft';
+          const fg = act.disabled
+            ? 'text2'
+            : act.destructive
+              ? 'statusOverdue'
+              : isPrimary
+                ? 'accentOnAccent'
+                : 'text0';
           return (
             <Button
               key={act.label}
               minH={44}
               px="3"
-              rounded="3"
+              rounded="full"
               bg={bg}
               disabled={act.disabled}
-              opacity={act.disabled ? 0.5 : 1}
               transition="quicker"
               scale="press:0.97"
               onPress={() => { triggerHaptic('light'); act.onPress(); }}

@@ -1111,7 +1111,7 @@ Column shapes that have non-obvious gotchas (handle carefully):
   | Boolean | `Microsoft.Dynamics.CRM.BooleanAttributeMetadata` | `DefaultValue`, `OptionSet` with `TrueOption`/`FalseOption` |
   | Choice (picklist) | `Microsoft.Dynamics.CRM.PicklistAttributeMetadata` | `OptionSet` with `IsGlobal: false`, `OptionSetType: "Picklist"`, `Options[]` — **option integer values start at `100000000` and increment by 1** |
   | Lookup | via `RelationshipDefinitions` — see 1:N skeleton above | — |
-  | Image | `Microsoft.Dynamics.CRM.ImageAttributeMetadata` | `MaxSizeInKB` (default 10240), `CanStoreFullImage` |
+  | Image | `Microsoft.Dynamics.CRM.ImageAttributeMetadata` | `MaxSizeInKB` (default 10240), `CanStoreFullImage: true` (default — required so photos are not truncated to 144 px thumbnails) |
   | File | `Microsoft.Dynamics.CRM.FileAttributeMetadata` | `MaxSizeInKB` |
 
   **Common mistake:** omitting `FormatName` on String columns and `DateTimeBehavior` on DateTime columns. Both are required — Dataverse rejects the POST without them.
@@ -1136,12 +1136,13 @@ Column shapes that have non-obvious gotchas (handle carefully):
   }
   ```
 - **Image** — `@odata.type: Microsoft.Dynamics.CRM.ImageAttributeMetadata`,
-  `MaxSizeInKB` and `CanStoreFullImage`. Dataverse always reports
-  `MaxHeight: 144` and `MaxWidth: 144` for the generated thumbnail; those values
-  cannot be changed and must not be used as full-image dimensions. Set
-  `CanStoreFullImage: true` when users must inspect or download the retained
-  full-size image. Updating this setting requires retrieving the complete
-  current `ImageAttributeMetadata`, changing the writable property, sending a
+  `MaxSizeInKB` (default `10240`) and `CanStoreFullImage: true` (**default on every
+  new Image column**; set `false` only when the maker explicitly requests
+  thumbnail-only icons/avatars). Dataverse always reports `MaxHeight: 144` and
+  `MaxWidth: 144` for the generated thumbnail; without `CanStoreFullImage: true`,
+  evidence and detail photos stay blurry 144 px thumbnails. Updating an existing
+  column's `CanStoreFullImage` requires retrieving the complete current
+  `ImageAttributeMetadata`, changing the writable property, sending a
   full-definition `PUT`, and publishing customizations.
 - **File** — `@odata.type: Microsoft.Dynamics.CRM.FileAttributeMetadata`, `MaxSizeInKB` required
 

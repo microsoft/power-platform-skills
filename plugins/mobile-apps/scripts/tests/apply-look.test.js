@@ -539,3 +539,23 @@ test('scopes fontsReady hook injection strictly to RootLayout when a helper comp
   assert.match(restored, /function ThemedStatusBar\(\)/);
   assert.doesNotMatch(restored, /fontsReady|useAppFonts/);
 });
+
+test('built-in directions emit saturated WCAG-verified dark primaryFill distinct from pale text accents', (t) => {
+  for (const dir of directionNames()) {
+    const root = makeApp(t, { plan: null });
+    assert.equal(applyLook({ workingDir: root, direction: dir }).status, 'ok', dir);
+    const darkSource = fs.readFileSync(path.join(root, 'brand', 'tokens.dark.ts'), 'utf8');
+    const readDark = (key) => {
+      const m = new RegExp(`\\b${key}:\\s*'(#[0-9A-F]{6})'`).exec(darkSource);
+      assert.ok(m, `${dir} dark missing ${key}`);
+      return m[1];
+    };
+    const fill = readDark('primaryFill');
+    const ink = readDark('onPrimary');
+    const bg = readDark('bg');
+    const surface = readDark('surface');
+    assert.ok(contrast(fill, bg) >= 3.0 && contrast(fill, surface) >= 3.0, `${dir} dark primaryFill UI contrast`);
+    assert.ok(contrast(fill, ink) >= 4.5, `${dir} dark onPrimary text contrast`);
+    assert.notEqual(fill, readDark('primary'), `${dir} dark primaryFill should stay richer than pale text primary`);
+  }
+});
