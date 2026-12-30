@@ -966,7 +966,7 @@ function createGenpageBackend(host) {
         // create (it reads the page before sending again) instead of making a second page under a new id. The id is bound before the SDK is made, so a create whose record
         // is written and whose SDK then fails is resumed the same way: by reading the page first.
         let turnOut = {};
-        let id;
+        let id, compiledNow; // compiledNow: what this attempt compiled (outputToSend), when an earlier output is recorded to tell it from
         if (turnReq) {
           if (turnReq.held) given = turnReq.held.pageId;
           id = (given === undefined ? String(newId()) : given).toLowerCase();
@@ -1015,13 +1015,12 @@ function createGenpageBackend(host) {
           // against the page's entries, so an entry keeps what the spec could not state. Without a turn id, a create plans as it always did.
           const edits = turnReq ? planEdits(fields, page, { specBindings: turnReq.request.specBindings }) : planEdits(fields, page);
           // The page's conversation holds this very turn: the create was applied, so a field that differs is someone's change since, which is not put back (finishing-page.js).
-          // The compiled output is held to what the caller recorded, and only for a page found before this call sent anything: one this call made was compiled now.
+          // The compiled output is held to what the caller recorded, or to what this attempt compiled: the page may be the one it sent.
           const applied = turnReq && turnReq.held && turnHeldIn(page.conversation, turn);
-          const runtime = (gateFirst && compiledSent) || null;
-          if (applied || runtime) {
+          if (applied || compiledSent) {
             const own = turnReq.request.specBindings ? { connectorBindings: page.connectorBindings, actionBindings: page.actionBindings } : {};
-            const held = applied ? { ...fields, ...own, ...Object.fromEntries(edits.map((e) => [e.key, e.value])) } : page;
-            finishingPage().changedSinceSent({ ...finishingPage().contentMarks(held, sha256Of), runtime }, page, id, sha256Of);
+            const wanted = applied ? { ...fields, ...own, ...Object.fromEntries(edits.map((e) => [e.key, e.value])) } : page;
+            finishingPage().changedSinceSent({ sent: { ...finishingPage().contentMarks(wanted, sha256Of), runtime: compiledSent || null }, later: compiledNow ? [compiledNow] : [] }, page, id, sha256Of);
           }
           if (gateFirst) await gate();
           if (edits.length) {
@@ -1094,6 +1093,7 @@ function createGenpageBackend(host) {
         } catch (error) {
           throw notSent(error);
         }
+        if (compiledSent) compiledNow = await finishingPage().outputToSend(sdk, id, sha256Of);
         await gate();
 
         const warnings = [];
@@ -1179,8 +1179,8 @@ function createGenpageBackend(host) {
         // A caller's turn id (see create): normalized and held to its record before the page is read, and bound once its turn is known - after the page is read, before
         // anything is planned or sent. An update a create continues under its own turn was bound by that create.
         const continued = args[TURN_CONTINUATION];
-        // A run that finishes what an earlier upload left (finishing-page.js): `{ sent }`, the marks of what that run sent; `owed: true` when that was an update whose publish is owed: with something to write, this one is then held to
-        // the fields it writes, and its source to `sourceSha256` (the base marker's hash); and `replace: true` to write over whatever the page holds instead of stopping. Not part of a turn's request.
+        // A run that finishes what an earlier upload left: what it holds the page to (finishing-page.js heldBy); `owed: true` when that was an update whose publish is owed: with something to write, this one is held to what it writes;
+        // `replace: true` to write over whatever the page holds instead of stopping; and `onSend(marks)`, told what is about to be sent. Not part of a turn's request.
         const { finishing } = args;
         const turnReq = !turnRequested(args) ? null : continued !== undefined ? continuedTurnOf(id, args, continued) : await turnRequestOf('update', id, args);
         if (turnReq) args = turnReq.args;
@@ -1218,13 +1218,13 @@ function createGenpageBackend(host) {
         const planFor = (page) => planEdits(fields, page, { specBindings });
         const fingerprint = fingerprintOf(fields);
         let edits = planFor(baseline);
-        if (finishing && !finishing.replace) finishingPage().changedForUpdate(finishing, baseline, id, sha256Of, edits);
+        const held = finishing && finishingPage().heldBy(finishing, fields, Boolean(turnReq && turnReq.held) && !turnHeldIn(baseline.conversation, turn), sha256Of);
+        if (held && !held.replace && (!held.owed || !edits.length)) finishingPage().changedSinceSent(held, baseline, id, sha256Of);
         // This very turn was applied (the page's conversation holds it): a field that differs is someone's change since, not this update's to write again.
         if (edits.length && turnReq && turnReq.held && turnHeldIn(baseline.conversation, turn)) {
-          finishingPage().changedSinceSent(finishingPage().contentMarks({ ...projectionOf(baseline), ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of), baseline, id, sha256Of);
+          finishingPage().changedSinceSent({ sent: finishingPage().contentMarks({ ...projectionOf(baseline), ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of) }, baseline, id, sha256Of);
         }
-        // Replacing a page whose compiled output is not what was sent: the SDK keeps the output of a source and tables that are the same, so it is taken out of the copy and made again.
-        const recompile = Boolean(finishing && finishing.replace && finishing.sent.runtime) && ![null, finishing.sent.runtime].includes(finishingPage().contentMarks(baseline, sha256Of).runtime);
+        const recompile = held ? finishingPage().remakes(held, baseline, sha256Of) : false;
         if (!edits.length && !recompile) {
           // A draft of a page that already holds the content saves nothing, and whether the content is live is not known here (see above): not published, and not said to be pending either.
           // It answers as a draft even when the caller also handed in a receipt of a publish - the receipt only ever stops a publish, a draft sends none, and a `fingerprint` in a draft's
@@ -1264,7 +1264,7 @@ function createGenpageBackend(host) {
         };
 
         const apply = async () => {
-          if (recompile) await sdk.removeElement('genPage', id, '/bag/output');
+          if (recompile === 'changed') await sdk.removeElement('genPage', id, '/bag/output');
           for (const { key, value } of edits) {
             // `updateElement` replaces a value the page has; `addElement` adds the key a page does not carry yet (a model, a binding).
             if (key === 'source' || key === 'name' || baseline[key] !== undefined) await sdk.updateElement('genPage', id, `/${key}`, value);
@@ -1283,6 +1283,7 @@ function createGenpageBackend(host) {
         } catch (error) {
           throw genpageError(`the update of generative page ${who()} was refused before anything was written: ${messageOf(error)}`, { code: error && error.code, cause: error, outcome: 'nothing', pageId: id });
         }
+        if (held) await finishingPage().beforeSend(sdk, held, baseline, id, sha256Of, edits);
         // A first send the service refused with a throttle wrote nothing, and is waited out and sent again - the SDK's version check runs again on each push (pushThroughThrottle).
         const waited = [];
         const budget = budgetOf(args);
