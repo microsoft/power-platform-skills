@@ -193,6 +193,17 @@ test('form EDIT -> full + debt-candidate (placement verified at build time); ADD
   assert.strictEqual(ra.debt.length, 0);
 });
 
+// A full build never deletes a form, so the form stays in the environment: the debt is what keeps a later changed-only run from
+// calling the app converged.
+test('form REMOVED -> full + debt named by the form', () => {
+  const removed = spec();
+  removed.forms = [];
+  const r = C.classifyChanges(removed, spec());
+  assert.strictEqual(r.verdict, 'full');
+  assert.deepStrictEqual(r.debt.map((d) => [d.artifactType, d.reason]), [['form', 'form-removed']]);
+  assert.match(r.debt[0].identity, /new_x.*Main/);
+});
+
 test('MIXED: a fast page edit + an unsupported chart edit -> verdict FULL (the chart forces it) with chart debt', () => {
   const cur = spec();
   cur.pages[0].__contentSha = 'psha2'; // would be a fast page shape alone
