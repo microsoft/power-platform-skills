@@ -33,6 +33,7 @@ function scenario({
   subscribeError,
   unsubscribeFailures = 0,
   deleteTokenFailures = 0,
+  tokens = ['token'],
   storageStore = new Map(),
 } = {}) {
   const calls = [];
@@ -42,6 +43,8 @@ function scenario({
   const tokenRefresh = [];
   const messages = [];
   const heldTokens = [];
+  const heldUnsubs = [];
+  let tokenIndex = 0;
   let permission = granted;
   let failures = tokenFailures;
   let unsubFailures = unsubscribeFailures;
@@ -62,7 +65,9 @@ function scenario({
         failures -= 1;
         throw new Error('SERVICE_NOT_AVAILABLE');
       }
-      return 'token';
+      const next = tokens[Math.min(tokenIndex, tokens.length - 1)];
+      tokenIndex += 1;
+      return next;
     },
     deleteToken: async () => {
       calls.push('deleteToken');
@@ -77,6 +82,8 @@ function scenario({
     },
     unsubscribeFromTopic: async (_messaging, topic) => {
       calls.push(`unsubscribe:${topic}`);
+      const held = heldUnsubs.shift();
+      if (held) await held;
       if (unsubFailures > 0) {
         unsubFailures -= 1;
         throw new Error('OFFLINE');
@@ -146,6 +153,12 @@ function scenario({
     holdNextToken: () => {
       let release;
       heldTokens.push(new Promise((resolve) => { release = resolve; }));
+      return release;
+    },
+    /** Keeps the next unsubscribeFromTopic() in flight until the returned function is called. */
+    holdNextUnsubscribe: () => {
+      let release;
+      heldUnsubs.push(new Promise((resolve) => { release = resolve; }));
       return release;
     },
     storageStore,
@@ -383,29 +396,127 @@ run('shared device: next user sign-in drains previous user pending unsubscribe b
   assert.equal(storageStore.has('powerapps.push.pendingUnsubscribes.v1'), false);
 });
 
-run('a hanging onTokenChange callback never blocks durable sign-out unsubscribe persistence or execution', async () => {
+run('a hanging onTokenChange callback never blocks sign-out cleanup OR the next user session sync', async () => {
   const storageStore = new Map();
   // Offline for both the cleanup attempt and the immediate signed-out retry:
-  const s = scenario({ unsubscribeFailures: 2, storageStore });
+  const s = scenario({ unsubscribeFailures: 2, tokens: ['token-a', 'token-b'], storageStore });
   const layout = s.hooks.mount();
-  // Never-resolving Dataverse callback during registration:
-  let releaseSync;
-  const pendingSync = new Promise((resolve) => { releaseSync = resolve; });
+  // Never-resolving Dataverse callback during User A's registration:
+  const neverResolves = new Promise(() => {});
   layout.render(() =>
-    s.api.usePushNotifications(true, undefined, 'opaque-user-a', () => pendingSync),
+    s.api.usePushNotifications(true, undefined, 'opaque-user-a', () => neverResolves),
   );
   await settle();
-  // Sign out while onTokenChange is still hanging:
+  // Sign out while User A's onTokenChange is still hanging forever:
   layout.render(() => s.api.usePushNotifications(false));
   await settle();
   assert.equal(storageStore.get('powerapps.push.pendingUnsubscribes.v1'), JSON.stringify(['opaque-user-a']));
   assert.equal(count(s.calls, 'unsubscribe:opaque-user-a'), 2);
-  // Resuming online drains the pending unsubscribe even while the old onTokenChange is still pending:
+  // Resuming online drains the pending unsubscribe even while User A's callback never resolved:
   s.resume();
   await settle();
   assert.equal(storageStore.has('powerapps.push.pendingUnsubscribes.v1'), false);
-  releaseSync();
+
+  // Now User B signs in while User A's promise is STILL pending forever: User B's sync must run immediately!
+  const userBSynced = [];
+  const userBRevoked = [];
+  storageStore.set('powerapps.push.pendingTokenRevocations.v1', JSON.stringify(['stale-token-a']));
+  layout.render(() =>
+    s.api.usePushNotifications(
+      true,
+      undefined,
+      'opaque-user-b',
+      (tok) => { userBSynced.push(tok); },
+      (tok) => { userBRevoked.push(tok); },
+    ),
+  );
   await settle();
+  assert.deepEqual(userBRevoked, ['stale-token-a']);
+  assert.deepEqual(userBSynced, ['token-b']);
+  assert.equal(storageStore.has('powerapps.push.pendingTokenRevocations.v1'), false);
+});
+
+run('concurrent sign-out persistence during an in-flight drain is never overwritten by an older snapshot', async () => {
+  const storageStore = new Map([
+    ['powerapps.push.pendingUnsubscribes.v1', JSON.stringify(['old-topic'])],
+  ]);
+  // First unsubscribe ('old-topic') succeeds once released; second ('new-topic') fails offline.
+  const s = scenario({ storageStore });
+  const releaseOldUnsub = s.holdNextUnsubscribe();
+  const host = s.hooks.mount();
+  // Mount User B which starts draining 'old-topic' (held in flight):
+  host.render(() => s.api.usePushNotifications(true, undefined, 'new-topic'));
+  await settle();
+  // While 'old-topic' drain is awaiting Firebase, User B signs out (persists 'new-topic'):
+  host.unmount();
+  await settle();
+  // Release 'old-topic' drain: it must remove ONLY 'old-topic', leaving 'new-topic' persisted until its own unsub completes!
+  const beforeRelease = JSON.parse(storageStore.get('powerapps.push.pendingUnsubscribes.v1'));
+  assert.deepEqual(beforeRelease.sort(), ['new-topic', 'old-topic']);
+  releaseOldUnsub();
+  await settle();
+  assert.equal(storageStore.has('powerapps.push.pendingUnsubscribes.v1'), false);
+  assert.deepEqual(topicCalls(s.calls), ['unsubscribe:old-topic', 'unsubscribe:new-topic']);
+});
+
+run('signing out mid-registerWith never lets the resolving registration erase persisted cleanup intent', async () => {
+  const storageStore = new Map();
+  // Offline for the cleanup unsubscribe attempt so the persisted topic must survive for restart:
+  const s = scenario({ unsubscribeFailures: 1, storageStore });
+  const releaseToken = s.holdNextToken();
+  const host = s.hooks.mount();
+  host.render(() => s.api.usePushNotifications(true, undefined, 'opaque-user-a'));
+  await settle();
+  // Sign out while registerWith is still awaiting getToken():
+  host.unmount();
+  await settle();
+  assert.equal(storageStore.get('powerapps.push.pendingUnsubscribes.v1'), JSON.stringify(['opaque-user-a']));
+  // Now getToken() resolves and registerWith finishes subscribing, followed by failed unsubscribe:
+  releaseToken();
+  await settle();
+  assert.equal(storageStore.get('powerapps.push.pendingUnsubscribes.v1'), JSON.stringify(['opaque-user-a']));
+});
+
+run('pending token deletion defers registration while offline, then registers a fresh token on resume', async () => {
+  const storageStore = new Map([['powerapps.push.pendingTokenDelete.v1', '1']]);
+  const s = scenario({ deleteTokenFailures: 1, tokens: ['fresh-token-b'], storageStore });
+  const synced = [];
+  const host = s.hooks.mount();
+  host.render(() =>
+    s.api.usePushNotifications(true, undefined, 'allUsers', (tok) => { synced.push(tok); }),
+  );
+  await settle();
+  // deleteToken failed offline -> must NOT have synced any stale token or marked registered!
+  assert.deepEqual(synced, []);
+  assert.equal(count(s.calls, 'getToken'), 0);
+  assert.equal(storageStore.get('powerapps.push.pendingTokenDelete.v1'), '1');
+
+  // Resume once back online -> deleteToken succeeds and fresh registration runs automatically:
+  s.resume();
+  await settle();
+  assert.equal(storageStore.has('powerapps.push.pendingTokenDelete.v1'), false);
+  assert.equal(count(s.calls, 'deleteToken'), 2);
+  assert.deepEqual(synced, ['fresh-token-b']);
+});
+
+run('onTokenRefresh after a pending deleteToken fetches the newly rotated token instead of syncing the revoked one', async () => {
+  const storageStore = new Map([['powerapps.push.pendingTokenDelete.v1', '1']]);
+  // Initial mount fails deleteToken once (deferred); next token refresh drains deleteToken and fetches rotated token:
+  const s = scenario({ deleteTokenFailures: 1, tokens: ['rotated-fresh-token'], storageStore });
+  const synced = [];
+  const host = s.hooks.mount();
+  host.render(() =>
+    s.api.usePushNotifications(true, undefined, 'allUsers', (tok) => { synced.push(tok); }),
+  );
+  await settle();
+  assert.deepEqual(synced, []);
+
+  // A refresh event arrives with the old/pre-delete token; deleteToken runs and invalidates it,
+  // so the wrapper must fetch via getToken() and sync 'rotated-fresh-token' instead of 'revoked-event-token'.
+  s.tokenRefresh.forEach((listener) => listener('revoked-event-token'));
+  await settle();
+  assert.equal(storageStore.has('powerapps.push.pendingTokenDelete.v1'), false);
+  assert.deepEqual(synced, ['rotated-fresh-token']);
 });
 
 run('out-of-order or post-sign-out token syncs are dropped by session and order guards', async () => {

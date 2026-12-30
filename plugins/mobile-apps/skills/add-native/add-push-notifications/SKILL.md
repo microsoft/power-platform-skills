@@ -181,7 +181,33 @@ function loadStorage(): AsyncStorageLike | null {
   }
 }
 
-async function readPendingList(key: string): Promise<string[]> {
+// Serialize AsyncStorage read-modify-write operations independently of Firebase / Dataverse network
+// calls so a drain awaiting the network can never overwrite concurrent additions from sign-out.
+let storageMutations: Promise<void> = Promise.resolve();
+const pendingItemGenerations = new Map<string, number>();
+let pendingTokenDeleteGen = 0;
+
+function pendingGenKey(key: string, value: string): string {
+  return `${key}\0${value}`;
+}
+
+function getPendingGeneration(key: string, value: string): number {
+  return pendingItemGenerations.get(pendingGenKey(key, value)) ?? 0;
+}
+
+function bumpPendingGeneration(key: string, value: string): number {
+  const next = getPendingGeneration(key, value) + 1;
+  pendingItemGenerations.set(pendingGenKey(key, value), next);
+  return next;
+}
+
+function runStorageMutation<T>(task: () => Promise<T>): Promise<T> {
+  const result = storageMutations.then(task, task);
+  storageMutations = result.then(() => undefined, () => undefined);
+  return result;
+}
+
+async function readPendingListRaw(key: string): Promise<string[]> {
   const storage = loadStorage();
   if (!storage) return [];
   try {
@@ -195,7 +221,7 @@ async function readPendingList(key: string): Promise<string[]> {
   }
 }
 
-async function writePendingList(key: string, items: readonly string[]): Promise<void> {
+async function writePendingListRaw(key: string, items: readonly string[]): Promise<void> {
   const storage = loadStorage();
   if (!storage) return;
   try {
@@ -210,45 +236,74 @@ async function writePendingList(key: string, items: readonly string[]): Promise<
   }
 }
 
-async function addPendingItem(key: string, value: string): Promise<void> {
-  const current = await readPendingList(key);
-  if (!current.includes(value)) {
-    await writePendingList(key, [...current, value]);
-  }
+function readPendingList(key: string): Promise<string[]> {
+  return runStorageMutation(() => readPendingListRaw(key));
 }
 
-async function removePendingItem(key: string, value: string): Promise<void> {
-  const current = await readPendingList(key);
-  if (current.includes(value)) {
-    await writePendingList(key, current.filter((item) => item !== value));
-  }
+function addPendingItem(key: string, value: string): Promise<number> {
+  const gen = bumpPendingGeneration(key, value);
+  return runStorageMutation(async () => {
+    const current = await readPendingListRaw(key);
+    if (!current.includes(value)) {
+      await writePendingListRaw(key, [...current, value]);
+    }
+    return gen;
+  });
 }
 
-async function hasPendingTokenDelete(): Promise<boolean> {
-  const storage = loadStorage();
-  if (!storage) return false;
-  try {
-    return (await storage.getItem(PENDING_TOKEN_DELETE_KEY)) === '1';
-  } catch {
-    return false;
-  }
+function removePendingItemIf(key: string, value: string, shouldRemove: () => boolean): Promise<void> {
+  return runStorageMutation(async () => {
+    if (!shouldRemove()) return;
+    const current = await readPendingListRaw(key);
+    if (current.includes(value)) {
+      await writePendingListRaw(key, current.filter((item) => item !== value));
+    }
+  });
 }
 
-async function setPendingTokenDelete(pending: boolean): Promise<void> {
-  const storage = loadStorage();
-  if (!storage) return;
-  try {
-    if (pending) await storage.setItem(PENDING_TOKEN_DELETE_KEY, '1');
-    else await storage.removeItem(PENDING_TOKEN_DELETE_KEY);
-  } catch {
-    // Best-effort persistence.
-  }
+function hasPendingTokenDelete(): Promise<boolean> {
+  return runStorageMutation(async () => {
+    const storage = loadStorage();
+    if (!storage) return false;
+    try {
+      return (await storage.getItem(PENDING_TOKEN_DELETE_KEY)) === '1';
+    } catch {
+      return false;
+    }
+  });
+}
+
+function markPendingTokenDelete(): Promise<number> {
+  const gen = ++pendingTokenDeleteGen;
+  return runStorageMutation(async () => {
+    const storage = loadStorage();
+    if (!storage) return gen;
+    try {
+      await storage.setItem(PENDING_TOKEN_DELETE_KEY, '1');
+    } catch {
+      // Best-effort persistence.
+    }
+    return gen;
+  });
+}
+
+function clearPendingTokenDeleteIf(shouldClear: () => boolean): Promise<void> {
+  return runStorageMutation(async () => {
+    if (!shouldClear()) return;
+    const storage = loadStorage();
+    if (!storage) return;
+    try {
+      await storage.removeItem(PENDING_TOKEN_DELETE_KEY);
+    } catch {
+      // Best-effort persistence.
+    }
+  });
 }
 
 /**
  * Retries any persisted topic unsubscribes that previously failed (for example when a user signed
- * out offline). Returns the number of topics still pending so callers know whether to keep
- * watching for connectivity / app resume.
+ * out offline). Acknowledges each completed topic individually against the latest storage state
+ * with a generation check so concurrent sign-out additions are never erased.
  */
 async function drainPendingUnsubscribes(
   fcm: FirebaseMessaging,
@@ -256,23 +311,23 @@ async function drainPendingUnsubscribes(
   skipTopic?: string,
 ): Promise<number> {
   const pending = await readPendingList(PENDING_UNSUBSCRIBES_KEY);
-  if (pending.length === 0) return 0;
-  const remaining: string[] = [];
   for (const pendingTopic of pending) {
     // Defer clearing `skipTopic` until the new registration actually succeeds, so a failed
     // re-registration or mid-launch crash never drops a pending offline unsubscribe.
-    if (pendingTopic === skipTopic) {
-      remaining.push(pendingTopic);
-      continue;
-    }
+    if (pendingTopic === skipTopic) continue;
+    const gen = getPendingGeneration(PENDING_UNSUBSCRIBES_KEY, pendingTopic);
     try {
       await fcm.unsubscribeFromTopic(messaging, pendingTopic);
+      await removePendingItemIf(
+        PENDING_UNSUBSCRIBES_KEY,
+        pendingTopic,
+        () => getPendingGeneration(PENDING_UNSUBSCRIBES_KEY, pendingTopic) === gen,
+      );
     } catch {
-      remaining.push(pendingTopic);
+      // Keep persisted for the next retry.
     }
   }
-  await writePendingList(PENDING_UNSUBSCRIBES_KEY, remaining);
-  return remaining.length;
+  return (await readPendingList(PENDING_UNSUBSCRIBES_KEY)).length;
 }
 
 /**
@@ -282,37 +337,43 @@ async function drainPendingUnsubscribes(
  */
 async function drainPendingTokenDelete(fcm: FirebaseMessaging, messaging: Messaging): Promise<boolean> {
   if (!(await hasPendingTokenDelete())) return false;
+  const gen = pendingTokenDeleteGen;
   if (typeof fcm.deleteToken !== 'function') {
-    await setPendingTokenDelete(false);
-    return false;
+    await clearPendingTokenDeleteIf(() => pendingTokenDeleteGen === gen);
+    return hasPendingTokenDelete();
   }
   try {
     await fcm.deleteToken(messaging);
-    await setPendingTokenDelete(false);
-    return false;
+    await clearPendingTokenDeleteIf(() => pendingTokenDeleteGen === gen);
+    return hasPendingTokenDelete();
   } catch {
     return true;
   }
 }
 
 /**
- * Retries any persisted Dataverse device-token revocations on the independent token-sync lane.
+ * Retries any persisted Dataverse device-token revocations, removing each revoked token against
+ * the latest storage state so concurrent additions are never overwritten.
  */
 async function drainPendingTokenRevocations(
   revokeHandler?: (token: string) => void | Promise<void>,
 ): Promise<number> {
   const pending = await readPendingList(PENDING_TOKEN_REVOCATIONS_KEY);
   if (pending.length === 0 || !revokeHandler) return pending.length;
-  const remaining: string[] = [];
   for (const token of pending) {
+    const gen = getPendingGeneration(PENDING_TOKEN_REVOCATIONS_KEY, token);
     try {
       await revokeHandler(token);
+      await removePendingItemIf(
+        PENDING_TOKEN_REVOCATIONS_KEY,
+        token,
+        () => getPendingGeneration(PENDING_TOKEN_REVOCATIONS_KEY, token) === gen,
+      );
     } catch {
-      remaining.push(token);
+      // Keep persisted for the next retry.
     }
   }
-  await writePendingList(PENDING_TOKEN_REVOCATIONS_KEY, remaining);
-  return remaining.length;
+  return (await readPendingList(PENDING_TOKEN_REVOCATIONS_KEY)).length;
 }
 
 export function isPushNotificationsAvailable(): boolean {
@@ -337,16 +398,20 @@ export async function revokePushRegistration(
     currentToken = null;
   }
   if (currentToken && onTokenRevoke) {
-    await addPendingItem(PENDING_TOKEN_REVOCATIONS_KEY, currentToken);
+    const gen = await addPendingItem(PENDING_TOKEN_REVOCATIONS_KEY, currentToken);
     try {
       await onTokenRevoke(currentToken);
-      await removePendingItem(PENDING_TOKEN_REVOCATIONS_KEY, currentToken);
+      await removePendingItemIf(
+        PENDING_TOKEN_REVOCATIONS_KEY,
+        currentToken,
+        () => getPendingGeneration(PENDING_TOKEN_REVOCATIONS_KEY, currentToken) === gen,
+      );
     } catch (error) {
       if (__DEV__) console.log('[push] token revocation deferred', error instanceof Error ? error.message : String(error));
     }
   }
   if (typeof fcm.deleteToken === 'function') {
-    await setPendingTokenDelete(true);
+    await markPendingTokenDelete();
     await drainPendingTokenDelete(fcm, messaging);
   }
 }
@@ -393,11 +458,10 @@ export function showPushMessage({ notification }: PushMessage): void {
 /**
  * Topic (un)subscriptions and FCM token invalidations run one at a time across effect runs and
  * across mounts so sign-out cleanup always completes before the next session registers. External
- * Dataverse token syncs run on an independent queue (`tokenSyncUpdates`) so a slow or hanging
- * backend callback can never stall durable unsubscribe persistence.
+ * Dataverse token syncs run on a per-session queue (isolated per effect run) so a hanging callback
+ * from a previous user can never stall sign-out persistence or block the next user's sync.
  */
 let topicUpdates: Promise<void> = Promise.resolve();
-let tokenSyncUpdates: Promise<void> = Promise.resolve();
 let activeSessionId = 0;
 
 function updateTopic(update: () => Promise<unknown>): void {
@@ -409,19 +473,10 @@ function updateTopic(update: () => Promise<unknown>): void {
   );
 }
 
-function enqueueTokenSync(task: () => Promise<unknown>): void {
-  tokenSyncUpdates = tokenSyncUpdates.then(task).then(
-    () => undefined,
-    (error: unknown) => {
-      if (__DEV__) console.log('[push] token sync failed', error instanceof Error ? error.message : String(error));
-    },
-  );
-}
-
 /**
  * Registers the signed-in user's device for push notifications, hands notifications that arrive
  * while the app is open to `onForegroundMessage`, keeps the topic subscription across token
- * refreshes, and notifies `onTokenChange` / `onTokenRevoke` on an independent non-blocking queue
+ * refreshes, and notifies `onTokenChange` / `onTokenRevoke` on an isolated per-session queue
  * (for apps syncing tokens to a Dataverse device-token table). On sign-out or topic change,
  * pending unsubscribes (and per-user FCM token deletion/revocation) are persisted to AsyncStorage
  * immediately and retried on signed-out launch, app resume (independently of notification
@@ -498,37 +553,52 @@ export function usePushNotifications(
     let registered = false;
     let lastSyncedToken: string | null = null;
     let tokenSyncOrder = 0;
+    // Isolated per-session token-sync chain: if a previous user's callback hangs indefinitely,
+    // signing in as the next user starts with a clean queue instead of blocking behind it.
+    let sessionTokenSync: Promise<void> = Promise.resolve();
 
-    // Run Dataverse token syncs off the topic queue with session/order guards so a slow or
-    // failing backend call can never stall sign-out unsubscribe persistence, and an older token
-    // never overwrites a newer one or fires after sign-out.
+    const enqueueSessionTokenSync = (task: () => Promise<unknown>): void => {
+      sessionTokenSync = sessionTokenSync.then(task).then(
+        () => undefined,
+        (error: unknown) => {
+          if (__DEV__) console.log('[push] token sync failed', error instanceof Error ? error.message : String(error));
+        },
+      );
+    };
+
+    const isCurrentSession = () => active && sessionId === activeSessionId;
+
     const scheduleTokenSync = (token: string) => {
-      if (!active || !tokenChangeHandler.current) return;
+      if (!isCurrentSession() || !tokenChangeHandler.current) return;
       lastSyncedToken = token;
       const order = ++tokenSyncOrder;
-      enqueueTokenSync(async () => {
-        if (!active || sessionId !== activeSessionId || order !== tokenSyncOrder) return;
+      enqueueSessionTokenSync(async () => {
+        if (!isCurrentSession() || order !== tokenSyncOrder) return;
         const handler = tokenChangeHandler.current;
         if (!handler) return;
         await drainPendingTokenRevocations(tokenRevokeHandler.current);
-        if (!active || sessionId !== activeSessionId || order !== tokenSyncOrder) return;
+        if (!isCurrentSession() || order !== tokenSyncOrder) return;
         await handler(token);
       });
     };
 
     const register = () =>
       updateTopic(async () => {
-        if (!active || registered) return;
-        // Drain any stale token deletion and topic unsubscribes from a prior offline sign-out
-        // before requesting a token or subscribing the new session.
-        await drainPendingTokenDelete(fcm, messaging);
+        if (!isCurrentSession() || registered) return;
+        // Drain any stale token deletion and topic unsubscribes from a prior offline sign-out.
+        // If token deletion is still pending (offline), defer registration rather than syncing a
+        // soon-to-be-invalidated token; the resume handler will register a fresh token once clear.
+        const stillPendingDelete = await drainPendingTokenDelete(fcm, messaging);
         await drainPendingUnsubscribes(fcm, messaging, topic);
-        if (!active || registered) return;
+        if (stillPendingDelete || !isCurrentSession() || registered) return;
         const result = await registerWith(push, topic);
-        registered = result.ok;
         if (result.ok) {
-          await removePendingItem(PENDING_UNSUBSCRIBES_KEY, topic);
-          scheduleTokenSync(result.value);
+          if (!isCurrentSession()) return;
+          registered = true;
+          await removePendingItemIf(PENDING_UNSUBSCRIBES_KEY, topic, isCurrentSession);
+          if (isCurrentSession()) {
+            scheduleTokenSync(result.value);
+          }
         }
         if (__DEV__) console.log('[push] registration', result.ok ? 'succeeded' : result.reason, result.ok ? '' : result.message ?? '');
       });
@@ -537,14 +607,19 @@ export function usePushNotifications(
     const stopMessages = fcm.onMessage(messaging, (message) => foregroundHandler.current(message));
     const stopTokenRefresh = fcm.onTokenRefresh(messaging, (nextToken) => {
       updateTopic(async () => {
-        if (!active) return;
-        await drainPendingTokenDelete(fcm, messaging);
+        if (!isCurrentSession()) return;
+        const hadPendingDelete = await hasPendingTokenDelete();
+        const stillPendingDelete = await drainPendingTokenDelete(fcm, messaging);
         await drainPendingUnsubscribes(fcm, messaging, topic);
-        if (!active || !isValidFcmTopic(topic)) return;
+        if (stillPendingDelete || !isCurrentSession() || !isValidFcmTopic(topic)) return;
         await fcm.subscribeToTopic(messaging, topic);
-        await removePendingItem(PENDING_UNSUBSCRIBES_KEY, topic);
-        if (typeof nextToken === 'string' && nextToken.length > 0) {
-          scheduleTokenSync(nextToken);
+        if (!isCurrentSession()) return;
+        await removePendingItemIf(PENDING_UNSUBSCRIBES_KEY, topic, isCurrentSession);
+        // If a pending deleteToken just invalidated the refresh event's token, fetch the newly
+        // rotated token before syncing so Dataverse never stores a revoked token.
+        const tokenToSync = hadPendingDelete ? await fcm.getToken(messaging) : nextToken;
+        if (isCurrentSession() && typeof tokenToSync === 'string' && tokenToSync.length > 0) {
+          scheduleTokenSync(tokenToSync);
         }
       });
     });
@@ -555,13 +630,13 @@ export function usePushNotifications(
     const appState = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
       updateTopic(async () => {
-        if (!active) return;
+        if (!isCurrentSession()) return;
         await drainPendingTokenDelete(fcm, messaging);
         await drainPendingUnsubscribes(fcm, messaging, topic);
       });
       if (tokenRevokeHandler.current) {
-        enqueueTokenSync(async () => {
-          if (active && sessionId === activeSessionId) {
+        enqueueSessionTokenSync(async () => {
+          if (isCurrentSession()) {
             await drainPendingTokenRevocations(tokenRevokeHandler.current);
           }
         });
@@ -569,7 +644,7 @@ export function usePushNotifications(
       if (!registered) {
         void notifications.getPermissionsAsync().then(
           ({ granted }) => {
-            if (active && granted) register();
+            if (isCurrentSession() && granted) register();
           },
           () => undefined,
         );
@@ -577,7 +652,10 @@ export function usePushNotifications(
     });
 
     return () => {
+      // Invalidate this session synchronously BEFORE persisting cleanup intent so any in-flight
+      // registerWith / refresh completion sees `isCurrentSession() === false` and cannot erase it.
       active = false;
+      activeSessionId += 1;
       appState.remove();
       stopMessages();
       stopTokenRefresh();
@@ -586,28 +664,34 @@ export function usePushNotifications(
       const tokenToRevoke = lastSyncedToken;
       const revokeHandler = tokenRevokeHandler.current;
 
-      // Persist unsubscribe & token-invalidation intent IMMEDIATELY (before waiting on any
-      // in-flight registration or slow callback) so sudden app termination cannot lose cleanup.
+      // Persist unsubscribe & token-invalidation intent IMMEDIATELY on the storage-only queue so
+      // sudden app termination or a hanging callback cannot lose cleanup.
       const persistTopic = isValidFcmTopic(topic)
         ? addPendingItem(PENDING_UNSUBSCRIBES_KEY, topic)
-        : Promise.resolve();
+        : Promise.resolve(0);
       const persistTokenDelete = usesTokenTable && typeof fcm.deleteToken === 'function'
-        ? setPendingTokenDelete(true)
-        : Promise.resolve();
+        ? markPendingTokenDelete()
+        : Promise.resolve(0);
 
       if (tokenToRevoke && revokeHandler) {
         const persistRevoke = addPendingItem(PENDING_TOKEN_REVOCATIONS_KEY, tokenToRevoke);
-        enqueueTokenSync(async () => {
-          await persistRevoke;
-          await drainPendingTokenRevocations(revokeHandler);
-        });
+        // Run revocation independently of `sessionTokenSync` so a hanging `onTokenChange` cannot stall it.
+        void persistRevoke
+          .then(() => drainPendingTokenRevocations(revokeHandler))
+          .catch((error: unknown) => {
+            if (__DEV__) console.log('[push] token revocation failed', error instanceof Error ? error.message : String(error));
+          });
       }
 
       updateTopic(async () => {
-        await Promise.all([persistTopic, persistTokenDelete]);
+        const [cleanupGen] = await Promise.all([persistTopic, persistTokenDelete]);
         if (isValidFcmTopic(topic)) {
           await fcm.unsubscribeFromTopic(messaging, topic);
-          await removePendingItem(PENDING_UNSUBSCRIBES_KEY, topic);
+          await removePendingItemIf(
+            PENDING_UNSUBSCRIBES_KEY,
+            topic,
+            () => getPendingGeneration(PENDING_UNSUBSCRIBES_KEY, topic) === cleanupGen,
+          );
         }
         if (usesTokenTable) {
           await drainPendingTokenDelete(fcm, messaging);
