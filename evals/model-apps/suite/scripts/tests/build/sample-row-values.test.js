@@ -19,6 +19,7 @@ const { unsupportedIn } = require(at('engine', 'contract', 'unsupported-items.js
 const { standInSdk, environment } = require('../../../engine/tests/helpers/sample-data-op-vectors.js');
 const operation = (id) => require(at('engine', 'operations', `${id}.js`));
 
+const ID = '00000000-0000-4000-8000-000000000001';
 const NOT_LOADED = 'Sample rows were not checked for loading. A full build that loads these rows would stop: ';
 const NUMBERS = [['Integer', 'a whole number column'], ['BigInt', 'a big integer column'], ['Decimal', 'a decimal number column'], ['Double', 'a floating point number column'], ['Money', 'a money column']];
 const table = (schemaName, displayName, columns) => ({ schemaName, displayName, pluralName: `${displayName}s`, primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns });
@@ -127,6 +128,35 @@ test('a value that may be read as a number, an empty one, and any that is not te
   const spec = specOf([{ contoso_name: 'lots', contoso_note: 'lots', contoso_other: 'lots' }]);
   spec.entities[1].columns.push({ schemaName: 'contoso_name', displayName: 'Name', type: 'Integer' });
   assert.deepEqual(validateAppSpec(spec, { profile: 'deploy' }).errors, []);
+});
+
+test('a plain value in a lookup column is refused with the advice to use $parent, wherever the rows are to be added', async () => {
+  const advice = 'Use "$parent" to bind a sample row of contoso_Project: "$parent": { "entity": "contoso_Project", "match": { "contoso_name": "..." } }. For a row that is already there: "contoso_ProjectId@odata.bind": "/<entity set name>(<row id>)".';
+  for (const [column, value, shown] of [['contoso_projectid', 'Apollo', "'Apollo'"], ['contoso_ProjectId', ID, `'${ID}'`], ['contoso_projectid', '', "''"], ['contoso_projectid', 7, '7'], ['contoso_projectid', true, 'true']]) {
+    const spec = specOf(named([{}, { [column]: value }]));
+    await judgedEverywhere(spec, [refusal(1, column, 'a lookup column', `and a plain value (${shown}) does not set one`, advice)], `${column} ${shown}`);
+  }
+  // Beside a bind that is right it is refused all the same: the service reads both.
+  const both = specOf(named([{ contoso_projectid: 'Apollo', $parent: { entity: 'contoso_Project', match: { contoso_name: 'Apollo' } } }]));
+  assert.equal(validateAppSpec(both, { profile: 'deploy' }).errors.length, 1);
+  // The advice names the relationship where two connect the tables, and says what else to do for a parent the spec does not declare.
+  const adviceOf = (change) => { const spec = specOf(named([{ contoso_projectid: 'Apollo' }])); change(spec); return validateAppSpec(spec, { profile: 'deploy' }).errors.find((e) => e.includes('is a lookup column')); };
+  assert.match(adviceOf((s) => s.relationships.push({ ...s.relationships[0], schemaName: 'contoso_other', lookup: { schemaName: 'contoso_OtherId', displayName: 'Other' } })), /"entity": "contoso_Project", "lookup": "contoso_ProjectId", "match"/);
+  assert.match(adviceOf((s) => { s.relationships[0].referenced = 'account'; }), /Set it with "contoso_ProjectId@odata\.bind": .*, or declare account in entities\[\], with sample rows of its own, and use "\$parent"\./);
+  assert.match(adviceOf((s) => { s.relationships = []; s.entities[1].columns.push({ schemaName: 'contoso_ProjectId', displayName: 'Project', type: 'Lookup' }); }), /Use "\$parent", over a OneToMany relationship/);
+});
+
+test('$parent, a bind the row writes itself, null and an object are accepted everywhere, and sent as they were', async () => {
+  const bind = { 'contoso_ProjectId@odata.bind': `/contoso_projects(${ID})` };
+  const rows = named([{ $parent: { entity: 'contoso_Project', match: { contoso_name: 'Apollo' } } }, bind, { contoso_projectid: null }, { contoso_ProjectId: { contoso_name: 'New' } }]);
+  const spec = specOf(rows);
+  await judgedEverywhere(spec, [], 'accepted');
+  const group = buildSeedGroup({ spec, e: spec.entities[1], records: spec.sampleData.contoso_task, statusReasonValues: {} });
+  assert.deepEqual(group.records.map((r) => [r.body, r.binds.length]), [[{ contoso_name: 'T0' }, 1], [{ contoso_name: 'T1', ...bind }, 0], [{ contoso_name: 'T2', contoso_projectid: null }, 0], [{ contoso_name: 'T3', contoso_ProjectId: { contoso_name: 'New' } }, 0]]);
+  // A Customer column takes no $parent, and what the service answers to a plain value in it is not known.
+  const customer = specOf(named([{ contoso_buyerid: 'Fabrikam' }]));
+  customer.entities[1].columns.push({ schemaName: 'contoso_BuyerId', displayName: 'Buyer', type: 'Customer' });
+  assert.deepEqual(validateAppSpec(customer, { profile: 'deploy' }).errors, []);
 });
 
 test('the command refuses the rows before it opens the workspace; without --sample-data it builds as it did', async () => {

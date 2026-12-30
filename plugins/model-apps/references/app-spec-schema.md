@@ -2188,6 +2188,9 @@ set a custom status with `statusReason`. All are topologically inserted and boun
 - **A number column takes a number.** Text (`"lots"`, `"12 pcs"`, `"n/a"`), or only spaces, in an `Integer`, `BigInt`, `Decimal`, `Double` or
   `Money` column is refused before anything is written, naming the table, the row and the column: Dataverse would refuse the row after the
   tables were made. Write a number without quotes, or leave the column out. Text that may be read as a number (`"12"`, `"1,000"`) is sent as you wrote it.
+- **A lookup column takes no plain value.** `"new_customerid": "Northwind"` is refused before anything is written, since Dataverse refuses such a
+  row: bind the parent with `$parent`, or, for a row that is already in the environment, write
+  `"new_CustomerId@odata.bind": "/new_customers(<row id>)"`, whose name before `@` is the lookup's `schemaName` exactly as the relationship writes it.
 - **Lint, spec validation, and plans or builds that skip loading sample rows** warn about newer sample-row key findings, and about values a column cannot take.
   The warning explains what would stop a full build that loads these rows. Only key findings that stop both a 2.30.0 build and a current loading build remain errors.
 - **A key on a column the spec does not declare**, that every row fills, is the rows' key when the column is a text one, ahead of the name: a row that a maker
