@@ -207,3 +207,26 @@ test('a Windows golden permits exactly one helper progress line on stderr, not o
   assert.throws(() => compare({ stdout: notice + command.stdout }), /stdout differs/);
   assert.throws(() => compare({ stderr: `prefix ${notice}${command.stderr}` }), /stderr differs/);
 });
+
+// A golden file run by its name passes for the runs it leaves to a pin (helpers/cli-goldens-suite.js), whatever the script now prints, so
+// its tests say which file compares them.
+test('the runs a golden file leaves to a pin are said, with the test file that runs them', () => {
+  const { leftToPins, notesOf, PINS } = require('../helpers/cli-goldens-suite.js');
+  const cases = require('../helpers/cli-cases-env-reads.js').all();
+  const { left, owners } = leftToPins(cases);
+  const counted = (script) => Object.values(owners[script]).reduce((sum, runs) => sum + runs, 0);
+  const scripts = Object.keys(left).filter((script) => Object.keys(left[script]).length > 0);
+  assert.ok(scripts.length > 5, 'the golden files leave runs to pins');
+  for (const script of scripts) {
+    assert.strictEqual(counted(script), Object.keys(left[script]).length, `${script}: every run left out has an owner`);
+  }
+  // Each test file named is the one that compares the records of its prefix, by the name it builds: reads-pins-${script...} in cli/reads-pinned.test.js.
+  for (const [prefix, file] of Object.entries(PINS)) assert.ok(fs.readFileSync(path.join(__dirname, '..', file), 'utf8').includes(`\`${prefix}\${script`), `${file} compares golden/${prefix}*.json`);
+  assert.deepStrictEqual(notesOf({ 'cli/reads-pinned.test.js': 13, 'cli/read-scripts-pinned.test.js': 1 }), [
+    '13 of its runs are not made here: scripts/tests/cli/reads-pinned.test.js runs them and compares the same output',
+    '1 of its runs is not made here: scripts/tests/cli/read-scripts-pinned.test.js runs it and compares the same output',
+  ]);
+  assert.deepStrictEqual(notesOf(undefined), []);
+  const suite = fs.readFileSync(require.resolve('../helpers/cli-goldens-suite.js'), 'utf8');
+  assert.match(suite, /for \(const note of notesOf\(owners\[script\]\)\) t\.diagnostic\(note\);/, 'and each test of a golden file says so');
+});
