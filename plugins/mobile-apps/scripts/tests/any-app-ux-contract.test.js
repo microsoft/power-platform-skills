@@ -125,10 +125,12 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
 
   const screenHeader = src.slice(src.indexOf('export function ScreenHeader'), src.indexOf('// ─── ModalHeader'));
   assert.match(screenHeader, /letterSpacing=\{-0\.6\}/, 'ScreenHeader display title should use tight optical tracking');
+  assert.match(screenHeader, /fontFamily="heading"/, 'ScreenHeader display title should use the heading font role');
 
   const modalHeader = src.slice(src.indexOf('export function ModalHeader'), src.indexOf('// ─── FormField'));
   assert.match(modalHeader, /Platform\.OS === 'android'/, 'ModalHeader must adapt to Android Material 3');
   assert.match(modalHeader, /name="close"/);
+  assert.match(modalHeader, /fontFamily="heading"/);
 
   const chips = src.slice(src.indexOf('export function FilterChipRow'), src.indexOf('// ─── SearchField'));
   assert.match(chips, /minH=\{44\}/);

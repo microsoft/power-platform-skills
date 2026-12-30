@@ -206,6 +206,7 @@ test('CLI rejects invalid arguments cleanly with exit code 1', (t) => {
     ['--working-dir', root, '--primary', '#0F5132'],
     ['--working-dir', root, '--direction', 'saas', '--primary', 'not-a-hex'],
     ['--working-dir', root, '--direction', 'does-not-exist'],
+    ['--working-dir', root, '--direction', 'saas', '--font-preset', 'not-a-preset'],
   ]) {
     const run = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
     assert.equal(run.status, 1, args.join(' '));
@@ -213,4 +214,222 @@ test('CLI rejects invalid arguments cleanly with exit code 1', (t) => {
     assert.equal(payload.status, 'blocked');
     assert.ok(payload.problems.length > 0);
   }
+});
+
+test('wires app-side expo-font brand/fonts.ts when @expo-google-fonts/* packages are installed, without host changes', (t) => {
+  const root = makeApp(t);
+
+  // Without @expo-google-fonts/lora installed yet: works cleanly on Inter with zero host check
+  // and surfaces `recommendedFontPackages` so the caller can offer the pure-JS install.
+  const missingPkg = applyLook({ workingDir: root, direction: 'showcase' });
+  assert.equal(missingPkg.status, 'ok');
+  assert.equal(missingPkg.fontPreset, undefined);
+  assert.deepEqual(missingPkg.recommendedFontPackages, ['@expo-google-fonts/lora']);
+  assert.equal(fs.existsSync(path.join(root, 'brand', 'fonts.ts')), false);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8'), /brand\/fonts/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8'), /useAppFonts/);
+
+  // Install pure-JS @expo-google-fonts packages (no host changes needed).
+  for (const pkg of ['lora', 'playfair-display', 'dm-sans', 'space-grotesk', 'jetbrains-mono']) {
+    const dir = path.join(root, 'node_modules', '@expo-google-fonts', pkg);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: `@expo-google-fonts/${pkg}`, version: '0.4.0' }));
+  }
+
+  const withEditorial = applyLook({ workingDir: root, direction: 'showcase' });
+  assert.equal(withEditorial.status, 'ok');
+  assert.equal(withEditorial.fontPreset, 'editorial');
+  assert.equal(withEditorial.recommendedFontPackages, undefined);
+  assert.ok(withEditorial.changedFiles.includes('brand/fonts.ts'));
+  const editorialTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(editorialTokens, /display:\s*\{ family: 'Lora',/);
+  assert.match(editorialTokens, /heading:\s*\{ family: 'Lora',/);
+  assert.match(editorialTokens, /body:\s*\{ family: 'Inter',/);
+
+  const fontsTs = fs.readFileSync(path.join(root, 'brand', 'fonts.ts'), 'utf8');
+  assert.match(fontsTs, /^\/\/ Written by apply-look\.js/);
+  assert.match(fontsTs, /import \* as ExpoFont from 'expo-font';/);
+  assert.match(fontsTs, /import \{ Lora_600SemiBold, Lora_700Bold \} from '@expo-google-fonts\/lora';/);
+  assert.match(fontsTs, /@tamagui\/config\/v6/);
+  assert.match(fontsTs, /@font-face\{font-family:/);
+  assert.match(fontsTs, /export function useAppFonts\(\): boolean/);
+
+  const editorialCfg = fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8');
+  assert.match(editorialCfg, /import \{ appFonts \} from '\.\/brand\/fonts';/);
+  assert.match(editorialCfg, /\bfonts: appFonts,/);
+  assert.doesNotMatch(editorialCfg, /createPowerAppsFontPreset/);
+
+  const editorialLayout = fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8');
+  assert.match(editorialLayout, /import \{ useAppFonts \} from '\.\.\/brand\/fonts';/);
+  assert.match(editorialLayout, /const fontsReady = useAppFonts\(\);/);
+  assert.match(editorialLayout, /\{fontsReady \? <Slot \/> : null\}/);
+
+  // Re-running with the same look is a no-op (idempotent).
+  const rerun = applyLook({ workingDir: root, direction: 'showcase' });
+  assert.equal(rerun.status, 'ok');
+  assert.deepEqual(rerun.changedFiles, []);
+
+  // Re-wiring without --direction / --font-preset preserves existing brand/fonts.ts.
+  const rewireOnly = applyLook({ workingDir: root });
+  assert.equal(rewireOnly.status, 'ok');
+  assert.equal(fs.existsSync(path.join(root, 'brand', 'fonts.ts')), true);
+  assert.match(fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8'), /useAppFonts/);
+
+  // Explicit --font-preset override replaces brand/fonts.ts cleanly without duplicating layout hooks.
+  const withLuxury = applyLook({ workingDir: root, direction: 'showcase', fontPreset: 'luxury' });
+  assert.equal(withLuxury.status, 'ok');
+  assert.equal(withLuxury.fontPreset, 'luxury');
+  assert.match(
+    fs.readFileSync(path.join(root, 'brand', 'fonts.ts'), 'utf8'),
+    /from '@expo-google-fonts\/playfair-display'/,
+  );
+  assert.match(
+    fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8'),
+    /display:\s*\{ family: 'PlayfairDisplay',/,
+  );
+
+  // Geometric (body + heading) and expressive (heading + mono) sync every role in brand/tokens.ts.
+  const withGeometric = applyLook({ workingDir: root, direction: 'product', fontPreset: 'geometric' });
+  assert.equal(withGeometric.status, 'ok');
+  const geometricTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(geometricTokens, /display:\s*\{ family: 'DMSans',/);
+  assert.match(geometricTokens, /body:\s*\{ family: 'DMSans',/);
+  assert.match(geometricTokens, /caption:\s*\{ family: 'DMSans',/);
+
+  const withExpressive = applyLook({ workingDir: root, direction: 'saas', fontPreset: 'expressive' });
+  assert.equal(withExpressive.status, 'ok');
+  const expressiveTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(expressiveTokens, /heading:\s*\{ family: 'SpaceGrotesk',/);
+  assert.match(expressiveTokens, /mono:\s*\{ family: 'JetBrainsMono',/);
+
+  assert.equal(
+    (fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8').match(/useAppFonts/g) || []).length,
+    2,
+    'useAppFonts import + call must not duplicate',
+  );
+
+  // Switching back to default cleanly removes managed brand/fonts.ts, resets tokens.ts families, and unwires config + layout.
+  const backToDefault = applyLook({ workingDir: root, direction: 'saas' });
+  assert.equal(backToDefault.status, 'ok');
+  assert.equal(backToDefault.fontPreset, undefined);
+  assert.equal(fs.existsSync(path.join(root, 'brand', 'fonts.ts')), false);
+  const resetTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(resetTokens, /display:\s*\{ family: 'Inter',/);
+  assert.match(resetTokens, /body:\s*\{ family: 'Inter',/);
+  assert.match(resetTokens, /mono:\s*\{ family: 'monospace',/);
+  const defaultCfg = fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8');
+  assert.doesNotMatch(defaultCfg, /brand\/fonts|fonts:\s*appFonts/);
+  const defaultLayout = fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8');
+  assert.doesNotMatch(defaultLayout, /useAppFonts|fontsReady/);
+  assert.match(defaultLayout, /<Slot \/>/);
+
+  // Hand-edited brand/fonts.ts (no script marker) is protected from overwrite or deletion without --replace.
+  const customFonts = 'export const appFonts = {} as any;\nexport const useAppFonts = () => true;\n';
+  fs.writeFileSync(path.join(root, 'brand', 'fonts.ts'), customFonts);
+  const blockedOverwrite = applyLook({ workingDir: root, direction: 'showcase' });
+  assert.equal(blockedOverwrite.status, 'blocked');
+  assert.match(blockedOverwrite.problems[0], /brand\/fonts\.ts/);
+  assert.equal(fs.readFileSync(path.join(root, 'brand', 'fonts.ts'), 'utf8'), customFonts);
+
+  const blockedDefault = applyLook({ workingDir: root, direction: 'saas', fontPreset: 'default' });
+  assert.equal(blockedDefault.status, 'blocked');
+  assert.equal(fs.existsSync(path.join(root, 'brand', 'fonts.ts')), true);
+
+  const forcedReplace = applyLook({ workingDir: root, direction: 'showcase', replace: true });
+  assert.equal(forcedReplace.status, 'ok');
+  assert.equal(forcedReplace.fontPreset, 'editorial');
+  assert.match(fs.readFileSync(path.join(root, 'brand', 'fonts.ts'), 'utf8'), /Lora_700Bold/);
+});
+
+test('refuses font rollback when customized layout wiring would leave references behind', async (t) => {
+  const edits = {
+    'multiline slot': (layout) => layout.replace('{fontsReady ? <Slot /> : null}', '{fontsReady ? (\n          <Slot />\n        ) : null}'),
+    'custom hook declaration': (layout) => layout.replace('const fontsReady = useAppFonts();', 'const fontsReady = useAppFonts( );'),
+    'additional reference': (layout) => layout.replace('return (', 'console.log(fontsReady);\n  return ('),
+    'custom import': (layout) => layout.replace("from '../brand/fonts';", 'from "../brand/fonts";'),
+    'removed import with custom reference': (layout) => layout
+      .replace("import { useAppFonts } from '../brand/fonts';\n", '')
+      .replace('return (', 'console.log(fontsReady);\n  return ('),
+  };
+  for (const [name, edit] of Object.entries(edits)) {
+    await t.test(name, (t) => {
+      const root = makeApp(t);
+      const pkg = path.join(root, 'node_modules', '@expo-google-fonts', 'lora');
+      fs.mkdirSync(pkg, { recursive: true });
+      fs.writeFileSync(path.join(pkg, 'package.json'), '{}');
+      assert.equal(applyLook({ workingDir: root, direction: 'showcase' }).status, 'ok');
+
+      const files = ['app/_layout.tsx', 'tamagui.config.ts', 'brand/fonts.ts', 'brand/tokens.ts', 'brand/tokens.dark.ts', 'native-app-plan.md'];
+      const layout = path.join(root, files[0]);
+      fs.writeFileSync(layout, edit(fs.readFileSync(layout, 'utf8')));
+      const before = files.map((file) => fs.readFileSync(path.join(root, file), 'utf8'));
+
+      const result = applyLook({ workingDir: root, direction: 'saas', fontPreset: 'default' });
+      assert.equal(result.status, 'manual');
+      assert.deepEqual(result.changedFiles, []);
+      assert.match(result.problems[0], /app\/_layout\.tsx/);
+      assert.deepEqual(files.map((file) => fs.readFileSync(path.join(root, file), 'utf8')), before);
+    });
+  }
+});
+
+test('leaves unrelated fontsReady variables alone when no managed font file exists', (t) => {
+  const layout = TEMPLATE_LAYOUT.replace('  return (', '  const fontsReady = true;\n  return (');
+  const root = makeApp(t, { layout });
+  assert.equal(applyLook({ workingDir: root, direction: 'saas' }).status, 'ok');
+  assert.match(fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8'), /const fontsReady = true;/);
+});
+
+test('does not wire appFonts/useAppFonts for a customer-owned brand/fonts.ts lacking those exports', (t) => {
+  const root = makeApp(t);
+  fs.mkdirSync(path.join(root, 'brand'), { recursive: true });
+  const customFonts = 'export const headingFont = { family: "Custom" };\n';
+  fs.writeFileSync(path.join(root, 'brand', 'fonts.ts'), customFonts);
+
+  const result = applyLook({ workingDir: root, direction: 'saas' });
+  assert.equal(result.status, 'ok');
+  assert.equal(fs.readFileSync(path.join(root, 'brand', 'fonts.ts'), 'utf8'), customFonts);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8'), /brand\/fonts|appFonts/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8'), /brand\/fonts|useAppFonts/);
+});
+
+test('returns manual instead of duplicating fontsReady when enabling a font preset on a customized layout', (t) => {
+  const layout = TEMPLATE_LAYOUT.replace('  return (', '  const fontsReady = true;\n  return (');
+  const root = makeApp(t, { layout });
+  const pkg = path.join(root, 'node_modules', '@expo-google-fonts', 'lora');
+  fs.mkdirSync(pkg, { recursive: true });
+  fs.writeFileSync(path.join(pkg, 'package.json'), '{}');
+
+  const result = applyLook({ workingDir: root, direction: 'showcase' });
+  assert.equal(result.status, 'manual');
+  assert.deepEqual(result.changedFiles, []);
+  assert.match(result.problems[0], /app\/_layout\.tsx/);
+  assert.equal(fs.existsSync(path.join(root, 'brand', 'fonts.ts')), false);
+});
+
+test('preset-only switches and rollback without --direction sync brand/tokens.ts typography families', (t) => {
+  const root = makeApp(t);
+  for (const pkg of ['lora', 'playfair-display']) {
+    const dir = path.join(root, 'node_modules', '@expo-google-fonts', pkg);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'package.json'), '{}');
+  }
+  assert.equal(applyLook({ workingDir: root, direction: 'showcase', primary: '#8B5E3C' }).status, 'ok');
+  const initialTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(initialTokens, /display:\s*\{ family: 'Lora',/);
+
+  // Preset-only switch (no --direction) updates families while keeping the custom #8B5E3C palette intact.
+  const toLuxury = applyLook({ workingDir: root, fontPreset: 'luxury' });
+  assert.equal(toLuxury.status, 'ok');
+  const luxuryTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(luxuryTokens, /display:\s*\{ family: 'PlayfairDisplay',/);
+  assert.match(luxuryTokens, /primary:\s*'#8B5E3C'/);
+
+  // Preset-only rollback to default resets families back to Inter without losing the palette.
+  const toDefault = applyLook({ workingDir: root, fontPreset: 'default' });
+  assert.equal(toDefault.status, 'ok');
+  const defaultTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(defaultTokens, /display:\s*\{ family: 'Inter',/);
+  assert.match(defaultTokens, /primary:\s*'#8B5E3C'/);
+  assert.equal(fs.existsSync(path.join(root, 'brand', 'fonts.ts')), false);
 });

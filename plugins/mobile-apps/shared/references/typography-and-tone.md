@@ -4,7 +4,34 @@
 
 ---
 
-## Font Pairing Catalog
+## Cross-Platform Font Presets (App-Side `expo-font` + `@expo-google-fonts/*`)
+
+`expo-font` and `expo-asset` are already direct template dependencies, so custom fonts load **100% app-side** with zero changes to `@microsoft/power-apps-native-host`. Each app installs only the pure-JS `@expo-google-fonts/<family>` package(s) it chooses (zero native code, zero Dev Player fingerprint drift, and `react-native-legal` automatically surfaces the exact SIL OFL 1.1 license in the app's native Third-Party Licenses screen):
+
+| Preset | Package(s) (pure JS + `.ttf`) | Pairing | Best for |
+| --- | --- | --- | --- |
+| `default` | *(none — 0 KB)* | `Inter` | General business / enterprise SaaS |
+| `editorial` | `@expo-google-fonts/lora` | `Lora` headings + `Inter` body | Hospitality, dining, wellness, concierge, reading |
+| `luxury` | `@expo-google-fonts/playfair-display` | `Playfair Display` headings + `Inter` body | Boutique retail, luxury booking, private clienteling |
+| `friendly` | `@expo-google-fonts/nunito` | `Nunito` headings + `Inter` body | Healthcare, coaching, education, community |
+| `geometric` | `@expo-google-fonts/dm-sans` | `DM Sans` headings & body | E-commerce, fintech, modern consumer apps |
+| `expressive` | `@expo-google-fonts/space-grotesk`, `@expo-google-fonts/jetbrains-mono` | `Space Grotesk` headings + `JetBrains Mono` codes | Live events, sports, creative studios |
+| `industrial` | `@expo-google-fonts/jetbrains-mono` | `Inter` + `JetBrains Mono` codes | Field inspections, dispatch, warehouse, IoT |
+| `data` | `@expo-google-fonts/ibm-plex-sans`, `@expo-google-fonts/ibm-plex-mono` | `IBM Plex Sans` + `IBM Plex Mono` | Clinical, aviation, finance ops, dense schedules |
+
+After approval, install the chosen pure-JS package (for example `npm install @expo-google-fonts/lora`) and run `apply-look.js` (with `--direction <dir>` or `--font-preset <id>`). `apply-look.js`:
+
+1. Writes an app-owned `brand/fonts.ts` that preserves the merged Tamagui v5+v6 font size/line-height scale, maps every numeric weight `100..900` to the nearest loaded alias in Tamagui's `face` contract on iOS/Android, calls `expo-font`'s `useFonts` with a 1500ms startup safety fallback, and registers weight-aware `@font-face` rules on web without blocking SSR or hydration.
+2. Wires `fonts: appFonts` into `tamagui.config.ts` (inside `CUSTOMIZATION START..END`) and `const fontsReady = useAppFonts()` into `app/_layout.tsx` (`{fontsReady ? <Slot /> : null}`).
+3. When the preset's `@expo-google-fonts/*` package(s) are not yet installed, leaves the app cleanly on `Inter` and reports `recommendedFontPackages` in its JSON output.
+
+Shared components in `@/components` (`ScreenHeader`, `Hero`, `SectionHeader`, `ModalHeader`, `BottomSheet`, `MediaCard`, `EmptyState`, `ErrorState`) already use `fontFamily="heading"`; use `className="font-heading"` for screen display titles and `className="font-mono"` for operational codes, order numbers, bays, and IDs.
+
+Any other Google Font (`@expo-google-fonts/<name>`) or customer-supplied corporate `.ttf` (`{ 700: require('../assets/fonts/Brand-Bold.ttf') }`) can be edited directly in `brand/fonts.ts` (once edited, `apply-look.js` will not overwrite custom font code unless `--replace` is passed).
+
+---
+
+## Font Pairing Catalog (Manual Setup)
 
 Choose based on `design-planning.md`. For static files, map every used numeric weight to its loaded alias through the installed Tamagui `face` contract; loading separate aliases does not connect them automatically. Preserve host-provided font mappings.
 

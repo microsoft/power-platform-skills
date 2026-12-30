@@ -30,12 +30,118 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DIRECTIONS_DIR = path.join(__dirname, '..', 'skills', 'design-system', 'references', 'vibe');
+const BRAND_FONTS_TEMPLATE = path.join(__dirname, '..', 'shared', 'samples', 'brand-fonts.template.ts');
+const relPosix = (root, file) => path.relative(root, file).split(path.sep).join('/');
 const COLOR_KEYS = [
   'bg', 'surface', 'primary', 'accent', 'text', 'textMuted', 'border',
   'statusSuccess', 'statusWarning', 'statusDanger', 'statusInfo',
 ];
 const MARKER = '// Written by apply-look.js';
 const HEX = /^#[0-9a-f]{6}$/i;
+
+// Curated Google Fonts recipes mapped to pure-JS `@expo-google-fonts/*` packages.
+// Loaded 100% app-side via `expo-font` + `brand/fonts.ts` — zero changes to
+// `@microsoft/power-apps-native-host`, zero native fingerprint drift, and `react-native-legal`
+// surfaces exact SIL OFL 1.1 notices automatically from the installed app package(s).
+const FONT_PRESET_RECIPES = {
+  default: null,
+  editorial: {
+    id: 'editorial',
+    label: 'Editorial (Lora + Inter)',
+    packages: ['@expo-google-fonts/lora'],
+    imports: ["import { Lora_600SemiBold, Lora_700Bold } from '@expo-google-fonts/lora';"],
+    roles: {
+      heading: { family: 'Lora', weights: { 600: 'Lora_600SemiBold', 700: 'Lora_700Bold' } },
+    },
+  },
+  luxury: {
+    id: 'luxury',
+    label: 'Luxury (Playfair Display + Inter)',
+    packages: ['@expo-google-fonts/playfair-display'],
+    imports: ["import { PlayfairDisplay_600SemiBold, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';"],
+    roles: {
+      heading: { family: 'PlayfairDisplay', weights: { 600: 'PlayfairDisplay_600SemiBold', 700: 'PlayfairDisplay_700Bold' } },
+    },
+  },
+  friendly: {
+    id: 'friendly',
+    label: 'Friendly (Nunito + Inter)',
+    packages: ['@expo-google-fonts/nunito'],
+    imports: ["import { Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';"],
+    roles: {
+      heading: { family: 'Nunito', weights: { 600: 'Nunito_600SemiBold', 700: 'Nunito_700Bold', 800: 'Nunito_800ExtraBold' } },
+    },
+  },
+  geometric: {
+    id: 'geometric',
+    label: 'Geometric (DM Sans)',
+    packages: ['@expo-google-fonts/dm-sans'],
+    imports: ["import { DMSans_400Regular, DMSans_500Medium, DMSans_700Bold } from '@expo-google-fonts/dm-sans';"],
+    roles: {
+      heading: { family: 'DMSans', weights: { 400: 'DMSans_400Regular', 500: 'DMSans_500Medium', 700: 'DMSans_700Bold' } },
+      body: { family: 'DMSans', weights: { 400: 'DMSans_400Regular', 500: 'DMSans_500Medium', 700: 'DMSans_700Bold' } },
+    },
+  },
+  expressive: {
+    id: 'expressive',
+    label: 'Expressive (Space Grotesk + JetBrains Mono)',
+    packages: ['@expo-google-fonts/space-grotesk', '@expo-google-fonts/jetbrains-mono'],
+    imports: [
+      "import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';",
+      "import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';",
+    ],
+    roles: {
+      heading: { family: 'SpaceGrotesk', weights: { 600: 'SpaceGrotesk_600SemiBold', 700: 'SpaceGrotesk_700Bold' } },
+      mono: { family: 'JetBrainsMono', weights: { 500: 'JetBrainsMono_500Medium', 700: 'JetBrainsMono_700Bold' } },
+    },
+  },
+  industrial: {
+    id: 'industrial',
+    label: 'Industrial Ops (Inter + JetBrains Mono)',
+    packages: ['@expo-google-fonts/jetbrains-mono'],
+    imports: ["import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';"],
+    roles: {
+      mono: { family: 'JetBrainsMono', weights: { 500: 'JetBrainsMono_500Medium', 700: 'JetBrainsMono_700Bold' } },
+    },
+  },
+  data: {
+    id: 'data',
+    label: 'Data & Ops (IBM Plex Sans + Mono)',
+    packages: ['@expo-google-fonts/ibm-plex-sans', '@expo-google-fonts/ibm-plex-mono'],
+    imports: [
+      "import { IBMPlexSans_400Regular, IBMPlexSans_600SemiBold, IBMPlexSans_700Bold } from '@expo-google-fonts/ibm-plex-sans';",
+      "import { IBMPlexMono_500Medium, IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono';",
+    ],
+    roles: {
+      heading: { family: 'IBMPlexSans', weights: { 400: 'IBMPlexSans_400Regular', 600: 'IBMPlexSans_600SemiBold', 700: 'IBMPlexSans_700Bold' } },
+      body: { family: 'IBMPlexSans', weights: { 400: 'IBMPlexSans_400Regular', 600: 'IBMPlexSans_600SemiBold', 700: 'IBMPlexSans_700Bold' } },
+      mono: { family: 'IBMPlexMono', weights: { 500: 'IBMPlexMono_500Medium', 600: 'IBMPlexMono_600SemiBold' } },
+    },
+  },
+};
+
+const VALID_FONT_PRESETS = new Set(Object.keys(FONT_PRESET_RECIPES));
+
+const DIRECTION_FONT_PRESETS = {
+  saas: 'default',
+  product: 'geometric',
+  showcase: 'editorial',
+  playful: 'friendly',
+  'polished-inspection': 'industrial',
+  inspection: 'industrial',
+};
+
+function resolveInstalledFontPreset(root, requestedPreset) {
+  const recipe = requestedPreset ? FONT_PRESET_RECIPES[requestedPreset] : null;
+  if (!recipe) return { applied: null, recommendedPackages: [] };
+  const missing = recipe.packages.filter(
+    (pkg) => !fs.existsSync(path.join(root, 'node_modules', ...pkg.split('/'), 'package.json')),
+  );
+  if (missing.length > 0) {
+    return { applied: null, recommendedPackages: missing };
+  }
+  return { applied: recipe.id, recommendedPackages: [] };
+}
 
 const toLf = (text) => text.replace(/\r\n/g, '\n');
 
@@ -212,10 +318,16 @@ function readPalettes(direction) {
 
 const colorLines = (palette) => COLOR_KEYS.map((key) => `    ${key}: '${palette[key]}',`).join('\n');
 
-function lightTokens(direction, palette) {
+function lightTokens(direction, palette, fontPreset = null) {
   const profile = directionProfile(direction);
   const { space, size, radius, surface, typography } = profile;
-  const formatType = (role) => `{ family: '${role.family}', size: ${role.size}, weight: '${role.weight}', lineHeight: ${role.lineHeight}, tracking: ${role.tracking} }`;
+  // Sync tokens.typography.*.family with the active app-side font preset in brand/fonts.ts so
+  // metadata consumers see the exact registered family names rather than stale 'Inter' defaults.
+  const recipe = fontPreset ? FONT_PRESET_RECIPES[fontPreset] : null;
+  const headingFamily = recipe?.roles.heading?.family;
+  const bodyFamily = recipe?.roles.body?.family;
+  const monoFamily = recipe?.roles.mono?.family;
+  const formatType = (role, familyOverride) => `{ family: '${familyOverride || role.family}', size: ${role.size}, weight: '${role.weight}', lineHeight: ${role.lineHeight}, tracking: ${role.tracking} }`;
   return `// Look: ${direction}
 
 export const tokens = {
@@ -240,13 +352,13 @@ ${colorLines(palette)}
     rowStyle: '${surface.rowStyle}',
   },
   typography: {
-    display: ${formatType(typography.display)},
-    heading: ${formatType(typography.heading)},
-    title: ${formatType(typography.title)},
-    body: ${formatType(typography.body)},
-    bodySm: ${formatType(typography.bodySm)},
-    caption: ${formatType(typography.caption)},
-    mono: ${formatType(typography.mono)},
+    display: ${formatType(typography.display, headingFamily)},
+    heading: ${formatType(typography.heading, headingFamily)},
+    title: ${formatType(typography.title, headingFamily)},
+    body: ${formatType(typography.body, bodyFamily)},
+    bodySm: ${formatType(typography.bodySm, bodyFamily)},
+    caption: ${formatType(typography.caption, bodyFamily)},
+    mono: ${formatType(typography.mono, monoFamily)},
     tabularNumerals: true,
   },
 } as const;
@@ -277,11 +389,44 @@ function replaceable(file) {
   return text.startsWith(MARKER) && text === stamped(text.slice(text.indexOf('\n') + 1));
 }
 
+/** True when `brand/fonts.ts` exports both `appFonts` and `useAppFonts` expected by our wiring. */
+function hasNamedExport(source, name) {
+  return new RegExp(`\\bexport\\s+(?:(?:const|let|var|function)\\s+${name}\\b|\\{[^}]*\\b${name}\\b[^}]*\\})`).test(source);
+}
+
+function isCompatibleAppFontsFile(file) {
+  if (!fs.existsSync(file)) return false;
+  if (replaceable(file)) return true;
+  const text = toLf(fs.readFileSync(file, 'utf8'));
+  return hasNamedExport(text, 'appFonts') && hasNamedExport(text, 'useAppFonts');
+}
+
 // ─── Wiring ──────────────────────────────────────────────────────────────────
 
 const REGION = /\/\/ CUSTOMIZATION START[^\n]*\n([\s\S]*?)\/\/ CUSTOMIZATION END/;
 
-const THEME_REGION = `import { tokens as brandTokens } from './brand/tokens';
+function brandFontsFile(presetId) {
+  const recipe = FONT_PRESET_RECIPES[presetId];
+  const roleEntries = Object.entries(recipe.roles).map(([role, spec]) => {
+    const weights = Object.entries(spec.weights)
+      .map(([w, sym]) => `${w}: ${sym}`)
+      .join(', ');
+    return `  ${role}: { family: '${spec.family}', weights: { ${weights} } },`;
+  });
+
+  // Read the static TypeScript helper from shared/samples/brand-fonts.template.ts so the
+  // runtime implementation lives in a real .ts file rather than an escaped JS template string.
+  const template = toLf(fs.readFileSync(BRAND_FONTS_TEMPLATE, 'utf8'));
+  return template
+    .replace('// __FONT_PRESET_HEADER__', () => `// Font preset: ${recipe.id} — ${recipe.label}`)
+    .replace('// __FONT_IMPORTS__', () => recipe.imports.join('\n'))
+    .replace('  // __FONT_ROLES__', () => roleEntries.join('\n'));
+}
+
+function buildThemeRegion(withAppFonts) {
+  const fontImport = withAppFonts ? "import { appFonts } from './brand/fonts';\n" : '';
+  const fontProp = withAppFonts ? '  fonts: appFonts,\n' : '';
+  return `${fontImport}import { tokens as brandTokens } from './brand/tokens';
 import { darkTokens } from './brand/tokens.dark';
 
 export const appLightTheme = withPowerAppsSemanticAliases(
@@ -295,19 +440,35 @@ export const appDarkTheme = withPowerAppsSemanticAliases(
 );
 
 const customConfig = {
-  themes: {
+${fontProp}  themes: {
     ...defaultConfig.themes,
     light: appLightTheme,
     dark: appDarkTheme,
   },
 };
 `;
+}
 
-/** The app's theme config with both palettes wired in, or null when the app has its own. */
-function wireThemeConfig(source) {
+/** True when the customization region was written by `apply-look.js` (with or without `appFonts`). */
+function isManagedThemeRegion(region) {
+  return region === buildThemeRegion(false) || region === buildThemeRegion(true);
+}
+
+/** The app's theme config with both palettes (and optional `brand/fonts.ts`) wired in, or null when the app has its own. */
+function wireThemeConfig(source, withAppFonts = false) {
   const region = REGION.exec(source)?.[1];
   if (region === undefined) return null;
-  if (/from '\.\/brand\/tokens'/.test(region) && /darkTokens\.color/.test(region) && /export const appDarkTheme/.test(region)) return source;
+  const nextRegion = buildThemeRegion(withAppFonts);
+  if (isManagedThemeRegion(region)) {
+    const wired = region === nextRegion ? source : source.replace(region, () => nextRegion);
+    if (!withAppFonts && /\bappFonts\b|['"]\.\/brand\/fonts['"]/.test(wired)) return null;
+    return wired;
+  }
+  if (/from '\.\/brand\/tokens'/.test(region) && /darkTokens\.color/.test(region) && /export const appDarkTheme/.test(region)) {
+    // Customized regions need manual synchronization before enabling or removing font wiring.
+    if (withAppFonts || /\bappFonts\b|from\s*['"]\.\/brand\/fonts['"]/.test(source)) return null;
+    return source;
+  }
   if (region.replace(/^\s*\/\/.*$/gm, '').trim() !== 'const customConfig = {};') return null;
   const factory = "import { createPowerAppsTamaguiConfig } from '@microsoft/power-apps-native-host/config/tamaguiConfig';\n";
   if (!source.includes(factory)) return null;
@@ -319,7 +480,7 @@ import {
 } from '@microsoft/power-apps-native-host/config/tamaguiConfig';
 `)
     // A function, because `$` in a replacement string has its own meaning.
-    .replace(region, () => THEME_REGION);
+    .replace(region, () => nextRegion);
 }
 
 const HOST_NAMES = [
@@ -334,28 +495,61 @@ ${HOST_NAMES.map(([to, from]) => `  ${to}: ${app}.${from},`).join('\n')}
 };
 `;
 
-/** The root layout passing the same colours to the Host, or null when the app has its own provider themes. */
-function wireRootLayout(source) {
-  if (/\bappLightTheme\b/.test(source) && /\bappDarkTheme\b/.test(source) && /darkTheme=\{/.test(source)) return source;
-  const provider = "import { PowerAppsProvider } from '@microsoft/power-apps-native-host';\n";
-  const config = "import tamaguiConfig from '../tamagui.config';\n";
-  const prop = /^([ \t]*)tamaguiConfig=\{tamaguiConfig\}\n/m;
-  const component = /^export default function /m;
-  if (!source.includes(provider) || !source.includes(config) || !prop.test(source) || !component.test(source)) return null;
-  if (/\b(?:theme|darkTheme)=\{/.test(source)) return null;
-  return source
-    .replace(provider, `import {
+const LAYOUT_FONT_IMPORT = "import { useAppFonts } from '../brand/fonts';\n";
+
+function syncRootLayoutFonts(source, withAppFonts, removingAppFonts) {
+  const hasManagedImport = source.includes(LAYOUT_FONT_IMPORT);
+  if (withAppFonts) {
+    if (hasManagedImport) return source;
+    // Leave customer-owned font loaders or existing `fontsReady` bindings untouched instead of
+    // inserting a colliding declaration.
+    if (/\b(?:useFonts|useAppFonts)\s*\(|\bfontsReady\b/.test(source)) return null;
+    const tamaguiImport = /^import tamaguiConfig[^\n]*from '\.\.\/tamagui\.config';\n/m;
+    const hookAnchor = /^([ \t]*)const colorScheme = useColorScheme\(\);\n/m;
+    const slotLine = /^([ \t]*)<Slot \/>\n/m;
+    if (!tamaguiImport.test(source) || !hookAnchor.test(source) || !slotLine.test(source)) {
+      return null;
+    }
+    return source
+      .replace(tamaguiImport, (line) => `${line}${LAYOUT_FONT_IMPORT}`)
+      .replace(hookAnchor, (line, indent) => `${line}${indent}const fontsReady = useAppFonts();\n`)
+      .replace(slotLine, (_, indent) => `${indent}{fontsReady ? <Slot /> : null}\n`);
+  }
+  if (!hasManagedImport && !removingAppFonts) return source;
+  const unwired = source
+    .replace(LAYOUT_FONT_IMPORT, '')
+    .replace(/^[ \t]*const fontsReady = useAppFonts\(\);\n/m, '')
+    .replace(/^([ \t]*)\{fontsReady \? <Slot \/> : null\}\n/m, '$1<Slot />\n');
+  // Customized wiring may not match the generated lines; never delete its font module
+  // or hook declaration while references to either remain.
+  return /\b(?:fontsReady|useAppFonts)\b|['"]\.\.\/brand\/fonts['"]/.test(unwired) ? null : unwired;
+}
+
+/** The root layout passing the same colours (and optional `useAppFonts`) to the Host, or null when the app has its own provider themes. */
+function wireRootLayout(source, withAppFonts = false, removingAppFonts = false) {
+  let themed = source;
+  if (!(/\bappLightTheme\b/.test(source) && /\bappDarkTheme\b/.test(source) && /darkTheme=\{/.test(source))) {
+    const provider = "import { PowerAppsProvider } from '@microsoft/power-apps-native-host';\n";
+    const config = "import tamaguiConfig from '../tamagui.config';\n";
+    const prop = /^([ \t]*)tamaguiConfig=\{tamaguiConfig\}\n/m;
+    const component = /^export default function /m;
+    if (!source.includes(provider) || !source.includes(config) || !prop.test(source) || !component.test(source)) return null;
+    if (/\b(?:theme|darkTheme)=\{/.test(source)) return null;
+    themed = source
+      .replace(provider, `import {
   PowerAppsProvider,
   lightTheme as hostLightTheme,
   darkTheme as hostDarkTheme,
 } from '@microsoft/power-apps-native-host';
 import type { ThemeTokens } from '@microsoft/power-apps-native-host';
 `)
-    .replace(config, "import tamaguiConfig, { appDarkTheme, appLightTheme } from '../tamagui.config';\n")
-    .replace(prop, (line, indent) => `${line}${indent}theme={brandedLightTheme}\n${indent}darkTheme={brandedDarkTheme}\n`)
-    .replace(component, (start) => `${hostTheme('brandedLightTheme', 'hostLightTheme', 'appLightTheme')}
+      .replace(config, "import tamaguiConfig, { appDarkTheme, appLightTheme } from '../tamagui.config';\n")
+      .replace(prop, (line, indent) => `${line}${indent}theme={brandedLightTheme}\n${indent}darkTheme={brandedDarkTheme}\n`)
+      .replace(component, (start) => `${hostTheme('brandedLightTheme', 'hostLightTheme', 'appLightTheme')}
 ${hostTheme('brandedDarkTheme', 'hostDarkTheme', 'appDarkTheme')}
 ${start}`);
+  }
+  return syncRootLayoutFonts(themed, withAppFonts, removingAppFonts);
 }
 
 // ─── Plan ────────────────────────────────────────────────────────────────────
@@ -374,25 +568,56 @@ function planWithDirection(plan, direction, replace) {
   return plan.replace(section[0], () => `## Design Direction\n\n${readSection(direction, 'Bundle')}\n\n`);
 }
 
+/** Updates `typography.*.family` inside a script-managed `brand/tokens.ts` without altering its palette or geometry. */
+function syncTokenFontFamilies(source, fontPreset = null) {
+  const body = source.startsWith(MARKER) ? source.slice(source.indexOf('\n') + 1) : source;
+  const recipe = fontPreset ? FONT_PRESET_RECIPES[fontPreset] : null;
+  const roleFamilies = {
+    display: recipe?.roles.heading?.family || 'Inter',
+    heading: recipe?.roles.heading?.family || 'Inter',
+    title: recipe?.roles.heading?.family || 'Inter',
+    body: recipe?.roles.body?.family || 'Inter',
+    bodySm: recipe?.roles.body?.family || 'Inter',
+    caption: recipe?.roles.body?.family || 'Inter',
+    mono: recipe?.roles.mono?.family || 'monospace',
+  };
+  let updated = body;
+  for (const [role, family] of Object.entries(roleFamilies)) {
+    updated = updated.replace(
+      new RegExp(`(^\\s*${role}:\\s*\\{\\s*family:\\s*')[^']*(')`, 'm'),
+      `$1${family}$2`,
+    );
+  }
+  return stamped(updated);
+}
+
 // ─── Command ─────────────────────────────────────────────────────────────────
 
-function applyLook({ workingDir, direction, primary, replace = false }) {
+function applyLook({ workingDir, direction, primary, fontPreset, replace = false }) {
   const root = path.resolve(workingDir);
   const files = {
     config: path.join(root, 'tamagui.config.ts'),
     layout: path.join(root, 'app', '_layout.tsx'),
     light: path.join(root, 'brand', 'tokens.ts'),
     dark: path.join(root, 'brand', 'tokens.dark.ts'),
+    fonts: path.join(root, 'brand', 'fonts.ts'),
     plan: path.join(root, 'native-app-plan.md'),
   };
   const blocked = (...problems) => ({ status: 'blocked', direction, changedFiles: [], problems });
   if (primary && !direction) return blocked('--primary needs a --direction to put the colour on.');
   if (primary && !HEX.test(primary)) return blocked(`'${primary}' is not a colour. Use six hex digits, such as '#0F5132'.`);
+  if (fontPreset && !VALID_FONT_PRESETS.has(fontPreset)) {
+    return blocked(`'${fontPreset}' is not a supported font preset. Choose one of: ${[...VALID_FONT_PRESETS].join(', ')}.`);
+  }
   for (const file of [files.config, files.layout]) {
-    if (!fs.existsSync(file)) return blocked(`${path.relative(root, file)} is missing, so this is not a prepared app.`);
+    if (!fs.existsSync(file)) return blocked(`${relPosix(root, file)} is missing, so this is not a prepared app.`);
   }
 
+  const desiredFontPreset = fontPreset || (direction ? DIRECTION_FONT_PRESETS[direction] || 'default' : null);
+  const { applied: appliedFontPreset, recommendedPackages: recommendedFontPackages } = resolveInstalledFontPreset(root, desiredFontPreset);
+
   const writes = new Map();
+  const removals = [];
   const adjusted = {};
   if (direction) {
     let { light, dark } = readPalettes(direction);
@@ -405,22 +630,53 @@ function applyLook({ workingDir, direction, primary, replace = false }) {
     }
     const kept = [files.light, files.dark].filter((file) => !replace && !replaceable(file));
     if (kept.length) {
-      return blocked(`${kept.map((file) => path.relative(root, file)).join(' and ')} holds a palette this script did not write. Show the maker the new one, then pass --replace once they approve it.`);
+      return blocked(`${kept.map((file) => relPosix(root, file)).join(' and ')} holds a palette this script did not write. Show the maker the new one, then pass --replace once they approve it.`);
     }
-    writes.set(files.light, stamped(lightTokens(direction, light)));
+    writes.set(files.light, stamped(lightTokens(direction, light, appliedFontPreset)));
     writes.set(files.dark, stamped(darkTokens(direction, dark)));
     if (fs.existsSync(files.plan)) {
       writes.set(files.plan, planWithDirection(toLf(fs.readFileSync(files.plan, 'utf8')), direction, replace));
     }
   } else {
     const missing = [files.light, files.dark].filter((file) => !fs.existsSync(file));
-    if (missing.length) return blocked(`${missing.map((file) => path.relative(root, file)).join(' and ')} is missing. Pass --direction, or write both palettes first.`);
+    if (missing.length) return blocked(`${missing.map((file) => relPosix(root, file)).join(' and ')} is missing. Pass --direction, or write both palettes first.`);
+    // Preset-only switches (without --direction) still synchronize typography families on a
+    // script-managed brand/tokens.ts while preserving its palette, geometry, and hand-edit guard.
+    if (fontPreset && replaceable(files.light)) {
+      writes.set(files.light, syncTokenFontFamilies(toLf(fs.readFileSync(files.light, 'utf8')), appliedFontPreset));
+    }
+  }
+
+  const hasExistingFonts = fs.existsSync(files.fonts);
+  const fontsReplaceable = replaceable(files.fonts);
+  // Only wire appFonts/useAppFonts automatically when brand/fonts.ts is ours or explicitly
+  // exports both symbols; a custom helper exporting unrelated names must never break builds.
+  let withAppFonts = isCompatibleAppFontsFile(files.fonts);
+
+  if (appliedFontPreset) {
+    if (!replace && !fontsReplaceable) {
+      return blocked('brand/fonts.ts holds font code this script did not write. Show the maker the new preset, then pass --replace once they approve it.');
+    }
+    writes.set(files.fonts, stamped(brandFontsFile(appliedFontPreset)));
+    withAppFonts = true;
+  } else if (desiredFontPreset !== null) {
+    // Switching to default or to a preset whose packages aren't installed yet: remove a previously
+    // script-managed `brand/fonts.ts`, but never touch a hand-edited one unless `--replace` was explicitly passed.
+    if (hasExistingFonts && (fontsReplaceable || replace)) {
+      removals.push(files.fonts);
+      withAppFonts = false;
+    } else if (hasExistingFonts && fontPreset === 'default' && !replace) {
+      return blocked('brand/fonts.ts holds font code this script did not write. Pass --replace once the maker approves removing it.');
+    }
   }
 
   const manual = [];
-  for (const [file, wire] of [[files.config, wireThemeConfig], [files.layout, wireRootLayout]]) {
+  for (const [file, wire] of [
+    [files.config, (source) => wireThemeConfig(source, withAppFonts)],
+    [files.layout, (source) => wireRootLayout(source, withAppFonts, removals.includes(files.fonts))],
+  ]) {
     const wired = wire(toLf(fs.readFileSync(file, 'utf8')));
-    if (wired === null) manual.push(path.relative(root, file));
+    if (wired === null) manual.push(relPosix(root, file));
     else writes.set(file, wired);
   }
   // Half a look, such as new colours under an old root layout, is worse than none.
@@ -434,6 +690,12 @@ function applyLook({ workingDir, direction, primary, replace = false }) {
   }
 
   const changedFiles = [];
+  for (const file of removals) {
+    if (fs.existsSync(file)) {
+      fs.rmSync(file);
+      changedFiles.push(path.relative(root, file).split(path.sep).join('/'));
+    }
+  }
   for (const [file, text] of writes) {
     const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
     if (current !== null && toLf(current) === text) continue;
@@ -441,12 +703,25 @@ function applyLook({ workingDir, direction, primary, replace = false }) {
     fs.writeFileSync(file, current?.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text);
     changedFiles.push(path.relative(root, file).split(path.sep).join('/'));
   }
-  return { status: 'ok', direction, changedFiles, ...(primary ? { adjusted } : {}), problems: [] };
+  return {
+    status: 'ok',
+    direction,
+    ...(appliedFontPreset ? { fontPreset: appliedFontPreset } : {}),
+    ...(recommendedFontPackages.length > 0 ? { recommendedFontPackages } : {}),
+    changedFiles,
+    ...(primary ? { adjusted } : {}),
+    problems: [],
+  };
 }
 
 function parseArgs(argv) {
   const options = {};
-  const values = { '--working-dir': 'workingDir', '--direction': 'direction', '--primary': 'primary' };
+  const values = {
+    '--working-dir': 'workingDir',
+    '--direction': 'direction',
+    '--primary': 'primary',
+    '--font-preset': 'fontPreset',
+  };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--replace') options.replace = true;
     else if (values[argv[i]] && argv[i + 1] !== undefined) options[values[argv[i]]] = argv[++i];
