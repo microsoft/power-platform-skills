@@ -69,6 +69,8 @@ const POLICY = {
   'SAMPLE_DATA_STATE_UNREAD': { kinds: ['by-failure'] },
   'SAMPLE_DATA_PARENT_NOT_ADDED': { kinds: ['never'] },
   'SAMPLE_DATA_ROWS_NOT_THERE': { kinds: ['never'], via: 'build/sample-rows-once.test.js' },
+  // A bind a sample row writes under a name the environment does not have: a run again reads the same names.
+  'SAMPLE_DATA_BIND_UNKNOWN': { kinds: ['never'], via: 'build/sample-row-values.test.js' },
   // Two sample rows whose key is one value in the text column a read has just shown it to be: a run again reads the same rows.
   'SAMPLE_DATA_KEY_REPEATED': { kinds: ['never'], via: 'build/unkeyed-sample-rows.test.js' },
   // The table list the build falls back to, answered with a success that is no list of tables (engine/transport/collection-answers.js): a run again reads the same answer, and signing in

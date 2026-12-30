@@ -70,10 +70,10 @@ const lookupProblem = (navigation, advice) => (value, key) => {
   return { said: `is a lookup column, and ${plain ? `a plain value (${typeof value === 'string' ? `'${value}'` : value})` : 'an object under this name'} does not set one`, advice: advice() };
 };
 // A Customer column has two navigation properties, named for the account and the contact, and none of its own name: text (an id among it) and null
-// are refused under it (live). `$parent` cannot set one, since no relationship of the spec places it. Another value was not measured.
-const customerProblem = (column) => (value) => (typeof value === 'string' || value === null ? {
+// are refused under it (live). They start with its schema name, in its case (`column`): `contoso_buyerid_account` is no property of a column made as contoso_BuyerId (live). `$parent` cannot set one, since no relationship of the spec places it. Another value was not measured.
+const customerProblem = (column, note) => (value) => (typeof value === 'string' || value === null ? {
   said: `is a Customer column, which is a lookup, and ${value === null ? 'null' : `a plain value ('${value}')`} does not set one`,
-  advice: value ? `For a row that is already there: "${column}_account@odata.bind": "/accounts(<row id>)", or "${column}_contact@odata.bind": "/contacts(<row id>)".` : LEAVE_OUT,
+  advice: value ? `For a row that is already there: "${column}_account@odata.bind": "/accounts(<row id>)", or "${column}_contact@odata.bind": "/contacts(<row id>)".${note}` : LEAVE_OUT,
 } : null);
 // How to set the lookup `rel` declares. `$parent` selects a sample row of a table that entities[] declares; `lookup` names the relationship
 // where the two tables have several (app-spec.js resolveParentRelationship).
@@ -87,11 +87,14 @@ function bindAdvice(spec, rel) {
   return `Use "$parent" to bind a sample row of ${parent.schemaName}: "$parent": { "entity": "${parent.schemaName}", ${several ? `"lookup": "${rel.lookup.schemaName}", ` : ''}"match": { "${name}": "..." } }. For a row that is already there: ${bind}.`;
 }
 
-// The columns of a table whose values are looked at, by logical name, each with its check: the lookups relationships[] places on it, then its
-// declared columns. The primary name column is text. A name declared with two types is not judged: a build creates one of the two and skips the
-// other as a column that is there, and a value the service takes in that one must not stop the spec here.
-function checksOf(spec, entity) {
-  const declared = new Map(); // logical name -> { types, spellings, check }, `check` made by the first declaration
+// The columns of a table, by logical name: { types, spellings, check }, `check` made by the first declaration. The lookups relationships[] places on it come first, then its declared columns. The primary name
+// column is text. A name declared with two types is not judged (oneType): a build creates one of the two and skips the other as a column that is there, and a value the service takes in that one must not
+// stop the spec here.
+const oneType = ({ types }) => (types.size === 1 ? [...types][0] : null);
+function declaredOf(spec, entity) {
+  const declared = new Map();
+  // Only of a table the app did not make: such a column can have been made in another case than the spec's (opportunity's is customerid_account, of CustomerId).
+  const note = entity.existing === true ? ' A column that was in the table before this app can have that name in another case.' : '';
   const declare = (schemaName, type, check = () => null) => {
     const name = lower(schemaName);
     if (!name) return;
@@ -100,23 +103,51 @@ function checksOf(spec, entity) {
     declared.get(name).spellings.add(schemaName);
   };
   for (const r of listOf(spec.relationships)) {
-    if (isRecord(r) && r.type === 'OneToMany' && lower(r.referencing) === lower(entity.schemaName) && r.lookup) declare(r.lookup.schemaName, 'Lookup', (spellings) => lookupProblem(spellings, () => bindAdvice(spec, r)));
+    if (isRecord(r) && r.type === 'OneToMany' && lower(r.referencing) === lower(entity.schemaName) && r.lookup) declare(r.lookup.schemaName, 'Lookup', (spellings) => lookupProblem(spellings, () => bindAdvice(spec, r) + note));
   }
   declare(entity.primaryAttribute && entity.primaryAttribute.schemaName, 'Text');
   for (const c of listOf(entity.columns)) {
     if (!isRecord(c)) continue;
     const type = c.type || 'Text';
     if (type === 'Lookup') declare(c.schemaName, type, (spellings) => lookupProblem(spellings, () => `Use "$parent", over a OneToMany relationship that declares this lookup, to bind a sample row, or "<navigation property>@odata.bind" for a row that is already there.`));
-    else if (type === 'Customer') declare(c.schemaName, type, () => customerProblem(lower(c.schemaName)));
+    else if (type === 'Customer') declare(c.schemaName, type, () => customerProblem(c.schemaName, note));
     else declare(c.schemaName, type, Object.hasOwn(NUMBER_COLUMNS, String(type)) ? () => numberProblem(type, `${NUMBER_COLUMNS[type]} (${type})`) : undefined);
   }
+  return declared;
+}
+function checksOf(spec, entity) {
   const checks = new Map();
-  for (const [name, { types, spellings, check }] of declared) {
-    const judge = types.size === 1 ? check(spellings) : null;
+  for (const [name, column] of declaredOf(spec, entity)) {
+    const judge = oneType(column) ? column.check(column.spellings) : null;
     if (judge) checks.set(name, judge);
   }
   return checks;
 }
+
+const BIND = '@odata.bind';
+/**
+ * The binds a table's rows write themselves whose name is, but for the case of its letters, that of a lookup or Customer column the spec places on the table: [{ row, name, column, right }], one a name,
+ * `column` the logical name and `right` the names in the case the spec declares. A build that makes the column gives it that name; one that is there already keeps its own, which only the environment
+ * knows (features/tables/sample-bind-names.js).
+ */
+function miscasedBinds(spec, entity, rows) {
+  const written = new Map();
+  listOf(rows).forEach((row, i) => { if (isRecord(row)) for (const key of Object.keys(row)) if (key.endsWith(BIND) && !written.has(key)) written.set(key, i); });
+  if (!written.size) return [];
+  const names = new Map(); // a name in lower case -> { column, right }
+  const related = new Set(listOf(spec.relationships).filter((r) => isRecord(r) && r.type === 'OneToMany' && r.lookup && lower(r.referencing) === lower(entity.schemaName)).map((r) => lower(r.lookup.schemaName)));
+  for (const [column, facts] of declaredOf(spec, entity)) {
+    const type = oneType(facts);
+    const ends = type === 'Customer' ? ['_account', '_contact'] : type === 'Lookup' && related.has(column) ? [''] : [];
+    for (const end of ends) names.set(column + end, { column, right: [...facts.spellings].map((s) => s + end) });
+  }
+  return [...written].flatMap(([key, row]) => {
+    const name = key.slice(0, -BIND.length);
+    const known = names.get(lower(name));
+    return known && !known.right.includes(name) ? [{ row, name, ...known }] : [];
+  });
+}
+const writeBind = (right) => `Write ${right.map((name) => `'${name}${BIND}'`).join(' or ')}`;
 
 const MAX_ROWS_NAMED = 10;
 const alsoIn = (rows) => (!rows.length ? '' : ` The same goes for row${rows.length === 1 ? '' : 's'} ${rows.slice(0, MAX_ROWS_NAMED).join(', ')}${rows.length > MAX_ROWS_NAMED ? ` and ${rows.length - MAX_ROWS_NAMED} more` : ''}.`);
@@ -156,10 +187,14 @@ function sampleRowValueFindings(spec, entity, rows, table = Object.keys(spec.sam
 // it judges the spec without adding them, and nothing where the spec is only read to verify, preview or tear down what is deployed.
 function reportSampleRowValues({ spec, entity, table, rows, errors, warnings, refuse, notLoaded }) {
   if (!refuse && !notLoaded) return;
+  // Said and not refused: a column an earlier build made in another case has that name, and the row is right. A run that adds the rows asks the environment.
+  for (const { row, name, right } of miscasedBinds(spec, entity, rows)) {
+    warnings.push(`sampleData['${table}'][${row}]: '${name}${BIND}' is not how the App Spec writes that column. Dataverse tells these names apart by case, and refuses a row with one it does not have. ${writeBind(right)}, unless the column was made in the other case before.`);
+  }
   for (const finding of sampleRowValueFindings(spec, entity, rows, table)) {
     if (notLoaded) warnings.push(NOT_LOADED + finding);
     else errors.push(finding);
   }
 }
 
-module.exports = { sampleRowValueFindings, reportSampleRowValues };
+module.exports = { sampleRowValueFindings, reportSampleRowValues, miscasedBinds, writeBind };

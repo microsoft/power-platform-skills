@@ -678,6 +678,22 @@ test('a key replaced by one Dataverse keeps apart is another row, and is added b
   }
 });
 
+test('provision-entities stops at a bind the environment has no name for before it writes anything, and data.add before it adds a row', LIMIT, async () => {
+  const s = spec([{ contoso_name: 'L', 'contoso_buyerid_account@odata.bind': `/accounts(${OWN})` }]);
+  s.entities[0].columns.push({ schemaName: 'contoso_BuyerId', displayName: 'Buyer', type: 'Customer' });
+  for (const entry of ['provision-entities', 'data.add']) {
+    const org = createLifecycleOrg();
+    if (entry === 'data.add') {
+      assert.equal((await maker(org)({ ...s, sampleData: undefined })).ok, true);
+      for (const r of org.metadata.relationships.values()) if (r.ReferencingAttribute === 'contoso_buyerid') r.ReferencingEntityNavigationPropertyName = `contoso_BuyerId_${r.ReferencedEntity}`;
+    }
+    let writes = 0;
+    const r = await through(entry, org, s, (req) => { if (req.method !== 'GET') writes += 1; return null; });
+    assert.deepEqual([r.ok === true, writes], [false, 0], `${entry}: ${r.message}`);
+    assert.match(r.message, /'contoso_buyerid_account@odata\.bind' names no column of contoso_log: .* Write 'contoso_BuyerId_account@odata\.bind'\./, entry);
+  }
+});
+
 test('child rows of a table whose kind cannot be read are not sent without their ids', LIMIT, async () => {
   const org = createLifecycleOrg();
   const build = maker(org);

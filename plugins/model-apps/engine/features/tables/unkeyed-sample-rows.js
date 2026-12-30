@@ -342,6 +342,7 @@ function typeUnread(table, columns, name, failure, stage) {
  *   answer of the look before the first write, when there was one; `stage` 'run' before the run's first write, 'rows' before a table's rows
  */
 async function decideUnkeyedSampleRows(call) {
+  if (call.stage === 'run') await require('./sample-bind-names.js').refuseUnknownBinds(call.provision, call.spec, 'run'); // the other look at the rows before the first write
   const tables = sampleKeyTables(call.spec);
   const keyTypes = await sampleKeyTypes({ ...call, tables });
   const spec = withSampleKeyTypes(call.spec, keyTypes, { tables, stage: call.stage || 'rows' });

@@ -226,13 +226,74 @@ test('null or an object under a lookup\'s logical name, and text or null in a Cu
   for (const value of [ID, 'Fabrikam', '', null]) {
     const errors = errorsOf({ contoso_buyerid: value });
     assert.ok(errors.length === 1 && errors[0].startsWith(`${at0}contoso_buyerid is a Customer column, which is a lookup, and `), String(errors));
-    assert.ok(errors[0].endsWith(value ? '"contoso_buyerid_account@odata.bind": "/accounts(<row id>)", or "contoso_buyerid_contact@odata.bind": "/contacts(<row id>)".' : last), errors[0]);
+    assert.ok(errors[0].endsWith(value ? '"contoso_BuyerId_account@odata.bind": "/accounts(<row id>)", or "contoso_BuyerId_contact@odata.bind": "/contacts(<row id>)".' : last), errors[0]);
   }
-  for (const row of [{}, { 'contoso_buyerid_account@odata.bind': `/accounts(${ID})` }]) assert.deepEqual(errorsOf(row), []);
+  for (const row of [{}, { 'contoso_BuyerId_account@odata.bind': `/accounts(${ID})` }]) assert.deepEqual(errorsOf(row), []);
   // A row to be bound and one to be left empty need two different things, so each is told.
   const spec = specOf(named([{ contoso_projectid: null }, { contoso_projectid: 'Apollo' }, { contoso_projectid: null }]));
   const { errors } = validateAppSpec(spec, { profile: 'deploy' });
   assert.deepEqual(errors.map((e) => [/\]\[(\d)\]/.exec(e)[1], /The same goes for row 2\.$/.test(e)]), [['0', true], ['1', false]]);
+});
+
+// Dataverse names a lookup's navigation property by the schema name, in its case: 'contoso_buyerid_account' is "an undeclared property" where the column was made as contoso_BuyerId (live).
+const BUYER = { schemaName: 'contoso_BuyerId', displayName: 'Buyer', type: 'Customer' };
+const bound = (row, columns = [BUYER]) => { const spec = specOf(named([row])); spec.entities[1].columns.push(...columns); return spec; };
+const MISCASED = [['contoso_buyerid_account', 'contoso_BuyerId_account'], ['contoso_BuyerId_Contact', 'contoso_BuyerId_contact'], ['contoso_projectid', 'contoso_ProjectId']];
+const bindOf = (name) => ({ [`${name}@odata.bind`]: `/accounts(${ID})` });
+test('a bind whose name is not in the case the spec declares is said wherever a spec is judged, with the name to write; the right one, and either of two declared ones, is not', () => {
+  const warned = (spec, options = {}) => validateAppSpec(spec, { profile: 'deploy', ...options }).warnings.filter((w) => w.includes('@odata.bind'));
+  for (const [written, right] of MISCASED) {
+    const [said, ...more] = warned(bound(bindOf(written)));
+    assert.deepEqual(more, []);
+    assert.ok(said.startsWith(`sampleData['contoso_task'][0]: '${written}@odata.bind' is not how the App Spec writes that column. `) && said.includes(`Write '${right}@odata.bind'`), said);
+    assert.deepEqual(warned(bound(bindOf(right))), []);
+  }
+  const both = [BUYER, { ...BUYER, schemaName: 'contoso_buyerID' }];
+  for (const name of ['contoso_BuyerId_account', 'contoso_buyerID_account']) assert.deepEqual(warned(bound(bindOf(name), both)), []);
+  assert.match(warned(bound(bindOf('contoso_buyerid_account'), both))[0], /Write 'contoso_BuyerId_account@odata\.bind' or 'contoso_buyerID_account@odata\.bind'/);
+  // The advice for a plain value names the column a build creates, the first of the two.
+  assert.match(validateAppSpec(bound({ contoso_buyerid: 'Contoso Ltd' }, both), { profile: 'deploy' }).errors[0], /"contoso_BuyerId_account@odata\.bind"/);
+  // A table that was there before can have the column in another case.
+  const existing = bound({ contoso_buyerid: 'Contoso Ltd', contoso_projectid: 'Apollo' });
+  existing.entities[1].existing = true;
+  assert.deepEqual(validateAppSpec(existing, { profile: 'deploy' }).errors.filter((e) => e.startsWith('sampleData')).map((e) => e.endsWith(' A column that was in the table before this app can have that name in another case.')), [true, true]);
+  // Declared with two types: which column it is, and so its name, is not known. An unknown name is the author's own.
+  assert.deepEqual([warned(bound(bindOf('contoso_buyerid_account'), [BUYER, { ...BUYER, schemaName: 'contoso_buyerid', type: 'Text' }])), warned(bound(bindOf('ownerid')))], [[], []]);
+});
+
+test('a run stops before its first write at a bind Dataverse has no name for, and goes on at one it has although the spec writes the column otherwise', { timeout: 120000 }, async () => {
+  const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
+  const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
+  const { makeTempDir } = require('../helpers/temp-dirs.js');
+  const world = () => {
+    const org = createLifecycleOrg(), sent = [];
+    const harness = createLifecycleHarness({ ...org, request: async (req) => {
+      sent.push(`${req.method} ${decodeURIComponent(req.url).replace(/^.*\/v9\.\d/, '')}`);
+      return org.request(req);
+    } }, makeTempDir('bind-names-'));
+    const build = async (spec) => { sent.length = 0; try { const { result } = await harness.build(spec, { verify: false }); return { ok: result.ok, code: ((result.errors || [])[0] || {}).code, said: JSON.stringify(result.errors) }; } catch (e) { return { ok: false, code: e.code, said: e.message }; } };
+    // The names the platform gave a table's lookups; the fake gives the lower-cased one, or none.
+    const called = (names) => { for (const r of org.metadata.relationships.values()) if (names[r.ReferencingAttribute]) r.ReferencingEntityNavigationPropertyName = names[r.ReferencingAttribute] + (r.ReferencingAttribute === 'contoso_buyerid' ? `_${r.ReferencedEntity}` : ''); };
+    return { org, sent, build, called };
+  };
+  const reads = (sent) => sent.filter((l) => l.includes('/ManyToOneRelationships?')).length;
+  const writes = (sent) => sent.filter((l) => !l.startsWith('GET')).length;
+  for (const [written, right] of MISCASED) {
+    const { org, sent, build, called } = world();
+    const first = await build(bound(bindOf(written)));
+    assert.deepEqual([first.ok, first.code, writes(sent), reads(sent)], [false, 'SAMPLE_DATA_BIND_UNKNOWN', 0, 1], first.said);
+    assert.ok(first.said.includes(`'${written}@odata.bind' names no column of contoso_Task`) && first.said.includes(`Write '${right}@odata.bind'`) && first.said.includes('Nothing was written.'), first.said);
+    // The right name asks nothing.
+    const built = await build(bound(bindOf(right)));
+    assert.deepEqual([built.ok, reads(sent), org.find('contoso_tasks', () => true).length], [true, 0, 1], built.said);
+    // Made by an earlier build under the other spelling: that is its name, whatever the spec writes now.
+    called({ contoso_buyerid: written.toLowerCase().startsWith('contoso_buyerid') ? written.slice(0, 'contoso_buyerid'.length) : 'contoso_BuyerId', contoso_projectid: 'contoso_projectid' });
+    const again = await build(bound(bindOf(written)));
+    assert.deepEqual([again.ok, reads(sent)], [written !== 'contoso_BuyerId_Contact', 1], `${written}: ${again.said}`);
+  }
+  // A read that does not say lets the row through, as before.
+  const { build } = world();
+  assert.equal((await build(bound({}))).ok, true);
 });
 
 test('the command refuses the rows before it opens the workspace; without --sample-data it builds as it did', async () => {

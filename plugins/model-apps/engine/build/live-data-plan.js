@@ -16,6 +16,7 @@
 
 const { choiceValueMap, sampleRecordsFor, dashboardNameKey } = require('../contract/app-spec.js');
 const { statusReasonTargets } = require('../contract/sample-row-key.js');
+const { miscasedBinds } = require('../contract/sample-row-values.js');
 const { odataFilterLiteral } = require('../contract/odata.js');
 const { odataGuid } = require('../contract/odata-guid.js');
 const { MAX_SAMPLE_ROWS_PER_TABLE } = require('../contract/request-policy.js');
@@ -33,7 +34,8 @@ const { seededSecuredTables } = require('./writer/field-security-steps.js');
 //   forbidden  the account may not read it (401, 403)        failed     another failure of the read
 //   partial    the answer was not the whole one              limit      it would take more reads or rows than a plan makes
 //   ambiguous  two rows there could be the one sample row    no-key     nothing says how a row there is found
-//   value      an option value the live table does not have, or has under another option's label
+//   value      an option value the live table does not have, or has under another option's label; or a bind in another case than the spec writes
+//              its lookup, whose name the plan does not read
 //   refused    the step refuses this table's rows (below), so none of them was looked up
 // What the step would stop at, known for certain:
 //   table-missing       no such table                       column-not-secured  a column the spec secures is not secured
@@ -270,7 +272,7 @@ async function planTable({ spec, tableRows, solution, reader }) {
     let stands = true;
     for (const { row } of rows.filter((r) => r.state === 'undecided')) {
       const options = optionsUsed({ spec: typed, e, labels, authored: records[row], body: group.records[row].body, attributes: choices.attributes });
-      if (options === null) { rows[row].why = 'value'; stands = false; continue; }
+      if (options === null || miscasedBinds(typed, e, [records[row]]).length) { rows[row].why = 'value'; stands = false; continue; }
       rows[row].state = 'missing';
       for (const option of options) used.set(`${option.column}=${option.value}`, option);
     }

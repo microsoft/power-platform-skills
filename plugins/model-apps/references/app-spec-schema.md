@@ -2192,6 +2192,8 @@ set a custom status with `statusReason`. All are topologically inserted and boun
 - **A lookup column takes no plain value.** `"new_customerid": "Northwind"` is refused before anything is written, since Dataverse refuses such a
   row (one with `null` or an object under the lookup's lower-case name as well, and one with text or `null` in a `Customer` column): bind the parent with `$parent`, or, for a row that is already in the environment, write
   `"new_CustomerId@odata.bind": "/new_customers(<row id>)"`, whose name before `@` is the lookup's `schemaName` exactly as the relationship writes it.
+  For a `Customer` column it is the column's `schemaName`, exactly as written, with `_account` or `_contact`: `"new_ClientRef_account@odata.bind": "/accounts(<row id>)"`. A name in another case is a warning, and a run that adds the rows
+  asks the environment which name it has: it stops before it writes anything when there is none like it (`SAMPLE_DATA_BIND_UNKNOWN`).
 - **A name declared twice with two types** (`new_note` as Text and `new_Note` as Integer) is not judged for its values: a build creates one of the two and skips the other.
 - **Lint, spec validation, and plans or builds that skip loading sample rows** warn about newer sample-row key findings, and about values a column cannot take.
   The warning explains what would stop a full build that loads these rows. Only key findings that stop both a 2.30.0 build and a current loading build remain errors.

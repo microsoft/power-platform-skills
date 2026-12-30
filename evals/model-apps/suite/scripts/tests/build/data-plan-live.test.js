@@ -311,6 +311,14 @@ test('two rows that could be one sample row: the plan does not decide, and the s
   assert.deepEqual(step.inserts, []);
 });
 
+test('a row with a bind in another case than the spec writes the lookup is not decided: the step may stop at it', { timeout: 240000 }, async () => {
+  const env = await world();
+  const bind = (name) => ({ contoso_task: [{ contoso_name: 'T1', [`${name}@odata.bind`]: '/contoso_projects(00000000-0000-4000-8000-0000000000aa)' }] });
+  const wrong = planned(await env.plan(specOf(bind('contoso_projectid'))));
+  assert.deepEqual([wrong.status, wrong.tables[0].undecided, wrong.tables[0].rows], ['undecided', [{ what: 'values', why: 'value' }], [{ row: 0, state: 'undecided', why: 'value' }]]);
+  assert.equal(planned(await env.plan(specOf(bind('contoso_ProjectId')))).status, 'ready');
+});
+
 test('whose table it is: another\'s when the spec says so or the app\'s solution does not hold it', { timeout: 240000 }, async () => {
   const env = await world();
   const existing = planned(await env.plan(specOf(ROWS(), (s) => { s.entities[1].existing = true; })));
