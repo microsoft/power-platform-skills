@@ -755,6 +755,8 @@ test('provision-entities adds rows with no key to a table it makes, leaves them 
   const input = { solution, entities, relationships, sampleData };
   const plan = await provisionEntities(input, { sampleData: true }, {});
   assert.ok(plan.ok && plan.plan.includes('2 record(s) -> contoso_log (no key: added only while the table is empty)'), JSON.stringify(plan));
+  const ownIds = { contoso_log: NO_KEY.map((row, i) => ({ ...row, contoso_logid: `0000000${i + 1}-0000-4000-8000-000000000001` })) };
+  assert.ok((await provisionEntities({ ...input, sampleData: ownIds }, { sampleData: true }, {})).plan.includes('2 record(s) -> contoso_log (not found by the ids they state: added only while the table is empty)'));
   const run = async (answer = () => null) => {
     const sent = [];
     const { createAzHttpClient } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));

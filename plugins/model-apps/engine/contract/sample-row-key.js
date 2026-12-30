@@ -512,6 +512,10 @@ function sampleRowKeyAdvice(entity, problem) {
   return `${read}${name ? `Give every row a unique ${String(name).toLowerCase()}, or declare` : 'Declare'} a single-column alternate key on a text column and give every row a unique value in it.`;
 }
 
+// Whether every row states its own primary id, for the words said of rows with no key: a build does not find rows by it, but it is one. The column is `<table>id`, as Dataverse names it but in an
+// activity (`activityid`), whose rows are then said to have no key.
+const statesOwnIds = (entity, rows) => rows.every((row) => Object.keys(row || {}).some((k) => k.toLowerCase() === `${String(entity.schemaName).toLowerCase()}id`));
+
 // The words for a sampleRowKeyOf problem, the same at the gate, the loader and the provision-entities input check, so a maker sees
 // one finding wherever the spec is refused. `table` is the sampleData key as the author wrote it; `authored`, when given, are the
 // rows as written (before resolveSampleRecords), so a repeated Choice key can name the two spellings of one option.
@@ -560,7 +564,7 @@ function sampleRowKeyFinding(table, entity, problem, authored) {
     const unusable = problem.unusableKey ? ' A multi-column alternate key, or one on a lookup or non-text column, cannot be used to find a sample row.' : '';
     const undeclared = (problem.undeclaredKeys || []).map((col) => ` The spec does not declare ${col}, so the type of its alternate key is not known and it cannot be `
       + `used to find a sample row: declare ${col} among ${table}'s columns, with its type.`).join('');
-    return `${at}: ${missing}, and ${table} has no single-column text alternate key that every row fills, so a later build cannot match this row: a build adds these rows only while the table is empty.${miscased}${unusable}${undeclared} ${sampleRowKeyAdvice(entity)}`;
+    return `${at}: ${missing}, and ${table} has no single-column text alternate key that every row fills, so a later build ${Array.isArray(authored) && statesOwnIds(entity, authored) ? 'does not look for this row, nor for the id it states' : 'cannot match this row'}: a build adds these rows only while the table is empty.${miscased}${unusable}${undeclared} ${sampleRowKeyAdvice(entity)}`;
   }
   if (problem.kind === 'mixed-types') {
     return `${at}: ${problem.column} value ${q(problem.value)} is a ${typeof problem.value}, but row ${problem.otherRow} gives a ${typeof problem.otherValue} (${q(problem.otherValue)}). `
@@ -589,4 +593,4 @@ function apartFinding(at, table, entity, problem, q) {
   return `${at}: ${pair}, so a later build cannot find ${table}'s sample rows by ${name || 'a name'}.${wrote}${keys} ${added} ${sampleRowKeyAdvice(entity, problem)}`;
 }
 
-module.exports = { NOT_LOADED, sentKeyValue, textKeyColumns, sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, reportSampleRowKey, refusesSampleRows, sampleKeyAsk, sampleRowKeyAdvice, sampleRowKeyFinding, FOLD_WORDS };
+module.exports = { NOT_LOADED, sentKeyValue, textKeyColumns, sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, reportSampleRowKey, refusesSampleRows, sampleKeyAsk, sampleRowKeyAdvice, sampleRowKeyFinding, statesOwnIds, FOLD_WORDS };
