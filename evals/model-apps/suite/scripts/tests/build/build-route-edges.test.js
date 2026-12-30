@@ -157,19 +157,27 @@ function run(t, args, plants = []) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, argv, { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     let stderr = '';
+    let error;
+    let timedOut = false;
+    child.stdout.resume();
     child.stderr.on('data', (d) => { stderr += d; });
-    const timer = setTimeout(() => child.kill(), 30000);
-    child.on('error', reject);
-    child.on('exit', (status) => {
+    const timer = setTimeout(() => { timedOut = child.kill(); }, 30000);
+    child.on('error', (err) => { error = err; });
+    child.on('close', (status, signal) => {
       clearTimeout(timer);
-      if (!fs.existsSync(log)) return reject(new Error(`the child left no edge record (exit ${status}): ${stderr}`));
-      resolve(JSON.parse(fs.readFileSync(log, 'utf8')));
+      if (error) return reject(error);
+      if (timedOut) return reject(new Error(`the route child exceeded 30 s (${args.join(' ') || 'plan'}): ${stderr}`));
+      if (!fs.existsSync(log)) return reject(new Error(`the child left no edge record (exit ${status}, signal ${signal}): ${stderr}`));
+      try { resolve(JSON.parse(fs.readFileSync(log, 'utf8'))); } catch (err) { reject(err); }
     });
   });
 }
 
 test('at run time an apply loads the engine host once, through its edge, and a plan loads none of the three', async (t) => {
-  const [applied, planned] = await Promise.all([run(t, ['--apply']), run(t, [])]);
+  // Each child reads and compiles the same plugin. Running them at once
+  // adds startup contention without testing any shared state between them.
+  const applied = await run(t, ['--apply']);
+  const planned = await run(t, []);
   assert.deepEqual(applied.map((r) => r.target), ['host'], JSON.stringify(applied));
   assert.deepEqual(edgeProblems(applied), []);
   assert.deepEqual(planned, []);
@@ -197,9 +205,9 @@ const RUNTIME_PLANTS = [
 ];
 
 test('at run time every planted load of a target outside its edge is seen and judged', async (t) => {
-  const seen = await Promise.all(RUNTIME_PLANTS.map(([, source]) => run(t, ['--apply'], [source])));
-  RUNTIME_PLANTS.forEach(([name, , expected], i) => {
-    const problems = edgeProblems(seen[i]);
-    assert.ok(problems.some((p) => expected.test(p)), `${name}: ${JSON.stringify(problems)} from ${JSON.stringify(seen[i])}`);
-  });
+  for (const [name, source, expected] of RUNTIME_PLANTS) {
+    const seen = await run(t, ['--apply'], [source]);
+    const problems = edgeProblems(seen);
+    assert.ok(problems.some((p) => expected.test(p)), `${name}: ${JSON.stringify(problems)} from ${JSON.stringify(seen)}`);
+  }
 });
