@@ -11,11 +11,21 @@ const { verifyDataverseServices } = require('../verify-dataverse-services');
 
 const environmentId = process.env.POWER_APPS_LIVE_DATAVERSE_ENVIRONMENT_ID;
 const environmentUrl = process.env.POWER_APPS_LIVE_DATAVERSE_URL;
-const defaultCli = path.resolve(__dirname, '..', '..', 'template', 'node_modules', '.bin', 'power-apps');
-const cliBin = process.env.POWER_APPS_LIVE_CLI_BIN || defaultCli;
-const skipReason = environmentId && environmentUrl && fs.existsSync(cliBin)
+const cliBin = process.env.POWER_APPS_LIVE_CLI_BIN || '';
+const explicitCliVersion = process.env.POWER_APPS_LIVE_CLI_VERSION || '';
+const acquiredAppManifest = process.env.POWER_APPS_LIVE_APP_MANIFEST || '';
+const skipReason = environmentId && environmentUrl && cliBin && fs.existsSync(cliBin)
   ? false
   : 'set Dataverse environment variables and POWER_APPS_LIVE_CLI_BIN';
+
+function resolveExpectedCliVersion() {
+  if (explicitCliVersion) return explicitCliVersion.trim();
+  if (acquiredAppManifest) {
+    const manifest = JSON.parse(fs.readFileSync(path.resolve(acquiredAppManifest), 'utf8'));
+    return String(manifest?.devDependencies?.['@microsoft/power-apps-cli'] || '').trim();
+  }
+  return null;
+}
 
 function runCli(cwd, args) {
   const result = spawnSync(
@@ -37,16 +47,13 @@ test('pinned Power Apps CLI emits a verifiable Dataverse service contract', {
 }, (testContext) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'power-apps-dataverse-contract-'));
   testContext.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const templatePackage = JSON.parse(fs.readFileSync(path.resolve(
-    __dirname,
-    '..',
-    '..',
-    'template',
-    'package.json',
-  ), 'utf8'));
-  const version = templatePackage.devDependencies['@microsoft/power-apps-cli'];
-  assert.match(version, /^\d+\.\d+\.\d+$/);
-  assert.equal(runCli(root, ['--version']).stdout.trim(), version);
+  const reportedVersion = runCli(root, ['--version']).stdout.trim();
+  assert.match(reportedVersion, /^\d+\.\d+\.\d+$/);
+  const expectedVersion = resolveExpectedCliVersion();
+  if (expectedVersion) {
+    assert.match(expectedVersion, /^\d+\.\d+\.\d+$/);
+    assert.equal(reportedVersion, expectedVersion);
+  }
 
   runCli(root, [
     'init',

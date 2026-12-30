@@ -17,11 +17,10 @@ const {
   prepareRootLayout,
 } = require('../prepare-mobile-template');
 
+const { writePublishedTemplateFixture } = require('./helpers/published-template-fixture');
+
 const pluginRoot = path.resolve(__dirname, '../..');
-const templateRoot = path.join(pluginRoot, 'template');
 const guidanceFiles = ['AGENTS.md', 'CLAUDE.md', '.github/copilot-instructions.md'];
-const copyableGuidanceFiles = ['AGENTS.md', 'CLAUDE.md'];
-const nestedGuidanceFiles = ['.github/copilot-instructions.md'];
 const fixtureDirectories = [];
 
 test.after(() => {
@@ -36,21 +35,24 @@ function tempDirectory(name) {
   return directory;
 }
 
-function copyTemplate(sourceRoot = templateRoot, relativeDirectory = '') {
+function copyTemplate(sourceRoot = null, relativeDirectory = '') {
   const projectRoot = path.join(tempDirectory('mobile-template'), relativeDirectory);
-  fs.cpSync(sourceRoot, projectRoot, {
-    recursive: true,
-    filter: (source) => path.basename(source) !== 'node_modules',
-  });
-  fs.mkdirSync(path.join(projectRoot, 'node_modules', 'expo'), { recursive: true });
-  const pkg = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
-  for (const name of ['tamagui', '@tamagui/core', '@tamagui/config']) {
-    if (!pkg.dependencies?.[name]) continue;
-    const directory = path.join(projectRoot, 'node_modules', name);
-    fs.mkdirSync(directory, { recursive: true });
-    fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name, version: pkg.dependencies[name] }));
+  if (sourceRoot) {
+    fs.cpSync(sourceRoot, projectRoot, {
+      recursive: true,
+      filter: (source) => path.basename(source) !== 'node_modules',
+    });
+    fs.mkdirSync(path.join(projectRoot, 'node_modules', 'expo'), { recursive: true });
+    const pkg = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
+    for (const name of ['tamagui', '@tamagui/core', '@tamagui/config', '@tamagui/tailwind']) {
+      if (!pkg.dependencies?.[name]) continue;
+      const directory = path.join(projectRoot, 'node_modules', name);
+      fs.mkdirSync(directory, { recursive: true });
+      fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name, version: pkg.dependencies[name] }));
+    }
+    return projectRoot;
   }
-  return projectRoot;
+  return writePublishedTemplateFixture(projectRoot);
 }
 
 function loadAppConfig(configPath) {
@@ -148,7 +150,15 @@ test('preparation selects v3 helpers without replacing existing app-owned compon
 });
 
 test('both new-app build orders reject a starter without Tailwind before changing files', () => {
-  const projectRoot = copyTemplate();
+  const projectRoot = writePublishedTemplateFixture(tempDirectory('v2-starter'), {
+    dependencies: {
+      '@microsoft/power-apps-native-host': '0.5.1',
+      expo: '55.0.29',
+      tamagui: '2.4.5',
+      '@tamagui/core': '2.4.5',
+      '@tamagui/config': '2.4.5',
+    },
+  });
   const before = fileSnapshot(projectRoot);
   const preview = spawnSync(process.execPath, [
     path.join(pluginRoot, 'scripts/prepare-mobile-template.js'), '--working-dir', projectRoot,
@@ -160,8 +170,8 @@ test('both new-app build orders reject a starter without Tailwind before changin
   assertSnapshotsEqual(before, fileSnapshot(projectRoot));
 });
 
-test('preparation CLI copies POSIX-relative guidance beneath a native root with spaces', () => {
-  const projectRoot = copyTemplate(templateRoot, "app's folder [test]");
+test('preparation CLI preserves existing guidance beneath a native root with spaces and warns on missing guidance', () => {
+  const projectRoot = copyTemplate(null, "app's folder [test]");
   removeGuidance(projectRoot);
   fs.rmdirSync(path.join(projectRoot, '.github'));
   assert.ok(path.isAbsolute(projectRoot));
@@ -173,18 +183,15 @@ test('preparation CLI copies POSIX-relative guidance beneath a native root with 
   ], { cwd: path.dirname(projectRoot), encoding: 'utf8', timeout: 10000 });
   assert.strictEqual(result.status, 0, result.stderr);
   const report = JSON.parse(result.stdout);
-  assert.deepStrictEqual(report.copiedGuidanceFiles, copyableGuidanceFiles);
-  assert.deepStrictEqual(report.skippedGuidanceFiles, nestedGuidanceFiles);
-  for (const relativePath of copyableGuidanceFiles) {
-    assert.ok(report.writtenFiles.includes(relativePath));
-    assert.deepStrictEqual(
-      fs.readFileSync(path.join(projectRoot, ...relativePath.split('/'))),
-      fs.readFileSync(path.join(templateRoot, relativePath)),
-    );
+  assert.deepStrictEqual(report.copiedGuidanceFiles, []);
+  assert.deepStrictEqual(report.missingGuidanceFiles, guidanceFiles);
+  assert.match(report.warnings.join('\n'), /\/check-updates/);
+  for (const relativePath of guidanceFiles) {
+    assert.strictEqual(fs.existsSync(path.join(projectRoot, ...relativePath.split('/'))), false);
   }
 });
 
-test('preparation adds only missing guidance and reports exact writer ownership', () => {
+test('preparation reports missing guidance without backfilling from a bundled template', () => {
   const projectRoot = copyTemplate();
   removeGuidance(projectRoot);
   fs.rmdirSync(path.join(projectRoot, '.github'));
@@ -192,30 +199,23 @@ test('preparation adds only missing guidance and reports exact writer ownership'
   const result = prepareMobileTemplate({ workingDir: projectRoot, ...guidanceOptions });
   const after = fileSnapshot(projectRoot);
 
-  assert.deepStrictEqual(result.copiedGuidanceFiles, copyableGuidanceFiles);
+  assert.deepStrictEqual(result.copiedGuidanceFiles, []);
   assert.deepStrictEqual(result.preservedGuidanceFiles, []);
-  assert.deepStrictEqual(result.skippedGuidanceFiles, nestedGuidanceFiles);
+  assert.deepStrictEqual(result.missingGuidanceFiles, guidanceFiles);
+  assert.match(result.warnings.join('\n'), /\/check-updates/);
   assert.deepStrictEqual(result.writtenFiles, [...after]
     .filter(([name, content]) => !before.has(name) || !content.equals(before.get(name)))
     .map(([name]) => name.split(path.sep).join('/'))
     .sort());
-  for (const relativePath of copyableGuidanceFiles) {
-    assert.deepStrictEqual(
-      fs.readFileSync(path.join(projectRoot, relativePath)),
-      fs.readFileSync(path.join(templateRoot, relativePath)),
-    );
-    assert.ok(result.writtenFiles.includes(relativePath));
-  }
 
   const repeated = prepareMobileTemplate({ workingDir: projectRoot, ...guidanceOptions });
   assert.deepStrictEqual(repeated.writtenFiles, []);
   assert.deepStrictEqual(repeated.copiedGuidanceFiles, []);
-  assert.deepStrictEqual(repeated.preservedGuidanceFiles, copyableGuidanceFiles);
-  assert.deepStrictEqual(repeated.skippedGuidanceFiles, nestedGuidanceFiles);
+  assert.deepStrictEqual(repeated.missingGuidanceFiles, guidanceFiles);
   assertSnapshotsEqual(after, fileSnapshot(projectRoot));
 });
 
-test('preparation preserves customer guidance bytes and fills a partial set', () => {
+test('preparation preserves customer guidance bytes and reports partial missing files', () => {
   const projectRoot = copyTemplate();
   const customAgents = Buffer.from('\ufeff# Customer rules\r\nPreserve exactly.\r\n');
   fs.writeFileSync(path.join(projectRoot, 'AGENTS.md'), customAgents);
@@ -226,8 +226,8 @@ test('preparation preserves customer guidance bytes and fills a partial set', ()
 
   const result = prepareMobileTemplate({ workingDir: projectRoot, ...guidanceOptions });
   assert.deepStrictEqual(result.copiedGuidanceFiles, []);
-  assert.deepStrictEqual(result.preservedGuidanceFiles, copyableGuidanceFiles);
-  assert.deepStrictEqual(result.skippedGuidanceFiles, nestedGuidanceFiles);
+  assert.deepStrictEqual(result.preservedGuidanceFiles, ['AGENTS.md', 'CLAUDE.md']);
+  assert.deepStrictEqual(result.missingGuidanceFiles, ['.github/copilot-instructions.md']);
   assert.deepStrictEqual(fs.readFileSync(path.join(projectRoot, 'AGENTS.md')), customAgents);
   assert.strictEqual(fs.readFileSync(path.join(projectRoot, 'CLAUDE.md'), 'utf8'), '');
   assert.strictEqual(fs.readFileSync(unrelated, 'utf8'), 'customer-owned\n');
@@ -248,7 +248,8 @@ test('preparation preserves all existing customer guidance byte-for-byte', () =>
   const result = prepareMobileTemplate({ workingDir: projectRoot, ...guidanceOptions });
   assert.deepStrictEqual(result.copiedGuidanceFiles, []);
   assert.deepStrictEqual(result.preservedGuidanceFiles, guidanceFiles);
-  assert.deepStrictEqual(result.skippedGuidanceFiles, []);
+  assert.deepStrictEqual(result.missingGuidanceFiles, []);
+  assert.deepStrictEqual(result.warnings, []);
   for (const relativePath of guidanceFiles) {
     assert.deepStrictEqual(
       fs.readFileSync(path.join(projectRoot, relativePath)),
@@ -258,25 +259,7 @@ test('preparation preserves all existing customer guidance byte-for-byte', () =>
   }
 });
 
-for (const keepParent of [false, true]) {
-  test(`guidance rollback restores missing files and ${keepParent ? 'preserves' : 'removes new'} parent`, () => {
-    const projectRoot = copyTemplate();
-    removeGuidance(projectRoot);
-    if (!keepParent) fs.rmdirSync(path.join(projectRoot, '.github'));
-    // The error occurs after guidance copying, so rollback must undo real writes.
-    const layoutPath = path.join(projectRoot, 'app', '_layout.tsx');
-    fs.writeFileSync(layoutPath, fs.readFileSync(layoutPath, 'utf8')
-      .replace('<Slot />', '<SafeAreaView><Slot /></SafeAreaView>'));
-    const before = fileSnapshot(projectRoot);
-    assert.throws(() => prepareMobileTemplate({
-      workingDir: projectRoot, ...guidanceOptions,
-    }), /must not wrap Slot with SafeAreaView/);
-    assertSnapshotsEqual(before, fileSnapshot(projectRoot));
-    assert.strictEqual(fs.existsSync(path.join(projectRoot, '.github')), keepParent);
-  });
-}
-
-test('guidance rollback preserves custom files and unrelated parent contents', () => {
+test('failed preparation rolls back edits without touching missing or custom guidance', () => {
   const projectRoot = copyTemplate();
   fs.writeFileSync(path.join(projectRoot, 'AGENTS.md'), 'Customer-owned\r\n');
   fs.unlinkSync(path.join(projectRoot, 'CLAUDE.md'));
@@ -289,47 +272,6 @@ test('guidance rollback preserves custom files and unrelated parent contents', (
   assert.throws(() => prepareMobileTemplate({
     workingDir: projectRoot, ...guidanceOptions,
   }), /must not wrap Slot with SafeAreaView/);
-  assertSnapshotsEqual(before, fileSnapshot(projectRoot));
-});
-
-test('exclusive guidance creation and rollback do not claim a concurrent customer write', (t) => {
-  const projectRoot = copyTemplate();
-  removeGuidance(projectRoot);
-  const before = fileSnapshot(projectRoot);
-  const customerPath = path.join(projectRoot, 'CLAUDE.md');
-  const originalCopy = fs.copyFileSync;
-  t.mock.method(fs, 'copyFileSync', (source, destination, flags) => {
-    if (destination === customerPath) fs.writeFileSync(customerPath, 'Concurrent customer rules\n');
-    return originalCopy(source, destination, flags);
-  });
-  assert.throws(() => prepareMobileTemplate({
-    workingDir: projectRoot, ...guidanceOptions,
-  }), { code: 'EEXIST' });
-  before.set('CLAUDE.md', Buffer.from('Concurrent customer rules\n'));
-  assertSnapshotsEqual(before, fileSnapshot(projectRoot));
-  assert.ok(fs.statSync(path.join(projectRoot, '.github')).isDirectory());
-});
-
-test('guidance rollback preserves a customer replacement made after exclusive copy', (t) => {
-  const projectRoot = copyTemplate();
-  removeGuidance(projectRoot);
-  const layoutPath = path.join(projectRoot, 'app', '_layout.tsx');
-  fs.writeFileSync(layoutPath, fs.readFileSync(layoutPath, 'utf8')
-    .replace('<Slot />', '<SafeAreaView><Slot /></SafeAreaView>'));
-  const before = fileSnapshot(projectRoot);
-  const customerPath = path.join(projectRoot, 'AGENTS.md');
-  const customerContent = Buffer.from('Customer replaced guidance after copy\n');
-  const originalCopy = fs.copyFileSync;
-  t.mock.method(fs, 'copyFileSync', (source, destination, flags) => {
-    const result = originalCopy(source, destination, flags);
-    if (destination === customerPath) fs.writeFileSync(customerPath, customerContent);
-    return result;
-  });
-
-  assert.throws(() => prepareMobileTemplate({
-    workingDir: projectRoot, ...guidanceOptions,
-  }), /rollback failed: customer-modified guidance preserved: AGENTS\.md/);
-  before.set('AGENTS.md', customerContent);
   assertSnapshotsEqual(before, fileSnapshot(projectRoot));
 });
 

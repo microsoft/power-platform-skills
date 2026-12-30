@@ -38,10 +38,9 @@ jobs:
               with:
                   node-version: ${{ matrix.node }}
 
-            - name: syntax-check-mobile-template
+            - name: syntax-check-mobile-scripts
               shell: bash
               run: |
-                  node --check plugins/mobile-apps/template/metro.config.js
                   node --check plugins/mobile-apps/scripts/lib/mobile-release.js
                   node --check plugins/mobile-apps/scripts/lib/mobile-published-packages.js
                   node --check plugins/mobile-apps/scripts/lib/mobile-package-artifacts.js
@@ -53,8 +52,8 @@ jobs:
               working-directory: plugins/mobile-apps
               run: node --test scripts/tests/*.test.js
 
-    test-mobile-apps-template:
-        name: test-mobile-apps-legacy-preparation-fixture (ubuntu, node 22)
+    test-mobile-apps-published-template:
+        name: test-mobile-apps-published-template (ubuntu, node 24)
         runs-on: ubuntu-latest
         env:
             POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: "1"
@@ -65,17 +64,27 @@ jobs:
             - name: setup-node
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
-                  node-version: 22
+                  # Matches the published template's Node 24 LTS / npm 11 lockfile requirement.
+                  node-version: 24
 
-            - name: install-template-dependencies
+            - name: acquire-and-install-published-template
               shell: bash
-              working-directory: plugins/mobile-apps/template
-              run: npm install --no-audit --no-fund
-
-            - name: prepare-and-type-check-template
-              shell: bash
-              working-directory: plugins/mobile-apps/template
               run: |
+                  TMP_APP="$(mktemp -d)"
+                  echo "TMP_APP=$TMP_APP" >> "$GITHUB_ENV"
+                  TPL_VER="$(npm view @microsoft/power-apps-native-template version --registry=https://registry.npmjs.org)"
+                  echo "Acquired published template version: $TPL_VER"
+                  node plugins/mobile-apps/scripts/mobile-template-lifecycle.js acquire \
+                    --destination "$TMP_APP" \
+                    --template-version "$TPL_VER"
+                  cd "$TMP_APP"
+                  npm ci --no-audit --no-fund
+
+            - name: prepare-and-type-check-published-template
+              shell: bash
+              run: |
+                  PLUGIN_SCRIPTS="$GITHUB_WORKSPACE/plugins/mobile-apps/scripts"
+                  cd "$TMP_APP"
                   node - <<'NODE'
                   for (const specifier of [
                     '@microsoft/power-apps-native-host/config/expoConfig',
@@ -87,10 +96,12 @@ jobs:
                     require.resolve(specifier);
                   }
                   NODE
-                  node ../scripts/prepare-mobile-template.js \
+                  node "$PLUGIN_SCRIPTS/prepare-mobile-template.js" \
                     --working-dir . \
                     --display-name "Template Quality Probe" \
-                    --slug "template-quality-probe"
+                    --slug "template-quality-probe" \
+                    --screens-first \
+                    --require-tailwind
                   node - <<'NODE'
                   const fs = require('fs');
                   const files = {
@@ -118,6 +129,7 @@ jobs:
                   }
                   NODE
                   npm run predev
-                  node ../scripts/validate-mobile-files.js \
+                  npx --no-install tsc --noEmit
+                  node "$PLUGIN_SCRIPTS/validate-mobile-files.js" \
                     --project-root . \
                     --all-source

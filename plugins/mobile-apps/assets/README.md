@@ -38,5 +38,5 @@ this is negligible; something in the hundreds of kilobytes would not be.
 
 Prefer a mark that reads at 62x62 CSS pixels, the size the phone frame draws it at.
 
-`template/assets/adaptive-icon.png` is **not** a substitute — it is a solid colour square used as
+The starter's `assets/adaptive-icon.png` is **not** a substitute — it is a solid colour square used as
 the Android adaptive-icon foreground, not a logo.

@@ -936,11 +936,12 @@ props, and the template's `@ts-ignore` generation boundaries. It must preserve
 app-owned extras, plus `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md`.
 Do not replace runtime IDs with installed package versions.
 
-Preparation also copies missing app-local guidance from `template/AGENTS.md`,
-`template/CLAUDE.md`, and `template/.github/copilot-instructions.md`. Existing
-customer guidance is preserved byte-for-byte; no symlinked destination is
-followed. `copiedGuidanceFiles` and `preservedGuidanceFiles` describe the result,
-and only actual copies appear in `writtenFiles`. Do not overwrite a preserved
+App-local guidance (`AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md`)
+ships inside the published `@microsoft/power-apps-native-template` npm package.
+Preparation verifies those paths safely (preserving existing customer guidance
+byte-for-byte without traversing symlinks) and never backfills from a bundled
+plugin template. Older apps missing current template files or host configuration
+must upgrade via `/check-updates`. Do not overwrite a preserved
 file just to make the default skill routing appear.
 
 **Generated ownership boundary:** Step 5 must not create, reset, delete, or

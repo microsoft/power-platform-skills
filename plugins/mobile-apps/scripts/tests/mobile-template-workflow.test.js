@@ -158,12 +158,6 @@ test('shared failure guidance cannot override release-owned dependency and Babel
   assert.match(failures, /Do not append `react-native-reanimated\/plugin`/);
   assert.doesNotMatch(failures, /Run `npx --no-install expo install --fix`|Likely an internal-feed-only package/);
 
-  const customization = read('template/CUSTOMIZATION.md');
-  assert.match(customization, /legacy test fixture/);
-  assert.match(customization, /does not update the dependencies/);
-  assert.match(customization, /Run `\/check-updates`/);
-  assert.doesNotMatch(customization, /host@latest/);
-
   const quality = read('docs/base-template-quality-fixes.md');
   assert.match(quality, /telemetry may initialize a missing `expo\.extra\.telemetry\.appInstanceId`/);
   assert.doesNotMatch(quality, /identity is minted only after `proceed`/);

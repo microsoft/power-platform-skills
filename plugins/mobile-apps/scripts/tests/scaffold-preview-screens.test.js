@@ -16,23 +16,17 @@ const {
   scaffoldPreviewScreens,
 } = require('../scaffold-preview-screens');
 const { renderScreenGraph } = require('../render-screen-graph');
+const { writePublishedTemplateFixture } = require('./helpers/published-template-fixture');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'scaffold-preview-screens.js');
-const TEMPLATE_APP = path.join(PLUGIN_ROOT, 'template', 'app');
 const starterHome = "import { Text } from '@tamagui/tailwind';\r\nexport default function Home() { return <Text className=\"text-text0\">Starter</Text>; }\r\n";
 const starterHomeSha256 = createHash('sha256').update(starterHome).digest('hex');
 
 function freshApp(dependencies = { tamagui: '3.3.3', '@tamagui/core': '3.3.3', '@tamagui/tailwind': '3.3.3' }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-preview-'));
-  fs.cpSync(TEMPLATE_APP, path.join(root, 'app'), { recursive: true });
+  writePublishedTemplateFixture(root, { dependencies });
   fs.writeFileSync(path.join(root, ENTRY_FILE), starterHome);
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies }));
-  for (const [name, version] of Object.entries(dependencies)) {
-    const directory = path.join(root, 'node_modules', name);
-    fs.mkdirSync(directory, { recursive: true });
-    fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name, version }));
-  }
   return root;
 }
 
@@ -360,4 +354,69 @@ test('a rerun refreshes its own files but never overwrites one that was edited',
   }
   assert.ok(rerun.warnings.some((w) => w.startsWith('app/(app)/_layout.tsx was edited')), rerun.warnings.join('\n'));
   assert.match(read(root, 'app/(app)/profile.tsx'), /"Account"/, 'an untouched placeholder is still refreshed');
+});
+
+test('restores multi-line published starter layout byte-for-byte without touching .tmp (immune to parent symlink swaps on reads and writes)', {
+  skip: process.platform === 'win32' ? 'POSIX symlinks without elevated privileges' : false,
+}, (t) => {
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-parent-swap-'));
+  t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+  const outsideVictim = path.join(outside, 'starter-outer-layout.tsx');
+  const injectedLayout = "import { Redirect, Stack } from 'expo-router';\n// INJECTED OUTSIDE FILE\nexport default function Evil() { return (\n  <Stack screenOptions={{ headerShown: false }} />\n); }\n";
+  fs.writeFileSync(outsideVictim, injectedLayout, 'utf8');
+
+  // Realistic multi-line published template layout with JSDoc and trailing comma.
+  const publishedLayout = `import { Redirect, Stack } from 'expo-router';
+import { useAuth } from '@microsoft/power-apps-native-host';
+
+/**
+ * Protected layout — any screen inside (app)/ is only reachable when signed in.
+ */
+export default function AppLayout() {
+  const { isSignedIn, isLoading } = useAuth();
+
+  if (!isLoading && !isSignedIn) {
+    return <Redirect href="/login" />;
+  }
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+      }}
+    />
+  );
+}
+`;
+
+  const root = freshApp({
+    tamagui: '3.3.3',
+    '@tamagui/core': '3.3.3',
+    '@tamagui/tailwind': '3.3.3',
+    '@react-navigation/drawer': '7.0.0',
+  });
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'app/(app)/_layout.tsx'), publishedLayout, 'utf8');
+
+  // Swap `.tmp` to an outside symlink BEFORE the first Tabs write.
+  fs.symlinkSync(outside, path.join(root, '.tmp'));
+  scaffoldPreviewScreens({ workingDir: root, graph: INSPECTIONS, replaceHomeIfSha256: starterHomeSha256 });
+  assert.match(read(root, 'app/(app)/_layout.tsx'), /<Tabs/);
+  // Write-path check: outside file is completely untouched; no temp staging files created outside.
+  assert.equal(fs.readFileSync(outsideVictim, 'utf8'), injectedLayout);
+  assert.deepEqual(fs.readdirSync(outside), ['starter-outer-layout.tsx']);
+
+  // Read-path check: switching Tabs -> Drawer -> Stack never reads the outside symlinked file
+  // and restores the exact multi-line published layout byte-for-byte.
+  const drawerGraph = structuredClone(INSPECTIONS);
+  drawerGraph.navigation = 'Drawer';
+  scaffoldPreviewScreens({ workingDir: root, graph: drawerGraph });
+  assert.match(read(root, 'app/(app)/_layout.tsx'), /<Drawer/);
+  assert.doesNotMatch(read(root, 'app/(app)/_layout.tsx'), /INJECTED OUTSIDE FILE/);
+
+  const stackGraph = structuredClone(INSPECTIONS);
+  stackGraph.navigation = 'Stack';
+  scaffoldPreviewScreens({ workingDir: root, graph: stackGraph });
+  assert.equal(read(root, 'app/(app)/_layout.tsx'), publishedLayout);
+  assert.equal(fs.readFileSync(outsideVictim, 'utf8'), injectedLayout);
 });

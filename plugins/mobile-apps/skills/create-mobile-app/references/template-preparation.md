@@ -20,11 +20,13 @@ layer's `src/hooks/data/core.ts`. The data-model-first order runs the script
 without the flag, because an `src/hooks/data/` folder makes `screen-builder` and
 `/edit-app` treat the app as a data-layer app.
 
-Preparation also copies missing app-local guidance from `template/AGENTS.md`,
-`template/CLAUDE.md`, and `template/.github/copilot-instructions.md`. Existing
-customer guidance is preserved byte-for-byte; no symlinked destination is
-followed. `copiedGuidanceFiles` and `preservedGuidanceFiles` describe the result,
-and only actual copies appear in `writtenFiles`. Do not overwrite a preserved
+App-local guidance (`AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md`)
+ships inside the published `@microsoft/power-apps-native-template` npm package.
+Preparation verifies those paths safely (preserving existing customer guidance
+byte-for-byte without traversing symlinks) and never backfills from a bundled
+plugin template. If an older app is missing guidance files or current host
+configuration, preparation reports them in `missingGuidanceFiles` / `warnings`
+so the maker can upgrade cleanly with `/check-updates`. Do not overwrite a preserved
 file just to make the default skill routing appear.
 
 **Generated ownership boundary:** Step 3.2 must not create, reset, delete, or

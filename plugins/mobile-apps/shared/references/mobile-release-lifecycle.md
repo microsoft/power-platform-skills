@@ -21,8 +21,9 @@ node "${PLUGIN_ROOT}/scripts/resolve-mobile-release.js" --project-root '<working
 
 Only strict resolution with exit 0 authorizes using the returned release as a
 native dependency baseline. Pass the sanitized result to planners/builders, not a copy of
-`app.json`, auth settings, or connection strings. Never substitute the plugin's
-bundled `template/package.json`. An old app does not gain capabilities when its
+`app.json`, auth settings, or connection strings. Never invent or copy a
+hardcoded starter `package.json`; older apps must upgrade via `/check-updates`
+before gaining newer runtime capabilities. An old app does not gain capabilities when its
 plugin is updated.
 
 ### Local installation and startup are not release-admission gates
