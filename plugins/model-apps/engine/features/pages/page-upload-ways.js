@@ -124,4 +124,7 @@ function changedPageWays(error, { flags, pageId, solution, placing, replaceable 
 // The page's published copy could not be read (cannotTell): the message says to run the same command again, which also joins the page to its solution.
 const publishedUnread = (error, { flags, pageId, solution }) => `${error.message}${notInSolution(flags, pageId, solution, true)}`;
 
-module.exports = { uploadWays, changedPageWays, publishedUnread, placePage, joinSolution };
+// The write got no answer, and the marker that tells the next run it was this maker's could not be written (`error`).
+const notOnRecord = (error, flags, pageId) => ` The base marker beside ${flags['code-file']} could not record this write either (${(error && error.message) || error}), so the next run cannot tell it from someone else's change. Before you run it again, open page ${pageId} in Maker and look at its code and its settings: if they are what this command gave, the write arrived, and a stop with deployed-changed is over your own change.`;
+
+module.exports = { uploadWays, changedPageWays, publishedUnread, notOnRecord, placePage, joinSolution };

@@ -13,7 +13,7 @@ const { takePorts } = require('../../support/required-ports.js');
 const { PAGE_UPLOAD_PORTS } = require('../../contract/page-upload-ports.js');
 const { dataSourcesOf, createdFieldsOf } = require('./content.js');
 const { contentMarks } = require('../../state/page-content-marks.js');
-const { uploadWays, changedPageWays, publishedUnread } = require('./page-upload-ways.js');
+const { uploadWays, changedPageWays, publishedUnread, notOnRecord } = require('./page-upload-ways.js');
 const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelWarning } = require('./griffel-styles.js');
 const { checkPageName } = require('./page-name-taken.js');
 // The first phase, and what the second reads again under a turn, are the checks' own module.
@@ -311,7 +311,7 @@ async function deploy(context) {
             + 'Record a base with genpage-base.js record, or pass --overwrite-deployed to replace the deployed page deliberately.',
         });
       }
-      const own = ((completing || owedMarker || {}).later || []).some((marks) => marks.source === contentMarks({ source: probe.deployedText }).source); // of this maker's write whose answer was lost
+      const own = ((completing || owedMarker || {}).later || []).some((marks) => marks.source === base.pageHash(probe.deployedText)); // of this maker's write whose answer was lost
       if (cmp.deployed === 'changed' && !own) {
         const lines = base.lineDelta(checkedText, probe.deployedText);
         let deployedCopy;
@@ -570,12 +570,13 @@ async function deploy(context) {
     // Everything the backend knows about a failed write goes out with it: the page's id (an unknown outcome has one to look for), whether anything was written, and the SDK's own code; a rerun's refusal adds the one fact it names (recoveryRefusal). The page's id is the one known BEFORE the try or learned in it - a failure after the write cannot drop it.
     const id = (e && e.pageId) || knownPageId;
     const { later = [], ...marker } = completing || owedMarker || {};
-    if (sending && e && e.outcome === 'unknown') try { base.writeMarker(flags['code-file'], { ...marker, later: [...later, sending] }); } catch { /* the marker stays: the next run may stop over this one's own write */ }
+    let unrecorded = '';
+    if (sending && e && e.outcome === 'unknown' && !later.some((marks) => JSON.stringify(marks) === JSON.stringify(sending))) try { base.writeMarker(flags['code-file'], { ...marker, later: [...later, sending] }); } catch (w) { unrecorded = notOnRecord(w, flags, id); }
     const changed = e && e.code === 'deployed-changed' && Array.isArray(e.differing);
     const said = { flags, pageId: id, solution: joins, placing };
     return done(false, {
       error: changed ? changedPageWays(e, { ...said, replaceable: updating || leaveUnfinished(base, flags, id, checkedText, { unfinished: placing ? 'place' : 'publish', sent: e.sent }) })
-        : e && e.code === 'publish-owed' && e.outcome === 'nothing' ? publishedUnread(e, said) : e && e.message ? e.message : String(e),
+        : e && e.code === 'publish-owed' && e.outcome === 'nothing' ? publishedUnread(e, said) : (e && e.message ? e.message : String(e)) + unrecorded,
       ...(id ? { pageId: id, ...(flags['app-id'] ? { appId: flags['app-id'] } : {}) } : {}),
       ...(e && e.outcome ? { outcome: e.outcome } : {}), ...RecoveryRefusal.factsOf(e),
       ...(e && typeof e.code === 'string' && e.code ? { code: e.code } : {}),

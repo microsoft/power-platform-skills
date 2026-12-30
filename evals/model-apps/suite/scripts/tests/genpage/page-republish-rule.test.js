@@ -450,7 +450,7 @@ test('an edit that is compiled again stops over a compiled output someone replac
   let env = await replaced();
   assert.doesNotMatch(stopsOver(env, await env.edit('Again').again(...TABLE), 'compiled output'), /again without/);
   env = await replaced();
-  stopsOver(env, await env.again('--data-sources', 'account,contact', '--model', 'our-model'), 'compiled output');
+  stopsOver(env, await env.again('--clear-data-sources', '--model', 'our-model'), 'compiled output');
   env = await replaced();
   ok(await env.again('--data-sources', 'account', '--model', 'our-next-model'));
   assert.ok(env.server.rowText(env.page(), 'src/pages/page.compiled').includes('Theirs'));
@@ -656,4 +656,62 @@ test('a source that has the same new line endings here and on the page is no cha
   fs.writeFileSync(env.file, crlf);
   ok(await env.again(...TABLE, '--name', 'Overview 2'));
   assert.deepStrictEqual(env.sent, ['publish page']);
+});
+
+const LOST = { at: '/$batch', applied: true };
+// Off (every field the command names taken for sent): their model, which the lost write only happened to name, is taken for this maker's, and the next run writes over it.
+test('a write whose answer was lost vouches for the fields it changed, not for one it named and the page held already', async () => {
+  const env = await owedUpdate();
+  THEIR_MODEL.make(env, env.page());
+  env.edit('Stock, edited again');
+  env.fault = LOST;
+  assert.strictEqual(failed(await env.again('--data-sources', 'account', '--model', 'their-model')).outcome, 'unknown');
+  assert.deepStrictEqual(readMarker(env.file).later.map((marks) => Object.keys(marks)), [['source', 'runtime']]);
+  env.sent = [];
+  stopsOver(env, await env.again('--data-sources', 'account', '--model', 'model-c'), 'model');
+  assert.strictEqual(configOf(env, env.page()).model, 'their-model');
+});
+
+// The columns of a table are read to compile the page. Off (a failed preparation passed over): the push reads them again and sends an output that is on no record.
+test('a page that cannot be prepared is not sent, and the stop says why', async () => {
+  const failsOnce = (env) => { env.unread = (route) => { if (!route.startsWith("/EntityDefinitions(LogicalName='account')")) return false; env.unread = null; return true; }; };
+  const env = await owedUpdate();
+  env.edit('Stock, edited again');
+  failsOnce(env);
+  const out = failed(await env.again(...TABLE));
+  assert.deepStrictEqual([env.unread, env.sent, out.outcome, out.code], [null, [], 'nothing', 'VALIDATION_ERROR'], JSON.stringify(out));
+  assert.match(out.error, /failed and wrote nothing: [^]*data source 'account' could not be read/);
+  ok(await env.again(...TABLE));
+
+  const made = world();
+  const run = () => made.upload(...PLACED, ...TABLE, '--turn-id', TURN);
+  made.fault = { at: 'page', applied: false };
+  failed(await run());
+  made.sent = [];
+  made.absent = (route) => route.toLowerCase().startsWith(`/uxagentprojects(${made.page()})`);
+  failsOnce(made);
+  const create = failed(await run());
+  assert.deepStrictEqual([made.unread, made.sent, create.code], [null, [], 'VALIDATION_ERROR'], JSON.stringify(create));
+  assert.match(create.error, /was not sent this time \([^]*data source 'account' could not be read/);
+});
+
+test('the same lost write is on record once, and its source is its own with other line endings too', async () => {
+  const env = await owedUpdate();
+  env.edit('Stock, sent and lost');
+  for (const applied of [false, false, true]) { env.fault = { ...LOST, applied }; failed(await env.again(...TABLE)); }
+  assert.strictEqual(readMarker(env.file).later.length, 1);
+  const crlf = `\uFEFF${sourceOf(env).replace(/\n/g, '\r\n')}`;
+  env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', crlf);
+  ok(await env.edit('Stock, once more').again(...TABLE));
+  assert.strictEqual(sourceOf(env), fs.readFileSync(env.file, 'utf8'));
+});
+
+test('a lost write the marker could not record says so, and what to look at before the next run', async () => {
+  const env = await owedUpdate();
+  const marker = path.join(path.dirname(env.file), `.${path.basename(env.file)}.genpage-base.json`);
+  env.edit('Stock, sent and lost');
+  env.fault = { ...LOST, then: () => { fs.rmSync(marker); fs.mkdirSync(marker); } }; // a folder at its name: it cannot be written
+  const out = failed(await env.again(...TABLE));
+  assert.strictEqual(out.outcome, 'unknown');
+  assert.match(out.error, new RegExp(`could not record this write either \\(.+\\), .*Before you run it again, open page ${env.page()} in Maker and look at its code and its settings`));
 });

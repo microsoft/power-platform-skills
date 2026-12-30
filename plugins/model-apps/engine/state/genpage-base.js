@@ -22,7 +22,7 @@
 // `publishOwed`, with `sent` in the same way, is an UPDATE whose publish failed or may have been applied: the page is in its app, so nothing about it is unfinished, but the
 // run that publishes it again holds the page to what was sent and looks at its published copy first - or, with something new to write, holds the fields it writes to it.
 //
-// `later`, beside `sent` in either: the marks of each write a run after it sent and never learned the outcome of. The page may hold either; the next answered write drops them.
+// `later`, beside `sent` in either: for each write a run after it sent and never learned the outcome of, the marks of the fields it changed, the source hashed as `deployedSha256` is. The page may hold either; the next answered write drops them.
 const UNFINISHED = new Set(['publish', 'place']);
 //
 // A page an earlier release deployed through pac carries a UTF-8 BOM and a final CRLF that pac's

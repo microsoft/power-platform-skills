@@ -1093,7 +1093,7 @@ function createGenpageBackend(host) {
         } catch (error) {
           throw notSent(error);
         }
-        if (compiledSent) compiledNow = await finishingPage().outputToSend(sdk, id, sha256Of);
+        if (compiledSent) compiledNow = await finishingPage().outputToSend(sdk, id, sha256Of, (error) => notSent(nestingRefusalOf(error)));
         await gate();
 
         const warnings = [];
@@ -1283,7 +1283,7 @@ function createGenpageBackend(host) {
         } catch (error) {
           throw genpageError(`the update of generative page ${who()} was refused before anything was written: ${messageOf(error)}`, { code: error && error.code, cause: error, outcome: 'nothing', pageId: id });
         }
-        if (held) await finishingPage().beforeSend(sdk, held, baseline, id, sha256Of, edits);
+        if (held) await finishingPage().beforeSend(sdk, held, baseline, id, sha256Of, edits, (error) => genpageError(`the update of generative page ${who()} failed and wrote nothing: ${messageOf(nestingRefusalOf(error))}`, { code: nestingRefusalOf(error).code, cause: nestingRefusalOf(error), outcome: 'nothing', pageId: id }));
         // A first send the service refused with a throttle wrote nothing, and is waited out and sent again - the SDK's version check runs again on each push (pushThroughThrottle).
         const waited = [];
         const budget = budgetOf(args);
