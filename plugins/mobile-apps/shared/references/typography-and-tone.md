@@ -21,6 +21,8 @@
 
 After approval, install the chosen pure-JS package (for example `npm install @expo-google-fonts/lora`) and run `apply-look.js` (with `--direction <dir>` or `--font-preset <id>`). `apply-look.js`:
 
+- **On hosts supporting declarative `PowerAppsLook` (preferred):** declares the preset's `fonts` role map inside `brand/look.ts` and wires `const customConfig = { look }` into `tamagui.config.ts`. `@microsoft/power-apps-native-host` preserves the merged v5+v6 font scales, maps weights `100..900` to the nearest loaded alias, and loads fonts automatically inside `PowerAppsProvider` (`expo-font` + 1500ms timeout on native, weight-aware `@font-face` on web) without editing `app/_layout.tsx` or generating `brand/fonts.ts`.
+- **On earlier host releases (automatic fallback):**
 1. Writes an app-owned `brand/fonts.ts` that preserves the merged Tamagui v5+v6 font size/line-height scale, maps every numeric weight `100..900` to the nearest loaded alias in Tamagui's `face` contract on iOS/Android, calls `expo-font`'s `useFonts` with a 1500ms startup safety fallback, and registers weight-aware `@font-face` rules on web without blocking SSR or hydration.
 2. Wires `fonts: appFonts` into `tamagui.config.ts` (inside `CUSTOMIZATION START..END`) and `const fontsReady = useAppFonts()` into `app/_layout.tsx` (`{fontsReady ? <Slot /> : null}`).
 3. When the preset's `@expo-google-fonts/*` package(s) are not yet installed, leaves the app cleanly on `Inter` and reports `recommendedFontPackages` in its JSON output.

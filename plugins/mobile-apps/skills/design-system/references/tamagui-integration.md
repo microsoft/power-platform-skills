@@ -62,6 +62,20 @@ Keep `createPowerAppsTamaguiConfig`, the exports, and the `declare module
 'tamagui'` block. Replace only the customization region and add the required
 imports.
 
+## Declarative Look (`brand/look.ts` — Preferred on Supporting Hosts)
+
+When the app's installed `@microsoft/power-apps-native-host` supports `PowerAppsLook` (`createPowerAppsTamaguiConfig({ look })`), `apply-look.js` writes a concise `brand/look.ts` and wires only `{ look }` inside `tamagui.config.ts`:
+
+```ts
+// CUSTOMIZATION START - DO NOT REMOVE OR RENAME THE COMMENT
+import { look } from './brand/look';
+
+const customConfig = { look };
+// CUSTOMIZATION END - DO NOT REMOVE OR RENAME THE COMMENT
+```
+
+In declarative mode, `PowerAppsProvider` automatically derives Host light/dark `ThemeTokens` from `tamaguiConfig` and loads `look.fonts` (native `expo-font` + web `@font-face` with a 1500ms fallback), so `app/_layout.tsx` stays untouched and no `brand/fonts.ts` helper is generated. Older host releases automatically use the legacy Brand Import / Root Provider Wiring path below.
+
 ## Brand Import
 
 When `brand/tokens.ts` exists, merge the approved brand palette into the current configuration through `withPowerAppsSemanticAliases` while leaving `tokens` owned by `createPowerAppsTamaguiConfig`. Preserve existing fonts, animations, media settings, named themes and unrelated tokens. The fresh-app shape below is not a replacement template for an existing customized app.

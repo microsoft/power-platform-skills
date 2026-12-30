@@ -539,3 +539,91 @@ test('scopes fontsReady hook injection strictly to RootLayout when a helper comp
   assert.match(restored, /function ThemedStatusBar\(\)/);
   assert.doesNotMatch(restored, /fontsReady|useAppFonts/);
 });
+
+test('uses declarative brand/look.ts on hosts supporting PowerAppsLook without touching app/_layout.tsx or generating brand/fonts.ts', (t) => {
+  // Even a customized app/_layout.tsx with an existing fontsReady binding stays untouched in declarative mode.
+  const customLayout = TEMPLATE_LAYOUT.replace('  return (', '  const fontsReady = true;\n  return (');
+  const root = makeApp(t, { layout: customLayout });
+
+  // Simulate an installed @microsoft/power-apps-native-host that exports PowerAppsLook support + font packages.
+  const hostCfgDir = path.join(root, 'node_modules', '@microsoft', 'power-apps-native-host', 'lib', 'module', 'config');
+  fs.mkdirSync(hostCfgDir, { recursive: true });
+  fs.writeFileSync(path.join(hostCfgDir, 'tamaguiConfig.js'), 'export { resolvePowerAppsLookColors, POWER_APPS_LOOK_META_KEY };\n');
+  for (const pkg of ['dm-sans', 'playfair-display']) {
+    const dir = path.join(root, 'node_modules', '@expo-google-fonts', pkg);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'package.json'), '{}');
+  }
+
+  const applied = applyLook({ workingDir: root, direction: 'product', primary: '#FC8019', fontPreset: 'geometric' });
+  assert.equal(applied.status, 'ok');
+  assert.equal(applied.lookMode, 'declarative');
+  assert.equal(applied.fontPreset, 'geometric');
+  assert.ok(applied.changedFiles.includes('brand/look.ts'));
+  assert.ok(applied.changedFiles.includes('tamagui.config.ts'));
+  assert.equal(applied.changedFiles.includes('app/_layout.tsx'), false, 'declarative mode must never edit app/_layout.tsx');
+  assert.equal(fs.existsSync(path.join(root, 'brand', 'fonts.ts')), false, 'declarative mode must not generate brand/fonts.ts');
+  assert.equal(fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8'), customLayout);
+
+  const lookTs = fs.readFileSync(path.join(root, 'brand', 'look.ts'), 'utf8');
+  assert.match(lookTs, /import \{ DMSans_400Regular, DMSans_500Medium, DMSans_700Bold \} from '@expo-google-fonts\/dm-sans';/);
+  assert.match(lookTs, /direction: 'product',/);
+  assert.match(lookTs, /primary: '#FC8019',/);
+  assert.match(lookTs, /heading: \{ family: 'DMSans'/);
+
+  const cfgTs = fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8');
+  assert.match(cfgTs, /import \{ look \} from '\.\/brand\/look';\n\nconst customConfig = \{ look \};/);
+  assert.doesNotMatch(cfgTs, /withPowerAppsSemanticAliases|appLightTheme|brand\/fonts/);
+
+  // Idempotent on rerun.
+  assert.deepEqual(
+    applyLook({ workingDir: root, direction: 'product', primary: '#FC8019', fontPreset: 'geometric' }).changedFiles,
+    [],
+  );
+
+  // Preset-only switch without --direction preserves direction & primary and updates fonts + tokens.ts.
+  const toLuxury = applyLook({ workingDir: root, fontPreset: 'luxury' });
+  assert.equal(toLuxury.status, 'ok');
+  assert.equal(toLuxury.lookMode, 'declarative');
+  const luxuryLook = fs.readFileSync(path.join(root, 'brand', 'look.ts'), 'utf8');
+  assert.match(luxuryLook, /direction: 'product',/);
+  assert.match(luxuryLook, /primary: '#FC8019',/);
+  assert.match(luxuryLook, /PlayfairDisplay_700Bold/);
+  assert.match(fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8'), /display:\s*\{ family: 'PlayfairDisplay',/);
+
+  // Preset-only rollback to default strips fonts from brand/look.ts and resets tokens.ts to Inter.
+  const toDefault = applyLook({ workingDir: root, fontPreset: 'default' });
+  assert.equal(toDefault.status, 'ok');
+  const defaultLook = fs.readFileSync(path.join(root, 'brand', 'look.ts'), 'utf8');
+  assert.match(defaultLook, /direction: 'product',/);
+  assert.match(defaultLook, /primary: '#FC8019',/);
+  assert.doesNotMatch(defaultLook, /fonts:/);
+  assert.match(fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8'), /display:\s*\{ family: 'Inter',/);
+
+  // Hand-edited brand/look.ts is protected without --replace, and missing `look` export blocks rewire.
+  fs.writeFileSync(path.join(root, 'brand', 'look.ts'), 'export const customOnly = {};\n');
+  const blockedOverwrite = applyLook({ workingDir: root, direction: 'saas' });
+  assert.equal(blockedOverwrite.status, 'blocked');
+  assert.match(blockedOverwrite.problems[0], /brand\/look\.ts/);
+  const blockedRewire = applyLook({ workingDir: root });
+  assert.equal(blockedRewire.status, 'blocked');
+  assert.match(blockedRewire.problems[0], /does not export `look`/);
+});
+
+test('declarative mode wires hand-written brand/tokens.ts + brand/tokens.dark.ts without --direction', (t) => {
+  const root = makeApp(t, { plan: null });
+  const hostCfgDir = path.join(root, 'node_modules', '@microsoft', 'power-apps-native-host', 'lib', 'module', 'config');
+  fs.mkdirSync(hostCfgDir, { recursive: true });
+  fs.writeFileSync(path.join(hostCfgDir, 'tamaguiConfig.js'), 'export { resolvePowerAppsLookColors };\n');
+  fs.mkdirSync(path.join(root, 'brand'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'brand', 'tokens.ts'), 'export const tokens = { color: { primary: "#0F5132" } } as const;\n');
+  fs.writeFileSync(path.join(root, 'brand', 'tokens.dark.ts'), 'export const darkTokens = { color: { primary: "#6EE7B7" } } as const;\n');
+
+  const result = applyLook({ workingDir: root });
+  assert.equal(result.status, 'ok');
+  assert.equal(result.lookMode, 'declarative');
+  assert.equal(result.changedFiles.includes('app/_layout.tsx'), false);
+  const lookTs = fs.readFileSync(path.join(root, 'brand', 'look.ts'), 'utf8');
+  assert.match(lookTs, /light: brandTokens\.color,/);
+  assert.match(lookTs, /dark: darkTokens\.color,/);
+});

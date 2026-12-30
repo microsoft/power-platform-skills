@@ -489,6 +489,94 @@ function brandFontsFile(presetId) {
     .replace('  // __FONT_ROLES__', () => roleEntries.join('\n'));
 }
 
+const DECLARATIVE_THEME_REGION = `import { look } from './brand/look';
+
+const customConfig = { look };
+`;
+
+/**
+ * True when the app's installed `@microsoft/power-apps-native-host` supports declarative
+ * `PowerAppsLook` (`createPowerAppsTamaguiConfig({ look })` + automatic Host ThemeTokens and
+ * font loading inside `PowerAppsProvider`), eliminating `app/_layout.tsx` and `brand/fonts.ts`
+ * code generation.
+ */
+function hostSupportsDeclarativeLook(root) {
+  const candidates = [
+    path.join(root, 'node_modules', '@microsoft', 'power-apps-native-host', 'lib', 'module', 'config', 'tamaguiConfig.js'),
+    path.join(root, 'node_modules', '@microsoft', 'power-apps-native-host', 'lib', 'commonjs', 'config', 'tamaguiConfig.js'),
+    path.join(root, 'node_modules', '@microsoft', 'power-apps-native-host', 'src', 'config', 'tamaguiConfig.ts'),
+  ];
+  for (const file of candidates) {
+    if (!fs.existsSync(file)) continue;
+    try {
+      const text = fs.readFileSync(file, 'utf8');
+      if (/\bresolvePowerAppsLookColors\b|\bPOWER_APPS_LOOK_META_KEY\b/.test(text)) return true;
+    } catch {
+      // Ignore unreadable candidate and continue checking.
+    }
+  }
+  return false;
+}
+
+/**
+ * Parses `direction` / `primary` from an existing script-managed `brand/look.ts` so preset-only
+ * switches (`--font-preset luxury` or `--font-preset default` without `--direction`) keep them.
+ */
+function readManagedLookOptions(file) {
+  if (!fs.existsSync(file)) return null;
+  const text = toLf(fs.readFileSync(file, 'utf8'));
+  const direction = /^\s*direction:\s*'([a-z-]+)'/m.exec(text)?.[1];
+  const primary = /^\s*primary:\s*'(#[0-9A-F]{6})'/im.exec(text)?.[1];
+  const customPalettes = /^\s*light:\s*brandTokens\.color,/m.test(text);
+  return { direction, primary, customPalettes };
+}
+
+/** Emits a concise declarative `brand/look.ts` consumed directly by `createPowerAppsTamaguiConfig({ look })`. */
+function brandLookFile({ direction, primary, fontPreset, customPalettes = false }) {
+  const recipe = fontPreset ? FONT_PRESET_RECIPES[fontPreset] : null;
+  const imports = [
+    ...(recipe ? recipe.imports : []),
+    "import type { PowerAppsLook } from '@microsoft/power-apps-native-host/config/tamaguiConfig';",
+    ...(customPalettes
+      ? ["import { tokens as brandTokens } from './tokens';", "import { darkTokens } from './tokens.dark';"]
+      : []),
+  ];
+  const fields = [];
+  if (customPalettes) {
+    fields.push('  light: brandTokens.color,');
+    fields.push('  dark: darkTokens.color,');
+  } else {
+    if (direction) fields.push(`  direction: '${direction}',`);
+    if (primary) fields.push(`  primary: '${primary.toUpperCase()}',`);
+  }
+  if (recipe) {
+    const roleLines = Object.entries(recipe.roles).map(([role, spec]) => {
+      const weights = Object.entries(spec.weights)
+        .map(([w, sym]) => `${w}: ${sym}`)
+        .join(', ');
+      return `    ${role}: { family: '${spec.family}', weights: { ${weights} } },`;
+    });
+    fields.push(`  fonts: {\n${roleLines.join('\n')}\n  },`);
+  }
+  return `${imports.join('\n')}
+
+export const look: PowerAppsLook = {
+${fields.join('\n')}
+};
+`;
+}
+
+/** Wires `const customConfig = { look }` into `tamagui.config.ts`, or null when customized. */
+function wireDeclarativeThemeConfig(source) {
+  const region = REGION.exec(source)?.[1];
+  if (region === undefined) return null;
+  if (region === DECLARATIVE_THEME_REGION) return source;
+  if (region.replace(/^\s*\/\/.*$/gm, '').trim() !== 'const customConfig = {};') return null;
+  const factory = "import { createPowerAppsTamaguiConfig } from '@microsoft/power-apps-native-host/config/tamaguiConfig';\n";
+  if (!source.includes(factory)) return null;
+  return source.replace(region, () => DECLARATIVE_THEME_REGION);
+}
+
 function buildLegacyThemeRegion(withAppFonts) {
   const fontImport = withAppFonts ? "import { appFonts } from './brand/fonts';\n" : '';
   const fontProp = withAppFonts ? '  fonts: appFonts,\n' : '';
@@ -783,6 +871,7 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
     light: path.join(root, 'brand', 'tokens.ts'),
     dark: path.join(root, 'brand', 'tokens.dark.ts'),
     fonts: path.join(root, 'brand', 'fonts.ts'),
+    look: path.join(root, 'brand', 'look.ts'),
     plan: path.join(root, 'native-app-plan.md'),
   };
   const blocked = (...problems) => ({ status: 'blocked', direction, changedFiles: [], problems });
@@ -797,6 +886,13 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
 
   const desiredFontPreset = fontPreset || (direction ? DIRECTION_FONT_PRESETS[direction] || 'default' : null);
   const { applied: appliedFontPreset, recommendedPackages: recommendedFontPackages } = resolveInstalledFontPreset(root, desiredFontPreset);
+
+  // Use declarative `brand/look.ts` when the installed host supports `PowerAppsLook` AND
+  // `app/_layout.tsx` does not already rely on legacy `appLightTheme`/`appDarkTheme` exports.
+  const layoutSource = toLf(fs.readFileSync(files.layout, 'utf8'));
+  const layoutUsesLegacyThemeExports = /\bapp(?:Light|Dark)Theme\b/.test(layoutSource)
+    || /['"]\.\.\/brand\/fonts['"]/.test(layoutSource);
+  const useDeclarativeLook = hostSupportsDeclarativeLook(root) && !layoutUsesLegacyThemeExports;
 
   const writes = new Map();
   const removals = [];
@@ -826,54 +922,100 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
     }
   } else {
     const missing = [files.light, files.dark].filter((file) => !fs.existsSync(file));
-    if (missing.length) return blocked(`${missing.map((file) => relPosix(root, file)).join(' and ')} is missing. Pass --direction, or write both palettes first.`);
+    if (missing.length && !(useDeclarativeLook && fs.existsSync(files.look))) {
+      return blocked(`${missing.map((file) => relPosix(root, file)).join(' and ')} is missing. Pass --direction, or write both palettes first.`);
+    }
     // Preset-only switches (without --direction) still synchronize typography families on a
     // script-managed brand/tokens.ts while preserving its palette, geometry, and hand-edit guard.
-    if (fontPreset && replaceable(files.light)) {
+    if (fontPreset && fs.existsSync(files.light) && replaceable(files.light)) {
       writes.set(files.light, syncTokenFontFamilies(toLf(fs.readFileSync(files.light, 'utf8')), appliedFontPreset));
     }
   }
 
-  const hasExistingFonts = fs.existsSync(files.fonts);
-  const fontsReplaceable = replaceable(files.fonts);
-  // Only wire appFonts/useAppFonts automatically when brand/fonts.ts is ours or explicitly
-  // exports both symbols; a custom helper exporting unrelated names must never break builds.
-  let withAppFonts = isCompatibleAppFontsFile(files.fonts);
-
-  if (appliedFontPreset) {
-    if (!replace && !fontsReplaceable) {
-      return blocked('brand/fonts.ts holds font code this script did not write. Show the maker the new preset, then pass --replace once they approve it.');
+  if (useDeclarativeLook) {
+    // Declarative Host mode: write only `brand/look.ts` + 2-line `tamagui.config.ts`;
+    // `app/_layout.tsx` and `brand/fonts.ts` are never created or modified.
+    const hasExistingLook = fs.existsSync(files.look);
+    const lookReplaceable = replaceable(files.look);
+    const wantsLookWrite = Boolean(direction || fontPreset || !hasExistingLook);
+    if (wantsLookWrite) {
+      if (hasExistingLook && !replace && !lookReplaceable) {
+        return blocked('brand/look.ts holds look code this script did not write. Show the maker the new look, then pass --replace once they approve it.');
+      }
+      if (direction) {
+        writes.set(files.look, stamped(brandLookFile({ direction, primary, fontPreset: appliedFontPreset })));
+      } else if (hasExistingLook && lookReplaceable && fontPreset) {
+        const prev = readManagedLookOptions(files.look) || {};
+        writes.set(
+          files.look,
+          stamped(
+            brandLookFile({
+              direction: prev.direction,
+              primary: prev.primary,
+              customPalettes: prev.customPalettes || !prev.direction,
+              fontPreset: appliedFontPreset,
+            }),
+          ),
+        );
+      } else {
+        writes.set(files.look, stamped(brandLookFile({ customPalettes: true, fontPreset: appliedFontPreset })));
+      }
+    } else if (!lookReplaceable && !hasNamedExport(toLf(fs.readFileSync(files.look, 'utf8')), 'look')) {
+      return blocked('brand/look.ts does not export `look`. Export `look: PowerAppsLook`, or pass --replace to regenerate it.');
     }
-    writes.set(files.fonts, stamped(brandFontsFile(appliedFontPreset)));
-    withAppFonts = true;
-  } else if (desiredFontPreset !== null) {
-    // Switching to default or to a preset whose packages aren't installed yet: remove a previously
-    // script-managed `brand/fonts.ts`, but never touch a hand-edited one unless `--replace` was explicitly passed.
-    if (hasExistingFonts && (fontsReplaceable || replace)) {
-      removals.push(files.fonts);
-      withAppFonts = false;
-    } else if (hasExistingFonts && fontPreset === 'default' && !replace) {
-      return blocked('brand/fonts.ts holds font code this script did not write. Pass --replace once the maker approves removing it.');
-    }
-  }
 
-  const manual = [];
-  for (const [file, wire] of [
-    [files.config, (source) => wireThemeConfig(source, withAppFonts)],
-    [files.layout, (source) => wireRootLayout(source, withAppFonts, removals.includes(files.fonts))],
-  ]) {
-    const wired = wire(toLf(fs.readFileSync(file, 'utf8')));
-    if (wired === null) manual.push(relPosix(root, file));
-    else writes.set(file, wired);
-  }
-  // Half a look, such as new colours under an old root layout, is worse than none.
-  if (manual.length) {
-    return {
-      status: 'manual',
-      direction,
-      changedFiles: [],
-      problems: [`${manual.join(' and ')} has its own theme code. Merge the look by hand with tamagui-integration.md.`],
-    };
+    const wiredConfig = wireDeclarativeThemeConfig(toLf(fs.readFileSync(files.config, 'utf8')));
+    if (wiredConfig === null) {
+      return {
+        status: 'manual',
+        direction,
+        changedFiles: [],
+        problems: ['tamagui.config.ts has its own theme code. Merge the look by hand with tamagui-integration.md.'],
+      };
+    }
+    writes.set(files.config, wiredConfig);
+  } else {
+    const hasExistingFonts = fs.existsSync(files.fonts);
+    const fontsReplaceable = replaceable(files.fonts);
+    // Only wire appFonts/useAppFonts automatically when brand/fonts.ts is ours or explicitly
+    // exports both symbols; a custom helper exporting unrelated names must never break builds.
+    let withAppFonts = isCompatibleAppFontsFile(files.fonts);
+
+    if (appliedFontPreset) {
+      if (!replace && !fontsReplaceable) {
+        return blocked('brand/fonts.ts holds font code this script did not write. Show the maker the new preset, then pass --replace once they approve it.');
+      }
+      writes.set(files.fonts, stamped(brandFontsFile(appliedFontPreset)));
+      withAppFonts = true;
+    } else if (desiredFontPreset !== null) {
+      // Switching to default or to a preset whose packages aren't installed yet: remove a previously
+      // script-managed `brand/fonts.ts`, but never touch a hand-edited one unless `--replace` was explicitly passed.
+      if (hasExistingFonts && (fontsReplaceable || replace)) {
+        removals.push(files.fonts);
+        withAppFonts = false;
+      } else if (hasExistingFonts && fontPreset === 'default' && !replace) {
+        return blocked('brand/fonts.ts holds font code this script did not write. Pass --replace once the maker approves removing it.');
+      }
+    }
+
+    const manual = [];
+    for (const [file, wire] of [
+      [files.config, (source) => wireThemeConfig(source, withAppFonts)],
+      [files.layout, (source) => wireRootLayout(source, withAppFonts, removals.includes(files.fonts))],
+    ]) {
+      const wired = wire(toLf(fs.readFileSync(file, 'utf8')));
+      if (wired === null) manual.push(relPosix(root, file));
+      else writes.set(file, wired);
+    }
+    // Half a look, such as new colours under an old root layout, is worse than none.
+    if (manual.length) {
+      return {
+        status: 'manual',
+        direction,
+        changedFiles: [],
+        problems: [`${manual.join(' and ')} has its own theme code. Merge the look by hand with tamagui-integration.md.`],
+      };
+    }
   }
 
   const changedFiles = [];
@@ -893,6 +1035,7 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
   return {
     status: 'ok',
     direction,
+    ...(useDeclarativeLook ? { lookMode: 'declarative' } : {}),
     ...(appliedFontPreset ? { fontPreset: appliedFontPreset } : {}),
     ...(recommendedFontPackages.length > 0 ? { recommendedFontPackages } : {}),
     changedFiles,
@@ -929,4 +1072,4 @@ if (require.main === module) {
   process.exitCode = result.status === 'ok' ? 0 : 1;
 }
 
-module.exports = { applyLook, contrast, directionNames, directionProfile, pickReadableInk, readPalettes, readSection, withVibrantFill };
+module.exports = { applyLook, contrast, directionNames, directionProfile, hostSupportsDeclarativeLook, pickReadableInk, readPalettes, readSection, withVibrantFill };
