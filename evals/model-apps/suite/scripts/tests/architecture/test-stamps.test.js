@@ -22,6 +22,14 @@ test('every eval test beside the suite is stamped, a new test folder included', 
   assert.deepEqual(stamps.stampFindings({ root, files }), [`new-eval/tests/plain.test.js has no stamp: make line 1 ${stamps.TEMPLATE}`]);
 });
 
+test('a suite test outside the folder of its area fails, saying where it goes', () => {
+  assert.deepEqual(stamps.placementFindings(), []);
+  const stamped = (area) => `'use strict'; // @test area=${area} layer=unit kind=behaviour\n`;
+  const root = tree({ 'scripts/tests/build/fine.test.js': stamped('build'), 'scripts/tests/cli/wrong.test.js': stamped('gates') });
+  assert.deepEqual(stamps.placementFindings({ root }).map((finding) => finding.split(', the folder')[0]),
+    ['scripts/tests/cli/wrong.test.js goes in scripts/tests/gates/wrong.test.js', 'scripts/tests/new.test.js goes in scripts/tests/build/new.test.js']);
+});
+
 test('docs/test-map.md is the map the stamps give', () => {
   const committed = fs.readFileSync(stamps.DOC, 'utf8').replace(/\r\n/g, '\n');
   assert.equal(committed, stamps.renderMap(), 'the test map is stale: run `node scripts/tests/helpers/test-stamps.js --write` from evals/model-apps/suite and commit it');
