@@ -134,7 +134,8 @@ function templateBlocks(...names) {
   const html = fs.readFileSync(TEMPLATE_PATH, "utf8");
   const context = vm.createContext({ TextEncoder });
   for (const name of names) {
-    const block = html.match(new RegExp(`// BEGIN ${name}\\n([\\s\\S]*?)// END ${name}`));
+    // Windows checkouts can end `// BEGIN issue-hash` with CRLF instead of LF.
+    const block = html.match(new RegExp(`// BEGIN ${name}\\r?\\n([\\s\\S]*?)// END ${name}`));
     assert.ok(block, `template has a ${name} block`);
     vm.runInContext(block[1], context);
   }
@@ -202,7 +203,7 @@ test("the report's in-page validator matches the Node schema case for case", () 
 // block up to rendering) in a VM, without a DOM.
 function reportLogic(feedbackConfig, auditRunId = RUN_ID, reportFindings = findings()) {
   const html = fs.readFileSync(TEMPLATE_PATH, "utf8");
-  const script = html.match(/\/\/ BEGIN issue-hash\n[\s\S]*?(?=\/\/ Render findings)/)[0];
+  const script = html.match(/\/\/ BEGIN issue-hash\r?\n[\s\S]*?(?=\/\/ Render findings)/)[0];
   const context = vm.createContext({
     TextEncoder,
     FINDINGS: reportFindings,

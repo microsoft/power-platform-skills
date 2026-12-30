@@ -39,8 +39,8 @@ function dashboardNavEntries(xml, dashId) {
   return (live && live.get(subAreaTargetKey({ type: 'DashBoard', dashboardId: dashId }))) || [];
 }
 // True when a nav entry pointing at `dashId` also carries the dashboard launcher Url, e.g.
-//   <SubArea Id="ops" Url="/workplace/home_dashboards.aspx" DefaultDashboard="{280948EC-…}" …>
-// Read through the walk rather than by matching `<SubArea …>` start tags in the raw text, which would take
+//   <SubArea Id="ops" Url="/workplace/home_dashboards.aspx" DefaultDashboard="{280948EC-...}" ...>
+// Read through the walk rather than by matching `<SubArea ...>` start tags in the raw text, which would take
 // a decoy in a comment or outside navigation carrying the Url as the entry. The Url is compared
 // XML-decoded, as the runtime and the designer read it (isDashboardLauncherUrl, sitemap-merge.js).
 function subareaDashboardHasLauncher(xml, dashId) {
@@ -48,7 +48,7 @@ function subareaDashboardHasLauncher(xml, dashId) {
 }
 // True when some sitemap `<SubArea GenPageId="<id>">` in the XML binds this page id. Generative-page
 // subareas store the id in the GenPageId attribute SPECIFICALLY (the vendored core reads that attribute; the retired v1
-// bundle parsed /GenPageId="([0-9a-fA-F-]{36})"/), so match THAT attribute only — a decoy id elsewhere on the
+// bundle parsed /GenPageId="([0-9a-fA-F-]{36})"/), so match THAT attribute only - a decoy id elsewhere on the
 // SubArea start-tag (e.g. Url, Id) must NOT satisfy the check. Braces stripped, case-insensitive.
 function subareaHasGenPage(xml, genPageId) {
   const norm = (s) => String(s).replace(/[{}]/g, '').toLowerCase();
@@ -59,7 +59,7 @@ function subareaHasGenPage(xml, genPageId) {
   return false;
 }
 // True when any appShell subarea targets this page key (via `s.page === key`), indicating the sitemap
-// MUST carry a `<SubArea GenPageId="…">` binding for this page. An unreferenced (headless) page has
+// MUST carry a `<SubArea GenPageId="...">` binding for this page. An unreferenced (headless) page has
 // no sitemap entry to verify, so the page-subarea check is only emitted when this returns true.
 function appShellReferencesPage(spec, key) {
   for (const a of (spec.appShell && spec.appShell.areas) || [])

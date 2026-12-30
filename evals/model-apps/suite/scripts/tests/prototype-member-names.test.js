@@ -15,9 +15,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
-const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { appDef, commandsByEntity, runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
-const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
+const { directWriterRoute } = require('./helpers/direct-writer-route.js');
+const { appDef, commandsByEntity } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { indexArtifacts } = require('../../../../../plugins/model-apps/engine/build/changed-only/snapshot-index.js');
 const flow = require('../../../../../plugins/model-apps/scripts/host/changed-only-flow.js');
 const snap = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot.js');
@@ -268,22 +267,16 @@ test('a Custom API parameter called like a member of Object.prototype is listed 
 
 // --- the persona roles and flow role grants of a build (sdk-build.js security phase) -------------------------------------------------------------------------
 
-const ROLE_ID = '55555555-5555-4555-8555-555555555555';
-function securityFlowSdk() {
+// The security phase grants privileges, so it runs the route a maker's apply takes (helpers/direct-writer-route.js): the real SDK over the
+// fake environment, admitted first. The ticket table is made in the same run, and the flow's backing table is read back by the id of the
+// flow the run built (the fake makes it when the flow is created: `processFlowTables`), so neither grant needs a key. Each grant the
+// security phase sends is recorded as it goes.
+function securityFlowRoute() {
   const calls = { addEntityPrivilegesToRole: [] };
-  return {
-    calls,
-    queryRecords: async (entity) => (entity === 'businessunit' ? [{ businessunitid: '66666666-6666-4666-8666-666666666666' }] : []),
-    createPersonaRole: async (s) => ({ roleId: ROLE_ID, name: s.name, reused: false, appliedPrivileges: [] }),
-    addEntityPrivilegesToRole: async (roleId, privileges) => { calls.addEntityPrivilegesToRole.push({ roleId, privileges }); return []; },
-    addSolutionComponent: async () => ({}),
-    associateRecords: async () => ({}),
-    disassociateRecords: async () => ({}),
-    createArtifact: (type, def) => ({ id: '77777777-7777-4777-8777-777777777777', type, def }),
-    pushArtifact: async (type, id) => ({ ok: true, id }),
-    activateArtifact: async () => ({ ok: true }),
-    updateRecord: async () => ({}),
-  };
+  const route = directWriterRoute({ orgOptions: { processFlowTables: true }, failing: { view: {
+    addEntityPrivilegesToRole: (real) => async (roleId, privileges, ...rest) => { calls.addEntityPrivilegesToRole.push({ roleId, privileges }); return real(roleId, privileges, ...rest); },
+  } } });
+  return { ...route, calls, roleOf: (name) => (route.org.find('roles', (row) => row.name === name)[0] || {}).roleid };
 }
 const flowSpec = (persona, flowName) => ({
   schemaVersion: 2,
@@ -299,10 +292,14 @@ test('a persona and a business process flow called like members of Object.protot
   for (const name of NAMES) {
     const spec = flowSpec(name, name);
     assert.deepEqual(validateAppSpec(spec, { profile: 'plan' }).errors, [], `${name}: a valid spec`);
-    const sdk = securityFlowSdk();
-    const r = await runSdkBuild(spec, { sdk, provisionSdk: sdk, apply: true, phases: ['business-process-flows', 'security'], emit: () => undefined });
+    const route = securityFlowRoute();
+    const run = await route.apply(spec, { phases: ['solution', 'data-model', 'business-process-flows', 'security'], emit: () => undefined });
+    assert.ok(run.result, `${name}: ${String(run.error || (run.refusal && run.refusal.message))}`);
+    const r = run.result;
     assert.equal(r.ok, true, `${name}: ${json(r).slice(0, 400)}`);
-    assert.deepEqual(sdk.calls.addEntityPrivilegesToRole.map((c) => c.roleId), [ROLE_ID], `${name}: the flow's backing table is granted to the persona's role`);
+    const ROLE_ID = route.roleOf(name);
+    assert.ok(ROLE_ID, `${name}: the persona's role was made`);
+    assert.deepEqual(route.calls.addEntityPrivilegesToRole.map((c) => c.roleId), [ROLE_ID], `${name}: the flow's backing table is granted to the persona's role`);
     assert.deepEqual(Object.keys(r.created.roles), [name], `${name}: the role, under the persona's name`);
     assert.equal(r.created.roles[name].roleId, ROLE_ID);
     assert.deepEqual(Object.keys(r.created.bpfRoleGrants), [name], `${name}: the grant, under the flow's name`);

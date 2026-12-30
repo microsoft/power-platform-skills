@@ -513,8 +513,8 @@ spec with no `personas[]` leaves the roles an existing app has as they are — `
 applies it with `ReplacePrivilegesRole`, so every privilege not in the spec is **removed**. That is
 right for a role the spec created and catastrophic for one it did not — pointing a persona at an
 existing role to add one table would silently strip everything else that role held. A `roleGrant`
-compiles to `AddPrivilegesRole` instead, which is purely **additive**: it re-asserts what you declare
-and leaves everything else alone.
+compiles to `AddPrivilegesRole` instead, which is purely **additive**: it adds what the role does not
+hold yet and leaves everything else alone.
 
 | | `personas[]` | `roleGrants[]` |
 |---|---|---|
@@ -528,6 +528,24 @@ and leaves everything else alone.
 `teardown` never removes one. `AddPrivilegesRole` does not record who added what, so a revoke could not
 tell a privilege this spec granted from one the role already held (or one a second spec granted) —
 stripping the latter is exactly the outcome this surface exists to avoid. **Revoke in Maker.**
+
+**New or wider access needs the maker's approval.** It changes who can reach a table's existing data, so an apply needs an
+`--authorize grant:role:…` key for each role and table, unless the role already holds that access at the same depth or deeper, or
+the table is one this spec declares (without `existing: true`) and the build confirms it created that table in the same run. A table an
+earlier run made needs the key for a `roleGrants[]` role, in a new app's first build too: the role is somebody's already. What the
+role already holds is not sent again, and a deeper depth it has is kept. The plan and the refusal print each key exactly as it must be passed;
+for the example above:
+
+```text
+--authorize grant:role:contoso%20pm%20-%20project%20manager@root/contoso_projectbaseline/read=organization,create=organization,write=organization,delete=organization,append=organization,appendTo=organization,assign=organization,share=organization
+--authorize grant:role:contoso%20pm%20-%20viewer@root/contoso_projectbaseline/read=organization
+```
+
+A `roleId` grant is keyed `id:<role id>`; a `businessUnitId` replaces `root`. When a key is missing, or a role, business unit or
+table cannot be read completely, the build stops before it sends anything. When a table the build was to create cannot be
+confirmed as created, or the role loses the access before the build reaches it, the grant is withheld and the run ends incomplete.
+
+A build never makes a role that `roleGrants[]` names. If that role was deleted, no key helps: restore it first, or name another role.
 
 **Field reference**
 - `role` **or** `roleId` (**required**, exactly one) — the existing role's display name, or its GUID. Setting both is rejected: they can disagree and only one can be honoured.
@@ -591,7 +609,10 @@ process. Three things measured live before this surface was designed:
 - `securityRoles` on a **Draft** flow — the backing table is created by *activation*, so there is
   nothing to grant on yet.
 
-Applied in the **security** phase, after `personas[]` roles exist. If the flow was not built in the
+Applied in the **security** phase, after `personas[]` roles exist. A rebuild whose role still holds exactly the persona's privileges
+and its flows' access sends neither again. If a flow or its table cannot be read, the build does not replace that role's privileges,
+since the flow's access could be lost: it goes on when the role already holds everything, and otherwise stops and names what it could
+not read. A flow the run did not build is found by its table and name, and what the role holds of its access is kept. If the flow was not built in the
 same invocation the grant is **skipped with a stated reason**, never applied blind.
 `verify-model-app` proves each persona holds the privileges on the backing table (`bpf-roles`) and
 fails closed when that table cannot be read — which also catches a flow that never activated.

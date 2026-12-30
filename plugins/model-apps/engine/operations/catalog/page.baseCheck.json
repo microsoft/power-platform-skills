@@ -13,7 +13,7 @@
   "reasons": {
     "local": {},
     "hosting": {
-      "page.baseCheck": "compares a page file and the base marker beside it in the maker's working tree, which a hosted run does not have"
+      "page.baseCheck": "[later] compares a page file and the base marker beside it in the maker's working tree, which a hosted run does not have"
     }
   }
 }

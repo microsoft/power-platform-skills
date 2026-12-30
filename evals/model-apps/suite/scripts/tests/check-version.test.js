@@ -91,10 +91,22 @@ test('readMarketplaceName returns null when no marketplace exists', () => {
 // End-to-end: the skills run `node "${PLUGIN_ROOT}/scripts/check-version.js"` from the USER's project
 // directory, so every git call must be anchored to the plugin, never to process.cwd().
 const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'check-version.js');
-// check-version.js starts git through the plugin's process runner, so a copied plugin needs it too.
+// check-version.js starts git through the plugin's process runner, so a copied plugin needs it too — with every module the runner
+// requires, at any depth (it puts the output guard on before it starts a program: host/output-redaction.js and the rule it reads).
+// The requires are read from the source, `require('./x.js')` or `require('../../engine/…')`, so a module the runner comes to need is copied too.
 const copyRunner = (pluginDir) => {
-  fs.mkdirSync(path.join(pluginDir, 'scripts', 'host'), { recursive: true });
-  fs.copyFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'process-runner.js'), path.join(pluginDir, 'scripts', 'host', 'process-runner.js'));
+  const seen = new Set();
+  const visit = (rel) => {
+    if (seen.has(rel)) return;
+    seen.add(rel);
+    const text = fs.readFileSync(path.join(PLUGIN_ROOT, rel), 'utf8');
+    fs.mkdirSync(path.dirname(path.join(pluginDir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(pluginDir, rel), text);
+    for (const [, spec] of text.matchAll(/require\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g)) {
+      visit(path.relative(PLUGIN_ROOT, path.resolve(PLUGIN_ROOT, path.dirname(rel), spec)));
+    }
+  };
+  visit(path.join('scripts', 'host', 'process-runner.js'));
 };
 
 // The fixture's own git calls (not check-version's: the script's git runs once, as a user's would).
@@ -309,4 +321,35 @@ test('check-version exits silently, touching no repository, when the plugin is n
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+// The plugin's process runner guards the streams before it starts a program (it may print what that program said), and NOT the error that ends the
+// process: a crash after git ran prints what Node prints — its own text, the line of source it quotes, its exit status — as a process that started git
+// directly does. The preload lets git run once, for real, then ends the process with an error nothing catches, once check-version is past its calls.
+test('a crash after check-version started git prints exactly what Node prints for it, as without the plugin\'s runner', () => {
+  const dir = makeTempDir('check-version-crash-');
+  const preload = path.join(dir, 'crash.js');
+  fs.writeFileSync(preload, [
+    "const childProcess = require('node:child_process');",
+    'const real = childProcess.execFileSync;',
+    'let calls = 0;',
+    'childProcess.execFileSync = function execFileSync(...args) {',
+    '  calls += 1;',
+    "  if (calls > 1) throw new Error('no second call');",
+    '  const out = real.apply(this, args);',
+    "  setImmediate(() => { throw new Error('crash after git'); });",
+    '  return out;',
+    '};',
+    '',
+  ].join('\n'));
+  const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' };
+  const crashed = spawnSync(process.execPath, ['-r', preload, SCRIPT], { cwd: dir, encoding: 'utf8', env });
+  const control = spawnSync(process.execPath, ['-r', preload, '-e', "require('node:child_process').execFileSync('git', ['--version'])"], { cwd: dir, encoding: 'utf8', env });
+  assert.equal(control.status, 1, control.stderr);
+  assert.match(control.stderr, /crash after git/);
+  assert.equal(crashed.status, 1, crashed.stderr);
+  assert.equal(crashed.stdout, '');
+  assert.equal(crashed.stderr, control.stderr);
+  assert.match(crashed.stderr, /Node\.js v\d/);
+  assert.doesNotMatch(crashed.stderr, /^Uncaught/);
 });

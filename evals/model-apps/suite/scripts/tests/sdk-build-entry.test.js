@@ -89,7 +89,10 @@ test('the module\'s exported runSdkBuild is the ambient prologue, and createEngi
   await assert.rejects(sdkBuild.runSdkBuild({}, { operations: {} }), REFUSED);
   const pair = sdkBuild.createEngineEntry();
   assert.ok(Object.isFrozen(pair));
-  assert.deepEqual(Object.keys(pair).sort(), ['run', 'seal']);
+  // `check` refuses, at the start of an invocation, the writer ports and members that invocation will use (engine/build/entry-pair.js);
+  // `admit` runs an apply's read-only grant admission and answers a handle that only this pair's `run` turns back into the decision.
+  // The pair has no other route to its body: the replay harness's route is the harness's own (helpers/grant-admission-for-test.js).
+  assert.deepEqual(Object.keys(pair).sort(), ['admit', 'check', 'run', 'seal']);
 });
 
 test('engine run: a genuine token of this pair, for a ready lease, runs the body over frozen opts carrying the lease\'s SDKs', async () => {
@@ -279,7 +282,9 @@ test('engine run: what the root carries reaches the body from the seal\'s own re
     assert.equal(Object.hasOwn(gotOps, key) || Object.hasOwn(opts, key), false, `${key} is in neither the operations nor the options`);
   }
   await run({}, {}, seal(ops, lease().ref));
-  assert.deepEqual(h.calls[1].length, 4);
+  // The body is handed the invocation it runs in (a decision binds only to the invocation that minted it), with no ports.
+  assert.deepEqual(h.calls[1].length, 6);
+  assert.equal(h.calls[1][4], undefined);
   assert.deepEqual(Reflect.ownKeys(h.calls[1][3]), [], 'an empty carrier hands an empty frozen copy');
   assert.ok(Object.isFrozen(h.calls[1][3]));
 });
@@ -482,12 +487,31 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   // read requires): the continuation-link rules that pager requires now load when the verify reader loads the roles, before the gates
   // that loaded them first. A module of pure functions, so its place changes nothing; every other module keeps its place.
   const LOADED_BY_THE_ROLE_PAGER = new Set(['engine/support/continuation-link.js']);
+  // Exempt too, by name, since the build journal and the app's component reads take a token's shape and a URL's query out of what they
+  // record and quote (engine/contract/token-shapes.js): the token spellings and the base64 helper that rule requires now load when the
+  // first of those loads, before output redaction's binding that loaded them first. Modules of pure functions, so their place changes
+  // nothing; every other module keeps its place.
+  const LOADED_BY_THE_SHAPE_RULE = new Set(['engine/contract/token-spellings.js', 'engine/support/base64.js']);
+  // Exempt too, by name, since the label reads (engine/features/tables/lookup-labels.js) send a table's name only when it has a table
+  // name's shape: the table-name contract they take it from now loads with them, before the managed reads that loaded it first. A
+  // module of data only (it requires nothing), so its place changes nothing; every other module keeps its place.
+  const LOADED_BY_THE_LABEL_READS = new Set(['engine/contract/table-types.js']);
+  // Exempt too, by name, since a read session marks what its client parsed (engine/transport/run-transport.js, with markParsed): the
+  // plain-data copy it takes that from now loads with the run transport, before the read-only session that loaded it first. A module
+  // of pure functions whose own requires were already loaded, so its place changes nothing; every other module keeps its place.
+  const LOADED_BY_THE_RUN_TRANSPORT = new Set(['engine/support/clone.js']);
+  // Exempt too, by name, since the modules that read the SDK take their family selector (engine/support/sdk-families.js familiesOf)
+  // at its first call, through lazyFunctions, so a usage answer loads no selector: the lazy loader now loads with the first of them,
+  // before the module that loaded it first. A module that requires nothing, so its place changes nothing; every other module keeps
+  // its place.
+  const LOADED_BY_THE_LAZY_SELECTOR = new Set(['engine/support/lazy-functions.js']);
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
     const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name)
       && !LOADED_BY_THE_APP_LIMIT.has(name) && !LOADED_AFTER_THE_BACKEND_BINDINGS.has(name)
-      && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name) && !SPLIT_WITH_THE_VERIFY_PASS.has(name) && !MOVED_WITH_THE_VERIFY_READER.has(name) && !LOADED_BY_THE_ROLE_PAGER.has(name));
+      && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name) && !SPLIT_WITH_THE_VERIFY_PASS.has(name) && !MOVED_WITH_THE_VERIFY_READER.has(name) && !LOADED_BY_THE_ROLE_PAGER.has(name)
+      && !LOADED_BY_THE_SHAPE_RULE.has(name) && !LOADED_BY_THE_LABEL_READS.has(name) && !LOADED_BY_THE_RUN_TRANSPORT.has(name) && !LOADED_BY_THE_LAZY_SELECTOR.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);
@@ -532,4 +556,28 @@ test('both entries read the default makers once, and hand every attempt the same
   assert.deepEqual(reads, [...names, ...names], 'each maker read once by the ambient entry and once by the engine pair');
   assert.ok(seen[0] === seen[1] && seen[2] === seen[3] && seen[0] !== seen[2], 'one copy per entry');
   assert.ok(seen.every((given) => Object.isFrozen(given) && given !== defaults));
+});
+
+// The build's load order (fixtures/entry-load-order.json) covers the build command only. The AI preflight loads the SDK's compatibility
+// entry before its host (scripts/ai-preflight.js, then scripts/host/maker-sdk.js), and the entry's transport modules come in the order they
+// always did there too: the request scope, the push results, the request port and the write outcome, all before the host's TypeScript
+// compiler. Each module is named by its path from the plugin root; the order is read in a process of its own, so nothing this file
+// loaded first can hide a change.
+test('the AI preflight loads the SDK entry\'s transport modules before the host\'s TypeScript compiler, in the order it always did', () => {
+  const { spawnSync } = require('node:child_process');
+  const path = require('node:path');
+  const plugin = path.resolve(__dirname, '../../../../../plugins/model-apps');
+  const probe = [
+    'const path = require("node:path");',
+    'const root = process.argv[1];',
+    'require(path.join(root, "scripts", "ai-preflight.js"));',
+    'require(path.join(root, "scripts", "host", "maker-sdk.js"));',
+    'process.stdout.write(JSON.stringify(Object.keys(require.cache).map((file) => path.relative(root, file).split(path.sep).join("/"))));',
+  ].join('\n');
+  const run = spawnSync(process.execPath, ['-e', probe, plugin], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  const loaded = JSON.parse(run.stdout);
+  const order = ['engine/context/request-scope.js', 'engine/transport/push-result.js', 'engine/transport/request-port.js',
+    'engine/transport/write-outcome.js', 'scripts/host/typescript-compiler.js'];
+  assert.deepEqual(loaded.filter((name) => order.includes(name)), order);
 });

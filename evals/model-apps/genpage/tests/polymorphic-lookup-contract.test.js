@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The canonical lookup normalizer (lib/polymorphic-lookup-contract.js reads it from references/rules.md and checks a page's copy),
 // the published block run against fixture 26's synthetic customer values, and the typed-path context of the column check
 // (lib/column-contract.js). What a page does with a lookup is not graded (EVAL_GUIDE.md). The page below is assembled from the

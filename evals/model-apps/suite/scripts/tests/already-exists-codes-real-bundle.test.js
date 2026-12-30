@@ -460,16 +460,17 @@ test('a table create refused in another language with a code that does not say t
   }
 });
 
-// --- a column of a table whose columns could not be read ---------------------------------------------------------------------------
-// When the read of an existing table's columns fails, every declared column is taken for new, and the create of one that exists is
-// refused: that refusal is the skip that keeps the column from being made twice. A Customer column is made by its own request.
+// --- a column the read of the table's columns did not list -------------------------------------------------------------------------
+// When the read of an existing table's columns lags and does not list a declared column, the column is taken for new, and the create of
+// one that exists is refused: that refusal is the skip that keeps the column from being made twice. A Customer column is made by its own
+// request. (A read of the columns that fails stops the build before any column is sent.)
 const COLUMNED = { solution: SOLUTION, relationships: [], entities: [project({
   columns: [{ schemaName: 'contoso_Code', type: 'Text' }, { schemaName: 'contoso_Customer', type: 'Customer', displayName: 'Cliente' }],
 })] };
 const ATTRIBUTES = "/EntityDefinitions(LogicalName='contoso_project')/Attributes";
 const columnsRefusedWith = (columnAnswer, customerAnswer) => (method, asked) => {
   if (method === 'GET' && asked === PROBE) return ok({ LogicalName: 'contoso_project', EntitySetName: 'contoso_projects' });
-  if (method === 'GET' && asked === COLUMN_LIST) return answer(500, GENERIC, 'An unexpected error occurred.');
+  if (method === 'GET' && asked === COLUMN_LIST) return ok({ value: [{ LogicalName: 'contoso_name', RequiredLevel: { Value: 'None' } }] });
   if (method === 'POST' && asked === ATTRIBUTES) return columnAnswer;
   if (method === 'POST' && asked === '/CreateCustomerRelationships') return customerAnswer;
   return undefined;
@@ -486,7 +487,7 @@ test('columns refused in Spanish because they exist (0x80060304, 0x80047013) are
   assert.strictEqual(english.error, undefined, english.error && english.error.message);
   assert.ok(english.steps.includes('skip column contoso_Project.contoso_Code (Text) (exists)'), english.steps.join(' | '));
   assert.ok(english.steps.includes('skip column contoso_Project.contoso_Customer (Customer) (exists)'), english.steps.join(' | '));
-  assert.strictEqual(english.warnings.length, 1, 'the failed read of the columns is said, once');
+  assert.deepStrictEqual(english.warnings, [], 'a read of the columns that answers is not warned about');
   const spanish = await build(COLUMNED, columnsRefusedWith(
     refused('0x80060304', 'El atributo contoso_code ya existe para la entidad contoso_project.'),
     refused('0x80047013', 'Ya existe un atributo con el nombre especificado contoso_customer.'),

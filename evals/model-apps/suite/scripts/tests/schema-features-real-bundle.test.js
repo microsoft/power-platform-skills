@@ -62,12 +62,13 @@ const SALARY = {
 
 // ------------------------------------------------------------------------------------------------ a secured column the build could not see
 
-test('REAL BUNDLE: a declared secured column whose columns read failed and whose create is answered "already exists" is secured', async () => {
+test('REAL BUNDLE: a declared secured column the columns read did not list and whose create is answered "already exists" is secured', async () => {
   for (const securityRead of [ok({ value: [{ LogicalName: 'new_salary', IsSecured: false }] }), { status: 500, headers: {}, body: {} }]) {
     let put = null;
     const r = realSdk((verb, p, body) => {
       if (verb === 'GET' && /^\/EntityDefinitions\(LogicalName='new_ticket'\)\?\$select=LogicalName,EntitySetName/.test(p)) return TABLE;
-      if (verb === 'GET' && p.endsWith('/Attributes?$select=LogicalName,RequiredLevel')) return { status: 500, headers: {}, body: {} };
+      // A read that lags: the column is not listed yet. (A read of the columns that fails stops the build before any column is sent.)
+      if (verb === 'GET' && p.endsWith('/Attributes?$select=LogicalName,RequiredLevel')) return ok({ value: [{ LogicalName: 'new_name', RequiredLevel: { Value: 'None' } }] });
       if (verb === 'GET' && p.endsWith('/Attributes?$select=LogicalName,IsSecured')) return securityRead;
       if (verb === 'GET' && /\/Attributes\((?:LogicalName='new_salary'|77777777-[0-9-]+)\)/.test(p)) return ok({ ...SALARY, IsSecured: put ? put.IsSecured : false });
       if (verb === 'POST' && /\/Attributes$/.test(p)) return { status: 400, headers: {}, body: { error: { code: '0x80047013', message: 'Attribute new_salary already exists.' } } };
@@ -134,7 +135,10 @@ function preflightServer({ columns = ['new_ticketid', 'new_name', 'new_due'], da
     }
     if (verb === 'PUT' && /\/Attributes\(/.test(p)) { if (body && body.DateTimeBehavior) state.due = body.DateTimeBehavior.Value; return { status: 204, headers: {}, body: {} }; }
     if (verb === 'POST' && /\/Attributes$/.test(p)) return { status: 204, headers: { 'OData-EntityId': `${ORIGIN}/api/data/v9.2${p}(${attrId(body.SchemaName)})` }, body: {} };
-    if (verb === 'POST' && /RelationshipDefinitions$|CreateCustomerRelationships$/.test(p)) return { status: 204, headers: { 'OData-EntityId': `${ORIGIN}/api/data/v9.2/RelationshipDefinitions(${attrId('rel')})` }, body: { RelationshipIds: [attrId('rel')], AttributeId: attrId('cust') } };
+    if (verb === 'POST' && /RelationshipDefinitions$/.test(p)) return { status: 204, headers: { 'OData-EntityId': `${ORIGIN}/api/data/v9.2/RelationshipDefinitions(${attrId('rel')})` }, body: {} };
+    // The action answers 200 with the column's id and its two relationships' in the body.
+    // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/createcustomerrelationshipsresponse
+    if (verb === 'POST' && /CreateCustomerRelationships$/.test(p)) return ok({ AttributeId: attrId('cust'), RelationshipIds: [attrId('rel'), attrId('rel2')] });
     if (verb === 'GET' && /RelationshipDefinitions|Relationships/.test(p)) return ok({ value: [] });
     if (verb === 'POST' && /PublishXml$/.test(p)) return { status: 204, headers: {}, body: {} };
     return undefined;
@@ -356,17 +360,23 @@ test('REAL BUNDLE: preflight on — a table found only after its create is read 
 test('REAL BUNDLE: a build with sample data secures a declared secured lookup the table already has before the first row is seeded', async () => {
   const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
   const s = lookupServer();
-  const r = realSdk(s.route);
+  const ROW = { new_name: 'Row', new_ticketid: '11111111-1111-4111-8111-111111111111' };
+  const r = realSdk((verb, p, body) => (verb === 'GET' && p.startsWith('/new_tickets?') ? ok({ value: [ROW] }) : s.route(verb, p, body)));
   const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-real-app-'));
   let seededAfter = -1;
   try {
     await r.sdk.initWorkspace();
-    const seed = async () => { seededAfter = r.requests.length; return { createdIds: { new_ticket: ['11111111-1111-4111-8111-111111111111'] } }; };
+    const seed = async () => { seededAfter = r.requests.length; return { createdIds: { new_ticket: [ROW.new_ticketid] } }; };
     r.sdk.seedRecordGraph = seed;
     // The build seeds through a write-counting view of the SDK (entity-provision.js provisionSampleData), a new SDK object made by
-    // `withTransport`: the stand-in seeder goes on that view too, or the real one would run against a server that holds no table.
+    // `withTransport`: the stand-in seeder goes on that view too, or the real one would run against a server that holds no table. It looks its row up
+    // through the view, as the real one does: an id is used only when the environment stated it.
     const viewOf = r.sdk.withTransport;
-    r.sdk.withTransport = (wrap) => Object.assign(viewOf.call(r.sdk, wrap), { seedRecordGraph: seed });
+    r.sdk.withTransport = (wrap) => {
+      let transport;
+      const view = viewOf.call(r.sdk, (t) => (transport = wrap(t)));
+      return Object.assign(view, { seedRecordGraph: async () => { const out = await seed(); await transport.get(`${ORIGIN}/api/data/v9.0/new_tickets?$filter=new_name eq 'Row'`); return out; } });
+    };
     const spec = Object.assign(specOf([{ schemaName: 'new_accountid', displayName: 'Account', type: 'Lookup', isSecured: true }]), {
       app: { name: 'Lookup Probe' }, sampleData: { new_ticket: [{ new_name: 'Row' }] },
     });

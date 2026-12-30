@@ -11,14 +11,23 @@ const { registerEnvironmentConformance } = require('../../engine/tests/port-conf
 const { createMemoryEnvironment } = require('../../engine/tests/helpers/memory-environment.js');
 const { createNodeEnvironment } = require('../../../../../plugins/model-apps/scripts/host/node/environment.js');
 const { dataverseRequest, ensureOk } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+const { stampAnswerEvidence } = require('../../../../../plugins/model-apps/engine/transport/answer-evidence.js');
 
 registerEnvironmentConformance('node', ({ origin, answers, token, refreshedToken }) => {
   const scripted = createMemoryEnvironment({ origin, answers });
   const wire = [];
   const waits = [];
+  let handed = 0;
+  // A scripted failure's `evidence` is what engine/transport/legacy-request.js stamps on the answers of the socket a real command line
+  // sends on (host/node-transport.js); an answer scripted without it is the older socket's (makeRequest's), which carries none.
   const socket = async ({ method, url, headers, body }) => {
     wire.push({ method, url, headers: { ...headers }, body: body === undefined ? null : body });
-    return scripted.socket(method, url);
+    const { evidence, ...answer } = scripted.socket(method, url);
+    // Handed over unless the answer is proved never to have left: a never-sent stamp, with no status, no cut and no body begun.
+    const unsent = Boolean(evidence) && evidence.kind === 'not-sent' && evidence.status === undefined && evidence.phase !== 'during-body'
+      && (answer.statusCode === undefined || answer.statusCode === null) && !answer.incompleteResponse;
+    if (!unsent) handed += 1;
+    return evidence ? stampAnswerEvidence(answer, evidence) : answer;
   };
   const getToken = (_origin, { fresh } = {}) => (fresh ? refreshedToken : token);
   const send = async (method, path, body, opts) => {
@@ -34,5 +43,5 @@ registerEnvironmentConformance('node', ({ origin, answers, token, refreshedToken
     }
   };
   const port = createNodeEnvironment({ origin, send, ensureOk });
-  return { port, wire: () => JSON.parse(JSON.stringify(wire)), waits: () => waits.slice() };
+  return { port, wire: () => JSON.parse(JSON.stringify(wire)), waits: () => waits.slice(), handovers: () => handed };
 });

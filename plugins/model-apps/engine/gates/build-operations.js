@@ -5,11 +5,11 @@
 // and the continuation it hands the driver; a driver acts only for that operation and only with those functions.
 //
 // Why a snapshot and not the descriptor: the caller's descriptor may be changed while its work runs. Read once, here, every field
-// the operation carries is the one that was checked — nothing reads the caller's object again. Only its own data fields are read:
+// the operation carries is the one that was checked - nothing reads the caller's object again. Only its own data fields are read:
 // an inherited field is not the descriptor's, and a getter (anywhere in it) is refused unrun, since reading it would run its code.
 //
 // Why pairing by identity: two operations on the same row (same kind and key) are still two operations, and a callback saved from
-// one must not run twice, run after its operation ended, or act for the other — even when every field of the two is equal. So a
+// one must not run twice, run after its operation ended, or act for the other - even when every field of the two is equal. So a
 // driver is entered only with an operation the authority minted, while it is live and not yet entered, in the mode it was minted
 // for and with exactly the functions it was paired with; each paired function runs once, while its operation is live. Every
 // refusal here sends nothing and spends nothing, so it is marked as one that sent nothing (edit-writer.js `unsent`).
@@ -28,8 +28,8 @@ const ROLES = Object.freeze(['opener', 'continuation']);
 
 // Identity brands. An object is an operation, or a lease's parent token, only when this module stamped it at mint with a private
 // field of the brand's class: a forged one carrying its own `enter`, a copy, a Proxy around one or an object derived from one has
-// no such field, and asking (`#value in o`) reads and calls nothing of the object's. The stamp lives on the minted object itself —
-// a fresh object of this module's, stamped before it is frozen — not in a module-level table, so nothing is kept between the
+// no such field, and asking (`#value in o`) reads and calls nothing of the object's. The stamp lives on the minted object itself -
+// a fresh object of this module's, stamped before it is frozen - not in a module-level table, so nothing is kept between the
 // callers of one engine. (The base constructor returns its argument, so the subclass's field is added to that object.)
 class Stamped {
   constructor(target) {
@@ -114,7 +114,7 @@ function mintOperation({ operation, mode, lease, parent, desc, alive } = {}) {
   }
 
   // Pairs `fn` as the opener or the continuation, once per role and before the operation is entered. Answers the paired
-  // function — the one the driver must be handed — which runs `fn` at most once and only while the operation is live.
+  // function - the one the driver must be handed - which runs `fn` at most once and only while the operation is live.
   function pair(role, fn) {
     if (entered || !ROLES.includes(role) || paired.has(role) || typeof fn !== 'function') {
       throw new TypeError('pair: an operation not yet entered, a role not yet paired and a function are required');

@@ -2,7 +2,7 @@
 // The `sdk` service: the SDK core object, and the loader's attestation of it. The host hashes the exact locked bytes BEFORE it
 // evaluates them and binds that hash to the object it hands over, so the identity an approval names is the code that runs.
 //
-// { core, attestation: { sha256, byteLength } } — `core` is the evaluated module (an object, or a function with properties);
+// { core, attestation: { sha256, byteLength } } - `core` is the evaluated module (an object, or a function with properties);
 // `sha256` is the hash of the bytes evaluated and `byteLength` their length. What `core` must offer is the SDK's own contract
 // (scripts/vendor/cds-maker-sdk.d.ts), checked where it is used, not here.
 //

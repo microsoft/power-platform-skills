@@ -56,7 +56,7 @@ test('fetchAppsForPages: a failure of the app list, of the list of never-publish
   assert.ok(!Object.keys(first).includes('cause'));
 
   // The list of apps that were never published, and the saved layer: the two reads the scan makes through the client.
-  const apps = [{ appmoduleid: 'a', uniquename: 'app-a', appmoduleidunique: 'ua' }, { appmoduleid: 'b', uniquename: 'app-b', appmoduleidunique: 'ub' }];
+  const apps = [{ appmoduleid: '00000000-0000-4000-8000-000000000001', uniquename: 'app-a', appmoduleidunique: '00000000-0000-4000-8000-000000000011' }, { appmoduleid: '00000000-0000-4000-8000-000000000002', uniquename: 'app-b', appmoduleidunique: '00000000-0000-4000-8000-000000000012' }];
   const sdkWith = (get) => ({
     queryRecords: async (entity, o) => {
       if (entity === 'appmodule') {

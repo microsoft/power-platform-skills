@@ -53,7 +53,7 @@ const MUTANT_GROUPS = Object.freeze({
     ['features/pages/page-upload-checks.js', 'function finishUpload(flags, { files, turnId }, kind) {', () => uploadCase({})],
   ]),
   command: Object.freeze([
-    ['operations/page-command.js', 'async run({ input, ports, failure, CODES }) {', () => commandCase('list', {})],
+    ['operations/page-command.js', 'async run({ input, ports, failure, CODES, warn }) {', () => commandCase('list', {})],
     ['features/pages/page-commands.js', 'function commandArgsProblems(verb, args) {', () => commandCase('list', {})],
     ['features/pages/page-commands.js', 'function runPageCommand(verb, args, ports) {', () => commandCase('list', {})],
   ]),
@@ -67,7 +67,9 @@ async function mutantProof(group) {
     const mutant = text.replace(at, `${at} void process.env.PATH;`);
     assert.notEqual(mutant, text, `the mutant was planted in ${file}`);
     const planted = registeredEngine({ plant: { [file]: mutant } });
-    await assert.rejects(sameInRealmAsOnNode({ ...input(), planted }), (e) => /global 'process'/.test(e.message), `a Node global in ${file} (${at}) fails the proof`);
+    // Reached inside the operation, the realm's refusal is the failure's text; reached outside it (a check at admission), the public
+    // entry hands back no thrown text, and the proof says what the realm recorded (helpers/write-realm.js).
+    await assert.rejects(sameInRealmAsOnNode({ ...input(), planted }), (e) => /global 'process'|the realm recorded: read process at engine\//.test(e.message), `a Node global in ${file} (${at}) fails the proof`);
   }
 }
 

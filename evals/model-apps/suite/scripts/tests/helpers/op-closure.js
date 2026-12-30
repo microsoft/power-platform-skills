@@ -41,6 +41,9 @@
 // What is handed is NOT replaced by a Proxy: its methods are shadowed on the object itself, because a guard keyed by the object's
 // identity (a WeakSet of SDKs made for theme reads) must still recognise it, or the code would take another branch while measured.
 // A shadowed or bag-copied FUNCTION keeps its name, length, own properties and prototype, but not its identity.
+// An SDK's families (engine/support/sdk-families.js: the same members by the family the SDK places each in, under a symbol) are
+// shadowed with it, as a copy whose members carry the labels of the same members by name, so a read through a family is counted as
+// the same read by its retired name was.
 //
 // What this cannot see, and says so:
 //   - A function member that is frozen (non-configurable and non-writable) cannot be wrapped: a Proxy must return it unchanged. Such a
@@ -357,6 +360,8 @@ function createRecorder(profile) {
   let active = 0;
   let undo = [];
   const kept = new WeakSet(); // shadowed for good (no restore): visited once
+  // The registered symbol, not a require of sdk-families.js: this recorder loads before the hooks that count the engine's modules are in.
+  const FAMILIES = Symbol.for('power-platform-skills.model-apps.sdk-families');
   const plain = (v) => v && typeof v === 'object' && !Array.isArray(v) && !ArrayBuffer.isView(v) && !(v instanceof Map) && !(v instanceof Set) && !(v instanceof RegExp) && !(v instanceof Promise);
   const shadow = (obj, label, depth, seen) => {
     if (!plain(obj) || seen.has(obj) || depth > 3 || kept.has(obj) || madeHere.has(obj)) return;
@@ -379,6 +384,17 @@ function createRecorder(profile) {
       } else {
         shadow(v, `${label}.${k}`, depth + 1, seen);
       }
+    }
+    const fam = Object.getOwnPropertyDescriptor(obj, FAMILIES);
+    if (fam && 'value' in fam && plain(fam.value) && fam.configurable) {
+      const copy = {};
+      for (const [family, members] of Object.entries(fam.value)) {
+        if (!plain(members)) { copy[family] = members; continue; }
+        copy[family] = Object.freeze(Object.fromEntries(Object.entries(members)
+          .map(([k, v]) => [k, typeof v === 'function' ? asInjected(v, `${label}.${k}`) : v])));
+      }
+      Object.defineProperty(obj, FAMILIES, { ...fam, value: Object.freeze(copy) });
+      if (restore) undo.push(() => Object.defineProperty(obj, FAMILIES, fam));
     }
   };
   // A frozen port of plain functions in a deps bag (a theme reads port, helpers/download-theme-reads.js) cannot be shadowed

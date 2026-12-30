@@ -139,12 +139,6 @@
     ],
     [
      "GET",
-     "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
      "direct",
      ""
@@ -152,12 +146,6 @@
     [
      "GET",
      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
-     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
      "direct",
      ""
     ],
@@ -241,12 +229,6 @@
     ],
     [
      "GET",
-     "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
      "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
      "direct",
      ""
@@ -265,12 +247,6 @@
     ],
     [
      "GET",
-     "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
      "/sitemaps?$select=sitemapxml&$filter=sitemapid%20eq%20<id-6>&$top=1",
      "direct",
      ""
@@ -284,7 +260,7 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.",
+      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.",
       "code": "PUSH_OUTCOME_UNKNOWN"
      }
     },
@@ -406,12 +382,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -419,12 +389,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -604,12 +568,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -622,19 +580,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -653,12 +599,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -910,12 +850,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -923,12 +857,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -1012,12 +940,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -1031,12 +953,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -1184,12 +1100,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -1202,19 +1112,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -1238,12 +1136,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/sitemaps?$select=sitemapxml&$filter=sitemapid%20eq%20<id-6>&$top=1",
       "direct",
       ""
@@ -1257,8 +1149,8 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up) — the pages are in the app's saved navigation and show once it is published",
-      "code": "GENPAGE_APP_PUBLISH_FAILED",
+      "error": "the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up), and that publish may still take effect. It was not sent again; check the published app before publishing it again. Then run the same command again: it reads what the published app holds first, and publishes the app only when something is missing.",
+      "code": "publish-owed",
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
       "saved": true
@@ -1382,12 +1274,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -1395,12 +1281,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -1620,12 +1500,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -1638,19 +1512,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -1669,12 +1531,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -1815,12 +1671,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -1828,12 +1678,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -2014,12 +1858,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -2027,12 +1865,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -2116,12 +1948,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -2135,12 +1961,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -2295,12 +2115,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -2308,12 +2122,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -2397,12 +2205,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -2416,12 +2218,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -2571,12 +2367,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -2589,19 +2379,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -2620,12 +2398,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -2841,12 +2613,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -2854,12 +2620,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -3079,12 +2839,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -3097,19 +2851,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -3127,13 +2869,7 @@
      ],
      [
       "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-8>%20and%20componenttype%20eq%2062&$top=1",
       "direct",
       ""
      ],
@@ -3304,12 +3040,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -3317,12 +3047,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -3503,12 +3227,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -3516,12 +3234,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -3605,12 +3317,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -3624,12 +3330,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -3784,12 +3484,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -3797,12 +3491,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -3886,12 +3574,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -3905,12 +3587,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -4060,12 +3736,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -4078,19 +3748,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -4109,12 +3767,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -4330,12 +3982,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -4343,12 +3989,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -4568,12 +4208,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -4586,19 +4220,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -4616,13 +4238,7 @@
      ],
      [
       "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-8>%20and%20componenttype%20eq%2062&$top=1",
       "direct",
       ""
      ],
@@ -4671,7 +4287,7 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.",
+      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.",
       "code": "PUSH_OUTCOME_UNKNOWN"
      }
     },
@@ -4793,12 +4409,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -4806,12 +4416,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -4992,12 +4596,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -5005,12 +4603,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -5094,12 +4686,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -5113,12 +4699,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -5273,12 +4853,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -5286,12 +4860,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -5375,12 +4943,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -5394,12 +4956,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -5549,12 +5105,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -5567,19 +5117,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -5598,12 +5136,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -5694,8 +5226,8 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.) — the pages are in the app's saved navigation and show once it is published",
-      "code": "GENPAGE_APP_PUBLISH_FAILED",
+      "error": "the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.), and that publish may still take effect. It was not sent again; check the published app before publishing it again. Then run the same command again: it reads what the published app holds first, and publishes the app only when something is missing.",
+      "code": "publish-owed",
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
       "saved": true
@@ -5819,12 +5351,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -5832,12 +5358,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -6057,12 +5577,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -6075,19 +5589,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -6105,13 +5607,7 @@
      ],
      [
       "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-8>%20and%20componenttype%20eq%2062&$top=1",
       "direct",
       ""
      ],
@@ -6160,7 +5656,7 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.",
+      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.",
       "code": "PUSH_OUTCOME_UNKNOWN"
      }
     },
@@ -6282,12 +5778,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -6295,12 +5785,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -6481,12 +5965,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -6494,12 +5972,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -6583,12 +6055,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -6602,12 +6068,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -6762,12 +6222,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -6775,12 +6229,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -6864,12 +6312,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -6883,12 +6325,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -7038,12 +6474,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -7056,19 +6486,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -7087,12 +6505,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -7183,8 +6595,8 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected) — the pages are in the app's saved navigation and show once it is published",
-      "code": "GENPAGE_APP_PUBLISH_FAILED",
+      "error": "the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected), and that publish may still take effect. It was not sent again; check the published app before publishing it again. Then run the same command again: it reads what the published app holds first, and publishes the app only when something is missing.",
+      "code": "publish-owed",
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
       "saved": true
@@ -7308,12 +6720,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -7321,12 +6727,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -7546,12 +6946,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -7564,19 +6958,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -7594,13 +6976,7 @@
      ],
      [
       "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-8>%20and%20componenttype%20eq%2062&$top=1",
       "direct",
       ""
      ],
@@ -7724,12 +7100,6 @@
     ],
     [
      "GET",
-     "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
      "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
      "direct",
      ""
@@ -7784,19 +7154,7 @@
     ],
     [
      "GET",
-     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062&$top=1",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
-     "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
      "direct",
      ""
     ],
@@ -7815,7 +7173,7 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.",
+      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.",
       "code": "PUSH_OUTCOME_UNKNOWN"
      }
     },
@@ -7872,12 +7230,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -7992,12 +7344,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -8010,19 +7356,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -8071,8 +7405,8 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was taken out of the saved navigation of app 22222222-2222-4222-8222-222222222222, but publishing the app failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up) — it still shows in the app that runs until the app is published",
-      "code": "GENPAGE_APP_PUBLISH_FAILED",
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was taken out of the saved navigation of app 22222222-2222-4222-8222-222222222222, but publishing the app failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up), and that publish may still take effect, so it is not known whether the page still shows in the app that runs. It was not sent again; check the published app before publishing it again. Then run the same command again: it reads the published navigation first, and publishes the app only when that still names the page.",
+      "code": "publish-owed",
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
       "saved": true
@@ -8131,12 +7465,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -8256,12 +7584,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -8274,19 +7596,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -8362,12 +7672,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -8488,12 +7792,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -8548,19 +7846,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -8639,12 +7925,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -8765,12 +8045,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -8783,19 +8057,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -8906,12 +8168,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -9027,12 +8283,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -9087,19 +8337,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -9183,12 +8421,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -9304,12 +8536,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -9322,19 +8548,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -9383,7 +8597,7 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.",
+      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.",
       "code": "PUSH_OUTCOME_UNKNOWN"
      }
     },
@@ -9440,12 +8654,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -9566,12 +8774,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -9626,19 +8828,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -9657,8 +8847,8 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was taken out of the saved navigation of app 22222222-2222-4222-8222-222222222222, but publishing the app failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.) — it still shows in the app that runs until the app is published",
-      "code": "GENPAGE_APP_PUBLISH_FAILED",
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was taken out of the saved navigation of app 22222222-2222-4222-8222-222222222222, but publishing the app failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.), and that publish may still take effect, so it is not known whether the page still shows in the app that runs. It was not sent again; check the published app before publishing it again. Then run the same command again: it reads the published navigation first, and publishes the app only when that still names the page.",
+      "code": "publish-owed",
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
       "saved": true
@@ -9717,12 +8907,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -9843,12 +9027,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -9861,19 +9039,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -9922,7 +9088,7 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.",
+      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.",
       "code": "PUSH_OUTCOME_UNKNOWN"
      }
     },
@@ -9979,12 +9145,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -10105,12 +9265,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -10165,19 +9319,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -10196,8 +9338,8 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was taken out of the saved navigation of app 22222222-2222-4222-8222-222222222222, but publishing the app failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected) — it still shows in the app that runs until the app is published",
-      "code": "GENPAGE_APP_PUBLISH_FAILED",
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was taken out of the saved navigation of app 22222222-2222-4222-8222-222222222222, but publishing the app failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected), and that publish may still take effect, so it is not known whether the page still shows in the app that runs. It was not sent again; check the published app before publishing it again. Then run the same command again: it reads the published navigation first, and publishes the app only when that still names the page.",
+      "code": "publish-owed",
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
       "saved": true
@@ -10256,12 +9398,6 @@
      [
       "GET",
       "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -10382,12 +9518,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
       "direct",
       ""
@@ -10400,19 +9530,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -10518,12 +9636,6 @@
     ],
     [
      "GET",
-     "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
      "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
      "direct",
      ""
@@ -10542,19 +9654,7 @@
     ],
     [
      "GET",
-     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
-     "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
      "direct",
      ""
     ],
@@ -10698,12 +9798,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -10722,19 +9816,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -10885,12 +9967,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -10909,19 +9985,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -11084,12 +10148,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -11108,19 +10166,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -11276,12 +10322,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -11300,19 +10340,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -11469,12 +10497,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -11493,19 +10515,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -11649,12 +10659,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -11673,19 +10677,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -11848,12 +10840,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -11872,19 +10858,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -12040,12 +11014,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -12064,19 +11032,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -12233,12 +11189,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -12257,19 +11207,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -12413,12 +11351,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -12437,19 +11369,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -12612,12 +11532,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -12636,19 +11550,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -12804,12 +11706,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -12828,19 +11724,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -12997,12 +11881,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -13021,19 +11899,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -13177,12 +12043,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -13201,19 +12061,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -13376,12 +12224,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -13400,19 +12242,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -13568,12 +12398,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -13592,19 +12416,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -13761,12 +12573,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -13785,19 +12591,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -13941,12 +12735,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -13965,19 +12753,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -14140,12 +12916,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
       "direct",
       ""
@@ -14164,19 +12934,7 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-5>%20and%20componenttype%20eq%2062&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
       "direct",
       ""
      ],

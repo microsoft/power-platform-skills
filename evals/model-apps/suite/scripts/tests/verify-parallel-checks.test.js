@@ -689,6 +689,9 @@ const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 function recordingHttpClient() {
   const gets = [];
   const stats = { inFlight: 0, maxInFlight: 0 };
+  const roles = new Map(['Agent', 'Dispatcher', 'Auditor'].map((name, i) => [
+    name, '00000000-0000-4000-8000-00000000000' + (i + 1),
+  ]));
   const reply = (body) => ({ status: 200, headers: {}, body });
   const httpClient = {
     get: async (url) => {
@@ -703,7 +706,8 @@ function recordingHttpClient() {
         if (/\/businessunits\?/.test(decoded)) return reply({ value: [{ businessunitid: ROOT_BU }] });
         if (/\/roles\?/.test(decoded)) {
           const name = /name eq '([^']+)'/.exec(decoded);
-          return reply({ value: name && decoded.includes(`_businessunitid_value eq ${ROOT_BU}`) ? [{ roleid: `role-${name[1]}`, description: SDK_ROLE_MARKER, ismanaged: false }] : [] });
+          const roleid = roles.get(name?.[1]);
+          return reply({ value: roleid && decoded.includes(`_businessunitid_value eq ${ROOT_BU}`) ? [{ roleid, description: SDK_ROLE_MARKER, ismanaged: false }] : [] });
         }
         if (/\/savedquerys\?|\/savedqueryvisualizations\?/.test(decoded)) return reply({ value: [{ savedqueryid: 'sq', savedqueryvisualizationid: 'sv' }] });
         return reply({ value: [] });
@@ -743,18 +747,17 @@ async function verifyThroughRealSdk(concurrency) {
   }
 }
 
-test('through the real SDK, overlapping reads send the same requests as the one-at-a-time run, EntitySetName included', async () => {
+test('through the real SDK, overlapping reads send the same requests as the one-at-a-time run, and neither asks for a platform table\'s EntitySetName', async () => {
   const sequential = await verifyThroughRealSdk(1);
   const overlapped = await verifyThroughRealSdk(4);
   assert.strictEqual(sequential.stats.maxInFlight, 1);
   assert.ok(overlapped.stats.maxInFlight >= 2 && overlapped.stats.maxInFlight <= 4, `${overlapped.stats.maxInFlight} requests overlapped`);
   assert.deepStrictEqual(overlapped.gets, sequential.gets, 'the same requests, none added by the overlap');
   const nameLookups = overlapped.gets.map((u) => /EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=EntitySetName$/.exec(decodeURIComponent(u))).filter(Boolean).map((m) => m[1]);
-  // The SDK memoizes a table's EntitySetName for one public call; the engine keeps it for the run, so each table's set name is read
-  // once in the whole verify; the overlap adds none (the two runs above are equal).
-  const perTable = nameLookups.reduce((m, t) => ({ ...m, [t]: (m[t] || 0) + 1 }), {});
-  assert.deepStrictEqual(perTable, { appmodule: 1, businessunit: 1, role: 1, roleprivileges: 1, savedquery: 1, savedqueryvisualization: 1 }, 'each table\'s EntitySetName is read once in the run, and no more');
-  assert.ok(nameLookups.includes('savedquery') && nameLookups.includes('role'), 'the tables the checks share were looked up');
+  // Every table the checks read through the SDK by its logical name is a platform one, whose collection name the engine knows
+  // (engine/transport/dataverse-shim.js KNOWN_SET_NAMES): neither run asks for one.
+  assert.deepStrictEqual(nameLookups, [], 'no table\'s EntitySetName is read');
+  for (const set of ['savedqueries', 'roles', 'roleprivilegescollection']) assert.ok(overlapped.gets.some((u) => u.includes(`/${set}?`)), `the checks read ${set}`);
   assert.deepStrictEqual(overlapped.result, sequential.result);
   assert.ok(overlapped.result.checks.filter((c) => c.kind === 'role').every((c) => c.present), 'roles are found in the root business unit');
 });

@@ -1,5 +1,5 @@
 'use strict';
-// app.build — the apply of the build: what app.plan lists, done. It runs in the engine (engine/build/apply-run.js, apply-body.js) over
+// app.build - the apply of the build: what app.plan lists, done. It runs in the engine (engine/build/apply-run.js, apply-body.js) over
 // the host's ports (engine/contract/app-apply-ports.js): `files` is the machine as the command line holds it, `environment` what reaches
 // the environment, each method read once at admission. Its `{ ok, payload }` answer is the result, as the build command answers an
 // apply (scripts/build-model-app.js prints the payload and exits 1 when `ok` is false).
@@ -17,7 +17,7 @@
 // ports (scripts/host/build-apply-node.js), and gives what the command gives (scripts/tests/engine-node-app-build.test.js). Under the
 // 'hosting' profile it is policy only (contract/request-policy.js policyOnlyIn): a call is refused OPERATION_NOT_CALLABLE.
 
-const { PLAN_OPTIONS } = require('./app-plan.js');
+const { PLAN_OPTIONS, grantTokenFindings } = require('./shared/plan-options.js');
 const { APPLY_PORTS } = require('../contract/app-apply-ports.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
@@ -81,7 +81,7 @@ module.exports = {
       languageCode: { type: 'any', description: 'an explicit authoring language (LCID), when given' },
       changedOnly: { type: 'boolean', description: 'apply through the changed-only fast path' },
       acknowledgeQuarantined: { type: 'string', description: 'the --acknowledge-quarantined-configuration value: the quarantine ids the maker accepts, as given' },
-      options: { type: 'object', description: 'the build options of an apply (phases, approvals …), a closed list; apply is true' },
+      options: { type: 'object', description: 'the build options of an apply (phases, approvals \u2026), a closed list; apply is true' },
     },
   },
   admitTokens: ADMIT_TOKENS,
@@ -135,9 +135,11 @@ module.exports = {
     if (input.options.appDir === undefined && isMap(input.spec) && appSourcePaths(input.spec).length) {
       findings.push({ code: 'required', path: ['options', 'appDir'], problem: 'options.appDir is required: the spec names page or web resource source files, which are read from it' });
     }
+    // Every grant approval is matched to a grant this spec declares before the lease is taken, as the command line's --authorize is.
+    findings.push(...grantTokenFindings(input.spec, input.options.authorizedRoleGrants));
     return findings;
   },
-  // The answer of an apply: whether it applied and whether its verify passed, and — under safe diagnostics — only how many errors,
+  // The answer of an apply: whether it applied and whether its verify passed, and - under safe diagnostics - only how many errors,
   // warnings and missing artifacts it had, and whether it carried a refusal or a changed-only decision. Everything else an apply answers
   // (what it created and skipped, its halts, the environment's messages) is the build's own text and environment data, emitted under
   // full diagnostics only.
@@ -206,24 +208,37 @@ module.exports = {
     };
     // The lease's own warnings (a stale lock taken over, a release that failed) are the run's report lines, as the command line hands
     // its lease a writer to stderr.
-    const warn = (m) => files.report(() => `⚠ ${m}\n`);
-    // A refusal of the lease itself — the workspace checks the command line makes before its lease (a link at the workspace's name or at
-    // its journal's), or the app's lease held by another run — comes before the apply reads, signs in, sends or writes anything: it is
+    const warn = (m) => files.report(() => `\u26a0 ${m}\n`);
+    // A refusal of the lease itself - the workspace checks the command line makes before its lease (a link at the workspace's name or at
+    // its journal's), or the app's lease held by another run - comes before the apply reads, signs in, sends or writes anything: it is
     // answered so (outcome 'nothing'), in the refusal's own words and with it as the cause, as page.upload answers its lease's refusal. A
     // throw once the apply has started is the dispatcher's, as before: whether it changed anything is not known. Under safe diagnostics the
     // refusal's text (it may name the workspace's path) and the thrown value are not handed back, as the dispatcher's own safe answer names
     // only the operation.
     let entered = false;
+    // The brand of this call's grant-admission refusal (engine/build/grant-admission.js): an object only this call holds, so an answer
+    // is taken for that refusal by identity, never by its code or words.
+    const admissionBrand = Object.freeze({});
+    let transientBeforeAdmission = false;
     try {
-      return await ports.files.appLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn }, (buildLease) => {
+      const answer = await ports.files.appLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn }, (buildLease, leaseEffects) => {
         entered = true;
+        transientBeforeAdmission = !!leaseEffects && leaseEffects.transientBeforeAdmission === true;
         return runApplyCommand(
-          { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts: { ...opts, buildLease } },
+          { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts: { ...opts, buildLease }, admissionBrand },
           // The run's tokens, when the host gave the engine a token source, sign every request of the apply, as app.plan's do: a host
           // serving several callers signs each one's build as that caller, never as whoever the machine's own sign-in names.
           { files, environment, ...(tokens ? { tokens } : {}) },
         );
       });
+      // A refused grant admission sent reads only and came before the workspace was opened. It is answered as having changed nothing
+      // only when the host's lease says its own effects before that point (the workspace folder, the lease file) are transient (it
+      // hands that beside the lease: host/build-apply-node.js); any other host's are not known, so it is answered 'unknown'.
+      if (answer && answer.admission && answer.admission.brand === admissionBrand) {
+        const outcome = transientBeforeAdmission ? 'nothing' : 'unknown';
+        return failure(CODES.OPERATION_FAILED, answer.admission.message, { outcome, details: { outcome: answer.payload } });
+      }
+      return answer;
     } catch (e) {
       if (entered) throw e;
       if (safe) return failure(CODES.OPERATION_FAILED, 'operation \'app.build\' failed; it changed nothing', { outcome: 'nothing' });

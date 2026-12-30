@@ -13,7 +13,7 @@
   "reasons": {
     "local": {},
     "hosting": {
-      "spec.writeDoc": "it reads an App Spec file and writes a document at paths the caller names; a sandboxed engine has no such folder and must not write one a caller chooses (spec.render answers the document's text)"
+      "spec.writeDoc": "[not-hosted] it reads an App Spec file and writes a document at paths the caller names; a sandboxed engine has no such folder and must not write one a caller chooses (spec.render answers the document's text)"
     }
   }
 }

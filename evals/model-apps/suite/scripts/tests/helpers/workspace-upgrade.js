@@ -1,13 +1,13 @@
 'use strict';
 // The upgrade paths of workspace-upgrade-real-bundle.test.js and workspace-upgrade-entry-real-bundle.test.js: an app built by the
-// PREVIOUS release's SDK bundle (helpers/previous-bundle.js) into a workspace, and the first thing a maker then does with this
+// SDK of an EARLIER release (helpers/previous-bundle.js) into a workspace, and the first thing a maker then does with this
 // release on that workspace — each path starting from the state the previous release left, never from one this release has
 // already touched — compared with the same steps on a workspace this release's bundle wrote (the control).
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./temp-dirs.js');
 const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
-const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, appUniqueName } = require('./lifecycle-harness.js');
+const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, appUniqueName } = require('./lifecycle-harness.js');
 const { withVendoredCompiler, createMakerSdk } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { requirePrevious } = require('./previous-bundle.js');
 
@@ -82,10 +82,25 @@ async function makerAddsResidualFilter(org) {
   if (res.statusCode >= 300) throw new Error(`the maker's edit answered ${res.statusCode}: ${res.body}`);
 }
 
-const SDKS = {
-  previous: () => withVendoredCompiler(requirePrevious().createMakerSdk),
-  current: () => createMakerSdk,
+// The 2.20.6 bundle predates `withTransport`, which this release requires: its sample-data phase seeds through a view
+// (features/tables/sample-key-answers.js sampleSeedingView), and every security-role write is sent through a checked view of the
+// provisioning SDK (engine/build/writer/grant-boundary.js) — a role write that cannot be is withheld. That bundle's SDK sends every
+// request through its own `dataverse` client, which does have `withTransport`, so a child of the SDK over a view of that client is
+// exactly the view this release asks for: the same SDK, each request handed through `wrap`.
+const seedsThroughView = (factory) => (options) => {
+  const sdk = factory(options);
+  if (typeof sdk.withTransport !== 'function') {
+    sdk.withTransport = function view(wrap) {
+      const child = Object.create(this);
+      child.dataverse = this.dataverse.withTransport(wrap);
+      return child;
+    };
+  }
+  return sdk;
 };
+
+// `which`: an earlier release (`2.30.0`), or `current`, this release's own SDK (the control).
+const sdkOf = (which) => (which === 'current' ? createMakerSdk : seedsThroughView(withVendoredCompiler(requirePrevious(which).createMakerSdk)));
 
 // The state the first SDK leaves: the kitchen sink built by it (and, with `residualFilter`, the maker's residual filter added in
 // Maker and the app rebuilt by the same SDK, so ITS copy of the view holds the filter). With `staleProjection`, every copy is then
@@ -96,11 +111,12 @@ async function startFrom(which, { residualFilter = false, staleProjection = fals
   await seedForeignWork(org);
   const root = makeTempDir(`workspace-upgrade-${which}-`);
   const out = { org, root, seed: org.inventory(), seedContents: org.contents() };
-  const first = createLifecycleHarness(org, root, { createMakerSdk: SDKS[which]() });
+  const first = createLifecycleHarness(org, root, { createMakerSdk: sdkOf(which) });
   out.build = await first.measure(() => first.build(kitchenSinkSpec()));
   if (residualFilter && !out.build.error) {
     await makerAddsResidualFilter(org);
-    out.reread = await first.measure(() => first.build(kitchenSinkSpec()));
+    // This second build grants on tables the first created, so it carries the maker's approval of each grant.
+    out.reread = await first.measure(() => first.build(kitchenSinkSpec(), { authorize: KITCHEN_SINK_GRANT_KEYS }));
   }
   if (staleProjection) stampOlderProjection(first.workspaceDir);
   out.firstProjections = projections(first.workspaceDir);

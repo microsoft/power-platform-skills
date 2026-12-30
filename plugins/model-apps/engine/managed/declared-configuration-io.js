@@ -68,7 +68,7 @@ class Left extends Error {
 const leave = (code) => { throw new Left(code); };
 
 /**
- * The store file's configuration groups, read once per restore, as { units: { <kind>: committedUnits }, manifest } — `manifest` in
+ * The store file's configuration groups, read once per restore, as { units: { <kind>: committedUnits }, manifest } - `manifest` in
  * the shape configuration-protected.js manifestStore reads, holding every configuration kind (a variable's parent is located through
  * its own group). The file must be this environment's, app's and solution's store (readManagedFormFile); anything else throws
  * `managed-manifest-unusable`.

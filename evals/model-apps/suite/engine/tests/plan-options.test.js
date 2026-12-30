@@ -5,7 +5,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEngine, CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+// The plan options are proved under hosting through app.plan or app.verify, which the registered hosting profile has 'later' (engine/tests/
+// hosted-scope.test.js pins that refusal): here `profile: 'hosting'` names that profile with those cells on (helpers/registered-engine.js).
+const createEngine = require('./helpers/registered-engine.js').deploymentEngine();
 const { planFiles, planSpec } = require('./helpers/plan-files.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 

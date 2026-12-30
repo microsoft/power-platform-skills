@@ -13,9 +13,12 @@
 // a form, view or chart it holds in its workspace, and a table the build did not change has none.
 const { collectionRows, readAppComponentInventory, TABLE_NAME } = require('./app-components.js');
 const { sitemapEntityTables } = require('../contract/app-spec.js');
-const { odataLit } = require('../contract/odata.js');
-const { postPublishXml } = require('../codec/publish-xml.js');
+const { odataFilterLiteral } = require('../contract/odata.js');
+const { postPublishXml, saysPublished } = require('../codec/publish-xml.js');
+// The key a failed publish's answer rides under (transport/governed-answer.js PUBLISH_RESPONSE): registered, so this loads nothing for it.
+const PUBLISH_RESPONSE = Symbol.for('power-platform-skills.model-apps.publish-response');
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { diagnosticText, shapeReplacer } = require('../contract/token-shapes.js');
 
 // Lower-case logical names, each once, in the order given; a name that cannot be a table's is left out. `add` and `list` of one collection.
 function namesCollector() {
@@ -128,24 +131,29 @@ const tablesPublishXml = (names) => `<importexportxml><entities>${names.map((t) 
 //
 // Reported by value, never thrown: the callers publish what a maker saved or what a label repair changed, none of which may stop a build. The
 // client answers `{ status, body }` and does not throw on an HTTP error (host/sdk-http-client.js); a transport failure does throw. The client
-// sends a publish once, so a refusal — the customization lock's 429 included — is reported as it came; a deadlock victim is sent again by
-// the client alone (host/sdk-http-client.js; see engine/codec/publish-xml.js). A refusal's platform text, when it gives one, is kept: `{ "error": { "code": "0x80040217", "message": "..." } }`.
+// sends a publish once, so a refusal - the customization lock's 429 included - is reported as it came; a deadlock victim is sent again by
+// the client alone (host/sdk-http-client.js; see engine/codec/publish-xml.js). A 2xx that carries an error is a failure of unknown outcome
+// (saysPublished). A refusal's platform text, when it gives one, is kept: `{ "error": { "code": "0x80040217", "message": "..." } }`.
 // `facts: true` adds `facts` to a failure: the answer's status, its `error.code` and a thrown failure's `code`, as they came and UNCHECKED. A caller
 // that must not print the platform's text (a build with commandStates) words the failure from them alone, through a formatter that checks each
 // (host/command-state-contract.js serviceAnswerText). Without it the answer is exactly what it always was.
 async function publishTablesXml(client, tables, { facts = false } = {}) {
   const names = Array.isArray(tables) ? tables : [];
   if (!names.length) return { ok: true };
-  const failed = (reason, answer) => (facts ? { ok: false, reason, facts: answer } : { ok: false, reason });
-  if (!client || typeof client.post !== 'function') return failed('no client to publish with', {});
+  // What the answer said (`answer`: its status and Dataverse code), and the error when the request threw, ride along on every failure, not enumerable (never printed or
+  // compared), with or without `facts`, and the answer itself under PUBLISH_RESPONSE: only they show whether the request may have been applied (transport/governed-answer.js classOf).
+  const failed = (reason, answer, thrown, response) => Object.defineProperties(facts ? { ok: false, reason, facts: answer } : { ok: false, reason }, {
+    answered: { value: answer }, ...(thrown !== undefined ? { thrown: { value: thrown } } : {}), ...(response ? { [PUBLISH_RESPONSE]: { value: response } } : {}),
+  });
+  if (!client || typeof client.post !== 'function') return Object.defineProperty(failed('no client to publish with', {}), 'unsent', { value: true });
   try {
     const response = await postPublishXml(client, tablesPublishXml(names));
-    if (response && response.status >= 200 && response.status < 300) return { ok: true };
-    const error = response && response.body && typeof response.body === 'object' ? response.body.error : undefined;
+    if (saysPublished(response)) return { ok: true };
+    const error = response && response.body && typeof response.body === 'object' ? response.body.error || response.body.Error : undefined;
     const said = error && error.message;
-    return failed(`PublishXml answered HTTP ${response && response.status}${typeof said === 'string' && said ? `: ${said}` : ''}`, { status: response && response.status, dataverseCode: error && error.code });
+    return failed(`PublishXml answered HTTP ${response && response.status}${typeof said === 'string' && said ? `: ${said}` : ''}`, { status: response && response.status, dataverseCode: error && error.code }, undefined, response);
   } catch (e) {
-    return failed((e && e.message) || String(e), { systemCode: e && e.code });
+    return failed((e && e.message) || String(e), { systemCode: e && e.code }, e);
   }
 }
 
@@ -174,7 +182,7 @@ const MAX_REASON = 300;
 const reasonWithoutUrl = (message) => message.replace(/ from (?:https?:\/\/[^?\s]*|\/[^?\s]*)(?:\?[^:]*)?(?=: |$)/, '');
 // What a warning shows of a failure: without the request's URL, and cut where the platform's own text runs to a page.
 const clipReason = (message) => {
-  const reason = reasonWithoutUrl(String(message));
+  const reason = reasonWithoutUrl(diagnosticText(message));
   return reason.length > MAX_REASON ? `${reason.slice(0, MAX_REASON)}\u2026` : reason;
 };
 
@@ -186,7 +194,8 @@ function stateOf(value) {
   if (typeof value === 'string' && /^\s*[0-3]\s*$/.test(value)) return Number(value);
   return null;
 }
-const shown = (value) => (typeof value === 'string' ? `'${value.slice(0, 40)}'` : String(JSON.stringify(value)).slice(0, 40));
+// A malformed field is read for shapes WHOLE, then cut to 40 characters: a credential-named member cut before its closing quote is no longer a shape.
+const shown = (value) => (typeof value === 'string' ? `'${diagnosticText(value).slice(0, 40)}'` : diagnosticText(String(JSON.stringify(value, shapeReplacer))).slice(0, 40));
 
 // Which forms, views and charts on `tables` are saved but not published: the SAVED layer of each collection, which the platform answers with a
 // `componentstate` for every record:
@@ -204,7 +213,7 @@ const shown = (value) => (typeof value === 'string' ? `'${value.slice(0, 40)}'` 
 // reader is asking about). The three collections are read one after the other, so a bad row in the last one makes the first one's list unreadable too.
 //
 // `facts: true` adds `facts` to a failure, as publishTablesXml does, UNCHECKED: `read`, the label of the read that failed (`the saved views`),
-// and what failed about it — the answer's status and its `error.code` (`problem: 'failed'`), a thrown failure's `code`, an answer that is not a
+// and what failed about it - the answer's status and its `error.code` (`problem: 'failed'`), a thrown failure's `code`, an answer that is not a
 // list (`not-a-list`) or whose next-page link is not one (`malformed-link`), the field a row got wrong (`malformed-field`, `componentstate`), a
 // row that cannot be placed (`unplaceable`), else `unexpected`. A caller that must not print the platform's text (a build with commandStates)
 // says the failure from them alone (describeSavedNotPublished, `checked`). Without it the answer is exactly what it always was.
@@ -244,7 +253,7 @@ async function readSavedNotPublished(client, tables, { facts = false } = {}) {
     for (const layer of LAYERED) {
       reading = layer.label;
       for (let start = 0; start < wanted.length; start += TABLES_PER_READ) {
-        const filter = wanted.slice(start, start + TABLES_PER_READ).map((table) => `${layer.tableField} eq '${odataLit(table)}'`).join(' or ');
+        const filter = wanted.slice(start, start + TABLES_PER_READ).map((table) => `${layer.tableField} eq ${odataFilterLiteral(table, { preserveSpelling: true })}`).join(' or ');
         failure = null;
         const rows = await collectionRows(reader,
           `/${layer.collection}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${layer.idField},name,${layer.tableField},componentstate&$filter=${filter}`,
@@ -325,7 +334,7 @@ const MAX_TABLES = 10;
 const MAX_NAMES = 20;
 
 // The sentence a halted build adds when it stopped before its publish phase: what `read` found saved and not published on the spec's tables, or
-// — when it could not read — that it could not, with the tables to publish. `null` when there is nothing to say: nothing is saved and
+// - when it could not read - that it could not, with the tables to publish. `null` when there is nothing to say: nothing is saved and
 // unpublished. It names forms, views and charts only, and says so: a column or a command saved and not published is not read here.
 // `checked` (a build with commandStates): a read that failed is said by its checked facts (readSavedNotPublished `facts`, worded by
 // command-state-contract.js serviceAnswerText): which read it was, by one of the three fixed labels, and what failed, never the platform's
@@ -403,7 +412,7 @@ function describePreAppRefusal({ reason, tables, saved, described, forms, added 
 
 // The warning for what the app holds not being readable, or not identifiable (readAppFormChartTables answered `ok: false`): only what the build changed
 // and what its own write of the app adds (`added`: the Main forms of the navigation's tables, which no read is needed to know) was published before the app's
-// own publish, which is the safe side — a table's publish ships what anyone saved on it, so a table not PROVEN to be the app's is not published on a guess.
+// own publish, which is the safe side - a table's publish ships what anyone saved on it, so a table not PROVEN to be the app's is not published on a guess.
 // It says which proof failed and that a build that can read it covers those tables, and what the risk is for a table whose forms the app does hold. It names
 // no table and tells nobody to publish one: it cannot say which tables the app holds, which is the point.
 function describeUnreadAppComponents({ reason, added } = {}) {

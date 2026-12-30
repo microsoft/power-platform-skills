@@ -1,6 +1,6 @@
 'use strict';
-// entities.provision's rules and its run: check a provisioning document, plan it (a dry run), or provision it — the solution, then
-// the data model (tables, columns, choices, keys, relationships), then the sample rows when asked — and assemble the structured
+// entities.provision's rules and its run: check a provisioning document, plan it (a dry run), or provision it - the solution, then
+// the data model (tables, columns, choices, keys, relationships), then the sample rows when asked - and assemble the structured
 // result from what the environment answered. Moved from scripts/provision-entities.js unchanged in order and wording; the command
 // line's contract (what it sends, prints and exits with) is pinned by scripts/tests/write-faults-provision-entities.test.js.
 //
@@ -8,10 +8,11 @@
 // (engine/contract/entities-provision-ports.js), each method read once here (takePorts) when a run first needs it: a dry run and a
 // refused document take none.
 const { takePorts } = require('../../support/required-ports.js');
-const { ENTITIES_PROVISION_PORTS } = require('../../contract/entities-provision-ports.js');
+const { ENTITIES_PROVISION_PORTS, ENTITIES_PROVISION_ROW_CHECK } = require('../../contract/entities-provision-ports.js');
 const { validateProvisionInput } = require('./provision-input.js');
 const { makeRunner, relationshipsInCreateOrder } = require('./entity-provision.js');
-const { quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength } = require('../../contract/app-spec.js');
+const { sampleKeyTables, unkeyedSampleTables } = require('../../support/lazy-functions.js').lazyFunctions(() => require('./unkeyed-sample-rows.js'));
+const { quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, sampleKeyNote } = require('../../contract/app-spec.js');
 
 // Count the total steps in the plan for makeRunner's [n/total] narration.
 function computeTotal(input, opts) {
@@ -20,10 +21,10 @@ function computeTotal(input, opts) {
   // entities + columns + status reasons + alternate keys
   for (const e of input.entities || []) {
     total += 1; // table
-    // primary name column length step — MUST match provisionDataModel's condition (entity-provision.js) and buildPlan below:
+    // primary name column length step - MUST match provisionDataModel's condition (entity-provision.js) and buildPlan below:
     // one narrated step (run, or skipped with the reason) whenever the input gives the name column a length.
     if (askedPrimaryNameLength(e) !== undefined) total += 1;
-    // quick-create enable step — MUST match provisionDataModel's condition (entity-provision.js) and
+    // quick-create enable step - MUST match provisionDataModel's condition (entity-provision.js) and
     // buildPlan below, or [n/total] drifts. This CLI's input has no forms[], so quickCreateEnabledFor
     // fires only on an explicit entities[].quickCreate === true.
     if (quickCreateEnabledFor(input, e)) total += 1;
@@ -72,7 +73,7 @@ function buildPlan(input, opts) {
     }
   }
 
-  // In the order the apply creates them — a lookup labelled in several languages goes first — so the plan lists
+  // In the order the apply creates them - a lookup labelled in several languages goes first - so the plan lists
   // the steps in the order the run takes them (entity-provision.js relationshipsInCreateOrder).
   for (const rel of relationshipsInCreateOrder(input)) {
     if (rel.type === 'OneToMany') {
@@ -97,9 +98,13 @@ function buildPlan(input, opts) {
   }
 
   if (opts.sampleData && input.sampleData) {
+    // A key on a column the document does not declare is said first: the run reads its type, and what it finds decides how the rows are found.
+    const tables = sampleKeyTables(input);
+    const unkeyed = new Set(unkeyedSampleTables(input, tables).map((t) => t.table));
+    const notes = new Map(tables.map((t) => [t.table, sampleKeyNote(t.e, t.records, input) || (unkeyed.has(t.table) ? ' (no key: added only while the table is empty)' : '')]));
     for (const [entityKey, records] of Object.entries(input.sampleData)) {
       if (Array.isArray(records) && records.length > 0) {
-        plan.push(`${records.length} record(s) -> ${entityKey}`);
+        plan.push(`${records.length} record(s) -> ${entityKey}${notes.get(entityKey) || ''}`);
       }
     }
   }
@@ -195,16 +200,20 @@ function assembleResult(spec, dataModel, sampleResult) {
   };
 }
 
+/** Whether a run of `document` adds sample rows without a key, or with one on an undeclared column, which the environment's checkSampleRows decides on before the first write. */
+const checksSampleRows = (document, sampleData) => Boolean(sampleData && document.sampleData && sampleKeyTables(document).some((t) => t.ask || (t.problem && t.problem.kind === 'unkeyed')));
+
 /**
  * The run over the operation's ports, each method read once here (takePorts).
  * @param {object} ports - { environment } (engine/contract/entities-provision-ports.js)
- * @returns {{ provision(request: object): Promise<object> }} provision({ document, sampleData, languageCode }) — `document` a
- *   checked document the run may hand on (its own copy) — answers the assembled result
+ * @returns {{ provision(request: object): Promise<object> }} provision({ document, sampleData, languageCode }) - `document` a
+ *   checked document the run may hand on (its own copy) - answers the assembled result
  */
 function entitiesProvisionRun(ports) {
   const { environment } = takePorts('entitiesProvisionRun', ports, ENTITIES_PROVISION_PORTS);
   async function provision({ document: input, sampleData, languageCode }) {
     const opts = { sampleData };
+    const rowCheck = checksSampleRows(input, sampleData) ? takePorts('entitiesProvisionRun', ports, ENTITIES_PROVISION_ROW_CHECK).environment : null;
     const total = computeTotal(input, opts);
     const runner = makeRunner({ emit: (event) => environment.emit(event), total });
 
@@ -225,6 +234,10 @@ function entitiesProvisionRun(ports) {
     // unreadable language list does not stop the build). The data-model phase is told, so the list is read once.
     await environment.checkLocalizedLabelLanguages(spec);
 
+    // Sample rows with no key are asked about here too, before the solution: a table that cannot be read stops the run with nothing written.
+    const addsRows = Boolean(opts.sampleData && spec.sampleData);
+    const unkeyed = rowCheck ? await rowCheck.checkSampleRows(spec) : null;
+
     await environment.provisionSolution({ runner, solution: spec.solution });
 
     // The host threads its `warn`, so a fallback to the default label LCID is REPORTED here too: this command is the genpage
@@ -234,8 +247,8 @@ function entitiesProvisionRun(ports) {
     const dataModel = await environment.provisionDataModel({ runner, spec, apply: true, languageCode, localizedLabelsChecked: true });
 
     let sampleResult = { records: {} };
-    if (opts.sampleData && spec.sampleData) {
-      sampleResult = await environment.provisionSampleData({ runner, spec, dataModel });
+    if (addsRows) {
+      sampleResult = await environment.provisionSampleData({ runner, spec, dataModel, unkeyed });
     }
 
     return assembleResult(spec, dataModel, sampleResult);
@@ -243,4 +256,4 @@ function entitiesProvisionRun(ports) {
   return Object.freeze({ provision });
 }
 
-module.exports = { validateProvisionInput, computeTotal, buildPlan, assembleResult, entitiesProvisionRun };
+module.exports = { validateProvisionInput, computeTotal, buildPlan, assembleResult, checksSampleRows, entitiesProvisionRun };

@@ -1,25 +1,25 @@
 'use strict';
-// systemform-inventory.js — read the system forms of an organization (or of one table), one layer at a time, page by page, under a
+// systemform-inventory.js - read the system forms of an organization (or of one table), one layer at a time, page by page, under a
 // budget, and hold the pages to being ONE complete listing of the layer. Shared by two callers that need different words when it fails:
 //   page-reference-guard.js readAllFormLayers   every form of every table, before a generative page is deleted (a refusal stops the delete)
 //   form-caption-sharing.js                     the forms of ONE table, for a diagnostic at a form publication stop (a failure is reported, never thrown on)
 // Each caller passes its own error factory, so the guard's refusal wording and code are its own, and the diagnostic never throws the guard's code.
 //
 // WHAT IS READ, for a layer:
-//   GET /systemforms?$select=…[&$filter=…]                                                        the PUBLISHED layer
-//   GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=…[&$filter=…]   the SAVED layer
+//   GET /systemforms?$select=...[&$filter=...]                                                        the PUBLISHED layer
+//   GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=...[&$filter=...]   the SAVED layer
 //   Prefer: odata.maxpagesize=100                                                        on the first read and on every continuation read
-//   { "value": [ … up to 100 rows: { "formid": "…", "objecttypecode": "account", "name": "Account", "type": 2, "formxml": "<form>…</form>" } … ],
-//     "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=…&$skiptoken=…" }
+//   { "value": [ ... up to 100 rows: { "formid": "...", "objecttypecode": "account", "name": "Account", "type": 2, "formxml": "<form>...</form>" } ... ],
+//     "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=...&$skiptoken=..." }
 // The paging rule says to send the same preference on every continuation read and to follow the link as it is:
 // https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/page-results. The link is followed by collectionRows
 // (app-components.js), which refuses a repeated or malformed link and reads an absolute one through the client's same-origin `getAbsolute`.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublishedmultiple for the saved layer.
 //
-// THE BUDGET is the caller's: the most forms a layer may answer and the reads that may take. The read past either is refused BEFORE it is sent —
+// THE BUDGET is the caller's: the most forms a layer may answer and the reads that may take. The read past either is refused BEFORE it is sent -
 // a listing is never cut short, which would answer "nothing found" about forms that were never looked at.
 //
-// THE XML BYTE BUDGET (createXmlBudget, chargeXml), optional, is ONE object for every read of a caller that bounds the form XML it takes in — the
+// THE XML BYTE BUDGET (createXmlBudget, chargeXml), optional, is ONE object for every read of a caller that bounds the form XML it takes in - the
 // diagnostic's fresh reads of a stopped form (meteredClient) and every page of both its listings (readSystemFormLayer's `xmlBudget`). It is the
 // ONLY place those bytes are measured: each answer is charged once, as it arrives and BEFORE anything else sees it (the page checks, the
 // caller's onRow, the conflict record, a fingerprint or a parser), and an answer past the budget is refused whole, so nothing of it is handed
@@ -35,14 +35,14 @@ const PAGED = Object.freeze({ headers: Object.freeze({ Prefer: `odata.maxpagesiz
 
 // The fewest forms an answer declares its query matches, or undefined when it declares none. Dataverse sends a count only to a query that asks ($count=true,
 // which neither caller does), so a count is evidence used when an answer carries one, never something required:
-//   { "@odata.count": 251, "value": [ … ] }                                                                   (251 forms: at least 251)
-//   { "@odata.count": 5000, "@Microsoft.Dynamics.CRM.totalrecordcount": 5000, "@Microsoft.Dynamics.CRM.totalrecordcountlimitexceeded": true, … }
+//   { "@odata.count": 251, "value": [ ... ] }                                                                   (251 forms: at least 251)
+//   { "@odata.count": 5000, "@Microsoft.Dynamics.CRM.totalrecordcount": 5000, "@Microsoft.Dynamics.CRM.totalrecordcountlimitexceeded": true, ... }
 //                                                                                                            (more than 5000: at least 5001)
-//   { "@odata.count": 5000, "@Microsoft.Dynamics.CRM.totalrecordcountlimitexceeded": false, … }               (exactly 5000: at least 5000)
-//   { "@Microsoft.Dynamics.CRM.totalrecordcount": -1, … }                                                    (-1: not counted)
+//   { "@odata.count": 5000, "@Microsoft.Dynamics.CRM.totalrecordcountlimitexceeded": false, ... }               (exactly 5000: at least 5000)
+//   { "@Microsoft.Dynamics.CRM.totalrecordcount": -1, ... }                                                    (-1: not counted)
 // The count stops at 5000 (500 for an elastic table). With no `totalrecordcountlimitexceeded` it is "that many, or more", so a LOWER bound: fewer forms read
 // than it says is a scan that missed some; more is not a contradiction. `totalrecordcountlimitexceeded: true` says the forms are MORE than the count, so the
-// bound is one more than it — a scan that stops at exactly the cap missed some. Only the boolean `true` raises the bound; `false`, or any other value, leaves
+// bound is one more than it - a scan that stops at exactly the cap missed some. Only the boolean `true` raises the bound; `false`, or any other value, leaves
 // the count as it is (never lowers it, and never reads a count where there is none).
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/count-rows
 function declaredCount(body) {
@@ -66,8 +66,8 @@ const XML_OVER_BUDGET = Symbol('systemform-xml-over-budget');
 // The code of the error meteredClient throws for an answer the budget refused.
 const XML_BUDGET_CODE = 'SYSTEMFORM_XML_BUDGET';
 
-// The rows of one answer body, which is a list (`{ "value": [ { "formxml": "<form>…</form>", … }, … ] }`), one row
-// (`{ "formid": "…", "formxml": "<form>…</form>", … }`, a fresh read of one form), or the JSON text of either (a client that hands the text
+// The rows of one answer body, which is a list (`{ "value": [ { "formxml": "<form>...</form>", ... }, ... ] }`), one row
+// (`{ "formid": "...", "formxml": "<form>...</form>", ... }`, a fresh read of one form), or the JSON text of either (a client that hands the text
 // on). Answers { body, rows, list }: `body` parsed, `rows` its rows (none for anything else, e.g. a 404's error envelope), `list` whether
 // it is a list. A text that does not parse holds no rows: whoever reads it next refuses it as it would have.
 function rowsOfAnswer(body) {
@@ -124,19 +124,19 @@ function meteredClient(client, budget, { onRead } = {}) {
   return out;
 }
 
-// A form id as one key whatever its letter case or braces ("{CCCC…}" and "cccc…" are one form), or '' when the row holds none.
+// A form id as one key whatever its letter case or braces ("{CCCC...}" and "cccc..." are one form), or '' when the row holds none.
 const formKey = (row) => {
   const text = String(row && row.formid !== undefined && row.formid !== null ? row.formid : '').trim();
   const match = GUID.exec(text);
   return match ? match[1].toLowerCase() : text.toLowerCase();
 };
 
-// The client as the scan of ONE layer uses it: every read asks for FORMS_PER_READ forms (the first and every continuation — the paging rule above), every read
-// and every form is counted, and the read past `maxReads` — or any read once more than `maxForms` forms have come back — is refused before it is sent.
+// The client as the scan of ONE layer uses it: every read asks for FORMS_PER_READ forms (the first and every continuation - the paging rule above), every read
+// and every form is counted, and the read past `maxReads` - or any read once more than `maxForms` forms have come back - is refused before it is sent.
 //
 // It also holds the pages to being ONE listing of the layer. Paging makes a scan many answers, and the platform's continuation (`$skiptoken`) is opaque, so the
 // only evidence that the pages fit together is in the rows: each form once, and at least as many forms as an answer declares (`declaredCount`). A form that
-// comes back twice is a page that repeats another — and a page that repeats one may have taken the place of the forms that should have been there — and
+// comes back twice is a page that repeats another - and a page that repeats one may have taken the place of the forms that should have been there - and
 // a row with no form id cannot be told apart from one; either is refused, never deduplicated. The layers are checked apart: a form is in both layers as a rule,
 // and a layer may hold forms the other does not. `onRow(row, refuse)`, optional, sees each row as its page arrives and may refuse the rest of the layer
 // (a caller's own budget, e.g. of XML bytes) by throwing `refuse(why)`.
@@ -151,7 +151,7 @@ const formKey = (row) => {
 // `xmlBudget`, optional (createXmlBudget), is charged with each page as it arrives, before the checks above or anything else read it (chargeXml):
 // a page past the aggregate is refused whole (`refuse`), and once the budget is exhausted no further read is sent. A form such a refused page
 // repeats is still a known contradiction, so it goes to `progress.conflicts` and `progress.uncheckable` (its form id only: none of that page's
-// XML is kept) — never an innocuous unread page. A document past the one-document budget is taken out of its row (XML_OVER_BUDGET).
+// XML is kept) - never an innocuous unread page. A document past the one-document budget is taken out of its row (XML_OVER_BUDGET).
 function budgeted(client, { maxReads, maxForms, refuse, incomplete, onRow, progress, xmlBudget }, counter) {
   const commit = () => {
     if (progress && counter.pending) progress.rows.push(...counter.pending);
@@ -185,7 +185,7 @@ function budgeted(client, { maxReads, maxForms, refuse, incomplete, onRow, progr
     const body = response && response.body;
     const value = body && body.value;
     if (Array.isArray(value)) {
-      // The whole page is in hand, so every form it repeats — of an earlier page or of itself — is known before any row is
+      // The whole page is in hand, so every form it repeats - of an earlier page or of itself - is known before any row is
       // refused below: the first repeat stops the reading, but every repeated form, and each of its copies, goes to `progress`.
       if (progress) {
         const seen = new Set();
@@ -197,7 +197,7 @@ function budgeted(client, { maxReads, maxForms, refuse, incomplete, onRow, progr
         for (const row of value) if (progress.conflicts.has(formKey(row))) progress.conflictRows.push(row);
       }
       counter.forms += value.length;
-      if (counter.forms > maxForms) throw refuse(`— the layer holds more than ${maxForms} forms, the most this check reads`);
+      if (counter.forms > maxForms) throw refuse(`\u2014 the layer holds more than ${maxForms} forms, the most this check reads`);
       for (const row of value) {
         const key = formKey(row);
         if (!key) throw incomplete(`a form came back with no form id (${JSON.stringify(row && row.formid !== undefined ? row.formid : null)})`);

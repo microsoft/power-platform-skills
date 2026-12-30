@@ -149,7 +149,8 @@ test("a recorded run's telemetry lands in the work folder, never in the real hom
   const workDir = makeTempDir('cli-runner-home-');
   // smoke-eval reports a completed run even when its --env is refused, and needs no az on PATH to get there.
   await runCases(workDir, [{ script: 'smoke-eval.js', id: 'reports', argv: ['--env', 'contoso'] }]);
-  const sessions = path.join(workDir, 'config', 'telemetry', 'model-apps', 'sessions');
+  // Each case has its own config folder inside the recording's (`config/case-<run folder>`, here the only case's, run 0).
+  const sessions = path.join(workDir, 'config', 'case-0', 'telemetry', 'model-apps', 'sessions');
   const written = fs.existsSync(sessions) ? fs.readdirSync(sessions).filter((s) => fs.existsSync(path.join(sessions, s, 'events.jsonl'))) : [];
   assert.strictEqual(written.length, 1, `no telemetry log under the work folder's own config folder ${sessions}`);
   const home = path.join(os.homedir(), '.power-platform-skills', 'telemetry', 'model-apps', 'sessions', written[0]);
@@ -192,4 +193,17 @@ test('regenerating goldens refuses a run the system ended, and writes nothing', 
   assert.deepEqual(wrote, []);
   assertCliGoldens('apps.js', { ok: run(0), refused: run(1) }, { update: true, write });
   assert.deepEqual(wrote, ['cli-apps.json']);
+});
+
+test('a Windows golden permits exactly one helper progress line on stderr, not other changes', () => {
+  const golden = require('./golden/cli-apps.json');
+  const command = golden['fake/create'];
+  const notice = 'Still working: waiting for Windows PowerShell to check that a private folder is yours alone. This can take a minute or two on a new or busy machine.\n';
+  const compare = (output, platform = 'win32') => assertCliGoldens('apps.js', { ...golden, 'fake/create': { ...command, ...output } }, { platform, update: false });
+  compare({ stderr: notice + command.stderr });
+  assert.throws(() => compare({ stderr: notice + command.stderr + 'planted extra line\n' }), /stderr differs[\s\S]*planted extra line/);
+  assert.throws(() => compare({ stderr: notice + notice + command.stderr }), /stderr differs/);
+  assert.throws(() => compare({ stderr: notice + command.stderr }, 'linux'), /stderr differs/);
+  assert.throws(() => compare({ stdout: notice + command.stdout }), /stdout differs/);
+  assert.throws(() => compare({ stderr: `prefix ${notice}${command.stderr}` }), /stderr differs/);
 });

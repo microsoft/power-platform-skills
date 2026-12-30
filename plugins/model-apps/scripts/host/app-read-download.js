@@ -1,23 +1,22 @@
 'use strict';
-// The download command line's read of an app (scripts/download-model-app.js), run as the engine's `app.read` through this Node host:
-// the composition of its invocation, and the translation of what the run says back into the words, payloads and errors the command
-// line printed before the engine read for it.
+// The download command line's read of an app (scripts/download-model-app.js), run as the engine's `app.read` through this Node host: the
+// composition of its invocation, and the translation of what the run says back into the words, payloads and errors it printed before.
 //
 // What is composed (engine/native-views.js reads each port):
-//   sources   the earlier app-spec.json, read ONCE, before sign-in, from the output folder (node/sources.js) — the run captures it
+//   sources   the earlier app-spec.json, read ONCE, before sign-in, from the output folder (node/sources.js) - the run captures it
 //             from that one answer (engine/read/prior-snapshot.js), and the command line's own pin check reads the same capture;
 //   http      the command line's Node socket for the environment (node-transport.js nodeEngineHttp), the run signing each request
 //             with an Azure CLI token (host/node/engine-node-tokens.js, the sign-in probe's token reused for its first read, and every run
-//             of the command held to the principal that token was issued to — read from its claims: a token for another account
-//             stops the run, where the older read went on as that account); or, under a
-//             caller's own `{ request, getToken }` transport (the lifecycle harness's fake environment), that transport (request-http.js);
+//             of the command held to the principal that token was issued to - read from its claims: a token for another account
+//             stops the run, where the older read went on as that account); or, under a caller's own `{ request, getToken }` transport
+//             (the lifecycle harness's fake environment), that transport (request-http.js, loaded only then);
 //   reading   how the older route's client read that socket (node-transport.js NODE_SOCKET_READING, request-http.js requestReading):
 //             its failure words, so a reset or a timeout is sent again as before, its date reader, and a caller transport's own
 //             backoff `sleep` (no throttle budget, as before, is the session's setting on this local profile: read-policy.js);
 //   staging   the output folder (node/staging.js), publishing what the download published, in its steps;
 //   sdk       the vendored maker SDK, attested by the SHA-256 of the core bundle's bytes;
 //   compiler  the vendored TypeScript parser, loaded the first time a page needs it; with the lexer-alone switch on
-//             (MODEL_APPS_LEXER_ALONE) or a parser that cannot be loaded, an empty one, so the page is read as the lexer reads it —
+//             (MODEL_APPS_LEXER_ALONE) or a parser that cannot be loaded, an empty one, so the page is read as the lexer reads it -
 //             what the download did when its loader gave no parser. Its provenance is optional to the run: one that cannot be read
 //             gives the port a stand-in identity (provenanceIdentity), and the loader, which reads it again, gives no parser;
 //   clock, entropy, cancel, url, storage: this host's adapters (node/*.js). The clock is always the Node clock, even under a caller's
@@ -47,31 +46,20 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { constants: bufferConstants } = require('node:buffer');
-const { createNodeEngine } = require('./engine-node-core.js');
+const { createNodeEngine, prepareNodeRun } = require('./engine-node-core.js');
 const { nodeEngineHttp, LOCAL_ANSWER_LIMITS } = require('./node-transport.js');
-const { requestHttp, requestReading } = require('./request-http.js');
 const { SOCKET_READING, vendoredSdk, commandTokens, hostPorts, localInvocation } = require('./node-command-run.js');
 const { createNodeSources } = require('./node/sources.js');
 const { createNodeStaging } = require('./node/staging.js');
 const { removeStalePageStages } = require('./node/page-tree-swap.js');
 const { probeProcess } = require('./process-owner.js');
 const { createNodeClock } = require('./node/clock.js');
-const { commandSignIn } = require('./node/engine-node-tokens.js');
-const { dataverseOrigin } = require('./dataverse-auth.js');
+const { commandSignIn, signInLoading } = require('./node/engine-node-tokens.js');
+const { dataverseOrigin, preflightAuth } = require('./dataverse-auth.js');
 const { writeBaseline } = require('./deployed-baseline.js');
 const { makeWritesBlocking } = require('./output-redaction.js');
 const { enginePluginVersion, ownVersionWords, validateAppSpec } = require('./app-spec.js');
-const { restoreManagedForms } = require('./declared-form-io.js');
-const { restoreManagedDashboards } = require('./declared-dashboard-io.js');
-const { restoreManagedRules } = require('./declared-rule-io.js');
-const { restoreManagedBpfs } = require('./declared-bpf-io.js');
-const { restoreManagedViews } = require('./declared-view-io.js');
-const { restoreManagedCharts } = require('./declared-chart-io.js');
-const { restoreManagedConfiguration } = require('./declared-configuration-io.js');
-const { storeRevision, assertStoreUnchanged } = require('./managed-restore-report.js');
-const { settleFragments } = require('./managed-fragments.js');
-const { readConnections } = require('../list-connections.js');
-const { loadPageParser } = require('./download-read.js');
+require('./lexer-alone.js'); // MODEL_APPS_LEXER_ALONE is sampled as this file loads, as when it loaded the page parser's module (see vendoredCompiler)
 const { capturePriorSpec, priorSnapshotReaders, priorPinnedLanguageCode, PRIOR_SPEC_UNSAFE_NOT_PRESERVED, LOCAL_PRIOR_SPEC_MAX_BYTES } = require('../../engine/read/prior-snapshot.js');
 const { pageKeysRead } = require('../../engine/read/prior-spec.js');
 const { navigationLanguageRefusal } = require('../../engine/read/navigation-language.js');
@@ -86,7 +74,7 @@ const LEXER_ALONE = Object.freeze({});
 
 // The largest earlier spec the command line read whole: its readFileSync with 'utf8' refuses a file whose byte length is AT or
 // above the longest string this Node makes, whatever its text (ReadFileUtf8 in Node's src/node_file.cc), so the last size it took
-// is one byte less — read from this Node, as it was, never a number fixed here. The engine's own local bound
+// is one byte less - read from this Node, as it was, never a number fixed here. The engine's own local bound
 // (LOCAL_PRIOR_SPEC_MAX_BYTES) is a ceiling above it on the Node versions this plugin runs on, and is kept as one.
 const PRIOR_MAX_BYTES = Math.min(bufferConstants.MAX_STRING_LENGTH - 1, LOCAL_PRIOR_SPEC_MAX_BYTES);
 // The earlier spec is read whole up to the size the command line's read took whole (PRIOR_MAX_BYTES), and the folder holding it may
@@ -96,7 +84,7 @@ const PRIOR_LIMITS = Object.freeze({
   maxBytes: PRIOR_MAX_BYTES, maxTotalBytes: PRIOR_MAX_BYTES, maxReadBytes: PRIOR_MAX_BYTES,
   maxScan: Number.MAX_SAFE_INTEGER, maxVisits: Number.MAX_SAFE_INTEGER,
 });
-// The one kind of earlier spec the run goes on without reading: a link or a hard link, which it declines to read through — and only
+// The one kind of earlier spec the run goes on without reading: a link or a hard link, which it declines to read through - and only
 // one the capture MET as one, its own entry a link (or, for a hard link, a regular file the listing already saw with other names).
 // A file that became one while it was read is a file that changed (node/sources.js), and is refused like any spec not read whole.
 const declined = (seen) => Boolean(seen && seen.identity)
@@ -106,7 +94,7 @@ const declined = (seen) => Boolean(seen && seen.identity)
  * The earlier spec in `outDir`, read once through the Node sources port: the answer the run's sources port replays, its capture,
  * the language it pins (as the command line's pin probe read it, from an ordinary file only), and what the port met at the name
  * (`seen`: its kind, why, and the entry's identity), which the warnings and the publication's last check use instead of a second
- * read. → that, or `{ refusal }`: the payload of a run refused before sign-in, because the spec is there and cannot be read whole.
+ * read. -> that, or `{ refusal }`: the payload of a run refused before sign-in, because the spec is there and cannot be read whole.
  */
 async function capturePrior(outDir, { deps } = {}) {
   let answer;
@@ -120,7 +108,7 @@ async function capturePrior(outDir, { deps } = {}) {
   }
   const capture = await capturePriorSpec(replayed(answer), { maxBytes: PRIOR_MAX_BYTES });
   // Fail closed: a spec that is there but cannot be read (denied, not a file, too large, changing while it was read) is never
-  // taken for no spec at all — that would drop the language and plugin floor it pins and replace it on publication.
+  // taken for no spec at all - that would drop the language and plugin floor it pins and replace it on publication.
   if (capture.state === 'problem' || (capture.state === 'unsafe' && !declined(seen))) {
     return { refusal: priorRefusal(outDir, (seen && seen.cause) || capture.kind, { unlisted: Boolean(seen && seen.unlisted) }) };
   }
@@ -190,8 +178,9 @@ function vendoredCompiler() {
   return Object.freeze({
     identity: provenanceIdentity() || COMPILER_UNIDENTIFIED,
     async load() {
-      // The command line's own loader: it refuses when the lexer-alone switch is on, and a refusal or a parser that cannot be
-      // loaded leaves the lexer's reading standing.
+      // The command line's loader, loaded at the first page that needs it: its refusal (the lexer-alone switch) or a parser that
+      // cannot be loaded leaves the lexer's reading standing; a loader that cannot itself be loaded is no refusal and throws.
+      const { loadPageParser } = require('./download-read.js');
       try {
         return loadPageParser();
       } catch {
@@ -202,7 +191,7 @@ function vendoredCompiler() {
 }
 
 /**
- * How the command line worded the earlier spec's page keys it would not read, beside how the run words them — so the warning is
+ * How the command line worded the earlier spec's page keys it would not read, beside how the run words them - so the warning is
  * printed as the command line printed it. Only a linked spec words anything differently (any other spec the run cannot read
  * refuses the download first, capturePrior): the run's reason is the sources port's kind ('unsafe'), the command line's the link
  * the file is ('link', 'hard-link'). That is what the capture itself saw at the name (`seen.cause`), so nothing is read again.
@@ -276,7 +265,7 @@ function outcomeWords(error, { outDir, specOnDisk }) {
     const done = named[facts.confirmed] ? `had already replaced ${named[facts.confirmed]}` : 'had replaced nothing yet';
     return `This download ${done} when this error came, and whether it replaced ${named[facts.unknown] || 'more'} is not known: ${verify}`;
   }
-  // Dispatched with no answer back (or an outcome with no facts): any of the files may have been replaced. Fail closed — never "nothing".
+  // Dispatched with no answer back (or an outcome with no facts): any of the files may have been replaced. Fail closed - never "nothing".
   return `Whether this download replaced the files under ${outDir} is not known: ${verify}`;
 }
 
@@ -290,6 +279,20 @@ function thrownAgain(error) {
   return again;
 }
 
+// Loaded by a managed download alone: at the top they loaded about 120 modules into every download, a plain one included (AGENTS.md,
+// "Download: the managed restore is loaded on demand"). The same literal requires, in the same order; kept once all ten have loaded.
+let managedBindings = null;
+function managedParts() {
+  if (managedBindings) return managedBindings;
+  const { restoreManagedForms } = require('./declared-form-io.js'), { restoreManagedDashboards } = require('./declared-dashboard-io.js'),
+    { restoreManagedRules } = require('./declared-rule-io.js'), { restoreManagedBpfs } = require('./declared-bpf-io.js'),
+    { restoreManagedViews } = require('./declared-view-io.js'), { restoreManagedCharts } = require('./declared-chart-io.js'),
+    { restoreManagedConfiguration } = require('./declared-configuration-io.js'), { storeRevision, assertStoreUnchanged } = require('./managed-restore-report.js'),
+    { settleFragments } = require('./managed-fragments.js'), { readConnections } = require('../list-connections.js');
+  return (managedBindings = Object.freeze({ restoreManagedForms, restoreManagedDashboards, restoreManagedRules, restoreManagedBpfs, restoreManagedViews,
+    restoreManagedCharts, restoreManagedConfiguration, storeRevision, assertStoreUnchanged, settleFragments, readConnections }));
+}
+
 /**
  * The explicit managed download's restore (--include-managed --managed-manifest), made for one run: the port the run calls inside
  * its own read session (engine/native-views.js `managed`, operations/app-read.js), the two last checks the publication makes
@@ -297,9 +300,11 @@ function thrownAgain(error) {
  * changed: the seven families of lib/declared-*-io.js in the same order, each reading through the session's reads (the managed
  * read policy admits exactly theirs: engine/transport/read-policy.js MANAGED_READS), with the same lines on stderr and the
  * same result keys, so a managed download prints, writes and answers what it did before its read moved onto the engine.
- * @param {{ env: string, file: string, outDir: string, connections?: Function, write: (text: string) => void }} context
+ * @param {{ env: string, file: string, outDir: string, connections?: Function, callerId?: Function, write: (text: string) => void }} context
  */
-function managedRestore({ env, file, outDir, connections, write }) {
+function managedRestore({ env, file, outDir, connections, callerId, write }) {
+  const { restoreManagedForms, restoreManagedDashboards, restoreManagedRules, restoreManagedBpfs, restoreManagedViews, restoreManagedCharts,
+    restoreManagedConfiguration, storeRevision, assertStoreUnchanged, settleFragments, readConnections } = managedParts();
   // The proved items the restore leaves out only for what the download cannot bring (host/managed-fragments.js).
   const fragments = [];
   const restored = {};
@@ -323,7 +328,7 @@ function managedRestore({ env, file, outDir, connections, write }) {
         appUniqueName,
         solutionUniqueName: spec.solution && spec.solution.uniqueName,
         validate: (s) => validateAppSpec(s, { profile: 'plan', reconstructed: true }),
-        fragments,
+        fragments, callerId, // the account a persona's role is judged by (signInCheck)
         publisher,
         // The environment's connections, read as a build reads them (list-connections.js readConnections), and only when a page names a
         // connection reference whose row holds a connection: such a reference is restored only when they prove it bound to its
@@ -409,7 +414,7 @@ async function runOnce({ env, outDir, prior, selection, input, http, reading, on
     warn: (line) => stderr.write(line),
     priorSpec: priorHeld(prior),
     ...(managed ? { managed: managed.staging } : {}),
-    // The baseline names the app as the spec read names it — its saved layer's unique name, the layer the whole read came from — not
+    // The baseline names the app as the spec read names it - its saved layer's unique name, the layer the whole read came from - not
     // as the run was opened for (the name it was given, compared without case). A draft app is named this way too: its published
     // projection has no name, and a baseline stamped with none is one the next build refuses (deployed-baseline.js readBaseline).
     writeBaseline: (dir, spec, options) => writeBaseline(dir, spec, { ...options, appUniqueName: (spec && spec.app && spec.app.uniqueName) || options.appUniqueName }),
@@ -459,13 +464,14 @@ async function runOnce({ env, outDir, prior, selection, input, http, reading, on
  * @param {object} options.prior         capturePrior(outDir)
  * @param {{ languageCode?: number, allowLossy: boolean, resetPageKeys: boolean, includeCapabilities: boolean, includeManaged?: boolean }} options.options
  * @param {string} [options.managedManifestFile] with `includeManaged`, the binding store the restore proves from
- * @param {Function} [options.connections] with `includeManaged`, the environment's connections (tests); else read as a build reads them
+ * @param {Function} [options.connections] with `includeManaged`, the environment's connections (tests); else read as a build reads them; `options.callerId` likewise answers the account's id (signInCheck)
  * @param {{ request: Function, getToken?: Function }} [options.transport] a caller's transport (tests); else the Node socket
  * @param {object} [options.tokens] with a transport, a tokens port to sign with instead of its getToken (tests only)
  * @param {object} [options.source] without a transport, the command's token source the sign-in check read through (signInCheck)
  * @param {{ write: (text: string) => void }} options.stderr
  */
-async function readForDownload({ env, appArg, outDir, prior, options, managedManifestFile, connections, transport, tokens, source: signedIn, stderr }) {
+async function readForDownload({ env, appArg, outDir, prior, options, managedManifestFile, connections, callerId, transport, tokens, source: signedIn, stderr }) {
+  if (options.includeManaged === true) managedParts(); // a direct caller meets a damaged managed module before the stale stages go
   const specOnDisk = path.join(outDir, SPEC);
   let socket = null;
   // The command's token source, shared by every run it opens: ONE token memo for the command (host/node/engine-node-tokens.js), each run
@@ -473,19 +479,20 @@ async function readForDownload({ env, appArg, outDir, prior, options, managedMan
   const source = transport ? tokens : signedIn || commandTokens();
   const openRun = () => { if (source && typeof source.openRun === 'function') source.openRun(); };
   if (!transport) {
-    // Every run the command opens signs as the principal the command's first token was issued to — the sign-in probe's, read from
+    // Every run the command opens signs as the principal the command's first token was issued to - the sign-in probe's, read from
     // its own claims (host/node/engine-node-tokens.js `reuseProcessToken`): a token the Azure CLI then hands out for another account
     // faults the run's session, so nothing more is sent and nothing is published.
     socket = nodeEngineHttp(env, source);
   }
-  // One http port per run over a caller's transport: its token reads keep the run's count of what it holds (request-http.js).
+  // One http port per run over a caller's transport, whose token reads keep the run's count; request-http.js loads for it alone, before staging.
+  const { requestHttp, requestReading } = transport ? require('./request-http.js') : {};
   const httpOfRun = () => { openRun(); return socket || requestHttp(transport, tokens ? { tokens } : {}); };
-  // How the older route's client read that socket, so the run reads, waits and resends as it did (run-transport.js takeReading).
+  // How the older route's client read that socket, so the run reads, waits and resends as it did (engine/transport/legacy-request.js takeReading).
   const reading = transport ? requestReading(transport, { answerLimits: LOCAL_ANSWER_LIMITS }) : SOCKET_READING;
   const onWarning = warningPrinter({ outDir, capture: prior.capture, seen: prior.seen, write: (text) => stderr.write(text) });
   const includeManaged = options.includeManaged === true;
   const input = { app: appArg, options: { ...(options.languageCode === undefined ? {} : { languageCode: options.languageCode }), allowLossy: options.allowLossy, resetPageKeys: options.resetPageKeys, includeCapabilities: options.includeCapabilities, ...(includeManaged ? { includeManaged: true } : {}) } };
-  const managed = includeManaged ? () => managedRestore({ env, file: managedManifestFile, outDir, connections, write: (text) => stderr.write(text) }) : null;
+  const managed = includeManaged ? () => managedRestore({ env, file: managedManifestFile, outDir, connections, callerId, write: (text) => stderr.write(text) }) : null;
   // Before this download stages anything: the staging folders a stopped download left in <out> (page-tree-swap.js removeStalePageStages).
   removeStalePageStages(outDir, { probe: probeProcess, clock: createNodeClock() });
   let ran = await runOnce({ env, outDir, prior, selection: { uniqueName: appArg }, input, http: httpOfRun(), reading, onWarning, stderr, managed });
@@ -559,6 +566,7 @@ const MANAGED_SEAMS = Object.freeze(['connections']);
  * through). A spec that is there and cannot be read refuses the run here, through io, and answers null: nothing was sent.
  */
 async function engineRoutePrior(deps, outDir, io, { managed = false } = {}) {
+  if (managed) managedParts(); // a damaged managed module fails the run before the refused doubles and the earlier spec
   const ignored = REFUSED_DOUBLES.filter((name) => deps[name] !== undefined && !(managed && MANAGED_SEAMS.includes(name)));
   if (ignored.length) throw new Error(`download main: ${ignored.join(', ')} ${ignored.length === 1 ? 'is a double' : 'are doubles'} of the older read's parts, which this run does not take; hand the run a transport`);
   const prior = await capturePrior(outDir);
@@ -568,23 +576,23 @@ async function engineRoutePrior(deps, outDir, io, { managed = false } = {}) {
 }
 
 /**
- * The download's sign-in check (host/dataverse-auth.js preflightAuth, a WhoAmI), answering `{ auth, source }`. On the engine route over
+ * The download's sign-in check (host/dataverse-auth.js preflightAuth, a WhoAmI), answering `{ auth, source, callerId }`; `callerId()` is the account's id the check read, or that of one more check when it read none. On the engine route over
  * the Node socket the check reads its token, and the fresh one a 401 asks for, through the command's token source (commandSignIn), made
  * here so the check's token is the command's first and pins the principal every run then signs as: the Azure CLI handing out another
- * account's token on that 401 stops the command here, with nothing more sent — where the check used to accept that token and the
- * download went on as that account. The older route, and a caller's transport, keep the check as every other command runs it.
+ * account's token on that 401 stops the command here, with nothing more sent - where the check used to accept that token and the
+ * download went on as that account. The older route, and a caller's transport, keep the check as every other command runs it. The run's modules load while the token is read (node/engine-node-tokens.js signInLoading).
  */
 async function signInCheck({ io, env, transport, engineRoute }) {
-  if (!engineRoute) return { auth: await io.preflightAuth(env, { identityOnSuccess: false, transport }), source: null };
-  const signIn = commandSignIn({ env: process.env });
-  const auth = await io.preflightAuth(env, { identityOnSuccess: false, getToken: signIn.getToken, transport: { ...transport, getToken: signIn.getToken } });
-  const changed = signIn.changed();
-  return { auth: changed ? { ok: false, code: 'IDENTITY_CHANGED', error: changed } : auth, source: signIn.source };
+  const signIn = !engineRoute ? null : io.preflightAuth === preflightAuth ? await signInLoading(env, () => { prepareNodeRun('app.read'); vendoredSdk(); }) : commandSignIn({ env: process.env });
+  const options = { identityOnSuccess: false, ...(signIn ? { getToken: signIn.getToken, transport: { ...transport, getToken: signIn.getToken } } : { transport }) };
+  const check = async () => { const auth = await io.preflightAuth(env, options), changed = signIn && signIn.changed(); return changed ? { ok: false, code: 'IDENTITY_CHANGED', error: changed } : auth; };
+  const auth = await check();
+  return { auth, source: signIn && signIn.source, callerId: async () => auth.userId || (await check()).userId };
 }
 
-/** The engine route's end: read (readForDownload), then the run's last writes, the result and the exit, with no turn of the event loop between them (host/output-redaction.js). */
+/** The engine route's end: read (readForDownload), its lines still queued handed on (drain-writes.js), then the run's last writes, the result and the exit, with no turn of the event loop between them (host/output-redaction.js). */
 async function downloadThroughEngine({ io, ...read }) {
-  const answered = await readForDownload({ ...read, stderr: io.stderr });
+  const answered = await readForDownload({ ...read, stderr: io.stderr }); if (io.stderr.writableLength) await require('./drain-writes.js').drainWrites(io.stderr);
   makeWritesBlocking(process.stdout, io.stderr);
   io.emitResult(...answered);
 }

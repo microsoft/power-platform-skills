@@ -20,6 +20,7 @@ const { intentSha256 } = require('../../contract/declared-reconcile.js');
 const { takePorts } = require('../../support/required-ports.js');
 
 const settlement = () => require('./bpf-settlement.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 // bpf-settlement.js ARTIFACT: the SDK's artifact kind of a business process flow.
 const ARTIFACT = 'bpf';
 const lc = (v) => String(v == null ? '' : v).toLowerCase();
@@ -32,8 +33,8 @@ const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)
  * never as a pass.
  */
 async function readLiveBpf(sdk, id) {
-  await sdk.fetchArtifact(ARTIFACT, id, { overwrite: true });
-  const art = await sdk.getArtifact(ARTIFACT, id);
+  await familiesOf(sdk).session.fetchArtifact(ARTIFACT, id, { overwrite: true });
+  const art = await familiesOf(sdk).session.getArtifact(ARTIFACT, id);
   return art && typeof art === 'object' ? art : null;
 }
 
@@ -113,9 +114,9 @@ function createDeclaredBpfIo(ports) {
    * `personas` only when one was written; a store file that cannot be used
    * throws `managed-manifest-unusable`. `fragments`, when given, is an array a stale flow is pushed onto (noteBpfFragment) when its
    * declaration is proved and left out only for the personas it names; the caller writes them to the fragments file
-   * (host/managed-fragments.js).
+   * (host/managed-fragments.js). `callerId` answers the id of the account the download runs as, for a persona read from its role.
    */
-  async function restoreManagedBpfs({ sdk, spec, file, environment, appUniqueName, solutionUniqueName, validate, fragments }) {
+  async function restoreManagedBpfs({ sdk, spec, file, environment, appUniqueName, solutionUniqueName, validate, fragments, callerId }) {
     const { groups, pending, invalid } = portsNow().store.readManagedFormFile({ file, environment, appUniqueName, solutionUniqueName }, 'bpf');
     const restored = [];
     const stale = [
@@ -160,7 +161,7 @@ function createDeclaredBpfIo(ports) {
       const own = personasWrittenFor(declaration, written);
       const add = [];
       if (missing.length || own.length) {
-        prover = prover || require('../app/persona-restore.js').createPersonaProver({ sdk, appUniqueName, solutionUniqueName });
+        prover = prover || require('../app/persona-restore.js').createPersonaProver({ sdk, appUniqueName, solutionUniqueName, callerId });
         // The flow is proved above, so its projection is readable; a throw here still only leaves the grants unproved.
         let backing = '';
         try { backing = settlement().projectBpf(art).uniqueName; } catch { /* flowGrantsMissing refuses an unknown table */ }

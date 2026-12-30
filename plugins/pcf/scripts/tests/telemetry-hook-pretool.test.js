@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=entry kind=behaviour
 
 const { registerHookTests } = require('./helpers/telemetry-hook-tests.js');
 

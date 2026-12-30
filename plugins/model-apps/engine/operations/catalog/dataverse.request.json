@@ -8,10 +8,12 @@
     "dataverse.request": "on"
   },
   "hosting": {
-    "dataverse.request": "on"
+    "dataverse.request": "off"
   },
   "reasons": {
     "local": {},
-    "hosting": {}
+    "hosting": {
+      "dataverse.request": "[pro-dev] the general Web API request sends any method a caller names, so it is a developer's tool and stays on the command line; a hosted read-only request is a separate operation, not offered yet"
+    }
   }
 }

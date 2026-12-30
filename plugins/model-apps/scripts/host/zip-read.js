@@ -1,10 +1,10 @@
 'use strict';
-// The Node host's entry to the archive reader of engine/codec/zip-read.js — a strict reader of ONE entry of a ZIP archive held
+// The Node host's entry to the archive reader of engine/codec/zip-read.js - a strict reader of ONE entry of a ZIP archive held
 // in memory, and its zlib codec, which `--verify` opens a translation export with (engine/verify/translation-labels.js, bound by host/translation-labels.js). What the archive must be, and every
 // refusal, is written there; this file adds what only Node has: zlib, as the codec the engine inflates through, and Buffers.
 //
 // WHY ZLIB HERE, when the engine carries a pure inflate (engine/codec/inflate.js) that answers what zlib answers on every
-// stream — the same bytes, the same refusal, the same words (tests/zip-read-codec.test.js): zlib is native code and inflates
+// stream - the same bytes, the same refusal, the same words (tests/zip-read-codec.test.js): zlib is native code and inflates
 // several times faster, and on Node it is always there. The pure one is for a host that is only ECMAScript.
 const zlib = require('node:zlib');
 const reader = require('../../engine/codec/zip-read.js');

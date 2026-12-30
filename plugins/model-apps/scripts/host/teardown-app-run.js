@@ -2,10 +2,10 @@
 // The Node host of the engine's teardown apply (engine/operations/app-teardown.js): the command line's `--apply`, and the exported
 // teardownModelApp a caller hands its own SDK to, both run the operation through the engine, over the ports made here.
 //
-//   environment — this run's side of the environment, as the caller handed it: its SDK, printer and options (the managed fence it
+//   environment - this run's side of the environment, as the caller handed it: its SDK, printer and options (the managed fence it
 //                 opened, the engine route's page-ownership readers), and the engine route's end under the lease (`ending`,
 //                 engine/teardown/apply-end.js leaseSettlement; null for a caller handing its own SDK, whose run ends as it always did);
-//   journal     — the workspace's durable state on this machine: the build lease (host/app-operation-lease.js), the changed-only
+//   journal     - the workspace's durable state on this machine: the build lease (host/app-operation-lease.js), the changed-only
 //                 tombstone and its heartbeat (host/apply-snapshot-store.js), the configuration create evidence
 //                 (host/configuration-create-guard.js), and the folders a lease makes.
 //
@@ -22,7 +22,7 @@
 // encodeRequest, then the request snapshot), so a row-heavy spec copied whole exhausts a heap the command line's run fit in. No part of
 // the teardown the operation runs reads them: the authorization's plan (engine/teardown/apply.js planTeardown, op-diff), the kept
 // configuration and field security notes, the app's unique name and the summary read the app, the solution, the tables and what the
-// app holds — a table's delete takes its rows with it —, and the steps themselves run here, over the caller's own spec (environmentOf).
+// app holds - a table's delete takes its rows with it -, and the steps themselves run here, over the caller's own spec (environmentOf).
 // The caller's own spec was validated whole above, as the command line's run did, rows and all; the operation validates what it is
 // handed again, and a spec without its rows is held to fewer rules, never more, so it answers alike. The members are copied as own
 // data properties in the caller's order (engine/support/spec-without-sample-rows.js); a spec without rows is handed as it is.
@@ -54,7 +54,7 @@ function environmentOf(spec, opts, deps, ending, { runTeardown, openStandaloneMa
   // In the order the command line's run read them: its printer first. The SDK and the under-lease work are read when they are used, so a
   // refusal (a teardown not authorized, a held lease) never reads them.
   const log = deps.log || (() => undefined);
-  const warn = deps.warn || ((message) => log(`⚠ teardown warning: ${message}`));
+  const warn = deps.warn || ((message) => log(`\u26a0 teardown warning: ${message}`));
   const givenEmit = deps.emit;
   let held = opts;
   return {
@@ -103,7 +103,7 @@ function teardownHostOver(node) {
     const v = validateAppSpec(spec, { profile: 'structural' });
     if (!v.ok) return { ok: false, errors: v.errors };
     // The engine's 'facts' service needs a version it can compare. When this plugin's own is not one (usablePluginVersion), the spec runs
-    // with the version as the contract compared it above, or — unknown, so the spec declares no minimum — with the lowest version, never
+    // with the version as the contract compared it above, or - unknown, so the spec declares no minimum - with the lowest version, never
     // compared.
     let pluginVersion;
     if (usablePluginVersion() === null) pluginVersion = comparablePluginVersion() || VERSION_NEVER_COMPARED;
@@ -115,7 +115,7 @@ function teardownHostOver(node) {
     }).filter(([, value]) => value !== undefined));
     const engine = createNodeEngine({ env: process.env, capabilities: ['environment', 'journal'], environment, journal, pluginVersion });
     // The spec is handed on as the caller's object, its sample rows left out (withoutSampleRows): the engine copies it once
-    // (host/engine-node-core.js encodeRequest), sharing its strings, so a large inline asset is never held twice. A spec the engine cannot take as plain data (a cycle, an accessor — never
+    // (host/engine-node-core.js encodeRequest), sharing its strings, so a large inline asset is never held twice. A spec the engine cannot take as plain data (a cycle, an accessor - never
     // one the command line read from a file) is answered as a refusal, never thrown, as an invalid spec is.
     const envelope = await engine.run({ op: 'app.teardown', input: { spec: withoutSampleRows(spec), options } });
     if (!envelope.ok && envelope.error && envelope.error.code === 'INVALID_INPUT') return { ok: false, errors: [envelope.error.message] };

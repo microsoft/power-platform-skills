@@ -9,7 +9,7 @@
 
 const { appAccessModel, roleGrantRefusals, uncoveredTables, uncoveredTablesWarning } = require('../../contract/app-access.js');
 
-// `opts` is what the renderer was given: { envUrl, appAccess } — `appAccess` the answer of a read of the environment (the
+// `opts` is what the renderer was given: { envUrl, appAccess } - `appAccess` the answer of a read of the environment (the
 // host's environment.readAppAccess), absent without an environment.
 function designGaps(spec, opts = {}) {
   const out = [];
@@ -19,25 +19,25 @@ function designGaps(spec, opts = {}) {
     .filter((j) => j && typeof j === 'object')
     .map((j) => ({ persona: p.persona, job: j })));
   if (!jobs.length) {
-    // What is true of the spec — it records no jobs and, with no personas, authors no role — and not what the deployed app does: who can open it is decided
+    // What is true of the spec - it records no jobs and, with no personas, authors no role - and not what the deployed app does: who can open it is decided
     // by the roles associated with it (contract/app-access.js), which a spec that authors none leaves as they are.
     out.push(personas.length
-      ? 'no jobs-to-be-done captured (the personas declare no jobs) — the app has no recorded purpose'
-      : 'no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app');
+      ? 'no jobs-to-be-done captured (the personas declare no jobs) \u2014 the app has no recorded purpose'
+      : 'no jobs-to-be-done captured (personas[] is empty) \u2014 the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app');
   }
   const unmapped = jobs.filter(({ job }) => !(Array.isArray(job.surfaces) && job.surfaces.length));
   if (unmapped.length) {
-    out.push(`${unmapped.length} job(s) not mapped to a surface: ${unmapped.map(({ persona, job }) => `${persona} → ${job.name}`).join('; ')}`);
+    out.push(`${unmapped.length} job(s) not mapped to a surface: ${unmapped.map(({ persona, job }) => `${persona} \u2192 ${job.name}`).join('; ')}`);
   }
   if (!(Array.isArray(s.pages) && s.pages.length)) {
-    out.push('no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages');
+    out.push('no generative pages \u2014 per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages');
   }
   const undescribed = (Array.isArray(s.entities) ? s.entities : [])
     .filter((e) => e && typeof e === 'object' && !e.existing && (e.vectorIcon || e.icon)
       && !(typeof e.iconDescription === 'string' && e.iconDescription.trim()))
     .map((e) => e.schemaName || '?');
   if (undescribed.length) {
-    out.push(`${undescribed.length} table icon(s) have no description (${undescribed.join(', ')}) — the user cannot approve an icon they cannot picture`);
+    out.push(`${undescribed.length} table icon(s) have no description (${undescribed.join(', ')}) \u2014 the user cannot approve an icon they cannot picture`);
   }
   const withoutAccess = uncoveredTables(s);
   if (withoutAccess.length) out.push(uncoveredTablesWarning(withoutAccess));
@@ -46,14 +46,14 @@ function designGaps(spec, opts = {}) {
   for (const { messages } of roleGrantRefusals(s)) out.push(...messages);
 
   // What the environment said (--env), from the same model the document is written from. The administrator-only conclusion is drawn here, and only here, on that
-  // evidence: the app has no role (or does not exist yet) AND no persona of this spec gets it — a persona that opts out (`appAccess: false`) is a role the build
+  // evidence: the app has no role (or does not exist yet) AND no persona of this spec gets it - a persona that opts out (`appAccess: false`) is a role the build
   // does not associate.
   const model = appAccessModel(s, opts && opts.appAccess);
   const where = opts && typeof opts.envUrl === 'string' && opts.envUrl.trim() ? opts.envUrl.trim() : 'the environment';
   const app = model.appUnique ? `app '${model.appUnique}'` : 'the app';
   const noPersonaGetsApp = model.personas.gets.length === 0;
   if (model.state === 'unreadable') {
-    out.push(`the roles associated with ${app} could not be read from ${where} (${model.reason}) — who can open it was not checked`);
+    out.push(`the roles associated with ${app} could not be read from ${where} (${model.reason}) \u2014 who can open it was not checked`);
   } else if (model.state === 'absent' && noPersonaGetsApp) {
     out.push(`${app} does not exist in ${where} yet and this spec associates no role with it, so once built it opens only for administrators and other makers until a role is associated with it`);
   } else if (model.state === 'read') {

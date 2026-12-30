@@ -5,21 +5,21 @@
 //
 // Two ports live here:
 //   - createCompositeCreatesPort / createCompositePortForSpec (below): the port a build hands its declared helpers. It protects the
-//     exact (kind, key) declarations of a validated catalog (creates-catalog.js) — views and charts under `createIdentity:
-//     "stable-v1"`, and declared forms, dashboards, business rules and process flows — reserves their child ids before execute,
+//     exact (kind, key) declarations of a validated catalog (creates-catalog.js) - views and charts under `createIdentity:
+//     "stable-v1"`, and declared forms, dashboards, business rules and process flows - reserves their child ids before execute,
 //     and reads the helper's checked answer through interpretCompositePush. Everything it does not declare is the pass-through.
 //   - createCreatesPort (`mode: 'stable'`): the single-row port, described next. Its aggregate (creates-capabilities.js allocates)
 //     still refuses every kind that writes child rows; the composite port is the only way a declared aggregate gets stable ids.
 //
 // What the single-row port does for a PROTECTED kind (one the spec turns protection on for, see `protectedKinds`):
-//   - it allocates the row's id from the plan's validated intent catalog (creates-capabilities.js intentFor → creates-identity.js), so
-//     the same spec gives the same id in every process — nothing is recorded, nothing can be lost. A kind whose create also writes
+//   - it allocates the row's id from the plan's validated intent catalog (creates-capabilities.js intentFor -> creates-identity.js), so
+//     the same spec gives the same id in every process - nothing is recorded, nothing can be lost. A kind whose create also writes
 //     child rows is never protected in this release (creates-capabilities.js allocates): a parent's binding is no authority over a
 //     row at a child's derived id, so children keep the plain pass-through;
 //   - it checks the call against that intent: an unknown kind or key, or child keys that are not exactly the intent's, refuse before
 //     anything is sent (create-identity-invalid / -unsupported);
-//   - it calls `execute` EXACTLY once — no retry, no import, no adoption, no read that authorises a write;
-//   - it reads the SDK's answer, the push result: `saved` with the same id is `created` (the root's receipt — never the aggregate's
+//   - it calls `execute` EXACTLY once - no retry, no import, no adoption, no read that authorises a write;
+//   - it reads the SDK's answer, the push result: `saved` with the same id is `created` (the root's receipt - never the aggregate's
 //     completion); the SDK's native exact adoption (`adoptedExisting`) is `matched` (observation, never ownership); an empty, malformed
 //     or other-id answer stops; a push that failed BY VALUE (`saved: false` with an error) is thrown as that error, exactly as a thrown
 //     one, so both reach the consumer's single post-failure inspection by id the same way.
@@ -27,7 +27,7 @@
 // ids it was sent with, so the consumer can inspect the saved row by id; the port itself never inspects, adopts or sends again.
 //
 // What it deliberately does NOT do: it is not a physical fence (the HTTP client may still re-send the same request, with the same ids),
-// it keeps no journal or marker, and a row found present BEFORE the create is not its business — the consumer resolves a protected
+// it keeps no journal or marker, and a row found present BEFORE the create is not its business - the consumer resolves a protected
 // target by id before any name and handles a present row on its own exact-id path, without
 // calling run at all.
 //
@@ -46,7 +46,7 @@ const {
 
 const lowerGuid = (v) => (typeof v === 'string' ? v.replace(/^\{|\}$/g, '').toLowerCase() : '');
 
-// The validated per-plan catalog: intent (creates-capabilities.js intentFor) → its ids. Two intents that would share a root id, or
+// The validated per-plan catalog: intent (creates-capabilities.js intentFor) -> its ids. Two intents that would share a root id, or
 // two children of one intent that would share an id, are refused here, before any create is sent.
 function createIntentCatalog(intents = []) {
   const byKey = new Map();
@@ -75,13 +75,13 @@ function createIntentCatalog(intents = []) {
   };
 }
 
-// Whether a failure is evidence that the PRIMARY write may have reached the server — the only failures that route to the consumer's
+// Whether a failure is evidence that the PRIMARY write may have reached the server - the only failures that route to the consumer's
 // single saved-id inspection. Two kinds of evidence, read through the cause chain:
 //   - the SDK's ARTIFACT_ALREADY_EXISTS: the create met a row at its own id (a re-send of a write whose first answer was lost, inside
 //     one execute, or a row an earlier run created);
 //   - an answer the plugin's HTTP client marked as following an earlier ambiguous send of the same request (sdk-http-client.js
 //     HTTP_SEND_HISTORY: `{ sends, earlierAmbiguous }` on the failure's answer body).
-// Anything else — a refusal, a failed preparatory read, a validation error — is NOT evidence of dispatch and is rethrown untouched.
+// Anything else - a refusal, a failed preparatory read, a validation error - is NOT evidence of dispatch and is rethrown untouched.
 const HTTP_SEND_HISTORY = Symbol.for('power-platform-skills.http-send-history');
 const ALREADY_EXISTS = 'ARTIFACT_ALREADY_EXISTS';
 const sendHistoryOf = (o) => (o && typeof o === 'object' ? o[HTTP_SEND_HISTORY] : undefined);
@@ -266,8 +266,8 @@ function createCreatesPorts(host) {
   // (host/creates-port.js does).
   const take = portsOnUse('createCreatesPorts', host, HOST);
 
-  // mode: 'passthrough' — every kind is the plain pass-through (the build without createIdentity and without new feature declarations);
-  //       'stable'      — the kinds in `protectedKinds` are allocated from `intents`; any other kind is the plain pass-through.
+  // mode: 'passthrough' - every kind is the plain pass-through (the build without createIdentity and without new feature declarations);
+  //       'stable'      - the kinds in `protectedKinds` are allocated from `intents`; any other kind is the plain pass-through.
   function createCreatesPort({ mode = 'passthrough', protectedKinds = [], intents = [], newId } = {}) {
     const passthrough = take('createPassthroughCreates').createPassthroughCreates(newId === undefined ? {} : { newId });
     if (mode === 'passthrough') {
@@ -277,7 +277,7 @@ function createCreatesPorts(host) {
     const protectedSet = new Set(protectedKinds);
     for (const kind of protectedSet) {
       const d = capabilityFor(kind);
-      if (!(d.semantic || allocates(kind))) throw createStop('create-identity-unsupported', `creates: ${kind} cannot be protected in this release${d.gate ? ` — ${d.gate}` : ''}`);
+      if (!(d.semantic || allocates(kind))) throw createStop('create-identity-unsupported', `creates: ${kind} cannot be protected in this release${d.gate ? ` \u2014 ${d.gate}` : ''}`);
     }
     const catalog = createIntentCatalog(intents);
     for (const intent of intents) {
@@ -320,7 +320,7 @@ function createCreatesPorts(host) {
     }
 
     // A semantic setter (appTheme): executed once, with no id. It is keyed by the app and its setting definition, so its answer must
-    // say what happened to that row — the SDK's SetAppThemeResult.outcome, one of the descriptor's `outcomes` — or it is an unknown
+    // say what happened to that row - the SDK's SetAppThemeResult.outcome, one of the descriptor's `outcomes` - or it is an unknown
     // outcome. A failure that may have been sent (transient by the build's retry policy, or with dispatch evidence) is an unknown
     // outcome too: running again would send it again. A refusal is rethrown as the same object. The result is not a creation receipt
     // and grants no deletion authority: no id is ever projected from it.
@@ -347,7 +347,7 @@ function createCreatesPorts(host) {
       mode,
       run,
       protects: (kind) => protectedSet.has(kind),
-      // The ids a protected create WOULD be sent with — pure, for the consumer's read-by-id-before-name resolution. null when unprotected.
+      // The ids a protected create WOULD be sent with - pure, for the consumer's read-by-id-before-name resolution. null when unprotected.
       identityFor(kind, key) {
         if (!protectedSet.has(kind) || capabilityFor(kind).semantic) return null;
         const entry = entryFor(kind, key);
@@ -357,10 +357,10 @@ function createCreatesPorts(host) {
   }
 
   // The port the build hands its phases, decided by the spec alone:
-  //   - createIdentity absent and no new-feature intents → mode 'passthrough': byte-for-byte the plain pass-through, so a spec without
+  //   - createIdentity absent and no new-feature intents -> mode 'passthrough': byte-for-byte the plain pass-through, so a spec without
   //     the option keeps every request, body, output, count and exit it had;
-  //   - createIdentity "stable-v1" → the `shippedKinds` (the kinds whose call sites this release routes through the port) are protected;
-  //   - new feature declarations (`featureKinds`) are protected at their own port even without the root field — and only they.
+  //   - createIdentity "stable-v1" -> the `shippedKinds` (the kinds whose call sites this release routes through the port) are protected;
+  //   - new feature declarations (`featureKinds`) are protected at their own port even without the root field - and only they.
   // `intents` is the plan's catalog (creates-capabilities.js intentFor) for every protected create the plan may send.
   function createCreatesPortForSpec(spec, { intents = [], shippedKinds = [], featureKinds = [], newId } = {}) {
     const mode = readCreateIdentityMode(spec);
@@ -368,7 +368,7 @@ function createCreatesPorts(host) {
     // stops the build before any request instead of silently staying on the plain path for one spec and failing for the next.
     for (const kind of [...shippedKinds, ...featureKinds]) {
       const d = capabilityFor(kind);
-      if (!(d.semantic || allocates(kind))) throw createStop('create-identity-unsupported', `creates: ${kind} cannot be protected in this release${d.gate ? ` — ${d.gate}` : ''}`);
+      if (!(d.semantic || allocates(kind))) throw createStop('create-identity-unsupported', `creates: ${kind} cannot be protected in this release${d.gate ? ` \u2014 ${d.gate}` : ''}`);
     }
     const kinds = new Set(featureKinds.filter((k) => intents.some((i) => i.kind === k) || capabilityFor(k).semantic));
     if (mode !== 'legacy') for (const k of shippedKinds) kinds.add(k);
@@ -379,8 +379,8 @@ function createCreatesPorts(host) {
   /**
    * The port for a plan's declared creates. Same call shape as every port:
    *   await creates.run({ kind, key, childKeys?, children?, actualRootId? }, async ({ id, childIds }) => checked)
-   * A request the catalog declares (routeIntent 'composite') is sent with its stable ids; any other request — a legacy sibling of a
-   * declared kind, a configuration or command create, an app theme — is the plain pass-through, exactly as without this port.
+   * A request the catalog declares (routeIntent 'composite') is sent with its stable ids; any other request - a legacy sibling of a
+   * declared kind, a configuration or command create, an app theme - is the plain pass-through, exactly as without this port.
    *
    * For a declared create the port:
    *   - reserves the root id (actualRootId wins over the derived id) and every child in `children` (creates-catalog.js
@@ -390,7 +390,7 @@ function createCreatesPorts(host) {
    *     send) first; a failure there sends nothing;
    *   - throws every stop it makes before execute (the reservation, a child it does not reserve, onAttempt) with `preSend: true`:
    *     the one certificate that nothing was sent. A throw from execute never carries it;
-   *   - calls `execute` exactly once — no retry, no read, no adoption;
+   *   - calls `execute` exactly once - no retry, no read, no adoption;
    *   - answers interpretCompositePush(checked); a throw is rethrown as the same object, annotated with `createAttempt`.
    * It protects a (kind, key) only, never a whole kind: `protects(kind)` without a key is false.
    */
@@ -436,7 +436,7 @@ function createCreatesPorts(host) {
       run,
       catalog,
       protects: (kind, key) => key !== undefined && catalog.has(kind, key),
-      // The root id a declared create WOULD be sent with — pure, for a read by id before any name lookup. null when undeclared.
+      // The root id a declared create WOULD be sent with - pure, for a read by id before any name lookup. null when undeclared.
       identityFor(kind, key) {
         if (!catalog.has(kind, key)) return null;
         return { id: catalog.identityFor(kind, key).id, childIds: {} };

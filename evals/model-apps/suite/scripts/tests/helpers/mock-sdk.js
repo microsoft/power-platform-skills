@@ -10,6 +10,7 @@
 // `await` still behaved correctly under the mock (`await` on a non-promise is a no-op), so every
 // mock-driven test passed while the real bundle silently fed a Promise into a pure helper. Keeping
 // the mock synchronous made ~1500 tests blind to that entire class. Do not "simplify" these back.
+const { sampleRowId } = require('./sample-row-id.js');
 function jpGet(o, p) { let c = o; for (const t of (p === '' ? [] : p.split('/').slice(1))) { if (c == null) return undefined; c = c[t]; } return c; }
 function jpSet(o, p, v) { const ts = p.split('/').slice(1); const l = ts.pop(); let c = o; for (const t of ts) c = c[t]; c[l] = v; }
 function jpRemove(o, p) { const ts = p.split('/').slice(1); const l = ts.pop(); let c = o; for (const t of ts) c = c[t]; if (Array.isArray(c)) c.splice(Number(l), 1); else delete c[l]; }
@@ -83,10 +84,11 @@ function makeSimpleMockSdk({ dashboardGuids = false, guids = false } = {}) {
     findColumns: async () => [],
     fetchEntityMetadata: async (l) => ({ logicalName: l, displayName: l, entitySetName: `${l}s`, attributes: [], relationships: [] }),
     createRecordsBulk: async (e, rows) => rows.map((_, i) => `${e}-${i}`),
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
     seedRecordGraph: async (groups, opts) => {
       calls.push(['seedRecordGraph', groups, opts]);
       const createdIds = {};
-      for (const g of groups) createdIds[g.entityLogical] = g.records.map((_, i) => `${g.entityLogical}-${i}`);
+      for (const g of groups) createdIds[g.entityLogical] = g.records.map((_, i) => sampleRowId(g.entityLogical, i));
       return { createdIds };
     },
     enrichDefaultViews: async (logical, cols, opts) => { calls.push(['enrichDefaultViews', logical, cols, opts]); return { updated: [`defview-${logical}`] }; },

@@ -2,7 +2,7 @@
 // The explicit route of a read's theme capture: one gate run (gate-run.js) whose Dataverse client judges theme reads (its
 // `themeRead` facet), and the theme reads port engine/features/app/app-theme.js createAppThemeRun takes, over that run. It
 // stands where the client guard (scripts/host/app-theme-reads.js, scoped by the theme read view a request carries) stood for the
-// download, so a host with no async context — a bare JavaScript engine — can capture a theme; the build and verify keep the guard.
+// download, so a host with no async context - a bare JavaScript engine - can capture a theme; the build and verify keep the guard.
 //
 // The composer hands in the socket and the function that makes its HTTP client; this module builds the rest:
 //   const session = createThemeReadSession({ socket, makeClient, workflowEffectGate, makeError });
@@ -10,13 +10,13 @@
 //                       download reads the environment's base language, which the SDK is made with, through it);
 //   session.base        the same client unbound, the one the SDK is MADE over and nothing else. A request sent on it carries
 //                       no ticket, and the fence refuses it unsent, so the SDK made over it sends only through a view;
-//   session.adopt(sdk)  that SDK, seen through the root view (`sdk.withTransport`, one ticket per request), and the port —
+//   session.adopt(sdk)  that SDK, seen through the root view (`sdk.withTransport`, one ticket per request), and the port -
 //                       { sdk, themeReads }. Every read the caller makes goes through the returned `sdk`;
 //   session.callEntryOf what the SDK is made with (its `callEntryOf` option) to know its clients are this run's: each of its own
 //                       `dataverse` calls then opens at the client's call entry before it reads the caller's options.
 // The port's `open(sdk, descriptor, work)` opens `run.themeRead(descriptor)` beneath the root and runs `work(scope, child)`,
-// `child` the adopted SDK seen through that scope: every request the theme operation sends from it — the SDK's own theme
-// reads, its logo follow-up through `child.dataverse`, every later page of a judged collection — carries the scope's ticket,
+// `child` the adopted SDK seen through that scope: every request the theme operation sends from it - the SDK's own theme
+// reads, its logo follow-up through `child.dataverse`, every later page of a judged collection - carries the scope's ticket,
 // so it is judged and counted for that scope at the send, and refused once the scope closed. `scope` is what the operation
 // reads of the scope (its counters, its first incomplete read, its failed read, its definitions), `scope.join()`
 // waits for every request of it still in flight (`run.drain(child)`), the ambient scope's `join`, and `scope.seal()` waits
@@ -32,18 +32,18 @@
 //       the same-path check planted away gives the ambient trace back.
 //   (b) a capture waits for every read it started and never concludes over a failed one: a read still in flight when the SDK
 //       answered (detached from its promise) is waited for and the verdict is taken on the sealed scope, and a REQUIRED read
-//       (theme-read.js themeReadOf: every judged shape but the web resource lookups) whose logical call settled failed — an
+//       (theme-read.js themeReadOf: every judged shape but the web resource lookups) whose logical call settled failed - an
 //       HTTP error, a transport failure such as a reset, a refusal at its admission, a cancellation, a malformed answer; a
-//       failure the client re-sends and recovers inside that one call is none — is latched (`failedRead`). The latch only
+//       failure the client re-sends and recovers inside that one call is none - is latched (`failedRead`). The latch only
 //       ever turns a capture that would conclude (captured, omitted; with or without a logo) into a refusal,
 //       APP_THEME_READ_INCOMPLETE, where the SDK or a detached call dropped that failure; that conclusion is taken after the
 //       drain. It never changes the code of a refusal: an error that propagates out of the capture, or an answer that
 //       refuses, is decided from the scope's state as it stood when it was reached (app-theme.js downloadAppTheme), so it
 //       gives what it gave on the ambient route (its own code, the same sends; a strict download writes nothing), a read
-//       settling during the drain does not re-code it, and it is compared with nothing — even when another required read
+//       settling during the drain does not re-code it, and it is compared with nothing - even when another required read
 //       failed and was dropped before it (that case once refused APP_THEME_READ_INCOMPLETE; it now keeps the propagated
-//       error's code, a refusal either way). A capture never recovers a failed required read: nothing read after it —
-//       another page, the same query again, a full replay — changes the verdict; the caller re-runs the capture. The
+//       error's code, a refusal either way). A capture never recovers a failed required read: nothing read after it -
+//       another page, the same query again, a full replay - changes the verdict; the caller re-runs the capture. The
 //       ambient route could report a capture on such a read. The SDK's web resource lookups stay optional, as on the
 //       ambient route: it reports their failure in its answer, and the logo is read again strictly. Pinned by
 //       app-theme.test.js ("a read left in flight when the SDK answered", "the verdict is sealed", "a required read that

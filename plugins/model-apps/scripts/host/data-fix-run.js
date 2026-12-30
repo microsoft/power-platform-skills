@@ -2,11 +2,11 @@
 // The Node host of the engine's data fix (engine/operations/data-fix.js): the command line's `data-fix.js plan|apply|resume|revert`
 // runs the operation through the engine, over the ports made here.
 //
-//   environment — withSession(work): the command line's throwaway SDK workspace (host/throwaway-sdk.js) over the caller's HttpClient for
+//   environment - withSession(work): the command line's throwaway SDK workspace (host/throwaway-sdk.js) over the caller's HttpClient for
 //                 the environment, made when the operation asks for it and removed after; `work` gets the origin, that client and a
 //                 Maker SDK factory over any client (the runner hands the SDK a read-only view of it to plan);
-//   files       — the `files` key of the Node ports (node:fs and node:path);
-//   journal     — the `operations` key (private files, the plan folder made exclusively, the leases, the platform) and the clock's now(),
+//   files       - the `files` key of the Node ports (node:fs and node:path);
+//   journal     - the `operations` key (private files, the plan folder made exclusively, the leases, the platform) and the clock's now(),
 //                 which the runner stamps its records with.
 //
 //                 planRequest(): a plan's request, the one the command line already read and checked, handed by reference: a plan of
@@ -67,4 +67,16 @@ async function runDataFixOnEngine(input, session) {
   return envelope.result;
 }
 
-module.exports = { runDataFixOnEngine, dataFixInput };
+// A resume with no row left to send, of a run that ended while a batch was in flight: the batch journal settled it (the operation's status and
+// counts say what it proves), its rows stay unknown and are never sent again, so the way on is a fresh plan. Said as the failure it is, under
+// the code a resume of such a run had before the batch journal existed, and not only in the summary.
+function stoppedInFlight({ nothingRemaining, summary, operation }) {
+  if (!nothingRemaining || !summary.stoppedBy || summary.stoppedBy.code !== 'DATA_FIX_INTERRUPTED' || !operation.counts.unknown) return {};
+  return {
+    error: `The last run of this plan was stopped before the answer to its last request was recorded: ${operation.counts.unknown} row(s) may or may not have been written, and none is left to send. `
+      + 'Plan again \u2014 a fresh plan reads the rows as they are now \u2014 and do not resume this one.',
+    code: 'DATA_FIX_OUTCOME_UNKNOWN',
+  };
+}
+
+module.exports = { runDataFixOnEngine, dataFixInput, stoppedInFlight };

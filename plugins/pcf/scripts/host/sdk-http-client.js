@@ -1,7 +1,7 @@
 'use strict';
 // Moved to engine/transport/http-client.js, the engine's HTTP client policy (what is sent again and when, the token on each request,
 // what is taken out of an answer). This path keeps working for its callers: it makes that client with what Node supplies, so every
-// request goes out and every answer comes back exactly as before —
+// request goes out and every answer comes back exactly as before -
 //   the socket and the Azure CLI token of host/dataverse-auth.js (`makeRequest`, `getAuthToken`), the redaction note of
 //   host/output-redaction.js, Node's URL parser (contract-host.js parseUrlFacts), Date.now, Math.random, setTimeout and Date.parse;
 //   and a Buffer wherever the engine hands out bytes, so a caller that reads one with Buffer methods reads it as it did.
@@ -22,8 +22,10 @@ const toBuffer = (bytes) => (Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.
  * @param {string} orgUrl - e.g. https://contoso.crm.dynamics.com
  * @param {object} [deps] - test seam: { getToken(orgUrl)->string|null, request(opts)->Promise, sleep, random, now }, and what a caller
  *   may set: `sendOnce`, `throttle`, `workflowEffectGate`, `admitScope` (and beside it `noteIssued`), `noteToken` (told after the redaction's), `judgeAnswer`, `judgeFailure` (see createHttpClient).
+ * @param {{ beginSignIn?: () => void }} [options] - `beginSignIn`: called once when the client has been made, for a caller whose token read
+ *   (host/node/engine-node-tokens.js signInAhead) starts then. Apart from `deps`, which are read exactly as they always were.
  */
-function createAzHttpClient(orgUrl, deps = {}) {
+function createAzHttpClient(orgUrl, deps = {}, options = null) {
   const host = {
     request: deps.request || makeRequest,
     getToken: deps.getToken || ((u, options) => getAuthToken(u, options)),
@@ -47,7 +49,9 @@ function createAzHttpClient(orgUrl, deps = {}) {
   // A gate's note of each attempt's credential (engine/gates/gate-run.js `decisions`) is looked up only beside its admission,
   // after every other lookup: the deps of an ungated caller are read exactly as they always were.
   if (typeof host.admitScope === 'function') host.noteIssued = deps.noteIssued;
-  return engine.createHttpClient(orgUrl, host);
+  const client = engine.createHttpClient(orgUrl, host);
+  if (options && typeof options.beginSignIn === 'function') options.beginSignIn();
+  return client;
 }
 
 const { createHttpClient, REQUIRED_HOST, ...policy } = engine;

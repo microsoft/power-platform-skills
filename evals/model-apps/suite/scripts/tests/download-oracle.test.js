@@ -17,6 +17,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
+const { recordWithoutKnownLookups } = require('./helpers/known-lookups.js');
 
 const { CASES, APPROVED, runCase, approvedRecord, approvedPin, matchesApproved, goldenFile, approvedFile, recordText, NOT_PRESERVED_LINE } = oracle;
 const skip = recordingsSkip('download-oracle');
@@ -24,6 +25,29 @@ const golden = (name) => JSON.parse(fs.readFileSync(goldenFile(name), 'utf8'));
 const specOf = (record) => JSON.parse(record.files['out/app-spec.json'].text);
 // The read of the environment's base language, which the command line makes only when no language is given or pinned.
 const isLanguageRead = (request) => /^GET https:\/\/[^/]+\/api\/data\/v9\.2\/organizations\?\$select=languagecode/.test(request);
+
+const servicePrivilegeIds = [1, 2, 3, 4].map((i) => `5e5b1ce0-0000-4000-8000-00000000000${i}`);
+// A persona's role is read with who made it and changed it last since: a build reuses only the calling account's own.
+const ROLE_COLUMNS = '/roles?$select=roleid%2Cname%2Cdescription%2Cismanaged';
+function withPersonaReads(name, golden) {
+  if (!['managed-persona', 'managed-persona-refused'].includes(name)) return golden;
+  assert.equal(golden.requests.filter((line) => line.includes(`${ROLE_COLUMNS}&`)).length, 1, 'the persona\'s role is read once');
+  const record = { ...golden, requests: golden.requests.map((line) => line.replace(`${ROLE_COLUMNS}&`, () => `${ROLE_COLUMNS}%2C_createdby_value%2C_modifiedby_value&`)) };
+  const request = (ids, headers) => `GET https://contoso.crm.dynamics.com/api/data/v9.0/privileges?$select=privilegeid%2Cname&$filter=${encodeURIComponent(ids.map((id) => `privilegeid eq ${id}`).join(' or '))} [${headers}]`;
+  const requests = [...record.requests];
+  if (name === 'managed-persona-refused') {
+    const exportId = '7a1c0e55-0000-4000-8000-00000000e0e1';
+    const index = requests.indexOf(request([exportId], 'h1'));
+    assert.notEqual(index, -1, 'the original refusal names the unmapped privilege');
+    requests[index] = request([...servicePrivilegeIds, exportId], 'h1');
+    return { ...record, requests };
+  }
+  const index = requests.findIndex((line) => line.includes("/EntityDefinitions(LogicalName='appmodule')?$select=LogicalName%2CPrivileges"));
+  assert.notEqual(index, -1, 'the name proof comes before compiling the persona privileges');
+  requests.splice(index, 0, request(servicePrivilegeIds, 'h1'));
+  assert.deepEqual(record.sockets, [`${record.requests.length} × adapter GET contoso.crm.dynamics.com`]);
+  return { ...record, requests, sockets: [`${requests.length} × adapter GET contoso.crm.dynamics.com`] };
+}
 
 let root;
 test.before(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'download-oracle-test-')); });
@@ -36,7 +60,8 @@ for (const name of Object.keys(CASES)) {
     const ran = await runCase(CASES[name], { root });
     if (ran.skipped) { t.skip(ran.skipped); return; }
     const want = APPROVED[name] ? approvedRecord(name, golden(name), golden(APPROVED[name].twin)).record : golden(name);
-    assert.equal(recordText(ran.record), recordText(want));
+    // The goldens are the download before the session knew the platform tables' collection names: today's sends all but those lookups.
+    assert.equal(recordText(ran.record), recordText(withPersonaReads(name, recordWithoutKnownLookups(want))));
   });
 }
 
@@ -62,7 +87,7 @@ test('a case neither sweeps nor names a workspace a killed run left in the temp 
   };
   try {
     const ran = await runCase({ ...CASES[name], answers: plant }, { root });
-    assert.equal(recordText(ran.record), recordText(golden(name)));
+    assert.equal(recordText(ran.record), recordText(recordWithoutKnownLookups(golden(name))));
     assert.ok(fs.existsSync(left), 'the killed run\'s workspace was not the case\'s to sweep');
   } finally {
     if (left) fs.rmSync(left, { recursive: true, force: true });

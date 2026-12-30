@@ -8,9 +8,9 @@ const { isObject, isConnectionError, isTransportBlip, typedCode, answerOf } = re
 // What came back for a CREATE the caller knows was sent once and may have been applied, when that answer says nothing of whether it ran: `{ status }` for a 408 (the
 // responder had no complete request, which proves nothing of what it passed on), a 425 (an early-data refusal, RFC 8470 section 5.2), any 429 (a rate limit is not a
 // rollback, RFC 6585 section 4: the HTTP client re-sends the service protection limits' own 429 itself, engine/transport/answer-evidence.js isServiceProtectionRefusal,
-// and what it hands back is the last refusal, whose words host/push-outcome.js takes from rateLimitedCreate there), or a gateway's or the service's 502, 503 or 504 —
-// whatever code or Retry-After any of them carries: a lock or a transient code says the service is busy, not that this create did not run —, `{ timedOut: true }` for the
-// client's own timeout, `{ timedOut: false }` for a reset once the request could have left — or null for every other failure, which keeps the rules above. Read only
+// and what it hands back is the last refusal, whose words host/push-outcome.js takes from rateLimitedCreate there), or a gateway's or the service's 502, 503 or 504 -
+// whatever code or Retry-After any of them carries: a lock or a transient code says the service is busy, not that this create did not run -, `{ timedOut: true }` for the
+// client's own timeout, `{ timedOut: false }` for a reset once the request could have left - or null for every other failure, which keeps the rules above. Read only
 // from the SDK's ConnectionError, by its status and its transport's code or words, never by a sentence of its own. NOT such an answer, because each proves the create
 // did not run, or is not the transport's:
 //   - a failure before the request could leave: a name that did not resolve (EAI_AGAIN), a connect that timed out or was reset, a TLS handshake that did not finish
@@ -35,10 +35,10 @@ function unansweredCreateOf(error) {
   return { timedOut: TIMEOUT_CODES.has(raised) || /timed out/i.test(words) };
 }
 // POSITIVE proof that a create's request never left, for a caller that sends a create again only on it (insert-outcome.js): a status-0 ConnectionError the port proved
-// never dispatched (createNotDispatched), or one before the connection could carry it — "getaddrinfo EAI_AGAIN|ENOTFOUND <host>", "connect ECONNREFUSED 203.0.113.10:443", "… before
+// never dispatched (createNotDispatched), or one before the connection could carry it - "getaddrinfo EAI_AGAIN|ENOTFOUND <host>", "connect ECONNREFUSED 203.0.113.10:443", "... before
 // secure TLS connection was established". Unlike unansweredCreateOf's null, a failure this does not recognise is NOT proof: a 200 cut off or too large to read, or a failure the
 // transport could not name ("The request failed"), may each have followed an insert the service ran. And evidence of dispatch dominates: a failure after the answer's status
-// arrived (createAnswerBegun — a 200 cut off, the port's no-answer during the body) is never proof, whatever code or words it carries ("getaddrinfo EAI_AGAIN" included).
+// arrived (createAnswerBegun - a 200 cut off, the port's no-answer during the body) is never proof, whatever code or words it carries ("getaddrinfo EAI_AGAIN" included).
 const DNS_FAILURE = /\bgetaddrinfo (?:EAI_AGAIN|ENOTFOUND)\b/;
 function createProvedUnsent(error) {
   if (!isObject(error) || !isConnectionError(error) || error.statusCode !== 0 || createAnswerBegun(error.cause)) return false;

@@ -10,7 +10,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { watchViews } = require('./helpers/sdk-views.js');
+const { watchViews, ownFamilies, FAMILIES } = require('./helpers/sdk-views.js');
 const { createConfigurationRuntime } = require('../../../../../plugins/model-apps/scripts/host/configuration-build.js');
 const artifacts = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
 const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
@@ -53,7 +53,10 @@ test('today\'s SDK configuration writes (version, membership, a writerless port\
   let reads = null;
   // The context (made by configurationContext, so wrapped there) and the SDK the runtime is handed, each behind a Proxy that notes
   // every read while the armed step runs: a read of a property the object lacks (e.g. `ctx.edits` on today's route) is noted too.
-  const noted = (who, target) => new Proxy(target, { get: (o, k) => (reads && reads.push(`${who}.${String(k)}`), Reflect.get(o, k)) });
+  // A member read where the SDK places it (engine/support/sdk-families.js) is noted as the read of that member by name.
+  const notedFamilies = (who, families) => (families === null || typeof families !== 'object' ? families : Object.fromEntries(Object.entries(families)
+    .map(([family, members]) => [family, new Proxy(members, { get: (m, k) => (reads && reads.push(`${who}.${String(k)}`), Reflect.get(m, k)) })])));
+  const noted = (who, target) => new Proxy(target, ownFamilies({ get: (o, k) => (k === FAMILIES ? notedFamilies(who, Reflect.get(o, k)) : (reads && reads.push(`${who}.${String(k)}`), Reflect.get(o, k))) }));
   const realContext = artifacts.configurationContext;
   t.mock.method(artifacts, 'configurationContext', (...args) => noted('ctx', realContext(...args)));
   for (const [name, c] of Object.entries(CASES)) {
@@ -197,8 +200,9 @@ const LOCK = {
   },
   create: {
     writes: ['POST /environmentvariabledefinitions?$select=environmentvariabledefinitionid'],
-    count: 7,
-    sha256: '7b9cdb784d1ee706cffef19738d4c9a927088446a21041d8d5464caf7fa08dcb',
+    // Two lookups fewer: the platform tables' collection names are known (engine/transport/dataverse-shim.js KNOWN_SET_NAMES).
+    count: 5,
+    sha256: '50763136d95aa00318ab4395aafa7360a9a758323d42dbf5c70b00ab9c5f9db2',
     sends: 1,
     calls: [{ args: ['environmentVariable', '<id>'], receiver: true, inScope: true, frames: FRAMES_3 }],
     outcome: outcome({ saved: [{ kind: 'environmentVariable', key: 'contoso_Plain', id: '<id>', action: 'create' }], managedBindings: [{ kind: 'environmentVariable', key: 'contoso_Plain', id: '<id>', origin: 'created' }] }),

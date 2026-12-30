@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // The rules of the configuration recovery command (#807): inspect a workspace's interrupted default configuration creates, prepare a
 // resolution and resolve it (accept-current, defer, cancel-unsent), or move an unreadable receipt aside (quarantine-unreadable). Moved
 // from scripts/configuration-recovery.js unchanged in order and wording; the command line's contract (what it reads, prints, writes and
@@ -7,7 +8,7 @@
 // quarantine pair and the build lease's lock.
 //
 // Pure: no Node built-in, no ambient read, no module-level mutable state. Its I/O is a host (`createConfigurationRecoveryRun(host)`),
-// whose members each rule takes by name before its first effect (portsOnUse; missing → PORT_MISSING, nothing read, written or sent):
+// whose members each rule takes by name before its first effect (portsOnUse; missing -> PORT_MISSING, nothing read, written or sent):
 //   artifacts, bindings, plan, state, recovery
 //                     () => the configuration modules (configuration-artifacts, -create-bindings, -create-plan, -create-state,
 //                     -create-recovery), each member read off the module at the call, as the script read them
@@ -103,7 +104,7 @@ function nextStepsOf(payload, { open, deferred, local }) {
 function createConfigurationRecoveryRun(host) {
   const take = portsOnUse('createConfigurationRecoveryRun', host, ON_USE);
 
-  // ── The read ports ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- The read ports -----------------------------------------------------------------------------------------------------------------
   // The four reads configuration-create-recovery accepts (createReadOnlyRecoveryContext refuses anything more), over a GET-only
   // Dataverse reader: `get(path)` below the API root and `getAbsolute(url)` for a continuation, each answering { status, body }.
   // The rows are read with the same readers and columns the build's own verification reads use (configuration-create-bindings
@@ -139,7 +140,7 @@ function createConfigurationRecoveryRun(host) {
           const k = B.KINDS[bindingKind];
           const columns = B.DEFAULT_READ_COLUMNS[bindingKind].filter((col) => col !== k.privateColumn);
           // GET /customapirequestparameters?$select=customapirequestparameterid,uniquename,...&$filter=_customapiid_value eq <api id>
-          const page = await B.readAllPages(dataverse, `/${k.set}?$select=${[k.pk, ...columns].join(',')}&$filter=${k.parentColumn} eq ${rootId}`);
+          const page = await B.readAllPages(dataverse, `/${k.set}?$select=${[k.pk, ...columns].join(',')}&$filter=${k.parentColumn} eq ${odataGuid(rootId)}`);
           if (!page || page.complete !== true || !Array.isArray(page.rows)) return { ok: false };
           for (const row of page.rows) children.push({ kind: childTag, row });
         }
@@ -176,7 +177,7 @@ function createConfigurationRecoveryRun(host) {
     };
   }
 
-  // ── The current intent ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- The current intent -------------------------------------------------------------------------------------------------------------
   // What the App Spec asks of a recorded unit's root today, as the hash accept-current compares with the recorded one
   // (configuration-create-plan publicIntentSha256: the root's kind and key, each new row's kind, key and public fields, whether a
   // new rule must be published; no ids). It is compiled the way the build compiled the unit: a unit that preserved an existing root

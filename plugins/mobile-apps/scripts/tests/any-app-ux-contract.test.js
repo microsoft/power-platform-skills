@@ -120,14 +120,26 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
   assert.match(media, /accessibilityLabel=\{title\}/, 'MediaCard Image must pass accessibilityLabel for expo-image web alt');
 
   const search = src.slice(src.indexOf('export function SearchField'), src.indexOf('// ─── ScreenHeader'));
-  assert.match(search, /height=\{44\}/);
+  // minH={44} rather than fixed height={44} so iOS Dynamic Type scaling never clips search text.
+  assert.match(search, /minH=\{44\}/);
+
+  const screenHeader = src.slice(src.indexOf('export function ScreenHeader'), src.indexOf('// ─── ModalHeader'));
+  assert.match(screenHeader, /letterSpacing=\{-0\.6\}/, 'ScreenHeader display title should use tight optical tracking');
+
+  const modalHeader = src.slice(src.indexOf('export function ModalHeader'), src.indexOf('// ─── FormField'));
+  assert.match(modalHeader, /Platform\.OS === 'android'/, 'ModalHeader must adapt to Android Material 3');
+  assert.match(modalHeader, /name="close"/);
 
   const chips = src.slice(src.indexOf('export function FilterChipRow'), src.indexOf('// ─── SearchField'));
   assert.match(chips, /minH=\{44\}/);
 
-  // LoadingState provides reduced-motion-aware animation plus all three variants including form.
-  const loading = src.slice(src.indexOf('function usePulseOpacity'), src.indexOf('// ─── ErrorState'));
-  assert.match(loading, /isReduceMotionEnabled/);
+  // LoadingState uses Reanimated UI-thread shimmer with reduced-motion handling plus all three variants including form.
+  assert.match(src, /from 'react-native-reanimated'/);
+  assert.match(src, /from 'expo-haptics'/, 'v3 component kit should wire guarded expo-haptics feedback');
+  const loading = src.slice(src.indexOf('function useShimmerStyle'), src.indexOf('// ─── ErrorState'));
+  assert.match(loading, /useReducedMotion\(\)/);
+  assert.match(loading, /withRepeat\(/);
+  assert.match(loading, /cancelAnimation\(/);
   assert.match(loading, /variant === 'form'/);
 
   // ErrorState retry uses the branded accent button rather than an unstyled default button.
@@ -142,9 +154,15 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
     'SegmentedControl',
     'SwitchRow',
     'ToastBanner',
+    'KeyboardDoneBar',
     'Stepper',
     'OfflineBanner',
     'TimelineItem',
+    'ListFooter',
+    'StickySectionHeader',
+    'PhotoViewer',
+    'StepIndicator',
+    'SelectionBar',
     'Sparkline',
     'BarStrip',
     'ProgressRing',
@@ -152,17 +170,64 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
     assert.match(src, new RegExp(`export function ${name}\\b`), `missing v3 component export: ${name}`);
   }
 
-  // Review regression checks: BottomSheet avoids keyboard, SegmentedControl uses role="group",
-  // ToastBanner restarts timer on message changes, and Stepper normalizes fractional step precision.
+  // Native mobile UX P0 invariants:
+  // 1) BottomSheet computes dynamic hiddenOffset from window height, dismisses keyboard on drag,
+  //    and provides BottomSheetContext so nested SelectSheet renders inline instead of stacking RN Modals.
   const sheet = src.slice(src.indexOf('export function BottomSheet'), src.indexOf('// ─── SelectSheet'));
   assert.match(sheet, /<KeyboardAvoidingView/);
+  assert.match(sheet, /Gesture\.Pan\(\)/);
+  assert.match(sheet, /GestureHandlerRootView/);
+  assert.match(sheet, /Platform\.OS === 'web'/);
+  assert.match(sheet, /if \(finished\) runOnJS\(finishClose\)\(\)/);
+  assert.match(sheet, /handleRequestClose/);
+  assert.match(sheet, /requestDragDismiss/);
+  assert.match(sheet, /<Modal visible=\{mounted\}/);
+  assert.match(sheet, /\.onFinalize\(/);
+  assert.match(sheet, /useWindowDimensions\(\)/);
+  assert.match(sheet, /keyboardDismissMode="on-drag"/);
+  assert.match(sheet, /BottomSheetContext\.Provider/);
+  assert.match(sheet, /BottomSheetPhotoOverlayContext\.Provider/);
+
+  const selectSheet = src.slice(src.indexOf('export function SelectSheet'), src.indexOf('// ─── SegmentedControl'));
+  assert.match(selectSheet, /useContext\(BottomSheetContext\)/);
+  assert.match(selectSheet, /nestedScrollEnabled/);
+
+  // 2) ToastBanner floats in a Portal above bottom tab chrome (zero layout shift) with Reanimated enter/exit.
+  const toast = src.slice(src.indexOf('export function ToastBanner'), src.indexOf('// ─── KeyboardDoneBar'));
+  assert.match(toast, /\[visible,\s*message,\s*tone,\s*onDismiss,\s*durationMs\]/);
+  assert.match(toast, /withSpring\(/);
+  assert.match(toast, /<Portal\b/);
+  assert.match(toast, /floating\s*=\s*true/);
+  assert.match(toast, /else if \(renderedRef\.current\)/);
+
+  // 3) KeyboardDoneBar provides an iOS InputAccessoryView Done toolbar for numeric pads.
+  const doneBar = src.slice(src.indexOf('export function KeyboardDoneBar'), src.indexOf('// ─── Stepper'));
+  assert.match(doneBar, /Platform\.OS !== 'ios'/);
+  assert.match(doneBar, /<InputAccessoryView\b/);
+  assert.match(doneBar, /Keyboard\.dismiss\(\)/);
+
+  // 4) Android native touch/contrast polish: android_ripple on ActionRow/RowPick, dark-safe SwitchRow thumb,
+  //    defensive DateField Android cancel/dismiss + iOS Done/clearable, Android elevation in shadows.
+  const actionRow = src.slice(src.indexOf('export function ActionRow'), src.indexOf('// ─── LoadingState'));
+  assert.match(actionRow, /android_ripple=/);
+  const rowPick = src.slice(src.indexOf('export function RowPick'), src.indexOf('// ─── DateField'));
+  assert.match(rowPick, /android_ripple=/);
+  const switchRow = src.slice(src.indexOf('export function SwitchRow'), src.indexOf('// ─── ToastBanner'));
+  assert.match(switchRow, /Platform\.OS === 'android'[\s\S]*?accentOnAccent/);
+  const dateField = src.slice(src.indexOf('export function DateField'), src.indexOf('// ─── SwipeableRow'));
+  assert.match(dateField, /if \(!date\) return;/);
+  assert.match(dateField, /onDismiss:/);
+  assert.match(dateField, /clearable\s*=\s*false/);
 
   const segmented = src.slice(src.indexOf('export function SegmentedControl'), src.indexOf('// ─── SwitchRow'));
   assert.match(segmented, /role="group"/);
   assert.doesNotMatch(segmented, /role="tablist"/);
+  assert.match(segmented, /withSpring\(/);
 
-  const toast = src.slice(src.indexOf('export function ToastBanner'), src.indexOf('// ─── Stepper'));
-  assert.match(toast, /\[visible,\s*message,\s*tone,\s*onDismiss,\s*durationMs\]/);
+  const ring = src.slice(src.indexOf('export function ProgressRing'));
+  assert.match(ring, /useReducedMotion\(\)/);
+  assert.match(ring, /withTiming\(/);
+  assert.match(ring, /Platform\.OS === 'web'/);
 
   const helperBlock = src.slice(src.indexOf('function decimalPlaces('), src.indexOf('export function Stepper('));
   const normalizeStepValue = new Function(
@@ -178,4 +243,110 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
   assert.equal(normalizeStepValue(0.02 + 0.01, 1e-2, 0.02), 0.03);
   assert.equal(normalizeStepValue(0.5 + 1, 1, 0.5), 1.5, 'fractional origin with integer step stays exact');
   assert.equal(normalizeStepValue(0.05 + 0.1, 0.1, 0.05), 0.15, 'fractional origin finer than step stays exact');
+});
+
+test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBarInactiveTintColor, connectivity & SWR/optimistic hooks', () => {
+  // 1) English pluralization handles sibilants (-s/-x/-z/-ch/-sh -> +es) and consonant-y (-> -ies).
+  const textSrc = read('shared/samples/src/utils/text.ts');
+  const pluralizeBlock = textSrc.slice(textSrc.indexOf('export function pluralize('), textSrc.indexOf('export function choiceLabel('));
+  const pluralize = new Function(
+    'count', 'singular', 'plural',
+    `${pluralizeBlock.replace(/export function pluralize\([^)]*\): string \{/, 'function pluralize(count, singular, plural) {')}
+     return pluralize(count, singular, plural);`,
+  );
+  assert.equal(pluralize(1, 'dish'), '1 dish');
+  assert.equal(pluralize(2, 'dish'), '2 dishes');
+  assert.equal(pluralize(3, 'box'), '3 boxes');
+  assert.equal(pluralize(4, 'match'), '4 matches');
+  assert.equal(pluralize(2, 'category'), '2 categories');
+  assert.equal(pluralize(2, 'day'), '2 days');
+  assert.equal(pluralize(2, 'entry', 'custom entries'), '2 custom entries');
+
+  // 2) Cross-platform shadows include native Android elevation.
+  const tokensSrc = read('shared/samples/src/tokens/index.ts');
+  assert.match(tokensSrc, /sm:\s*\{[^}]*elevation:\s*1/);
+  assert.match(tokensSrc, /md:\s*\{[^}]*elevation:\s*3/);
+  assert.match(tokensSrc, /lg:\s*\{[^}]*elevation:\s*6/);
+
+  // 3) Tab bar inactive tint uses text1 (not fainter text2) to satisfy AA contrast in accessibility-checklist.
+  const scaffoldSrc = read('scripts/scaffold-preview-screens.js');
+  const tabsDoc = read('skills/create-mobile-app/references/tabs-and-drawer.md');
+  assert.match(scaffoldSrc, /tabBarInactiveTintColor:\s*theme\.text1/);
+  assert.doesNotMatch(scaffoldSrc, /tabBarInactiveTintColor:\s*theme\.text2/);
+  assert.match(tabsDoc, /tabBarInactiveTintColor:\s*theme\.text1/);
+  assert.doesNotMatch(tabsDoc, /tabBarInactiveTintColor:\s*theme\.text2/);
+
+  // 4) useConnectivityStatus exists, is exported from hooks/index.ts, and is copied by prepare-mobile-template.js.
+  const connSrc = read('shared/samples/src/hooks/useConnectivityStatus.ts');
+  assert.match(connSrc, /@react-native-community\/netinfo/);
+  assert.match(connSrc, /useNetInfo\(\)/);
+  assert.match(connSrc, /export function useConnectivityStatus\b/);
+  assert.match(read('shared/samples/src/hooks/index.ts'), /useConnectivityStatus/);
+  assert.match(read('scripts/prepare-mobile-template.js'), /useConnectivityStatus\.ts/);
+
+  // 5) useListData avoids skeleton flash on back-navigation (stale-while-revalidate via hasLoadedRef).
+  const listDataSrc = read('shared/samples/src/hooks/useListData.ts');
+  assert.match(listDataSrc, /hasLoadedRef/);
+  assert.match(listDataSrc, /if \(!isRefresh && !hasLoadedRef\.current\) setLoading\(true\)/);
+
+  // 6) useSourceMutation supports optional optimisticUpdate with epoch-safe rollback & reconciliation.
+  const coreSrc = read('shared/samples/src/hooks/data/core.ts');
+  assert.match(coreSrc, /optimisticUpdate\?:/);
+  assert.match(coreSrc, /cancelQueries\(/);
+  assert.match(coreSrc, /getQueriesData\(/);
+  assert.match(coreSrc, /setQueryData\(/);
+  assert.match(coreSrc, /removeQueries\(/);
+  assert.match(coreSrc, /optimisticKeyEpochs/);
+  assert.match(coreSrc, /refetchType:\s*'all'/);
+
+  // 7) Must-have native mobile UX primitives, hooks, and device action helpers are wired end-to-end.
+  const componentsSrc = read('shared/samples/v3/src/components/index.tsx');
+  const photoViewer = componentsSrc.slice(componentsSrc.indexOf('// ─── PhotoViewer'), componentsSrc.indexOf('// ─── StepIndicator'));
+  assert.match(photoViewer, /Gesture\.Pinch\(\)/);
+  assert.match(photoViewer, /Gesture\.Pan\(\)/);
+  assert.match(photoViewer, /\.maxPointers\(1\)/);
+  assert.match(photoViewer, /isPinching/);
+  assert.match(photoViewer, /onCloseRef/);
+  assert.match(photoViewer, /containedWidth/);
+  assert.match(photoViewer, /ownerToken/);
+  assert.match(photoViewer, /numberOfTaps\(2\)/);
+  assert.match(photoViewer, /\.onFinalize\(/);
+  assert.match(photoViewer, /<Portal open zIndex=\{100001\}>/);
+  assert.match(photoViewer, /BottomSheetPhotoOverlayContext/);
+  assert.match(photoViewer, /hardwareBackPress/);
+
+  const selectionBar = componentsSrc.slice(componentsSrc.indexOf('export function SelectionBar'), componentsSrc.indexOf('// ─── Data Visualization'));
+  assert.match(selectionBar, /<Portal zIndex=\{99000\}>/);
+  assert.match(selectionBar, /displayCountRef/);
+
+  const deviceActionsSrc = read('shared/samples/src/utils/deviceActions.ts');
+  for (const fn of ['openPhone', 'openEmail', 'openMaps', 'copyToClipboard', 'shareContent']) {
+    assert.match(deviceActionsSrc, new RegExp(`export async function ${fn}\\b`));
+  }
+  // RFC 6068: `@` stays literal and query spaces use `%20` (not `URLSearchParams` `+`).
+  assert.match(deviceActionsSrc, /mailto:\$\{encodeURIComponent\(parts\[0\]\)\}@\$\{encodeURIComponent\(parts\[1\]\)\}/);
+  assert.doesNotMatch(deviceActionsSrc, /new URLSearchParams\(/);
+  assert.match(deviceActionsSrc, /if \(!copied\) return false;/);
+  assert.match(deviceActionsSrc, /Platform\.OS === 'android'[\s\S]*?message: payload/);
+  assert.match(read('shared/samples/src/utils/index.ts'), /deviceActions/);
+
+  const formDraftSrc = read('shared/samples/src/hooks/useFormDraft.ts');
+  assert.match(formDraftSrc, /@react-native-async-storage\/async-storage/);
+  assert.match(formDraftSrc, /pendingPayloadRef/);
+  assert.match(formDraftSrc, /AppState\.addEventListener/);
+  assert.match(formDraftSrc, /clearDraft/);
+  assert.match(formDraftSrc, /if \(active\) setLoading\(false\)/);
+
+  const selectionSrc = read('shared/samples/src/hooks/useSelection.ts');
+  assert.match(selectionSrc, /export function useSelection\b/);
+  assert.match(selectionSrc, /selectAll/);
+
+  const hooksIndex = read('shared/samples/src/hooks/index.ts');
+  assert.match(hooksIndex, /useFormDraft/);
+  assert.match(hooksIndex, /useSelection/);
+
+  const prepareSrc = read('scripts/prepare-mobile-template.js');
+  assert.match(prepareSrc, /useFormDraft\.ts/);
+  assert.match(prepareSrc, /useSelection\.ts/);
+  assert.match(prepareSrc, /deviceActions\.ts/);
 });

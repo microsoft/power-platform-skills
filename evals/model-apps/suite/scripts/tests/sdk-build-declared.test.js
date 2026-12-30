@@ -5,6 +5,7 @@
 // the approvals a refusal names, settlement (a result that is not clean is reported and never published) and the run-wide table
 // publication barrier (a table with a failed declared write is not published by any later publish in the run).
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { standIn } = require('./helpers/sdk-views.js'); // a stand-in for an SDK member, where the plugin reads it
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -241,13 +242,13 @@ async function resetSdk({ org, dir }, failResets) {
   await sdk.initWorkspace();
   const resets = { count: 0 };
   const fetch = sdk.fetchArtifact;
-  sdk.fetchArtifact = async (kind, id, options) => {
+  standIn(sdk, { fetchArtifact: async (kind, id, options) => {
     if (options && options.overwrite) {
       resets.count += 1;
       if (failResets) throw Object.assign(new Error('reset read temporarily unavailable'), { code: 'ECONNRESET' });
     }
     return fetch.call(sdk, kind, id, options);
-  };
+  } });
   return { sdk, resets };
 }
 
@@ -314,7 +315,7 @@ test('a copy whose comparison with the server\'s cannot be made is refused, neve
     ['a diff with no list of changes', async () => ({})],
   ]) {
     const { sdk, resets } = await resetSdk(env, false);
-    sdk.diffArtifact = diffArtifact;
+    standIn(sdk, { diffArtifact });
     const r = await build(env, spec, { phases: ['views'], sdk });
     assert.equal(r.err && r.err.code, UNSENT, name);
     assert.match(r.err.message, /could not be compared with the server's/, name);
@@ -328,7 +329,7 @@ test('a copy whose comparison with the server\'s cannot be made is refused, neve
   await seedQuickFind(clean.org, ['contoso_name']);
   answerAttributes(clean.org, ['contoso_name', 'contoso_code']);
   const { sdk } = await resetSdk(clean, false);
-  sdk.diffArtifact = async () => { throw new Error('EIO'); };
+  standIn(sdk, { diffArtifact: async () => { throw new Error('EIO'); } });
   const unproven = await build(clean, spec, { phases: ['views'], sdk });
   assert.equal(unproven.err && unproven.err.code, UNSENT);
   assert.deepEqual(unproven.writes, []);
@@ -375,6 +376,26 @@ test('a declared view whose copy holds an unsent edit is refused and kept; with 
   assert.equal(again.err, undefined, again.err && again.err.message);
   assert.equal(clean.resets.count, 0);
   assert.deepEqual(again.writes, []);
+});
+
+test('a declared view edit the SDK does not save says nothing was sent only when that is known: a push answered as not saved does not say, a validation error thrown before a request does', async () => {
+  const env = newOrg();
+  const first = await build(env, makeSpec({ views: [declaredView({ columns: ['contoso_name'] })] }), { phases: ['views'] });
+  assert.equal(first.err, undefined, first.err && first.err.message);
+  const invalid = Object.assign(new Error('the view is not valid'), { code: 'VALIDATION_ERROR', issues: [{ rule: 'view-column-unresolved' }] });
+  for (const [pushArtifact, said] of [
+    [async (type, id) => ({ type, id, saved: false }), 'the SDK did not save the view edit (whether a request was sent is not known)'],
+    [async () => { throw invalid; }, 'the SDK refused the view edit before anything was sent'],
+  ]) {
+    const { sdk } = await resetSdk(env, false);
+    standIn(sdk, { pushArtifact });
+    // The first refusal's edit can be left in the local copy: the overwrite approval plans the second over the server's.
+    const adopt = new Set(['view:contoso_item/Declared Items']);
+    const r = await build(env, makeSpec({ views: [declaredView()] }), { phases: ['views'], authorizedAdoption: adopt, authorizedOverwrite: adopt, sdk });
+    assert.equal(r.err && r.err.code, 'view-rejected', r.err && r.err.message);
+    assert.ok(r.err.message.includes(`view-rejected \u2014 ${said}`), r.err.message);
+    assert.deepEqual(r.writes, []);
+  }
 });
 
 test('a maker\'s local edit the spec does not declare is never discarded: an unchanged declared rebuild refuses, and only the approval replaces it', async () => {
@@ -433,10 +454,10 @@ test('a declared chart whose copy holds a local edit is refused before any write
 function recordResets(sdk) {
   const ids = [];
   const fetch = sdk.fetchArtifact;
-  sdk.fetchArtifact = async (kind, id, options) => {
+  standIn(sdk, { fetchArtifact: async (kind, id, options) => {
     if (options && options.overwrite) ids.push(`${kind} ${id}`);
     return fetch.call(sdk, kind, id, options);
-  };
+  } });
   return ids;
 }
 

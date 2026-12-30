@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // pcf-push.js writes a receipt, `pcf-receipt.json`, after a push — and what it says about the registration is the service's own words: when the read that confirms the push is refused, the reason is the refusal's text, which a
 // service may fill with the access token it was sent (whole, or by a part, folded onto several lines the way a gateway wraps a long header, or spelled with a JSON escape). The token is kept out of everything the process
 // writes by host/output-redaction.js: the two streams (once a token is known) and every file a script writes with a service's words in it. The receipt is such a file, and this holds it — in a REAL process, with the real SDK bundle
@@ -149,4 +149,36 @@ test('the SDK reads of this plugin open no workspace, so nothing a read returns 
   } finally {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
+});
+// The service's words follow the url of the refused read after `: `, and that separator survives every sanitising pass the
+// registration goes through (the result, then the receipt, which sanitises the result's copy again); the url keeps no query stub.
+test('PCF.push.confirmation.separator: a confirming read the service refuses keeps the separator between the url and its words through every sanitising pass', async () => {
+  const Module = require('node:module');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const data = require('../lib/pcf-dataverse.js');
+  const ORG = 'https://contoso.crm.dynamics.com';
+  const client = createAzHttpClient(ORG, {
+    getToken: () => TOKEN,
+    sleep: async () => {},
+    request: async ({ method, url }) => {
+      assert.equal(method, 'GET', 'only reads are expected');
+      if (/EntityDefinitions\(LogicalName='customcontrol'\)/.test(decodeURIComponent(url))) return { statusCode: 200, headers: {}, body: JSON.stringify({ EntitySetName: 'customcontrols' }) };
+      if (/\/customcontrols(?:\?|$)/.test(url)) return { statusCode: 403, headers: {}, body: JSON.stringify({ error: { code: '0x80040220', message: 'Principal lacks read access' } }) };
+      throw new Error(`unexpected read ${url}`);
+    },
+  });
+  // pcf-push.js as the script loads it, with its SDK made over the fake service above.
+  const filename = path.join(SCRIPTS, 'pcf-push.js');
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = Module._nodeModulePaths(SCRIPTS);
+  const realRequire = loaded.require.bind(loaded);
+  loaded.require = (id) => (id === './lib/pcf-dataverse.js' ? { ...data, makePcfSdk: (env, workspace) => data.makePcfSdk(env, workspace, client) } : realRequire(id));
+  loaded._compile(fs.readFileSync(filename, 'utf8'), filename);
+  const { readRegistration, sanitizeRegistration: s } = loaded.exports;
+  const manifest = { model: { control: { namespace: 'Contoso.Controls', constructor: 'StarRating', version: '1.2.3' } } };
+  const r = await readRegistration({ envOrigin: ORG, publisherPrefix: 'new', manifest });
+  const expected = 'HTTP 403 from https://contoso.crm.dynamics.com/…: Principal lacks read access';
+  assert.equal(s(r).reason, expected, 'the first pass keeps the separator');
+  assert.equal(s(s(r)).reason, s(r).reason, 'a second pass keeps it too');
 });

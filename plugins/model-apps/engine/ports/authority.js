@@ -2,30 +2,30 @@
 // The `authority` port: the host's trusted record of what a human approved. The invocation names the specific approved record;
 // the engine recomputes the intent digest from the frozen effects and asks the authority to spend that record once.
 //
-// claim({ op, target, principal, intentDigest, grantVersion }) →
+// claim({ op, target, principal, intentDigest, grantVersion }) ->
 //   { kind: 'claimed', claim }      the record was authenticated (issuer, approver, operation, expiry, use id), its stored digest,
-//                                   principal and target matched, and it was spent — atomically, under the durable record that
+//                                   principal and target matched, and it was spent - atomically, under the durable record that
 //                                   already serializes writes to the resource, before the first mutation. `claim` is an OPAQUE
 //                                   owner/generation token naming the fenced sender (see below).
 //   { kind: 'plan-changed' }        a mismatch: the record is NOT consumed (the maker may re-plan and approve again);
 //   { kind: 'refused', reason }     CLAIM_REFUSALS: the record expired, was already spent, does not exist ('not-found': the
-//                                   invocation names a record the authority does not have — distinct from a mismatch), does
+//                                   invocation names a record the authority does not have - distinct from a mismatch), does
 //                                   not authorize this principal, or its target is 'held' by another claim whose outcome is not
 //                                   yet established (one hold per target, whichever record or worker asks);
 //   { kind: 'unknown' }             the answer was lost: the target is held, never available for replay or takeover, until the
-//                                   host reconciles the outcome — a retry by this record or a claim by another does not succeed.
+//                                   host reconciles the outcome - a retry by this record or a claim by another does not succeed.
 // The sender of the mutations is bound to the claim: it is the one dispatcher the hold fences, and no other sender may act for
 // the target until the claim settles with an established outcome ('done', 'nothing-sent' or 'partial'). A claim settles once;
 // a settle whose reply is lost, or that reports 'unknown', leaves the target held until reconciled.
-// settle(claim, outcome) → { kind: 'settled' } | { kind: 'unknown' }; `outcome` is SETTLE_OUTCOMES — 'done', 'nothing-sent' (no
+// settle(claim, outcome) -> { kind: 'settled' } | { kind: 'unknown' }; `outcome` is SETTLE_OUTCOMES - 'done', 'nothing-sent' (no
 // request left the host), 'partial' or 'unknown'. A lost reply, a cancellation or a failed settle leaves the target held/unknown.
 // A rejection from either method is read as 'unknown', never as a refusal: a rejected claim may have spent the record, so it
 // holds the target like a lost one, and a rejected settle is terminal for its claim like a lost one.
-// "One hold per target" means one per resource the host really serializes writes on — for this plugin's targets the solution —
+// "One hold per target" means one per resource the host really serializes writes on - for this plugin's targets the solution -
 // not one per combination of the target's descriptive fields: two approvals for different apps in one solution share a hold.
 // A hold belongs to the claim that took it (its owner and generation); a settle by any other token, including one from before
 // a reconciliation, settles nothing. A settlement that ended unknown is terminal for its claim: settling again does not free
-// the resource, whatever the far side applied — only the host's reconciliation does.
+// the resource, whatever the far side applied - only the host's reconciliation does.
 
 const {
   PORT_PROBLEMS, problem, portObject, takeMethod, ownData, nonEmptyText, isSha256Hex, plainDataCopy, taking, takingPort,

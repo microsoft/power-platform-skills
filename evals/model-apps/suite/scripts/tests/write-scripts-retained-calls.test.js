@@ -143,7 +143,8 @@ test('provision-entities.js provisionEntities: the provisioning core is the one 
     createTable: async (o) => ({ logicalName: o.schemaName.toLowerCase(), entitySetName: `${o.schemaName.toLowerCase()}s`, metadataId: `tbl-${o.schemaName}` }),
     createColumn: async (l, o) => ({ logicalName: o.schemaName.toLowerCase(), metadataId: `col-${o.schemaName}` }),
     createRecordsBulk: async (e, rows) => rows.map((_, i) => `${e}-${i}`),
-    seedRecordGraph: async () => ({ createdIds: { cr_parent: ['id-a'] } }),
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
+    seedRecordGraph: async () => ({ createdIds: { cr_parent: ['00000000-0000-4000-8000-000000000001'] } }),
   };
   const provision = {
     findTables: async () => [],
@@ -193,7 +194,7 @@ test('createApp: the page backend factory is the one host/genpage-sdk.js exporte
     }
     seen[label] = { ok: result.ok, uniqueName: result.uniqueName, published: result.published, requests: org.requests.length };
   }
-  const draft = { ok: true, uniqueName: 'metrics_1234abcd', published: false, requests: 27 };
+  const draft = { ok: true, uniqueName: 'metrics_1234abcd', published: false, requests: 25 };
   assert.deepEqual(seen, { named: draft, 'no name': draft });
 });
 test('createApp takes description: null and publish: null as absent, as the script read them by their truthiness', async () => {

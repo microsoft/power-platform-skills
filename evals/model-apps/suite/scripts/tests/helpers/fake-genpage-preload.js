@@ -20,7 +20,10 @@
 const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const client = require(path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
+// FAKE_GENPAGE_PLUGIN_ROOT: the plugin whose script runs, when it is another checkout's (an earlier build's run recorded at the socket with this fake:
+// helpers/prior-build-turns.js --record-socket). The fake must patch the modules that script loads, not this checkout's.
+const TARGET_ROOT = process.env.FAKE_GENPAGE_PLUGIN_ROOT || PLUGIN_ROOT;
+const client = require(path.resolve(TARGET_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 const { FakeGenPageServer, ACCOUNT_TABLE, appTransport } = require('./fake-genpage-server.js');
 
 const made = [];
@@ -45,8 +48,51 @@ if (app && options.app !== true) {
 }
 
 const http = app ? app.http : server.http();
-// The script and the backend take `createAzHttpClient` from this module when they first need a client, which is after this preload, so replacing the export here is what they receive.
-client.createAzHttpClient = () => http;
+if (process.env.FAKE_GENPAGE_SOCKET) {
+  // FAKE_GENPAGE_SOCKET: the fake is reached through the SOCKET instead of in place of the client. The script's own az-token HttpClient (only its token is a
+  // fixed one: no `az` runs) sends through the script's own Node transport (host/node-transport.js nodeTransport: its allow-list, its framing, its body
+  // limits), whose https agent is an in-memory socket to an http.Server in this process (helpers/in-memory-https.js); that server hands each request
+  // to the fake. So every request the process sends to the service crosses a socket here, as a real run's would, and FAKE_GENPAGE_SOCKET_LOG (a file)
+  // gets each one at exit as `METHOD path` (below the API root), in the order the server read them. A send that takes any other way out is not
+  // answered here (helpers/whole-process-send-preload.js refuses and records every other connect and fetch).
+  // The raw request is handed to the fake's own client methods by its method and body: a `$batch` as the multipart text it is, a file's content
+  // (application/octet-stream) as its bytes, any other body as the JSON it is. The fake's answer `{ status, headers, body }` goes back as bytes on the
+  // socket: a body of bytes as they are, a string as it is, anything else as JSON; a rejection (a transport failure the fake models) resets the connection.
+  const { inMemoryHttps } = require('./in-memory-https.js');
+  const transport = require(path.resolve(TARGET_ROOT, 'scripts', 'host', 'node-transport.js'));
+  const socketLog = [];
+  const API_ROOT = /^https:\/\/[^/]+\/api\/data\/v[0-9.]+/;
+  const headerOf = (headers, name) => Object.entries(headers || {}).find(([k]) => k.toLowerCase() === name)?.[1];
+  const socket = inMemoryHttps(async (req) => {
+    socketLog.push(`${req.method} ${req.url.replace(API_ROOT, '')}`);
+    const options = { headers: req.headers };
+    const text = req.body === undefined ? undefined : req.body.toString('utf8');
+    let answer;
+    try {
+      if (req.method === 'GET') answer = await http.get(req.url, options);
+      else if (req.method === 'DELETE') answer = await http.delete(req.url, options);
+      else if (req.method === 'POST' && /\/\$batch$/.test(req.url.split('?')[0])) answer = await http.postRaw(req.url, text);
+      else if (req.method === 'PATCH' && /octet-stream/i.test(String(headerOf(req.headers, 'content-type') || ''))) answer = await http.patchRaw(req.url, req.body, options);
+      else answer = await http[req.method.toLowerCase()](req.url, text ? JSON.parse(text) : undefined, options);
+    } catch {
+      return { reset: true };
+    }
+    const headers = Object.fromEntries(Object.entries(answer.headers || {}).map(([k, v]) => [k, String(v)]));
+    const { body } = answer;
+    if (ArrayBuffer.isView(body)) return { statusCode: answer.status, headers: { 'content-type': 'application/octet-stream', ...headers }, body: Buffer.from(body.buffer, body.byteOffset, body.byteLength) };
+    if (typeof body === 'string' || body === undefined || body === null) return { statusCode: answer.status, headers, body: body || '' };
+    return { statusCode: answer.status, headers: { 'content-type': 'application/json; odata.metadata=minimal', ...headers }, body: JSON.stringify(body) };
+  });
+  const nodeTransport = transport.nodeTransport;
+  // The script takes `nodeTransport` from that module when it loads, which is after this preload, so the export replaced here is what it composes.
+  transport.nodeTransport = (envUrl, overrides = {}) => nodeTransport(envUrl, { ...overrides, agents: { https: socket.agent } });
+  const real = client.createAzHttpClient;
+  client.createAzHttpClient = (origin, deps = {}) => real(origin, { ...deps, getToken: () => 'fake-genpage-token' });
+  if (process.env.FAKE_GENPAGE_SOCKET_LOG) process.on('exit', () => fs.writeFileSync(process.env.FAKE_GENPAGE_SOCKET_LOG, JSON.stringify(socketLog)));
+} else {
+  // The script and the backend take `createAzHttpClient` from this module when they first need a client, which is after this preload, so replacing the export here is what they receive.
+  client.createAzHttpClient = () => http;
+}
 
 if (process.env.FAKE_GENPAGE_LOG) {
   process.on('exit', () => {

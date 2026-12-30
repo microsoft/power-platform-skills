@@ -3,10 +3,10 @@
 // phase takes exactly the members it uses. A member that asks the environment returns a promise; the files members are synchronous and
 // throw what the file system (or the store they stand for) throws, with its `code`. Members of the same name as the page commands'
 // (engine/contract/page-command-ports.js) keep that contract.
-//   environment — the page backend the command line made (host/genpage-sdk.js), each member its method of the same name:
+//   environment - the page backend the command line made (host/genpage-sdk.js), each member its method of the same name:
 //     solutionTarget(name)                 the solution a page joins ({ uniqueName, systemSolution? }), or thrown why it cannot be used;
 //     read(pageId) / enumeratePages(appId, options) / baseLanguage() / placeInApp(appId, plan)   as the page commands';
-//     create(request) / update(pageId, request)   the page written: what was written ({ pageId, publish, turn, … }), or thrown what is
+//     create(request) / update(pageId, request)   the page written: what was written ({ pageId, publish, turn, ... }), or thrown what is
 //                                          known of it (`pageId`, `outcome`, `code`);
 //     addToSolution(pageId, target)        the page joins the solution: { added };
 //     backend()                            the backend object itself, at once (asking the environment nothing). The rules call placeInApp, and hand checkPageName the backend, through
@@ -17,7 +17,7 @@
 //     underLease(appId, run)               (the operation only) `run(info)` under the app's pages lease and its managed write fence, its
 //                                          answer; with no app, `run()` as it is. A refusal of the lease or the fence throws before `run`;
 //                                          a fence that could not be opened at all throws with `fenceUnopened: true`, its own `code` if it has one.
-//   files — the maker's disk, and the stores kept on it:
+//   files - the maker's disk, and the stores kept on it:
 //     resolve(p) / writeText(p, text)      as the page commands';
 //     linkProblem(p)                       null for a plain file with one name, or for nothing there; otherwise the sentence saying why the
 //                                          name is not a file written in place (a link, a hard link, a folder);

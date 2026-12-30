@@ -1,5 +1,5 @@
 'use strict';
-// app.create's rules and its run: an app that opens on the given generative pages — the checks (each refusal says why, and nothing is
+// app.create's rules and its run: an app that opens on the given generative pages - the checks (each refusal says why, and nothing is
 // written until every one has passed), the reads they need, the app and its site map, the solution, the publish, and what a create
 // that failed after its push began left behind, read back from the platform. Moved from scripts/apps.js `create` unchanged in order
 // and wording; what the command line sends, prints and exits with is pinned by scripts/tests/write-faults-apps.test.js, and the
@@ -16,10 +16,11 @@ const { collectionRows, currentLayerRow, savedPageRows } = require('../../manage
 const { isRestrictedSolution } = require('../../managed/system-solutions.js');
 const { readTargetSolution, readPageComponentType, pageComponent } = require('../pages/solution.js');
 const { unescapePacName } = require('../pages/page-folder.js');
-const { odataLit } = require('../../contract/odata.js');
+const { odataFilterLiteral } = require('../../contract/odata.js');
 const { genPageSubArea } = require('./genpage-subarea.js');
 const { GUID, lower, readSavedApps, readPublishedIds, describeApp, deletedBetweenReads } = require('./app-list.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The limits of the appmodule columns (https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule).
 const NAME_MAX = 100;
@@ -52,7 +53,7 @@ function failure(err, extra = {}) {
 
 /**
  * The unique name `pac model create` derived: the display name lower-cased, every run of characters other than a-z and 0-9 an
- * underscore, then `_` and 8 hex digits — "Account Metrics" gave `account_metrics_1a2b3c4d`. A name with nothing in it that
+ * underscore, then `_` and 8 hex digits - "Account Metrics" gave `account_metrics_1a2b3c4d`. A name with nothing in it that
  * survives (all punctuation, or another script) is `app_<hex>`.
  * @param {string} name - the display name
  * @param {string} hex - 8 hex digits (the environment port's randomHex)
@@ -93,12 +94,12 @@ function inputRefusal(args) {
   return null;
 }
 
-// The unmanaged solution named `uniqueName`, as the platform spells it, is read by engine/features/pages/solution.js `readTargetSolution` — the one reading
-// genpage-upload.js --solution shares — which refuses, with SOLUTION_NOT_FOUND or SOLUTION_MANAGED, before anything is written.
+// The unmanaged solution named `uniqueName`, as the platform spells it, is read by engine/features/pages/solution.js `readTargetSolution` - the one reading
+// genpage-upload.js --solution shares - which refuses, with SOLUTION_NOT_FOUND or SOLUTION_MANAGED, before anything is written.
 
 // The generative pages named by `ids`, as { id (lower-case), title } in the order of `ids`; a Refusal names every id that is no page.
 // The SDK reads the same collection to check a sitemap's pages when the app is pushed, and refuses a missing one then, but without saying
-// which — and the title of each sub-area is the page's stored name, so the rows are needed here anyway. Its `fetchArtifactList('genPage')`
+// which - and the title of each sub-area is the page's stored name, so the rows are needed here anyway. Its `fetchArtifactList('genPage')`
 // lists every page of the environment, where this asks for just the ids. The saved layer (`savedPageRows`, which says why) rather than a plain
 // read, because a page saved in Maker and not yet published is a page all the same. With a pending edit the platform can answer with both layers,
 // and only the authored one (componentstate 1) is current.
@@ -121,14 +122,14 @@ async function readPages(sdk, ids) {
 // The site maps named `uniqueName`, in either layer. An app's unique name is its site map's name (the SDK writes the two rows under one name),
 // which is what makes the site map the place to look for a name an app was deleted without.
 const sitemapsNamed = (sdk, uniqueName) => readRows(sdk,
-  `/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique&$filter=sitemapnameunique eq '${odataLit(uniqueName)}'`,
+  `/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique&$filter=sitemapnameunique eq ${odataFilterLiteral(uniqueName, { preserveSpelling: true })}`,
   'the site maps');
 
 // A unique name is spent by an app (found in either layer, as a draft is) and by a SITEMAP: the two rows share it, and a sitemap that an app was
-// deleted without stays behind and keeps the name — the create would then answer "The name … is already in use by an existing site map".
+// deleted without stays behind and keeps the name - the create would then answer "The name ... is already in use by an existing site map".
 // `uniqueName` is letters, digits and underscores by now (inputRefusal), so the escape in the filter is belt and braces.
 async function assertUniqueNameFree(sdk, uniqueName) {
-  const apps = await sdk.resolveArtifact('app', { uniqueName });
+  const apps = await familiesOf(sdk).discovery.resolveArtifact('app', { uniqueName });
   if (apps && apps.length) {
     throw new Refusal('UNIQUE_NAME_TAKEN', `An app already has the unique name '${uniqueName}' (${apps[0].name}, ${apps[0].id}). Pass another --unique-name.`);
   }
@@ -139,11 +140,11 @@ async function assertUniqueNameFree(sdk, uniqueName) {
 }
 
 // The environment's base language: the one language it is certain to have provisioned. Its answer
-//   { "value": [ { "organizationid": "…", "languagecode": 1033 } ] }
+//   { "value": [ { "organizationid": "...", "languagecode": 1033 } ] }
 // is read as the build reads it (host/entity-provision.js resolveLanguageCode); unlike the build, an answer that does not say stops the run
 // before any write, because falling back to 1033 would label the navigation in a language that may not exist there.
 async function readBaseLanguage(sdk) {
-  const rows = await sdk.queryRecords('organization', { select: ['languagecode'], top: 1 });
+  const rows = await familiesOf(sdk).records.queryRecords('organization', { select: ['languagecode'], top: 1 });
   const lcid = Number(rows && rows[0] && rows[0].languagecode);
   if (!Number.isInteger(lcid) || lcid <= 0 || lcid > 65535) {
     throw new Refusal('LANGUAGE_UNREADABLE', "The environment's base language could not be read, and the navigation's titles need it. Retry; nothing was written.");
@@ -185,11 +186,11 @@ function appDefinition({ name, description, uniqueName, pages, sitemapId, viewId
 //
 // The rows are recognised by their IDS, never by the unique name alone: the app's, which the SDK minted before its first write and sent as the new row's key
 // (so the row is at that id, or it does not exist), and the site map's, which this script chose. The name is what a retry collides on, but a row that holds it
-// under another id is somebody else's — a create under the same --unique-name that got there first — and reporting it as this create's leftover would point
+// under another id is somebody else's - a create under the same --unique-name that got there first - and reporting it as this create's leftover would point
 // a skill that offers to remove what a failed create left at another maker's app. (The SDK addresses its own rows by those ids for the same reason.) Such a
 // row is reported apart, as `nameTakenBy`, and `written` is decided from this run's rows alone.
 //
-// The reads — the app in the saved layer and in the published one, then the site map by that name — are made in turn, and the first that fails ends them.
+// The reads - the app in the saved layer and in the published one, then the site map by that name - are made in turn, and the first that fails ends them.
 // A read that fails does not fail the failure (the error the caller most needs is the one the create already has): the outcome says what is still known.
 // A push the SDK reported as saved (the failure is at the solution or publish stage) committed the app and its site map, so both are known to be there
 // without a read, and each read that answers replaces that with what it found. `left.app` and `left.sitemap` are true, false, or null when nothing says;
@@ -240,9 +241,11 @@ async function writeApp(sdk, args, plan, sitemapId) {
   const { solution, pageComponentType, pages, uniqueName, languageCode, pins } = plan;
   const systemSolution = isRestrictedSolution(solution.uniqueName);
   // What the run has done, for the output. `pushBegan`: the first request that can write has been sent, so something may exist, and a failure from
-  // then on reads the platform back. `inSolution` is each component as its AddSolutionComponent lands — "pages" once every page has — so a failure
+  // then on reads the platform back. `inSolution` is each component as its AddSolutionComponent lands - "pages" once every page has - so a failure
   // part-way says which of them is in the solution; `warnings` are the SDK's notes on the push.
   const made = { pushBegan: false, appId: undefined, inSolution: [], published: false, warnings: [] };
+  // The app's publish, sent as the session's governed publish (below): the session keeps by it what it knows of a failure (owedPublish).
+  let send;
   const allInSolution = () => ['app', 'sitemap', 'pages'].every((joined) => made.inSolution.includes(joined));
   // What the output says about the solution, on a success as on a failure. A system solution (Default, Active, Basic) holds every component already,
   // so nothing is added to it and `inSolution` stays empty; `systemSolution` says that is why, which an empty list alone reads as the app being left out.
@@ -262,7 +265,13 @@ async function writeApp(sdk, args, plan, sitemapId) {
     const art = await sdk.createArtifact('app', appDefinition({ name: args.name, description: args.description, uniqueName, pages, sitemapId, viewIds: pins.viewIds }));
     made.appId = art.id;
     made.pushBegan = true;
-    const pushed = await sdk.pushArtifact('app', art.id);
+    let pushed;
+    try {
+      pushed = await sdk.pushArtifact('app', art.id);
+    } catch (error) {
+      if (require('../../support/push-facts.js').pushFactsOf(error)?.publish?.kind === 'unknown' && !require('../../transport/governed-answer.js').provedUnapplied(error)) stage = 'publish';
+      throw error;
+    }
     // The push's own id is the app's, as the build addresses it afterwards: the SDK moves the workspace key to the server's id when the two differ.
     made.appId = (pushed && pushed.id) || art.id;
     // Taken before the push is judged, so a failure at any stage still reports them: a failed run is the one that most needs to know that, say,
@@ -271,6 +280,10 @@ async function writeApp(sdk, args, plan, sitemapId) {
     // The SDK reports some failed pushes by value; a push that was not saved is a failure here as it is to the build.
     if (pushFailed(pushed)) {
       throw Object.assign(new Error((pushed.error && pushed.error.message) || 'the push was not saved'), pushed.error && pushed.error.code ? { code: pushed.error.code } : {});
+    }
+    if (pushed?.publish?.kind === 'unknown') {
+      stage = 'publish';
+      throw Object.assign(new Error('the publish answer did not show whether it was applied', { cause: pushed.publish.error }), { code: 'publish-owed' });
     }
 
     stage = 'solution';
@@ -288,8 +301,12 @@ async function writeApp(sdk, args, plan, sitemapId) {
 
     if (args.publish) {
       stage = 'publish';
-      // A failed publish is reported by value (`publish.kind: 'failed'`), not thrown.
-      const outcome = ((await sdk.publishArtifact('app', made.appId)) || {}).publish || {};
+      // A failed publish is reported by value (`publish.kind: 'failed'`), not thrown. It is sent as the session's governed publish
+      // (transport/sdk-session.js GOVERNED_PUBLISH, a registered symbol): an unsuccessful answer is read once, by transport/governed-answer.js,
+      // for whether it is sent again and for what owedPublish says. A session that has none (a host's) sends it as it always did.
+      const governed = sdk[Symbol.for('power-platform-skills.model-apps.governed-publish')];
+      send = () => sdk.publishArtifact('app', made.appId);
+      const outcome = ((await (typeof governed === 'function' ? governed(send) : send())) || {}).publish || {};
       if (outcome.kind !== 'submitted' && outcome.kind !== 'verified') {
         throw outcome.error || new Error(`the publish was not accepted (${outcome.kind || 'no answer'})`);
       }
@@ -313,16 +330,44 @@ async function writeApp(sdk, args, plan, sitemapId) {
       ...warningFacts(),
     };
   } catch (err) {
-    // Before the push began — in the workspace, which only this run sees — nothing was written.
+    // Before the push began - in the workspace, which only this run sees - nothing was written.
     if (!made.pushBegan) return failure(err, { written: false });
-    return failure(err, { ...(await readLeftovers(sdk, { uniqueName, sitemapId, appId: made.appId, stage })), ...solutionFacts(), ...warningFacts() });
+    const left = { ...(await readLeftovers(sdk, { uniqueName, sitemapId, appId: made.appId, stage })), ...solutionFacts(), ...warningFacts() };
+    const owed = stage === 'publish' ? owedPublish(err, send, left) : null;
+    return failure(err, owed ? { ...left, ...owed } : left);
   }
+}
+
+// The code and words of an app publish left OWED (writeApp), or null: one the SDK's connection error shows was sent to PublishXml (it
+// names the request's `url`) and whose answer leaves open whether it was applied - none, a cut one, a 5xx, the customization lock's 429
+// (transport/governed-answer.js leftOpen, as the build reads its own). It was not sent again, and a run again would send it again, so the create
+// says so rather than pass the SDK's code on; the app exists, so the create is not the way to publish it. What is left to do is what the read-back
+// (`left`: readLeftovers) shows: an app that reads published with no change pending has nothing to publish, and any other is to be published once
+// it was checked; one that is not there at all is not said to be saved. The failure is said by its status and code (transport/retry-policy.js failureWords), never the service's text. A deadlock victim (SQL rolled it
+// back), an answered 4xx and a failure that shows no send keep the SDK's own code and words.
+function owedPublish(err, send, left) {
+  const { causeChain, isConnectionError, failureWords } = require('../../transport/retry-policy.js');
+  const { leftOpen, lockHeld, LOCK_ADVICE } = require('../../transport/governed-answer.js');
+  const sent = causeChain(err).some((e) => e !== null && typeof e === 'object' && isConnectionError(e) && typeof e.url === 'string' && /\/PublishXml(?:[?#]|$)/.test(e.url));
+  if (err?.code !== 'publish-owed' && require('../../support/push-facts.js').pushFactsOf(err)?.publish?.kind !== 'unknown' && (!sent || !leftOpen(err, send))) return null;
+  const words = `the app's publish was sent and failed (${failureWords(err)})`;
+  if (left.published === true && left.unpublishedChanges === false) {
+    return { code: 'publish-owed', error: `${words}, and it was not sent again. The app reads published, with no change pending, so there is nothing left to publish: check the app, and do not run the create again.` };
+  }
+  if (left.left && left.left.app === false) {
+    return { code: 'publish-owed', error: `${words}, and it was not sent again. The app was not found when it was read back: it may have been deleted since. Check whether it is there in Power Apps before you publish it or run the create again.` };
+  }
+  return {
+    code: 'publish-owed',
+    error: lockHeld(err) ? `${words}, so it may still take effect; it was not sent again. The app is saved: ${LOCK_ADVICE} Running the create again would not publish this app.`
+      : `${words}, so it may still take effect; it was not sent again. The app is saved: check it once the cause is cleared, then publish it: running the create again would not publish this app.`,
+  };
 }
 
 /**
  * app.create's run over its environment port (engine/contract/app-create-ports.js), its four methods read once here (takePorts):
- *   create(args) — args a request inputRefusal answered null for: { env, name, solution, pageIds, uniqueName?, description?, publish? }.
- *   Resolves with what the command line prints — a refused check and a failed read or write included. It rejects only when the run
+ *   create(args) - args a request inputRefusal answered null for: { env, name, solution, pageIds, uniqueName?, description?, publish? }.
+ *   Resolves with what the command line prints - a refused check and a failed read or write included. It rejects only when the run
  *   cannot begin at all (no throwaway folder, no SDK module), which the command line prints in the same shape.
  */
 function appCreateRun(ports) {
@@ -353,4 +398,4 @@ function appCreateRun(ports) {
   return Object.freeze({ create });
 }
 
-module.exports = { Refusal, failure, inputRefusal, uniqueNameOf, appCreateRun };
+module.exports = { Refusal, failure, inputRefusal, uniqueNameOf, appDefinition, appCreateRun };

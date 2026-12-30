@@ -1,25 +1,25 @@
 'use strict';
 
-// managed-feature-contract.js — the one settlement path of a declared form, dashboard, business rule or process flow.
+// managed-feature-contract.js - the one settlement path of a declared form, dashboard, business rule or process flow.
 //
 // A managed artifact is a group: a root row plus children (form controls, dashboard tiles, rule slots, process
 // stages) whose ids the store binds together. The shipped single-record path (reconcile-common.js
 // createFeatureSettlement) records bindings one at a time, so a crash between two records leaves the old root bound
-// with only some of its new children — and a crash after the remote write but before any record leaves nothing that
+// with only some of its new children - and a crash after the remote write but before any record leaves nothing that
 // says what was sent. runManagedFeature closes both:
 //   1. register the artifact's scopes and ids with the publication barrier (not a block), and run the feature's
-//      preflight — on every path, recovery included;
+//      preflight - on every path, recovery included;
 //   2. resolve and plan; a proved no-op ensures membership and changes nothing else;
 //   3. persist an attempt (prepareAttempt, with the original declaration it commits beside the feature's state) and
 //      hold its scopes under the attempt's token, then persist the complete expected proof (markSending) BEFORE the
-//      one push — a failed store write means the push is not sent; neither write is made over a publish of the group
+//      one push - a failed store write means the push is not sent; neither write is made over a publish of the group
 //      that may have been sent;
 //   4. apply the change once, prove it from a fresh read against the stored expected proof (never against today's
 //      declaration), require adoption approval for a root whose create was never acknowledged, ensure solution
 //      membership, and commit the whole group in one atomic store write;
 //   5. release only this attempt's hold.
 // A pending attempt found on disk is recovered (recoverManagedAttempt) by its stored expected proof, without sending
-// again — except an attempt whose durable send window proves none of its mutations was carried out (sent through a
+// again - except an attempt whose durable send window proves none of its mutations was carried out (sent through a
 // send observer, createAttemptSendObserver), which continues under its own token, and a create the feature shows was
 // never made (`resumeCreate`), which is sent again under its own token and ids.
 // A prepared attempt that never reached markSending, met by a no-op plan, is retired (retireUnsentAttempt).

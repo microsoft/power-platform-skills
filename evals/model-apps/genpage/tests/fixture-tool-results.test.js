@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=recorded kind=guard
 // Corpus consistency for recorded feature-flag probes.
 //
 // Contract-2 fixtures record each command a run made in tool-results.json, including the

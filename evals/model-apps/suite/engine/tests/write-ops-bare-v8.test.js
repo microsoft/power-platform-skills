@@ -26,7 +26,12 @@ const { createStrictWebApi } = require('./helpers/strict-web-api.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 
 const GOLDEN = path.join(__dirname, '..', '..', 'scripts', 'tests', 'golden');
-const { engineDir } = registeredEngine();
+// The registered hosting profile has these cells 'later' or 'off' (engine/tests/hosted-scope.test.js); the engine here opens them
+// (helpers/registered-engine.js hostingOn), so the hosted path a later change enables stays proved: safe diagnostics, the same ports.
+const REGISTERED = registeredEngine({
+  hostingOn: ['solution.provision', 'app.list', 'ai.preflight', 'page.sharedCheck', 'table.lookupMetadata', 'connector.describe', 'connection.list'],
+});
+const { engineDir } = REGISTERED;
 test.after(disposeSdkRealm);
 
 // Evaluated in the engine realm: the host's HTTP client — the engine's own (transport/http-client.js), as the command line's
@@ -129,9 +134,7 @@ const JITTER_DRAW = 0.5;
 
 test('solution.provision in a bare V8 host sends the requests the command line sends for the same input (org/create)', async () => {
   const { api, driver, judge } = host(PIN_TOKEN);
-  api.expect({ method: 'GET', path: `${API}/EntityDefinitions(LogicalName='solution')`, anyQuery: true, reply: { status: 200, body: { EntitySetName: 'solutions' } } });
   api.expect({ method: 'GET', path: `${API}/solutions`, anyQuery: true, reply: { status: 200, body: { value: [] } } });
-  api.expect({ method: 'GET', path: `${API}/EntityDefinitions(LogicalName='publisher')`, anyQuery: true, reply: { status: 200, body: { EntitySetName: 'publishers' } } });
   api.expect({ method: 'GET', path: `${API}/publishers`, anyQuery: true, reply: { status: 200, body: { value: [{ publisherid: PUBLISHER, uniquename: 'contoso', customizationprefix: 'contoso' }] } } });
   api.expect({ method: 'POST', path: `${API}/solutions`, anyBody: true, reply: { status: 204, headers: { 'OData-Version': '4.0', 'OData-EntityId': `${ORG}${API}/solutions(5a1e0000-0000-4000-8000-000000000001)` }, body: '' } });
   const answer = JSON.parse(await driver.run('solution.provision', JSON.stringify({ uniqueName: 'ContosoCore', friendlyName: 'Contoso Core' })));
@@ -228,12 +231,13 @@ const GATE_ANSWER = { status: 200, body: { SettingDetail: { SettingName: 'x', Va
 // An entity-set lookup the environment refuses: the setting reads are best-effort, so each feature is then reported from its gate.
 const NOT_FOUND = { status: 404, body: { error: { code: '0x80060888', message: 'Resource not found for the segment.' } } };
 
-for (const [pin, app, lookups] of [['fake/settings', undefined, Array(7).fill('settingdefinition')], ['fake/settings-unknown-app', 'contoso_app', ['appmodule']]]) {
+for (const [pin, app, lookups] of [['fake/settings', undefined, Array(7).fill('settingdefinition')], ['fake/settings-unknown-app', 'contoso_app', []]]) {
   test(`ai.preflight in a bare V8 host sends the requests the command line sends (${pin})`, async () => {
     const { api, driver, judge } = host(READ_PIN_TOKEN);
     const scope = app ? `,AppUniqueName='${app}'` : '';
     for (const gate of AI_GATES) api.expect({ method: 'GET', path: `${API}/RetrieveSetting(SettingName='${gate}'${scope})`, reply: GATE_ANSWER });
     for (const table of lookups) api.expect({ method: 'GET', path: `${API}/EntityDefinitions(LogicalName='${table}')?$select=EntitySetName`, reply: NOT_FOUND });
+    if (app) api.expect({ method: 'GET', path: `${API}/appmodules`, anyQuery: true, reply: { status: 200, body: { value: [] } } });
     await driver.init();
     const answer = JSON.parse(await driver.run('ai.preflight', JSON.stringify(app ? { app } : {})));
     driver.dispose();
@@ -275,7 +279,7 @@ test('page.sharedCheck in a bare V8 host makes the port calls and answers what i
   const realms = engineRealm({ root: engineDir });
   const scan = (pageId, appId) => Promise.resolve(JSON.stringify({ pageId, appId, apps: SHARED_APPS }));
   const driver = realms.realm.evaluate(`(${composeShared.toString()})`, { filename: 'shared-check-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ scan }));
-  const { engine: E } = registeredEngine();
+  const { engine: E } = REGISTERED;
   for (const confirmed of [[], ['contoso_ops'], ['CONTOSO_OPS', 'contoso_hr'], ['']]) {
     const input = { pageId: SHARED_PAGE.toUpperCase(), appId: SHARED_FROM, confirmed };
     for (const profile of ['local', 'hosting']) {
@@ -314,7 +318,7 @@ function composeBase(engineApi, outer) {
 
 test('page.baseCheck in a bare V8 host reads what it reads on Node and answers the same for the same input', async () => {
   const realms = engineRealm({ root: engineDir });
-  const { engine: E } = registeredEngine();
+  const { engine: E } = REGISTERED;
   const { pageHash } = require('../../../../../plugins/model-apps/engine/state/genpage-base.js');
   const local = 'export default 1;\n';
   const marker = JSON.stringify({ version: 1, pageId: SHARED_PAGE, appId: SHARED_FROM, deployedSha256: pageHash('export default 2;'), localSha256: pageHash(local), source: 'download' });
@@ -361,7 +365,7 @@ test('table.lookupMetadata in a bare V8 host makes the port calls and answers wh
     lookups: [{ column: 'ownerid', readProperty: '_ownerid_value', attributeType: 'Owner', targets: ['systemuser', 'team'], paths: [], sharedPaths: [] }],
   })) }));
   const driver = realms.realm.evaluate(`(${composeLookups.toString()})`, { filename: 'lookup-metadata-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ read }));
-  const { engine: E } = registeredEngine();
+  const { engine: E } = REGISTERED;
   for (const tables of [['opportunity'], ['opportunity', 'account'], ['Opportunity'], []]) {
     const input = { tables };
     for (const profile of ['local', 'hosting']) {
@@ -399,7 +403,7 @@ test('connector.describe in a bare V8 host asks what it asks on Node and answers
     return Promise.resolve(JSON.stringify(request.form === 'table' ? { source: 'pac', value } : { source: 'sdk', value }));
   };
   const driver = realms.realm.evaluate(`(${composeConnector.toString()})`, { filename: 'connector-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ read }));
-  const { engine: E } = registeredEngine();
+  const { engine: E } = REGISTERED;
   const connectionId = 'shared-office365users-0f8fad5b';
   for (const input of [
     { form: 'operations', connector: 'shared_office365users', connectionId },
@@ -456,7 +460,7 @@ test('connection.list in a bare V8 host reads what it reads on Node and answers 
     const read = (what) => Promise.resolve(JSON.stringify(answers[what]));
     const realms = engineRealm({ root: engineDir });
     const driver = realms.realm.evaluate(`(${composeConnections.toString()})`, { filename: 'connections-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ read }));
-    const { engine: E } = registeredEngine();
+    const { engine: E } = REGISTERED;
     for (const profile of ['local', 'hosting']) {
       const nodeCalls = [];
       const environment = {

@@ -1,5 +1,5 @@
 'use strict';
-// The page commands of scripts/genpage.js — list, download, types, add-to-app, remove-from-app, delete and prepare-compiler-refresh — as
+// The page commands of scripts/genpage.js - list, download, types, add-to-app, remove-from-app, delete and prepare-compiler-refresh - as
 // rules over two ports (engine/contract/page-command-ports.js): `environment`, the page backend the command line made, and `files`,
 // the maker's disk. Each command takes exactly its own members, once, before its first effect. What the command line keeps is its own:
 // the arguments and their refusals, the backend's construction and removal, the app's pages lease and write fence (local files of the
@@ -19,7 +19,7 @@ const byName = (a, b) => {
 };
 
 // A page name as the page was GIVEN it. pac stored every `"` of a name as `\"` (in the page's row and in a navigation title it wrote), the pages it created exist on every environment that used an earlier release,
-// and every other reader of a stored name — the build, teardown, the download of an app — reads it back, so a name shown as stored would not be the name those use for the same page (the "look for the page
+// and every other reader of a stored name - the build, teardown, the download of an app - reads it back, so a name shown as stored would not be the name those use for the same page (the "look for the page
 // before creating it again" step compares names), and an entry titled with it would show the backslashes to the app's users. A name that is not text (a page with none) is left as it is. Only what a page's
 // ROW holds goes through this: a title the user typed is theirs, and a navigation entry's title is shown as the navigation holds it.
 const shownName = (name) => (typeof name === 'string' ? unescapePacName(name) : name);
@@ -63,7 +63,7 @@ async function download({ pageIds, outputDirectory, appId }, ports) {
       throw scriptError('GENPAGE_NOT_IN_APP', `${outside.length === 1 ? 'page' : 'pages'} ${outside.join(', ')} ${outside.length === 1 ? 'is' : 'are'} not in the navigation of app ${appId}, so nothing was downloaded. Use the id of the app the page belongs to, or leave --app-id out to download a page by its id alone.`, { appId, pageIds: outside });
     }
   }
-  // Every page is read before a file is written: a page that cannot be read — not there, held as raw files — leaves the folder as it was.
+  // Every page is read before a file is written: a page that cannot be read - not there, held as raw files - leaves the folder as it was.
   const read = [];
   const failed = [];
   for (const id of pageIds) {
@@ -117,22 +117,43 @@ async function types({ dataSources, outputFile, detail, detailLevel }, ports) {
   return { ok: true, outputFile: written, dataSources, detail, bytes: utf8ByteLength(text) };
 }
 
-async function addToApp({ appId, pageId, title, publish }, ports) {
+// What finishes an app publish that may have taken effect (`publish-owed`): the command again, which reads what the published app holds before it publishes it. For a page that was in the
+// navigation already only its views were saved, and it is --views-only that reads those.
+const owedAgain = (views) => (views ? 'Then run it again with --views-only added (and no --title): it reads which views the published app holds first, and publishes the app only when one is missing.'
+  : 'Then run the same command again: it reads what the published app holds first, and publishes the app only when something is missing.');
+
+// `viewsOnly` (--views-only) pins the default views of the page's tables and leaves the navigation as it is, as an upload that names an app and asks for no
+// placement does: no page is placed, so no title and no language is needed. A pin an earlier run saved and did not publish is published. When no view gets
+// into the app and none is waiting to be published, the command fails and publishes nothing.
+async function addToApp({ appId, pageId, title, publish, viewsOnly }, ports) {
   const { environment: genpage } = takePorts('add-to-app', ports, PAGE_COMMAND_PORTS['add-to-app']);
   const draft = publish === false;
   // The page first: one that is not there is refused before anything about the app is read.
   const page = await genpage.describe(pageId);
-  const languageCode = await genpage.baseLanguage();
+  const languageCode = viewsOnly ? undefined : await genpage.baseLanguage();
   // The entry is titled with the name the page was given unless the caller typed a title, which is used exactly as typed.
   const entryTitle = title !== undefined ? title : shownName(page.name);
-  const placed = await genpage.placeInApp(appId, {
-    pages: [{ pageId, title: entryTitle }],
-    dataSources: page.dataSources || [],
-    languageCode,
-    // A draft saves and publishes nothing, so it cannot finish a placement an earlier run saved and never published (that IS a publish): the backend
-    // refuses the two together, and a draft asks only for the save.
-    ...(draft ? { publish: false } : { finishIfUnpublished: true }),
-  });
+  let placed;
+  try {
+    placed = await genpage.placeInApp(appId, {
+      pages: viewsOnly ? [] : [{ pageId, title: entryTitle }],
+      dataSources: page.dataSources || [],
+      ...(viewsOnly ? { viewsOnly: true } : { languageCode }),
+      // A draft saves and publishes nothing, so it cannot finish a placement an earlier run saved and never published (that IS a publish): the backend
+      // refuses the two together, and a draft asks only for the save.
+      ...(draft ? { publish: false } : { finishIfUnpublished: true }),
+      ...(viewsOnly && !draft && typeof ports.warn === 'function' ? {
+        publishApp: (send) => {
+          // Advisory only: reporting cannot stop the publish.
+          try { ports.warn(`Publishing app ${appId} for --views-only also publishes every other change saved in the app. Use --draft to save the views without publishing.`); } catch { /* keep publishing */ }
+          return send();
+        },
+      } : {}),
+    });
+  } catch (error) {
+    if (error && error.code === 'publish-owed') error.message += ` ${owedAgain(error.savedViewsOnly === true && !viewsOnly)}`;
+    throw error;
+  }
   const warnings = [...(placed.warnings || [])];
   // A page the SDK holds as raw files has no configuration to read its tables from: nothing is said to be pinned for it, and the gap is said.
   if (page.dataSources === null) warnings.push(`page ${pageId} is held as raw files, so the tables it reads are not known and no view was pinned for it`);
@@ -142,19 +163,21 @@ async function addToApp({ appId, pageId, title, publish }, ports) {
     ok: true,
     appId,
     pageId,
+    ...(viewsOnly ? { viewsOnly: true } : {}),
     added,
-    alreadyPlaced: placed.alreadyPlaced.length > 0,
+    // Asked for the views alone, the navigation was not looked at for the page.
+    ...(viewsOnly ? {} : { alreadyPlaced: placed.alreadyPlaced.length > 0 }),
     ...(added ? { title: entryTitle } : {}),
     appEdited: placed.appEdited === true,
     // A published placement is proven or it fails (a publish that failed is a failure, above), so an edit or a proof means published. A draft published
-    // nothing: what it saved and what runs are said apart, as the backend observed them — never inferred from `appEdited`. (`published` is the negated switch, not a
+    // nothing: what it saved and what runs are said apart, as the backend observed them - never inferred from `appEdited`. (`published` is the negated switch, not a
     // literal: a literal false there is how a script that creates a draft APP reads to sdk-opt-ins.test.js, and this creates none.)
     ...(draft
       ? { published: !draft, pendingPublish: placed.pendingPublish === undefined ? null : placed.pendingPublish, placementState: placed.placementState }
-      : { published: placed.appEdited === true || placed.provedPublished !== undefined }),
+      : { published: placed.appEdited === true || placed.provedPublished !== undefined || placed.viewsPublished === true }),
     pinnedViews: placed.pinnedViews,
     dataSources: page.dataSources || [],
-    languageCode,
+    ...(viewsOnly ? {} : { languageCode }),
     ...(warnings.length ? { warnings } : {}),
   };
 }
@@ -162,14 +185,20 @@ async function addToApp({ appId, pageId, title, publish }, ports) {
 async function removeFromApp({ appId, pageId, allowEmpty, publish }, ports) {
   const { environment: genpage } = takePorts('remove-from-app', ports, PAGE_COMMAND_PORTS['remove-from-app']);
   // A draft's answer carries `published` (false), `pendingPublish`, `placementState` and `liveState` (what the published navigation was read to say), and goes out as it is.
-  const removal = await genpage.removeFromApp(appId, pageId, { allowEmpty, ...(publish === false ? { publish: false } : {}) });
+  let removal;
+  try {
+    removal = await genpage.removeFromApp(appId, pageId, { allowEmpty, ...(publish === false ? { publish: false } : {}) });
+  } catch (error) {
+    if (error && error.code === 'publish-owed') error.message += ' Then run the same command again: it reads the published navigation first, and publishes the app only when that still names the page.';
+    throw error;
+  }
   const { warnings, ...rest } = removal;
   return { ok: true, appId, pageId, ...rest, ...(warnings && warnings.length ? { warnings } : {}) };
 }
 
 async function deletePage({ pageId, allowDestructive }, ports) {
   const { environment: genpage } = takePorts('delete', ports, PAGE_COMMAND_PORTS.delete);
-  // The backend deletes only when told `allowDestructive: true`, and otherwise refuses — after the reads that decide the delete — saying what it would remove.
+  // The backend deletes only when told `allowDestructive: true`, and otherwise refuses - after the reads that decide the delete - saying what it would remove.
   const { warnings, pageId: id, name, fileRows, conversationMessages, historyRemoved, verified } = await genpage.delete(pageId, { allowDestructive });
   return { ok: true, deleted: { pageId: id, name: shownName(name), fileRows, conversationMessages }, historyRemoved, verified, ...(warnings && warnings.length ? { warnings } : {}) };
 }
@@ -178,7 +207,7 @@ async function prepareRefresh({ pageId, file, expectedBaseSha256, outputFile }, 
   const { environment, files } = takePorts('prepare-compiler-refresh', ports, PAGE_COMMAND_PORTS['prepare-compiler-refresh']);
   let target = null;
   const source = files.resolve(file);
-  // The reviewed source is the base of the change, so the proposal is never written over it — under ANY of its names (host/safe-fs.js sameFile: a case alias, a short name,
+  // The reviewed source is the base of the change, so the proposal is never written over it - under ANY of its names (host/safe-fs.js sameFile: a case alias, a short name,
   // a linked folder, a hard link, or a --file that links to the output). parseCommand already refused the same spelling; this asks the file system. Asked before the
   // environment is, and again just before the write, when the output may have been made since.
   const refuseIfSource = () => {
@@ -242,7 +271,7 @@ const ARGS = Object.freeze({
   list: { appId: ['id'], includeUnpublished: ['switch'] },
   download: { pageIds: ['ids', 'required'], outputDirectory: ['text', 'required'], appId: ['id'] },
   types: { dataSources: ['texts', 'required'], outputFile: ['text', 'required'], detail: [Object.keys(DETAIL_LEVELS), 'required'], detailLevel: [Object.values(DETAIL_LEVELS)] },
-  'add-to-app': { appId: ['id', 'required'], pageId: ['id', 'required'], title: ['text'], publish: ['switch'], appDir: ['text'] },
+  'add-to-app': { appId: ['id', 'required'], pageId: ['id', 'required'], title: ['text'], publish: ['switch'], viewsOnly: ['switch'], appDir: ['text'] },
   'remove-from-app': { appId: ['id', 'required'], pageId: ['id', 'required'], allowEmpty: ['switch'], publish: ['switch'], appDir: ['text'] },
   delete: { pageId: ['id', 'required'], allowDestructive: ['switch'] },
   'prepare-compiler-refresh': { pageId: ['id', 'required'], file: ['text', 'required'], expectedBaseSha256: ['text'], outputFile: ['text'] },
@@ -297,6 +326,7 @@ function commandArgsProblems(verb, args) {
       problems.push({ path: ['args', name], problem: `args.${name} must be ${what}` });
     }
   }
+  if (args.viewsOnly === true && args.title !== undefined) problems.push({ path: ['args', 'title'], problem: 'args.title names a navigation entry, and viewsOnly writes none' });
   for (const name of Object.keys(args)) {
     if (!Object.prototype.hasOwnProperty.call(shape, name)) problems.push({ path: ['args', name], problem: `args.${name} is not an argument of ${verb} (known: ${Object.keys(shape).join(', ')})` });
   }

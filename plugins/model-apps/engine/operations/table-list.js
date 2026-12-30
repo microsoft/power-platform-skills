@@ -1,8 +1,8 @@
 'use strict';
-// table.list — the tables of an environment, optionally the ones a search names: { search?, exact?, type?, count, tables: [{ logicalName,
+// table.list - the tables of an environment, optionally the ones a search names: { search?, exact?, type?, count, tables: [{ logicalName,
 // displayName, schemaName, isCustom }], missing? } (engine/read/table-list.js says how, scripts/list-tables.js what each flag means).
 // Read-only. Its port is the environment's one method `findTables(term, options)`: the tables whose logical, schema or display name holds
-// `term` (none: every table), `options` `{ customOnly: true }` for the custom ones — the vendored SDK's findTables, which the command line
+// `term` (none: every table), `options` `{ customOnly: true }` for the custom ones - the vendored SDK's findTables, which the command line
 // binds over its throwaway SDK; a hosted host binds its own. A host that binds no environment port, or one without findTables, is refused
 // CAPABILITY_UNAVAILABLE naming the port before any read. A type outside custom|standard|all is INVALID_INPUT before any read; a failed
 // read is the thrown error, OPERATION_FAILED and kept whole under full diagnostics, so the command line prints its own words.

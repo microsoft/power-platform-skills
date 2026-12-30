@@ -3,7 +3,7 @@
 // blocks a bounded body splits into. Pure, with no I/O; a cohesive part moved out
 // of the contract reader's own file, which is over the line budget.
 
-// An ATX heading: `### A1 — Opportunity relationship` → { level: 3, title: 'A1 — Opportunity relationship' }.
+// An ATX heading: `### A1 - Opportunity relationship` -> { level: 3, title: 'A1 - Opportunity relationship' }.
 function heading(line) {
   const match = /^(#{1,6})[ \t]+(.*?)[ \t]*$/.exec(line);
   return match && match[2] ? { level: match[1].length, title: match[2] } : null;

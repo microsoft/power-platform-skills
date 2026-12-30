@@ -10,7 +10,7 @@
 //   - its HEADERS those a read sends, by name; and signed as the check asks (below).
 // A GET is not a read by being a GET: CalculateRollupField and IncrementKnowledgeArticleViewCount are Web API Functions (GETs) that
 // change data (engine/contract/dataverse-operations.js), and an unbound Function with no parameters is addressed like a collection
-// (`GET /WhoAmI`). So a function is admitted only by its NAME, each listed one by one — never by a pattern — and a first segment
+// (`GET /WhoAmI`). So a function is admitted only by its NAME, each listed one by one - never by a pattern - and a first segment
 // that is not a listed set, metadata set or function is refused.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-data-web-api for the query options and
 // https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublished and
@@ -19,14 +19,14 @@
 // GRANULARITY, and why it is the target and not the request's shape. The list names what may be read, not how: the values of the
 // query options and of the headers are not pinned. A policy admitted shape by shape from recordings refused a real download the
 // first time a legitimate read was not in them (a business rule's processes, read only for a solution that holds one), and every
-// SDK change to a `$select` would do it again — with no safety gain, since every admitted request is a bodyless same-origin GET of a
+// SDK change to a `$select` would do it again - with no safety gain, since every admitted request is a bodyless same-origin GET of a
 // listed target, which an option can only narrow or shape. The list is DERIVED from the code, not collected from recordings:
-// engine/tests/read-policy-inventory.test.js extracts every target in the source forms its walk recognises — literal and resolvable
+// engine/tests/read-policy-inventory.test.js extracts every target in the source forms its walk recognises - literal and resolvable
 // URL arguments at recognised read calls in the engine modules the operation reaches, and a literal walk of the SDK members its read
-// facade exposes — and fails when one is not listed here, or when one listed here is requested by nothing. So a new read written in
+// facade exposes - and fails when one is not listed here, or when one listed here is requested by nothing. So a new read written in
 // those forms fails CI, not a maker's download. CI may miss a read written in a form the walk does not recognise (an aliased receiver,
 // an element access, a computed target with no path text); at run time any UNLISTED TARGET such a read sends is refused by this
-// policy, which is the guarantee — it judges the requests a session sends, not the source syntax that built them, so the form itself
+// policy, which is the guarantee - it judges the requests a session sends, not the source syntax that built them, so the form itself
 // is not refused and a read of a listed target in it is admitted. Each operation lists its own targets; only app.read reads through a session today.
 //
 // The URL is judged as the SDK frames it, which is not uniform: its query builder percent-encodes each value
@@ -36,8 +36,8 @@
 // may frame a continuation link in another case than the request it continues); the QUERY may carry a literal space but no other
 // whitespace or control character, and its option NAMES are matched exactly (a percent-encoded `%24select` is refused).
 //
-// A continuation (@odata.nextLink) is judged as any other request — the service builds it on the same API root with the same options
-// and a $skiptoken — and, besides, must be one the session's answers issued (continuation-chain.js, which folds the case of exactly
+// A continuation (@odata.nextLink) is judged as any other request - the service builds it on the same API root with the same options
+// and a $skiptoken - and, besides, must be one the session's answers issued (continuation-chain.js, which folds the case of exactly
 // the entity sets this policy lists).
 //
 // The two checks it offers share one rule and differ only in who signs:
@@ -48,20 +48,29 @@
 // Both have the signature of the per-send admission check the HTTP client takes (`admitScope(scope, { method, url, body, headers })`),
 // and both ignore the scope: read-only is a property of the session and nothing a request carries can widen it.
 //
+// A session its HOST signs (a hosting service's read run bound to an issuance: ports/credentials.js, ports/http.js) is made with
+// `signing: { mode: 'host', issuanceId }`. Its admitSend then requires NO Authorization, in any letter case - the host adds the
+// signature outside JavaScript - and it gains
+//   admitImage(scope, image)   the immutable image the http port is handed, at the hand-off of every attempt: frozen plain data of
+//                              exactly the image's members, naming the run's issuance, for the Dataverse audience, its headers frozen
+//                              [name, value] pairs - each judged as a header is, so a name given twice is refused as in an object -
+//                              and then held to the same read rule.
+// Without `signing` the policy is the engine-signed one above, unchanged.
+//
 // The policy is the OPERATION's: `app.read` is held to the download's shapes above, `app.teardown.plan` to the preview's own closed
 // list of targets, on the SDK's one API root, with the read options and headers its code sends (teardown-read-shapes.js). The two
-// share the checks before the path — the method, the body, the origin, the characters, the API root — and the header rule's
+// share the checks before the path - the method, the body, the origin, the characters, the API root - and the header rule's
 // refusals of a credential, a tunnelled method and a framing header. A session is made for one operation, and nothing a request
 // carries can move it to the other's.
 
-const { FORBIDDEN_REQUEST_HEADERS, FRAMING_REQUEST_HEADERS } = require('../ports/http.js');
+const { FORBIDDEN_REQUEST_HEADERS, FRAMING_REQUEST_HEADERS, METHOD_OVERRIDE_HEADERS, BOUND_READ_RULES, takeBoundRead } = require('../ports/http.js');
 const { teardownReadOf, TEARDOWN_PLAN_TARGETS, TEARDOWN_PLAN_HEADERS, TEARDOWN_PLAN_API_ROOT } = require('./teardown-read-shapes.js');
 
 const WRITE_REFUSED = 'READ_ONLY_SESSION_WRITE_REFUSED';
 
 const freezeAll = (object) => Object.freeze(Object.fromEntries(Object.entries(object).map(([k, v]) => [k, Object.freeze(v)])));
 
-// app.read's targets: the model-app download (engine/operations/app-read.js) — the app and its components, the solutions that hold
+// app.read's targets: the model-app download (engine/operations/app-read.js) - the app and its components, the solutions that hold
 // it, the artifacts it references, its settings, actions, page projects and theme, and the metadata of its tables. Where each comes
 // from is the inventory test's to say; a hole the source computes (a set picked from a table, a cast from a list) is accounted
 // there by name.
@@ -83,7 +92,7 @@ const APP_READ_TARGETS = Object.freeze({
     }),
     'Microsoft.Dynamics.CRM.RetrieveUnpublished': freezeAll({ binding: 'row', sets: ['systemforms'] }),
   }),
-  // <function>(<Name>='<value>',…): unbound functions, each with its parameters in order, inline, each a quoted name; the first
+  // <function>(<Name>='<value>',...): unbound functions, each with its parameters in order, inline, each a quoted name; the first
   // `required` are always given. RetrieveSetting is the theme capture's (with --include-capabilities):
   // `RetrieveSetting(SettingName='CustomThemeDefinition',AppUniqueName='contoso_app')`.
   unboundFunctions: Object.freeze({
@@ -108,8 +117,10 @@ const READ_QUERY_OPTIONS = Object.freeze(['$select', '$filter', '$orderby', '$ex
 // Their values are not pinned (see GRANULARITY above): none of them can make a GET write.
 const READ_HEADERS = Object.freeze(['accept', 'consistency', 'mscrm.includeunpublished', 'odata-maxversion', 'odata-version']);
 // Every name the Web API reads as "use this other method": X-HTTP-Method is Dataverse's own; the other two are the common
-// spellings a proxy or framework in front of it may honour.
-const TUNNEL_HEADERS = Object.freeze(['x-http-method', 'x-http-method-override', 'x-method-override']);
+// spellings a proxy or framework in front of it may honour. The port's own list (ports/http.js), so a bound read refuses the same.
+const TUNNEL_HEADERS = METHOD_OVERRIDE_HEADERS;
+// The code of a host-signed read whose image is not the one its session admitted (run-transport.js has the same): it ends the run.
+const SIGNER_BINDING_MISMATCH = 'SESSION_SIGNER_BINDING_MISMATCH';
 
 const GUID = '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}';
 const ENTITY_SEGMENT = new RegExp(`^([A-Za-z][A-Za-z0-9_]*)(?:\\((${GUID})\\))?$`);
@@ -122,7 +133,7 @@ const API_ROOT = new RegExp(`^/api/data/(${API_VERSIONS.map((v) => v.replace('.'
 // Characters no admitted URL carries anywhere: controls and every whitespace but the plain space (a request line cannot hold
 // them), a fragment, a backslash (some stacks read it as '/').
 const NEVER_IN_URL = /[\0-\x1f\x7f#\\]|[^\S ]/;
-// What a PATH never carries besides: a space or a percent-encoding — the path is matched as the literal text of the targets.
+// What a PATH never carries besides: a space or a percent-encoding - the path is matched as the literal text of the targets.
 const NEVER_IN_PATH = /[ %]/;
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 // What the explicit managed download (--include-managed) reads beyond app.read's own targets: its restore proves each declaration
@@ -202,7 +213,7 @@ const READ_TARGETS = Object.freeze(Object.fromEntries(OPERATIONS.map((operation)
 // retries and waits as the command it stands for did, so the maker sees no new wait, line or refusal:
 //   - app.read is the download (scripts/download-model-app.js), whose older client had no throttle budget: a Retry-After capped at
 //     a minute an attempt, a long ask waited at that cap and the read tried again, no budget line said. Its re-sends need no
-//     setting here: the host's reading gives each failure the older socket's words (run-transport.js takeReading), and the client
+//     setting here: the host's reading gives each failure the older socket's words (legacy-request.js takeReading), and the client
 //     re-sends a diagnosed failure by them (scripts/tests/run-transport-node-parity.test.js, download-retry-parity.test.js).
 //   - app.teardown.plan is the teardown's dry run, whose client had no budget either (scripts/teardown-model-app.js makeSdk), and
 //     whose reads retried a reset read too (answer-evidence.js mayResendSafeRead): this policy admits only bodyless GETs, so a
@@ -280,7 +291,7 @@ function pathRefusal(path, targets) {
   return `'${first.split('(')[0]}' is not a resource this operation reads`;
 }
 
-// Why the query is not made of read options, or null. Option NAMES are compared as the SDK writes them (`$select=…`, unencoded);
+// Why the query is not made of read options, or null. Option NAMES are compared as the SDK writes them (`$select=...`, unencoded);
 // a name that is percent-encoded, repeated or not a read option is refused. The values are left as framed (see the header).
 function queryRefusal(query) {
   if (query === '') return null;
@@ -297,41 +308,95 @@ function queryRefusal(query) {
 
 // Why the headers are not a read's, or null. Only own, enumerable, string-valued data properties are read, once. `allowed` is
 // what the operation's reads may send: a list of names whose values are not pinned (READ_HEADERS, the download's: see GRANULARITY),
-// or a table of names each with the values it may carry (TEARDOWN_PLAN_HEADERS, the preview's closed list).
+// or a table of names each with the values it may carry (TEARDOWN_PLAN_HEADERS, the preview's closed list). `signed` is who signs:
+// false the caller's request (no Authorization: the engine signs), true the engine's send (exactly one Authorization, its own),
+// 'host-caller' the caller's request of a run its host signs (none: the host signs), or 'host' a read its host signs as it leaves
+// (none in any letter case: the host adds it outside JavaScript). A host-signed read's image gives its headers as frozen [name,
+// value] pairs in their wire order (ports/http-signed.js); each pair is judged as one header, and a name given twice in any letter
+// case is refused as it is in an object (BOUND_READ_RULES.repeatable lists none), which the port takes the same way.
 function headersRefusal(headers, signed, allowed = READ_HEADERS) {
-  if (headers === undefined || headers === null) return signed ? 'it is not signed' : null;
-  if (typeof headers !== 'object' || Array.isArray(headers)) return 'its headers are not an object';
-  if (Object.getOwnPropertySymbols(headers).length) return 'its headers carry a symbol key';
+  if (headers === undefined || headers === null) return signed === true ? 'it is not signed' : null;
+  const listed = headerList(headers, signed);
+  if (typeof listed === 'string') return listed;
   let authorization = 0;
   const named = new Set();
-  for (const name of Object.getOwnPropertyNames(headers)) {
-    const descriptor = Object.getOwnPropertyDescriptor(headers, name);
-    if (!('value' in descriptor) || !descriptor.enumerable) return `its header ${name} is not a plain value`;
-    if (typeof descriptor.value !== 'string') return `its header ${name} is not text`;
+  const repeatable = signed === 'host' && Array.isArray(headers) ? BOUND_READ_RULES.repeatable : [];
+  for (const entry of listed) {
+    // An entry that could not be read is refused where it stands, after the ones before it were judged, as they always were.
+    if (!Array.isArray(entry)) return entry.why;
+    const [name, value] = entry;
     const lower = name.toLowerCase();
     if (TUNNEL_HEADERS.includes(lower)) return `it tunnels a method through ${name}`;
     if (FORBIDDEN_REQUEST_HEADERS.includes(lower)) return `it carries ${name}, a credential or impersonation header`;
     if (FRAMING_REQUEST_HEADERS.includes(lower)) return `it sets ${name}, which only the transport frames`;
     if (lower === 'authorization') {
+      if (signed === 'host') return 'it carries an Authorization; its host signs';
+      if (signed === 'host-caller') return 'it carries its own Authorization; its host signs';
       if (!signed) return 'it carries its own Authorization; only the engine signs';
       authorization += 1;
       continue;
     }
     const values = Array.isArray(allowed) ? (allowed.includes(lower) ? null : undefined) : own(allowed, lower) ? allowed[lower] : undefined;
     if (values === undefined) return `${name} is not a header a read sends`;
-    if (named.has(lower)) return `it sends ${name} twice`;
+    if (named.has(lower) && !repeatable.includes(lower)) return `it sends ${name} twice`;
     named.add(lower);
-    if (values !== null && !values.includes(descriptor.value)) return `${name}: ${descriptor.value} is not a value a read sends`;
+    if (values !== null && !values.includes(value)) return `${name}: ${value} is not a value a read sends`;
   }
-  if (signed && authorization !== 1) return authorization ? 'it is signed twice' : 'it is not signed';
+  if (signed === true && authorization !== 1) return authorization ? 'it is signed twice' : 'it is not signed';
   return null;
+}
+
+// The headers as [name, value] pairs in their order - the first that cannot be read ends the list as { why } - or why none can.
+// An object's own enumerable string-valued data properties; in 'host' mode also a frozen list of frozen pairs (a host-signed
+// read's image), each read by own descriptor - an accessor, a hole, an inherited or an extra member, or a pair that is not two
+// strings, is refused, and no getter runs.
+function headerList(headers, signed) {
+  if (typeof headers !== 'object') return 'its headers are not an object';
+  if (Array.isArray(headers)) return signed === 'host' ? pairList(headers) : 'its headers are not an object';
+  if (Object.getOwnPropertySymbols(headers).length) return 'its headers carry a symbol key';
+  const listed = [];
+  for (const name of Object.getOwnPropertyNames(headers)) {
+    const descriptor = Object.getOwnPropertyDescriptor(headers, name);
+    if (!('value' in descriptor) || !descriptor.enumerable) return [...listed, { why: `its header ${name} is not a plain value` }];
+    if (typeof descriptor.value !== 'string') return [...listed, { why: `its header ${name} is not text` }];
+    listed.push([name, descriptor.value]);
+  }
+  return listed;
+}
+
+// A list's own items by descriptor, or null when it is not a frozen list of exactly its indexes and `length`.
+function ownItems(list, size) {
+  if (!Object.isFrozen(list)) return null;
+  const keys = Reflect.ownKeys(list);
+  const length = Object.getOwnPropertyDescriptor(list, 'length').value;
+  if ((size !== undefined && length !== size) || keys.length !== length + 1) return null;
+  const items = [];
+  for (let i = 0; i < length; i += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(list, String(i));
+    if (descriptor === undefined || !('value' in descriptor)) return null;
+    items.push(descriptor.value);
+  }
+  return items;
+}
+
+function pairList(headers) {
+  const items = ownItems(headers);
+  if (items === null) return 'its header pairs are not a frozen list';
+  const listed = [];
+  for (const item of items) {
+    const pair = Array.isArray(item) ? ownItems(item, 2) : null;
+    if (pair === null || typeof pair[0] !== 'string' || typeof pair[1] !== 'string') return [...listed, { why: 'a header is not a frozen [name, value] pair of text' }];
+    listed.push([pair[0], pair[1]]);
+  }
+  return listed;
 }
 
 /**
  * Why a request is not a read of one of the operation's targets, or null when it is. Pure; reads each field of `request` once.
  * @param {{ method: unknown, url: unknown, headers?: unknown, body?: unknown }} request
- * @param {{ origin: string, signed: boolean, operation: string }} at `origin` the pinned environment origin; `signed` whether the
- *   request is the one leaving (exactly one Authorization) or the caller's (none); `operation` whose targets (OPERATION_READS);
+ * @param {{ origin: string, signed: boolean | 'host' | 'host-caller', operation: string }} at `origin` the pinned environment origin;
+ *   `signed` whether the request is the one leaving (exactly one Authorization) or the caller's (none), or 'host' / 'host-caller'
+ *   the same two of a read its host signs (none either way); `operation` whose targets (OPERATION_READS);
  *   one that is not listed, or none, is refused; `managed` (app.read only) adds a managed restore's targets (MANAGED_READ_ADDITIONS)
  * @returns {string | null}
  */
@@ -360,12 +425,13 @@ function readShapeRefusal(request, { origin, signed, operation, managed = false 
  *   options `operation` the one operation whose targets the session is held to; one that is not listed, or none, is refused when
  *   the policy is made. `profile` the host's (default hosting), which picks how the session retries and waits (SESSION_SETTINGS).
  *   `managed` adds the managed restore's targets (MANAGED_READ_ADDITIONS), only to app.read on the local profile (the explicit
- *   managed download's): anything else asking for it is refused when the policy is made, so a hosting run is never widened
+ *   managed download's): anything else asking for it is refused when the policy is made, so a hosting run is never widened.
+ *   `signing` { mode: 'host', issuanceId } for a hosting run its host signs (see the header); none for the engine's own
  * @returns {Readonly<{ origin: string, operation: string, entitySets: ReadonlyArray<string>, resendSafeReads: boolean,
  *   throttleBudget: boolean, admitCall(scope: unknown, request: object): void, admitSend(scope: unknown, request: object): void,
- *   linkRefusal(url: string): (string | null) }>}
+ *   linkRefusal(url: string): (string | null), admitImage?(scope: unknown, image: object): void }>}
  */
-function createReadPolicy({ origin, operation, makeError, profile = 'hosting', managed = false } = {}) {
+function createReadPolicy({ origin, operation, makeError, profile = 'hosting', managed = false, signing = undefined } = {}) {
   if (typeof origin !== 'string' || !/^https:\/\/[^/]+$/.test(origin)) throw new TypeError('createReadPolicy: origin is a pinned https origin');
   if (typeof operation !== 'string' || !own(OPERATION_READS, operation)) throw new TypeError(`createReadPolicy: operation is ${OPERATIONS.join(' or ')}`);
   if (typeof makeError !== 'function') throw new TypeError('createReadPolicy: makeError is required');
@@ -373,29 +439,74 @@ function createReadPolicy({ origin, operation, makeError, profile = 'hosting', m
   if (managed !== false && !(managed === true && operation === 'app.read' && profile === 'local')) {
     throw new TypeError('createReadPolicy: only a local app.read reads for a managed restore');
   }
+  const hostSigned = hostSigning(signing, profile);
+  const refuse = (why) => {
+    const error = makeError(WRITE_REFUSED, `This operation only reads: a request was refused before it was sent (${why}).`);
+    throw error;
+  };
   const admit = (signed) => (scope, request) => {
     const why = readShapeRefusal(request, { origin, signed, operation, managed });
-    if (why !== null) {
-      const error = makeError(WRITE_REFUSED, `This operation only reads: a request was refused before it was sent (${why}).`);
-      throw error;
-    }
+    if (why !== null) refuse(why);
   };
   const { resendSafeReads, throttleBudget } = SESSION_SETTINGS[operation][profile];
-  // `linkRefusal(url)`: why a GET of `url` would be refused here, or null — the URL rules admitCall applies, as a pure answer that
+  // `linkRefusal(url)`: why a GET of `url` would be refused here, or null - the URL rules admitCall applies, as a pure answer that
   // throws and records nothing. A pager asks it before it follows a response-controlled `@odata.nextLink` (managed/later-pages.js),
   // so a link this session would refuse ends that read as incomplete instead of faulting the session; the sends are judged as before.
   const linkRefusal = (url) => readShapeRefusal({ method: 'GET', url }, { origin, signed: false, operation, managed });
+  // `admitImage(scope, image)`, host signing only: the BOUND READ the http port is handed (ports/http-signed.js), judged at the
+  // hand-off of every attempt by the port's own taker - one owned snapshot, every member read once by descriptor, its numbers and
+  // cancel signal checked, naming the run's issuance, a GET for Dataverse with no body - and then that snapshot held to the same
+  // read rule as every send. The session admitted the call it was made from (admitSend), so an image refused here is not what was
+  // admitted: SIGNER_BINDING_MISMATCH, which ends the run (host-signed-run.js `judge`), never the caller's WRITE_REFUSED.
+  const admitImage = (scope, image) => {
+    const taken = takeBoundRead(image, { issuanceId: hostSigned.issuanceId });
+    const why = taken.ok ? readShapeRefusal({ method: taken.read.method, url: taken.read.url, headers: taken.read.headers }, { origin, signed: 'host', operation, managed }) : taken.why;
+    if (why !== null) throw makeError(SIGNER_BINDING_MISMATCH, `The read about to leave is not the one its session admitted (${why}); nothing was sent.`);
+  };
   return Object.freeze({
-    origin, operation, entitySets: (managed ? MANAGED_READS : OPERATION_READS[operation]).targets.entitySets, resendSafeReads, throttleBudget, admitCall: admit(false), admitSend: admit(true),
+    origin, operation, entitySets: (managed ? MANAGED_READS : OPERATION_READS[operation]).targets.entitySets, resendSafeReads, throttleBudget, admitCall: admit(hostSigned ? 'host-caller' : false),
+    admitSend: admit(hostSigned ? 'host' : true),
     linkRefusal,
+    ...(hostSigned ? { admitImage } : {}),
   });
+}
+
+// The checked signing of a policy: null for the engine's own (none given), or { issuanceId } for a host that signs. Any other
+// value is the wiring's mistake and throws. Only a hosting service's run is signed by its host: a local command-line run (a managed
+// restore among them) always signs its own.
+// Each member is read ONCE, by descriptor (no getter runs, nothing inherited counts), and judged as read; anything that cannot be
+// read so - a Proxy whose trap throws among it - throws the same TypeError.
+function hostSigning(signing, profile) {
+  if (signing === undefined) return null;
+  const values = Object.create(null);
+  try {
+    for (const key of Reflect.ownKeys(signing)) {
+      const d = Object.getOwnPropertyDescriptor(signing, key);
+      values[typeof key === 'string' ? key : '?'] = 'value' in d ? d.value : undefined;
+    }
+    if (Array.isArray(signing) || Object.keys(values).length !== 2) throw new TypeError();
+  } catch {
+    values.mode = undefined;
+  }
+  const { mode, issuanceId } = values;
+  if (mode !== 'host' || typeof issuanceId !== 'string' || issuanceId === '') throw new TypeError('createReadPolicy: signing is { mode: \'host\', issuanceId }');
+  if (profile !== 'hosting') throw new TypeError('createReadPolicy: only a hosting run is signed by its host');
+  return Object.freeze({ issuanceId });
+}
+
+// The signing a transport its host signs shows (run-transport.js `signing`, its issuance's id), read by own descriptor - no getter
+// runs, nothing inherited counts - or undefined for one with none, which makes the policy exactly as before. An accessor throws.
+function signingOf(transport) {
+  const d = Object.getOwnPropertyDescriptor(transport, 'signing');
+  if (d !== undefined && !('value' in d)) throw new TypeError('createSessionRoot: transport.signing is plain data');
+  return d === undefined ? undefined : d.value;
 }
 
 /** Whether `operation` lists read targets (a session of it may read). */
 const readsThroughSession = (operation) => typeof operation === 'string' && own(OPERATION_READS, operation);
 
 module.exports = {
-  createReadPolicy, readShapeRefusal, readsThroughSession, READ_TARGETS, API_VERSIONS, READ_QUERY_OPTIONS, READ_HEADERS, TUNNEL_HEADERS,
+  createReadPolicy, signingOf, readShapeRefusal, readsThroughSession, READ_TARGETS, API_VERSIONS, READ_QUERY_OPTIONS, READ_HEADERS, TUNNEL_HEADERS,
   READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED, READ_POLICY_OPERATIONS: OPERATIONS, READ_SESSION_SETTINGS: SESSION_SETTINGS,
   MANAGED_READ_ADDITIONS,
 };

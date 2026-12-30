@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { parseXml, findAll, findFirst, attr, textOf, childElements } = require('../lib/xml-lite.js');

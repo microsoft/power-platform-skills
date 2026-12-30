@@ -10,7 +10,7 @@ const { refusal } = require('../../transport/retry-policy.js');
 const { HTTP_SEND_HISTORY } = require('../../transport/http-client.js');
 const { outcomeLeftOpen } = require('../../transport/write-outcome.js');
 // Declared forms (forms[].reconcile "declared", host/form-layout-reconcile.js) are dispatched only while their enable flag is on
-// (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
+// (engine/contract/declared-features.js). With it off, no form is declared here - validation refuses `reconcile` on a form - so every form
 // takes the build's own path and every spec sends the requests it always sent.
 const { declaredFeatureOn } = require('../../contract/declared-features.js');
 const { boundRunner } = require('../../managed/bound-runner.js');
@@ -20,30 +20,31 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 const { businessRuleFilter } = require('../../features/process-flows/business-rule-filter.js');
 const { BuildHalt, isDeclaredRuleOn, storeIncarnations } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { diagnosticText } = require('../../contract/token-shapes.js'); const { familiesOf } = require('../../support/sdk-families.js');
 
 // The ONLY supported way to author a business rule: the bound member the modern business-rule
 // designer itself uses. Named here for the warning text so the operator can search for it, and so a
 // rename shows up in one place rather than inside a string.
 //
-// The vendored SDK writes rules through this member or refuses — it no longer compiles a client-side
+// The vendored SDK writes rules through this member or refuses - it no longer compiles a client-side
 // WWF XAML substitute. Environments where the member is undeclared therefore cannot host business
 // rules at all; that is a platform-side rollout, not something a spec can work around.
 const BUSINESS_RULE_MEMBER = 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
 // What an environment that declares the member but has it switched off answers to EVERY create, whatever the rule holds (garbage content
-// included) — the answer a platform feature gate gives, which names nothing:
+// included) - the answer a platform feature gate gives, which names nothing:
 //   POST <env>/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson
 //   HTTP 400  {"error":{"code":"0x80040216","message":"An unexpected error occurred."}}
 // The code is generic (0x80040216 is the platform's "unexpected error"), so it is read together with the status AND the member that was
 // asked, and only for the FIRST create of a build (see isConfirmedBusinessRuleRefusal). Measured on every production-geo environment tried.
 // The SAME answer also comes from a create the platform SAVED and then failed to finish (#482: the workflow row commits, then generating
-// its UiData faults — measured as live, firing rows), so the answer alone never proves nothing was written: the build reads the rule's
+// its UiData faults - measured as live, firing rows), so the answer alone never proves nothing was written: the build reads the rule's
 // definitions again before it calls rules unavailable (refusedCreateWroteNothing, in the business-rules phase).
 const BUSINESS_RULE_SWITCHED_OFF_CODE = '0x80040216';
 
-// True when `err` is the DEFINITIVE answer to the first send of a business-rule create that the platform answers when the member is switched off — the HTTP 400 above to
-// a call of the business-rule member — and nothing in it or behind it leaves the create's outcome open. The SDK throws the answer as
+// True when `err` is the DEFINITIVE answer to the first send of a business-rule create that the platform answers when the member is switched off - the HTTP 400 above to
+// a call of the business-rule member - and nothing in it or behind it leaves the create's outcome open. The SDK throws the answer as
 //   Error 'HTTP 400 from <url>: An unexpected error occurred.'  { code: 'CONNECTION_ERROR', statusCode: 400, url, cause: <the response body> }
-// and, where a push reports it by value, `requireSuccessfulPush` wraps it in a BuildHalt whose `cause` is that error — so the chain is walked rather than only the top.
+// and, where a push reports it by value, `requireSuccessfulPush` wraps it in a BuildHalt whose `cause` is that error - so the chain is walked rather than only the top.
 // The words of the message are never read: the platform answers in the caller's language, the code does not change.
 //
 // A 400 is a refusal OF THE SEND THAT GOT IT, and says nothing of one before it. An earlier send of the same create that got no answer, or a gateway's 5xx, can have
@@ -56,7 +57,7 @@ const BUSINESS_RULE_SWITCHED_OFF_CODE = '0x80040216';
 //     not confirmed: it halts, as it did before this gate. This does not depend on the create being sent only once by anything else.
 // Even then the answer is only a CANDIDATE: a create the platform saved and then failed to finish answers the same 400 (see BUSINESS_RULE_SWITCHED_OFF_CODE). The
 // business-rules phase accepts it only after a fresh, complete read finds no definition of the rule that the snapshot taken just before the push lacked.
-// The member is told by the request, never by a substring of a URL: the build's own reads of the rule's name (workflows?$filter=name eq '…') can quote the member's name.
+// The member is told by the request, never by a substring of a URL: the build's own reads of the rule's name (workflows?$filter=name eq '...') can quote the member's name.
 function isConfirmedBusinessRuleRefusal(err, parse) {
   const chain = [];
   for (let e = err; e && typeof e === 'object' && chain.length < 6 && !chain.includes(e); e = e.cause) chain.push(e);
@@ -76,9 +77,9 @@ function isConfirmedBusinessRuleRefusal(err, parse) {
 
 // Whether a request URL is a call of the business-rule member: a path that ends with it. The create is a POST of
 //   <env>/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson
-// and nothing else the build sends ends so; a query string that quotes the name (…/workflows?$filter=name eq 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson') is not it.
+// and nothing else the build sends ends so; a query string that quotes the name (.../workflows?$filter=name eq 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson') is not it.
 // The path is the writer's url port's answer (engine/ports/url.js: a WHATWG URL's facts, or null), asked against the placeholder base so a
-// relative URL has one; any failure — unreadable text, an unparsable URL, a parse that throws or has no path — is not the member.
+// relative URL has one; any failure - unreadable text, an unparsable URL, a parse that throws or has no path - is not the member.
 function isBusinessRuleMemberUrl(url, parse) {
   try { const { pathname } = parse(String(url), 'https://placeholder.invalid'); return typeof pathname === 'string' && pathname.endsWith(`/${BUSINESS_RULE_MEMBER}`); } catch { return false; }
 }
@@ -87,7 +88,7 @@ function isBusinessRuleMemberUrl(url, parse) {
 //
 // The SDK's condition model is NOT the obvious one, and getting it wrong is SILENT: `updateElement`
 // merges unknown keys onto the node, the serializer ignores them, and the push succeeds with a
-// workflow object model that references none of the author's columns — a rule that deploys,
+// workflow object model that references none of the author's columns - a rule that deploys,
 // activates, and never fires. So the mapping is explicit and the App Spec shape is validated before
 // we get here.
 //
@@ -104,10 +105,10 @@ function isBusinessRuleMemberUrl(url, parse) {
 // uptake. The previous bundle consulted `valueWorkflowType` only for `valueType: 'Clear'` and
 // hard-typed every ordinary literal as `WorkflowAttributeType.String`; the current bundle uses the
 // field for ALL value types, VERBATIM, with no name -> enum mapping of its own
-// (`… : e.valueWorkflowType ?? WorkflowAttributeType.String`).
+// (`... : e.valueWorkflowType ?? WorkflowAttributeType.String`).
 //
-// `WorkflowAttributeType` is a NUMERIC-STRING enum — `{ Boolean:'0' … Money:'7', Picklist:'10',
-// String:'14' … }` — so passing the App Spec's human token would put an out-of-domain value on the
+// `WorkflowAttributeType` is a NUMERIC-STRING enum - `{ Boolean:'0' ... Money:'7', Picklist:'10',
+// String:'14' ... }` - so passing the App Spec's human token would put an out-of-domain value on the
 // wire. MEASURED against the vendored bundle before this mapping existed, the condition literal
 // carried `"String"`, `"Money"`, and even `"NotAWorkflowType"` straight through, while the SDK's own
 // fallback for the same field is `'14'`. Note this hit EVERY rule, not only ones that authored a
@@ -115,11 +116,11 @@ function isBusinessRuleMemberUrl(url, parse) {
 //
 // LIVE-MEASURED that this fails SILENTLY rather than loudly: a build carrying the raw tokens
 // deployed all four probe rules with 0 failures and activated them. The platform does not reject the
-// value, so nothing upstream of a user noticing the rule never fires would surface it — and
+// value, so nothing upstream of a user noticing the rule never fires would surface it - and
 // `--verify` cannot, because it checks existence, duplicate count and statecode, never the rule's
 // WFOM.
 //
-// The ACTION path still types every literal as String on the SDK side, so it is unaffected — the
+// The ACTION path still types every literal as String on the SDK side, so it is unaffected - the
 // asymmetry is deliberate and pinned in business-rules.test.js.
 const WORKFLOW_ATTRIBUTE_TYPE = {
   boolean: '0', customer: '1', datetime: '2', decimal: '3', float: '4', double: '4', integer: '5',
@@ -179,12 +180,12 @@ async function businessRulesPhase(callInputs, attemptState) {
   // 6b. Commands (modern command-bar buttons). One command artifact per entity; a button with a
   //     library+function gets a functional JS on-click action bound to the created web resource.
   //     Pushed via the workspace-owning `provision` client (the appaction lands in the Default
-  //     solution — it's not a standard solution-component type — but is entity-scoped so it shows
+  //     solution - it's not a standard solution-component type - but is entity-scoped so it shows
   //     on the entity's command bar in the app regardless).
   // 6b-pre. Business rules. Additive discover-reconcile like charts/commands: a rule is identified by
   // (entity, name), and re-pushing on every rebuild would stack duplicate rules on the table.
   //
-  // The SDK writes rules ONLY through the bound `CreateProcessWithWfomJson` member — the same one the
+  // The SDK writes rules ONLY through the bound `CreateProcessWithWfomJson` member - the same one the
   // modern business-rule designer uses. It used to compile a client-side WWF XAML fallback when that
   // member faulted; that fallback was DELETED upstream because it covered only 4 of the 7 action
   // types and one clause, so it silently narrowed a rule into something the platform would accept but
@@ -195,7 +196,7 @@ async function businessRulesPhase(callInputs, attemptState) {
   //
   // MEASURED across a broad sample of environments: only a small minority declare the member, so the
   // gate is the COMMON case, not an edge case. Note also that declaring the member is NOT the same as
-  // it working — some environments answer a real push with a server-side `MissingMethodException`,
+  // it working - some environments answer a real push with a server-side `MissingMethodException`,
   // which is a platform defect there rather than anything about the rule. See the
   // `businessRuleApiUnavailable` handling.
   {
@@ -205,29 +206,29 @@ async function businessRulesPhase(callInputs, attemptState) {
     // The two ways a rule is refused "for this environment", and what they allow. `created` counts the rules THIS build created: the
     // switched-off answer (isConfirmedBusinessRuleRefusal) is read as "this environment does not host rules" only while it is the
     // answer to the first create. After a rule was created the environment plainly hosts them, and the same answer is a failure to halt on.
-    // A rule that already existed is not a create — it proves nothing about what the member does now. Nor is a declared rule this run
+    // A rule that already existed is not a create - it proves nothing about what the member does now. Nor is a declared rule this run
     // adopted, or one an earlier run created that this run only proved: only a create this invocation sent and saw answered counts.
     let businessRulesCreated = 0;
     let businessRulesSwitchedOff = false;
     // A rule is skipped only for this ONE reason; anything else still halts. Matching is on the
-    // SDK's documented `code`, never on `err.name` — the bundle is minified, so the class name is a
+    // SDK's documented `code`, never on `err.name` - the bundle is minified, so the class name is a
     // rebuild-unstable string (`Xe`, which is really the base SdkError), and matching it would
     // silently disarm this guard the next time the bundle is rebuilt.
     //
     // The code is looked for along the whole CAUSE CHAIN, not just on the error handed to us,
     // because the SDK signals this condition two different ways and both mean the same thing:
     //   * it THROWS the SdkError (older bundles), which arrives here directly; or
-    //   * `pushArtifact` RESOLVES with `{ saved: false, error }` — the preview rollout is a reported
-    //     no-op rather than a failure — and `requireSuccessfulPush` wraps that into a BuildHalt
+    //   * `pushArtifact` RESOLVES with `{ saved: false, error }` - the preview rollout is a reported
+    //     no-op rather than a failure - and `requireSuccessfulPush` wraps that into a BuildHalt
     //     whose `cause` is the SdkError.
     // Reading only `err.code` matched the first and missed the second, so once the SDK moved this to
-    // a return, every build on an environment without the member HALTED instead of skipping — and
+    // a return, every build on an environment without the member HALTED instead of skipping - and
     // AGENTS.md records that such environments are the common case, not the edge case.
     const businessRuleApiUnavailable = (err) => {
       const codes = errorCodeChain(err);
       // `BUSINESS_RULE_LEFT_DEACTIVATED` must NEVER collapse into this skip. It means a write failed
       // AND the SDK could not put the rule back into the Activated state it found it in, so a live
-      // rule is sitting Draft on the server — reporting that as "this environment cannot host rules"
+      // rule is sitting Draft on the server - reporting that as "this environment cannot host rules"
       // tells the operator the opposite of what they need to act on. The SDK raises it as a distinct
       // code for exactly this reason; honour the distinction here. Nor a typed error whose rule may stand (mayHaveWritten).
       if (codes.includes('BUSINESS_RULE_LEFT_DEACTIVATED') || mayHaveWritten(err)) return false;
@@ -243,11 +244,11 @@ async function businessRulesPhase(callInputs, attemptState) {
       const prefix = `business rule "${name}" on ${entityLogical}: the create answered HTTP 400 ${BUSINESS_RULE_SWITCHED_OFF_CODE}`;
       let after;
       try {
-        after = await provision.queryRecords('workflow', {
+        after = await familiesOf(provision).records.queryRecords('workflow', {
           select: ['workflowid'], filter: businessRuleFilter(name, entityLogical), paginate: true,
         });
       } catch (e) {
-        return { nothing: false, why: `${prefix}, and the read that would show whether the platform saved the rule anyway failed (${String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 200)}), so the build stops instead of calling business rules unavailable here.` };
+        return { nothing: false, why: `${prefix}, and the read that would show whether the platform saved the rule anyway failed (${diagnosticText((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 200)}), so the build stops instead of calling business rules unavailable here.` };
       }
       if (!Array.isArray(after) || after.some((w) => !w || typeof w.workflowid !== 'string' || !w.workflowid.trim())) {
         return { nothing: false, why: `${prefix}, and the read that would show whether the platform saved the rule anyway returned an unreadable id set, so the build stops instead of calling business rules unavailable here.` };
@@ -308,7 +309,7 @@ async function businessRulesPhase(callInputs, attemptState) {
       await runner.run('business-rules', label, async () => {
         const store = bindingGroups && bindingGroups.store;
         // Every write of the rule is screened by the gate of THIS store (its effect record is what makes the write send-once); on the engine route the workflow port binds it, to the store the owner latched.
-        // A build whose client has no gate bound to it — no store (a dry run, no app), or a caller that wired none — stops
+        // A build whose client has no gate bound to it - no store (a dry run, no app), or a caller that wired none - stops
         // here, before any request for the rule.
         if (!store || (workflow ? !require('../../managed/workflow-port-bind.js').workflowPortBound(workflow) : !opts.workflowEffectGate || !opts.workflowEffectGate.boundTo(store))) {
           throw halt('business-rules', label, 'workflow-state-path-unavailable', {
@@ -352,8 +353,8 @@ async function businessRulesPhase(callInputs, attemptState) {
             retryFreshRead,
           }, bound ? boundRunner(bound, 'provision') : undefined);
         } catch (err) {
-          // Every stop of a declared rule is final for this run — a refusal (workflow-edit-refused, rule-drift, …) or a held
-          // attempt is never retried by the runner and never read as a match — save the identity read that met the metadata-cache
+          // Every stop of a declared rule is final for this run - a refusal (workflow-edit-refused, rule-drift, ...) or a held
+          // attempt is never retried by the runner and never read as a match - save the identity read that met the metadata-cache
           // lag of a table this invocation created (managedStop: RETRY.SERVICE). The helper's own halts already are.
           if (err instanceof BuildHalt) throw err;
           throw halt('business-rules', label, (err && typeof err.code === 'string' && err.code) || 'managed-not-settled', { cause: err });
@@ -363,7 +364,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           // first create of this build: once a rule was created here, the environment plainly hosts them and the answer is a failure.
           if (businessRulesCreated > 0) {
             throw halt('business-rules', label, 'business-rule-unavailable-after-create', {
-              cause: refusal(`${label}: the create was refused as if this environment could not host business rules, but this build already created ${businessRulesCreated === 1 ? 'a rule' : `${businessRulesCreated} rules`} here, so the refusal is a failure, not a platform limit: ${String((out.cause && out.cause.message) || out.cause || '').replace(/\s+/g, ' ').slice(0, 300)}`, { code: 'business-rule-unavailable-after-create' }),
+              cause: refusal(`${label}: the create was refused as if this environment could not host business rules, but this build already created ${businessRulesCreated === 1 ? 'a rule' : `${businessRulesCreated} rules`} here, so the refusal is a failure, not a platform limit: ${diagnosticText((out.cause && out.cause.message) || out.cause || '').replace(/\s+/g, ' ').slice(0, 300)}`, { code: 'business-rule-unavailable-after-create' }),
             });
           }
           unavailable = out.cause || refusal('business rules are unavailable in this environment');
@@ -381,7 +382,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
           if (!businessRuleApiWarned && typeof opts.warn === 'function') {
             businessRuleApiWarned = true;
-            opts.warn(`business rules were NOT created: this environment refused the first rule's create with the answer that means business-rule creation is not available on it, and a fresh read showed nothing was created. Everything else in the app was built normally. Use an environment where business-rule creation is available, or drop businessRules[] from the spec. Detail: ${String((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);
+            opts.warn(`business rules were NOT created: this environment refused the first rule's create with the answer that means business-rule creation is not available on it, and a fresh read showed nothing was created. Everything else in the app was built normally. Use an environment where business-rule creation is available, or drop businessRules[] from the spec. Detail: ${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);
           }
           return 'unsupported in this environment';
         },
@@ -411,9 +412,9 @@ async function businessRulesPhase(callInputs, attemptState) {
         continue;
       }
       // Through readFresh (#796): on a table this invocation created the read can meet its metadata-cache lag.
-      const existing = await readFresh(entityLogical, () => provision.queryRecords('workflow', {
+      const existing = await readFresh(entityLogical, () => familiesOf(provision).records.queryRecords('workflow', {
         select: ['workflowid', 'statecode', 'createdon'],
-        // Definition rows only — see businessRuleFilter. Scoped to the entity as well as the name so
+        // Definition rows only - see businessRuleFilter. Scoped to the entity as well as the name so
         // a same-named rule on a DIFFERENT table is not mistaken for this one.
         filter: businessRuleFilter(rule.name, entityLogical),
         // Oldest-first keeps reuse deterministic. Read every matching definition so the warning
@@ -433,20 +434,20 @@ async function businessRulesPhase(callInputs, attemptState) {
             opts.warn(`business rule "${rule.name}" on ${entityLogical}: kept pre-existing same-name rule ${extra.workflowid}; not attributable to this run. Review any desired cleanup separately.`);
           }
         }
-        // Reuse — but a rule that EXISTS is not necessarily a rule that RUNS. A deployed rule left in
+        // Reuse - but a rule that EXISTS is not necessarily a rule that RUNS. A deployed rule left in
         // Draft (statecode 0) is inert, and "exists, so skip" would report success over an app whose
         // logic silently does nothing. Live-hit: a rule deactivated out-of-band stayed Draft across a
-        // rebuild. So reconcile the one thing that is cheap and safe to converge — its state.
+        // rebuild. So reconcile the one thing that is cheap and safe to converge - its state.
         const wantActive = (rule.status || 'Active') === 'Active';
         const isActive = existing[0].statecode === 1;
         if (wantActive !== isActive) {
           // Converge in BOTH directions. Activating a Draft rule was handled from the start; the
           // reverse was not, so a spec changed to `status: "Draft"` left the deployed rule ACTIVE and
-          // still firing — a rebuild that silently ignores the one property it claims to reconcile.
+          // still firing - a rebuild that silently ignores the one property it claims to reconcile.
           //
           // Best-effort, NOT a build halt. A rule can be wedged in a state where the platform refuses
           // both activation and deletion ("Invalid operation - You cannot activate or deactivate this
-          // business rule") — live-observed on a row the SDK's bound member left behind after faulting
+          // business rule") - live-observed on a row the SDK's bound member left behind after faulting
           // during UiData generation (#482). Failing the phase there would make one broken pre-existing
           // rule block the whole app from building, which is worse than an inert rule. The warning
           // says so, and `--verify` reports the rule's real state (see the business-rule block in
@@ -455,7 +456,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           const verb = wantActive ? 'activated' : 'deactivated';
           try {
             await provision.updateRecord('workflow', existingId, target);
-            runner.skip('business-rules', `business rule "${rule.name}" on ${rule.entity} (existed in the wrong state — ${verb})`);
+            runner.skip('business-rules', `business rule "${rule.name}" on ${rule.entity} (existed in the wrong state \u2014 ${verb})`);
           } catch (e) {
             if (typeof opts.warn === 'function') {
               opts.warn(`business rule "${rule.name}" on ${rule.entity} exists but could not be ${verb} (${e && e.message}). It is ${isActive ? 'still running' : 'inert'}. Delete it and rebuild to recreate it cleanly.`);
@@ -463,13 +464,13 @@ async function businessRulesPhase(callInputs, attemptState) {
             runner.skip('business-rules', `business rule "${rule.name}" on ${rule.entity} (exists but could not be ${verb})`);
           }
         } else {
-          runner.skip('business-rules', `business rule "${rule.name}" on ${rule.entity} (exists — reuse; rule edits aren't applied on rebuild, recreate to change)`);
+          runner.skip('business-rules', `business rule "${rule.name}" on ${rule.entity} (exists \u2014 reuse; rule edits aren't applied on rebuild, recreate to change)`);
         }
         result.created.businessRules[`${entityLogical}|${rule.name}`] = existingId;
         // Reconcile solution membership on the REUSE path too, for the same reason the BPF phase
         // does. `addSolutionComponent` is otherwise only reached by the create branch, so a run
-        // where the rule was written but the component add failed — or a rule created by an earlier
-        // build of a DIFFERENT solution — is reused forever and never joins this one, leaving it out
+        // where the rule was written but the component add failed - or a rule created by an earlier
+        // build of a DIFFERENT solution - is reused forever and never joins this one, leaving it out
         // of export/import with nothing in the output saying so. The SDK treats an already-present
         // component as success, so re-issuing it every build is safe; the membership read
         // (solution-membership.js) spares the write when the solution is proven to hold the rule.
@@ -498,21 +499,21 @@ async function businessRulesPhase(callInputs, attemptState) {
         const def = businessRuleDef(rule);
         const art = await provision.createArtifact('businessRule', def);
         // The condition tree is a nested object, so it goes on through the generic element surface
-        // rather than the create payload — mirroring how the SDK's own workflow test authors one.
+        // rather than the create payload - mirroring how the SDK's own workflow test authors one.
         await provision.updateElement('businessRule', art.id, '/rootCondition', def.rootCondition);
         // The push USED to be unable to tell you a rule was wrong: a mis-shaped condition tree was
         // MERGED onto the node, ignored by the serializer, and written as a rule with no clauses and
-        // no actions — HTTP 204, activated, and it never fired.
+        // no actions - HTTP 204, activated, and it never fired.
         //
         // That trap is CLOSED at the source as of the injected-storage re-vendor. The SDK now runs
-        // the business-rule designer's own completeness validator internally on EVERY save — create
-        // and update, Active and Draft — so an incomplete or mis-shaped rule is REFUSED by
+        // the business-rule designer's own completeness validator internally on EVERY save - create
+        // and update, Active and Draft - so an incomplete or mis-shaped rule is REFUSED by
         // `pushArtifact` below, naming the offending clause, and nothing reaches the wire.
         // Measured and pinned in sdk-uptake-contract.test.js ("a wrongly-shaped condition is now
         // REFUSED at push, closing the empty-rule trap"), which asserts both the refusal and that no
         // request was made.
         //
-        // ⚠ The explicit validation call that used to sit HERE is therefore gone, and its removal is
+        // \u26a0 The explicit validation call that used to sit HERE is therefore gone, and its removal is
         // a TIGHTENING rather than a loss of coverage. It invoked the SDK's old business-rule
         // validator method, which no longer exists. The old call was best-effort by design (a bundle
         // without the method must not block a build it cannot judge), so it silently degraded to NO
@@ -525,11 +526,11 @@ async function businessRulesPhase(callInputs, attemptState) {
         // mention in prose as a live call, then demand it back on the vendored bundle.
         // Verify discovery before the push; a malformed workflow id set must not be treated as
         // empty. workflows returns { "workflowid": "<id>" }. This read grants no cleanup authority.
-        const beforeCreate = await provision.queryRecords('workflow', {
+        const beforeCreate = await familiesOf(provision).records.queryRecords('workflow', {
           select: ['workflowid'], filter: businessRuleFilter(rule.name, entityLogical), paginate: true,
         });
         if (!Array.isArray(beforeCreate) || beforeCreate.some((w) => !w || typeof w.workflowid !== 'string' || !w.workflowid.trim())) {
-          throw refusal(`business rule "${rule.name}" on ${entityLogical}: before-create id snapshot is unreadable — refusing to push or delete rules without a complete id set`);
+          throw refusal(`business rule "${rule.name}" on ${entityLogical}: before-create id snapshot is unreadable \u2014 refusing to push or delete rules without a complete id set`);
         }
         let pushed;
         try {
@@ -549,7 +550,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE.workflow, solutionUniqueName: sol.uniqueName });
         // The SDK returns the primary saved id, which is kept. It supplies no receipts for other
         // definitions, so a before/after delta cannot distinguish its retries from concurrent creates.
-        const dupes = await provision.queryRecords('workflow', {
+        const dupes = await familiesOf(provision).records.queryRecords('workflow', {
           select: ['workflowid', 'statecode'],
           filter: businessRuleFilter(rule.name, entityLogical),
           paginate: true,
@@ -563,12 +564,12 @@ async function businessRulesPhase(callInputs, attemptState) {
       }, {
         // An environment that does not declare the bound member cannot host business rules at all.
         // Halting here would abandon a build that has ALREADY created the solution, tables, columns,
-        // forms, views and the app — leaving a half-built app and an error 90% of the way through a
+        // forms, views and the app - leaving a half-built app and an error 90% of the way through a
         // run, for a cause the operator can do nothing about from here.
         //
         // So this degrades the way `app.newLook` already does for its tenant-gated setting: skip the
         // artifact, say so loudly and specifically, and let the rest of the app build. Nothing wrong
-        // is written — the alternative the SDK deleted (compiling a narrowed rule) is precisely what
+        // is written - the alternative the SDK deleted (compiling a narrowed rule) is precisely what
         // must not happen. The skip is recorded on the result so `--verify` and the run summary can
         // report it rather than implying the rules exist.
         skipIf: (err) => {
@@ -587,7 +588,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
           if (!businessRuleApiWarned && typeof opts.warn === 'function') {
             businessRuleApiWarned = true;
-            opts.warn(`business rules were NOT created: ${notCreated} Everything else in the app was built normally. ${remedy} Detail: ${String((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);
+            opts.warn(`business rules were NOT created: ${notCreated} Everything else in the app was built normally. ${remedy} Detail: ${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);
           }
           return reason;
         },

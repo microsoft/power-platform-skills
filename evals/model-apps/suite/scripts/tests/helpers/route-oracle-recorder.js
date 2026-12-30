@@ -636,7 +636,8 @@ function installDraftEvidence({ evidence, written, pluginFile, fold, Module }) {
 //     plugin frames on the stack that called it) and `reach-end` when it settles (`returned`, or `threw` with the error's
 //     code). Wrapped in Module._load before the load returns, so an importer that destructures at load gets the scope too; a call
 //     of the function from inside its own module does not (it never reads the export).
-//   - sdk: [method] — the same, for the named methods of every SDK the entry builds (host/maker-sdk.js createMakerSdk), whose
+//   - sdk: [method] - the same, for the named methods of every SDK the entry builds (host/maker-sdk.js createMakerSdk), by name
+//     and in the family the SDK places each in, whose
 //     `by` frames name the producer that called the SDK: the one way to see a producer the module does not export.
 //   - sends: [pattern] — a send whose `METHOD url` matches carries `from`, the plugin frames on the stack when it reached the
 //     port (an await chain keeps its `async` frames; a callback queue does not, and then the scope stamp is the witness).
@@ -759,8 +760,28 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
     return exported;
   };
   const patterns = (spec.sends || []).map((p) => new RegExp(p));
+  // The plugin reads an SDK's members where the SDK places them (engine/support/sdk-families.js familiesOf), as well as by name: the
+  // families hold the very functions the SDK holds by name, so each one scoped by name is put in its family too, on a copy of the
+  // families (another view of the same session keeps its own) - one read is one scope, whichever way it was reached. The symbol is
+  // the registered one the plugin puts its families under; a tree that has none (a recording's base) has nothing to put.
+  const FAMILIES = Symbol.for('power-platform-skills.model-apps.sdk-families');
+  const scopeFamilies = (sdk, was) => {
+    const own = Object.getOwnPropertyDescriptor(sdk, FAMILIES);
+    if (!own || own.value === null || typeof own.value !== 'object') return;
+    const families = {};
+    for (const [family, members] of Object.entries(own.value)) {
+      families[family] = { ...members };
+      for (const [name, fn] of was) if (members[name] === fn && sdk[name] !== fn) families[family][name] = sdk[name];
+    }
+    try { Object.defineProperty(sdk, FAMILIES, { ...own, value: families }); } catch { /* read-only: its members are said unscoped above */ }
+  };
   return {
-    sdk: (sdk) => { for (const method of spec.sdk || []) scope(sdk, method, `sdk.${method}`); return sdk; },
+    sdk: (sdk) => {
+      const was = (spec.sdk || []).map((method) => [method, sdk && sdk[method]]);
+      for (const method of spec.sdk || []) scope(sdk, method, `sdk.${method}`);
+      if (sdk && (spec.sdk || []).length) scopeFamilies(sdk, was);
+      return sdk;
+    },
     stamp: (op, port) => {
       const within = store.getStore();
       return { ...(within && within.length ? { reach: within } : {}), ...(patterns.some((re) => re.test(op)) ? { from: producers(port) } : {}) };
@@ -784,7 +805,10 @@ function installChild(configFile) {
   const evidenceOut = typeof config.evidence === 'string' ? raw.openSync(config.evidence, 'a') : null;
   const evidence = evidenceOut === null ? null : (event) => raw.writeSync(evidenceOut, `${JSON.stringify(event)}\n`);
   if (evidence) global.__modelAppsRouteOracleEvidence = evidence;
-  const pluginFile = (rel) => path.join(config.pluginDir, ...rel.split('/'));
+  // A module is named as today's plugin lays it out; in a checkout of an older release it is found where that release kept it
+  // (helpers/plugin-layout.js), and an observer of a module the release does not have is not installed.
+  const layout = require('./plugin-layout.js').layoutOf(config.pluginDir);
+  const pluginFile = layout.file;
   const fold = (p) => (process.platform === 'win32' ? String(p).toLowerCase() : String(p));
   const os = require('node:os');
   emit({ ev: 'host', pid: process.pid, platform: process.platform, privateTemp: path.join(os.tmpdir(), typeof process.getuid === 'function' ? `${PRIVATE_TEMP_NAME}-${process.getuid()}` : PRIVATE_TEMP_NAME) });
@@ -988,7 +1012,7 @@ function installChild(configFile) {
   // ordinary dashboard, engine/build/apply-lease-ports.js ordinaryProducer.permit), which keeps the callbacks and calls them at the
   // handoff the run admits. The same records are told here, at that entrance and as those callbacks are called — the run's own
   // checks still decide, over the same arguments, the callbacks only told before each runs, exactly as today's wrapper does.
-  if (config.nodeBridge) {
+  if (config.nodeBridge && layout.has('engine/gates/dispatch-facets.js')) {
     const facets = require(pluginFile('engine/gates/dispatch-facets.js'));
     const made = facets.createDispatchFacets;
     try {
@@ -1035,20 +1059,30 @@ function installChild(configFile) {
     }
     return out;
   };
+  // A view is derived through `withTransport`, or, by the engine over one of its own layers, through the session's AUTHORIZED_VIEW
+  // (engine/transport/write-outcome.js), which keeps the session's write permission: both are observed alike, in place, so a route
+  // tells the same views wherever it derives them. The derivation observed is the session's own, called as it is: the permission is
+  // never read, made or handed on here. Its key is taken from the session's module only once an SDK is made, when that module has
+  // loaded it already, so the recorder loads no plugin module of its own.
   const observeViews = (made, base) => {
     if (!config.nodeBridge || !made || typeof made.withTransport !== 'function') return made;
+    const observing = (derive) => function observedDerivation(wrap, ...more) {
+      const view = ++views;
+      let piece = 0;
+      const observed = typeof wrap === 'function' ? function observedWrap(...given) { return observedPiece(Reflect.apply(wrap, this, given), { view, base, piece: ++piece }); } : wrap;
+      const derived = Reflect.apply(derive, this, [observed, ...more]);
+      if (evidence) evidence({ ev: 'view', view, base, pieces: piece });
+      return observeViews(scoped(derived), `${base}>${view}`);
+    };
     const derive = made.withTransport;
-    try {
-      made.withTransport = function observedDerivation(wrap, ...more) {
-        const view = ++views;
-        let piece = 0;
-        const observed = typeof wrap === 'function' ? function observedWrap(...given) { return observedPiece(Reflect.apply(wrap, this, given), { view, base, piece: ++piece }); } : wrap;
-        const derived = Reflect.apply(derive, this, [observed, ...more]);
-        if (evidence) evidence({ ev: 'view', view, base, pieces: piece });
-        return observeViews(scoped(derived), `${base}>${view}`);
-      };
-    } catch { /* read-only: said below */ }
+    try { made.withTransport = observing(derive); } catch { /* read-only: said below */ }
     if (made.withTransport === derive && evidence) evidence({ ev: 'view-unobserved', base });
+    // A release has no engine and so no session view of its own: only its `withTransport` derivations are observed there. In today's
+    // layout the session's module is loaded already when an SDK is made, so taking its key here rather than first loads nothing new.
+    if (!layout.modern) return made;
+    const { AUTHORIZED_VIEW } = require(pluginFile('engine/transport/write-outcome.js'));
+    const authorized = made[AUTHORIZED_VIEW];
+    if (typeof authorized === 'function') try { made[AUTHORIZED_VIEW] = observing(authorized); } catch { /* read-only: never derived through then */ }
     return made;
   };
   // A gate run's role clients (engine/gates/gate-run.js viewOf: `view.dataverse`, `view['translation-export']`, ...) are views bound
@@ -1299,16 +1333,24 @@ function installChild(configFile) {
     else process.kill(process.pid, 'SIGINT');
     return new Promise(() => {});
   }
-  const transport = require(pluginFile('scripts/host/node-transport.js'));
-  transport.nodeTransport = (envUrl, overrides = {}) => {
-    emit({ ev: 'transport', environment: String(envUrl), overrides: policyOf(overrides) });
-    const given = overrides || {};
-    return { request: (req) => port(req, given) };
-  };
+  // A release has no request port: its sends are Node requests (dataverse-auth.js makeRequest), answered by the release peer below.
+  if (layout.has('scripts/host/node-transport.js')) {
+    const transport = require(pluginFile('scripts/host/node-transport.js'));
+    transport.nodeTransport = (envUrl, overrides = {}) => {
+      emit({ ev: 'transport', environment: String(envUrl), overrides: policyOf(overrides) });
+      const given = overrides || {};
+      return { request: (req) => port(req, given) };
+    };
+  }
   // The engine route's own sends (scripts/host/node/http.js dispatch) are Node requests below every port above. Only in a child
   // its parent started with the parity preload, or for a product-route recording (runEntry `nodeBridge`), are those to the fixture's exact origin answered, by the
   // same port; any other target, `get`, and every direct net/TLS connect stay refused, as do all of them in every other child.
-  if (config.nodeBridge) {
+  // An older release (helpers/plugin-layout.js) sends only in Node's classic form, from dataverse-auth.js makeRequest; its peer
+  // answers that form, whatever kind of recording this is.
+  if (!layout.modern) {
+    const { createReleaseRequest } = require('./release-node-request.js');
+    require('node:https').request = createReleaseRequest({ origin: config.environment, serve: (req) => port(req, {}), refuse: refuse('https.request') });
+  } else if (config.nodeBridge) {
     // A recording of the product route (runEntry `productRoute`) has no preload to bring the logical clock, and needs it: this
     // child freezes Date.now (fixRun), and the engine's node clock re-arms until now() passes a backoff's end, so a retry's wait
     // would never elapse. Only the HTTP client's backoffs are made logical; no file is written (no workDir), so the run's own
@@ -1704,17 +1746,23 @@ function listTree(root) {
 }
 
 // Runs a scenario's set-up (seeding the files it starts from) in a child with the fixed clock and seeded ids, and answers the
-// files it left under the run folder, as `<run>/…` paths with their exact bytes.
-async function seedInputs({ scenarioModule, scenario, workDir, seed }) {
+// files it left under the run folder, as `<run>/…` paths with their exact bytes. `pluginDir` runs the set-up in another checkout,
+// with this suite copied into it (its scenario module is the caller's to name there): an older release (helpers/plugin-layout.js)
+// cannot read the files today's build leaves, so a set-up's prior build there is the release's own. A release's set-up child gets
+// the same fake Azure CLI a recorded run gets (runEntry): its token reads go through it, and today's set-up never reads one.
+async function seedInputs({ scenarioModule, scenario, workDir, seed, pluginDir = PLUGIN_DIR }) {
   const dirs = runFolders(workDir);
-  const config = { mode: 'setup', events: dirs.events, runDir: dirs.run, pluginDir: PLUGIN_DIR, seed, scenarioModule, scenario, setupArgs: { runDir: dirs.run, environment: ENVIRONMENT } };
+  const config = { mode: 'setup', events: dirs.events, runDir: dirs.run, pluginDir, seed, scenarioModule, scenario, setupArgs: { runDir: dirs.run, environment: ENVIRONMENT } };
   fs.writeFileSync(dirs.config, JSON.stringify(config));
   // A set-up's prior build (helpers/route-oracle-org.js) runs in this process through helpers/reach-cli.js on the engine host, as a
   // maker's apply does, over an in-memory socket answered by the scenario's environment (reach-cli.js engineRouteOver).
-  const env = childEnv(dirs, { configPath: '' }, { [CHILD_ENV]: dirs.config });
-  const { status } = await spawnChild(['--require', RECORDER, '-e', SETUP_CODE], { cwd: dirs.run, env, dirs });
+  const release = !require('./plugin-layout.js').layoutOf(pluginDir).modern;
+  const fakeAz = release ? require('./fake-pac.js').installFakePac(dirs.bin, { name: 'az', responses: [{ match: ['account', 'get-access-token'], status: 0, stdout: `${FAKE_TOKEN}\n` }] }) : { configPath: '' };
+  const env = childEnv(dirs, fakeAz, { [CHILD_ENV]: dirs.config });
+  const recorder = pluginDir === PLUGIN_DIR ? RECORDER : path.join(pluginDir, path.relative(PLUGIN_DIR, RECORDER));
+  const { status } = await spawnChild(['--require', recorder, '-e', SETUP_CODE], { cwd: dirs.run, env, dirs });
   if (status !== 0) throw new Error(`the set-up of ${scenario} failed (${status}): ${fs.readFileSync(dirs.stderr, 'utf8')}`);
-  const roots = rootsOf(dirs);
+  const roots = rootsOf(dirs, pluginDir);
   return listTree(dirs.run).filter((e) => !e.dir).map((e) => {
     const bytes = fs.readFileSync(e.abs);
     const text = bytes.toString('utf8');
@@ -1734,14 +1782,19 @@ async function seedInputs({ scenarioModule, scenario, workDir, seed }) {
  * Runs the entry once in a child: `header.inputs` say what it is given, `mode` 'record' answers from the scenario module and
  * 'replay' from `header.completions`. `preloads` are extra `--require`d files after the recorder (a planted fault), `deny`
  * module paths (relative to the plugin) that must not load, and `pluginDir` the plugin copy to run. `buildRoute` is the build route
- * the build command line's child is given (buildRoutePreloads).
+ * the build command line's child is given (buildRoutePreloads). `firstPreloads` are `--require`d BEFORE the recorder: an observer that must be
+ * in place before the recorder itself loads a module of the plugin (helpers/publish-trace-preload.js).
  */
-async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], deny = [], pluginDir = PLUGIN_DIR, evidence = false, supply = null, buildRoute }) {
+async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], firstPreloads = [], deny = [], pluginDir = PLUGIN_DIR, evidence = false, supply = null, buildRoute, credentials = null }) {
   const routePreloads = buildRoutePreloads(header.source.entry, buildRoute);
   const dirs = runFolders(workDir);
   writeInputs(dirs, header.inputs.files);
   const { installFakePac } = require('./fake-pac.js');
-  const fakeAz = installFakePac(dirs.bin, { name: 'az', responses: [{ match: ['account', 'get-access-token'], status: 0, stdout: `${header.inputs.credentials.token}\n` }] });
+  // `credentials`: what the fake Azure CLI answers each token request, in order, the last repeated (fake-pac-program.js `sequence`):
+  // 'token' hands out the header's token, 'refused' fails as an Azure CLI whose sign-in has lapsed does. Without it every request gets the token.
+  const REFUSED = { status: 1, stdout: '', stderr: "ERROR: The refresh token has expired due to inactivity. Please run 'az login' to setup account.\n" };
+  const answers = credentials && credentials.map((c) => (c === 'refused' ? REFUSED : { status: 0, stdout: `${header.inputs.credentials.token}\n`, stderr: '' }));
+  const fakeAz = installFakePac(dirs.bin, { name: 'az', responses: [{ match: ['account', 'get-access-token'], status: 0, stdout: `${header.inputs.credentials.token}\n`, ...(answers ? { sequence: answers } : {}) }] });
   const config = {
     mode, events: dirs.events, runDir: dirs.run, pluginDir, seed: header.replaySeed, deny,
     cancel: header.inputs.cancel || null,
@@ -1761,6 +1814,8 @@ async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], 
   // own sends, below every port, at Node's request: it gets the same bridge and the engine's logical clock, with no preload, so
   // nothing but the run itself writes into its stream. Recorded and replayed alike, since both read the header.
   if (header.source.route === 'product') Object.assign(config, { nodeBridge: true, productRoute: true, environment: header.inputs.environment });
+  // An older release has no request port, so its sends are always answered at Node's request (installChild); it needs the origin.
+  if (!require('./plugin-layout.js').layoutOf(pluginDir).modern) config.environment = header.inputs.environment;
   // The sidecar lives beside the events file, outside the run folder, home and temp the oracle lists.
   if (evidence) config.evidence = path.join(path.dirname(dirs.events), 'evidence.jsonl');
   // The jitter draws another run made, for the parity preload to draw again at their source (helpers/route-parity-clock.js).
@@ -1769,7 +1824,7 @@ async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], 
   const env = childEnv(dirs, fakeAz, { [CHILD_ENV]: dirs.config });
   const cwd = path.join(dirs.run, ...header.inputs.cwd.replace(/^<run>\/?/, '').split('/').filter(Boolean));
   // The route preload is the last, outermost loader hook, so a passive witness among `preloads` still observes the selector itself.
-  const args = ['--require', recorder, ...[...preloads, ...routePreloads].flatMap((p) => ['--require', p]), entryFile(pluginDir, header.source.entry), ...header.inputs.argv];
+  const args = [...firstPreloads.flatMap((p) => ['--require', p]), '--require', recorder, ...[...preloads, ...routePreloads].flatMap((p) => ['--require', p]), entryFile(pluginDir, header.source.entry), ...header.inputs.argv];
   const exit = await spawnChild(args, { cwd, env, dirs });
   // The recorder opens the events file as the child starts, so a child with none died before that (a module that failed to load, or
   // a process Windows could not start): say how it ended and what it printed, not only that the file is missing.

@@ -1,24 +1,24 @@
 'use strict';
 // The `records` port: the state the plugin keeps for itself (fences, receipts, baselines, leases), in a namespace the host confines
-// to the authorized tenant and the real resource (the workspace, the app) — never to the caller's say-so.
+// to the authorized tenant and the real resource (the workspace, the app) - never to the caller's say-so.
 //
 // Reads:
-//   read(name)   → { bytes, version } | null (absent) | { unreadable: kind }
-//   probe(name)  → { present: boolean } | { unreadable: kind } — readable plain-file evidence, without loading all the bytes
-//   list(prefix) → { entries: [{ name, version } | { name, problem }], complete: true } | { overflow: true } | { unreadable: kind }
+//   read(name)   -> { bytes, version } | null (absent) | { unreadable: kind }
+//   probe(name)  -> { present: boolean } | { unreadable: kind } - readable plain-file evidence, without loading all the bytes
+//   list(prefix) -> { entries: [{ name, version } | { name, problem }], complete: true } | { overflow: true } | { unreadable: kind }
 //                  bounded; an entry the host cannot read or does not recognise is reported with a `problem`, never hidden.
 //                  `complete: true` means a BOUNDED enumeration of every name under the prefix, REVALIDATED by a second
-//                  enumeration that agreed with it — not a snapshot: it claims no single instant against other writers, and
+//                  enumeration that agreed with it - not a snapshot: it claims no single instant against other writers, and
 //                  a listing that could not be revalidated is not complete. A host whose enumeration is stable by
 //                  construction (nothing can change the names between two passes) may answer `complete: true` from one
 //                  pass. No port in this contract offers a snapshot.
 // Writes, by the ONE capability the port advertises in `writes` (never emulated, e.g. with a content hash):
 //   'cas'          write(name, bytes, { ifVersion }) and remove(name, { ifVersion }); `ifVersion: null` is an exclusive create.
 //                  Linearizable.
-//   'under-lease'  createExclusive(name, bytes), replaceUnderLease(lease, name, bytes), removeUnderLease(lease, name) — what a file
+//   'under-lease'  createExclusive(name, bytes), replaceUnderLease(lease, name, bytes), removeUnderLease(lease, name) - what a file
 //                  system can honestly give.
 // Every write answers one of, distinctly:
-//   { kind: 'done', version }  (a removal: { kind: 'done' }) — the COMPLETE change is durable for the restart and failure domain
+//   { kind: 'done', version }  (a removal: { kind: 'done' }) - the COMPLETE change is durable for the restart and failure domain
 //                  the store advertises, and any read-back it needs succeeded. Re-reading data still in a buffer is not proof.
 //                  Its readable postcondition, for every write: a read that follows with no other writer between finds
 //                  exactly the bytes written, at that version (a removal or a retirement: absent). A host that committed but
@@ -28,19 +28,19 @@
 //                  is the staged name of that same file's own install (one cut between its link and that name's removal)
 //                  removes the staged name first, as today's continuation does at that point. The record's bytes are untouched;
 //                  a read that answered 'unsafe' (a second name) then reads it.
-//   { kind: 'busy' }           another writer holds it — contention, and only contention. Nothing changed.
+//   { kind: 'busy' }           another writer holds it - contention, and only contention. Nothing changed.
 //   { kind: 'unreadable', unreadable? } the current record cannot be read, so nothing was judged or changed.
-//   { kind: 'uncertain' }      it MAY have committed: the acknowledgment was lost after a possible commit. Never retried implicitly —
+//   { kind: 'uncertain' }      it MAY have committed: the acknowledgment was lost after a possible commit. Never retried implicitly -
 //                  the caller reads before it acts.
-// A call that fails before any effect — an I/O error of the store, not one of the answers above — REJECTS, and changed nothing.
-// Leases: withLease(name, { family, borrow? }, async (lease) => …) lends an OPAQUE active handle and awaits the callback before it
+// A call that fails before any effect - an I/O error of the store, not one of the answers above - REJECTS, and changed nothing.
+// Leases: withLease(name, { family, borrow? }, async (lease) => ...) lends an OPAQUE active handle and awaits the callback before it
 // releases; it resolves { kind: 'held', value } (the callback's value), or { kind: 'busy' } / { kind: 'unreadable' } when the lease
 // was not taken (busy: another holder has it; unreadable: its token cannot be judged); a lock file that cannot be created for a
-// reason other than contention — a persistent I/O error of the folder — REJECTS withLease, and nothing is held. (On Windows a
+// reason other than contention - a persistent I/O error of the folder - REJECTS withLease, and nothing is held. (On Windows a
 // create refused with EPERM is a name another process is still deleting: the record family, which waits, counts it as
 // contention and answers busy at the end of its bound; the app, pages and snapshot families, which answer at once, reject.) A callback that rejects
 // rejects withLease, after the release. `family` names one row of LEASE_TABLE (below), the
-// protocol the plugin's workspace files already follow on disk — a host gives that protocol, it does not invent its own. Every
+// protocol the plugin's workspace files already follow on disk - a host gives that protocol, it does not invent its own. Every
 // lock is a file in the workspace folder the store is confined to, made by an exclusive create; lockNames spells each one:
 //
 //   family    lease name             lock files, taken in this order (lockNames)      wait     live / dead / unknown / no-pid     unreadable token
@@ -49,49 +49,49 @@
 //   pages     the app's unique name  'app-pages.<sha256 of the lower-cased name>.lock', none     busy / reclaim / busy / busy       never reclaimed
 //                                    then 'pages-<the name, case kept, every character
 //                                    outside [A-Za-z0-9_-] spelled '_'>.lock'
-//   snapshot  'apply-snapshot.json'  'apply-snapshot.lock' — ONE for the workspace     none     busy / reclaim / RECLAIM / RECLAIM fresh: busy;
+//   snapshot  'apply-snapshot.json'  'apply-snapshot.lock' - ONE for the workspace     none     busy / reclaim / RECLAIM / RECLAIM fresh: busy;
 //                                                                                                                                aged: reclaimed
 //
 // The pages locks are released in reverse, and when the second is refused the first is given back before the answer.
 // * The app family starts as a build's start does (host/app-operation-lease.js withAppBuildLease): it takes the workspace lease
-// ('apply-snapshot.lock') first — a bounded wait, a --clear-workspace in progress refused at once, every refusal busy — then its
+// ('apply-snapshot.lock') first - a bounded wait, a --clear-workspace in progress refused at once, every refusal busy - then its
 // build lock, which answers at once, and lets the workspace lease go before the callback. A --clear-workspace holds that lease
 // while it moves the folder, so no app lease is taken in a folder about to move. lockNames spells the lock the lease HOLDS.
 //
-// Holders. "dead" is a holder PROVEN gone (its process is known to have exited) — the only reclaim the record, app and pages
+// Holders. "dead" is a holder PROVEN gone (its process is known to have exited) - the only reclaim the record, app and pages
 // locks ever make; "unknown" is one whose death cannot be proven (another machine, another pid namespace, a probe that failed),
 // held however old by those three; "no-pid" is a readable token with a time and no process in it. The snapshot lock keeps
 // today's rule, which this contract states rather than hides: its holder is alive exactly when its token has a numeric time
 // and its pid is a live process HERE. So a token with a time and no pid is reclaimed at once, fresh or not, where every other
-// family holds it; and an unknown holder — another machine's token, another pid namespace's — is judged by whether its pid
+// family holds it; and an unknown holder - another machine's token, another pid namespace's - is judged by whether its pid
 // happens to name a live process here, and reclaimed when it does not (the table's "unknown" is such a holder).
 // A LOCAL lease is advisory: it excludes cooperating writers on ONE machine that take it through these lock files, and claims
 // no coordination across machines nor against a writer that does not take it. Two weaknesses of today's rules are kept as
 // they are, and no host or conformance case claims more: a snapshot lock's creator makes the file and then writes its token,
 // so a creator paused between the two for longer than agedAfterMs can be reclaimed by age while it still runs; and a snapshot
 // token whose pid is absent locally is reclaimed, whichever machine or pid namespace wrote it. An unreadable token proves
-// nothing about its holder and is never reclaimed — except the snapshot lock's, whose holder creates the lock file and then
+// nothing about its holder and is never reclaimed - except the snapshot lock's, whose holder creates the lock file and then
 // writes its token: a fresh one is a holder caught in between (busy), one whose FILE is older than agedAfterMs is abandoned.
-// Every reclaim is exclusive — a '<lock>.reclaim' claim file made by an exclusive create, so of several reclaimers one wins, and
-// it re-reads the raw token it judged before it replaces it — and a release reads the lock, compares it with its own token, and
+// Every reclaim is exclusive - a '<lock>.reclaim' claim file made by an exclusive create, so of several reclaimers one wins, and
+// it re-reads the raw token it judged before it replaces it - and a release reads the lock, compares it with its own token, and
 // removes it only when they are equal: two steps, not one, so a reclaim landing between them is not excluded.
 // The record family waits its bound: it tries again a create another holder refused AND one that failed for a moment (on
 // Windows a lock file being deleted while another process still has it open refuses a create), without blocking the JavaScript
-// owner that must release, then answers busy (or unreadable) — or, for a create that kept failing for a reason other than
+// owner that must release, then answers busy (or unreadable) - or, for a create that kept failing for a reason other than
 // contention, rejects with that error. The other families answer at once (the app family after its workspace lease, above).
 // Case. The app lock and the first pages lock name the app in any case (its unique name is case-insensitive). The legacy pages
-// lock keeps the case, so whether two spellings of it are ONE lock is the volume's answer — one file where the volume folds case,
+// lock keeps the case, so whether two spellings of it are ONE lock is the volume's answer - one file where the volume folds case,
 // as NTFS does by default, two where it does not. A host takes the lock its volume takes; a conformance fixture measures that
 // rule on its own volume and never assumes it from the platform or from how two strings compare.
 //
 // What a lease covers. RECORD_NAMESPACE (below) maps every canonical record name to the lease that covers it and the actions that
 // lease permits, and leaseCovers(family, leaseName, record, action) is that table as a function: a write under a lease is
-// authorized by the lease's family, its name and its handle — never by a name alone, and never by which family used a name first.
+// authorized by the lease's family, its name and its handle - never by a name alone, and never by which family used a name first.
 //   - The app and pages leases cover no record. (Page ownership and publish receipts are each written whole, atomically, inside
 //     the phase that holds those leases; they take no lease of their own.)
 //   - The snapshot lease covers the snapshot record: replaced, created as the first tombstone of an empty workspace (a teardown
 //     erects its fence before its first delete), and removed once the teardown is confirmed.
-//   - A record lease covers its own record: replaced and removed, and created when absent only where its writer creates it —
+//   - A record lease covers its own record: replaced and removed, and created when absent only where its writer creates it -
 //     the configuration state, and the recovery records each written whole under their lease. A record of no known kind is
 //     only replaced or removed. For the configuration state the same handle also covers its quarantine: the archiving marker
 //     and the archive are made by createExclusive (an exclusive create needs no lease), the original state is removed only
@@ -99,15 +99,15 @@
 //     or replaces an existing one. An archive is never replaced or removed under a lease, nor a marker removed.
 // Nesting is the CALLER's obligation, since a store cannot see which caller holds what: the app lease is taken before the pages
 // lease (a page build), before the configuration state's record lease (its recovery, which takes the snapshot lease inside it
-// to invalidate, then goes on under the still-held record lease) and before the snapshot lease (a teardown fence) — each time
+// to invalidate, then goes on under the still-held record lease) and before the snapshot lease (a teardown fence) - each time
 // the app lease of THAT operation's app, not a blanket prerequisite for unrelated records. LEASE_TABLE's `before` lists the
 // families taken first. A store does not prove the nesting: the in-memory host, asked to, checks only that an active app
 // lease on the parent app is held in the store when the nested lease is taken; each operation's own tests prove its order.
 //
 // Only an active handle on the same resource may `borrow` a held lease (a nested build): the same store, the same family, and
-// the WHOLE ordered vector of lock files lockNames gives for the borrowed name, as the volume names them — so a pages lease
+// the WHOLE ordered vector of lock files lockNames gives for the borrowed name, as the volume names them - so a pages lease
 // taken on 'App' is not lent for 'APP' where the volume keeps case (the legacy lock is another file, never taken). It is
-// released only by its holder, after its callback settled AND every borrower it lent the handle to settled — a borrower the
+// released only by its holder, after its callback settled AND every borrower it lent the handle to settled - a borrower the
 // holder did not await included. A borrow begun once the holder's callback has settled is refused.
 // Declared, separately: `persistent` (the state survives a restart) and `coordination` (COORDINATION: which writers the store
 // actually excludes). An in-memory store declares `persistent: false` and its real domain. `families` maps each lease family the
@@ -117,28 +117,28 @@
 // write or remove of a record (by recordRule's family) whose family it advertises 'none' or does not give. An exclusive create
 // (createExclusive) is the volume's own exclusion, needs no lease and is not a right `families` gives. Which records it may
 // make is the namespace's rule (a row's `exclusive`, exclusiveCreateProblem): one the record family covers or one of no known
-// kind — never the snapshot record, which its lease creates as its first tombstone, nor an unguarded kind, which only publish
+// kind - never the snapshot record, which its lease creates as its first tombstone, nor an unguarded kind, which only publish
 // makes; either is misuse. A feature names the
-// families and the write it needs, and is refused where the host cannot give them — never degraded to "records if present".
-// Versions are opaque strings. A host that cannot give versions that never repeat — across a delete, a recreate and an old
-// writer — advertises 'under-lease', not 'cas'.
+// families and the write it needs, and is refused where the host cannot give them - never degraded to "records if present".
+// Versions are opaque strings. A host that cannot give versions that never repeat - across a delete, a recreate and an old
+// writer - advertises 'under-lease', not 'cas'.
 //
 // Unguarded writes. A store may grant, per record KIND (a RECORD_NAMESPACE row's `kind`), the unguarded actions that row
-// names (its `unguarded`: what today's writers write without a lock of their own) — `unguarded: { [kind]: [action] }` —
+// names (its `unguarded`: what today's writers write without a lock of their own) - `unguarded: { [kind]: [action] }` -
 // served by publish(name, bytes, { action, under? }) and retire(name, { under? }), each present exactly when an action it
 // serves is granted. Any other action on a row is refused by the checker. The store authorizes against the grant as it was
 // made, a frozen copy: an action not granted on a kind is misuse, under any lease. An unguarded write is whole and atomic,
 // takes no lock of its own and detects no conflict between writers: the last one wins. 'create' publishes under a name
 // owner.uniqueName minted (the same canonical bytes already there: done, a lost reply reconciled; other bytes: conflict).
-// 'create-if-absent' publishes a name the caller derives: absent → written, done; the same bytes there → kept { version },
-// nothing written, so a retry after a lost acknowledgement answers kept, never conflict; other bytes → conflict. 'replace'
+// 'create-if-absent' publishes a name the caller derives: absent -> written, done; the same bytes there -> kept { version },
+// nothing written, so a retry after a lost acknowledgement answers kept, never conflict; other bytes -> conflict. 'replace'
 // writes whether or not the record is there (the first write creates it), never conflict: done { version } is the version
 // of the canonical bytes now on disk, and a read now returns those canonical bytes. 'retire' removes (the Node host unlinks),
 // and an absent record is done. A publication commits at its rename, a retirement at its removal; a kept writes nothing.
 // Retry is a property of the ROW: its `rename` says whether a rename a sharing lock refuses is retried within its bound,
 // which can wait ('retry': 'page-ownership', 'page-published', as today's writers do), or tried once ('once':
-// 'deployed-baseline', best-effort, exactly as today); a rename that fails answers uncertain. publish → done { version } |
-// conflict | unreadable | uncertain (+ kept for 'create-if-absent'; no conflict for 'replace'); retire → done | unreadable |
+// 'deployed-baseline', best-effort, exactly as today); a rename that fails answers uncertain. publish -> done { version } |
+// conflict | unreadable | uncertain (+ kept for 'create-if-absent'; no conflict for 'replace'); retire -> done | unreadable |
 // uncertain: never busy. A row with `identity` binds its name's id to the body's `id` (identityProblem); breaking it is misuse.
 // Canonical bytes. A store writes the CANONICAL form of the bytes it is given: a host that masks the secrets it noted (the
 // Node host: the tokens this process obtained, as every record writer does today; never the quarantine archive, a verbatim
@@ -147,7 +147,7 @@
 // written. 'create' (a name one process minted) compares the canonical form of its input with the record.
 // One at a time. A host may stage a publication beside its record (the Node host's '<name>.tmp', as today's writer does),
 // and nothing in an unguarded write orders two writers of one name: ONE publication at a time per name is the caller's
-// PRECONDITION — a minted name's one writer, or callers that serialize themselves under the row's outer scope. A held lease
+// PRECONDITION - a minted name's one writer, or callers that serialize themselves under the row's outer scope. A held lease
 // serializes only the callers that take it and wait on each other; it is not a per-name writer queue, and a writer outside
 // that lock can see a record absent before either rename, so 'create-if-absent' is not a volume-level exclusive install.
 // Two publications that break the precondition end last-writer-wins.
@@ -158,10 +158,10 @@
 // refused and nothing is written; a write that committed while its lease was live stays done, its acknowledgement read later
 // or not. A row without `outer` refuses `under`. Admission never substitutes an unguarded action
 // for a leased write, nor the reverse; an unguarded need on a row with `outer` is met only by a store giving one of them.
-// Owner service. `owner` (records-owner.js): stamp(), judge(stamp) → 'alive' | 'dead' | 'unknown', expired(at, now) and
+// Owner service. `owner` (records-owner.js): stamp(), judge(stamp) -> 'alive' | 'dead' | 'unknown', expired(at, now) and
 // uniqueName(kind). 'dead' only for a stamp the host decodes as its own, in exactly a shape it knows; every other stamp,
-// including one that throws, is 'unknown', and 'unknown' is never dead. Expiry is a separate answer — an entry has expired
-// when its age is at least OWNER_EXPIRY_MS (age ≥ window) — and never reclaims a lease.
+// including one that throws, is 'unknown', and 'unknown' is never dead. Expiry is a separate answer - an entry has expired
+// when its age is at least OWNER_EXPIRY_MS (age >= window) - and never reclaims a lease.
 
 const {
   PORT_PROBLEMS, problem, portObject, takeMethod, declared, readMember, ownData, ownArray, readableBytes, nonEmptyText,
@@ -266,7 +266,7 @@ const LEASE_TABLE = freezeAll({
 });
 
 /**
- * Whether a lease of `family` named `leaseName` permits `action` on the record `record` — the namespace, and nothing else.
+ * Whether a lease of `family` named `leaseName` permits `action` on the record `record` - the namespace, and nothing else.
  * @param {'record' | 'app' | 'pages' | 'snapshot'} family TRUSTED
  * @param {string} leaseName TRUSTED
  * @param {string} record TRUSTED
@@ -314,7 +314,7 @@ function lockNames(family, name) {
 }
 
 /**
- * Take a `records` port: the read and lease methods, the declarations, the write methods of the advertised capability — and no
+ * Take a `records` port: the read and lease methods, the declarations, the write methods of the advertised capability - and no
  * write method of the other one, so a method that merely exists is never taken for a capability. Each method is read once and
  * bound; the declarations are copied. Calls nothing.
  * @param {unknown} port
@@ -494,7 +494,7 @@ function takeRecordPublish(value, options = {}) {
  * @param {{ max?: number, bounds?: ReadonlyArray<string> }} [options] TRUSTED: `max`, the most entries a listing may hold (a
  *   non-negative safe integer; anything else throws); `bounds`, given only by a caller that reports WHICH bound a listing met, the
  *   names an overflow may carry as `bound` (`{ overflow: true, bound }`). Without it an overflow is the bare `{ overflow: true }`,
- *   exactly as before — a host or a caller that never heard of `bound` sees no change.
+ *   exactly as before - a host or a caller that never heard of `bound` sees no change.
  * @returns {Readonly<{ problems: ReadonlyArray<object>, value: Readonly<RecordList> | null }>}
  */
 function takeRecordList(value, options = {}) {

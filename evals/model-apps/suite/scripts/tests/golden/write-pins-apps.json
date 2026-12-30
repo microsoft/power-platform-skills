@@ -121,8 +121,8 @@
       "https://contoso.crm.dynamics.com"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\"}\n",
-    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\"}\n",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
     "files": {},
     "requests": []
   },
@@ -193,19 +193,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -259,19 +246,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -769,19 +743,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -916,8 +877,8 @@
       "https://contoso.crm.dynamics.com"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: The user is not a member of the organization.\"}\n",
-    "stderr": "the model-driven apps: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: The user is not a member of the organization.\n",
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): The user is not a member of the organization.\"}\n",
+    "stderr": "the model-driven apps: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): The user is not a member of the organization.\n",
     "files": {},
     "requests": [
       {
@@ -1001,8 +962,8 @@
       "https://contoso.crm.dynamics.com"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Resource not found.\"}\n",
-    "stderr": "the model-driven apps: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Resource not found.\n",
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Resource not found.\"}\n",
+    "stderr": "the model-driven apps: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Resource not found.\n",
     "files": {},
     "requests": [
       {
@@ -1026,8 +987,8 @@
       "https://contoso.crm.dynamics.com"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Number of requests exceeded the limit.\"}\n",
-    "stderr": "the model-driven apps: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Number of requests exceeded the limit.\n",
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Number of requests exceeded the limit.\"}\n",
+    "stderr": "the model-driven apps: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Number of requests exceeded the limit.\n",
     "files": {},
     "requests": [
       {
@@ -1111,8 +1072,8 @@
       "https://contoso.crm.dynamics.com"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Internal error.\"}\n",
-    "stderr": "the model-driven apps: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Internal error.\n",
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Internal error.\"}\n",
+    "stderr": "the model-driven apps: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Internal error.\n",
     "files": {},
     "requests": [
       {

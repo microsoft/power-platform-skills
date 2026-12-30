@@ -118,7 +118,8 @@ const DOWNLOADED_REBUILD_WRITES = {
 // EntitySetName is asked once for the SDK's lifetime (102 when each SDK call that read records asked it again, 26 such reads).
 // 78 with the newer SDK: its fetch of the declared dashboard reads the dashboard's id alone before and after its content
 // (`systemforms(<id>)?$select=formid`), two reads the run makes whether the spec declares status reasons and keys or not.
-const VERIFY_READS_WITHOUT = 78;
+// 67: the collection names of the 11 platform tables it reads are known (engine/transport/dataverse-shim.js KNOWN_SET_NAMES).
+const VERIFY_READS_WITHOUT = 67;
 const VERIFY_READS_ADDED = [
   "GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
   "GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes",

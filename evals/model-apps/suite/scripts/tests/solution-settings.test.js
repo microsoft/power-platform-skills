@@ -1627,9 +1627,12 @@ test('a plugin folder that will not take the work folder does not fail the impor
 });
 
 test('a copy whose protection cannot be set or verified — the private-copy step refuses — is the same failure, however it words the reason: pac is not run and the folder is removed', async () => {
-  for (const [what, refused, reason] of [
+  for (const [what, refused, reason, then = ''] of [
     ['an error with a system code', Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' }), 'EPERM'],
     ['an error with a reason of the plugin\'s own words', Object.assign(new Error('icacls failed'), { code: 'PRIVATE_FOLDER', reason: 'icacls exited 5 restricting the folder to the current user' }), 'icacls exited 5 restricting the folder to the current user'],
+    ['a check that had no answer in time: the same command goes on', Object.assign(new Error('x'), { code: 'PRIVATE_FOLDER', late: true, reason: 'Windows PowerShell did not answer in time when a file\'s access list was read' }),
+      'Windows PowerShell did not answer in time when a file\'s access list was read',
+      ' Run the same command again.'],
     ['an error with neither', new TypeError('x'), 'TypeError'],
   ]) {
     const { request } = importFiles(withFeature(filled()));
@@ -1638,7 +1641,7 @@ test('a copy whose protection cannot be set or verified — the private-copy ste
     const privateFile = (dir) => { folder = dir; throw refused; };
     await assert.rejects(ss.runImport(request, { sdkFirst: stubSdkFirst(toPac()), pac, privateFile }), (err) => {
       assert.strictEqual(err.code, 'PAC_SETTINGS_COPY_FAILED', what);
-      assert.strictEqual(err.message, COPY_FAILED(reason), what);
+      assert.strictEqual(err.message, COPY_FAILED(reason) + then, what);
       assert.strictEqual(err.fallback.code, 'INVALID_ARGUMENT', what);
       assert.ok(!('importJobId' in ss.describeFailure(err)), what);
       return true;
@@ -2046,6 +2049,96 @@ test('the plugin\'s own "got no answer" sentence is shown whole, whatever short 
     assert.strictEqual(err.message, `StageSolution got no answer (${WITHHELD('transport text')}). It was not sent again: the environment may still be working on it, or may have finished.`);
     return true;
   });
+});
+
+// From SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0 on, the SDK writes the url in its status line WITHOUT the query (everything from the first `?` up to a `#`; a fragment stays), while its
+// `url` field keeps the whole url:
+//   url             https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution?tag=1
+//   earlier bundle  HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution?tag=1: <what the service said>
+//   that SDK        HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution: <what the service said>
+// That status line is the SDK's too, rebuilt from the same two fields, so it is kept in front of a withheld text, and the plugin's own "got no answer" sentence behind it is shown whole. `written`
+// makes the error in either spelling as the SDK makes it, so this holds on any bundle; the real bundle's own error is held beside it.
+const QUERIED = `${ENV}/api/data/v9.0/ImportSolution?tag=1`;
+const SHOWN = `${ENV}/api/data/v9.0/ImportSolution`;
+const written = (spelling, status, words, url = QUERIED) => {
+  const at = spelling === 'shown' ? url.replace(/^([^?#]*)\?[^#]*/, '$1') : url;
+  return Object.assign(new Error(`${status > 0 ? `HTTP ${status} from ${at}` : `Transport failure reaching ${at}`}: ${words}`), { code: 'CONNECTION_ERROR', statusCode: status, url });
+};
+
+test('the status line the SDK writes without the url\'s query is a lead too — only when it is the whole status line, `: ` included, of the error\'s own status and url', () => {
+  for (const spelling of ['whole', 'shown']) {
+    const at = spelling === 'shown' ? SHOWN : QUERIED;
+    assert.strictEqual(ss.sdkLead(written(spelling, 400, 'bad')), `HTTP 400 from ${at}: `, spelling);
+    assert.strictEqual(ss.sdkLead(written(spelling, 0, 'no token')), `Transport failure reaching ${at}: `, spelling);
+    // An OData filter holds `: `, and a fragment stays in the shorter spelling: the lead is the status line up to its own `: `.
+    const colon = `${ENV}/api/data/v9.0/ImportSolution?$filter=name eq 'a: b'#f=1`;
+    assert.strictEqual(ss.sdkLead(written(spelling, 400, 'bad', colon)), `HTTP 400 from ${spelling === 'shown' ? `${SHOWN}#f=1` : colon}: `, `${spelling}: a query that holds ": "`);
+  }
+  // The real bundle's error, whichever spelling it writes: the lead is the one its message opens with, and what follows is the service's words.
+  const real = new ConnectionError(QUERIED, 400, 'bad');
+  assert.ok([`HTTP 400 from ${QUERIED}: `, `HTTP 400 from ${SHOWN}: `].includes(ss.sdkLead(real)), real.message);
+  assert.strictEqual(`${ss.sdkLead(real)}bad`, real.message);
+  // A url with no query has one spelling.
+  assert.strictEqual(ss.sdkLead(written('shown', 400, 'bad', SHOWN)), `HTTP 400 from ${SHOWN}: `);
+  // Nothing else is a lead: another query, a path or a name that runs on, another fragment, a separator that is not `: `, another status, the other sentence, prose in front, another url — and the
+  // SDK's bare sentence for a hidden transport reason, which has nothing after it to keep a lead in front of.
+  const queried = (message, statusCode = 400) => Object.assign(new Error(message), { code: 'CONNECTION_ERROR', statusCode, url: QUERIED });
+  for (const [message, statusCode] of [
+    [`HTTP 400 from ${SHOWN}?other=2: bad`], [`HTTP 400 from ${SHOWN}/y: bad`], [`HTTP 400 from ${SHOWN}x: bad`], [`HTTP 400 from ${SHOWN}#g: bad`], [`HTTP 400 from ${SHOWN}:bad`],
+    [`HTTP 400 from ${SHOWN} bad`], [`HTTP 400 from ${SHOWN}. bad`], [`HTTP 401 from ${SHOWN}: bad`], [`Transport failure reaching ${SHOWN}: bad`], [`Before. HTTP 400 from ${SHOWN}: bad`],
+    [`HTTP 400 from ${ENV}/other: bad`], [`HTTP 400 from ${QUERIED}&r=2: bad`], [`Transport failure reaching ${SHOWN}.`, 0], [`Transport failure reaching ${QUERIED}.`, 0], [`HTTP 400 from ${SHOWN}: bad`, 0],
+  ]) assert.strictEqual(ss.sdkLead(queried(message, statusCode)), '', JSON.stringify(message));
+  assert.strictEqual(ss.sdkLead({ message: `HTTP 400 from ${SHOWN}: bad`, url: QUERIED, statusCode: 400 }), '', 'not an Error');
+});
+
+// The import's failure as the plugin reports it, for an SDK entry whose importSolution rejects with `error`.
+const importFailing = async (error, settings) => {
+  const { request } = importFiles(settings);
+  const { sdk } = sdkStub();
+  sdk.importSolution = failAs(error);
+  return ss.runImport(request, { sdkFirst: stubSdkFirst(sdk), importJobId: JOB, readJobLog: async () => null }).then(
+    () => assert.fail('the import was expected to fail'),
+    (err) => ({ message: err.message, code: err.code, statusCode: err.statusCode, importJobId: err.importJobId })
+  );
+};
+
+test('an import failure the SDK words without the url\'s query keeps that status line in front of a withheld text, and a text that only opens like it keeps nothing', async () => {
+  const run = importFailing;
+  for (const spelling of ['whole', 'shown']) {
+    const at = spelling === 'shown' ? SHOWN : QUERIED;
+    // A secret the platform quoted: withheld, and the SDK's status line, the code, the status and the job stay.
+    assert.deepStrictEqual(await run(written(spelling, 400, `value ${SECRET} is not a number`)), { message: `HTTP 400 from ${at}: ${WITHHELD('message')}`, code: 'CONNECTION_ERROR', statusCode: 400, importJobId: JOB }, spelling);
+    assert.deepStrictEqual(await run(written(spelling, 0, `the proxy quoted ${SECRET}`)), { message: `Transport failure reaching ${at}: ${WITHHELD('message')}`, code: 'CONNECTION_ERROR', statusCode: 0, importJobId: JOB }, spelling);
+  }
+  // A text that only opens like the status line keeps nothing in front of what is withheld.
+  for (const message of [`HTTP 400 from ${SHOWN}?other=2: value ${SECRET}`, `HTTP 400 from ${SHOWN}/y: value ${SECRET}`, `HTTP 400 from ${SHOWN}x: value ${SECRET}`]) {
+    assert.strictEqual((await run(Object.assign(new Error(message), { code: 'CONNECTION_ERROR', statusCode: 400, url: QUERIED }))).message, WITHHELD('message'), message);
+  }
+});
+
+test('the plugin\'s own "got no answer" sentence behind the status line the SDK words without the url\'s query is shown whole, whatever short value the file fills in; nothing else is', async () => {
+  const run = importFailing;
+  // The plugin's own sentence for a request that got no answer, quoting `1` — a value the file fills in, of a type nothing here knows, so it is looked for as a whole word.
+  const settings = { EnvironmentVariables: [{ SchemaName: 'new_Text', Value: '1' }], ConnectionReferences: [] };
+  let composed;
+  const client = ss.solutionHttpClient(ENV, { getToken: () => 'dataverse-token', sleep: async () => {}, request: async () => ({ error: 'attempt 1 timed out' }) });
+  await assert.rejects(client.post(`${ENV}/api/data/v9.0/StageSolution`, { CustomizationFile: 'x' }), (err) => { composed = err; return true; });
+  assert.match(composed.message, /\b1\b/, 'the control: the sentence quotes the value');
+  // As the SDK entry wraps a transport rejection (engine/transport/sdk-facade.js): the status line and the client's message, its error attached as the cause after construction.
+  const wrapped = (error, cause) => Object.defineProperty(error, 'cause', { value: cause, enumerable: false, writable: false, configurable: true });
+  for (const spelling of ['whole', 'shown']) {
+    const at = spelling === 'shown' ? SHOWN : QUERIED;
+    assert.strictEqual((await run(wrapped(written(spelling, 0, composed.message), composed), settings)).message, `Transport failure reaching ${at}: ${composed.message}`, `${spelling}: the plugin's own sentence, shown whole`);
+    // The same words under a cause the plugin never made, or with a word added: another party's text, withheld behind the status line.
+    assert.strictEqual((await run(wrapped(written(spelling, 0, composed.message), new Error(composed.message)), settings)).message, `Transport failure reaching ${at}: ${WITHHELD('message')}`, `${spelling}: a cause nothing marks`);
+    assert.strictEqual((await run(wrapped(written(spelling, 0, `${composed.message} Added.`), composed), settings)).message, `Transport failure reaching ${at}: ${WITHHELD('message')}`, `${spelling}: a word added`);
+  }
+  // A status line that is not the SDK's, in front of the plugin's own sentence and its marked cause: nothing is believed, and nothing kept.
+  const misled = wrapped(Object.assign(new Error(`Transport failure reaching ${SHOWN}?other=2: ${composed.message}`), { code: 'CONNECTION_ERROR', statusCode: 0, url: QUERIED }), composed);
+  assert.strictEqual((await run(misled, settings)).message, WITHHELD('message'), 'a lead that is not the SDK\'s');
+  // The real bundle's error, whichever spelling it writes: the plugin's sentence is shown whole, behind the bundle's own status line.
+  const real = wrapped(new ConnectionError(QUERIED, 0, composed.message), composed);
+  assert.strictEqual((await run(real, settings)).message, real.message);
 });
 
 // --- an import the platform refused before it started ----------------------------------------------------------------------------------------

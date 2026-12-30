@@ -1,9 +1,9 @@
 'use strict';
-// What a gate run's refusal of a call proves about the push it interrupted. A call is refused before the socket — by a view
+// What a gate run's refusal of a call proves about the push it interrupted. A call is refused before the socket - by a view
 // of the run (context/scope-lineage.js bindView) once its scope closed or its attempt is over, or by the run itself at the
-// fence or the final leave when that happens after the call was admitted — as a plain Error coded `gate-scope-refused`. A
+// fence or the final leave when that happens after the call was admitted - as a plain Error coded `gate-scope-refused`. A
 // push (one SDK member: an environment variable's definition and then its value, a rule's save and then its publish) makes
-// several calls through ONE view, so the refusal of a later call says nothing about an earlier one — which may have left and
+// several calls through ONE view, so the refusal of a later call says nothing about an earlier one - which may have left and
 // committed. Only the run sees what physically leaves, so the run counts it: at the last hand-off to the port, after every
 // check and just before the port is entered, each admitted request whose method is not a read is counted for the scope it
 // was admitted in and for every scope above it. A retry and a 401 re-send pass through that hand-off again and count again,
@@ -14,14 +14,14 @@
 // A refusal whose scope the run cannot name is marked with an unknown count (null), never zero.
 //
 // The mark is a record under a registered symbol, not a word of the message: the compatibility layer requires nothing of the
-// engine (it re-types a marked refusal as the SDK's GATE_SCOPE_REFUSED and carries the record on; transport/sdk-facade.js),
+// engine (it re-types a marked refusal as the SDK's GATE_SCOPE_REFUSED and carries the record on; transport/dataverse-shim.js),
 // and the configuration classifier (scripts/host/configuration-artifacts.js) reads the same key to class a write as one that
 // sent nothing only when the count is zero. It is defined, non-enumerable, on the refusal where it is made, before the
 // refusal is told to anyone; a refusal already marked keeps its first mark through every later exit.
 //
 // Only the run of a build's write root counts and marks (write-root.js createBuildWriteRoot makes it `typedRefusals`): a build
-// classes what its pushes left by the mark. Every other run — a read or download session, a teardown's apply, an ordinary
-// write root — makes counts that count and mark nothing, so its refusals reach their callers as the plain `gate-scope-refused`
+// classes what its pushes left by the mark. Every other run - a read or download session, a teardown's apply, an ordinary
+// write root - makes counts that count and mark nothing, so its refusals reach their callers as the plain `gate-scope-refused`
 // they always were and no compatibility exit re-types them.
 const { lineageAncestry } = require('../context/scope-lineage.js');
 const { READS } = require('./request-snapshot.js');

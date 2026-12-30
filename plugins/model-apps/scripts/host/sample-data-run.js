@@ -2,7 +2,7 @@
 // The Node host of the engine's sample-data operations (engine/operations/data-plan.js data.plan, data-add.js data.add): the build's
 // sample-data phase run through the engine, over the ports made here from what the build already holds for the phase.
 //
-//   environment — sampleRows(): the spec's own `sampleData`, by reference; withSampleRun(work): `work` gets the build's SDK, its
+//   environment - sampleRows(): the spec's own `sampleData`, by reference; withSampleRun(work): `work` gets the build's SDK, its
 //                 provisioning reads, the data model, the keyless inserts this invocation proved (`seeded`), the object the new ids go
 //                 into (`records`) and, when given, the build's own runner; emit(event) and line(text): the build's progress and its
 //                 warning lines.

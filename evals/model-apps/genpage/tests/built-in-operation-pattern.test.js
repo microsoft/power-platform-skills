@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The generated call of a built-in Dataverse operation, as the evaluator reads a page's source (action-binding-union.js builtInRuntimeProblems).
 //
 // The reference is the pattern plugins/model-apps/references/dataverse-operations.md teaches — read from that document, so the document and the

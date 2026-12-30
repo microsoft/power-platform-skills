@@ -4,7 +4,7 @@
 // after lower-casing, with the raw text breaking a tie between texts that differ only in case. It is a function of the
 // strings alone, so it is the same on every machine and every Node version.
 //
-// `localeCompare` is not: it follows the host's ICU locale and ICU version (Swedish puts "ä" after "z"; the root locale
+// `localeCompare` is not: it follows the host's ICU locale and ICU version (Swedish puts "\u00e4" after "z"; the root locale
 // puts "_" before a digit, code units after it), so a list sorted with it can come out differently on another machine.
 // `toLowerCase`, unlike `toLocaleLowerCase`, is not locale-sensitive either. A missing value (undefined, null) reads as the
 // empty text, so a record without a name sorts first instead of throwing.

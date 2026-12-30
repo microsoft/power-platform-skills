@@ -16,7 +16,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEngine, CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { deploymentEngine, registeredEngine } = require('./helpers/registered-engine.js');
+// Admission is proved through app.plan and app.verify, which the registered hosting profile has 'later' (engine/tests/hosted-scope.test.js
+// pins that refusal): here `profile: 'hosting'` names that profile with those cells on, so every step after the operation cell is
+// proved under hosting as a host gets it once they are open.
+const createEngine = deploymentEngine();
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
 const { planFiles } = require('./helpers/plan-files.js');
@@ -232,7 +237,7 @@ test('admission order: the operation name, then the input snapshot and its shape
   const PROFILES = require('../../../../../plugins/model-apps/engine/profiles/index.js');
   const off = JSON.parse(JSON.stringify(PROFILES.hosting));
   off.operations['app.plan'] = 'off';
-  off.reasons['app.plan'] = 'not offered here';
+  off.reasons['app.plan'] = '[later] not offered here';
   const offEngine = createEngineWithProfile(answeringPorts().ports, off, { capabilities: [...CAPABILITIES] });
   const misshapen = await offEngine.run({ op: 'app.plan', input: { spec: spec(), env: ENV, workspaceDir: 'w', options: {}, extra: 1 } });
   assert.equal(misshapen.error.code, CODES.INVALID_INPUT, 'the shape is checked before the cell');
@@ -388,37 +393,47 @@ test('the profile decides before any hook is read; the warning listener is read 
   }
 });
 
-test('an inline author does no credential work: no token source, identity or redactor is read, so one that throws fails nothing', async () => {
+test('an inline author does no credential work: no token source or identity is read, so one that throws fails nothing; the host\'s redactor, taken when the engine was made, is asked for its answer', async () => {
   const services = { url: { parse: nodeUrlFacts }, facts: { pluginVersion: '2.25.0' } };
   const authors = [['spec.validate', { spec: spec() }], ['spec.lint', { spec: spec() }], ['spec.render', { spec: spec(), view: 'app' }],
     ['spec.render', { spec: spec(), view: 'form' }], ['spec.render', { spec: spec(), view: 'doc' }]];
   for (const [op, input] of authors) {
     for (const [profile, diagnostics] of [['local', 'full'], ['local', 'safe'], ['hosting', 'safe']]) {
       const label = `${op} ${input.view || ''} ${profile}/${diagnostics}`;
-      // Every port read throws and is logged: the token source, the redactor, the implementation port and each capability.
+      // Every port read throws and is logged: the token source, the implementation port and each capability — and the redactor,
+      // after the one read that takes it as the engine is made (this host has none).
       const { ports, log } = instrumentedPorts();
       const envelope = await createEngine(ports, { profile, diagnostics, services, capabilities: [...CAPABILITIES, 'legacy'] }).run({ op, input });
       assert.equal(envelope.ok, true, `${label}: ${JSON.stringify(envelope.error)}`);
       assert.deepEqual(log, [], label);
       // A token source whose identity throws, handed over as a plain port.
-      const identityThrows = { tokens: { read: () => ({ token: null }), now: () => 0, identity() { throw new Error('identity read'); } }, redact() { throw new Error('redactor called'); } };
+      const identityThrows = { tokens: { read: () => ({ token: null }), now: () => 0, identity() { throw new Error('identity read'); } } };
       const answered = await createEngine(identityThrows, { profile, diagnostics, services }).run({ op, input });
       assert.equal(answered.ok, true, `${label}: ${JSON.stringify(answered.error)}`);
+      // The redactor a host handed is asked for the answer of such a run too: one that throws withholds it — the engine's own
+      // diagnostic, or the fixed envelope.
+      const failing = createEngine({ redact() { throw new Error('redactor called'); } }, { profile, diagnostics, services }).run({ op, input });
+      if (diagnostics === 'full') await assert.rejects(failing, (thrown) => thrown.code === 'REDACTOR_CONTRACT' && !/redactor called/.test(thrown.message), label);
+      else assert.deepEqual([(await failing).ok, (await failing).error.code, (await failing).error.outcome], [false, CODES.OPERATION_FAILED, 'unknown'], label);
     }
   }
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // No port touched. The outer ports object is a Proxy whose every trap fails the test, and each top-level member an accessor that
-// does; only the accesses an accepted run makes once admitted are answered, and recorded.
+// does; only the accesses an accepted run makes once admitted are answered, and recorded. ONE read is the engine's when it is made:
+// the host's redactor is taken then, once (`taken()` counts it, `answer.redact` is what it gets — none by default), so that no
+// run, and no refusal, reads the ports for it. Any later read of it is a port touched like any other.
 
 function instrumentedPorts({ answer = {} } = {}) {
   const log = [];
   const target = {};
+  let taken = 0;
   for (const name of ['legacy', ...CAPABILITIES, 'tokens', 'redact']) {
     Object.defineProperty(target, name, {
       enumerable: true,
       get() {
+        if (name === 'redact' && (taken += 1) === 1) return answer.redact;
         log.push(name);
         if (Object.prototype.hasOwnProperty.call(answer, name)) return answer[name];
         throw new Error(`port touched: ${name}`);
@@ -440,7 +455,7 @@ function instrumentedPorts({ answer = {} } = {}) {
     defineProperty: fail('defineProperty'),
     deleteProperty: fail('deleteProperty'),
   });
-  return { ports, log };
+  return { ports, log, taken: () => taken };
 }
 
 // spec.render's cross-field rules are part of admission: an option the chosen view does not take is refused from the snapshot, before
@@ -469,12 +484,12 @@ test("spec.render's inapplicable options are refused in admission, with the comm
   }
 });
 
-test('making an engine reads no property of the ports', () => {
+test('making an engine reads no property of the ports but its redactor, once', () => {
   for (const profile of ['local', 'hosting']) {
-    const { ports, log } = instrumentedPorts();
+    const { ports, log, taken } = instrumentedPorts();
     const engine = createEngine(ports, { profile, capabilities: [...CAPABILITIES, 'legacy'] });
     engine.describe();
-    assert.deepEqual(log, [], profile);
+    assert.deepEqual([log, taken()], [[], 1], profile);
   }
 });
 
@@ -503,7 +518,7 @@ test('every kind of refusal reads no property of the ports', async () => {
   }
 });
 
-test('an accepted run reads only the bindings it declared, and the redactor and token source only when it does credential work', async () => {
+test('an accepted run reads only the bindings it declared, and the token source only when it does credential work', async () => {
   const started = [];
   const files = planFiles({ build: () => { started.push('build'); return { ok: true }; } });
   const { ports, log } = instrumentedPorts({ answer: { files, redact: undefined, tokens: undefined } });
@@ -511,9 +526,10 @@ test('an accepted run reads only the bindings it declared, and the redactor and 
   const envelope = await engine.run(plan(spec(), { options: { livePlan: false } }));
   assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
   assert.deepEqual(started, ['build'], 'the operation started');
-  // An offline plan hands no token to any port, so it reads neither the redactor nor the token source: only its one binding.
+  // An offline plan hands no token to any port, so it does not read the token source: only its one binding. (The redactor its
+  // answer is read with was taken when the engine was made.)
   assert.deepEqual(log, ['files'], `a plan reads its binding and nothing else: ${log.join(', ')}`);
-  // An operation that declares no port reads none: neither a capability, the legacy port, nor the credential ones.
+  // An operation that declares no port reads none: neither a capability, the legacy port, nor the token source.
   const native = instrumentedPorts({ answer: { redact: undefined, tokens: undefined } });
   const validated = await createEngine(native.ports, { profile: 'hosting', capabilities: [...CAPABILITIES], services: SERVICES }).run({ op: 'spec.validate', input: { spec: spec() } });
   assert.equal(validated.ok, true, JSON.stringify(validated.error));
@@ -658,7 +674,7 @@ test('an operation that delegates is handed only the legacy members it declares,
 // to the binding as the engine hands it: the binding's loop over op.legacy must still read, check and hand on every member it lists.
 test('an operation that declares two legacy members is handed those two only, and is refused when one of them is not bound', () => {
   const { pinPorts } = require('../../../../../plugins/model-apps/engine/bindings.js');
-  const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+  const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
   const two = { ...OPERATIONS.find((o) => o.id === 'app.plan'), legacy: ['planBuild', 'planOther'] };
   const input = plan(spec(), { options: { livePlan: false } }).input;
   const watched = (host, reads) => new Proxy(host, { get: (t, k) => { reads.push(k); return t[k]; } });
@@ -715,7 +731,8 @@ test('a binding whose lookup throws keeps its own error: the implementation port
       assert.equal(counter.reads, 1, `${label}: read once`);
       if (diagnostics === 'full') {
         assert.equal(envelope.error.message, 'implementation adapter unavailable', label);
-        assert.equal(envelope.error.cause, boom, `${label}: the very error is the cause`);
+        // The public entry: the thrown text, read; what was thrown is not handed back to a host that embeds the engine.
+        assert.equal(Object.getOwnPropertyDescriptor(envelope.error, 'cause'), undefined, `${label}: the thrown value is not handed back`);
       } else {
         assert.equal(envelope.error.message, `operation '${request.op}' failed; it changed nothing`, label);
         assert.ok(!('cause' in envelope.error), label);
@@ -756,7 +773,6 @@ test("under 'safe', a throw from the token source's identity, the redactor, or a
   const offline = { request: plan(spec(), { options: { livePlan: false } }), capabilities: ['files'] };
   const cases = [
     ['identity()', { ...verifying(), tokens: { read: () => ({ token: null }), now: () => 0, identity() { throw secret; } } }, verify],
-    ['a redact getter', Object.defineProperty(verifying(), 'redact', { enumerable: true, get() { throw secret; } }), verify],
     ['a tokens getter', Object.defineProperty(verifying(), 'tokens', { enumerable: true, get() { throw secret; } }), verify],
     ['a result accessor', { files: planFiles({ build: () => Object.defineProperty({}, 'ok', { enumerable: true, get() { throw secret; } }) }) }, offline],
   ];
@@ -766,6 +782,9 @@ test("under 'safe', a throw from the token source's identity, the redactor, or a
     FAILED_SAFE(envelope, label);
   }
   assert.equal(verified, 0, 'no verification whose credentials failed was dispatched');
+  // The redactor is taken when the engine is made, so a getter of it that throws fails the making — the host's own error, before
+  // any run exists — and never a run.
+  assert.throws(() => createEngine(Object.defineProperty(verifying(), 'redact', { enumerable: true, get() { throw secret; } }), { profile: 'hosting', capabilities: verify.capabilities, services: SERVICES }), (thrown) => thrown === secret);
   // A redactor that throws while the answer is scrubbed (a token was obtained, so it is called). Reading roles from a named
   // environment is a local-only variant of the doc view, so this case runs under local — still with safe diagnostics.
   const token = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.secret';
@@ -860,7 +879,8 @@ test("full diagnostics are a local-host choice: 'full' with the hosting profile 
 // crashes inside it. No registered operation delegates now: app.plan runs in the engine over the build's files port
 // (engine/contract/app-plan-ports.js), and app.verify judges the spec in the engine; the binding is exercised on a descriptor that does.
 
-const untouchable = () => new Proxy({}, { get: (_, key) => { throw new Error(`a port was read: ${String(key)}`); } });
+// (The redactor is taken when an engine is made — none here — and is no port a run reads.)
+const untouchable = () => new Proxy({}, { get: (_, key) => { if (key === 'redact') return undefined; throw new Error(`a port was read: ${String(key)}`); } });
 const ids = (engine) => engine.describe().operations.map((o) => o.id);
 // The read operations hosting has on, in catalogue order; each needs only methods of the environment port (its `calls`), which
 // engine/tests/read-ops.test.js refuses one by one. page.baseCheck is a read too, but hosting has it off: it reads the maker's working tree.
@@ -877,6 +897,9 @@ const READ_INPUTS = {
 };
 
 test('a hosted engine is offered what its capabilities cover, and refuses the rest by the capability it lacks, before any port', async () => {
+  // What a host's capabilities cover, over a copy whose hosting profile has on every operation it has 'later' or closed for now
+  // (engine/tests/hosted-scope.test.js pins the registered cells), so the capability gate is proved for each as it will be once open.
+  const { createEngine } = registeredEngine({ hostingOn: ['app.plan', 'app.build', 'app.verify', 'solution.provision', 'app.list', ...HOSTED_READS, 'solution.addPage', 'dataverse.request'] }).engine;
   const hosted = createEngine(untouchable(), { profile: 'hosting', capabilities: ['files', 'environment'], services: SERVICES });
   assert.deepEqual(ids(hosted), ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.verify', 'solution.provision', 'app.list', ...HOSTED_READS, 'solution.addPage', 'dataverse.request'], 'every operation hosting has on, and this host\'s capabilities cover, is offered: app.plan runs in the engine over the files port, and needs no delegate');
   // The read operations need the environment port and nothing else: a host that does not declare it is not offered them, and each is

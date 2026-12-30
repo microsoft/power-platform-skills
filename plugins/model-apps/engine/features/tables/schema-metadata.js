@@ -3,6 +3,7 @@
 const { odataLit } = require('../../contract/odata.js');
 const { compareText } = require('../../contract/compare-text.js');
 const { labelsByLcid } = require('./lookup-labels.js');
+const { diagnosticText } = require('../../contract/token-shapes.js');
 
 // StatusOptionMetadata carries the State as well as Value, Label and Color. The SDK's choices
 // projection drops State, so it cannot tell an inactive reason from an active one.
@@ -22,7 +23,7 @@ async function readStatusOptions(client, logical) {
     if (!status || !status.OptionSet || !Array.isArray(status.OptionSet.Options)) throw new Error('the response carried no statuscode options');
     return { options: status.OptionSet.Options };
   } catch (err) {
-    return { failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
+    return { failed: (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed' };
   }
 }
 
@@ -77,7 +78,7 @@ function alternateKeysFromMetadata(keys, labelOf, omitted = []) {
   return out.sort((a, b) => compareText(a.schemaName, b.schemaName));
 }
 
-// The columns of a key as one set that compares: their logical names in lower case, sorted — or null when one is not a name, an answer the
+// The columns of a key as one set that compares: their logical names in lower case, sorted - or null when one is not a name, an answer the
 // build cannot read. The platform answers a key's columns in an order of its own, so the order never counts.
 function keyColumnSet(values) {
   return Array.isArray(values) && values.every((v) => typeof v === 'string' && v)
@@ -93,7 +94,7 @@ function alternateKeyMatches(keys, key) {
   });
 }
 
-// The key of `keys` — the `Keys` a read of the table answers, `[{ SchemaName, KeyAttributes }]` — that is over exactly the columns `key`
+// The key of `keys` - the `Keys` a read of the table answers, `[{ SchemaName, KeyAttributes }]` - that is over exactly the columns `key`
 // declares, whatever its name, or null. The platform allows one key per set of columns, so there is at most one; it is the key the platform
 // means when it refuses the create of `key` because a key with the selected attributes already exists (host/entity-provision.js,
 // KEY_OVER_SAME_COLUMNS).
@@ -105,7 +106,7 @@ function alternateKeyOverColumns(keys, key) {
 }
 
 // Whether two lists of key columns are the same set (keyColumnSet): the comparison the build makes of a key the environment holds with one the
-// spec declares, here for two lists of names — two keys of one spec, say.
+// spec declares, here for two lists of names - two keys of one spec, say.
 function sameKeyColumnSet(a, b) {
   const wanted = keyColumnSet(b);
   return !!wanted && wanted.length > 0 && sameKeyColumns(keyColumnSet(a), wanted);

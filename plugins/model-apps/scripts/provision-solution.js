@@ -23,7 +23,7 @@ const { odataLit } = require('../engine/contract/odata.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { findPublisher: findPublisherWith } = require('../engine/features/solution/provision.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js'); const { familiesOf } = require('../engine/support/sdk-families.js');
 
 /**
  * Finds the publisher to use for the solution (engine/features/solution/provision.js): the one named, else the environment's
@@ -33,7 +33,7 @@ const { makeWritesBlocking } = require('./host/output-redaction.js');
  * @returns {Promise<{publisherid: string, uniquename: string, customizationprefix: string}|null>}
  */
 function findPublisher(sdk, publisherUniqueName) {
-  return findPublisherWith((table, options) => sdk.queryRecords(table, options), publisherUniqueName);
+  return findPublisherWith((table, options) => familiesOf(sdk).records.queryRecords(table, options), publisherUniqueName);
 }
 
 /**
@@ -48,7 +48,7 @@ function findPublisher(sdk, publisherUniqueName) {
  * method up at call time, as the script's own calls did: an invalid name is refused before the SDK is touched, and an SDK without
  * a method fails at that call with the same TypeError.
  * @param {object} args - { envUrl, uniqueName, friendlyName, description?, version?, publisherUniqueName? }
- * @param {object} deps - { sdk } — the maker SDK client (or a test's stand-in with queryRecords and createSolution)
+ * @param {object} deps - { sdk } - the maker SDK client (or a test's stand-in with queryRecords and createSolution)
  */
 async function runProvisionSolution(args, deps) {
   // A null optional field is absent: the released script read each with `||`, so null took its default, and the engine's input
@@ -60,7 +60,7 @@ async function runProvisionSolution(args, deps) {
   const engine = createNodeEngine({
     env: process.env,
     capabilities: ['environment'],
-    environment: { queryRecords: (table, options) => sdk.queryRecords(table, options), createSolution: (request) => sdk.createSolution(request) },
+    environment: { queryRecords: (table, options) => familiesOf(sdk).records.queryRecords(table, options), createSolution: (request) => sdk.createSolution(request) },
   });
   // An omitted flag is undefined, which encodeRequest leaves out, so the snapshot sees only what was given.
   const answer = await engine.run({ op: 'solution.provision', input: { uniqueName, friendlyName, description, version, publisherUniqueName } });
@@ -81,7 +81,7 @@ async function main() {
   });
   if (flagError) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ ${flagError}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${flagError}\n${USAGE}\n`);
     process.exit(1);
   }
   if (positional.length < 3) {

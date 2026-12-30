@@ -1,8 +1,8 @@
 'use strict';
-// dataverseOperation.list — the built-in Dataverse operations a generative page may bind, exactly WhoAmI and RetrieveVersion, from the
+// dataverseOperation.list - the built-in Dataverse operations a generative page may bind, exactly WhoAmI and RetrieveVersion, from the
 // reviewed catalogue (engine/contract/dataverse-operations.js, checked by engine/features/pages/dataverse-operation-offer.js). It asks
 // the environment nothing: no token, no request, no port. The catalogue is what is offered, not a check that an environment has an
-// operation, that the page player can call it, or that the signed-in user may — the answer says so (`verification`).
+// operation, that the page player can call it, or that the signed-in user may - the answer says so (`verification`).
 //
 // A catalogue that cannot be read, or is not exactly the reviewed pair, offers NOTHING: the run fails with the one reviewed sentence
 // (OPERATION_FAILED, details.reason 'catalogue_unavailable'), never a partial or widened list.

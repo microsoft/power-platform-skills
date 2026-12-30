@@ -6,7 +6,7 @@
 //   FATAL_KEEP_BOM   a sequence that is not UTF-8 is refused (null); a leading byte order mark is kept as U+FEFF.
 //                    = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }) (scripts/host/genpage-sdk.js, configuration-create-state.js).
 //   FATAL_STRIP_BOM  refused the same way; ONE leading mark is dropped.
-//                    = new TextDecoder('utf-8', { fatal: true }) — the page write's decode (engine/features/pages/content.js, sourceText), also exported as
+//                    = new TextDecoder('utf-8', { fatal: true }) - the page write's decode (engine/features/pages/content.js, sourceText), also exported as
 //                    decodeUtf8Fatal: a page sent with a byte replaced is not the page that was checked.
 //   REPLACE          each maximal ill-formed subpart becomes one U+FFFD; a leading mark is kept.
 //                    = Buffer#toString('utf8') and new TextDecoder('utf-8', { ignoreBOM: true }) (zip and storage reads).
@@ -14,8 +14,8 @@
 //
 // What "not UTF-8" is, and where a replacement goes, follow the WHATWG Encoding Standard's UTF-8 decoder
 // (https://encoding.spec.whatwg.org/#utf-8-decoder), which TextDecoder and Node implement: an overlong form, a surrogate code point
-// (U+D800–U+DFFF), a code point above U+10FFFF, a continuation byte with no lead, and a sequence the input ends inside are all errors — the
-// byte sequences RFC 3629 §3–4 excludes from UTF-8 (https://www.rfc-editor.org/rfc/rfc3629). On an
+// (U+D800-U+DFFF), a code point above U+10FFFF, a continuation byte with no lead, and a sequence the input ends inside are all errors - the
+// byte sequences RFC 3629 section 3-4 excludes from UTF-8 (https://www.rfc-editor.org/rfc/rfc3629). On an
 // error the byte that broke a sequence is read again as the start of the next one, so <E2 82 41> is U+FFFD then 'A'. `lower`/`upper` below are
 // that algorithm's "UTF-8 lower boundary" and "UTF-8 upper boundary" for the second byte.
 //

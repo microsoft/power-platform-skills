@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=recorded kind=golden
-// SCHEDULE REPLAY, PROCESS ID: the replays' traces mask the process id only where the run writes it (helpers/replay-trace.js pidSites).
+// TRACE PROCESS IDS: the replays and data-fix parity probes mask process ids only at the sites in helpers/trace-pid.js.
 // When the mask matched the id anywhere between two separators, a run whose process id equalled a whole group of a fixture's GUID
 // (2988 in an attribute's metadata id, 9112 in a page's id) printed that GUID as `…-<pid>-…`, and the held replays differed from their
 // recordings on such a run only. The whole check runs here under planted process ids — those two, and 98, a run of digits inside an id
@@ -52,6 +52,44 @@ test('the process id is masked in the fields and temporary names that carry it, 
   ];
   for (const text of kept) assert.equal(mask(text), text, text);
 });
+
+for (const pid of [8000, 4000]) {
+  test(`parity probes keep GUID groups that equal PID ${pid} without exposing PID-bearing names`, () => {
+    const planted = path.join(__dirname, 'helpers', 'planted-pid-preload.js');
+    const parity = path.join(__dirname, 'helpers', 'data-fix-parity-preload.js');
+    const root = makeTempDir(`parity-pid-${pid}-`);
+    const app = path.join(root, 'app');
+    const tmp = path.join(root, 'tmp');
+    fs.mkdirSync(app);
+    fs.mkdirSync(tmp);
+    const entry = path.join(app, '.data-fix', '00000000-0000-4000-8000-000000000003', 'plan.json');
+    const workspace = path.join(tmp, `data-fix-${pid}-000001`, `.owner.json.${pid}.cx4dcpk2fae.tmp`);
+    const hold = path.join(tmp, `.hold-0a1b2c3d-${pid}-1c94d8`);
+    const proc = `/proc/${pid}/stat`;
+    const status = `/proc/${pid}/status`;
+    const trace = path.join(root, 'trace.json');
+    const r = spawnSync(process.execPath, ['--require', planted, '--require', parity, '--eval',
+      'for (const file of process.argv.slice(1)) require("node:fs").existsSync(file)',
+      entry, workspace, hold, proc, status], {
+      env: {
+        ...process.env, PLANTED_PID: String(pid), TEMP: tmp, TMP: tmp, TMPDIR: tmp, FAKE_DATA_FIX_PLUGIN: PLUGIN_ROOT,
+        PARITY_CLOCK_AT: '2025-01-02T03:04:05.000Z', PARITY_APP: app, PARITY_TRACE: trace,
+      },
+      encoding: 'utf8',
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(fs.readFileSync(trace, 'utf8')), {
+      modules: ['<helpers>/planted-pid-preload.js', '<helpers>/data-fix-parity-preload.js'],
+      probes: [
+        ['existsSync', '<app>/.data-fix/00000000-0000-4000-8000-000000000003/plan.json'],
+        ['existsSync', '<tmp>/data-fix-<pid>-000001/.owner.json.<pid>.cx4dcpk2fae.tmp'],
+        ['existsSync', '<tmp>/.hold-0a1b2c3d-<pid>-1c94d8'],
+        ['existsSync', '/proc/<pid>/stat'],
+        ['existsSync', status],
+      ],
+    }, `parity trace with PID ${pid}`);
+  });
+}
 
 for (const pid of PLANTED) {
   test(`every recorded replay gives its recorded trace when the run's process id is ${pid}`, { timeout: 10 * 60 * 1000, skip }, () => {

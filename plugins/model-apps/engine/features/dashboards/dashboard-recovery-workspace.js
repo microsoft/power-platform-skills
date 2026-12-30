@@ -26,18 +26,19 @@ const { incomplete, refusingRunner, boundRunner } = require('../../managed/bound
 // Loaded lazily, by the one accessor below: only a declared dashboard's retained create copy is read through it, and a
 // default build must not load the stable-identity modules creates-local.js depends on (creates-port.test.js).
 const createsLocal = () => require('../../managed/creates-local.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const KIND = 'dashboard';
 
 /**
  * The maker's copy at `id`, read only locally: a pending create's draft, or a synced copy with edits (the SDK does not
- * refresh a dirty copy on a read). Anything else — a clean copy, which a read could refresh over, none, or one the SDK
- * cannot read consistently — answers null (creates-local.js readLocalCreateState). preflightDashboard reads it the same way.
+ * refresh a dirty copy on a read). Anything else - a clean copy, which a read could refresh over, none, or one the SDK
+ * cannot read consistently - answers null (creates-local.js readLocalCreateState). preflightDashboard reads it the same way.
  */
 async function localCopy(sdk, id, pendingOnly = false) {
   const local = await createsLocal().readLocalCreateState(sdk, KIND, id);
   if (local.state === 'pending') return local.draft;
-  if (local.state === 'synced' && local.dirty && !pendingOnly) return await sdk.getArtifact(KIND, id);
+  if (local.state === 'synced' && local.dirty && !pendingOnly) return await familiesOf(sdk).session.getArtifact(KIND, id);
   return null;
 }
 
@@ -128,8 +129,8 @@ function permitFacet(facet) {
 const guid = (v) => (typeof v === 'string' ? v.replace(/[{}]/g, '').toLowerCase() : '');
 
 /**
- * The dashboard workspace scope a declared dashboard's build opens on the engine route. It names its declared create target —
- * the catalog row a create of it makes (dashboard-reconcile.js resolveCreate) — only when its settle can create: no committed
+ * The dashboard workspace scope a declared dashboard's build opens on the engine route. It names its declared create target -
+ * the catalog row a create of it makes (dashboard-reconcile.js resolveCreate) - only when its settle can create: no committed
  * group binds it, the spec pins no id, its name found no row, and a pending attempt, if any, is that same row's. The lease then
  * answers each of its selections the dry create of that row, and refuses a permit or a receipt of any other row.
  * @param {{purpose: string, operation: string, base: string}} scope

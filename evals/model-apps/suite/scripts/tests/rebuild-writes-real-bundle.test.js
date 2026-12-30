@@ -29,6 +29,7 @@ installBuildFailureDiagnostics(test);
 const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
+const { familiesWith, ownFamilies, FAMILIES } = require('./helpers/sdk-views.js');
 
 const COMPONENT = { view: 26, chart: 59, form: 60 };
 const dirs = [];
@@ -89,16 +90,16 @@ function formlessSpec(viewColumns, chartDescription) {
 // workspace directory, as every CLI run does.
 function scenario(fakeOptions = {}) {
   const fake = createFakeDataverse({ entities: ENTITIES, ...fakeOptions });
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rebuild-writes-'));
+  let dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rebuild-writes-'));
   dirs.push(dir);
-  const sdkOver = async (workspace = dir, { withoutDiff = false } = {}) => {
-    const real = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspace), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: fake.httpClient });
+  const sdkOver = async (workspace = dir, { withoutDiff = false, httpClient, storage = createNodeWorkspaceStorage(workspace) } = {}) => {
+    const real = createMakerSdk({ workspaceStorage: storage, instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: httpClient || fake.httpClient, createRecovery: 'adoptExact' }); // the recovery the build's own SDK is made with
     await real.initWorkspace();
     if (!withoutDiff) return real;
     // An SDK without the dirty-tracking method: a method the engine finds missing must make it write as before.
-    return new Proxy(real, { get: (target, key) => (key === 'diffArtifact' ? undefined : (typeof target[key] === 'function' ? target[key].bind(target) : target[key])) });
+    return new Proxy(real, ownFamilies({ get: (target, key) => (key === 'diffArtifact' ? undefined : key === FAMILIES ? familiesWith(target, { diffArtifact: undefined }) : (typeof target[key] === 'function' ? target[key].bind(target) : target[key])) }));
   };
-  async function build(spec, { publish = true, phases, sdk, warnings = [] } = {}) {
+  async function build(spec, { publish = true, phases, sdk, baselineSpec, warnings = [] } = {}) {
     const mark = fake.mark();
     const useSdk = sdk || await sdkOver();
     // A build that throws is usually one the test provokes (a failed write) and checks with assert.rejects; the one-off failure
@@ -106,13 +107,34 @@ function scenario(fakeOptions = {}) {
     // is gone afterwards. The error is rethrown as it was; what the two folders held is printed only if the test fails.
     let result;
     try {
-      result = await runSdkBuild(spec, { sdk: useSdk, apply: true, publish, phases: phases || PHASES, warn: (w) => warnings.push(String(w)) });
+      result = await runSdkBuild(spec, { sdk: useSdk, apply: true, publish, phases: phases || PHASES, warn: (w) => warnings.push(String(w)), ...(baselineSpec ? { baselineSpec } : {}) });
     } catch (error) {
       throw recordBuildFailure(error, [{ label: 'scenario workspace', dir }, { label: 'app folder', dir: ownAppFolder({ apply: true }).appDir }]);
     }
     return { result, mark, writes: fake.writeCounts(mark), warnings, sdk: useSdk };
   }
-  return { fake, dir, sdkOver, build };
+  // A build whose process is killed as its first create of `collection` is sent: carried out by the service (`carriedOut`) or not, its
+  // answer never seen, and nothing sent after it. The builds after it work in a copy of the workspace made at that moment, so what this
+  // process still writes for the failed call is not in it.
+  async function buildKilledAt(collection, spec, { carriedOut }) {
+    const atKill = `${dir}-at-kill`;
+    dirs.push(atKill);
+    let dead = false;
+    const gone = () => { throw new Error('process killed'); };
+    const alive = (verb) => async (...args) => (dead ? gone() : fake.httpClient[verb](...args));
+    const post = async (url, body, options) => {
+      if (dead || !new URL(url).pathname.endsWith(`/${collection}`)) return alive('post')(url, body, options);
+      dead = true;
+      if (carriedOut) await fake.httpClient.post(url, body, options);
+      fs.cpSync(dir, atKill, { recursive: true });
+      return gone();
+    };
+    const sdk = await sdkOver(dir, { httpClient: { get: alive('get'), post, patch: alive('patch'), put: alive('put'), delete: alive('delete') } });
+    await assert.rejects(build(spec, { sdk }));
+    assert.equal(dead, true, 'the build was killed at its create');
+    dir = atKill;
+  }
+  return { fake, get dir() { return dir; }, sdkOver, build, buildKilledAt };
 }
 
 const PHASES = ['views', 'charts', 'forms', 'publish'];
@@ -303,7 +325,9 @@ const changedTicketSpec = () => {
   spec.entities[0].columns.push({ schemaName: 'new_extra', displayName: 'Extra', type: 'Text' });
   return spec;
 };
-const PUBLISH_XML_DOWN = (req) => (req.method === 'POST' && req.path === '/PublishXml' ? 500 : undefined);
+// Refused by a 400, which proves nothing was applied: every target is published on its own once, and refused again. (A publish answered
+// 5xx may have run, and stops the build owed instead - see the test after these.)
+const PUBLISH_XML_DOWN = (req) => (req.method === 'POST' && req.path === '/PublishXml' ? 400 : undefined);
 
 test('rebuild writes: a phase-8 publish that fails names the views and forms that were saved but are not live', async () => {
   const s = scenario();
@@ -344,6 +368,35 @@ test('rebuild writes: a phase-8 publish that cannot be confirmed names the views
   assert.equal(unconfirmed.length, 2, warnings.join('\n'));
   assert.match(unconfirmed.find((w) => /Open Tickets/.test(w)), /^publish view Open Tickets, form Ticket could not be CONFIRMED \(the published projection could not be read\) — /);
   assert.ok(unconfirmed.some((w) => /My Tasks/.test(w) && /form Task Card/.test(w)));
+});
+
+// What a stop says its publish covers, a list of names for each table:
+//   view Open Tickets, form Ticket; view My Tasks, form Task Card, form Task
+// The forms of a table are reconciled together, and the one that finishes first is named first, so the forms that end a table's list are put in
+// name order; the tables, what comes before the forms, and how often each is named stay as the message has them.
+const formsInEitherOrder = (text) => text.split('; ').map((table) => {
+  const names = table.split(', ');
+  const from = names.findLastIndex((name) => !name.startsWith('form ')) + 1;
+  return [...names.slice(0, from), ...names.slice(from).sort()];
+});
+
+// A phase-8 publish answered 5xx may still have run, so it is not sent again: the build stops, naming what is saved but not
+// known to be live, and the one envelope is the only publish sent.
+test('rebuild writes: a phase-8 publish answered 5xx is sent once, and the build stops naming the views and forms it covers', async () => {
+  const s = scenario();
+  await s.build(specFor());
+  s.fake.failWritesWhen((req) => (req.method === 'POST' && req.path === '/PublishXml' ? 500 : undefined));
+  const mark = s.fake.mark();
+  const halted = await s.build(changedTicketSpec()).then(() => null, (e) => e);
+  s.fake.failWritesWhen(null);
+  assert.ok(halted, 'the build stops');
+  assert.equal(halted.code, 'publish-owed', String(halted.message));
+  const covered = /publish of (.*) was sent and PublishXml answered HTTP 500/.exec(halted.message);
+  assert.ok(covered, halted.message);
+  assert.deepEqual(formsInEitherOrder(covered[1]), [['view Open Tickets', 'form Ticket'], ['view My Tasks', 'form Task', 'form Task Card']], halted.message);
+  assert.match(halted.message, /it was not sent again/);
+  assert.equal(s.fake.writeCounts(mark)['POST PublishXml'], 1, 'one envelope, never sent again');
+  assert.ok(s.fake.unpublished().some((r) => r.name === 'Open Tickets'), 'the saved view is not live');
 });
 
 test('rebuild writes: when settling the publish a halted build owes fails, the warning names the saved views', async () => {
@@ -460,7 +513,8 @@ test('rebuild writes: a failed phase-8 publish on a first build names the view, 
   assert.equal(envelope.length, 1, 'one envelope');
   assert.deepEqual(envelope[0].args[0].map((item) => [Object.keys(item).sort().join(), item.type]), [['id,type', 'form'], ['id,type', 'form']], 'the Main form of each table carries its publish, named by type and id only');
   assert.equal(single.length, 2, 'then each failed table on its own');
-  for (const { args } of single) assert.equal(args.length, 2, 'a single publish is a type and an id');
+  // The fourth argument is the write witness the build hands every governed publish (it reads what the session sent); it adds no request.
+  for (const { args } of single) assert.deepEqual([typeof args[0], typeof args[1], args[2], args.length], ['string', 'string', undefined, 4], 'a single publish is a type and an id, with no options');
   assert.equal(first.writes['POST PublishXml'], 3, `one envelope and one publish per failed table, nothing more: ${JSON.stringify(first.writes)}`);
 });
 
@@ -741,6 +795,209 @@ test('rebuild writes: an edit left in the workspace by an interrupted run, with 
   assert.equal(s.fake.writeCounts(mark)['PATCH savedqueries'], undefined, 'nothing is written over the maker\'s edit');
   assert.equal(view().data.description, 'Maker text.', 'and the maker\'s edit is still there');
   assert.doesNotMatch(view().data.layoutxml, /new_area/, 'the interrupted run\'s column never reached the server');
+});
+
+// ------------------------------------------------------- a build killed as a form or view it creates was on its way
+//
+// The workspace then holds the draft that was sent, never confirmed, under the id the service was given. When the service carried the
+// create out, the next build finds the row by its name. It may take it only when the row is exactly what was sent; every other row is
+// somebody's, and the build stops with what the maker can do about it.
+
+// One table, one form and one view: what is created, and killed, is the one the case is about.
+const ticketSpec = ({ form = {}, view = {}, columns = ['new_code', 'new_area'] } = {}) => ({
+  $schemaVersion: '1.0',
+  solution: { uniqueName: 'ContosoSD', displayName: 'Contoso SD', publisherPrefix: 'new' },
+  app: { name: 'Support Desk', uniqueName: 'new_supportdesk' },
+  entities: [{ schemaName: 'new_ticket', displayName: 'Ticket', pluralName: 'Tickets', existing: true, primaryAttribute: { schemaName: 'new_name', displayName: 'Name' }, columns: columns.map((c) => ({ schemaName: c, displayName: c, type: 'Text' })) }],
+  views: [{ entity: 'new_ticket', name: 'Open Tickets', columns: ['new_name', 'new_code'], ...view }],
+  forms: [{ entity: 'new_ticket', name: 'Ticket', layout: 'auto', ...form }],
+});
+const EXPLICIT = { layout: { tabs: [{ name: 'main', label: 'Main', sections: [{ name: 'facts', label: 'Facts', columns: 2, fields: ['new_name', 'new_code'] }] }] } };
+const FORM = { type: 'form', collection: 'systemforms', id: 'formid', name: 'Ticket' };
+const VIEW = { type: 'view', collection: 'savedqueries', id: 'savedqueryid', name: 'Open Tickets' };
+const rowsOf = (s, kind) => s.fake.rows(kind.collection);
+const draftOf = (s, kind, id) => path.join(s.dir, `${kind.type}s`, `${id}.json`);
+// What a maker of this plugin can neither run nor find.
+const SDK_WORDS = /fetchArtifact|pushArtifact|overwrite: ?true|createRecovery|adoptExact/;
+
+async function killedAfterItsCreate(kind, spec) {
+  const s = scenario();
+  await s.buildKilledAt(kind.collection, spec, { carriedOut: true });
+  const [row, ...more] = rowsOf(s, kind);
+  assert.deepEqual([more.length, row.publishedVersion], [0, null], 'the killed build left one row, never published');
+  return { s, row, id: row.data[kind.id] };
+}
+
+// Two builds in a row stop at the row with the same words, and leave the row, the draft and everything published as they were.
+async function stopsAsItIs(kind, { s, row, id }, spec, says) {
+  const before = { row: JSON.stringify(row), draft: fs.readFileSync(draftOf(s, kind, id), 'utf8') };
+  let words;
+  for (const which of ['first', 'second']) {
+    const mark = s.fake.mark();
+    const halt = await s.build(spec).then(() => null, (e) => e);
+    assert.ok(halt, `the ${which} build after it stops`);
+    assert.equal(halt.code, 'already-exists', halt.message);
+    assert.equal(halt.retry, 'never');
+    for (const part of [`${kind.type} '${kind.name}' on new_ticket (${id})`, 'delete the one file ', `${kind.type}s/${id}.json`, `delete the ${kind.type} in Power Apps and run the build again`]) assert.ok(halt.message.includes(part), `${part} is not in: ${halt.message}`);
+    assert.match(halt.message, says);
+    assert.doesNotMatch(halt.message, SDK_WORDS);
+    if (words) assert.equal(halt.message, words);
+    words = halt.message;
+    assert.deepEqual([s.fake.writeCounts(mark)[`PATCH ${kind.collection}`], s.fake.writeCounts(mark)['POST PublishXml']], [undefined, undefined]);
+    assert.equal(rowsOf(s, kind).length, 1);
+    assert.deepEqual({ row: JSON.stringify(rowsOf(s, kind)[0]), draft: fs.readFileSync(draftOf(s, kind, id), 'utf8') }, before, 'the row and the draft are as they were');
+  }
+}
+
+for (const [what, kind, spec] of [
+  ['a Main form', FORM, ticketSpec()],
+  ['a Main form with a layout and a description', FORM, ticketSpec({ form: { ...EXPLICIT, description: 'The ticket.' } })],
+  ['a view', VIEW, ticketSpec({ view: { description: 'Work to do.', sort: [{ attr: 'new_name', dir: 'asc' }] } })],
+]) {
+  test(`rebuild writes: ${what} whose create was carried out as the build was killed is taken by the next build, and is as if nothing had happened`, async () => {
+    const { s, row, id } = await killedAfterItsCreate(kind, spec);
+    const sent = JSON.stringify(row.data);
+    const next = await s.build(spec);
+    assert.equal(next.result.ok, true);
+    assert.deepEqual(rowsOf(s, kind).map((r) => r.data[kind.id]), [id], 'one row, the one the killed build made');
+    assert.equal(JSON.stringify(row.data), sent, 'and nothing was written over it');
+    assert.deepEqual([next.writes[`PATCH ${kind.collection}`], next.writes['POST PublishXml']], [undefined, 1]);
+    assert.deepEqual(s.fake.unpublished(), []);
+    assert.ok(s.fake.members.has(`${COMPONENT[kind.type]}:${id}`), 'it is in the solution');
+    assert.ok(next.warnings.some((w) => w.startsWith(`${kind.type} ${kind.name} was already created by an earlier attempt`)), next.warnings.join('\n'));
+    assert.deepEqual((await s.build(spec)).writes, { 'POST PublishXml': 1 }, 'the build after it is an unchanged rebuild');
+  });
+
+  test(`rebuild writes: ${what} whose create was never carried out as the build was killed is made once by the next build`, async () => {
+    const s = scenario();
+    await s.buildKilledAt(kind.collection, spec, { carriedOut: false });
+    assert.equal(rowsOf(s, kind).length, 0);
+    assert.equal((await s.build(spec)).writes[`POST ${kind.collection}`], 1);
+    assert.equal(rowsOf(s, kind).length, 1);
+    assert.deepEqual(s.fake.unpublished(), []);
+    assert.deepEqual((await s.build(spec)).writes, { 'POST PublishXml': 1 });
+  });
+}
+
+// Off (the draft edited before it is compared): the row nobody touched no longer matches, and the build stops.
+test('rebuild writes: a spec changed after the kill is applied to the form and the view the killed build made', async () => {
+  const form = await killedAfterItsCreate(FORM, ticketSpec());
+  const grown = await form.s.build(ticketSpec({ columns: ['new_code', 'new_area', 'new_extra'], form: { description: 'Said later.' } }));
+  assert.equal(grown.writes['PATCH systemforms'], 1, JSON.stringify(grown.writes));
+  assert.deepEqual([rowsOf(form.s, FORM).length, form.row.data.description, /new_extra/.test(form.row.data.formxml)], [1, 'Said later.', true]);
+  assert.deepEqual(form.s.fake.unpublished(), []);
+  const view = await killedAfterItsCreate(VIEW, ticketSpec());
+  const wider = await view.s.build(ticketSpec({ view: { columns: ['new_name', 'new_code', 'new_area'] } }));
+  assert.equal(wider.writes['PATCH savedqueries'], 1, JSON.stringify(wider.writes));
+  assert.deepEqual([rowsOf(view.s, VIEW).length, /new_area/.test(view.row.data.layoutxml)], [1, true]);
+});
+
+for (const [what, kind, change, says] of [
+  ['form changed in its layout', FORM, (row) => { row.data.formxml = row.data.formxml.replace('new_area', 'new_extra'); }, /it differs from what that build sent, in its layout: either it was changed there since/],
+  ['form changed in its layout and its description', FORM, (row) => { row.data.description = 'Maker text.'; row.data.formxml += ' '; }, /in its layout, its description: /],
+  ['view changed in its columns', VIEW, (row) => { row.data.layoutxml = row.data.layoutxml.replace('width="', 'width="1'); }, /in its columns: /],
+  ['view changed in its description', VIEW, (row) => { row.data.description = 'Maker text.'; }, /in its description: /],
+]) {
+  const spec = ticketSpec(kind === FORM && /description/.test(what) ? { form: { description: 'Spec text.' } } : {});
+  test(`rebuild writes: a ${what} after the kill is left as it is, and either way out the stop names works`, async () => {
+    const killed = await killedAfterItsCreate(kind, spec);
+    const { s, row, id } = killed;
+    change(row);
+    row.version += 1;
+    await stopsAsItIs(kind, killed, spec, says);
+    const [layout, workspace] = [row.data.formxml || row.data.layoutxml, `${s.dir}-copy`];
+    dirs.push(workspace);
+    fs.cpSync(s.dir, workspace, { recursive: true });
+    // Keep it: the row stays, with the change, and is updated from the spec like any other.
+    fs.rmSync(draftOf(s, kind, id));
+    assert.equal((await s.build(spec)).result.ok, true);
+    assert.deepEqual(rowsOf(s, kind).map((r) => r.data[kind.id]), [id]);
+    if (kind === VIEW) assert.equal(row.data.layoutxml, layout);
+    assert.deepEqual(s.fake.unpublished(), []);
+    // Start again: the row is deleted, and the spec's is made.
+    await s.fake.httpClient.delete(`https://contoso.crm.dynamics.com/api/data/v9.0/${kind.collection}(${id})`);
+    assert.equal((await s.build(spec, { sdk: await s.sdkOver(workspace) })).writes[`POST ${kind.collection}`], 1);
+    assert.equal(rowsOf(s, kind).length, 1);
+    assert.notEqual(rowsOf(s, kind)[0].data[kind.id], id);
+  });
+}
+
+for (const kind of [FORM, VIEW]) {
+  test(`rebuild writes: a ${kind.type} whose draft was edited after the kill keeps both, the draft and the row`, async () => {
+    const killed = await killedAfterItsCreate(kind, ticketSpec());
+    await (await killed.s.sdkOver()).updateElement(kind.type, killed.id, '/name', 'Mine');
+    await stopsAsItIs(kind, killed, ticketSpec(), /in its name: either it was changed there since, or the workspace's copy was/);
+  });
+
+  test(`rebuild writes: a ${kind.type} that cannot be read, or whose check gets no answer, stops the build with nothing changed, and the build after that takes it`, async () => {
+    const killed = await killedAfterItsCreate(kind, ticketSpec());
+    const { s, id } = killed;
+    const client = s.fake.httpClient;
+    let asked = false;
+    const failing = async (httpClient, storage) => {
+      const halt = await s.build(ticketSpec(), { sdk: await s.sdkOver(s.dir, { httpClient, storage }) }).then(() => null, (e) => e);
+      assert.equal(halt && halt.code, 'already-exists', halt && halt.message);
+      assert.match(halt.message, storage ? /then run the build again\./ : /Run the build again; it checks the same ID\./);
+      assert.ok(halt.message.includes(id));
+      assert.doesNotMatch(halt.message, SDK_WORDS);
+      return halt.message;
+    };
+    const isCreate = (url) => new URL(url).pathname.endsWith(`/${kind.collection}`);
+    const unavailable = { status: 503, headers: {}, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } } };
+    assert.match(await failing({ ...client,
+      post: async (url, ...rest) => { asked = asked || isCreate(url); return client.post(url, ...rest); },
+      get: async (url, ...rest) => (asked && url.includes(id) ? unavailable : client.get(url, ...rest)) }), /could not be read/);
+    assert.match(await failing({ ...client, post: async (url, ...rest) => (isCreate(url) ? unavailable : client.post(url, ...rest)) }), /got no usable answer/);
+    // Taken, but the disk refuses the copy that says so.
+    const disk = createNodeWorkspaceStorage(s.dir);
+    const full = new Proxy(disk, { get: (target, name) => (/^(writeTextAtomic|replaceTextIf)$/.test(name) ? async (key, ...rest) => {
+      if (key[0] === `${kind.type}s` && asked) throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
+      return target[name](key, ...rest);
+    } : typeof target[name] === 'function' ? target[name].bind(target) : target[name]) });
+    assert.match(await failing(client, full), /could not record that/);
+    assert.deepEqual([killed.row.version, killed.row.publishedVersion], [1, null]);
+    assert.equal((await s.build(ticketSpec())).result.ok, true);
+    assert.deepEqual(rowsOf(s, kind).map((r) => r.data[kind.id]), [id]);
+    assert.deepEqual(s.fake.unpublished(), []);
+  });
+}
+
+// Only a Main form can be held against what was sent, so no other kind is ever taken, changed or not.
+for (const [formType, spelled] of [['QuickCreate', 'Quick Create'], ['QuickView', 'Quick View'], ['Card', 'Card']]) {
+  test(`rebuild writes: a ${spelled} form whose create was carried out as the build was killed is named and left, and the way out keeps that one form`, async () => {
+    const spec = ticketSpec({ form: { formType } });
+    const killed = await killedAfterItsCreate(FORM, spec);
+    await stopsAsItIs(FORM, killed, spec, new RegExp(`only a Main form can be checked against what was sent and this is a ${spelled} form`));
+    fs.rmSync(draftOf(killed.s, FORM, killed.id));
+    assert.equal((await killed.s.build(spec)).result.ok, true);
+    assert.deepEqual(rowsOf(killed.s, FORM).map((r) => r.data.formid), [killed.id]);
+    assert.deepEqual(killed.s.fake.unpublished(), []);
+    assert.deepEqual((await killed.s.build(spec)).writes, { 'POST PublishXml': 1 });
+
+    const s = scenario();
+    await s.buildKilledAt('systemforms', spec, { carriedOut: false });
+    assert.equal((await s.build(spec)).result.ok, true);
+    assert.equal(rowsOf(s, FORM).length, 1, 'one the service never made is made once');
+  });
+}
+
+// Off (the description left to the create): the build ends green and the form keeps the old text. When a maker's text is kept:
+// form-create-recovery-real-bundle.test.js, through the build command.
+test('rebuild writes: a form description the spec changes is pushed once; an unchanged one, a padded one and one the spec leaves out are not', async () => {
+  const s = scenario();
+  const [form] = [() => rowsOf(s, FORM)[0].data];
+  const described = (description) => ticketSpec({ form: { ...(description ? { description } : {}) } });
+  await s.build(described(' First. '));
+  assert.deepEqual((await s.build(described(' First. '))).writes, { 'POST PublishXml': 1 });
+  const layout = form().formxml;
+  const changed = await s.build(described('Second.'), { baselineSpec: described(' First. ') }); // the spec last applied, as the command reads it
+  assert.deepEqual(changed.writes, { 'PATCH systemforms': 1, 'POST PublishXml': 1 });
+  assert.deepEqual([form().description, form().formxml], ['Second.', layout]);
+  assert.deepEqual(s.fake.unpublished(), []);
+  const trail = async (spec) => { const { mark } = await s.build(spec); return s.fake.since(mark).map((r) => `${r.method} ${r.path}`); };
+  const unchanged = await trail(described('Second.'));
+  assert.deepEqual(await trail(described()), unchanged, 'the same requests as a spec that sets none');
+  assert.equal(form().description, 'Second.', 'and what is there is kept');
 });
 
 // ----------------------------------------------------------- solution membership: one read, only what is missing added

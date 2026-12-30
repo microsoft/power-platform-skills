@@ -29,8 +29,8 @@
       "page.tsx"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"deployed-unreadable\",\"error\":\"cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (could not read page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=uxagentprojectid%2Cname: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.)\",\"marker\":\"absent\",\"deployed\":\"unknown\",\"local\":\"no-base\",\"deployedSha256\":null,\"localSha256\":\"a68f171986b19d2406abe929b8f9caf519ceecf9e58f64a0601fb0f5aec8ac07\",\"contentSame\":false}\n",
-    "stderr": "cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (could not read page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=uxagentprojectid%2Cname: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.)\n",
+    "stdout": "{\"ok\":false,\"code\":\"deployed-unreadable\",\"error\":\"cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (could not read page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa): Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.)\",\"marker\":\"absent\",\"deployed\":\"unknown\",\"local\":\"no-base\",\"deployedSha256\":null,\"localSha256\":\"a68f171986b19d2406abe929b8f9caf519ceecf9e58f64a0601fb0f5aec8ac07\",\"contentSame\":false}\n",
+    "stderr": "cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (could not read page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa): Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.)\n",
     "files": {}
   },
   "contract/check-without-env": {
@@ -214,8 +214,8 @@
       "page.tsx"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"deployed-unreadable\",\"error\":\"cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (could not read page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=uxagentprojectid%2Cname: injected)\",\"marker\":\"absent\",\"deployed\":\"unknown\",\"local\":\"no-base\",\"deployedSha256\":null,\"localSha256\":\"a68f171986b19d2406abe929b8f9caf519ceecf9e58f64a0601fb0f5aec8ac07\",\"contentSame\":false}\n",
-    "stderr": "cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (could not read page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=uxagentprojectid%2Cname: injected)\n",
+    "stdout": "{\"ok\":false,\"code\":\"deployed-unreadable\",\"error\":\"cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (could not read page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa): injected)\",\"marker\":\"absent\",\"deployed\":\"unknown\",\"local\":\"no-base\",\"deployedSha256\":null,\"localSha256\":\"a68f171986b19d2406abe929b8f9caf519ceecf9e58f64a0601fb0f5aec8ac07\",\"contentSame\":false}\n",
+    "stderr": "cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (could not read page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa): injected)\n",
     "files": {}
   },
   "fake/check-same": {

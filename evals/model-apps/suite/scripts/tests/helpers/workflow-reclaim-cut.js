@@ -17,6 +17,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const { witness, TERMINAL } = require('./build-root-witness.js');
 const { engineBuildParts } = require('../../../../../../plugins/model-apps/scripts/host/engine-build-parts.js');
@@ -27,6 +28,7 @@ const { wireAnswer, writes, end } = require('./workflow-port-settle.js');
 const { sdkOver } = require('./managed-wire.js');
 const { D_KIT } = require('./gate-pairs-dispatch.js');
 const { makeTempDir } = require('./temp-dirs.js');
+const { pinDeadLeases } = require('./pid-gone.js');
 const { configuration, leaseCreates } = require('./plain-configuration-lease.js');
 const { DECLARED_FEATURES } = require('../../../../../../plugins/model-apps/engine/contract/declared-features.js');
 const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
@@ -245,9 +247,19 @@ async function cutThenReopen(kind, cut, { edit = null } = {}) {
   fs.mkdirSync(temp);
   const env = { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp };
   const child = spawnSync(process.execPath, [__filename, path.join(root, 'job.json')], { encoding: 'utf8', timeout: 120000, env });
+  assert.ifError(child.error);
   const read = (f) => (fs.existsSync(path.join(root, f)) ? JSON.parse(fs.readFileSync(path.join(root, f), 'utf8')) : null);
   const sent = fs.existsSync(path.join(root, 'sent.log')) ? fs.readFileSync(path.join(root, 'sent.log'), 'utf8').split('\n').filter(Boolean) : [];
   const cutRun = { status: child.status, signal: child.signal, stderr: child.stderr, reached: read('cut.json'), outcome: read('outcome.json'), sent, ...counted(sent) };
+  const store = dirs(root).dir;
+  const lockName = fs.readdirSync(store).find((f) => /^app-build\.[0-9a-f]{64}\.lock$/.test(f));
+  if (cutRun.reached) {
+    assert.equal(process.platform === 'win32' ? child.status : child.signal, process.platform === 'win32' ? 1 : 'SIGKILL', 'the child exited by the hard cut');
+    assert.ok(lockName, 'the killed build left its build lock');
+    const raw = fs.readFileSync(path.join(store, lockName), 'utf8');
+    const held = JSON.parse(raw);
+    assert.equal(held.pid, child.pid, 'the lock names the killed child');
+  }
   let n = 0;
   // Each reopen runs over its own copy of the files and the environment the kill left; `between(row)` changes the row first, and
   // `again` answers the reopen's activation.
@@ -258,9 +270,14 @@ async function cutThenReopen(kind, cut, { edit = null } = {}) {
     const w = wireOver(at);
     if (between) between([...w.rows.values()][0]);
     if (again) w.script(isActivation, again);
+    if (cutRun.reached) {
+      const { files } = pinDeadLeases(dirs(at).dir, child.pid);
+      assert.ok(files.includes(path.join(dirs(at).dir, lockName)), 'the copied build lock still names the killed child');
+    }
     const r = await (route === 'engine' ? engineBuild : todayBuild)(asOf(kind), { wire: w, ...dirs(at) });
     const lines = w.log.map((e) => `${e.method} ${e.path}`);
-    return { ...r, stop: chain(r.err || (r.out && r.out.error)), lines, ...counted(lines), tree: treeOf(dirs(at).sdkDir), row: [...w.rows.values()][0] };
+    const error = r.err || (r.out && r.out.error);
+    return { ...r, stop: chain(error), lines, ...counted(lines), tree: treeOf(dirs(at).sdkDir), row: [...w.rows.values()][0] };
   };
   return { first, cut: cutRun, before, after: treeOf(dirs(root).sdkDir), reopen };
 }

@@ -1,14 +1,14 @@
 'use strict';
-// A generative page in a solution: the one definition of how a page joins one, shared by every path that makes pages —
+// A generative page in a solution: the one definition of how a page joins one, shared by every path that makes pages -
 // add-page-to-solution.js (an app and its pages, packaged), apps.js create (an app made around its pages), genpage-upload.js
 // --solution (through the page backend, host/genpage-sdk.js) and the build's pages phase (host/sdk-build.js).
 //
 // A page is a `uxagentproject` row, and a solution holds it as a component of that table. It is a custom table, so its component
 // type is the table's ObjectTypeCode, which Dataverse allocates per environment: it is read, never written down as a constant.
 //   GET EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode
-//   { "@odata.context": "…/$metadata#EntityDefinitions(ObjectTypeCode)/$entity", "ObjectTypeCode": 10372, "MetadataId": "…" }
-// A page is added with AddRequiredComponents=true: measured live (add-page-to-solution.js), that brings its uxagentprojectfile rows —
-// config.json with the page's bindings among them — so the page travels whole. Nothing else brings a page into a solution: the add of
+//   { "@odata.context": ".../$metadata#EntityDefinitions(ObjectTypeCode)/$entity", "ObjectTypeCode": 10372, "MetadataId": "..." }
+// A page is added with AddRequiredComponents=true: measured live (add-page-to-solution.js), that brings its uxagentprojectfile rows -
+// config.json with the page's bindings among them - so the page travels whole. Nothing else brings a page into a solution: the add of
 // an app brings its sitemap and its app components, never the pages its navigation opens, and a page made by the SDK carries no
 // solution of its own. So a run that was given a solution and made a page left that page out of it unless it added the page
 // explicitly (AB#6443257). A system solution (Default, Active, Basic: engine/managed/system-solutions.js) holds every component already, so no
@@ -19,13 +19,14 @@ const { odataLit } = require('../../contract/odata.js');
 // The table a page is a row of, and AddRequiredComponents for a page: true, so its file rows come with it (above). Defined in the
 // data-only contract/operation-inputs.js, which solution.addPage's descriptor reads without evaluating this module.
 const { UXAGENTPROJECT_LOGICAL_NAME, PAGE_ADD_REQUIRED_COMPONENTS } = require('../../contract/operation-inputs.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The metadata read that answers a table's component type, below the API root (no leading slash: `dataverseRequest` takes it so).
 function componentTypePath(logicalName) {
   return `EntityDefinitions(LogicalName='${odataLit(logicalName)}')?$select=ObjectTypeCode`;
 }
 
-// The ObjectTypeCode of a metadata answer: a positive whole number, or an error — a type that is not one would add the page as some
+// The ObjectTypeCode of a metadata answer: a positive whole number, or an error - a type that is not one would add the page as some
 // other component, or as nothing at all.
 function componentTypeOf(body, logicalName) {
   const componentType = Number(body && body.ObjectTypeCode);
@@ -60,9 +61,9 @@ function pageComponent(pageId, componentType, solutionUniqueName) {
 // written, so a name that is no unmanaged solution refuses the run with nothing made. Throws, with a code, when there is no such
 // solution (SOLUTION_NOT_FOUND: the name given may be the display name) or it is managed (SOLUTION_MANAGED: a managed solution takes no
 // new components). `sdk` is anything with the SDK's `queryRecords`; its answer is a list of rows:
-//   [ { "solutionid": "…", "uniquename": "ContosoCore", "friendlyname": "Contoso Core", "ismanaged": false } ]
+//   [ { "solutionid": "...", "uniquename": "ContosoCore", "friendlyname": "Contoso Core", "ismanaged": false } ]
 async function readTargetSolution(sdk, uniqueName) {
-  const rows = await sdk.queryRecords('solution', {
+  const rows = await familiesOf(sdk).records.queryRecords('solution', {
     select: ['solutionid', 'uniquename', 'friendlyname', 'ismanaged'],
     filter: `uniquename eq '${odataLit(uniqueName)}'`,
     top: 1,

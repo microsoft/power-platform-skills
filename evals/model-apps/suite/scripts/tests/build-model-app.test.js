@@ -10,6 +10,7 @@ const fs = require('node:fs');
 // An apply that names no app folder and no workspace gets a workspace of its own, which holds its build lease (helpers/own-app-folder.js): its specs name
 // page source that is not on disk, which an app folder would make the build check.
 const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
+const { sampleRowId } = require('./helpers/sample-row-id.js');
 const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState, parseLanguageCode, assertSnapshotInvalidated } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
 const { verifySpec } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'verify-spec.js'));
@@ -44,7 +45,8 @@ function mockSdk() {
     findColumns: async () => [],
     fetchEntityMetadata: async (l) => ({ logicalName: l, displayName: l, entitySetName: `${l}s`, attributes: [], relationships: [] }),
     createRecordsBulk: async (e, rows) => { calls.push(['createRecordsBulk', e]); return rows.map((_, i) => `${e}-${i}`); },
-    seedRecordGraph: async (groups) => { calls.push(['seedRecordGraph', groups]); const createdIds = {}; for (const g of groups) createdIds[g.entityLogical] = g.records.map((_, i) => `${g.entityLogical}-${i}`); return { createdIds }; },
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
+    seedRecordGraph: async (groups) => { calls.push(['seedRecordGraph', groups]); const createdIds = {}; for (const g of groups) createdIds[g.entityLogical] = g.records.map((_, i) => sampleRowId(g.entityLogical, i)); return { createdIds }; },
     enrichDefaultViews: async (logical) => { calls.push(['enrichDefaultViews', logical]); return { updated: [`defview-${logical}`] }; },
     createArtifact: (t, def) => {
       calls.push(['createArtifact', t]);
@@ -1344,9 +1346,13 @@ test('transient auto-retry: a non-transient halt is NOT retried (the budget is n
 });
 
 // With --publish the views a rebuild reconciles are published just before the app is written (sdk-build.js,
-// publishReconciledTables), and a refusal there stops the build before the app. A throttled one must still be re-run at
-// once, as it was when each reconcile published its own view: the halt carries the refusal's status out of the runner.
-test('transient auto-retry: a publish refused with a 429 before the app is written is retried, then succeeds', async () => {
+// publishReconciledTables), and a refusal there stops the build before the app. One a deadlock rolled back (the server applied
+// nothing) must still be re-run at once, as it was when each reconcile published its own view: the halt carries the refusal out
+// of the runner. A publish that may have run (a 429 or a 5xx that is not a deadlock) is never sent again: see sdk-build.test.js.
+test('transient auto-retry: a publish a deadlock rolled back before the app is written is retried, then succeeds', async () => {
+  const { ConnectionError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+  const { asTheEngineClientAnswers } = require('./helpers/observed-publish-answers.js');
+  const words = ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205';
   const { sdk, calls } = mockSdk();
   sdk.findArtifact = async (kind) => (kind === 'view' ? 'view-existing' : null);
   let refused = 0;
@@ -1355,7 +1361,8 @@ test('transient auto-retry: a publish refused with a 429 before the app is writt
     calls.push(['publishArtifact', type, id]);
     if (type !== 'view' || refused > 0) return publish(type, id);
     refused += 1;
-    return { type, id, shipped: false, publish: { kind: 'failed', error: Object.assign(new Error('HTTP 429 from PublishXml: Rate limit exceeded'), { statusCode: 429 }) } };
+    // As the engine's client hands the victim on, with its account of the sends (helpers/observed-publish-answers.js asTheEngineClientAnswers).
+    return { type, id, shipped: false, publish: { kind: 'failed', error: new ConnectionError('https://x/api/data/v9.2/PublishXml', 500, words, asTheEngineClientAnswers(500, { error: { code: '0x80044150', message: words } })) } };
   };
   const events = [];
   const journal = { path: 'x', record: (e) => events.push(e), close: () => {} };
@@ -1408,16 +1415,21 @@ test('a build that halts before its publish phase publishes the default views it
   assert.deepStrictEqual(publishes[0][1], enriched.map((l) => ({ type: 'view', id: `defview-${l}` })), 'exactly the tables the final attempt enriched');
 });
 
+// The envelope's throw does not show that nothing was sent, so it may have run: no table of it is sent again on its own, and each
+// is reported by name as saved and possibly not live.
 test('a final halt whose owed publish fails too warns, and still reports the halt', async () => {
   const { sdk } = owingSdk();
-  sdk.publishArtifacts = async () => { throw new Error('envelope refused'); };
-  sdk.publishArtifact = async () => { throw new Error('publish down'); };
+  let envelopes = 0;
+  let singles = 0;
+  sdk.publishArtifacts = async () => { envelopes += 1; throw new Error('envelope refused'); };
+  sdk.publishArtifact = async () => { singles += 1; throw new Error('publish down'); };
   const create = sdk.createArtifact;
   sdk.createArtifact = (t, def) => { if (t === 'app') throw new Error('bad request'); return create(t, def); };
   const warnings = [];
   await assert.rejects(buildModelApp(desk, { apply: true, publish: true, env: 'https://x', retryDelayMs: 0 }, { sdk, provisionSdk: sdk, warn: (m) => warnings.push(m) }), /bad request/);
-  const failed = warnings.filter((w) => /^the build stopped before its publish phase; publish default views of \w+ FAILED: publish down/.test(w));
-  assert.strictEqual(failed.length, 3, `each enriched table is still attempted, and reported by name: ${warnings.join('\n')}`);
+  const owed = warnings.filter((w) => /^the build stopped before its publish phase; publish default views of \w+ was sent and PublishXml got no usable answer, so it may still take effect; it was not sent again/.test(w));
+  assert.strictEqual(owed.length, 3, `each enriched table is reported by name: ${warnings.join('\n')}`);
+  assert.deepStrictEqual([envelopes, singles], [1, 0], 'one envelope, and nothing sent again');
 });
 
 test('without --publish a halted build owes nothing: the enrichment published itself', async () => {
@@ -1464,12 +1476,13 @@ test('the names an earlier attempt recorded for a debt are kept when a later att
   sdk.publishArtifact = async () => { throw new Error('publish down'); };
   // The first attempt got as far as the form; the retry stopped after the view. One debt, and both names are still owed.
   const attempts = [owing(TRANSIENT, [['view', 'v1', ['view Open Tickets', 'form Ticket']]]), owing('bad request', [['view', 'v1', ['view Open Tickets']]])];
+  // The envelope's throw may have come after it ran, so the settle reports the debt as possibly live rather than failed.
   let n = 0;
   const runBuild = async () => { throw attempts[n++]; };
   const warnings = [];
   await assert.rejects(buildModelApp(desk, { apply: true, publish: true, env: 'https://x', retryDelayMs: 0 }, { sdk, provisionSdk: sdk, runBuild, discoverOpDiffState: async () => quietState, warn: (m) => warnings.push(m) }), /bad request/);
   assert.strictEqual(n, 2, 'every attempt ran');
-  assert.deepStrictEqual(warnings.filter((w) => /FAILED/.test(w)).map((w) => w.replace(/ FAILED:.*/, '')), ['the build stopped before its publish phase; publish view Open Tickets, form Ticket']);
+  assert.deepStrictEqual(warnings.filter((w) => / was sent and /.test(w)).map((w) => w.replace(/ was sent and .*/, '')), ['the build stopped before its publish phase; publish view Open Tickets, form Ticket']);
 });
 
 // What a failed attempt still owes for the primary name column of a table it created (`owedLengths`, from runSdkBuild in sdk-build.js) is
@@ -3131,7 +3144,7 @@ test('the plan host\u2019s `made` and main\u2019s destructure stay in agreement'
   // (host/build-plan-host.js) is the one host that hands back a `made`; on the engine route the Built carries none (its SDKs live in
   // the root's leases) and main defaults it to an inert one, ENGINE_MADE.
   const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'), 'utf8');
-  const host = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'build-plan-host.js'), 'utf8');
+  const host = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'node-transport.js'), 'utf8'); // the plan host's body (planBuildOver)
   const returned = /const made = Object\.freeze\(\{ ([^}]*) \}\);/.exec(host);
   assert.ok(returned, 'expected the plan host to freeze an object literal as `made`');
   // The apply that destructures it is the engine's (engine/build/apply-run.js).
@@ -3938,11 +3951,13 @@ test('#587 a plain --apply calls the snapshot guard before building', () => {
   const i = run.indexOf('r = await buildModelApp(spec, opts, deps);');
   assert.ok(i > -1, 'the build call must still be findable for this check to mean anything');
   const before = run.slice(Math.max(0, i - 1500), i);
-  assert.match(before, /\n\s*files\.invalidateSnapshot\(workspaceDir\);/,
+  // A protected changed-only apply of a spec that grants invalidates only the snapshot state it observed before admission; every other
+  // apply invalidates unconditionally, as before.
+  assert.match(before, /\n\s*if \(observed\) files\.invalidateSnapshot\(workspaceDir, \{ expectObserved: \{ state: observed\.observedState, generation: observed\.observedGeneration \} \}\);\r?\n\s*else files\.invalidateSnapshot\(workspaceDir\);/,
     'the guard must run immediately before the mutation engine');
   const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'), 'utf8');
   const ports = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'build-apply-ports.js'), 'utf8');
-  assert.match(ports, /invalidateSnapshot: \(workspaceDir\) => \{\s*const \{ assertSnapshotInvalidated, applySnapshotStore \} = take\(\);\s*return assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\);/, 'the port is the fail-closed guard');
+  assert.match(ports, /invalidateSnapshot: \(workspaceDir, fence\) => \{\s*const \{ assertSnapshotInvalidated, applySnapshotStore \} = take\(\);\s*return fence === undefined \? assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\) : assertSnapshotInvalidated\(applySnapshotStore, workspaceDir, fence\);/, 'the port is the fail-closed guard');
   const command = src.slice(src.indexOf('async function runBuildCommand('));
   assert.ok(command.indexOf('if (!opts.apply) {') > -1 && command.indexOf('if (!opts.apply) {') < command.indexOf('return runApplyCommand('), 'a dry run returns before the apply');
 });

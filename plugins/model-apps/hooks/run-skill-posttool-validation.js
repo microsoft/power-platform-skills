@@ -9,7 +9,7 @@
  *
  * Mirrors the mobile-apps / power-pages validation-only hook. This plugin's
  * version intentionally has NO ALM reconcile branch (genpage has no ALM plan) and
- * no telemetry coupling — telemetry is emitted by the separate PreToolUse /
+ * no telemetry coupling - telemetry is emitted by the separate PreToolUse /
  * UserPromptSubmit hooks. Adding a new validator = drop a validate*.js under the
  * skill's scripts/ dir; modelapps-hook-utils.js discovers it automatically.
  *
@@ -28,7 +28,7 @@ const { makeWritesBlocking } = require('../scripts/host/output-redaction.js');
 const DEBUG = process.env.DEBUG === '1' || process.env.DEBUG === 'true';
 
 // Master kill-switch: MODEL_APPS_DISABLE_HOOKS=1 disables every model-apps hook
-// (validators + telemetry emit) — an operator escape hatch if a hook ever
+// (validators + telemetry emit) - an operator escape hatch if a hook ever
 // misbehaves. Checked before any stdin/work so it is a clean no-op (exit 0).
 if (process.env.MODEL_APPS_DISABLE_HOOKS === '1' || process.env.MODEL_APPS_DISABLE_HOOKS === 'true') {
   process.exit(0);
@@ -46,13 +46,13 @@ readUtf8Stream(process.stdin).then((inputData) => {
     const input = JSON.parse(inputData);
     const skillName = getTrackedSkillFromToolInput(input.tool_input);
     if (!skillName) {
-      debug('[model-apps hook] No tracked skill detected — skipping validation\n');
+      debug('[model-apps hook] No tracked skill detected \u2014 skipping validation\n');
       process.exit(0);
     }
 
     const validatorScript = getValidatorScript(skillName);
     if (!validatorScript) {
-      debug(`[model-apps hook] Skill "${skillName}" has no validator — skipping\n`);
+      debug(`[model-apps hook] Skill "${skillName}" has no validator \u2014 skipping\n`);
       process.exit(0);
     }
 
@@ -75,7 +75,7 @@ readUtf8Stream(process.stdin).then((inputData) => {
     // soon as both streams have flushed.
     process.exitCode = result.status ?? 0;
   } catch (err) {
-    // Never block on a hook-side bug — the skill already ran.
+    // Never block on a hook-side bug - the skill already ran.
     makeWritesBlocking(process.stdout, process.stderr);
     process.stderr.write(`[model-apps hook] Unexpected error: ${err.message}\n`);
     process.exit(0);

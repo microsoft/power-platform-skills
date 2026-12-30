@@ -54,10 +54,44 @@ function validateDeclaredDashboard(dashboard) {
   return errors;
 }
 
+// The maker's keys, one family, its own strict parser (never handed on to another --authorize family):
+//   resume:dashboard-create:<id>/<32 hex>  keep:dashboard-create:<id>/<32 hex>  relinquish:dashboard-create:<id>/<32 hex>
+//   relinquish:dashboard-record:<64 hex>
+// Answers null when no token is of this family; { error } when one is but the set is not exactly one well-formed key of it; else the key.
+const KEY = /^(resume|keep|relinquish):dashboard-create:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{32})$/;
+const RECORD_KEY = /^relinquish:dashboard-record:([0-9a-f]{64})$/;
+const ours = (t) => /^(resume|keep|relinquish):/i.test(t) || /:dashboard-(create|record):/i.test(t);
+function parseDashboardDecision(tokens) {
+  const all = (tokens || []).map((t) => String(t).trim()).filter(Boolean);
+  const mine = all.filter(ours);
+  if (!mine.length) return null;
+  const token = mine[0];
+  if (mine.length > 1) return { token, error: 'more than one dashboard key was given' };
+  if (all.length > 1) return { token, error: 'a dashboard key must be given alone, without other --authorize keys' };
+  if (/[*?]/.test(token)) return { token, error: 'a dashboard key names exactly one id; wildcards are not accepted' };
+  const m = KEY.exec(token);
+  if (m) return { token, action: m[1], id: m[2], decision: m[3] };
+  const r = RECORD_KEY.exec(token);
+  if (r) return { token, action: 'set-aside', hash: r[1] };
+  return { token, error: 'it is not a dashboard key as the build prints it (lower case, exactly as shown)' };
+}
+
+// The dashboard key a build's command line gives, or null: every --authorize value, in either spelling, read by the parser above, e.g.
+//   --authorize keep:dashboard-create:<id>/<32 hex>     --authorize=keep:dashboard-create:<id>/<32 hex>
+function dashboardDecisionOf(argv) {
+  const tokens = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--authorize') { tokens.push(argv[i + 1]); i += 1; } else if (typeof argv[i] === 'string' && argv[i].startsWith('--authorize=')) tokens.push(argv[i].slice('--authorize='.length));
+  }
+  return parseDashboardDecision(tokens);
+}
+
 module.exports = {
   OWNED_PARAMS,
   lc,
   isDeclaredDashboard,
   dashboardKey,
   validateDeclaredDashboard,
+  parseDashboardDecision,
+  dashboardDecisionOf,
 };

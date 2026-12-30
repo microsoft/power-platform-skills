@@ -69,7 +69,7 @@ async function onEngineSocket(org, run) {
 const { makeTempDir } = require('./temp-dirs.js');
 const { inMemoryHttps } = require('./in-memory-https.js');
 const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
-const { createLifecycleHarness, seedForeignWork, kitchenSinkSpec } = require('./lifecycle-harness.js');
+const { createLifecycleHarness, seedForeignWork, kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS } = require('./lifecycle-harness.js');
 const { lifecycleSteps, editedSpec } = require('./lifecycle-trail-format.js');
 const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
@@ -139,8 +139,8 @@ async function dataStage(org, harness, root, spec, apply) {
 // as a host makes its ports before it calls the engine, and handed (below): the scope counts what the operation runs, not the host's
 // composition or the work done behind its ports.
 function nativeTeardownPlan(org, harness, spec) {
-  require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs'); // installs the headless `window` the core needs when it loads
-  const core = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+  require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs'); // first, in the order host/sdk-bundle.js loads them
+  const core = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
   const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
   const { createNodeClock } = require('../../../../../../plugins/model-apps/scripts/host/node/clock.js');
   const { createNodeEntropy } = require('../../../../../../plugins/model-apps/scripts/host/node/entropy.js');
@@ -227,10 +227,12 @@ async function engineTeardown(spec) {
 }
 
 // The options main() builds for a run of the command line without --non-interactive, with nothing approved (a non-interactive apply
-// refuses to rebuild an existing app without --allow-destructive).
+// refuses to rebuild an existing app without --allow-destructive) — but for the grant keys: the apply rebuilds tables an earlier build
+// made, so each grant needs the maker's exact approval (KITCHEN_SINK_GRANT_KEYS).
 const commandOptions = (org, harness, apply) => ({
   apply, sampleData: true, publish: apply, livePlan: true, verify: apply, phases: PHASES, profile: apply ? 'deploy' : 'plan',
   allowDestructive: false, authorizedDestructive: apply ? new Set() : [], nonInteractive: false, appDir: harness.appDir, env: org.origin, workspaceDir: harness.workspaceDir,
+  ...(apply ? { authorizedRoleGrants: new Set(KITCHEN_SINK_GRANT_KEYS) } : {}),
 });
 
 (async () => {

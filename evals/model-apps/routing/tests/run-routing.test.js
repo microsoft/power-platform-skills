@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=entry kind=behaviour
 // Runner tests for run-routing.js. Two seams:
 //   * runRouting(opts, { runTrial }) with canned trials — TAP shape, thresholds, exit codes,
 //     --compare deltas, --out JSON — without launching anything;

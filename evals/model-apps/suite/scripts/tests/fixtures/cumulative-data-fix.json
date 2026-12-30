@@ -1,0 +1,1000 @@
+{
+  "baseCommit": "91e5124e714a784608f0589fa61571df224e3bcb",
+  "platform": "win32",
+  "supersedes": {
+    "CLI-71": "fb2cb4641ae6bb359b4409322a346f7ea40ea9296f2ecbf4294dbeb038ed132c",
+    "CLI-333": "ce804a5df9da958bfd90573fdef46b3e8bcf0350ea2030b0136f47d4d95e281f"
+  },
+  "entries": [
+    {
+      "id": "CLI-8001",
+      "unit": "data-fix-batch-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply",
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/S\",\"/L\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/S\",\"/L\"] -> exit 0",
+      "count": 5,
+      "why": "The command checks the private directory before the approval, send journal, batch journal, staged result and result journal are written.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8002",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/reset\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/reset\"] -> exit 0",
+      "after": null,
+      "count": 4,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8003",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/inheritance:r\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/inheritance:r\"] -> exit 0",
+      "after": null,
+      "count": 4,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8004",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/grant:r\",\"*<user sid>:(OI)(CI)F\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/grant:r\",\"*<user sid>:(OI)(CI)F\"] -> exit 0",
+      "after": null,
+      "count": 4,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8005",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-1.tmp\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-1.tmp\"] -> exit 0",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8006",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\approval.json\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-2.tmp\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\approval.json\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-2.tmp\"] -> exit 0",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8007",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\approval.json\",\"/S\",\"/L\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\approval.json\",\"/S\",\"/L\"] -> exit 0",
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8008",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-3.tmp\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-3.tmp\"] -> exit 0",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8009",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\journal-001-apply-send.json\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-4.tmp\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\journal-001-apply-send.json\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-4.tmp\"] -> exit 0",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8010",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\journal-001-apply-send.json\",\"/S\",\"/L\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\journal-001-apply-send.json\",\"/S\",\"/L\"] -> exit 0",
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8011",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-5.tmp\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-5.tmp\"] -> exit 0",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8012",
+      "unit": "data-fix-result-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\result-002-apply.json\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-6.tmp\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\result-002-apply.json\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-6.tmp\"] -> exit 0",
+      "after": null,
+      "count": 1,
+      "why": "The apply result is checked, written and flushed in a staging file before it is linked into place.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8013",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-7.tmp\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-7.tmp\"] -> exit 0",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8014",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\journal-002-apply-result.json\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-8.tmp\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\journal-002-apply-result.json\",\"/save\",\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\access-list-<pid>-8.tmp\"] -> exit 0",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8015",
+      "unit": "data-fix-result-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\result-002-apply.json.20cddc253d83.partial\",\"/S\",\"/L\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\result-002-apply.json.20cddc253d83.partial\",\"/S\",\"/L\"] -> exit 0",
+      "count": 1,
+      "why": "The apply result is checked, written and flushed in a staging file before it is linked into place.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8016",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\journal-002-apply-result.json\",\"/S\",\"/L\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\journal-002-apply-result.json\",\"/S\",\"/L\"] -> exit 0",
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8017",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-1.tmp flags force -> ok",
+        "platform": "win32"
+      },
+      "before": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-1.tmp flags force -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8018",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-2.tmp flags force -> ok",
+        "platform": "win32"
+      },
+      "before": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-2.tmp flags force -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8019",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "writeFile <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock flags wx data 90d21cbe84ebb471 -> ok",
+        "platform": "win32"
+      },
+      "before": "writeFile <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock flags wx data 90d21cbe84ebb471 -> ok",
+      "after": null,
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8020",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "open <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock wx flags wx -> ok",
+        "platform": "win32"
+      },
+      "before": "open <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock wx flags wx -> ok",
+      "after": null,
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8021",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "write fd:<RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock data 90d21cbe84ebb471 -> ok",
+        "platform": "win32"
+      },
+      "before": "write fd:<RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock data 90d21cbe84ebb471 -> ok",
+      "after": null,
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8022",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-3.tmp flags force -> ok",
+        "platform": "win32"
+      },
+      "before": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-3.tmp flags force -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8023",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "writeFile <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.f205ff217223.tmp flags wx data 48290e037b98c6c0 -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "writeFile <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.f205ff217223.tmp flags wx data 48290e037b98c6c0 -> ok",
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8024",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "open <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.f205ff217223.tmp wx flags wx -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "open <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.f205ff217223.tmp wx flags wx -> ok",
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8025",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "write fd:<RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.f205ff217223.tmp data 48290e037b98c6c0 -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "write fd:<RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.f205ff217223.tmp data 48290e037b98c6c0 -> ok",
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8026",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "link <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.f205ff217223.tmp -> <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "link <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.f205ff217223.tmp -> <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock -> ok",
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8027",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "rm <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.f205ff217223.tmp flags force -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "rm <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.f205ff217223.tmp flags force -> ok",
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8028",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-4.tmp flags force -> ok",
+        "platform": "win32"
+      },
+      "before": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-4.tmp flags force -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8029",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-5.tmp flags force -> ok",
+        "platform": "win32"
+      },
+      "before": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-5.tmp flags force -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8030",
+      "unit": "data-fix-result-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "open <RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json wx mode 0o600 flags wx -> ok",
+        "platform": "win32"
+      },
+      "before": "open <RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json wx mode 0o600 flags wx -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The apply result is checked, written and flushed in a staging file before it is linked into place.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8031",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-6.tmp flags force -> ok",
+        "platform": "win32"
+      },
+      "before": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-6.tmp flags force -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8032",
+      "unit": "data-fix-result-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "writeFile fd:<RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json data 57a404819698bb68 -> ok",
+        "platform": "win32"
+      },
+      "before": "writeFile fd:<RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json data 57a404819698bb68 -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The apply result is checked, written and flushed in a staging file before it is linked into place.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8033",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-7.tmp flags force -> ok",
+        "platform": "win32"
+      },
+      "before": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-7.tmp flags force -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8034",
+      "unit": "data-fix-result-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "open <RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json.20cddc253d83.partial wx mode 0o600 flags wx -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "open <RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json.20cddc253d83.partial wx mode 0o600 flags wx -> ok",
+      "count": 1,
+      "why": "The apply result is checked, written and flushed in a staging file before it is linked into place.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8035",
+      "unit": "data-fix-result-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "write fd:<RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json.20cddc253d83.partial data 57a404819698bb68 -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "write fd:<RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json.20cddc253d83.partial data 57a404819698bb68 -> ok",
+      "count": 1,
+      "why": "The apply result is checked, written and flushed in a staging file before it is linked into place.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8036",
+      "unit": "data-fix-result-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "fsync fd:<RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json.20cddc253d83.partial -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "fsync fd:<RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json.20cddc253d83.partial -> ok",
+      "count": 1,
+      "why": "The apply result is checked, written and flushed in a staging file before it is linked into place.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8037",
+      "unit": "data-fix-result-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "link <RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json.20cddc253d83.partial -> <RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "link <RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json.20cddc253d83.partial -> <RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json -> ok",
+      "count": 1,
+      "why": "The apply result is checked, written and flushed in a staging file before it is linked into place.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8038",
+      "unit": "data-fix-result-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "rm <RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json.20cddc253d83.partial flags force -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "rm <RUN>\\app\\.data-fix\\<id 5>\\result-002-apply.json.20cddc253d83.partial flags force -> ok",
+      "count": 1,
+      "why": "The apply result is checked, written and flushed in a staging file before it is linked into place.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8039",
+      "unit": "data-fix-file-protection",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-8.tmp flags force -> ok",
+        "platform": "win32"
+      },
+      "before": "rm <RUN>\\app\\.data-fix\\<id 5>\\access-list-<pid>-8.tmp flags force -> ok",
+      "after": null,
+      "count": 1,
+      "why": "The command reads the existing access rules instead of resetting inheritance or saving and removing a scratch ACL file.",
+      "affected": "Data-fix apply runs on Windows.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8040",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-resume-legacy"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "writeFile <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock flags wx data e1dec2aaea8f9b21 -> ok",
+        "platform": "win32"
+      },
+      "before": "writeFile <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock flags wx data e1dec2aaea8f9b21 -> ok",
+      "after": null,
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Attempts to resume an interrupted data fix with an older journal.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8041",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-resume-legacy"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "open <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock wx flags wx -> ok",
+        "platform": "win32"
+      },
+      "before": "open <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock wx flags wx -> ok",
+      "after": null,
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Attempts to resume an interrupted data fix with an older journal.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8042",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-resume-legacy"
+        ],
+        "part": "fileOps",
+        "change": "removed",
+        "subject": "write fd:<RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock data e1dec2aaea8f9b21 -> ok",
+        "platform": "win32"
+      },
+      "before": "write fd:<RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock data e1dec2aaea8f9b21 -> ok",
+      "after": null,
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Attempts to resume an interrupted data fix with an older journal.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8043",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-resume-legacy"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "writeFile <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.19ad3172b132.tmp flags wx data 3cf07a167c969d2e -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "writeFile <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.19ad3172b132.tmp flags wx data 3cf07a167c969d2e -> ok",
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Attempts to resume an interrupted data fix with an older journal.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8044",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-resume-legacy"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "open <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.19ad3172b132.tmp wx flags wx -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "open <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.19ad3172b132.tmp wx flags wx -> ok",
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Attempts to resume an interrupted data fix with an older journal.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8045",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-resume-legacy"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "write fd:<RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.19ad3172b132.tmp data 3cf07a167c969d2e -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "write fd:<RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.19ad3172b132.tmp data 3cf07a167c969d2e -> ok",
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Attempts to resume an interrupted data fix with an older journal.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8046",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-resume-legacy"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "link <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.19ad3172b132.tmp -> <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "link <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.19ad3172b132.tmp -> <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock -> ok",
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Attempts to resume an interrupted data fix with an older journal.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    },
+    {
+      "id": "CLI-8047",
+      "unit": "data-fix-lease-publication",
+      "match": {
+        "scenarios": [
+          "data-fix-resume-legacy"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "rm <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.19ad3172b132.tmp flags force -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "rm <RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock.19ad3172b132.tmp flags force -> ok",
+      "count": 1,
+      "why": "An owner-stamped lease is written to a staging file before it is linked into place, so the final lock is never partially written.",
+      "affected": "Attempts to resume an interrupted data fix with an older journal.",
+      "changelog": null,
+      "test": "cli-differential.test.js (Windows data-fix operations are each accounted for)"
+    }
+  ],
+  "pins": {
+    "CLI-8001": "d8426e282e35ec6934a45e3492855509df40ca548f98e3bbba4ff50ebac9f568",
+    "CLI-8002": "d9a140ca919dc38d3707600999c66eac3b896908a7110ec4bdf6311214e500a4",
+    "CLI-8003": "4114063a3e971ad3bb7adc1322b2332e1b0b75403ab17226354a94fef014e8b2",
+    "CLI-8004": "dbee32fd00d2a70d603c20c9234763af0ba4721c28d31b0b1f973317ccb83d3b",
+    "CLI-8005": "4ed27ad9f71fb0cdeb38dfb83debede338c6d605d7f943d4916b040829fa1a21",
+    "CLI-8006": "cbc6ecf454e234a62a6a7dd97afe84f28b80d58773a55c3081301e03f0dab64c",
+    "CLI-8007": "763af132cf898090410df3a9387eb0ca84798f4bcd5664f4c4fe537880daf062",
+    "CLI-8008": "ad4ded4e37217a441d295d0baec040fd9d84d8238c7adc7d063b8b303c71badb",
+    "CLI-8009": "32c1cc0ab07050db923741365690ba03d553efea553d55b783dec615762ea652",
+    "CLI-8010": "09f494ace048ca2ee7396b70c6c8b4021effd295575f53623d66dbbb0c50445e",
+    "CLI-8011": "10fee660487add0074bc1bd05b9f944e74daf30cae47338e6a778f52ae3bb2ae",
+    "CLI-8012": "2afa490acea7e9dbccdc080dfbb2a2d08f2d8dc79a345d68e00d1080a05d73d7",
+    "CLI-8013": "08593e7ec51777a9671ba62dd018e3f0058d14c2f45ba3ce259b4ce16271c2cc",
+    "CLI-8014": "0951ba7f9a09ee0982767698ce46414d51ead05b62ae60984942fadc2f142502",
+    "CLI-8015": "e0868a64271dbc6274c82a6cda6d91a1b5d18266ac456f15329314652e9545fa",
+    "CLI-8016": "8966b8fc680713523d93758b518731821de15561d74af342f3ef268ad3d0c05c",
+    "CLI-8017": "fb596a47a0cffb2f310d856e8399c03b6d1e8c6d431fc83d7c25875b492368bc",
+    "CLI-8018": "acc966fd300dbcd042e5460b10147cb8c94ccf67a132f94d3f5ef4ae07e5ca9b",
+    "CLI-8019": "262d3f61778efd3c1ab6d45d2fa02ca7521227bc9fcea806af1c6eda0475abff",
+    "CLI-8020": "9f5d719a46d506e63a1b01bc9008fe50a1a0769298e834777e46c894e8110139",
+    "CLI-8021": "64df376174c2b884a6e323353df74b3375f2574e89d42af5794c2c649df7eddb",
+    "CLI-8022": "105b171aebb3ff8d68b96c57fc2e5442c61420713f00f0a46ad3f2fdf4986071",
+    "CLI-8023": "77e655e10895c445a731549e74d52022f5dc505be7c9cce30c01864c1bd7102e",
+    "CLI-8024": "226e55cf3d639f9ea1381bd16f3a0dbd69a3030b504dbcd3e5ffd816b6cda9c9",
+    "CLI-8025": "0f85ce9c95e6c1b5bc828c7843f9679c900b16af5650b3ea67adad918e37f030",
+    "CLI-8026": "f645cd36cfd52ab00e2c34b1d45a9f7eeb4ef33bca1450dcf7f6ca98d85e570b",
+    "CLI-8027": "c8c902f8211389835bc8700ec35a9db24424e65899ec7da94dbaba75b4fda614",
+    "CLI-8028": "8b701d0261e7a92ab994e21000dfc3072bbced24ce02b4c0d042d7905877a450",
+    "CLI-8029": "baabc8b364aa0e0b45153bf20c767caf7190ad3080cfbf69805124d541cdcc16",
+    "CLI-8030": "d4f02290cc44b3e11803afabf2edbdad222de1a4145b357a5bfcb4e68274281c",
+    "CLI-8031": "7f03db02fdc8e65d37e27656a6370a6227b5e557279825e166c7554094eff241",
+    "CLI-8032": "da8d0396f06a49c3fffe71c852ed641c767f716d93259801433c9915560c20ea",
+    "CLI-8033": "420d44432b4dca7fc8e186ebe772634f79dc59c020ad442ab8e6744c332ecdef",
+    "CLI-8034": "ad5c1c34b9c623ee0ec388387d7e80b9379b6bd7e6b82d09adce858eb6628081",
+    "CLI-8035": "7ef742086c81fe4b4db45782f16a942b0ba6073e05f4d6ce078868220975fe61",
+    "CLI-8036": "18cdef0e081ed16873cd44df8393cf26246c8fb273ba3a7b6f475476947674bb",
+    "CLI-8037": "f778df89f9cc53102b2b8ec9a7aa0ffea99662f571498babe887a9acb677a836",
+    "CLI-8038": "275043433bac01a70fe2fbd9440c9ee93cb5c54bcb910eca1f2b655896503efd",
+    "CLI-8039": "e6aef160611330a5321a6ca2a6d51718eda1858c57024a484c6b43ba3587fa9f",
+    "CLI-8040": "2b7e81ab4bf14038b367d92f87d8f2ae8008417da25c01aad3fccf80293af21a",
+    "CLI-8041": "583ffa25f1eef7e844033243e4e36fa1899325c28c2fd892893397911ea26860",
+    "CLI-8042": "5656e0d4c1d834327bcb5b1c92aabc9121021a45735484252aeedee6608adda7",
+    "CLI-8043": "8c834c6f45e012a88d2f388838ee98b64ad24ac93643a8799144d394d7a67a64",
+    "CLI-8044": "addaced1498a18d2e46e8bfde24cd7fed710b6a897ea41f0e09cc9805579def7",
+    "CLI-8045": "1e3699001f36f4d9feaf4a1f0f7c23ee7d87506f025e6b1dacb869ccfff37e7e",
+    "CLI-8046": "b23c6124f0a0f38bc3ceb0a27af10eb2b6270bb82ad325008dac7373f3900074",
+    "CLI-8047": "afb28add868e47fa7bd6eeef092aad4bebeaa17bc03d166abdbe55352efbc3e6"
+  }
+}

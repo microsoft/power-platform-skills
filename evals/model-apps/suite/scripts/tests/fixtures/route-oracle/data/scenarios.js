@@ -35,12 +35,12 @@ const PRIVILEGE_REFUSAL = org.odataError(403, '0x80040220', "Principal user (Id=
 
 // The sample rows over a table an earlier stage without rows made: the sample-data phase alone planned (`--only sample-data`, no
 // --apply; an apply of one phase is refused, so the inserts run in the data stage), and the stage's inserts with the answers a maker's
-// run can meet (lost, throttled), a keyless group, a rerun after an interrupted insert and a column the spec secures.
+// run can meet (lost, throttled), a keyless group (added to the empty table), a rerun after an interrupted insert and a column the spec secures.
 const ONLY_SAMPLES = ['--env', org.ENVIRONMENT, '--spec', '@app-spec.json', '--non-interactive', '--only', 'sample-data', '--sample-data'];
 const TABLE_MADE = { prior: { argv: STAGE_NO_SAMPLES } };
 const ROWS_OP = /^POST \/contoso_projects\/Microsoft\.Dynamics\.CRM\.CreateMultiple$/;
 const THROTTLED = org.odataError(429, '0x80072322', 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.', { 'retry-after': '1' });
-// The same table, its second row without a name: no key every row has, so the group is inserted without one (keyless).
+// The same table, its second row without a name: no key a later build could match every row by, so they are added only to an empty table.
 const keylessSpec = () => ({ ...dataSpec(), sampleData: { contoso_project: [{ contoso_name: 'Bridge', contoso_budget: 1200 }, { contoso_budget: 800 }] } });
 // The same table with a column the spec secures, which a sample row writes.
 const securedSpec = () => {
@@ -135,10 +135,11 @@ const scenarios = {
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: ROWS, count: 1 }],
   },
   'samples-keyless': {
-    summary: 'the data stage over sample rows with no key every row has: the warning that a rerun duplicates them, and the insert',
+    summary: 'the data stage over sample rows with no key every row has: the table is read as empty before any phase runs, and the rows are inserted once, with a warning',
     argv: STAGE,
     cwd: '<run>/app',
-    setup: org.setupSpec(keylessSpec(), TABLE_MADE),
+    // The table is made from the keyed spec, by a stage without rows.
+    setup: org.setupSpec(keylessSpec(), { prior: { ...TABLE_MADE.prior, spec: dataSpec() } }),
     answer: org.answerWith({}),
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: ROWS, count: 1 }],
   },

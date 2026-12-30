@@ -299,7 +299,8 @@ function outerLayout(base, navigation, entries, known = null) {
   const options = isTabs
     ? `        headerShown: false,
         tabBarActiveTintColor: theme.accentDeep,
-        tabBarInactiveTintColor: theme.text2,
+        // Use text1 (not the fainter text2) so inactive tab labels and icons pass AA contrast.
+        tabBarInactiveTintColor: theme.text1,
         // Surface and border colors come from the active Host theme so dark mode never renders
         // React Navigation's default #ffffff tab bar behind light-on-dark tints. Web preview only
         // adds height 56 and lineHeight 13 so react-native-web does not clip descenders; native

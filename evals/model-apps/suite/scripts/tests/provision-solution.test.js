@@ -81,15 +81,15 @@ test('findPublisher: explicit publisher not found', async () => {
 
 test('findPublisher: default publisher via Default solution', async () => {
   const sdk = mockSdk({
-    solution: [{ _publisherid_value: 'default-pub-id' }],
+    solution: [{ _publisherid_value: '00000000-0000-4000-8000-000000000100' }],
     publishers: [
-      { publisherid: 'default-pub-id', uniquename: 'defaultpub', customizationprefix: 'new' },
+      { publisherid: '00000000-0000-4000-8000-000000000100', uniquename: 'defaultpub', customizationprefix: 'new' },
       { publisherid: 'other-pub', uniquename: 'otherpub', customizationprefix: 'oth' },
     ],
   });
 
   const result = await findPublisher(sdk, null);
-  assert.equal(result.publisherid, 'default-pub-id');
+  assert.equal(result.publisherid, '00000000-0000-4000-8000-000000000100');
   assert.equal(result.uniquename, 'defaultpub');
   assert.equal(result.customizationprefix, 'new');
 
@@ -150,8 +150,8 @@ test('runProvisionSolution: explicit publisher found', async () => {
 
 test('runProvisionSolution: default publisher', async () => {
   const sdk = mockSdk({
-    solution: [{ _publisherid_value: 'default-pub' }],
-    publishers: [{ publisherid: 'default-pub', uniquename: 'defaultpub', customizationprefix: 'new' }],
+    solution: [{ _publisherid_value: '00000000-0000-4000-8000-000000000101' }],
+    publishers: [{ publisherid: '00000000-0000-4000-8000-000000000101', uniquename: 'defaultpub', customizationprefix: 'new' }],
     createSolutionResult: { id: 'sol-456', uniqueName: 'AnotherSolution' },
   });
 
@@ -179,8 +179,8 @@ test('runProvisionSolution: default publisher', async () => {
 // passes null as absent.
 test('runProvisionSolution: null optional fields take the defaults, as an absent one does', async () => {
   const sdk = mockSdk({
-    solution: [{ _publisherid_value: 'default-pub' }],
-    publishers: [{ publisherid: 'default-pub', uniquename: 'defaultpub', customizationprefix: 'new' }],
+    solution: [{ _publisherid_value: '00000000-0000-4000-8000-000000000101' }],
+    publishers: [{ publisherid: '00000000-0000-4000-8000-000000000101', uniquename: 'defaultpub', customizationprefix: 'new' }],
   });
   const result = await runProvisionSolution(
     { envUrl: 'https://test.crm.dynamics.com', uniqueName: 'NullOptions', friendlyName: 'Null Options', description: null, version: null, publisherUniqueName: null },

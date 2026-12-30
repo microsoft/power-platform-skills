@@ -19,17 +19,19 @@
 //   refused      incomplete ownership evidence the command line read past is a failed preview that stops at the pages step: a name
 //                spelt like a record in another case (alias-receipt), and more page-ownership names than a hosted runtime's
 //                listing reads (overflow);
-//   envelope     a spec the structural validation refuses is the engine's SPEC_INVALID, its errors the command line's (invalid-spec).
+//   envelope     a spec the structural validation refuses is the engine's SPEC_INVALID, its errors the command line's (invalid-spec);
+//   query        a failed request is quoted without its query, in both streams (unauthorized: helpers/teardown-plan-oracle.js withoutQuotedQuery).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { CASES } = require('./helpers/teardown-plan-oracle.js');
+const { CASES, APPROVED, withoutQuotedQuery } = require('./helpers/teardown-plan-oracle.js');
 const { normalizer } = require('./helpers/download-oracle.js');
 const { recordPlan, planBuilds, runPlanInNode, wire } = require('./helpers/teardown-plan-replay.js');
 const { hostAnswering } = require('./helpers/app-read-replay.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { onRoute } = require('./helpers/guarded-route.js');
+const { recordWithoutKnownLookups, firstReadOf, refusedAtFirstRead } = require('./helpers/known-lookups.js');
 const { cliEmit } = require('../../../../../plugins/model-apps/scripts/teardown-model-app.js');
 
 // The cases plan over builds made once for the file (helpers/teardown-plan-replay.js planBuilds): a dry run changes nothing there.
@@ -37,7 +39,10 @@ const BUILDS = planBuilds(makeTempDir('teardown-plan-native-builds-'));
 
 const GOLDEN_DIR = path.join(__dirname, 'golden', 'teardown-plan-oracle');
 // The golden as recorded on today's route, read on the loaded bundle's (helpers/guarded-route.js: the page manifest planned last).
-const golden = (name) => onRoute.golden(JSON.parse(fs.readFileSync(path.join(GOLDEN_DIR, `${name}.json`), 'utf8')));
+// The committed records are older than the session's list of platform tables' collection names, whose lookups are no longer sent.
+const recordedGolden = (name) => JSON.parse(fs.readFileSync(path.join(GOLDEN_DIR, `${name}.json`), 'utf8'));
+// `unauthorized` was refused at a lookup that is no longer sent, so it is refused at the read the lookup was for.
+const golden = (name) => recordWithoutKnownLookups(refusedAtFirstRead(onRoute.golden(recordedGolden(name)), firstReadOf(recordedGolden('pages'))));
 const PAGES_STEP = 'generative pages proven for this app';
 const WORKSPACE = '<work>/app/.maker-workspace/';
 // The two headers below the client, which the record has last on every request.
@@ -132,7 +137,7 @@ for (const name of Object.keys(CASES)) {
       assert.ok(refused ? expected.length > 0 : expected.length === 0);
       assert.deepEqual(sends, []);
     } else {
-      assert.deepEqual(sends.map((s) => `${s.method} ${wire(s.url)}`), expected.map((e) => e.request), 'the same requests, in order');
+      assert.deepEqual(sends.map((s) => `${s.method} ${normalize(wire(s.url))}`), expected.map((e) => e.request), 'the same requests, in order');
       assert.deepEqual(sends.map(pairsOf), expected.map((e) => e.pairs.slice(0, -2)), 'the same raw header pairs, in order and case');
     }
 
@@ -180,6 +185,10 @@ for (const name of Object.keys(CASES)) {
       assert.ok(oldLine);
       const stderr = g.stderr.replace(oldLine, oldLine.replace(old.plan[pagesAt], failedLabel)) + `Operation completed with 1 error(s); see stdout JSON\n`;
       assert.deepEqual(now, { exit: 1, stdout: `${JSON.stringify({ ok: false, dryRun: true, plan, errors: result.errors })}\n`, stderr });
+    } else if (APPROVED[name].includes('query')) {
+      // Approved pair: the failed request the record quotes with its query is quoted without it; every other character is the record's.
+      assert.notEqual(withoutQuotedQuery(g.stdout), g.stdout);
+      assert.deepEqual(now, { exit: g.exit, stdout: withoutQuotedQuery(g.stdout), stderr: withoutQuotedQuery(g.stderr) });
     } else {
       assert.deepEqual(now, { exit: g.exit, stdout: g.stdout, stderr: g.stderr });
     }

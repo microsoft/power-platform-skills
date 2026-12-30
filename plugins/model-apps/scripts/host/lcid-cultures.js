@@ -5,7 +5,7 @@
 // caller that passes null still gets no names.
 const engine = require('../../engine/support/lcid-cultures.js');
 
-// Where Intl has no DisplayNames (a Node without ICU) there is no name — the name is a courtesy and the
+// Where Intl has no DisplayNames (a Node without ICU) there is no name - the name is a courtesy and the
 // code and direction never depend on it. `languageDisplay: 'standard'` gives "English (United States)", the form
 // PAC's Language column had, where the default 'dialect' gives "American English".
 // See: https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames/DisplayNames

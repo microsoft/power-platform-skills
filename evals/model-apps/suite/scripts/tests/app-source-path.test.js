@@ -271,8 +271,8 @@ test('page deployment refuses a linked source before any page is written', async
   const genpage = fakeGenpage();
   const sdk = {
     queryRecords: async (entity) => {
-      if (entity === 'appmodule') return [{ appmoduleid: 'app-id', appmoduleidunique: 'app-layer', uniquename: 'contoso_sources' }];
-      if (entity === 'appmodulecomponent') return [{ objectid: 'sitemap-id', componenttype: 62 }];
+      if (entity === 'appmodule') return [{ appmoduleid: '00000000-0000-4000-8000-000000000001', appmoduleidunique: '00000000-0000-4000-8000-000000000002', uniquename: 'contoso_sources' }];
+      if (entity === 'appmodulecomponent') return [{ objectid: '00000000-0000-4000-8000-000000000003', componenttype: 62 }];
       if (entity === 'sitemap') return [{ sitemapxml: '<SiteMap />' }];
       return [];
     },
@@ -281,7 +281,7 @@ test('page deployment refuses a linked source before any page is written', async
   };
   await assert.rejects(runSdkBuild(specWithSource('linked.tsx'), {
     sdk, provisionSdk: sdk, apply: true, appDir, phases: ['pages'],
-    changedOnly: { resolvedAppId: 'app-id', selectedKeys: ['overview'], skipSitemapFinalize: true },
+    changedOnly: { resolvedAppId: '00000000-0000-4000-8000-000000000001', selectedKeys: ['overview'], skipSitemapFinalize: true },
     genpage,
   }), /link|outside/);
   assert.deepEqual(genpage.of('create').concat(genpage.of('update')), []);

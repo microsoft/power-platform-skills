@@ -18,7 +18,9 @@ const assert = require('node:assert/strict');
 const { runSdkBuild, personaRoleSpecFor } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { validateAppSpec, BPF_ROLE_ACCESS } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const { JOB_NAME } = require('../../../../../plugins/model-apps/engine/features/app/persona-restore.js');
-const { withRoles, CHILD_BU, ORG_OWNED } = require('./helpers/role-wire.js');
+const { directWriterRoute } = require('./helpers/direct-writer-route.js');
+const { withRoles, CHILD_BU, ORG_OWNED, USER_OWNED, CALLER } = require('./helpers/role-wire.js');
+const OTHER = 'a0000000-0000-4000-8000-0000000000c2'; // an account other than the one that builds and downloads
 const { openManagedBindings, attemptProvenUnsent } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 const { createAttemptSendObserver } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
@@ -33,6 +35,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
+const { admitForTest } = require('./helpers/grant-admission-for-test.js');
 const { readerFor, isolatedReaderFor } = require('../../../../../plugins/model-apps/scripts/verify-model-app.js');
 const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
 const { readVerifyManifest } = require('../../../../../plugins/model-apps/scripts/host/declared-form-io.js');
@@ -87,7 +90,9 @@ const storeOf = (dir) => openManagedBindings({ workspaceDir: dir, environment: O
 // One invocation, as build-model-app.js assembles it: a fresh barrier, send observer, workflow effect gate and SDK over the same
 // wire and the same build workspace `dir`, which holds the binding store. `gate: false` leaves the client without a gate.
 // `configureSdk(sdk, gate)`, when given, adjusts that invocation's SDK before the build runs (e.g. an operation it lacks).
-async function build(wire, dir, spec, { gate = true, configureSdk, sdkDir, ...opts } = {}) {
+// A spec that grants privileges (a persona, a roleGrant) to its security phase is admitted first, as the apply command admits it
+// (helpers/grant-admission-for-test.js), with the maker's `authorize` keys; a refusal is answered as `err`, nothing sent after it.
+async function build(wire, dir, spec, { gate = true, configureSdk, sdkDir, authorize, ...opts } = {}) {
   const barrier = createPublicationBarrier();
   const sendObserver = createAttemptSendObserver();
   const workflowEffectGate = gate ? createDeferredWorkflowGate() : null;
@@ -96,17 +101,20 @@ async function build(wire, dir, spec, { gate = true, configureSdk, sdkDir, ...op
     const bind = workflowEffectGate.bind;
     workflowEffectGate.bind = (store) => { binds.push(store); return bind(store); };
   }
-  const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, workflowEffectGate, ...(sdkDir ? { workspaceDir: sdkDir } : {}) });
+  const { sdk, httpClient } = await sdkOver(wire, { barrier, observer: sendObserver, workflowEffectGate, ...(sdkDir ? { workspaceDir: sdkDir } : {}) });
   if (configureSdk) await configureWithViews(sdk, (s) => configureSdk(s, workflowEffectGate));
   const mark = wire.log.length;
   const warnings = [];
   let out;
   let err;
   try {
-    out = await runSdkBuild(spec, {
+    const buildOpts = {
       sdk, apply: true, publish: false, workspaceDir: dir, appDir: dir, env: ORIGIN, warn: (w) => warnings.push(String(w)),
       phases: ['business-process-flows'], publicationBarrier: barrier, sendObserver, ...(workflowEffectGate ? { workflowEffectGate } : {}), ...opts,
-    });
+    };
+    const admitted = await admitForTest(spec, buildOpts, httpClient, ORIGIN, authorize);
+    if (admitted.refusal) throw admitted.refusal;
+    out = await (admitted.runBuild || runSdkBuild)(spec, admitted.opts);
   } catch (e) {
     err = e;
   }
@@ -626,7 +634,7 @@ test('verify lists a reader that cannot read a flow as unverified, and a flow th
 // The command line's download (download-model-app.js main) over the wire (helpers/managed-download.js): the app's read answers the spec
 // a download of this app hydrates, which holds no process flow (a plain download reconstructs none), or `plain` if given; `spec`
 // answers that spec instead, and `read` the whole read (helpers/managed-download.js).
-async function download(wire, out, argv, { plain, personas, appId, spec, read } = {}) {
+async function download(wire, out, argv, { plain, personas, appId, spec, read, signIn } = {}) {
   const downloaded = specWith([]);
   delete downloaded.businessProcessFlows;
   if (plain) downloaded.businessProcessFlows = plain;
@@ -634,7 +642,7 @@ async function download(wire, out, argv, { plain, personas, appId, spec, read } 
   // `appId` is the app's id in the app's lookups, which the persona proof needs to read the roles the app is associated with.
   if (personas) downloaded.personas = personas;
   const mark = wire.log.length;
-  const { emitted, said } = await managedDownload({ request: wire.request, origin: ORIGIN, app: APP, ...(appId ? { appId } : {}), out, argv, read: read || (() => ({ spec: spec || downloaded })) });
+  const { emitted, said } = await managedDownload({ request: wire.request, origin: ORIGIN, app: APP, ...(appId ? { appId } : {}), out, argv, ...(signIn ? { signIn } : {}), read: read || (() => ({ spec: spec || downloaded })) });
   const specFile = path.join(out, 'app-spec.json');
   return { emitted, said, calls: wire.log.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
 }
@@ -754,7 +762,7 @@ async function rolesBuilt({ persona = DISPATCHER, grants = true, member = true, 
   const backingOf = (flow) => wire.row(storeOf(dir).readGroup('bpf', `new_ticket/${flow.name}`).committed.root.id).uniquename;
   const backing = backingOf(ROLED);
   assert.ok(backing, 'the built flow names its backing table');
-  for (const flow of [ROLED, ...also]) roles.table(backingOf(flow), ORG_OWNED);
+  for (const flow of [ROLED, ...also]) roles.table(backingOf(flow), { ...ORG_OWNED, bpf: true });
   const { sdk } = await sdkOver(wire);
   const { roleId } = await sdk.createPersonaRole(personaRoleSpecFor(persona));
   if (grants) await sdk.addEntityPrivilegesToRole(roleId, [{ entity: backing, access: BPF_ROLE_ACCESS, scope: 'organization' }]);
@@ -762,6 +770,149 @@ async function rolesBuilt({ persona = DISPATCHER, grants = true, member = true, 
   if (associated) roles.appRoles.add(roleId);
   return { wire, roles, backing, roleId, appRead, role: roles.roles.get(roleId), flags: ['--include-managed', '--managed-manifest', storeFileOf(dir)] };
 }
+
+test('access to the backing table of a declared flow this build creates and activates, approved before it was there: the persona\'s role is given it', async () => {
+  await withBpf(true, async () => {
+    const wire = createWorkflowWire();
+    const roles = withRoles(wire, { solution: SOLUTION, appId: APP_ID });
+    roles.table('new_ticket');
+    roles.table('appmodule', ORG_OWNED);
+    // The table is there once the flow is active.
+    const under = wire.request;
+    const made = new Map();
+    wire.request = async (req) => {
+      const answer = await under(req);
+      for (const row of wire.rows.values()) if (row.kind === 'bpf' && Number(row.statecode) === 1 && !made.has(row.uniquename)) made.set(row.uniquename, roles.table(row.uniquename, { ...ORG_OWNED, bpf: true }));
+      return answer;
+    };
+    const persona = { persona: 'Dispatcher', jobs: [{ name: 'Run', privileges: [{ entity: 'new_ticketprocess', access: ['read'], scope: 'organization' }] }] };
+    const r = await build(wire, makeTempDir('declared-bpf-'), { ...specWith([FLOW]), personas: [persona] }, { phases: ['business-process-flows', 'security'], authorize: ['grant:role:dispatcher@root/new_ticketprocess/read=organization'] });
+    assert.equal(r.err, undefined, chainText(r.err));
+    assert.deepEqual([...made.keys()], ['new_ticketprocess']);
+    const [role] = [...roles.roles.values()].filter((x) => x.name === 'Dispatcher');
+    assert.equal(role.held.get(made.get('new_ticketprocess').read), 8);
+  });
+});
+
+// A table made with something else a build makes counts as this build's own only when the build itself sent the write that makes it and the service
+// answered that very write as made (engine/features/tables/created-table-identities.js rememberFlowTable). Every place that says so is here, each
+// with a build nobody disturbs, one in which someone else did it a moment before, and one whose answer was lost: only the first may give the
+// access its approval was given for before the table was there.
+const ACTIVATES = (req) => req.method === 'PATCH' && /\/workflows\(/.test(req.url) && /"statecode":1/.test(String(req.body));
+const LOST = () => { throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); };
+const odata = (statusCode, code, message) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code, message } }) });
+const quiet = { emit: () => undefined, warn: () => undefined };
+
+// A build over the lifecycle fake: `start(route)` is what is there before it; `write` picks the write that makes the table; `first(route, req)` is
+// someone else doing it just before, and may answer the build's own write.
+async function overLifecycle(how, { spec, table, start = async () => {}, write, first, phases, warn = quiet.warn }) {
+  let route;
+  const state = { armed: false, met: false };
+  route = directWriterRoute({ orgOptions: { processFlowTables: true }, transport: (request) => async (req) => {
+    if (!state.armed || state.met || how === 'undisturbed' || !write(req)) return request(req);
+    state.met = true;
+    if (how === 'lost') { await request(req); return LOST(); }
+    return (await first(route, req)) || request(req);
+  } });
+  await start(route);
+  state.armed = true;
+  const run = await route.apply(spec, { phases, authorize: [`grant:role:runner@root/${table}/read=organization`], ...quiet, warn });
+  const id = String(((route.org.metadata.tables.get(table) || { Privileges: [] }).Privileges.find((p) => p.PrivilegeType === 'Read') || {}).PrivilegeId).toLowerCase();
+  return { ok: !!(run.result && run.result.ok), said: String((run.error || run.refusal || {}).message), met: state.met, there: route.org.metadata.tables.has(table), held: route.org.find('roleprivilegescollection', (r) => String(r.privilegeid).toLowerCase() === id).length };
+}
+const RUNNER = (entity) => [{ persona: 'Runner', jobs: [{ name: 'Run', privileges: [{ entity, access: ['read'], scope: 'organization' }] }] }];
+const lifecycleSpec = (table, extra) => ({
+  schemaVersion: 2, solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Contoso' },
+  entities: ['ticket', 'note'].map((n) => ({ schemaName: `contoso_${n}`, displayName: n, primaryAttribute: { schemaName: 'contoso_name' }, columns: [{ schemaName: 'contoso_text', type: 'Text' }] })),
+  personas: RUNNER(table), appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [] }] }] }, ...extra,
+});
+const HANDLING = (status, steps) => ({ name: 'Handling', entity: 'contoso_ticket', status, stages: [{ name: 'Triage', steps: steps.map((name) => ({ name, field: 'contoso_text' })) }] });
+const FLOW_RUN = ['solution', 'data-model', 'business-process-flows', 'security'];
+const built = async (route, spec) => { const first = await route.apply(spec, { phases: FLOW_RUN, ...quiet }); assert.ok(first.result && first.result.ok, String((first.error || first.refusal || {}).message)); };
+const draftThere = (steps) => async (route) => { await built(route, lifecycleSpec('new_handling', { personas: [], businessProcessFlows: [HANDLING('Draft', steps)] })); assert.ok(!route.org.metadata.tables.has('new_handling'), 'a draft has no table'); };
+const activatedByOther = async (route, req) => { await route.org.request({ ...req, headers: { 'content-type': 'application/json' } }); };
+
+// The declared flow, over the workflow wire: created Draft, then activated by a write of its own.
+async function overWorkflowWire(how, { adopted = false } = {}) {
+  return withBpf(true, async () => {
+    const wire = createWorkflowWire();
+    const roles = withRoles(wire, { solution: SOLUTION, appId: APP_ID });
+    roles.table('new_ticket');
+    roles.table('appmodule', ORG_OWNED);
+    const under = wire.request;
+    const state = { met: false, made: null };
+    let wait = adopted;
+    if (adopted) assert.equal((await build(wire, makeTempDir('declared-bpf-'), specWith([FLOW]))).err, undefined);
+    const makeTables = () => { for (const row of wire.rows.values()) if (!wait && !state.made && row.kind === 'bpf' && Number(row.statecode) === 1) state.made = roles.table(row.uniquename, { ...ORG_OWNED, bpf: true }); };
+    wire.request = async (req) => {
+      // The adopted flow becomes active once the grants were decided: its first read by this build shows it so.
+      if (wait && /\/workflows/.test(req.url)) { wait = false; state.met = true; }
+      if (!adopted && how !== 'undisturbed' && !state.met && ACTIVATES(req)) {
+        state.met = true;
+        const { 'If-Match': _held, ...headers } = req.headers || {};
+        await under(how === 'other' ? { ...req, headers } : req);
+        makeTables();
+        if (how === 'lost') return LOST();
+      }
+      const answer = await under(req);
+      makeTables();
+      return answer;
+    };
+    const table = 'new_ticketprocess';
+    const r = await build(wire, makeTempDir('declared-bpf-'), { ...specWith([FLOW]), personas: RUNNER(table) }, { phases: ['business-process-flows', 'security'], authorize: [`grant:role:runner@root/${table}/read=organization`, ...(adopted ? [`adopt:${APPROVAL}`] : [])], ...(adopted ? { authorizedAdoption: new Set([APPROVAL]) } : {}) });
+    const held = [...roles.roles.values()].filter((x) => state.made && x.held.has(state.made.read)).length;
+    return { ok: !r.err, said: chainText(r.err), met: state.met, there: !!state.made, held };
+  });
+}
+
+const MADE_HERE = [
+  ['a flow the build creates, activated by the same push', ['undisturbed', 'other', 'lost'], (how) => overLifecycle(how, {
+    table: 'new_handling', phases: FLOW_RUN, spec: lifecycleSpec('new_handling', { businessProcessFlows: [HANDLING('Active', ['Notes'])] }),
+    write: ACTIVATES, first: activatedByOther,
+  })],
+  ['a draft found and activated', ['undisturbed', 'other', 'lost'], (how) => overLifecycle(how, {
+    table: 'new_handling', phases: FLOW_RUN, spec: lifecycleSpec('new_handling', { businessProcessFlows: [HANDLING('Active', ['Notes'])] }),
+    start: draftThere(['Notes']), write: ACTIVATES, first: activatedByOther,
+  })],
+  ['a draft whose steps are edited, then activated', ['undisturbed', 'other', 'lost'], (how) => overLifecycle(how, {
+    table: 'new_handling', phases: FLOW_RUN, spec: lifecycleSpec('new_handling', { businessProcessFlows: [HANDLING('Active', ['Notes', 'More'])] }),
+    start: draftThere(['Notes']), write: ACTIVATES, first: activatedByOther,
+  })],
+  ['a declared flow the build creates and activates', ['undisturbed', 'other', 'lost'], (how) => overWorkflowWire(how)],
+  ['a declared flow found active and adopted', ['other'], (how) => overWorkflowWire(how, { adopted: true })],
+];
+const HOW = { undisturbed: 'with nobody else there', other: 'when someone else did it a moment before', lost: 'when the answer was lost' };
+for (const [place, hows, go] of MADE_HERE) {
+  for (const how of hows) {
+    test(`${place}, ${HOW[how]}: ${how === 'undisturbed' ? 'the approved access is given' : 'its table is not this build\'s, so nothing is given'}`, async () => {
+      const r = await go(how);
+      assert.equal(r.there, true, 'the table is there');
+      if (how === 'undisturbed') { assert.equal(r.ok, true, r.said); assert.equal(r.held, 1); return; }
+      assert.equal(r.met, true, 'the build met it');
+      assert.equal(r.held, 0, r.said);
+      assert.equal(r.ok, false);
+    });
+  }
+}
+
+test('a draft whose activation the service refuses is reported in the service\'s own words, and nothing is given', async () => {
+  const warned = [];
+  const r = await overLifecycle('refused', {
+    table: 'new_handling', phases: FLOW_RUN, spec: lifecycleSpec('new_handling', { businessProcessFlows: [HANDLING('Active', ['Notes'])] }),
+    start: draftThere(['Notes']), write: ACTIVATES, first: async () => odata(403, '0x80040220', 'The account may not activate processes.'), warn: (m) => warned.push(String(m)),
+  });
+  assert.equal(r.met, true);
+  assert.ok(warned.some((m) => /could not be activated \(The account may not activate processes\.\)/.test(m)), warned.join('\n'));
+  assert.deepEqual([r.there, r.held], [false, 0]);
+});
+
+test('no other place says that a table was made with something this build made', () => {
+  const root = path.join(__dirname, '..', '..', '..', '..', '..', 'plugins', 'model-apps', 'engine');
+  const calls = (file, name) => fs.readFileSync(path.join(root, file), 'utf8').split(/\r?\n/).filter((l) => !/^\s*(\/\/|\*)/.test(l) && l.includes(name)).length;
+  const users = fs.readdirSync(root, { recursive: true }).map((f) => String(f).replace(/\\/g, '/')).filter((f) => f.endsWith('.js') && calls(f, 'rememberFlowTable(') > 0).sort();
+  assert.deepEqual(users, ['build/writer/business-process-flows.js', 'features/tables/created-table-identities.js']);
+  assert.equal(calls('build/writer/business-process-flows.js', 'await activatedHere('), 3, 'the declared flow, the draft activated and the flow created');
+});
 
 // Answers the GETs `match` picks with `answer(req, prior)` in place of the wire's own (`prior` is the wire's own, to edit).
 function answerGets(r, match, answer) {
@@ -802,6 +953,54 @@ test('the explicit managed download writes a persona a restored flow names from 
       await sdk.addEntityPrivilegesToRole(r.roleId, [{ entity: r.backing, access: BPF_ROLE_ACCESS, scope: 'organization' }]);
       assert.deepEqual(r.roles.heldOf(r.roleId), before);
     }
+  });
+});
+
+// The platform keeps four privileges in every role at organization depth (engine/features/security/role-privileges.js SERVICE_ROLE_PRIVILEGES),
+// and tables do carry them, so they read like access someone gave. They are told by name and depth; anything else on those tables is the maker's.
+test('a persona is written without the privileges the platform keeps in every role, and with the maker\'s own access to the same tables', async () => {
+  await withBpf(true, async () => {
+    for (const [what, change, own] of [
+      ['the four alone', () => {}, []],
+      ['one of the four at another depth', (held, data) => held.set(data.read, 2), [{ entity: 'sharepointdata', access: ['read'], scope: 'businessUnit' }]],
+      ['another access at organization depth', (held, data) => held.set(data.append, 8), [{ entity: 'sharepointdata', access: ['append'], scope: 'organization' }]],
+    ]) {
+      const r = await rolesBuilt();
+      const data = r.roles.table('sharepointdata', { ...USER_OWNED, schemaName: 'SharePointData' });
+      const document = r.roles.table('sharepointdocument', { ...USER_OWNED, schemaName: 'SharePointDocument' });
+      for (const id of [data.create, data.read, data.write, document.read]) r.role.held.set(id, 8);
+      change(r.role.held, data);
+      const got = await download(r.wire, makeTempDir('declared-bpf-'), r.flags, { appId: APP_ID });
+      assert.equal(got.emitted[0].ok, true, what + JSON.stringify(got.emitted) + got.said);
+      assert.deepEqual(got.emitted[0].payload.managedBpfs, { restored: [GROUP], stale: [], personas: [{ name: 'Dispatcher', flows: [GROUP] }] }, what);
+      const { privileges } = got.written.personas[0].jobs[0];
+      assert.deepEqual(privileges.filter((p) => /^sharepoint/.test(p.entity)), own, what);
+      assert.deepEqual(privileges.filter((p) => !/^sharepoint/.test(p.entity)).map((p) => p.entity).sort(), [r.backing, 'new_ticket'].sort(), what);
+      assert.deepEqual(got.calls.filter((c) => /\/privileges\?/.test(c.path)), [], 'the tables\' own definitions name them');
+    }
+  });
+});
+
+test('the account a persona\'s role is judged by is the sign-in check\'s; one it did not name is asked for once more, and only for a persona', async () => {
+  await withBpf(true, async () => {
+    const r = await rolesBuilt();
+    let checks = 0;
+    const naming = (from) => async () => { checks += 1; return checks >= from ? { ok: true, userId: CALLER } : { ok: false, inconclusive: true, error: 'the sign-in could not be checked' }; };
+    const personasOf = (got) => (got.emitted[0].payload.managedBpfs.personas || []).map((p) => p.name);
+    const known = await download(r.wire, makeTempDir('declared-bpf-'), r.flags, { appId: APP_ID, signIn: naming(1) });
+    assert.deepEqual(personasOf(known), ['Dispatcher']);
+    assert.equal(checks, 1);
+    assert.deepEqual(known.calls.filter((c) => /WhoAmI/i.test(c.path)), [], 'the run asks for nothing it was told');
+    checks = 0;
+    assert.deepEqual(personasOf(await download(r.wire, makeTempDir('declared-bpf-'), r.flags, { appId: APP_ID, signIn: naming(2) })), ['Dispatcher']);
+    assert.equal(checks, 2);
+    checks = 0;
+    const never = await download(r.wire, makeTempDir('declared-bpf-'), r.flags, { appId: APP_ID, signIn: naming(9) });
+    assert.match(never.emitted[0].payload.managedBpfs.stale[0].reason, /the account this download runs as could not be read, so it is not known whether a build may change its role/);
+    assert.equal(checks, 2);
+    checks = 0;
+    await download(r.wire, makeTempDir('declared-bpf-'), r.flags, { appId: APP_ID, personas: [DISPATCHER], signIn: naming(9) });
+    assert.equal(checks, 1, 'no persona is read from its role');
   });
 });
 
@@ -868,9 +1067,20 @@ test('the explicit managed download writes no persona it cannot prove from its r
   await withBpf(true, async () => {
     const cases = [
       ['a privilege no table carries', {}, (r) => r.role.held.set(r.roles.plainPrivilege('prvExportToExcel'), 8), /its role holds 1 privilege\(s\) no table carries \(prvExportToExcel\); a persona declares table privileges only, so a build would remove them$/],
+      ['a service privilege at the wrong depth', {}, (r) => r.role.held.set(r.roles.plainPrivilege('prvReadSharePointData'), 2), /its role holds 1 privilege\(s\) no table carries \(prvReadSharePointData\)/],
+      ['an incomplete service privilege name read', {}, (r) => {
+        const id = r.roles.plainPrivilege('prvReadSharePointData');
+        r.role.held.set(id, 8);
+        answerGets(r, (req) => /\/privileges\?/.test(req.url), (req) => json({ value: [{ privilegeid: id, name: 'prvReadSharePointData' }], '@odata.nextLink': `${req.url}&$skiptoken=2` }));
+      }, /its role holds 1 privilege\(s\) no table carries/],
       ['its role in a child business unit only', {}, (r) => { r.role._businessunitid_value = CHILD_BU; }, /no role named 'Dispatcher' is in the root business unit$/],
       ['a role a build did not make', {}, (r) => { r.role.description = 'Made by hand'; }, /a role named 'Dispatcher' in the root business unit is managed or was not made by a build, and a build refuses to change it$/],
       ['a managed role', {}, (r) => { r.role.ismanaged = true; }, /is managed or was not made by a build/],
+      // A build reuses a persona's role only for the account that made it and changed it last (engine/build/grant-admission.js), so a persona
+      // written from any other would stop the next build of whoever downloaded it.
+      ['a role another account made', {}, (r) => { r.role._createdby_value = OTHER; }, /its role was made by another account than the one this download runs as, and a build under this one refuses to change it$/],
+      ['a role another account changed since', {}, (r) => { r.role._modifiedby_value = OTHER; }, /its role was last changed by another account than the one this download runs as, and a build under this one refuses to change it$/],
+      ['a role that does not say who made it', {}, (r) => { r.role._createdby_value = null; }, /who made its role and changed it last could not be read$/],
       ['a second role made by a build', {}, (r) => r.roles.addRole({ name: 'Dispatcher' }), /more than one role made by a build is named 'Dispatcher' in the root business unit$/],
       ['no flow grants', { grants: false }, () => {}, /its role does not hold prvCreate\w+, prvRead\w+, prvWrite\w+ and 1 more at organization scope on the flow's backing table '\w+', which a build would grant$/],
       ['the app associated without its read', {}, (r) => r.role.held.delete(r.appRead), /a persona read from its role would not rebuild it exactly \(a build would add prvReadAppmodule at Global\)$/],
@@ -1867,28 +2077,33 @@ test('retiring a removed flow leaves an unrelated rule attempt and its effects e
 test('a change of the security roles alone sends no workflow write, grants on the stored backing table, and the managed download restores the flow as now written', async () => {
   await withBpf(true, async () => {
     const wire = createWorkflowWire();
+    // The persona's role is made and granted by the real SDK over the wire (helpers/role-wire.js), as an apply makes it.
+    const roles = withRoles(wire, { solution: SOLUTION });
+    roles.table('new_ticket');
     const dir = makeTempDir('declared-bpf-');
-    const grants = [];
     const persona = { persona: 'Ops', appAccess: false, jobs: [{ name: 'Triage', privileges: [{ entity: 'new_ticket', access: ['read'] }] }] };
+    // The ticket table was made before these runs, so the persona's grant on it needs the maker's approval in each of them; the flow's
+    // backing table is read back by the flow's id, so its grant needs none.
+    const authorize = ['grant:role:ops@root/new_ticket/read=user'];
     // A flow a maker made, with a backing table name the build would not derive: the grant must follow the stored one.
     const seeded = await build(wire, makeTempDir('declared-bpf-'), specWith([legacy(FLOW)]));
     assert.equal(seeded.err, undefined);
     wire.row(seeded.out.created.businessProcessFlows[KEY]).uniquename = 'new_maker_owned_backing';
-    const configureSdk = (sdk) => {
-      sdk.createPersonaRole = async () => ({ roleId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', reused: true, appliedPrivileges: [] });
-      sdk.addEntityPrivilegesToRole = async (roleId, privileges) => { grants.push({ roleId, privileges }); return privileges; };
-    };
+    roles.table('new_maker_owned_backing', { ...ORG_OWNED, bpf: true });
+    const added = (run) => run.writes.filter((e) => /Microsoft\.Dynamics\.CRM\.AddPrivilegesRole$/.test(e.path));
     const phases = ['business-process-flows', 'security'];
     const spec = { ...specWith([FLOW]), personas: [persona] };
     assert.deepEqual(validateAppSpec(spec, { profile: 'deploy' }).errors, []);
-    assert.equal((await build(wire, dir, spec, { phases, configureSdk, authorizedAdoption: new Set([APPROVAL]) })).err, undefined);
-    assert.equal(grants.length, 0);
+    const first = await build(wire, dir, spec, { phases, authorize, authorizedAdoption: new Set([APPROVAL]) });
+    assert.equal(first.err, undefined, chainText(first.err));
+    assert.deepEqual(added(first), [], 'no flow grant while the flow names no persona');
 
     const updated = { ...FLOW, securityRoles: { personas: ['Ops'] } };
-    const next = await build(wire, dir, { ...spec, businessProcessFlows: [updated] }, { phases, configureSdk });
+    const next = await build(wire, dir, { ...spec, businessProcessFlows: [updated] }, { phases, authorize });
     assert.equal(next.err, undefined, chainText(next.err));
     assert.deepEqual(next.writes.filter((e) => /^workflows/i.test(e.path)), [], 'no workflow write');
-    assert.deepEqual(grants.map((g) => g.privileges[0].entity), ['new_maker_owned_backing']);
+    const backingIds = ['Create', 'Read', 'Write', 'Delete'].map((type) => roles.idOf(`prv${type}New_maker_owned_backing`)).sort();
+    assert.deepEqual(added(next).map((e) => (e.body.Privileges || []).map((p) => p.PrivilegeId).sort()), [backingIds], 'one grant, on the stored backing table');
     const group = storeOf(dir).readGroup('bpf', GROUP);
     assert.deepEqual(group.committed.originalDeclaration, updated, 'the commit records the flow as now written');
     assert.equal(group.committed.consumerState.declaration.backing, 'new_maker_owned_backing', 'and keeps the backing table it proved');
@@ -1896,7 +2111,7 @@ test('a change of the security roles alone sends no workflow write, grants on th
     // The same flow again records nothing new.
     const file = storeFileOf(dir);
     const before = fs.readFileSync(file, 'utf8');
-    const same = await build(wire, dir, { ...spec, businessProcessFlows: [updated] }, { phases, configureSdk });
+    const same = await build(wire, dir, { ...spec, businessProcessFlows: [updated] }, { phases, authorize });
     assert.equal(same.err, undefined);
     assert.deepEqual(same.writes.filter((e) => /^workflows/i.test(e.path)), []);
     assert.equal(fs.readFileSync(file, 'utf8'), before, 'an unchanged declaration is a no-op');

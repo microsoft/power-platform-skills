@@ -1709,7 +1709,7 @@
    "warnings": [],
    "waits": [],
    "stderr": [
-    "WARNING: sample rows for contoso_customer have no idempotency key (no single-column alternate key, and not every row has a non-empty contoso_name) — a re-run or a retried insert will DUPLICATE these 2 row(s). Add a single-column alternate key or give every row a unique contoso_name value.\n"
+    "WARNING: the 2 sample row(s) for contoso_customer have no key, so a later build cannot match them. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
    ],
    "answer": {
     "entitySetFor": "<function>",
@@ -1724,6 +1724,14 @@
     }
    },
    "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+    ],
+    [
+     "raw.get",
+     "/contoso_customers?$select=contoso_customerid&$count=true"
+    ],
     [
      "seedRecordGraph",
      [
@@ -1783,6 +1791,159 @@
       },
       "entitySetFor": "<function>"
      }
+    ]
+   ]
+  },
+  "keylessLeftOut": {
+   "events": [
+    {
+     "label": "2 record(s) -> contoso_customer (not added: the table already has 3 rows and these rows have no key)",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "skip",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [
+    "WARNING: the 2 sample row(s) for contoso_customer were not added: the table already has 3 rows, and sample rows without a key cannot be matched to them. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
+   ],
+   "answer": {
+    "entitySetFor": "<function>",
+    "records": {}
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+    ],
+    [
+     "raw.get",
+     "/contoso_customers?$select=contoso_customerid&$count=true"
+    ]
+   ]
+  },
+  "keylessParentLeftOut": {
+   "events": [
+    {
+     "label": "2 record(s) -> contoso_customer (not added: the table already has 3 rows and these rows have no key)",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "skip",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [
+    "WARNING: the 2 sample row(s) for contoso_customer were not added: the table already has 3 rows, and sample rows without a key cannot be matched to them. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
+   ],
+   "answer": {
+    "threw": {
+     "<error>": "BuildHalt",
+     "message": "sample rows of contoso_ticket have to be added, and they bind to sample rows of contoso_customer that are not added: contoso_customer already has 3 rows and its sample rows have no key, so nothing says which row is the parent. No sample row of contoso_ticket was written. For contoso_customer: Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it. Or run the command without --sample-data.",
+     "cause": "<undefined>",
+     "code": "SAMPLE_DATA_PARENT_NOT_ADDED",
+     "name": "BuildHalt",
+     "phase": "sample-data",
+     "recoverable": false,
+     "retry": "never",
+     "transient": false
+    }
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+    ],
+    [
+     "raw.get",
+     "/contoso_customers?$select=contoso_customerid&$count=true"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+    ],
+    [
+     "raw.get",
+     "/contoso_tickets?$select=contoso_ticketid,contoso_name&$filter=contoso_name%20eq%20'T1'"
+    ]
+   ]
+  },
+  "keylessParentLeftOutChildrenThere": {
+   "events": [
+    {
+     "label": "2 record(s) -> contoso_customer (not added: the table already has 3 rows and these rows have no key)",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "skip",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket (already there, left as they are)",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "skip",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [
+    "WARNING: the 2 sample row(s) for contoso_customer were not added: the table already has 3 rows, and sample rows without a key cannot be matched to them. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n",
+    "WARNING: the 1 sample row(s) for contoso_ticket are already there (found by contoso_name) and were left as they are: they bind to sample rows without a key, which this build cannot match.\n"
+   ],
+   "answer": {
+    "entitySetFor": "<function>",
+    "records": {
+     "contoso_ticket": [
+      "00000000-0000-4000-8000-000000000100"
+     ]
+    }
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+    ],
+    [
+     "raw.get",
+     "/contoso_customers?$select=contoso_customerid&$count=true"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+    ],
+    [
+     "raw.get",
+     "/contoso_tickets?$select=contoso_ticketid,contoso_name&$filter=contoso_name%20eq%20'T1'"
+    ]
+   ]
+  },
+  "keylessUnread": {
+   "events": [],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "threw": {
+     "<error>": "BuildHalt",
+     "message": "could not read whether contoso_customer already has rows (HTTP 404). Its sample rows have no key, so adding them could add them a second time. No sample row of contoso_customer was written. Run the command again once the environment answers, or run it without --sample-data.",
+     "cause": "<undefined>",
+     "code": "SAMPLE_DATA_STATE_UNREAD",
+     "name": "BuildHalt",
+     "phase": "sample-data",
+     "recoverable": true,
+     "retry": "service",
+     "retryText": "HTTP 404",
+     "statusCode": 404
+    }
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
     ]
    ]
   },
@@ -2593,9 +2754,12 @@
     "<error>": "TypeError",
     "message": "resolveAuthoringLanguage: the host must supply languages.provisionedLanguages",
     "code": "PORT_MISSING",
+    "member": "provisionedLanguages",
+    "port": "languages",
     "ports": [
      "languages.provisionedLanguages"
-    ]
+    ],
+    "transient": false
    },
    "log": [],
    "warnings": []
@@ -2605,10 +2769,13 @@
     "<error>": "TypeError",
     "message": "resolveAuthoringLanguage: the host must supply languages.orgLanguageCode, languages.provisionedLanguages",
     "code": "PORT_MISSING",
+    "member": "orgLanguageCode",
+    "port": "languages",
     "ports": [
      "languages.orgLanguageCode",
      "languages.provisionedLanguages"
-    ]
+    ],
+    "transient": false
    },
    "log": [],
    "warnings": []
@@ -6321,8 +6488,8 @@
      "records": {
       "contoso_project": [
        "00000000-0000-4000-8000-000000000900",
-       "00000000-0000-4000-8000-000000000900",
-       "00000000-0000-4000-8000-000000000900"
+       "00000000-0000-4000-8000-000000000901",
+       "00000000-0000-4000-8000-000000000902"
       ]
      }
     },
@@ -6413,7 +6580,7 @@
        "createdIds": {
         "contoso_project": [
          "00000000-0000-4000-8000-000000000900",
-         "00000000-0000-4000-8000-000000000900",
+         "00000000-0000-4000-8000-000000000901",
          null
         ]
        },

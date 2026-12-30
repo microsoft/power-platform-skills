@@ -18,6 +18,7 @@ const { TERMINAL_CODES } = require('../../../../../plugins/model-apps/engine/gat
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
 const { sdkOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { familiesThrough, ownFamilies, FAMILIES } = require('./helpers/sdk-views.js');
 const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 const { createAttemptSendObserver } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
 const { createDeferredWorkflowGate } = require('../../../../../plugins/model-apps/scripts/host/deferred-workflow-gate.js');
@@ -565,10 +566,12 @@ for (const kind of ['rule', 'bpf']) {
       return Reflect.get(t, k);
     } });
     const as = { ...AS[kind], phases: [AS[kind].phase], extra: kind === 'rule' ? { businessRules: [faulty] } : { businessProcessFlows: [faulty] } };
-    const sdkOf = (sdk) => new Proxy(sdk, { get: (t, k) => {
+    const noted = (name, member) => (...a) => { calls.push(name); return member(...a); };
+    const sdkOf = (sdk) => new Proxy(sdk, ownFamilies({ get: (t, k) => {
+      if (k === FAMILIES) return familiesThrough(t, noted); // a call where the SDK places the member is recorded too
       const v = Reflect.get(t, k);
       return typeof v === 'function' ? (...a) => { calls.push(String(k)); return v.apply(t, a); } : v;
-    } });
+    } }));
     const wire = createWorkflowWire();
     const r = await todayBuild(as, { wire, dir: makeTempDir('wf-today-compile-'), sdkOf });
     assert.match(stopOf(r), /the declaration could not be compiled/);
@@ -986,11 +989,9 @@ for (const kind of ['rule', 'bpf']) {
       const was = linesOf(today);
       const deciding = was.slice(0, was.findIndex((l) => l.startsWith('PATCH ')));
       assert.ok(deciding.length >= 3 && deciding.every((l) => l.startsWith('GET ')), `today's deciding reads: ${deciding}`);
-      // The deciding set asks the workflow table's EntitySetName; the rerun's SDK remembers it, so today's rerun does not ask again.
-      const asked = new Set(deciding.filter((l) => /\?\$select=EntitySetName$/.test(l)));
-      assert.deepEqual(linesOf(engine), [...deciding, REPLAN[kind], ...was.filter((l) => !asked.has(l))], 'one deciding set, one replan GET, then today\'s rerun exactly');
+      assert.deepEqual(linesOf(engine), [...deciding, REPLAN[kind], ...was], 'one deciding set, one replan GET, then today\'s rerun exactly');
       const ops = Object.fromEntries(seen.windows.map((w) => [w.op, w.entries.map(lineOf)]));
-      assert.deepEqual(ops, { readBody: deciding.slice(2), prepareDraft: [REPLAN[kind]] }, 'the private reads: the body, then the replan');
+      assert.deepEqual(ops, { readBody: deciding.slice(1), prepareDraft: [REPLAN[kind]] }, 'the private reads: the body, then the replan');
     }
   });
 }

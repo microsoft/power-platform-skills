@@ -4,7 +4,7 @@
 // root only: no lease, maker or command is handed it, only what the root derives from it.
 //
 // The store is bound to the root's run when the workflow gate accepts it, and the hookup is made over that store the first time a
-// protected use needs it — never before, so a build that never creates protectedly makes no managed create context and reads no
+// protected use needs it - never before, so a build that never creates protectedly makes no managed create context and reads no
 // store. What the hookup is made with is checked before the host's maker is asked: a plain build, a store that was never latched,
 // one the run refused to bind, a run the store is not bound to, or a write root without the managed create kit is refused
 // `protected-store-missing` with nothing made. What it answers is checked before anything uses it: the latched store, this root's

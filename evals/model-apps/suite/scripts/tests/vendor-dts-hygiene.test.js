@@ -59,7 +59,7 @@ test('the declarations describe every runtime export of the vendored bundle, inc
   const names = exportedNames(ts, committed);
   const runtime = [
     ...Object.keys(require(path.join(VENDOR, 'cds-maker-sdk.node.cjs'))),
-    ...Object.keys(require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'))),
+    ...Object.keys(require(path.join(VENDOR, 'cds-maker-sdk.core.cjs'))),
   ];
   assert.deepStrictEqual(
     runtime.filter((key) => !names.includes(key)),

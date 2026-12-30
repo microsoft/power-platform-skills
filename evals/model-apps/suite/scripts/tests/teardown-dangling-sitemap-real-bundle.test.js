@@ -136,30 +136,30 @@ const PUBLISHED_APP = (id) => `/appmodules?$select=appmoduleid&$filter=appmodule
 const SAVED_APP = (id) => `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleid eq ${id}`;
 const proofReads = (app) => [PUBLISHED_SITEMAP(app.sitemapId), SAVED_SITEMAP(app.sitemapId), LINK(app.layer), APP_ROW(app.id), PUBLISHED_APP(app.id), SAVED_APP(app.id)];
 
-// What an ordinary teardown of this spec reads, by resource, in order: the page manifest's table and row; the app; the SDK's resolution of its sitemap (its
+// What an ordinary teardown of this spec reads, by resource, in order: the page manifest's row; the app; the SDK's resolution of its sitemap (its
 // read of the app, its current layer, the link, the sitemap by id and in the saved layer, the layer and the link again, and the apps that name that
-// sitemap); then the generated web resources, each sent to the web resource table's set name the run read first (the run keeps each table's set
-// name), the solution table's set name, and the solution. On the guarded route (helpers/guarded-route.js) the page manifest is planned after the last
+// sitemap); then the generated web resources and the solution (the collection names of those tables are known, so
+// none is read). On the guarded route (helpers/guarded-route.js) the page manifest is planned after the last
 // step, so its read comes after the solution's.
 const ORDINARY_READS = [
-  'GET EntityDefinitions', 'GET webresourceset', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodules',
+  'GET webresourceset', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodules',
   'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodulecomponents', 'GET sitemaps', 'GET sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple',
   'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodulecomponents', 'GET appmodulecomponents', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple',
   ...(onRoute.guarded
-    ? ['GET webresourceset', 'GET EntityDefinitions', 'GET solutions', 'GET webresourceset']
-    : ['GET webresourceset', 'GET webresourceset', 'GET EntityDefinitions', 'GET solutions']),
+    ? ['GET webresourceset', 'GET solutions', 'GET webresourceset']
+    : ['GET webresourceset', 'GET webresourceset', 'GET solutions']),
 ];
 // What the teardown of an app with a dangling link reads: the ordinary reads up to the SDK's refusal (its saved-layer read of the sitemap answers no
 // row); the app's row version, read BEFORE the proof so that the delete is conditioned on the app as it was proven; the proof — the app's current
 // layer and its link, the sitemap in the published and the saved layer, the apps that name it, the layer and the link again; after the app's
 // delete, the app in the published and the saved layer; then the steps after the app, as ever.
 const DANGLING_READS = [
-  ...ORDINARY_READS.slice(0, 8),
+  ...ORDINARY_READS.slice(0, 7),
   'GET appmodules',
   'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodulecomponents', 'GET sitemaps', 'GET sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple',
   'GET appmodulecomponents', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodulecomponents',
   'GET appmodules', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple',
-  ...ORDINARY_READS.slice(12),
+  ...ORDINARY_READS.slice(11),
 ];
 
 // A measured step ran: it did not throw, and every request it sent is one the fake models.
@@ -240,7 +240,7 @@ test('a dangling link on this spec\'s own app: teardown deletes exactly that app
   assert.ok(at(`GET ${APP_ROW(app.id)}`) < at(`GET ${LINK(app.layer)}`), 'the app\'s row version is read BEFORE the proof begins: the delete is conditioned on the app as it was proven');
   assert.equal(sent.filter((line) => line === `GET ${LINK(app.layer)}`).length, 2, 'the link is read again after the sitemap, as the SDK reads it again');
   assert.deepEqual(env.org.readNames(run.mark), DANGLING_READS);
-  assert.equal(run.end - run.mark, 25, 'the reads, the app\'s delete, and the two deletes after it');
+  assert.equal(run.end - run.mark, 23, 'the reads, the app\'s delete, and the two deletes after it');
 
   assert.equal(env.org.rowsOf('appmodules').has(app.id), false, 'the app is gone');
   backToSeed(env);
@@ -564,8 +564,8 @@ test('unchanged: an ordinary teardown sends exactly the requests it sent before 
   assert.deepEqual(env.org.writes(run.mark).filter((w) => /^\/(appmodules|sitemaps)\(/.test(w.path)).map((w) => `${w.method} ${w.path} ${w.batched ? 'in a change set' : 'alone'}`),
     [`DELETE /appmodules(${app.id}) in a change set`, `DELETE /sitemaps(${app.sitemapId}) in a change set`]);
   assert.deepEqual(env.org.readNames(run.mark), ORDINARY_READS);
-  assert.equal(run.reads, 16);
-  assert.equal(run.end - run.mark, 19, 'requests in all');
+  assert.equal(run.reads, 14);
+  assert.equal(run.end - run.mark, 17, 'requests in all');
   const sent = env.org.since(run.mark).map((r) => r.path);
   for (const read of proofReads(app)) assert.ok(!sent.includes(read), `not sent: ${read}`);
   assert.equal(result.warnings, undefined, 'and nothing to warn about');
@@ -584,7 +584,7 @@ test('unchanged: a sitemap another app\'s current layer shares is refused by the
   assert.deepEqual(result.errors, [{ step: `app module "${APP_NAME}"`, message: `Refusing to delete app '${app.id}': its sitemap '${app.sitemapId}' is also the navigation of app '${OTHER_APP}'. The delete removes an app's sitemap with it, and the platform does not stop that for a sitemap another app uses, so those apps would be left without navigation. Nothing was deleted. Remove the sitemap from the other app first, then retry.` }]);
   assert.deepEqual(env.org.writes(run.mark), []);
   assert.deepEqual(env.org.contents(), before);
-  assert.deepEqual(env.org.readNames(run.mark), [...ORDINARY_READS.slice(0, 12), ...Array(3).fill('GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')]);
+  assert.deepEqual(env.org.readNames(run.mark), [...ORDINARY_READS.slice(0, 11), ...Array(3).fill('GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')]);
   const sent = env.org.since(run.mark).map((r) => r.path);
   for (const read of proofReads(app)) assert.ok(!sent.includes(read), `not sent: ${read}`);
 });
@@ -605,7 +605,7 @@ test('unchanged: a link that changes while the SDK reads it is refused by the SD
   assert.equal(result.ok, false);
   assert.deepEqual(result.errors, [{ step: `app module "${APP_NAME}"`, message: `Refusing to delete app '${app.id}': its sitemap link changed while it was read (sitemap '${app.sitemapId}' by component, then '${ELSEWHERE}' by component). Deleting the app would destroy the only pointer to its sitemap, stranding that row and reserving its unique name forever. Retry.` }]);
   assert.deepEqual(env.org.writes(run.mark), []);
-  assert.deepEqual(env.org.readNames(run.mark), [...ORDINARY_READS.slice(0, 11), ...Array(2).fill('GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')]);
+  assert.deepEqual(env.org.readNames(run.mark), [...ORDINARY_READS.slice(0, 10), ...Array(2).fill('GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')]);
   const sent = env.org.since(run.mark).map((r) => r.path);
   for (const read of proofReads(app)) assert.ok(!sent.includes(read), `not sent: ${read}`);
 });

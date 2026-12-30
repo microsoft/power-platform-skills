@@ -113,7 +113,8 @@ const READERS = [
 ];
 const READ_PATHS = [
   ['a PublishXml under a table hold', 'held-table', () => ({ method: 'POST', url: `${ORIGIN}PublishXml`, headers: {}, body: bytes(publishXml(HELD)) })],
-  ['a $batch under a table hold', 'held-table', () => ({ method: 'POST', url: `${ORIGIN}$batch`, headers: { 'content-type': 'multipart/mixed; boundary=b' }, body: bytes(batchOf(publishXml(HELD))) })],
+  // A $batch's bytes are read by their slots, never by the host's reader; a body that holds no bytes is the one it is asked of.
+  ['a $batch under a table hold', 'held-table', () => ({ method: 'POST', url: `${ORIGIN}$batch`, headers: { 'content-type': 'multipart/mixed; boundary=b' }, body: { batch: batchOf(publishXml(HELD)) } })],
   ['a write to a pinned row', 'pin', () => ({ method: 'PATCH', url: `${ORIGIN}savedqueries(${PIN_ID})`, headers: {}, body: bytes('{"name":"x"}') })],
   ['a $batch under a create pin', 'pin', () => ({ method: 'POST', url: `${ORIGIN}$batch`, headers: { 'content-type': 'multipart/mixed; boundary=b' }, body: bytes(batchOf('{}')) })],
   ['a permitted PublishXml', 'permit', () => ({ method: 'POST', url: `${ORIGIN}PublishXml`, headers: {}, body: bytes(publishXml(HELD)) })],

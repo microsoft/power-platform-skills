@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // REAL BUNDLE: PCF Dataverse reads must traverse the shipped maker SDK, not only a hand-written
 // mock. PCF builds the SDK's native families on one connection (makePcfSdk): Records resolves a
 // logical name to its entity-set name through metadata before queryRecords hits the wire, and

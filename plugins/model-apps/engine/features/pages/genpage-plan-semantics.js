@@ -1,12 +1,12 @@
 'use strict';
 // The plan's semantic contract (references/plan-schema.md), read without any I/O: what was assumed rather than stated, the
 // relationship and filter decisions each page makes, and the lookups it relies on. Two documents carry it, at different heading
-// levels, and each is read by its own reader — never by planSection, which knows level-two sections only:
+// levels, and each is read by its own reader - never by planSection, which knows level-two sections only:
 //
 //   written plan (genpage-plan.md)                     approval preview (the body the maker approved)
 //   ## Assumptions                                     ### Assumptions            (first, before ### Pages)
-//   ### A1 — Opportunity relationship                  #### A1 — Opportunity relationship
-//   - Decision: …                                      - Decision: …
+//   ### A1 - Opportunity relationship                  #### A1 - Opportunity relationship
+//   - Decision: ...                                      - Decision: ...
 //   ## Per-Page Specifications                         ### Data Semantics
 //   ### <Page Name>          (its - **File:** names    #### <page file>
 //   #### Data semantics       the page)                ##### R<n> or F<n>
@@ -15,7 +15,7 @@
 //   | Table | Column | Read property | Targets | Used by | Metadata state |
 //
 // Entry grammar (both documents): `- <Field>: <value>` bullets, a value continued on indented lines (a blank line ends it).
-// Values are compared after Unicode NFC and whitespace collapsing only — case and wording are substantive. Anything the grammar
+// Values are compared after Unicode NFC and whitespace collapsing only - case and wording are substantive. Anything the grammar
 // does not name (another field, a prose line, a nested heading, a second section of the same name) is an error, never skipped:
 // a skipped line is an approved decision nobody can see. Empty sections hold an exact sentinel (`No assumptions.`, `None.`).
 //
@@ -96,11 +96,11 @@ function pageFileKey(text) {
   return bare ? normalizePath(bare) : '';
 }
 
-const quoteless = (text) => text.replace(/^(["'“‘])(.*)(["'”’])$/u, (all, open, inner, close) => (
-  (open === '"' && close === '"') || (open === "'" && close === "'") || (open === '“' && close === '”') || (open === '‘' && close === '’') ? inner : all));
+const quoteless = (text) => text.replace(/^(["'\u201c\u2018])(.*)(["'\u201d\u2019])$/u, (all, open, inner, close) => (
+  (open === '"' && close === '"') || (open === "'" && close === "'") || (open === '\u201c' && close === '\u201d') || (open === '\u2018' && close === '\u2019') ? inner : all));
 
 // The assumption entries of a section body (written: level 3 under `## Assumptions`; preview: level 4 under `### Assumptions`):
-// { sentinel, entries: Map(id → entry) }. Entry rules (references/plan-schema.md "## Assumptions"):
+// { sentinel, entries: Map(id -> entry) }. Entry rules (references/plan-schema.md "## Assumptions"):
 //   - ids `A<n>`, unique; Decision, Alternatives considered, Evidence and Resolution present and non-empty;
 //   - Evidence starts with `metadata:`, `sample:` or `default:`;
 //   - Resolution `user-confirmed` (needs Question and Answer), `planner-default` (no question asked, so neither, and no Default record)
@@ -112,13 +112,13 @@ function readAssumptions(body, level, where, problems) {
   const entries = new Map();
   if (!blocks.length) {
     if (leadText.length === 1 && leadText[0] === NO_ASSUMPTIONS) return { sentinel: true, entries };
-    fail(`${where} must hold "${'#'.repeat(level)} A1 — …" entries or exactly "${NO_ASSUMPTIONS}"`);
+    fail(`${where} must hold "${'#'.repeat(level)} A1 \u2014 \u2026" entries or exactly "${NO_ASSUMPTIONS}"`);
     return { sentinel: false, entries };
   }
   if (leadText.length) fail(`${where} has text before its first entry: "${leadText[0].slice(0, 80)}"`);
   for (const block of blocks) {
-    const title = /^(A[1-9][0-9]*)(?:[ \t]+[—–-][ \t]+(\S.*))?$/.exec(block.title.trim());
-    if (!title) { fail(`${where}: "${'#'.repeat(level)} ${block.title}" is not an assumption id (A1, A2, …)`); continue; }
+    const title = /^(A[1-9][0-9]*)(?:[ \t]+[\u2014\u2013-][ \t]+(\S.*))?$/.exec(block.title.trim());
+    if (!title) { fail(`${where}: "${'#'.repeat(level)} ${block.title}" is not an assumption id (A1, A2, \u2026)`); continue; }
     const id = title[1];
     const label = `${where} ${id}`;
     if (entries.has(id)) { fail(`${where}: duplicate assumption id ${id}`); continue; }
@@ -150,7 +150,7 @@ function readAssumptions(body, level, where, problems) {
       if (!entry.answer) fail(`${label}: a ${entry.resolution} assumption needs the actual Answer`);
     }
     if (entry.resolution === 'planner-default' && (entry.question || entry.answer)) {
-      fail(`${label}: a planner-default assumption asked no question — an answered one is user-confirmed or unattended-default`);
+      fail(`${label}: a planner-default assumption asked no question \u2014 an answered one is user-confirmed or unattended-default`);
     }
     if (entry.resolution === 'unattended-default') {
       const why = defaultRecordProblem(entry);
@@ -164,24 +164,24 @@ function readAssumptions(body, level, where, problems) {
 }
 
 // The Default record of an unattended-default assumption is the exact line the run logged in workflow-log.md:
-//   Unattended default: A1 / opportunities-account-scope → Direct customer account only (the request excludes contact roll-up)
-// — this entry's id, its Question, its Answer word for word, either arrow (`→`, or the historical `->`), and a non-empty reason
+//   Unattended default: A1 / opportunities-account-scope -> Direct customer account only (the request excludes contact roll-up)
+// - this entry's id, its Question, its Answer word for word, either arrow (`->`, or the historical `->`), and a non-empty reason
 // in parentheses that does not contain the word "approved": that word is reserved for the separate plan-approval record
-// (`Unattended default: plan approval → approved (…)`), which a semantic default must never be mistaken for.
+// (`Unattended default: plan approval -> approved (...)`), which a semantic default must never be mistaken for.
 function defaultRecordProblem(entry) {
   if (!entry.defaultRecord) return 'an unattended-default assumption needs its Default record';
   if (!entry.question || !entry.answer) return null;
   const record = entry.defaultRecord;
-  const head = ['→', '->'].map((arrow) => normalizeValue(`Unattended default: ${entry.id} / ${entry.question} ${arrow} ${entry.answer} (`))
+  const head = ['\u2192', '->'].map((arrow) => normalizeValue(`Unattended default: ${entry.id} / ${entry.question} ${arrow} ${entry.answer} (`))
     .find((prefix) => record.startsWith(prefix));
-  if (!head) return `the Default record must read "Unattended default: ${entry.id} / ${entry.question} → ${entry.answer} (<reason>)"`;
+  if (!head) return `the Default record must read "Unattended default: ${entry.id} / ${entry.question} \u2192 ${entry.answer} (<reason>)"`;
   const rest = record.slice(head.length);
   if (!rest.endsWith(')') || !rest.slice(0, -1).trim()) return 'the Default record must end with its reason in parentheses';
   if (/\bapproved\b/i.test(rest.slice(0, -1))) return 'the Default record\'s reason must not contain the word "approved" (reserved for plan approval)';
   return null;
 }
 // The relationship and filter decisions of one page (written: level 5 under `#### Data semantics`; preview: level 5 under the page's
-// `#### <file>` in `### Data Semantics`): { sentinel, entries: Map(id → decision) }. Ids are page-local `R<n>` (Kind relationship)
+// `#### <file>` in `### Data Semantics`): { sentinel, entries: Map(id -> decision) }. Ids are page-local `R<n>` (Kind relationship)
 // and `F<n>` (Kind filter); Source is one assumption id or exactly `User Requirements`, which also needs a Requirement quote.
 // The cross-references (an assumption that exists, a quote found in the requirements) are checked by the caller, which knows both.
 function readDecisions(body, where, problems) {
@@ -198,7 +198,7 @@ function readDecisions(body, where, problems) {
   for (const block of blocks) {
     const id = block.title.trim();
     const shape = DECISION_ID.exec(id);
-    if (!shape) { fail(`${where}: "##### ${block.title}" is not a decision id (R1, F1, …)`); continue; }
+    if (!shape) { fail(`${where}: "##### ${block.title}" is not a decision id (R1, F1, \u2026)`); continue; }
     const label = `${where} ${id}`;
     if (entries.has(id)) { fail(`${where}: duplicate decision id ${id}`); continue; }
     const fields = entryFields(block.body, DECISION_FIELDS, label, fail);
@@ -212,7 +212,7 @@ function readDecisions(body, where, problems) {
     if (decision.kind !== KIND_OF[shape[1]]) fail(`${label}: Kind must be "${KIND_OF[shape[1]]}" for an ${shape[1]} id (got "${decision.kind || ''}")`);
     if (!decision.definition) fail(`${label}: missing Definition`);
     if (!decision.source) {
-      problems.push(problem('missing-semantic-source', `${label}: missing Source — one assumption id or exactly "User Requirements"`));
+      problems.push(problem('missing-semantic-source', `${label}: missing Source \u2014 one assumption id or exactly "User Requirements"`));
     } else if (decision.source !== 'User Requirements' && !ASSUMPTION_ID.test(decision.source)) {
       problems.push(problem('missing-semantic-source', `${label}: Source must be one assumption id or exactly "User Requirements" (got "${decision.source}")`));
     }
@@ -238,10 +238,10 @@ const isDelimiter = (cells) => cells.length > 0 && cells.every((cell) => /^:?-{3
 //   | opportunity | customerid | account | customerid_account | accountid |
 //
 //   - Evidence: lookup-metadata.json; successful source/target metadata discovery.
-//   - Read target strategy: normalize the logical-name annotation and qualified prefix; …
-// or exactly `None.`. Returns { sentinel, rows: Map('table|column' → row), paths: Map('table|column|target' → path), evidence,
+//   - Read target strategy: normalize the logical-name annotation and qualified prefix; ...
+// or exactly `None.`. Returns { sentinel, rows: Map('table|column' -> row), paths: Map('table|column|target' -> path), evidence,
 // strategy }. Targets is the complete allowed set; Used by names decisions (R<n>/F<n>, checked by the caller) and declared purposes;
-// Metadata state is `planned` (a table not created yet — no paths) or `observed`.
+// Metadata state is `planned` (a table not created yet - no paths) or `observed`.
 function readLookups(body, where, problems) {
   const fail = (message) => problems.push(problem('invalid-lookup-metadata', message));
   const result = { sentinel: false, rows: new Map(), paths: new Map(), evidence: undefined, strategy: undefined };
@@ -298,7 +298,7 @@ function readLookups(body, where, problems) {
       if (result.rows.has(key)) fail(`${where}: ${row.table}.${row.column} is listed twice`);
       else result.rows.set(key, row);
     }
-    if (!table.rows.length) fail(`${where}: the lookup table has no rows — write exactly "${NONE}" when the page uses no lookup`);
+    if (!table.rows.length) fail(`${where}: the lookup table has no rows \u2014 write exactly "${NONE}" when the page uses no lookup`);
   }
   for (const table of pathTables.slice(0, 1)) {
     for (const raw of table.rows) {
@@ -309,7 +309,7 @@ function readLookups(body, where, problems) {
         navigation: cell(table, raw, 'navigation property'),
         key: cell(table, raw, 'referenced key'),
       };
-      const label = `${where} ${entry.table}.${entry.column} → ${entry.target}`;
+      const label = `${where} ${entry.table}.${entry.column} \u2192 ${entry.target}`;
       const lookup = result.rows.get(`${entry.table}|${entry.column}`);
       if (!lookup) fail(`${label}: the path names a lookup the lookup table does not list`);
       else if (!lookup.targets.includes(entry.target)) fail(`${label}: ${entry.target} is not one of the lookup's targets`);
@@ -324,7 +324,7 @@ function readLookups(body, where, problems) {
   const bullets = entryFields(bulletLines, LOOKUP_BULLETS, where, fail);
   result.evidence = bullets.get('Evidence');
   result.strategy = bullets.get('Read target strategy');
-  if (result.rows.size && !result.evidence) fail(`${where}: missing "- Evidence:" — the metadata read the records come from`);
+  if (result.rows.size && !result.evidence) fail(`${where}: missing "- Evidence:" \u2014 the metadata read the records come from`);
   if (result.rows.size && !result.strategy) fail(`${where}: missing "- Read target strategy:"`);
   return result;
 }
@@ -359,8 +359,8 @@ function crossCheck(read, requirements, problems) {
   }
 }
 
-// The written plan's semantic records: { problems, assumptions: null | { sentinel, entries }, pages: Map(file → { page,
-// semantics: null | …, lookups: null | … }), requirements }. null means "not recorded" — an older plan — never "none".
+// The written plan's semantic records: { problems, assumptions: null | { sentinel, entries }, pages: Map(file -> { page,
+// semantics: null | ..., lookups: null | ... }), requirements }. null means "not recorded" - an older plan - never "none".
 // Pages are keyed by their `- **File:** <file>` bullet, the name the approval preview groups them by.
 function readWrittenSemantics(plan) {
   const lines = String(plan ?? '').replace(/\r\n?/g, '\n').split('\n');
@@ -377,8 +377,8 @@ function readWrittenSemantics(plan) {
   if (specs.length > 1 && contract) problems.push(problem('invalid-data-semantics', 'the plan has more than one ## Per-Page Specifications section'));
   const fileLines = (block) => block.body.map((line) => /^\s*[-*]\s+\*\*File:\*\*\s*(.*?)\s*$/i.exec(line)).filter(Boolean).map((match) => pageFileKey(match[1]));
   if (contract) {
-    // A plan carrying the contract has ONE specification per page. A second block with the same title or file — with or
-    // without records of its own, before or after the one that has them — is refused here, before the legacy branch below
+    // A plan carrying the contract has ONE specification per page. A second block with the same title or file - with or
+    // without records of its own, before or after the one that has them - is refused here, before the legacy branch below
     // skips a block without records: the schema reader keeps the LAST block of a title and this reader the first with
     // records, so two authoritative blocks would otherwise be certified as one approved page. An older plan (no contract)
     // keeps its absence-only reading.
@@ -425,7 +425,7 @@ function readWrittenSemantics(plan) {
 }
 
 // The approval preview's semantic records, the same shape as readWrittenSemantics, from its own level-three sections. Assumptions
-// is the preview's FIRST section — the maker reads what was assumed before the page list — and Data Semantics and Lookup Metadata
+// is the preview's FIRST section - the maker reads what was assumed before the page list - and Data Semantics and Lookup Metadata
 // follow `### Pages`, grouped under `#### <page file>`.
 function readPreviewSemantics(preview) {
   const lines = String(preview ?? '').replace(/\r\n?/g, '\n').split('\n');
@@ -487,9 +487,9 @@ function requiredContractProblems(read, files, label) {
   }
   return problems;
 }
-// The records a document approves, as plain data in a fixed order — what compareSemantics compares and semanticsHash hashes. Lookup rows,
+// The records a document approves, as plain data in a fixed order - what compareSemantics compares and semanticsHash hashes. Lookup rows,
 // paths and decision ids that share a number but not a letter are ordered by the host's `collate` port: the Node host's is `localeCompare`, the order
-// these records — and every semanticsHash over them — have always had there. A code-unit order would sort `account|x` after
+// these records - and every semanticsHash over them - have always had there. A code-unit order would sort `account|x` after
 // `accounts|x` and change those hashes; a host-independent order is a decision of its own, not a side effect of leaving Node.
 function semanticRecord(read, options) {
   const { collate } = optionsOf(options);
@@ -524,7 +524,7 @@ const describe = (value) => (value === null ? 'not recorded' : value === NO_ASSU
 // assumption by id, every decision by page file and id, every lookup by table and column: an addition, an omission or a changed
 // field needs new approval even when the page files are the same. The one change allowed is the post-provision reconciliation
 // (references/plan-schema.md "Lookup metadata"): with `promotions` (successful lookup-metadata evidence, checked separately), a
-// lookup approved as `planned` may be written as `observed` and gain its measured paths — never another column, target set or use.
+// lookup approved as `planned` may be written as `observed` and gain its measured paths - never another column, target set or use.
 function compareSemantics(approvedRead, writtenRead, options) {
   const { promotions = false, collate } = optionsOf(options);
   requirePorts('genpage-plan-semantics compareSemantics', { collate }, { collate: null });
@@ -583,8 +583,8 @@ function compareSemantics(approvedRead, writtenRead, options) {
   return out;
 }
 
-// The written plan's semantic problems for the schema validator: what readWrittenSemantics found, and — when `require` is set
-// (a newly authored plan) — the parts a new plan must have for each of its pages.
+// The written plan's semantic problems for the schema validator: what readWrittenSemantics found, and - when `require` is set
+// (a newly authored plan) - the parts a new plan must have for each of its pages.
 // The option keeps its name; the local binding may not be `require`, the name the engine bundler's module wrapper reserves.
 function writtenSemanticsProblems(plan, { require: required = false } = {}) {
   const read = readWrittenSemantics(plan);

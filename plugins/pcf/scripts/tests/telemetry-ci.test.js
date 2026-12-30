@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=guard
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -13,6 +13,10 @@ const SHARED_SOURCES = new Set([
   'shared/telemetry/**',
   'plugins/power-pages/scripts/lib/telemetry/region/**',
 ]);
+
+// scripts/run-tests.js reads the model-apps suite's selector from the checkout for --area and --changed; these are that selector.
+const SELECTOR = ['test-select.js', 'test-changed.js', 'test-impact.js', 'test-stamp.js', 'test-shard.js', 'test-durations.json',
+  'oracle-tests.js', 'architecture.js', 'write-generated.js', 'plugin-root.js', 'tree-readers.json'].map((name) => `evals/model-apps/suite/scripts/tests/helpers/${name}`);
 
 function workflow(t, name) {
   const file = path.join(REPO_ROOT, '.github', 'workflows', name);
@@ -86,13 +90,14 @@ test('PCF script CI watches every bundled telemetry source without widening unre
   const { COPY_SETS } = require(path.join(REPO_ROOT, 'scripts', 'validate-plugin-copies.js'));
   const copySet = COPY_SETS.find((set) => set.name === 'pcf-from-model-apps');
   const modelSources = new Set([...copySet.verbatim.map((pair) => pair.source), copySet.subset.source]
-    // The four shared test helpers are copied from the model-apps suite, which lives outside the plugin.
+    // The seven shared test helpers are copied from the model-apps suite, which lives outside the plugin.
     .filter((source) => source.startsWith('plugins/model-apps/') || source.startsWith('evals/model-apps/suite/')));
   for (const glob of globs) {
     assert.ok(glob.startsWith('plugins/pcf/') || glob.startsWith('evals/pcf/')
       || /^\.github\/workflows\/pcf-[\w-]+\.yml$/.test(glob) || glob === 'scripts/validate-plugin-copies.js'
-      || SHARED_SOURCES.has(glob) || modelSources.has(glob), `unrelated CI filter: ${glob}`);
+      || SHARED_SOURCES.has(glob) || modelSources.has(glob) || SELECTOR.includes(glob), `unrelated CI filter: ${glob}`);
   }
+  for (const source of SELECTOR) assert.ok(globs.includes(source), `a change to the selector PCF's runner reads must run its tests: ${source}`);
   for (const source of modelSources) assert.ok(globs.includes(source), `existing copied source must remain watched: ${source}`);
   // PCF's script tests also check its other workflows (path filters, telemetry opt-outs), so a change
   // to one of those alone must still run them.

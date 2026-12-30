@@ -1,17 +1,22 @@
 #!/usr/bin/env node
 'use strict';
 
+// Asked before this command loads any module of its own (lib/pcf-entry.js says why): was the output guard's module loaded already?
+const GUARD_LOADED_BEFORE_ENTRY = require('./lib/pcf-entry.js').guardLoadedBeforeEntry();
 const fs = require('node:fs');
 const path = require('node:path');
 const nodeProcess = require('node:process');
 const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
-const { redactOutput, makeWritesBlocking } = require('./host/output-redaction.js');
+const { redactOutput, makeWritesBlocking, composedValue, guardCommand } = require('./host/output-redaction.js');
+// This command reads what it prints itself (lib/pcf-report.js), so the stream guard goes on where it always did: at the first token, or before the first program.
+guardCommand.declined = true;
 const { runPac } = require('./lib/pac-exec.js');
 const { validatePublisherPrefix, validateSolutionUniqueName, validateNamespace, validateControlName, orgControlName } = require('./lib/pcf-names.js');
 const { findControlProject } = require('./lib/pcf-build.js');
 const { pcfprojBuildMode } = require('./lib/pcf-doctor.js');
 const { makePcfSdk, findCustomControl, solutionPrefix } = require('./lib/pcf-dataverse.js');
 const { errorText, scrubSecrets } = require('./lib/pcf-error-text.js');
+const { finishedRecord, installLastStep } = require('./lib/pcf-report.js');
 const { parseManifest } = require('./lib/pcf-manifest.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
 const { isPublishStepDeadlock, publishOnceClient, retryPublishAll } = require('./lib/pcf-publish-retry.js');
@@ -368,8 +373,43 @@ async function readRegistration({ envOrigin, solution, publisherPrefix, manifest
       prefix,
     };
   } catch (err) {
-    return { ok: false, reason: scrubSecrets(errorReason(err)) };
+    const reason = errorReason(err);
+    const split = verifiedHttpReason(err, reason);
+    if (!split) return { ok: false, reason: scrubSecrets(reason) };
+    const scrubbed = scrubSplit(split);
+    const registered = { ok: false, reason: joinSplit(scrubbed) };
+    verifiedReasons.set(registered, scrubbed);
+    return registered;
   }
+}
+
+// From SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0 on, the message of an SDK HTTP error names the url without its query:
+//   HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/customcontrols: Principal lacks read access
+// scrubSecrets cuts a url to its host, and its url pattern takes a `:` that ends the url with it (a query used to end the url before
+// the separator), so the scrubbed reason would read `…/… Principal lacks read access`. For such an error the lead is rebuilt from the
+// error's own `statusCode` and `url` with the SDK's expression - never read out of the prose, so a service text that merely looks like
+// a lead is not split - and the lead and the service's text are scrubbed apart and joined with `: `. The split is kept in this map,
+// keyed by the registration object, so each later sanitize pass keeps the separator too; nothing in the output marks it.
+const verifiedReasons = new WeakMap();
+
+function verifiedHttpReason(err, reason) {
+  try {
+    const { statusCode, url } = err;
+    if (!Number.isInteger(statusCode) || statusCode <= 0 || typeof url !== 'string') return null;
+    const lead = `HTTP ${statusCode} from ${url.replace(/^([^?#]*)\?[^#]*/, '$1')}`;
+    if (!reason.startsWith(`${lead}: `)) return null;
+    return { lead, text: reason.slice(lead.length + 2) };
+  } catch {
+    return null;
+  }
+}
+
+function scrubSplit(split) {
+  return { lead: scrubSecrets(split.lead), text: scrubSecrets(split.text) };
+}
+
+function joinSplit(split) {
+  return `${split.lead}: ${split.text}`;
 }
 
 function stripPrivateRegistration(registered) {
@@ -380,9 +420,17 @@ function stripPrivateRegistration(registered) {
 
 function sanitizeRegistration(registered) {
   const clean = {};
+  // A reason readRegistration split (verifiedReasons) is scrubbed by its parts, while it is still the text they were joined into.
+  const split = registered ? verifiedReasons.get(registered) : undefined;
   for (const [key, value] of Object.entries(registered || {})) {
     if (['ok', 'version', 'expected', 'componentState', 'reason', 'prefix'].includes(key)) {
-      clean[key] = typeof value === 'string' ? scrubSecrets(value) : value;
+      if (key === 'reason' && split && value === joinSplit(split)) {
+        const scrubbed = scrubSplit(split);
+        clean.reason = joinSplit(scrubbed);
+        verifiedReasons.set(clean, scrubbed);
+      } else {
+        clean[key] = typeof value === 'string' ? scrubSecrets(value) : value;
+      }
     }
   }
   return clean;
@@ -410,7 +458,10 @@ function writeReceipt(projectDir, data) {
     fd = fs.openSync(tempPath, 'wx');
     // The receipt carries the service's own words (`registered.reason` is the text of a refused read), and a service may repeat the access token it was sent in them — folded onto several lines or with a JSON escape,
     // which `scrubSecrets` does not read. So the whole text goes through the one function that keeps every token this process obtained out of what it writes (host/output-redaction.js), as model-apps' file writers do.
-    fs.writeFileSync(fd, redactOutput(`${JSON.stringify(receipt, null, 2)}\n`), 'utf8');
+    // The receipt is pcf's own record of its work, not a maker's file: each string value is also read for a token's shape before it is serialised (composedValue).
+    // Last, on the finished text (lib/pcf-report.js finishedRecord): a member the service answered under a credential's name, and the
+    // value after `AccountKey=`, `SharedAccessKey=` and a query's `sig=` in a string, are withheld. Nothing reads the text after it.
+    fs.writeFileSync(fd, finishedRecord(redactOutput(`${JSON.stringify(receipt, composedValue, 2)}\n`)), 'utf8');
     fs.closeSync(fd);
     fd = null;
     fs.renameSync(tempPath, receiptPath);
@@ -425,7 +476,11 @@ function writeReceipt(projectDir, data) {
 }
 
 if (require.main === module) {
+  // Before anything is written: the last step reads every text this process writes to stdout and stderr, after everything else
+  // has — emitResult's composing, the output guard, the guards on the streams (lib/pcf-report.js installLastStep). It withholds the
+  // same two things as in the receipt, and can only put a marker where characters stood.
+  installLastStep({ names: true, guardLoadedBeforeEntry: GUARD_LOADED_BEFORE_ENTRY });
   main().catch((err) => emitResult(false, err));
 }
 
-module.exports = { main, pushCompletion };
+module.exports = { main, pushCompletion, readRegistration, sanitizeRegistration };

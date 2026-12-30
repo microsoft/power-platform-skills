@@ -5,7 +5,7 @@ const path = require('node:path');
 const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
 const { runUpgrade } = require('./lib/pcf-upgrade.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 
 const USAGE = `Usage:
   node scripts/pcf-upgrade.js [--project <dir>] [--hosts model,pages] [--apply] [--steps <id,...>] [--allow-dirty] [--no-install] [--npm-cli <path>]`;
@@ -16,7 +16,7 @@ const KNOWN_HOSTS = ['model', 'pages'];
 
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`${USAGE}\n${message}\n`);
+  process.stderr.write(`${USAGE}\n${composedText(message)}\n`);
   process.exit(1);
 }
 

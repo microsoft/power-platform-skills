@@ -1,8 +1,9 @@
 'use strict';
 // The engine services: what an operation may need beyond its input and its ports, given ONCE by the host, at construction
 // (createEngine's `services` option), and shared by every run of the instance. They carry no caller's state:
-//   url   — the host's synchronous WHATWG URL parser (ports/url.js), for the App Spec contract's URL rules;
-//   facts — facts about the running plugin: `pluginVersion`, which a spec's `minimumPluginVersion` is judged against.
+//   url   - the host's synchronous WHATWG URL parser (ports/url.js), for the App Spec contract's URL rules; a host with none of its own
+//           hands the engine's (index.js createEngineUrl, support/url-parse.js);
+//   facts - facts about the running plugin: `pluginVersion`, which a spec's `minimumPluginVersion` is judged against.
 //
 // An operation DECLARES the services it needs (`services`), and those an input adds (`conditionalServices`: spec.render's form view
 // validates the spec, its app and doc views do not). A run that needs a service the host did not give is refused at admission, by
@@ -18,11 +19,13 @@ const { CODES, engineError } = require('./errors.js');
 const { isPluginVersion } = require('./contract/app-spec-data.js');
 const { takeUrl, contractParse } = require('./ports/url.js');
 
+// The names: what a descriptor may name in `services`. The check of a descriptor (operations/registry.js) holds a declaration to
+// this list through its generated copy (operations/index.js DECLARABLE), which the catalogue's --check keeps equal to it.
 const SERVICES = Object.freeze(['url', 'facts']);
 
 /**
  * Read the `services` option once: the parser through the port taker, which keeps the one `parse` it checked, and the version as the
- * string it is — so a host that changes its objects afterwards changes nothing this engine answers. A service that is given but
+ * string it is - so a host that changes its objects afterwards changes nothing this engine answers. A service that is given but
  * misshapen is the host's programming error, thrown here (as a bad option is) rather than found on a run. A version of null or
  * undefined is a version the host could not read: the `facts` service is then absent, never a version the contract compares.
  * @returns {Readonly<{ available: ReadonlyArray<string>, facts: Readonly<{ pluginVersion: string|null, parseUrl?: Function }> }>}
@@ -71,7 +74,7 @@ const serviceMessage = (opId, service) => `operation '${opId}' needs the '${serv
 
 /**
  * For describe(): whether the operation is offered at all (its own services are given), and the input-dependent services it lacks,
- * listed only when one is missing — so a host with every service is described as before services were declared.
+ * listed only when one is missing - so a host with every service is described as before services were declared.
  */
 function describeServices(op, available) {
   if (!op.services.every((name) => available.includes(name))) return null;
@@ -80,13 +83,4 @@ function describeServices(op, available) {
   return missingServices.length ? { missingServices } : {};
 }
 
-/** Load-time check of the registry's declarations: a service an operation names must be one the engine knows. */
-function assertServiceDeclarations(operations) {
-  for (const op of operations) {
-    const named = [...op.services, ...op.conditionalServices.flatMap((c) => c.services)];
-    const unknown = named.filter((name) => !SERVICES.includes(name));
-    if (unknown.length) throw new TypeError(`operation '${op.id}': unknown engine service(s) ${unknown.join(', ')} (known: ${SERVICES.join(', ')})`);
-  }
-}
-
-module.exports = { SERVICES, readServices, requiredServices, serviceRefusal, serviceMessage, describeServices, declared, assertServiceDeclarations };
+module.exports = { SERVICES, readServices, requiredServices, serviceRefusal, serviceMessage, describeServices, declared };

@@ -1,6 +1,6 @@
 'use strict';
 // The `hostBytes` port: the text of a request body the host holds as its own bytes. A request body reaches the publication barrier
-// as the host's transport carries it — text, or the host's byte type (a Buffer on Node) — and the create pin's screen reads it as
+// as the host's transport carries it - text, or the host's byte type (a Buffer on Node) - and the create pin's screen reads it as
 // text (engine/gates/publication-pin-screen.js `bodyText`). Which values are the host's bytes is the host's to say: on Node a
 // Buffer is and a plain Uint8Array is not (the screen refuses that body as unreadable), and the engine may not ask for Buffer.
 //

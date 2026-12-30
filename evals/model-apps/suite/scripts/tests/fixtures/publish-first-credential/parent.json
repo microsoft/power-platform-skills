@@ -1,0 +1,920 @@
+{
+  "plainTables": {
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 165,
+        "sha256": "54f0909b1aff703a6bd342b8828e717c45b09724181d0c458322427a15cf600a"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [
+        "the build stopped before its publish phase; publish default views of contoso_project, form Project events FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; publish default views of contoso_task, form Task quick-views FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; which forms, views and charts on the spec's tables are saved but not published could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the build again with --publish, or publish these tables in Power Apps: contoso_project, contoso_task, contoso_tag, contact."
+      ],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "app-shell failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    },
+    "its refresh and first fallback credential refused": {
+      "requests": {
+        "count": 412,
+        "sha256": "365499eccd3f31c608dc40806d3aa808a82c745ab7313eecdc6c400b58bb9c6d"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<entities><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [
+        "could not publish table contoso_tag before the app (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to refresh Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.), so the app's publish will come first and the protection the build gives what is saved on it did not apply. The app holds, or this build's write of it adds, forms of contoso_tag: a label someone saved on a form there and did not publish may stay unpublished once the app is published (Dataverse leaves it out of the published form, and a later publish of the table does not release it, as measured for forms), so it may have to be saved again and then published with its table before the app. Publish that table in Power Apps before the app is next published, or run the build again once the cause is cleared: it sends this request first again."
+      ],
+      "ended": {
+        "ok": true
+      }
+    }
+  },
+  "envelope": {
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 337,
+        "sha256": "0caf6279b3e156102b60394f9efa32929e9c239df0c3ebd894794f34685290c0"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [
+        "publish default views of contoso_project, form Project events, chart Projects by Priority, form Project, form Project Card, view Open Projects FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "publish default views of contoso_task, form Task quick-views, form Task, form Task Quick Create, view My Open Tasks, view Open Tasks FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "publish app Kitchen Sink FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared"
+      ],
+      "ended": {
+        "ok": true
+      }
+    },
+    "its refresh and first fallback credential refused": {
+      "requests": {
+        "count": 416,
+        "sha256": "26edaf2d825f083d50a417daa82db50b279166d5c55791f2c131927aa1f62ce5"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [
+        "publish default views of contoso_project, form Project events, chart Projects by Priority, form Project, form Project Card, view Open Projects FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared"
+      ],
+      "ended": {
+        "ok": true
+      }
+    }
+  },
+  "rejecting": {
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 337,
+        "sha256": "0caf6279b3e156102b60394f9efa32929e9c239df0c3ebd894794f34685290c0"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [
+        "the build stopped before its publish phase; publish default views of contoso_project, form Project events FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; publish default views of contoso_task, form Task quick-views FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; which forms, views and charts on the spec's tables are saved but not published could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the build again with --publish, or publish these tables in Power Apps: contoso_project, contoso_task, contoso_tag, contact."
+      ],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "publish failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    },
+    "its refresh and first fallback credential refused": {
+      "requests": {
+        "count": 346,
+        "sha256": "d53979e270aae19559e411ffcc4de1ddb36f486a9956f362833120ec09e0b414"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_task</entity></entities>",
+        "<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>"
+      ],
+      "credential": "plain plain fresh plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "publish failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    }
+  },
+  "paired rejecting": {
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 337,
+        "sha256": "0caf6279b3e156102b60394f9efa32929e9c239df0c3ebd894794f34685290c0"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [
+        "the build stopped before its publish phase; publish default views of contoso_project, form Project events FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; publish default views of contoso_task, form Task quick-views FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; which forms, views and charts on the spec's tables are saved but not published could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the build again with --publish, or publish these tables in Power Apps: contoso_project, contoso_task, contoso_tag, contact."
+      ],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "publish failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    },
+    "its refresh and first fallback credential refused": {
+      "requests": {
+        "count": 346,
+        "sha256": "d53979e270aae19559e411ffcc4de1ddb36f486a9956f362833120ec09e0b414"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_task</entity></entities>",
+        "<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>"
+      ],
+      "credential": "plain plain fresh plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "publish failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    }
+  },
+  "paired lost": {
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 337,
+        "sha256": "0caf6279b3e156102b60394f9efa32929e9c239df0c3ebd894794f34685290c0"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [
+        "the build stopped before its publish phase; publish default views of contoso_project, form Project events FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; publish default views of contoso_task, form Task quick-views FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; which forms, views and charts on the spec's tables are saved but not published could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the build again with --publish, or publish these tables in Power Apps: contoso_project, contoso_task, contoso_tag, contact."
+      ],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "publish failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    },
+    "its refresh and first fallback credential refused": {
+      "requests": {
+        "count": 346,
+        "sha256": "d53979e270aae19559e411ffcc4de1ddb36f486a9956f362833120ec09e0b414"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_task</entity></entities>",
+        "<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>"
+      ],
+      "credential": "plain plain fresh plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "publish failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    }
+  },
+  "envelope rejecting": {
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 337,
+        "sha256": "0caf6279b3e156102b60394f9efa32929e9c239df0c3ebd894794f34685290c0"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [
+        "publish default views of contoso_project, form Project events, chart Projects by Priority, form Project, form Project Card, view Open Projects FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "publish default views of contoso_task, form Task quick-views, form Task, form Task Quick Create, view My Open Tasks, view Open Tasks FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "publish app Kitchen Sink FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared"
+      ],
+      "ended": {
+        "ok": true
+      }
+    },
+    "its refresh and first fallback credential refused": {
+      "requests": {
+        "count": 416,
+        "sha256": "26edaf2d825f083d50a417daa82db50b279166d5c55791f2c131927aa1f62ce5"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [
+        "publish default views of contoso_project, form Project events, chart Projects by Priority, form Project, form Project Card, view Open Projects FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared"
+      ],
+      "ended": {
+        "ok": true
+      }
+    }
+  },
+  "pinnedApp": {
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 198,
+        "sha256": "c5cdf705978d5ea32f5b0a5ca12f9d8b08747115b2e3b090b1433cca7d51eb84"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [
+        "the build stopped before its publish phase; publish default views of contoso_project, form Project events FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; publish default views of contoso_task, form Task quick-views FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; which forms, views and charts on the spec's tables are saved but not published could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the build again with --publish, or publish these tables in Power Apps: contoso_project, contoso_task, contoso_tag, contact."
+      ],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "app-shell failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to refresh Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    },
+    "its refresh and first fallback credential refused": {
+      "requests": {
+        "count": 207,
+        "sha256": "f675d7fdfc9533f24d15a5adf3cea31d7c4e4d79e2345f9d1719f3c00a6efc94"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<entities><entity>contoso_task</entity></entities>"
+      ],
+      "credential": "plain plain fresh plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "app-shell failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to refresh Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    }
+  },
+  "cleanup preflight": {
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 198,
+        "sha256": "c5cdf705978d5ea32f5b0a5ca12f9d8b08747115b2e3b090b1433cca7d51eb84"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [
+        "the build stopped before its publish phase; publish default views of contoso_project, form Project events FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; publish default views of contoso_task, form Task quick-views FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; which forms, views and charts on the spec's tables are saved but not published could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the build again with --publish, or publish these tables in Power Apps: contoso_project, contoso_task, contoso_tag, contact."
+      ],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "app-shell failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to refresh Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    },
+    "its refresh and first fallback credential refused": {
+      "requests": {
+        "count": 203,
+        "sha256": "4b324ada6dd4708d4926384155cdf0654a84c51d154bf4b63060548c14862816"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>",
+        "<views><view>G</view></views>",
+        "<views><view>G</view></views>"
+      ],
+      "credential": "plain plain fresh plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [],
+      "ended": {
+        "code": "CONNECTION_ERROR",
+        "retry": "service",
+        "message": "app-shell failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to refresh Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    }
+  },
+  "sdkApp": {
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 299,
+        "sha256": "7a48f03114c3463b543b931e04d463c61b59a37dd0cdfa19ca42c9cca2b6aa39"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain plain plain plain plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [
+        "publish app Kitchen Sink FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to refresh Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "could not enable the new look (NewLookAlwaysOn): Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/SaveSettingValue: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the app is fully built and functional, but stays on the classic shell. This setting is a platform feature that rolls out by tenant.",
+        "could not disable the header and navigation refresh (HeaderAndNavigationRefresh): Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/settingdefinitions?$select=settingdefinitionid%2Cuniquename%2Cdisplayname&$filter=uniquename%20eq%20'HeaderAndNavigationRefresh': Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the app is fully built and functional, but the header and navigation setting is whatever the platform defaulted it to. This setting is a public-preview feature that rolls out by tenant.",
+        "the build stopped before its publish phase; publish default views of contoso_project, form Project events FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; publish default views of contoso_task, form Task quick-views FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "the build stopped before its publish phase; which forms, views and charts on the spec's tables are saved but not published could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the build again with --publish, or publish these tables in Power Apps: contoso_project, contoso_task, contoso_tag, contact."
+      ],
+      "ended": {
+        "code": "security-role-failed",
+        "retry": "service",
+        "message": "security failed: security role \"Kitchen Planner\" could not be authored: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName%2CPrivileges: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+      }
+    },
+    "its refresh and first fallback credential refused": {
+      "requests": {
+        "count": 405,
+        "sha256": "72af12b910919e8d98a97c611a688275ce489677d49f44516f1efbf7177d6b32"
+      },
+      "published": [
+        "<webresources><webresource>G</webresource></webresources>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity></entities>",
+        "<dashboards><dashboard>G</dashboard></dashboards>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<appmodules><appmodule>G</appmodule></appmodules>",
+        "<uxagentprojects><uxagentproject>G</uxagentproject></uxagentprojects>",
+        "<webresources><webresource>G</webresource></webresources>",
+        "!<appmodules><appmodule>G</appmodule></appmodules>",
+        "<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain plain fresh plain plain",
+      "clientWaits": [],
+      "buildWaits": [],
+      "warnings": [
+        "publish app Kitchen Sink FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to refresh Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
+        "could not enable the new look (NewLookAlwaysOn): Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/SaveSettingValue: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the app is fully built and functional, but stays on the classic shell. This setting is a platform feature that rolls out by tenant."
+      ],
+      "ended": {
+        "ok": true
+      }
+    }
+  },
+  "create": {
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 22,
+        "sha256": "797fd155056ad23c4acff51455e0cd4b401b8078479ef9e13e3a9d87ed40caad"
+      },
+      "published": [
+        "!<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain fresh plain",
+      "clientWaits": [],
+      "warnings": [],
+      "ended": {
+        "ok": false,
+        "code": "CONNECTION_ERROR",
+        "error": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to refresh Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "written": true,
+        "stage": "publish",
+        "appId": "G",
+        "uniqueName": "contoso_accountmetrics",
+        "sitemapId": "G",
+        "left": {
+          "app": true,
+          "sitemap": true
+        },
+        "lookFor": {
+          "uniqueName": "contoso_accountmetrics",
+          "appId": "G",
+          "sitemapId": "G"
+        },
+        "readBackError": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate&$filter=uniquename eq 'contoso_accountmetrics': Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "addedToSolution": false,
+        "inSolution": [],
+        "systemSolution": true
+      }
+    },
+    "its refresh and first fallback credential refused": {
+      "requests": {
+        "count": 22,
+        "sha256": "797fd155056ad23c4acff51455e0cd4b401b8078479ef9e13e3a9d87ed40caad"
+      },
+      "published": [
+        "!<appmodules><appmodule>G</appmodule></appmodules>"
+      ],
+      "credential": "plain fresh plain",
+      "clientWaits": [],
+      "warnings": [],
+      "ended": {
+        "ok": false,
+        "code": "CONNECTION_ERROR",
+        "error": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to refresh Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "written": true,
+        "stage": "publish",
+        "appId": "G",
+        "uniqueName": "contoso_accountmetrics",
+        "sitemapId": "G",
+        "left": {
+          "app": true,
+          "sitemap": true
+        },
+        "lookFor": {
+          "uniqueName": "contoso_accountmetrics",
+          "appId": "G",
+          "sitemapId": "G"
+        },
+        "readBackError": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate&$filter=uniquename eq 'contoso_accountmetrics': Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "addedToSolution": false,
+        "inSolution": [],
+        "systemSolution": true
+      }
+    }
+  },
+  "teardown": {
+    "its sign-in lapsed": {
+      "requests": {
+        "count": 121,
+        "sha256": "0c1bb2bfbcccc7a48fcc3756bbba83ee57a06c39c18b094df3d549757f8cebf2"
+      },
+      "published": [
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>"
+      ],
+      "credential": "fresh plain plain plain plain plain plain plain plain plain plain plain plain plain",
+      "clientWaits": [],
+      "warnings": [],
+      "log": [
+        "\n▶ app",
+        "  [1/27] ✓ app module \"Kitchen Sink\" (1 deleted)",
+        "\n▶ pages",
+        "  [2/27] ✓ generative pages proven for this app (1 deleted)",
+        "\n▶ dashboards",
+        "  [3/27] ✓ dashboard \"Kitchen Overview\" (1 deleted)",
+        "\n▶ commands",
+        "  [4/27] ✓ command bar for contoso_project (1 deleted)",
+        "\n▶ forms",
+        "  [5/27] ✓ form \"Project\" (contoso_project) (1 deleted)",
+        "  [6/27] ✓ form \"Task Quick Create\" (contoso_task) (1 deleted)",
+        "  [7/27] ✓ form \"Task\" (contoso_task) (1 deleted)",
+        "  [8/27] ✓ form \"Project Card\" (contoso_project) (1 deleted)",
+        "\n▶ security",
+        "  [9/27] ✓ security role \"Kitchen Planner\" (0 deleted, 1 gone after its delete answered (a read proved it gone))",
+        "\n▶ charts",
+        "  [10/27] ✓ chart \"Projects by Priority\" (contoso_project) (1 deleted)",
+        "\n▶ views",
+        "  [11/27] ✓ view \"Open Projects\" (contoso_project) (1 deleted)",
+        "  [12/27] ✓ view \"Open Tasks\" (contoso_task) (1 deleted)",
+        "  [13/27] ✓ view \"My Open Tasks\" (contoso_task) (1 deleted)",
+        "  [14/27] ✓ reset default views for contoso_project (drop parent lookups) (1 deleted)",
+        "  [15/27] ✓ reset default views for contoso_task (drop parent lookups) (1 deleted)",
+        "⚠ teardown warning: default-view reset for contoso_project is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes",
+        "⚠ teardown warning: default-view reset for contoso_task is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes",
+        "\n▶ relationships",
+        "  [16/27] ✗ relationship contoso_project_contoso_task — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "  [17/27] ✗ relationship contoso_tag_contoso_task — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "\n▶ tables",
+        "  [18/27] ✗ table contoso_tag — table 'contoso_tag' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers.",
+        "  [19/27] ✗ table contoso_task — table 'contoso_task' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers.",
+        "  [20/27] ✗ table contoso_project — table 'contoso_project' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers.",
+        "\n▶ relationships",
+        "  [21/27] ✗ relationship contoso_project_contoso_project — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "\n▶ web-resources",
+        "  [22/27] ✗ web resource contoso_project.js — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "  [23/27] ✗ web resource contoso_projecticon.svg — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "  [24/27] ✗ web resource contoso_kitchensink_icon (generated app icon) — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "\n▶ global-choices",
+        "  [25/27] ✗ global choice contoso_stage — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/GlobalOptionSetDefinitions(Name='contoso_stage'): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "\n▶ solution",
+        "  [26/27] ⊘ solution ContosoKitchen (kept — 10 earlier step(s) failed, and a re-run needs this solution to tell the app's dashboards from same-named ones; it is deleted once the rest succeeds)",
+        "\n▶ web-resources",
+        "  [27/27] ✗ web resource contoso_kitchensink_pagemanifest (page manifest) — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+        "\n✗ teardown finished with errors — 15 deleted, 0 not found, 11 failed, 1 kept (27 steps)",
+        "▸ the publisher with prefix 'contoso' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it"
+      ],
+      "ended": {
+        "ok": false,
+        "dryRun": false,
+        "deleted": {
+          "app": [
+            "G"
+          ],
+          "genpage": [
+            "G"
+          ],
+          "dashboard": [
+            "G"
+          ],
+          "commands": [
+            "contoso_project"
+          ],
+          "form": [
+            "G",
+            "G",
+            "G",
+            "G"
+          ],
+          "role": [],
+          "chart": [
+            "G"
+          ],
+          "view": [
+            "G",
+            "G",
+            "G"
+          ],
+          "resetDefaultViews": [
+            "contoso_project",
+            "contoso_task"
+          ]
+        },
+        "skipped": [
+          "solution ContosoKitchen (kept — 10 earlier step(s) failed, and a re-run needs this solution to tell the app's dashboards from same-named ones; it is deleted once the rest succeeds)"
+        ],
+        "errors": [
+          {
+            "step": "relationship contoso_project_contoso_task",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "relationship contoso_tag_contoso_task",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "table contoso_tag",
+            "message": "table 'contoso_tag' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers."
+          },
+          {
+            "step": "table contoso_task",
+            "message": "table 'contoso_task' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers."
+          },
+          {
+            "step": "table contoso_project",
+            "message": "table 'contoso_project' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers."
+          },
+          {
+            "step": "relationship contoso_project_contoso_project",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "web resource contoso_project.js",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "web resource contoso_projecticon.svg",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "web resource contoso_kitchensink_icon (generated app icon)",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "global choice contoso_stage",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/GlobalOptionSetDefinitions(Name='contoso_stage'): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          },
+          {
+            "step": "web resource contoso_kitchensink_pagemanifest (page manifest)",
+            "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+          }
+        ],
+        "warnings": [
+          "default-view reset for contoso_project is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes",
+          "default-view reset for contoso_task is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes"
+        ]
+      }
+    },
+    "its refresh and first fallback credential refused": {
+      "requests": {
+        "count": 147,
+        "sha256": "447721f85369e0e22d868ad32d43e88d6748381d47977172ca0017ca79723742"
+      },
+      "published": [
+        "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>",
+        "<entities><entity>contoso_task</entity></entities>"
+      ],
+      "credential": "fresh plain plain",
+      "clientWaits": [],
+      "warnings": [],
+      "log": [
+        "\n▶ app",
+        "  [1/27] ✓ app module \"Kitchen Sink\" (1 deleted)",
+        "\n▶ pages",
+        "  [2/27] ✓ generative pages proven for this app (1 deleted)",
+        "\n▶ dashboards",
+        "  [3/27] ✓ dashboard \"Kitchen Overview\" (1 deleted)",
+        "\n▶ commands",
+        "  [4/27] ✓ command bar for contoso_project (1 deleted)",
+        "\n▶ forms",
+        "  [5/27] ✓ form \"Project\" (contoso_project) (1 deleted)",
+        "  [6/27] ✓ form \"Task Quick Create\" (contoso_task) (1 deleted)",
+        "  [7/27] ✓ form \"Task\" (contoso_task) (1 deleted)",
+        "  [8/27] ✓ form \"Project Card\" (contoso_project) (1 deleted)",
+        "\n▶ security",
+        "  [9/27] ✓ security role \"Kitchen Planner\" (0 deleted, 1 gone after its delete answered (a read proved it gone))",
+        "\n▶ charts",
+        "  [10/27] ✓ chart \"Projects by Priority\" (contoso_project) (1 deleted)",
+        "\n▶ views",
+        "  [11/27] ✓ view \"Open Projects\" (contoso_project) (1 deleted)",
+        "  [12/27] ✓ view \"Open Tasks\" (contoso_task) (1 deleted)",
+        "  [13/27] ✓ view \"My Open Tasks\" (contoso_task) (1 deleted)",
+        "  [14/27] ✓ reset default views for contoso_project (drop parent lookups) (1 deleted)",
+        "  [15/27] ✓ reset default views for contoso_task (drop parent lookups) (1 deleted)",
+        "⚠ teardown warning: default-view reset for contoso_project is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes",
+        "\n▶ relationships",
+        "  [16/27] ✓ relationship contoso_project_contoso_task (1 deleted)",
+        "  [17/27] ✓ relationship contoso_tag_contoso_task (1 deleted)",
+        "\n▶ tables",
+        "  [18/27] ✓ table contoso_tag (1 deleted)",
+        "  [19/27] ✓ table contoso_task (1 deleted)",
+        "  [20/27] ✓ table contoso_project (1 deleted)",
+        "\n▶ relationships",
+        "  [21/27] ⊘ relationship contoso_project_contoso_project (not found)",
+        "\n▶ web-resources",
+        "  [22/27] ✓ web resource contoso_project.js (1 deleted)",
+        "  [23/27] ✓ web resource contoso_projecticon.svg (1 deleted)",
+        "  [24/27] ✓ web resource contoso_kitchensink_icon (generated app icon) (1 deleted)",
+        "\n▶ global-choices",
+        "  [25/27] ✓ global choice contoso_stage (1 deleted)",
+        "\n▶ solution",
+        "  [26/27] ✓ solution ContosoKitchen (1 deleted)",
+        "\n▶ web-resources",
+        "  [27/27] ✓ web resource contoso_kitchensink_pagemanifest (page manifest) (1 deleted)",
+        "\n✓ teardown complete — 26 deleted, 1 not found, 0 failed (27 steps)",
+        "▸ the publisher with prefix 'contoso' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it"
+      ],
+      "ended": {
+        "ok": true,
+        "dryRun": false,
+        "deleted": {
+          "app": [
+            "G"
+          ],
+          "genpage": [
+            "G"
+          ],
+          "dashboard": [
+            "G"
+          ],
+          "commands": [
+            "contoso_project"
+          ],
+          "form": [
+            "G",
+            "G",
+            "G",
+            "G"
+          ],
+          "role": [],
+          "chart": [
+            "G"
+          ],
+          "view": [
+            "G",
+            "G",
+            "G"
+          ],
+          "resetDefaultViews": [
+            "contoso_project",
+            "contoso_task"
+          ],
+          "relationship": [
+            "contoso_project_contoso_task",
+            "contoso_tag_contoso_task"
+          ],
+          "table": [
+            "contoso_tag",
+            "contoso_task",
+            "contoso_project"
+          ],
+          "webResource": [
+            "G",
+            "G",
+            "G",
+            "G"
+          ],
+          "globalChoice": [
+            "contoso_stage"
+          ],
+          "solution": [
+            "G"
+          ]
+        },
+        "skipped": [
+          "relationship contoso_project_contoso_project"
+        ],
+        "errors": [],
+        "warnings": [
+          "default-view reset for contoso_project is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes"
+        ]
+      }
+    }
+  }
+}

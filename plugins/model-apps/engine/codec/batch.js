@@ -29,15 +29,15 @@
 // blank line before a delimiter, an address relative to the host (`PATCH /api/data/v9.0/accounts(<id>) HTTP/1.1`) or to the service root (`PATCH accounts(<id>) HTTP/1.1`), requests outside any change
 // set beside it, several change sets, and bare line feeds (the documentation says CRLF is required and that other endings "might cause deserialization errors", which is not the same as being refused).
 //
-// WHAT IS REFUSED. `readBatchRequest` answers `{ problem }` for everything it cannot read with confidence — a boundary the Content-Type does not declare or the body does not use, a Content-Type (of the
+// WHAT IS REFUSED. `readBatchRequest` answers `{ problem }` for everything it cannot read with confidence - a boundary the Content-Type does not declare or the body does not use, a Content-Type (of the
 // batch or of a change set) whose parameters cannot be taken apart or that declares its boundary more than once, a batch that is not
-// closed, a part with no content type or with one the service does not run, a part that is not encoded as binary, a line among the headers that is not a header, a request line that is not one — because
+// closed, a part with no content type or with one the service does not run, a part that is not encoded as binary, a line among the headers that is not a header, a request line that is not one - because
 // a reader that guessed would see a different batch from the service's, and the only reason to read it is to know what it writes. A caller that cannot read a batch must decide what that means; the
 // header guard of engine/transport/app-header-writes.js refuses one that names the app module table. The reasons contain no parentheses: they are put inside some in a message.
 
 // The line breaks of a batch: CRLF, and a bare LF is read too.
 const LINE_BREAK = /\r?\n/;
-// The name of a header: a token (RFC 9110 5.6.2, https://www.rfc-editor.org/rfc/rfc9110#section-5.6.2). A header line is that, a colon and the value — `Content-ID: 1` — and is taken apart at its
+// The name of a header: a token (RFC 9110 5.6.2, https://www.rfc-editor.org/rfc/rfc9110#section-5.6.2). A header line is that, a colon and the value - `Content-ID: 1` - and is taken apart at its
 // first colon, not by one pattern over the whole line: a pattern that trims the value lazily goes quadratic on a long run of spaces, and this reads whatever a caller sends.
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 // The continuation of a header on the next line (obsolete line folding, RFC 9112 5.2, https://www.rfc-editor.org/rfc/rfc9112#section-5.2): whitespace and then something. A line of nothing but
@@ -56,8 +56,8 @@ const isSpace = (c) => c === ' ' || c === '\t';
 // token (its case does not matter) and a value a token or a quoted string, in which a backslash quotes the next character.
 //   multipart/mixed; note="; boundary=decoy"; boundary=actual
 // has two parameters, `note` (`; boundary=decoy`) and `boundary` (`actual`): text inside a quoted value is never a
-// parameter. A search for `boundary=` anywhere would take the quoted `decoy`, and the parts it delimits — a preamble to the
-// service, which runs the parts of `actual` — would be read in place of the real ones. Spaces around `;` and `=` are let
+// parameter. A search for `boundary=` anywhere would take the quoted `decoy`, and the parts it delimits - a preamble to the
+// service, which runs the parts of `actual` - would be read in place of the real ones. Spaces around `;` and `=` are let
 // through (`Multipart/Mixed ; Boundary = "b"`), as lenient readers take them. Answers `{ parameters: [{ name, value }] }`,
 // names lower-cased, or `{ problem }` when the text cannot be taken apart this way: a reader that guessed where a parameter
 // starts could pick a boundary the service does not.
@@ -111,7 +111,7 @@ function parametersOf(contentType) {
   return { parameters };
 }
 
-// The boundary a multipart Content-Type declares — `multipart/mixed;boundary=batch_1`, `multipart/mixed; boundary="batch_1"` —
+// The boundary a multipart Content-Type declares - `multipart/mixed;boundary=batch_1`, `multipart/mixed; boundary="batch_1"` -
 // as `{ boundary }`, or `{ problem }`. Exactly one `boundary` parameter, read by parametersOf; two of them (whichever the
 // service took, the other could be read), or a `boundary*` extended form (RFC 2231, which a reader may or may not apply), make
 // the boundary ambiguous and are refused rather than resolved.
@@ -126,7 +126,7 @@ function boundaryOf(contentType) {
 
 const mediaTypeOf = (headers) => String(headers['content-type'] || '').split(';')[0].trim().toLowerCase();
 
-// A line without the spaces and tabs at its end — the only padding a delimiter line may carry (RFC 2046 5.1.1) — by a loop: a pattern for it goes quadratic on a long run of them.
+// A line without the spaces and tabs at its end - the only padding a delimiter line may carry (RFC 2046 5.1.1) - by a loop: a pattern for it goes quadratic on a long run of them.
 function trimPadding(line) {
   let end = line.length;
   while (end > 0 && (line[end - 1] === ' ' || line[end - 1] === '\t')) end -= 1;
@@ -144,7 +144,7 @@ function headerOf(line) {
 // True when a block of header lines is not made of headers (the first line cannot continue another).
 const hasBadHeaderLine = (lines) => lines.some((line, index) => !(headerOf(line) || (index > 0 && CONTINUATION.test(line))));
 
-// The parts between the delimiter lines of `boundary`, each as its lines — or the reason the text is not a batch of that boundary. A delimiter is a line of `--<boundary>` (the closing one
+// The parts between the delimiter lines of `boundary`, each as its lines - or the reason the text is not a batch of that boundary. A delimiter is a line of `--<boundary>` (the closing one
 // `--<boundary>--`), which may be followed by whitespace (RFC 2046 5.1.1, https://www.rfc-editor.org/rfc/rfc2046#section-5.1.1); a line that only starts with it is a line of a part. Text before
 // the first delimiter (the preamble) and after the closing one (the epilogue) is not a part and is ignored, but a delimiter after the closing one is not: a reader that stopped at the close
 // would not see what a more lenient service went on to run.
@@ -196,7 +196,7 @@ function readPart(lines) {
 }
 
 // The one request a part of type application/http holds: its request line, its headers up to the first empty line, and everything after that as its body. The body is text and nothing in it is
-// ever read as anything else — it may hold blank lines, lines that read as request lines or as delimiters of another boundary.
+// ever read as anything else - it may hold blank lines, lines that read as request lines or as delimiters of another boundary.
 function readOperation({ headers, content }) {
   const encoding = String(headers['content-transfer-encoding'] || 'binary').trim().toLowerCase();
   if (!['binary', '7bit', '8bit'].includes(encoding)) return { problem: `a part is encoded as ${encoding}, not binary` };
@@ -251,7 +251,7 @@ function readBatchRequest(text, contentType) {
       operations.push(operation);
       continue;
     }
-    // A change set: requests, one level down — the service does not run a change set inside one.
+    // A change set: requests, one level down - the service does not run a change set inside one.
     const declared = boundaryOf(part.headers['content-type']);
     if (declared.problem) return { problem: `a change set cannot be read: ${declared.problem.replace(/^its /, 'its own ')}` };
     const changeSetBoundary = declared.boundary;

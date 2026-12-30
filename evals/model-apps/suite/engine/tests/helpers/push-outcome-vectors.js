@@ -79,7 +79,9 @@ function pushResults() {
   out.push({ saved: false, error: { code: 'VALIDATION_ERROR', message: 'p' }, pushFacts: { type: 'app', id: ID, outcome: 'partial', effects: [{ kind: 'stateAction', id: 'a1', committed: true }] } });
   out.push({ saved: false, adoptedExisting: true }, { saved: false, adoptedExisting: true, error: { message: 'x' } });
   out.push({ saved: true, adoptedExisting: true, pushFacts: { outcome: 'adopted', id: ID } }, { saved: true, adoptedExisting: true });
-  out.push({ saved: true, publish: { kind: 'failed', error: { message: 'locked' } } }, { saved: true, publish: { kind: 'failed' } });
+  // A publish that failed: refused by the service, as the SDK says it - its error for the answer, with the service's words and with none.
+  const refused = (message) => ({ ...connectionError(`${BASE}/api/data/v9.2/PublishXml`, 400), message, cause: { error: { code: '0x80040203', message } } });
+  out.push({ saved: true, publish: { kind: 'failed', error: refused('locked') } }, { saved: true, publish: { kind: 'failed', error: refused('') } });
   out.push({ saved: true, publish: { kind: 'unverifiable', reason: 'no read' } }, { saved: true, warnings: ['one', 'two'] }, { type: 'chart', saved: true, warnings: ['w'] });
   return out;
 }

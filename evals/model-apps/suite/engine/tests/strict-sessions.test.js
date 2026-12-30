@@ -248,11 +248,9 @@ const SESSION_TRAIL = Object.freeze([
   'release scratch',
 ]);
 const READS = Object.freeze([
-  "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
   'GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=name&$top=1',
 ]);
 const expectTheRead = (api) => {
-  api.expect({ method: 'GET', path: "/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName", headers: { authorization: `Bearer ${TOKEN}` }, reply: { status: 200, body: { EntitySetName: 'appmodules' } } });
   api.expect({ method: 'GET', path: '/api/data/v9.0/appmodules?$select=name&$top=1', reply: { status: 200, body: { value: [{ name: 'Contoso' }] } } });
 };
 const sentLines = (api) => api.sent.map((r) => `${r.method} ${r.url}`);
@@ -260,7 +258,7 @@ const sentLines = (api) => api.sent.map((r) => `${r.method} ${r.url}`);
 for (const profile of ['local', 'hosting']) {
   test(`${profile}: app.read's session opens, reads through the facade, refuses a tunnel and a non-read GET unsent, and closes to nothing`, async () => {
     // Hosting does not offer the operation yet; its session is proved here all the same, for the day it does.
-    assert.strictEqual(PROFILES[profile].operations['app.read'], profile === 'local' ? 'on' : 'off');
+    assert.strictEqual(PROFILES[profile].operations['app.read'], profile === 'local' ? 'on' : 'later');
     const { purposes, declaration } = appReadUnder(profile);
     const { outer, engine, api, made } = compose(profile, purposes);
     expectTheRead(api);
@@ -282,7 +280,7 @@ for (const profile of ['local', 'hosting']) {
     assert.deepStrictEqual({ ...answer, seen: undefined }, {
       seen: undefined, status: 'failed', value: null, error: 'READ_ONLY_SESSION_WRITE_REFUSED', leaks: [], releaseFailures: 0, retained: 0, live: [], sleeps: [],
     });
-    assert.deepStrictEqual(sentLines(api), READS, 'the two reads, and nothing else, reached the Web API');
+    assert.deepStrictEqual(sentLines(api), READS, 'the one read, and nothing else, reached the Web API');
     const verdict = await settleThenJudge({
       engine: engine.realm, sdk: outer, sdkMark, scheduler: sdkRealm().scheduler, api,
       storageTrail: made.storageTrail, expectedStorage: SESSION_TRAIL,

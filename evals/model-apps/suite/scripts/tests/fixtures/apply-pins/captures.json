@@ -132,7 +132,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    2
    ],
    [
     "host/build-root.js#createBuildHost",
@@ -192,7 +192,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    9
    ],
    [
     "node:crypto#randomBytes",
@@ -324,7 +324,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    2
+    4
    ],
    [
     "host/genpage-sdk.js#makeGenpageSdk",
@@ -384,7 +384,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    5
    ],
    [
     "node:crypto#randomBytes",
@@ -426,6 +426,18 @@
     "node:crypto#createHash",
     "guard",
     "module",
+    3
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
     2
    ],
    [
@@ -444,7 +456,7 @@
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    2
    ],
    [
     "node:crypto#createHash",
@@ -474,13 +486,25 @@
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    1
    ],
    [
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    3
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    4
    ],
    [
     "node:crypto#randomBytes",
@@ -498,13 +522,25 @@
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    1
    ],
    [
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    3
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    4
    ],
    [
     "node:crypto#randomBytes",
@@ -540,7 +576,19 @@
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
    ],
    [
     "node:crypto#createHash",
@@ -588,7 +636,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    4
    ],
    [
     "node:crypto#randomBytes",
@@ -660,7 +708,19 @@
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
    ],
    [
     "node:crypto#randomBytes",
@@ -715,6 +775,12 @@
     "guard",
     "object",
     1
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    4
    ],
    [
     "node:crypto#randomBytes",
@@ -906,7 +972,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    2
+    4
    ],
    [
     "node:crypto#randomBytes",
@@ -948,7 +1014,19 @@
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
    ],
    [
     "node:crypto#createHash",
@@ -966,25 +1044,49 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    3
+    5
    ],
    [
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    2
    ],
    [
     "node:crypto#createHash",
     "guard",
     "module",
-    8
+    2
    ],
    [
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    10
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
    ],
    [
     "node:crypto#createHash",
@@ -1183,7 +1285,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    2
    ],
    [
     "host/build-root.js#createBuildHost",
@@ -1243,7 +1345,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    9
    ],
    [
     "host/build-journal.js#openJournal",
@@ -1351,25 +1453,49 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    5
+    6
    ],
    [
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    5
+    2
    ],
    [
     "node:crypto#createHash",
     "guard",
     "module",
-    9
+    2
    ],
    [
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    5
+    3
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    10
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    3
    ],
    [
     "node:crypto#randomBytes",
@@ -1399,7 +1525,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    2
+    4
    ],
    [
     "host/genpage-sdk.js#makeGenpageSdk",
@@ -1459,7 +1585,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    5
    ],
    [
     "node:crypto#randomBytes",
@@ -1489,55 +1615,13 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    4
-   ],
-   [
-    "node:crypto#randomBytes",
-    "guard",
-    "bare",
-    8
-   ],
-   [
-    "node:crypto#createHash",
-    "guard",
-    "module",
-    4
-   ],
-   [
-    "node:crypto#randomBytes",
-    "guard",
-    "module",
-    2
-   ],
-   [
-    "host/app-operation-lease.js#applyWorkspaceOf",
-    "guard",
-    "object",
-    1
-   ],
-   [
-    "node:crypto#createHash",
-    "guard",
-    "module",
-    3
-   ],
-   [
-    "node:crypto#randomBytes",
-    "guard",
-    "bare",
     6
    ],
    [
-    "node:crypto#createHash",
-    "guard",
-    "module",
-    1
-   ],
-   [
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    1
+    3
    ],
    [
     "node:crypto#createHash",
@@ -1549,13 +1633,91 @@
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    6
+    5
    ],
    [
     "node:crypto#createHash",
     "guard",
     "module",
+    5
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "host/app-operation-lease.js#applyWorkspaceOf",
+    "guard",
+    "object",
     1
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    4
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    4
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    4
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    1
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    3
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    4
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    4
    ],
    [
     "node:crypto#randomBytes",
@@ -1573,13 +1735,31 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    4
+    5
    ],
    [
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    1
    ],
    [
     "node:crypto#randomBytes",
@@ -1621,7 +1801,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    3
+    6
    ],
    [
     "node:crypto#randomBytes",
@@ -1633,7 +1813,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    2
+    4
    ],
    [
     "node:crypto#randomBytes",
@@ -1645,19 +1825,31 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    15
+    16
    ],
    [
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    2
    ],
    [
     "node:crypto#createHash",
     "guard",
     "module",
     2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    3
    ],
    [
     "node:crypto#randomBytes",
@@ -1690,10 +1882,100 @@
     1
    ],
    [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    4
+   ],
+   [
     "node:crypto#randomBytes",
     "guard",
     "bare",
     1
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    9
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "module",
+    1
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    9
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    8
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    4
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    18
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    1
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "module",
+    2
    ],
    [
     "node:crypto#createHash",
@@ -1704,38 +1986,14 @@
    [
     "node:crypto#randomBytes",
     "guard",
-    "module",
+    "bare",
     1
    ],
    [
     "node:crypto#createHash",
     "guard",
     "module",
-    8
-   ],
-   [
-    "node:crypto#randomBytes",
-    "guard",
-    "bare",
-    4
-   ],
-   [
-    "node:crypto#createHash",
-    "guard",
-    "module",
-    8
-   ],
-   [
-    "node:crypto#randomBytes",
-    "guard",
-    "bare",
-    6
-   ],
-   [
-    "node:crypto#createHash",
-    "guard",
-    "module",
-    14
+    2
    ],
    [
     "node:crypto#randomBytes",
@@ -1747,37 +2005,25 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    10
    ],
    [
     "node:crypto#randomBytes",
     "guard",
-    "module",
+    "bare",
     2
    ],
    [
     "node:crypto#createHash",
     "guard",
     "module",
-    3
+    2
    ],
    [
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    3
-   ],
-   [
-    "node:crypto#createHash",
-    "guard",
-    "module",
-    8
-   ],
-   [
-    "node:crypto#randomBytes",
-    "guard",
-    "bare",
-    4
+    2
    ],
    [
     "node:crypto#createHash",
@@ -1976,7 +2222,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    2
    ],
    [
     "host/build-root.js#createBuildHost",
@@ -2036,7 +2282,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    9
    ],
    [
     "host/build-journal.js#openJournal",
@@ -2319,7 +2565,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    2
    ],
    [
     "host/build-root.js#createBuildHost",
@@ -2379,7 +2625,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    9
    ],
    [
     "node:crypto#randomBytes",
@@ -2487,7 +2733,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    2
+    4
    ],
    [
     "host/genpage-sdk.js#makeGenpageSdk",
@@ -2547,7 +2793,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    5
    ],
    [
     "node:crypto#randomBytes",
@@ -2577,7 +2823,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    2
    ],
    [
     "node:crypto#randomBytes",
@@ -2667,7 +2913,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    5
    ],
    [
     "node:crypto#randomBytes",
@@ -2697,7 +2943,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    2
    ],
    [
     "node:crypto#randomBytes",
@@ -2715,7 +2961,19 @@
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
    ],
    [
     "node:crypto#createHash",
@@ -2739,7 +2997,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    2
+    5
    ],
    [
     "node:crypto#randomBytes",
@@ -2781,7 +3039,19 @@
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
    ],
    [
     "node:crypto#createHash",
@@ -2980,7 +3250,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    2
    ],
    [
     "host/build-root.js#createBuildHost",
@@ -3040,7 +3310,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    9
    ],
    [
     "node:crypto#randomBytes",
@@ -3148,7 +3418,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    2
+    4
    ],
    [
     "host/genpage-sdk.js#makeGenpageSdk",
@@ -3208,7 +3478,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    5
    ],
    [
     "node:crypto#randomBytes",
@@ -3238,7 +3508,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    2
+    3
    ],
    [
     "node:crypto#randomBytes",
@@ -3431,7 +3701,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    2
    ],
    [
     "host/build-root.js#createBuildHost",
@@ -3491,7 +3761,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    9
    ],
    [
     "node:crypto#randomBytes",
@@ -3599,7 +3869,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    2
+    4
    ],
    [
     "host/genpage-sdk.js#makeGenpageSdk",
@@ -3665,7 +3935,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    5
    ],
    [
     "node:crypto#randomBytes",
@@ -4032,7 +4302,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    2
    ],
    [
     "host/build-root.js#createBuildHost",
@@ -4092,7 +4362,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    9
    ],
    [
     "host/build-journal.js#openJournal",
@@ -4176,13 +4446,25 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    13
+    14
    ],
    [
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    6
+    3
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    3
    ],
    [
     "node:crypto#randomBytes",
@@ -4206,7 +4488,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    2
+    4
    ],
    [
     "host/genpage-sdk.js#makeGenpageSdk",
@@ -4278,7 +4560,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    2
+    5
    ],
    [
     "node:crypto#randomBytes",
@@ -4290,19 +4572,31 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    9
+    10
    ],
    [
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    2
    ],
    [
     "node:crypto#createHash",
     "guard",
     "module",
-    5
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    6
    ],
    [
     "node:crypto#randomBytes",
@@ -4335,6 +4629,12 @@
     1
    ],
    [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    4
+   ],
+   [
     "node:crypto#randomBytes",
     "guard",
     "bare",
@@ -4344,7 +4644,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    15
+    26
    ],
    [
     "node:crypto#randomBytes",
@@ -4362,7 +4662,19 @@
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
    ],
    [
     "node:crypto#randomUUID",
@@ -4371,6 +4683,12 @@
     1
    ],
    [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    1
+   ],
+   [
     "node:crypto#randomBytes",
     "guard",
     "bare",
@@ -4380,19 +4698,31 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    11
+    12
    ],
    [
     "node:crypto#randomBytes",
     "guard",
     "bare",
-    4
+    2
    ],
    [
     "node:crypto#createHash",
     "guard",
     "module",
-    9
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    15
    ],
    [
     "node:crypto#randomBytes",
@@ -4404,7 +4734,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    17
+    22
    ],
    [
     "host/apply-snapshot-store.js#writeFileAtomic",
@@ -4440,7 +4770,43 @@
     "node:crypto#createHash",
     "guard",
     "module",
+    9
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
     8
+   ],
+   [
+    "node:crypto#randomBytes",
+    "guard",
+    "bare",
+    2
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    2
    ],
    [
     "node:crypto#randomBytes",
@@ -4452,19 +4818,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    8
-   ],
-   [
-    "node:crypto#randomBytes",
-    "guard",
-    "bare",
-    6
-   ],
-   [
-    "node:crypto#createHash",
-    "guard",
-    "module",
-    5
+    9
    ],
    [
     "node:crypto#randomBytes",
@@ -4500,7 +4854,7 @@
     "node:crypto#createHash",
     "guard",
     "module",
-    1
+    2
    ],
    [
     "host/genpage-sdk.js#makeGenpageSdk",
@@ -4531,6 +4885,12 @@
     "guard",
     "module",
     1
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
+    4
    ],
    [
     "node:crypto#randomBytes",
@@ -4566,6 +4926,12 @@
     "host/deployed-baseline.js#writeBaseline",
     "guard",
     "bare",
+    1
+   ],
+   [
+    "node:crypto#createHash",
+    "guard",
+    "module",
     1
    ],
    [

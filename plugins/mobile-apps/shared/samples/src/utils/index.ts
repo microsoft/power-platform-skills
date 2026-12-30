@@ -23,3 +23,11 @@ export {
 	normalizeDataverseGuid,
 	newId,
 } from './dataverse';
+export {
+	openPhone,
+	openEmail,
+	openMaps,
+	copyToClipboard,
+	shareContent,
+} from './deviceActions';
+export type { MapTarget } from './deviceActions';

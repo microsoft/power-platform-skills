@@ -145,7 +145,7 @@ test('a write that landed although its answer was lost is reported from the row 
 });
 
 test('a table publish that is refused leaves the write saved but unconfirmed, and the apply fails saying so', async () => {
-  const h = harness({ publishStatus: 500 });
+  const h = harness({ publishStatus: 400 });
   const spec = specFor();
   const { approvals } = await h.approve(spec);
   const { error } = await h.build(spec, { ...APPLY, commandStateApprovals: approvals });
@@ -154,6 +154,18 @@ test('a table publish that is refused leaves the write saved but unconfirmed, an
   assert.strictEqual(h.patches().length, 1);
   assert.deepStrictEqual(error.commandStates.publication.map((p) => [p.entity, p.outcome]), [[T, 'unconfirmed']]);
   assert.deepStrictEqual(error.commandStatePublicationError.tables, [T]);
+});
+
+test('a table publish answered 500 may have run: it is sent once, the write stays saved, and the apply stops owed, never run again', async () => {
+  const h = harness({ publishStatus: 500 });
+  const spec = specFor();
+  const { approvals } = await h.approve(spec);
+  const { error } = await h.build(spec, { ...APPLY, commandStateApprovals: approvals });
+  assert.ok(error, 'the apply does not report success');
+  assert.strictEqual(error.code, 'publish-owed', error.message);
+  assert.strictEqual(error.retry, require('../../../../../plugins/model-apps/scripts/host/retry-policy.js').RETRY.NEVER);
+  assert.strictEqual(h.patches().length, 1);
+  assert.deepStrictEqual(h.published.filter((tables) => tables.includes(T)).length, 1, JSON.stringify(h.published));
 });
 
 test('an app-scoped row is refused before any write, even one scoped to this app', async () => {

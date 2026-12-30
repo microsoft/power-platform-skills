@@ -7,6 +7,7 @@ const path = require('node:path');
 const { fork } = require('node:child_process');
 const { childConfigDir } = require('./temp-dirs.js');
 const { track, waitForDetached } = require('./detached-children.js');
+const { pinDeadLeases } = require('./pid-gone.js');
 
 const CHILD = path.join(__dirname, 'ordinary-view-process.js');
 // A body the organisation answers as bytes crosses the channel as base64.
@@ -31,20 +32,31 @@ function inProcess(job, { orgOf, answer = null }) {
     const child = fork(CHILD, [], { env: tracked.env, execArgv: [...process.execArgv, ...tracked.args], stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     let log = '';
     let out = null;
+    let stopped = null;
     child.stdout.on('data', (d) => { log += d; });
     child.stderr.on('data', (d) => { log += d; });
     child.on('message', async (m) => {
+      if (stopped) return;
       if (m.t === 'done') { out = m.out; return; }
       try {
         const res = m.t === 'answer' ? (answer ? await answer(m.req, m.req.body, m.from) : null) : await orgOf.request(m.req);
-        child.send({ reply: m.n, res: sendable(res === undefined ? null : res) });
+        if (!stopped) child.send({ reply: m.n, res: sendable(res === undefined ? null : res) });
       } catch (error) {
+        if (stopped) return;
+        stopped = { error };
         child.kill();
-        reject(error);
       }
     });
-    child.on('exit', async (code) => {
+    child.on('exit', async (code, signal) => {
       await waitForDetached(pids);
+      if (stopped) {
+        try {
+          if (!signal || out) throw new Error('the recovery fixture did not kill its subprocess before it settled');
+          const { files } = pinDeadLeases(job.folder.workspaceDir, child.pid);
+          if (job.kind === 'build' && !files.includes(job.folder.lock)) throw new Error('the killed build did not leave its own build lease');
+        } catch (error) { return reject(error); }
+        return reject(stopped.error);
+      }
       if (!out) return reject(new Error(`the ${job.kind} process ended (${code}) without its result:\n${log.slice(-3000)}`));
       if (out.thrown) return reject(new Error(`the ${job.kind} process threw:\n${out.thrown}`));
       return resolve({ ...out, log });

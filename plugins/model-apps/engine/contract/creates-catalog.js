@@ -338,8 +338,8 @@ function reserveChildren(catalogKind, keyOrEntry, { actualRootId, children = [],
 }
 
 /**
- * 'composite' when `intent` is a declared create of the catalog — a catalog entry, or a { catalogKind | kind, key } the catalog
- * holds — and 'legacy' for everything else, including a sibling of a declared kind that the spec did not declare. Never throws: a
+ * 'composite' when `intent` is a declared create of the catalog - a catalog entry, or a { catalogKind | kind, key } the catalog
+ * holds - and 'legacy' for everything else, including a sibling of a declared kind that the spec did not declare. Never throws: a
  * route question about a malformed request answers 'legacy', and the legacy path validates the request as it always did.
  */
 function routeIntent(intent, { catalog } = {}) {

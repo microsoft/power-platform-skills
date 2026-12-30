@@ -13,7 +13,7 @@
   "reasons": {
     "local": {},
     "hosting": {
-      "page.upload": "its environment port is the page backend's SDK workspace on the local disk, and its files port the maker's source files, base markers and turn records, which no host binds; offering page uploads to a hosted author is its own reviewed change"
+      "page.upload": "[later] its environment port is the page backend's SDK workspace on the local disk, and its files port the maker's source files, base markers and turn records, which no host binds; offering page uploads to a hosted author is its own reviewed change"
     }
   }
 }

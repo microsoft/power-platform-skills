@@ -19,7 +19,7 @@ const MCB = require('../../../../../plugins/model-apps/scripts/host/managed-crea
 const { apiPath } = require('../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
 const { createBuildWriteRoot } = require('../../../../../plugins/model-apps/engine/gates/write-root.js');
 const { makeThrottleBudget } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
-const { writeRootOver } = require('../../../../../plugins/model-apps/scripts/host/build-write-parts.js');
+const { SIGN_IN, writeRootOver } = require('../../../../../plugins/model-apps/scripts/host/build-write-parts.js');
 const { loopbackAgent } = require('./helpers/write-root-probe.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -57,6 +57,82 @@ function watchTokens(t) {
   t.after(() => { auth.getAuthToken = original; });
   return calls;
 }
+
+// A token (not a credential) issued to the user `oid` of one tenant, in the shape an Azure CLI token has.
+const tokenOf = (oid, n) => [{ alg: 'none', typ: 'JWT' }, { aud: ORG, tid: '99999999-0000-4000-8000-000000000001', oid, n }].map((part) => Buffer.from(JSON.stringify(part)).toString('base64url')).concat('synthetic').join('.');
+const accounts = () => require('../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js').ACCOUNTS;
+const ALICE = 'aaaaaaaa-0000-4000-8000-000000000001';
+const BOB = 'bbbbbbbb-0000-4000-8000-000000000002';
+
+// Every request a build sends is one account's. The answer to a 401 is a fresh token from the Azure CLI, which may have been signed in
+// as someone else meanwhile: that token is not sent.
+for (const [who, oid, sends, ends] of [
+  ['the same account', ALICE, [1, 2], /^ok$/],
+  ['another account', BOB, [1], /^The signed-in account changed while this operation was running/],
+]) {
+  test(`a refused token renewed as ${who}`, async (t) => {
+    const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+    const env = `https://contoso-renewed${sends.length}.crm.dynamics.com`;
+    t.mock.method(auth, 'getAuthToken', (origin, options) => (options && options.fresh ? tokenOf(oid, 2) : tokenOf(ALICE, 1)));
+    const parts = writeRootOver({ agents: { https: https.globalAgent } })(inputOf({ env }));
+    const sent = [];
+    const client = createAzHttpClient(env, { getToken: parts.sources.dataverse.getToken, sleep: async () => {}, request: async (req) => {
+      sent.push(req.headers.Authorization.split('.')[1]);
+      return sent.length === 1 ? { statusCode: 401, headers: {}, body: '{}' } : { statusCode: 200, headers: {}, body: '{"value":[]}' };
+    } });
+    const said = await outcome(client.get(`${env}/api/data/v9.2/accounts`));
+    assert.match(said, ends);
+    assert.doesNotMatch(said, /aaaaaaaa|bbbbbbbb|99999999/, 'no claim of a token is said');
+    assert.deepEqual(sent, sends.map((n) => tokenOf(ALICE, n).split('.')[1]));
+  });
+}
+
+test('two runs of one process for one environment: each is held to the account it signed in as, whatever the other reads', (t) => {
+  const { applyPortsOver } = require('../../../../../plugins/model-apps/scripts/host/build-apply-ports.js');
+  const applyTransport = applyPortsOver(() => ({ transport: () => ({}), signIn: () => SIGN_IN }), () => {}, () => {}).environment.transport;
+  const env = 'https://contoso-before.crm.dynamics.com';
+  let now = tokenOf(ALICE, 1);
+  t.mock.method(auth, 'getAuthToken', () => now);
+  const first = applyTransport(env);
+  const rootOf = (transport) => writeRootOver({ agents: { https: https.globalAgent } })(inputOf({ env, getToken: transport.getToken })).sources.dataverse;
+  assert.equal(first.getToken(env), tokenOf(ALICE, 1), 'its sign-in check');
+  now = tokenOf(BOB, 1);
+  const second = applyTransport(env);
+  assert.equal(second.getToken(env), now);
+  assert.equal(rootOf(second).getToken(env), now, 'the second run writes as the account it signed in as');
+  assert.throws(() => rootOf(first).getToken(env), /signed-in account changed/, 'the first run writes nothing as that account');
+  now = tokenOf(ALICE, 1);
+  assert.throws(() => first.getToken(env), /signed-in account changed/, 'nor goes on once it has seen the change');
+  assert.deepEqual([first.accountChanged() !== null, second.accountChanged()], [true, null]);
+});
+
+// A renewed token need not carry every id the first one did: only an id both have can tell two accounts apart.
+test('a renewed token with fewer ids is held to the ids both have', () => {
+  const { heldToOneAccount } = require('../../../../../plugins/model-apps/scripts/host/build-apply-ports.js');
+  const issued = (claims) => ['{}', JSON.stringify(claims)].map((p) => Buffer.from(p).toString('base64url')).concat('synthetic').join('.');
+  const [tid, whole] = ['t1', issued({ tid: 't1', oid: ALICE, sub: 's1' })];
+  for (const [then, ends] of [
+    [[{ tid, sub: 's1' }], true],
+    [[{ tid, sub: 's1' }, { tid, oid: ALICE }], true],
+    [[{ tid, oid: ALICE, sub: 'of another client' }], true],
+    [[{ tid, sub: 's2' }], false],
+    [[{ tid, sub: 's1' }, { tid, oid: BOB }], false],
+    [[{ tid: 't2', sub: 's1' }], false],
+  ]) {
+    const queue = [whole, ...then.map(issued)];
+    const run = heldToOneAccount({ read: () => queue.shift(), accounts });
+    const reads = () => { while (queue.length) run.getToken(ORG, { fresh: true }); };
+    if (ends) assert.doesNotThrow(reads, JSON.stringify(then)); else assert.throws(reads, /signed-in account changed/, JSON.stringify(then));
+  }
+});
+
+test('a renewed token that names no account is accepted, as it always was', (t) => {
+  const env = 'https://contoso-unnamed.crm.dynamics.com';
+  t.mock.method(auth, 'getAuthToken', (origin, options) => (options && options.fresh ? TOKEN : tokenOf(ALICE, 1)));
+  const { getToken } = writeRootOver({ agents: { https: https.globalAgent } })(inputOf({ env })).sources.dataverse;
+  assert.equal(getToken(env), tokenOf(ALICE, 1));
+  assert.equal(getToken(env, { fresh: true }), TOKEN);
+});
 
 const inputOf = (over = {}) => ({ env: ORG, throttle: makeThrottleBudget(), roles: ROLES, workspaceDir: makeTempDir('ma-build-write-parts-'), ...over });
 

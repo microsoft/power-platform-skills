@@ -1,16 +1,17 @@
 'use strict';
-// Base64 and base64url (RFC 4648 §4 and §5) with no Buffer. https://www.rfc-editor.org/rfc/rfc4648
+// Base64 and base64url (RFC 4648 section 4 and section 5) with no Buffer. https://www.rfc-editor.org/rfc/rfc4648
 //
 // Encoding is Buffer#toString: 'base64' padded, 'base64url' unpadded; `{ pad }` gives the other form of either.
 //
-// decodeBase64 and decodeBase64Url are Buffer.from(text, 'base64' | 'base64url') exactly, quirks included, because the callers that
-// decode that way today (sdk-build.js, web-resource-reconcile.js, features/pages/manifest.js, the token claims read) must see the same bytes after
-// they move. Node's decoder (src/base64-inl.h) is forgiving, and the two names behave the same:
+// decodeBase64 and decodeBase64Url read a text as Buffer.from(text, 'base64' | 'base64url') read it when the callers that decode that
+// way (sdk-build.js, web-resource-reconcile.js, features/pages/manifest.js, the token claims read) moved off Buffer, quirks included, so
+// they see the same bytes on every Node. Node's decoder (src/base64-inl.h) is forgiving, and the two names behave the same:
 //   - both alphabets are read by both: '+' and '-' are 62, '/' and '_' are 63;
 //   - any other character is skipped ('Q U\nJD' is 'QUJD');
 //   - the first '=' ends the decode, wherever it is ('QU=JD' is 'QU');
 //   - a trailing group of two or three characters gives one or two bytes, its spare bits ignored; a lone trailing character gives none;
-//   - a UTF-16 code unit above 0xFF is read by its low byte ('\u0141' reads as 'A', '\u013d' as '=').
+//   - a UTF-16 code unit above 0xFF is read by its low byte ('\u0141' reads as 'A', '\u013d' as '='). Node 22.24.0's Buffer.from no
+//     longer reads such a unit this way; these decoders keep the one reading on every Node.
 //
 // decodeBase64Strict is for a caller that must refuse what Node would read leniently. The one such caller today (translation-labels.js,
 // the export's file) accepts a text whose length is a multiple of four matching /^[A-Za-z0-9+/]*={0,2}$/, so that is exactly what this
@@ -20,8 +21,8 @@
 // before it decodes ("the answer holds no ExportTranslationFile"), a guard this helper does not replace. Anything else answers null. No
 // caller needs a strict base64url decode, so there is none.
 //
-// Every decode answers a new array of its own ArrayBuffer, exactly its length. Canonical text — the base64 Buffer and a Dataverse
-// answer write, padded or not — is decoded into one array allocated at that length and nothing more; see canonicalLength below.
+// Every decode answers a new array of its own ArrayBuffer, exactly its length. Canonical text - the base64 Buffer and a Dataverse
+// answer write, padded or not - is decoded into one array allocated at that length and nothing more; see canonicalLength below.
 
 const { SUPPORT_CODES, supportError } = require('./errors.js');
 const { bytesView, bytesPrefix } = require('./bytes.js');
@@ -161,7 +162,7 @@ function encodeBase64Url(bytes, options) {
 }
 
 /**
- * The bytes Buffer.from(text, 'base64') gives (see the rules above).
+ * The bytes of `text` read by Node's lenient base64 rules above.
  * @param {string} text
  * @returns {Uint8Array}
  */
@@ -170,7 +171,7 @@ function decodeBase64(text) {
 }
 
 /**
- * The bytes Buffer.from(text, 'base64url') gives — the same reading as decodeBase64.
+ * The bytes of `text` read by the same lenient rules as decodeBase64.
  * @param {string} text
  * @returns {Uint8Array}
  */

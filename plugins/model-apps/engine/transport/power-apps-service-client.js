@@ -3,10 +3,10 @@
 // (MakerSdkOptions). host/maker-sdk.js builds it when a caller asks for `connectivity`; nothing else makes one.
 //
 // It carries an Azure CLI token for the Power Apps service (https://service.powerapps.com/), so it is written as the part of the
-// system that HOLDS the credential and does not trust whoever asks for a request — the SDK checks every URL before it sends one,
+// system that HOLDS the credential and does not trust whoever asks for a request - the SDK checks every URL before it sends one,
 // and this client checks again, on its own, so a mistake in either cannot take the token somewhere it was never meant to go.
 //
-// What the SDK sends it — absolute URLs, GETs only (the connectivity reads of the bundled SDK, scripts/vendor/cds-maker-sdk.d.ts):
+// What the SDK sends it - absolute URLs, GETs only (the connectivity reads of the bundled SDK, scripts/vendor/cds-maker-sdk.d.ts):
 //   GET https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/<environmentId>?api-version=2021-04-01
 //   GET https://test.api.bap.microsoft.com/...                       the same read the SDK's classic route makes for a Test org (see below)
 //   GET https://<region>.api.powerapps.com/providers/Microsoft.PowerApps/connections?api-version=2016-11-01&$filter=environment eq '<id>'
@@ -22,12 +22,12 @@
 // hosts: the two BAP names, `api.powerapps.com` and `*.api.powerapps.com`.
 //
 // What this client refuses, before a token is read: anything that is not an absolute https URL on those hosts (a port or credentials
-// in it included), and every method but GET. What it never does: follow a redirect — Node's https.request does not, and a 3xx is handed
-// back as the answer, which the SDK reads as a failure — or let the token out in a message or an answer: a transport error's text and every
+// in it included), and every method but GET. What it never does: follow a redirect - Node's https.request does not, and a 3xx is handed
+// back as the answer, which the SDK reads as a failure - or let the token out in a message or an answer: a transport error's text and every
 // string of what the service answers (an error body that repeats the token it rejected, say) have it taken out before the SDK sees them.
 //
 // This is the client's logic: it needs no Node. What it reads the world through
-// is handed in — the token, its failure message and the transport as `deps`, and URL parsing as the engine's `url` port (engine/ports/url.js:
+// is handed in - the token, its failure message and the transport as `deps`, and URL parsing as the engine's `url` port (engine/ports/url.js:
 // `parse` gives the URL Standard's facts, or null where parsing fails). scripts/host/power-apps-service-client.js binds it to the Azure CLI
 // token, makeRequest and Node's URL parser, so its callers keep the one-argument factory they had.
 // The one scrubber (engine/transport/http-client.js): the Dataverse client takes the token out of what a service answers by the same rule.
@@ -100,8 +100,8 @@ function parseBody(raw) {
 }
 
 // The service's answer, token-free: a body or a header that echoes the credential (an authorization layer saying which token it rejected, a gateway
-// repeating the request) would carry it into the SDK's error message — `ConnectionError` quotes the body, and the scripts print that message. `scrub` and `scrubAnswer`
-// (engine/transport/http-client.js) take it out of a transport error's text — should a transport ever repeat the request it failed, an axios error holds its `Authorization` header —
+// repeating the request) would carry it into the SDK's error message - `ConnectionError` quotes the body, and the scripts print that message. `scrub` and `scrubAnswer`
+// (engine/transport/http-client.js) take it out of a transport error's text - should a transport ever repeat the request it failed, an axios error holds its `Authorization` header -
 // and out of every string of the answer, keys included, whatever the status.
 /**
  * The client for the SDK's `powerAppsServiceClient` option: `get` for the SDK's reads, and a refusal for every other method, so a

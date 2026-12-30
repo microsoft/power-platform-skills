@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // Pure-unit tests for the routing eval library: transcript parsing (both CLIs), grading, the
 // evals.json validator, and the agent invocation flags. No agent is launched here.
 const { test } = require('node:test');

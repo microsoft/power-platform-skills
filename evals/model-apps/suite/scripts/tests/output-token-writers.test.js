@@ -68,7 +68,7 @@ test('host/apply-snapshot-store.js writes the snapshot, the baseline and the rec
   // the store's records through the same writer the store module did before its rules moved into the engine. The record families
   // whose rules moved into engine/state write through that file port, so they are not writers of their own.
   const writers = scriptsMatching(/\bwriteFileAtomic\s*\(/);
-  const WRITERS = ['host/apply-snapshot-store.js', 'host/dashboard-create-journal.js', 'host/node/managed-bindings-store.js', 'host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'host/ordinary-view-continuation.js', 'host/stable-view-refusal.js'];
+  const WRITERS = ['host/apply-snapshot-store.js', 'host/dashboard-create-journal.js', 'host/node/managed-bindings-store.js', 'host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'host/ordinary-view-continuation.js', 'host/primary-length-receipts.js', 'host/stable-view-refusal.js'];
   assert.deepStrictEqual(writers, WRITERS, 'the baseline and the records are written by it, and by nothing else');
   const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('../../../../../plugins/model-apps/scripts/host/web-resource-records.js');
   const environment = 'https://contoso.crm.dynamics.com';
@@ -415,6 +415,8 @@ const GUARDED_WRITERS = {
 const OTHER_WRITERS = {
   'host/solution-settings-node.js': 'the Node ports of solution.settings (scripts/solution-settings.js): its template goes through `files.writeOut` → `writeFileSafe`, handed `leaving(text)` by the operation\'s rules (engine/features/solution/settings-run.js), and both streams through its own `guardOutput`; the copy of the settings and the package it hands pac are data for another program, never altered',
   'host/private-folder.js': 'the copy of the settings file the person gave, made private for pac: their own bytes',
+  'host/private-file-parts.js': 'a data fix\'s result, in the folder only its maker can read. It holds the rows\' outcomes as the SDK answered them — a service\'s words about a row among them — and is written as host/private-folder.js has always written a data fix\'s files: unguarded, because only the file\'s owner can read it. The writer is new; what is written, and where, is not',
+  'host/lease-claims.js': 'the token of a lock or of a claim on one, under its staged name: an owner record (a process id, a host, a time) and a random part',
   'host/temp-workspace.js': 'the owner record of a temporary folder: a process id, a host and a time',
   'host/node/records-install.js': 'the quarantine archive of an unreadable configuration create receipt, for the records adapter (not wired yet): copied unaltered as host/node/ports/receipts.js copies it; the marker it installs is masked by host/node/records.js onDisk first',
   'host/node/ports/receipts.js': 'the quarantine archive of an unreadable configuration create receipt (engine/features/configuration/configuration-create-state.js): its own bytes, which this plugin wrote through `writeFileAtomic`, copied unaltered so a person can compare them; the receipt and its markers go through `files.writeAtomic`',

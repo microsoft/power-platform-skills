@@ -74,6 +74,35 @@ function applyHostOver(capture, plan, openerPorts) {
   });
 }
 
+/**
+ * A run's token reader over `read`, held to the account the run's first token names. After a 401 a client asks the Azure CLI for a fresh
+ * token (engine/transport/http-client.js), and an `az login` made meanwhile would have the rest of the run read and written as someone else.
+ * Such a token is refused before anything is sent with it, and so is every later read of the run. Whom a token names is asked only when its
+ * text differs from the last one's (`accounts()`, node/engine-node-tokens.js ACCOUNTS, loaded then); a token that names no account is
+ * accepted, as it always was. Kept for the one run, in memory. `accountChanged()` answers what to say once that has happened, else null.
+ * Not covered: the Power Apps service's token (host/build-write-parts.js `powerapps`), another sign-in of the same CLI, which only reads.
+ */
+function heldToOneAccount({ read, accounts }) {
+  let last = null;
+  let who = null; // every id the run's tokens have named its account by
+  let changed = null;
+  const getToken = (origin, options) => {
+    if (changed) throw new Error(changed);
+    const token = read(origin, options);
+    if (!token || token === last) return token;
+    if (last !== null) {
+      const { accountOf, namesAccount, isAnotherAccount, changed: message } = accounts();
+      const now = accountOf(token);
+      who = who || accountOf(last);
+      if (isAnotherAccount(who, now)) throw new Error(changed = message);
+      if (namesAccount(now)) who = { ...now, ...who };
+    }
+    last = token;
+    return token;
+  };
+  return { getToken, accountChanged: () => changed };
+}
+
 const FILES_CALLS = Object.freeze([
   'acknowledgeQuarantines', 'assertConfigurationCreatesClear', 'assertLegacyConfigurationCopiesClean', 'confinedReader', 'openJournal', 'readBaseline',
   'baselineForBuild', 'persistAppliedBaseline', 'protectedConfigurationFull',
@@ -86,10 +115,10 @@ const ENVIRONMENT_CALLS = Object.freeze([
 
 /**
  * The ports of an apply (engine/contract/app-apply-ports.js) over the make of the host the caller chose.
- *   report(line) reads the progress stream and its writer at each write, before it makes the line, as `process.stderr.write(…)` read
+ *   report(line) reads the progress stream and its writer at each write, before it makes the line, as `process.stderr.write(...)` read
  *   them before it evaluated its argument; resolvePath reads path.resolve before the folder.
  * @param {() => object} capture answers the bindings FILES_CALLS and ENVIRONMENT_CALLS name, and createEngineEntry, nodeTransport,
- *   probeWorkspaceBindingError, makerSdk (the maker SDK module, loaded by the caller's own require), assertSnapshotInvalidated,
+ *   signIn (what a run's token reader is made over: heldToOneAccount), probeWorkspaceBindingError, makerSdk (the maker SDK module, loaded by the caller's own require), assertSnapshotInvalidated,
  *   applySnapshotStore, buildModelApp and discoverOpDiffState
  * @param {(line: () => string) => unknown} report the progress writer
  * @param {(made: object) => unknown} make the chosen host's make
@@ -107,15 +136,21 @@ function applyPortsOver(capture, report, make) {
         return Reflect.apply(resolve, path, [dir()]);
       },
       ...Object.fromEntries(FILES_CALLS.slice(3, 7).map((name) => [name, call(name)])),
-      invalidateSnapshot: (workspaceDir) => {
+      invalidateSnapshot: (workspaceDir, fence) => {
         const { assertSnapshotInvalidated, applySnapshotStore } = take();
-        return assertSnapshotInvalidated(applySnapshotStore, workspaceDir);
+        return fence === undefined ? assertSnapshotInvalidated(applySnapshotStore, workspaceDir) : assertSnapshotInvalidated(applySnapshotStore, workspaceDir, fence);
       },
       ...Object.fromEntries(FILES_CALLS.slice(7).map((name) => [name, call(name)])),
     },
     environment: {
-      openEntry: () => call('createEngineEntry')(),
+      openEntry: (binding) => call('createEngineEntry')(binding),
       ...Object.fromEntries(ENVIRONMENT_CALLS.slice(0, 6).map((name) => [name, call(name)])),
+      // The socket of this run, with the run's own token reader where an operation's tokens do not sign it (`getToken`): its sign-in
+      // check, its reads before the write root and the root itself all ask that one reader.
+      transport: (...args) => {
+        const made = call('transport')(...args);
+        return made && made.getToken ? made : { ...made, ...heldToOneAccount(call('signIn')()) };
+      },
       probeWorkspaceBinding: ({ env, workspaceDir }) => {
         const { probeWorkspaceBindingError, makerSdk } = take();
         return probeWorkspaceBindingError(makerSdk(), { env, workspaceDir });
@@ -128,4 +163,63 @@ function applyPortsOver(capture, report, make) {
   };
 }
 
-module.exports = { NODE_URL, nodePlanOver, applyHostOver, applyPortsOver };
+/**
+ * The destructive-approval record's file I/O: the build entry's own functions, over what it took as it loaded.
+ * @param {object} taken `fs`, `path`, `sha256`, `assertSafeOutputDir`, `writeFileSafe` and `normalizeApprovalRecord` as the entry holds
+ *   them; `approvals()` answers the record's rules module (engine/build/apply-approvals.js), loaded only for a call with a workspace
+ */
+function approvalFilesOver({ fs, path, sha256, assertSafeOutputDir, writeFileSafe, normalizeApprovalRecord, approvals }) {
+  function destructiveApprovalPath(workspaceDir) {
+    return workspaceDir ? path.join(workspaceDir, approvals().DESTRUCTIVE_APPROVAL_FILE) : null;
+  }
+
+  // One read yields both the record and the fingerprint of the bytes it was parsed from, so the record a
+  // build compares with and the one it later claims as "the record I saw" cannot differ.
+  function readApprovalRecord(workspaceDir) {
+    const file = destructiveApprovalPath(workspaceDir);
+    if (!file) return { exists: false, file, record: null, fingerprint: null };
+    let raw;
+    try {
+      raw = fs.readFileSync(file);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') return { exists: false, file, record: null, fingerprint: null };
+      return { exists: true, file, error: err, fingerprint: `unreadable:${(err && err.code) || 'error'}` };
+    }
+    const fingerprint = sha256(raw);
+    try {
+      const record = normalizeApprovalRecord(JSON.parse(raw.toString('utf8')));
+      if (!record) throw new Error('record has an unsupported shape');
+      return { exists: true, file, record, fingerprint };
+    } catch (err) {
+      return { exists: true, file, error: err, fingerprint };
+    }
+  }
+
+  // The content fingerprint of the record on disk, or null when there is none. A file that cannot be
+  // read gets a fingerprint no build ever wrote, so an owner check never consumes or replaces it.
+  function approvalFingerprint(workspaceDir) {
+    return readApprovalRecord(workspaceDir).fingerprint;
+  }
+
+  // Writes atomically and returns the fingerprint of what it wrote.
+  function writeApprovalRecord(workspaceDir, removals, runId) {
+    const file = destructiveApprovalPath(workspaceDir);
+    if (!file) return null;
+    // Same rule as the workspace check above: a link at the workspace, or at the approval
+    // file name, must not be followed. writeFileSafe replaces a plain file and refuses a link.
+    assertSafeOutputDir(workspaceDir, { create: true });
+    const text = JSON.stringify({ schemaVersion: 1, generatedAt: new Date().toISOString(), ...removals, runId }, null, 2) + '\n';
+    writeFileSafe(file, text);
+    return sha256(text);
+  }
+
+  function deleteApprovalRecord(workspaceDir) {
+    const file = destructiveApprovalPath(workspaceDir);
+    if (!file) return;
+    try { fs.unlinkSync(file); } catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
+  }
+
+  return Object.freeze({ readApprovalRecord, approvalFingerprint, writeApprovalRecord, deleteApprovalRecord });
+}
+
+module.exports = { NODE_URL, nodePlanOver, applyHostOver, applyPortsOver, approvalFilesOver, heldToOneAccount };

@@ -2,15 +2,15 @@
 // Which continuation link a read-only session may follow: only the exact `@odata.nextLink` the immediately preceding complete,
 // successful page of the SAME chain answered, once, and only when it names the same collection on the same API root of the pinned
 // environment. A link is response-controlled and the engine signs every request it sends, so a link the session did not mint this
-// way — stale, repeated, cyclic, another collection's, another caller's, or one a caller made up — is refused before anything is sent.
+// way - stale, repeated, cyclic, another collection's, another caller's, or one a caller made up - is refused before anything is sent.
 //
 // Who may follow is the LOGICAL CALL a page was read in, never the request that read it. Each request carries a fresh admission ticket
 // (context/scope-lineage.js bindView), so a ticket cannot name a chain; what can is the call the pager runs in. The session root
-// (gates/session-root.js) opens one child scope of the gate run per logical call — one facade member call (the SDK's own pager runs
+// (gates/session-root.js) opens one child scope of the gate run per logical call - one facade member call (the SDK's own pager runs
 // inside it: queryRecords with `paginate`, collectPages) or one chain a raw pager declared (`dataverse.chain()`, which
-// managed/app-components.js collectionRows asks for) — and the scope's `readCall` facet is a token made for that call alone. Every
+// managed/app-components.js collectionRows asks for) - and the scope's `readCall` facet is a token made for that call alone. Every
 // request of the call carries that token in its ticket's facets, so it is the CALLER's identity, the same on every page and on the
-// client's retries beneath a page, and different for any other call — two calls never share issues, even of one identical link.
+// client's retries beneath a page, and different for any other call - two calls never share issues, even of one identical link.
 //
 // Within a call, a chain is a first read and the pages that follow it: a GET that is not a follow starts one; the answer to each of
 // its pages, when it is a complete page (HTTP 2xx, an object with a `value` list) carrying a link, ISSUES that link to the chain; the
@@ -18,14 +18,14 @@
 // client's retries (a throttle, the 401 refresh) happen beneath it and claim nothing more. Two chains of ONE call that are issued
 // the same link each hold an issue of it (one caller reading one collection twice), so each may follow it once. The guarantee is
 // COUNT-BASED within a call: a link is followed at most as many times as pages of the call issued it, by any pager of the call that
-// holds it — safe, as identical links denote identical pages. Which of the SDK's pagers inside one call sends a follow is not visible
+// holds it - safe, as identical links denote identical pages. Which of the SDK's pagers inside one call sends a follow is not visible
 // here (they share the call's token); telling them apart needs the SDK to name its pager.
 //
 // What a GET is, by its call and its URL alone, after the read policy admitted its shape:
 //   a claim       the URL is held by an issue of this call                                    -> continues that chain
 //   refused       the URL is a link an answer of THIS call gave (followed already, or never issued: a cycle, an incomplete page),
 //                 or it carries a `$skiptoken` (only a service-built continuation does) and no issue of this call holds it
-//   a first read  anything else — a URL another call was given included, unless it is a `$skiptoken` continuation -> a new chain
+//   a first read  anything else - a URL another call was given included, unless it is a `$skiptoken` continuation -> a new chain
 // A request in no call (the run's reads before the SDK, the SDK's workspace start) can start no chain: what it is answered issues
 // nothing, and a `$skiptoken` it carries is refused.
 //
@@ -40,9 +40,9 @@
 // refused or never finished can never end as a successful read.
 //
 // The forms of a link, as the pagers follow them:
-//   absolute  `https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid&$skiptoken=%3Ccookie…%3E` — the
+//   absolute  `https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid&$skiptoken=%3Ccookie...%3E` - the
 //             service's own form; the SDK's pager and collectionRows follow it with getAbsolute, which sends it as it is.
-//   relative  `appmodules?$select=appmoduleid&$skiptoken=…` — collectionRows follows it with the API-relative `get`, which puts the
+//   relative  `appmodules?$select=appmoduleid&$skiptoken=...` - collectionRows follows it with the API-relative `get`, which puts the
 //             client's API root in front of it (`<origin>/api/data/v9.N/` + the link, one leading '/' dropped), so it is issued as that
 //             URL, resolved on the API root of the page that answered it. The SDK's pager follows only absolute links (its
 //             getAbsolute refuses another origin and a link it cannot parse), which this does not change.
@@ -97,7 +97,7 @@ function createContinuationChains({ origin, entitySets, makeError } = {}) {
   if (!Array.isArray(entitySets)) throw new TypeError('createContinuationChains: entitySets is the read policy\'s list');
   const sameCollection = (from, link, at) => sameLink(from, link, at, (name) => entitySets.includes(name));
   if (typeof makeError !== 'function') throw new TypeError('createContinuationChains: makeError is required');
-  // call -> { issued: url -> [chain, …] (the issues not yet claimed, in the order they were issued), given: Set<url> (every link an
+  // call -> { issued: url -> [chain, ...] (the issues not yet claimed, in the order they were issued), given: Set<url> (every link an
   // answer of the call gave, issued or not) }. A Map, not a WeakMap: `end` deletes a call, and a session lives only as long as its run.
   const calls = new Map();
   let firstFault = null;
@@ -108,7 +108,7 @@ function createContinuationChains({ origin, entitySets, makeError } = {}) {
     return calls.get(call);
   };
   // The follows of an issued link that were claimed and have not been answered yet. A claim is COMPLETED once its request was
-  // ANSWERED — whatever the answer says: a page with no `value`, a page linking to itself, a status the service answered or a
+  // ANSWERED - whatever the answer says: a page with no `value`, a page linking to itself, a status the service answered or a
   // transport failure (`failed`) are the feature code's to judge, as on the command line. One still here when the operation answers
   // is a page it followed and never had answered (gates/read-calls.js `chainFaultOf`), which faults the session.
   const following = new Set();
@@ -150,7 +150,7 @@ function createContinuationChains({ origin, entitySets, makeError } = {}) {
     const state = calls.get(claimed.call);
     state.given.add(next);
     // Only a complete, successful page issues its link; a page that cannot be placed leaves it given and unissued, so following it
-    // is refused — the pager's own check (a malformed page, a repeated link) is still the one that speaks first.
+    // is refused - the pager's own check (a malformed page, a repeated link) is still the one that speaks first.
     if (!(typeof status === 'number' && status >= 200 && status < 300) || !Array.isArray(ownData(body, 'value'))) return;
     if (!sameCollection(url, next, origin) || claimed.chain.seen.has(next)) return;
     claimed.chain.seen.add(next);

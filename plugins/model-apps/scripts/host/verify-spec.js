@@ -1,7 +1,7 @@
 'use strict';
 // The Node binding of the verify pass: the rules are engine/verify/verify-spec.js and its family modules (engine/verify/*-checks.js),
 // made here once over the Node host's own modules. Reconcile an App Spec against a DEPLOYED app: `verifySpec(spec, read, opts)` returns
-// { ok, checks:[{kind,name,present,detail}], missing:[…] } (and `unverified` / `environmentSkipped` / `phaseSkipped` when not empty).
+// { ok, checks:[{kind,name,present,detail}], missing:[...] } (and `unverified` / `environmentSkipped` / `phaseSkipped` when not empty).
 // Read-only: `read` supplies every server lookup and the pass sends nothing else.
 //
 // What the host hands the rules, with the moment each is read, as the pass read them before the cut:

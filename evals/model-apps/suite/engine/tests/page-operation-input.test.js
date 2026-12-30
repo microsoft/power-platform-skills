@@ -8,11 +8,16 @@
 //     INVALID_INPUT with no call at all, add-to-app / remove-from-app without an app are refused before the lease, and every app and
 //     page id is held to the command line's GUID contract (a blank one is missing);
 //   - a refusal before the upload's deploy is named by the rule: a fence the host could not open is managed-binding-store-unreadable,
-//     an error with a code of its own keeps it, and any other is GENPAGE_APP_LEASE_UNRESOLVED.
+//     an error with a code of its own keeps it, and any other is GENPAGE_APP_LEASE_UNRESOLVED;
+//   - prepare-compiler-refresh answers each check of the output as it always did: the port does not say whether it made the output's
+//     folder, so a check that refuses after the folder was asked for still says nothing changed (the command's own statement, as
+//     before); an error the check cannot mark (frozen, sealed, not extensible) states nothing, so it is not known.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES } = require('../../../../../plugins/model-apps/engine/index.js');
 const memory = require('./helpers/page-upload-memory.js');
+const { runPageCommand, failureOf } = require('../../../../../plugins/model-apps/engine/features/pages/page-commands.js');
+const { PAGE_COMMAND_PORTS } = require('../../../../../plugins/model-apps/engine/contract/page-command-ports.js');
 
 const run = (ports, op, input) => createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], diagnostics: 'full' }).run({ op, input });
 const upload = (extra) => ({ env: memory.ENV, codeFile: memory.SOURCE_FILE, ...extra });
@@ -150,5 +155,75 @@ test('an update the page\'s own checks refuse before anything is written (no-bas
     assert.equal('outcome' in envelope.error.details.outcome, false, `${code}: the printed payload carries no outcome of its own`);
     assert.equal(envelope.error.outcome, 'nothing', code);
     assert.deepEqual([...called(calls, 'update'), ...called(calls, 'create'), ...called(calls, 'writeText')], [], `${code}: nothing written`);
+  }
+});
+
+test('prepare-compiler-refresh answers each check of the output as it always did: asking for the output\'s folder does not show the run made it, so a refused write still says nothing changed', async () => {
+  const refreshPorts = (sameFile, made, existing = false) => ({
+    environment: { compilerRefresh: async () => ({ action: 'refresh', proposedSource: 'export {}' }) },
+    files: {
+      resolve: (p) => `/work/${p}`, dirname: (p) => p.slice(0, p.lastIndexOf('/')), isThere: () => existing,
+      outputFolder: (p, o) => { if (o && o.create && !existing) made.push(p); return p; }, plainFileTarget: () => undefined, sameFile,
+      readText: () => 'export {}', writeText: (p) => p,
+    },
+  });
+  const failed = (promise) => promise.then(() => assert.fail('the proposal was written'), (error) => error);
+  // The engine's page.command takes every member of every command's ports, and the lease; the ones this command never calls answer nothing.
+  const everyMember = (given) => {
+    const ports = { environment: { underLease: () => undefined }, files: {} };
+    for (const set of Object.values(PAGE_COMMAND_PORTS)) for (const [port, members] of Object.entries(set)) for (const m of members) ports[port][m] = () => undefined;
+    return { environment: { ...ports.environment, ...given.environment }, files: { ...ports.files, ...given.files } };
+  };
+  const args = { pageId: G, file: 'page.tsx', outputFile: 'out/page.tsx' };
+  // The output's folder already there, and the check before the write finding the reviewed source: no file was touched, and the
+  // folder the run asked for is not one it made — the port does not say whether it created it — so the answer is the command's own.
+  for (const existing of [true, false]) {
+    let asked = 0;
+    const answer = await run(everyMember(refreshPorts(() => asked++ !== 0, [], existing)), 'page.command', { verb: 'prepare-compiler-refresh', args });
+    assert.equal(answer.error.outcome, 'nothing', `folder there: ${existing}`);
+    assert.equal(answer.error.details.outcome.outcome, 'nothing', `folder there: ${existing}`);
+    assert.match(answer.error.message, /Nothing was changed\.$/, `folder there: ${existing}`);
+  }
+  for (const [what, second] of [['a check that throws', () => { throw Object.assign(new Error('could not compare'), { code: 'EACCES' }); }], ['the same file', () => true]]) {
+    let asked = 0;
+    const made = [];
+    const error = await failed(runPageCommand('prepare-compiler-refresh', args, refreshPorts(() => (asked++ === 0 ? false : second()), made)));
+    assert.deepEqual(made, ['/work/out'], what);
+    assert.equal(error.outcome, 'nothing', what);
+    assert.equal(failureOf(error).outcome, 'nothing', what);
+    asked = 0;
+    const answer = await run(everyMember(refreshPorts(() => (asked++ === 0 ? false : second()), [])), 'page.command', { verb: 'prepare-compiler-refresh', args });
+    assert.equal(answer.error.outcome, 'nothing', what);
+    assert.equal(answer.error.details.outcome.outcome, 'nothing', what);
+    const before = [];
+    const first = await failed(runPageCommand('prepare-compiler-refresh', args, refreshPorts(second, before)));
+    assert.deepEqual(before, [], what);
+    assert.equal(first.outcome, 'nothing', what);
+  }
+  // An error the check cannot mark (frozen, sealed, not extensible) states nothing: marking it fails, and the TypeError that says so is
+  // what the command answers, with no outcome of its own — so the engine's answer is that what changed is not known.
+  for (const [kind, unmarkable] of [['frozen', Object.freeze], ['sealed', Object.seal], ['not extensible', Object.preventExtensions]]) {
+    const before = [];
+    const error = await failed(runPageCommand('prepare-compiler-refresh', args, refreshPorts(() => { throw unmarkable(new Error('could not compare')); }, before)));
+    assert.deepEqual(before, [], kind);
+    assert.ok(error instanceof TypeError, kind);
+    assert.equal(error.outcome, undefined, kind);
+    const answer = await run(everyMember(refreshPorts(() => { throw unmarkable(new Error('could not compare')); }, [])), 'page.command', { verb: 'prepare-compiler-refresh', args });
+    assert.equal(answer.error.code, 'OPERATION_FAILED', kind);
+    assert.equal(answer.error.outcome, 'unknown', kind);
+  }
+  // One cached error thrown by the refresh's check before the write, and then by a later `types` refusing its output name: each run
+  // answers as it always did, and the error carries only the marks the command always put on it.
+  for (const diagnostics of ['safe', 'full']) {
+    const cached = new Error('could not compare');
+    let asked = 0;
+    const refresh = await createEngine(everyMember(refreshPorts(() => { if (asked++ === 0) return false; throw cached; }, [])), { profile: 'local', capabilities: [...CAPABILITIES], diagnostics })
+      .run({ op: 'page.command', input: { verb: 'prepare-compiler-refresh', args } });
+    assert.equal(refresh.error.outcome, 'nothing', diagnostics);
+    assert.deepEqual({ ...cached }, { pageId: G, outcome: 'nothing' }, diagnostics);
+    const typesPorts = everyMember({ environment: {}, files: { resolve: (p) => `/work/${p}`, dirname: (p) => p.slice(0, p.lastIndexOf('/')), plainFileTarget: () => { throw cached; } } });
+    const types = await createEngine(typesPorts, { profile: 'local', capabilities: [...CAPABILITIES], diagnostics })
+      .run({ op: 'page.command', input: { verb: 'types', args: { dataSources: ['account'], outputFile: 'types.ts', detail: 'none' } } });
+    assert.equal(types.error.outcome, 'nothing', diagnostics);
   }
 });

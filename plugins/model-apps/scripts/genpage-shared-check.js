@@ -3,7 +3,7 @@
 // genpage-shared-check: before /genpage uploads an edit to a page, name the OTHER apps whose navigation shows that page, and stop until the user has confirmed them.
 //
 // WHY. A page is an environment-level record: any app's navigation can name it, and an upload (genpage-upload.js with --page-id) replaces that record itself, so the edit reaches every app that
-// shows the page — apps the user never opened, possibly another team's. The edit flow is app-scoped, so nothing in it says so. The app build already refuses to update a page another app's
+// shows the page - apps the user never opened, possibly another team's. The edit flow is app-scoped, so nothing in it says so. The app build already refuses to update a page another app's
 // navigation names (`pages-shared-across-apps`); this is the same scan, run from the edit flow, which asks instead of refusing: reusing a page across apps is often deliberate.
 //
 // Usage: node scripts/genpage-shared-check.js --env <envUrl> --app-id <guid> --page-id <guid> [--confirmed-apps <uniqueName>[,<uniqueName>...]]
@@ -13,12 +13,12 @@
 // Output (stdout, one JSON line of pure ASCII). Every refusal is a line of its own, never a missing field, so a caller branches on the exit status and reads the rest:
 //   exit 0  { "ok": true, "shared": false, "pageId": "<guid>", "appId": "<guid>", "apps": [] }
 //             no other app's navigation, published or saved, names the page: say nothing, and go on to the upload.
-//   exit 0  { "ok": true, "shared": true, "confirmed": true, "pageId": …, "appId": …, "apps": [ { "uniqueName": "contoso_ops", "name": "Operations", "appId": "<guid>", "savedOnly": false }, … ] }
+//   exit 0  { "ok": true, "shared": true, "confirmed": true, "pageId": ..., "appId": ..., "apps": [ { "uniqueName": "contoso_ops", "name": "Operations", "appId": "<guid>", "savedOnly": false }, ... ] }
 //             other apps name it, and --confirmed-apps names every one of them: go on to the upload.
-//   exit 2  { "ok": false, "code": "GENPAGE_SHARED_PAGE_UNCONFIRMED", "error": "<message>", "pageId": …, "appId": …, "apps": [ …every other app… ], "unconfirmed": ["contoso_ops"], "outcome": "nothing" }
-//             other apps name it and the user has not confirmed all of them: ask, or — unattended — stop and report them. The exit status is 2, apart from the failures' 1, so a caller cannot take a
+//   exit 2  { "ok": false, "code": "GENPAGE_SHARED_PAGE_UNCONFIRMED", "error": "<message>", "pageId": ..., "appId": ..., "apps": [ ...every other app... ], "unconfirmed": ["contoso_ops"], "outcome": "nothing" }
+//             other apps name it and the user has not confirmed all of them: ask, or - unattended - stop and report them. The exit status is 2, apart from the failures' 1, so a caller cannot take a
 //             refusal that is a question for a failure of the scan, or the reverse. `unconfirmed` are the apps --confirmed-apps does not name, which is every app when the flag is absent.
-//   exit 1  { "ok": false, "code": "GENPAGE_APPS_UNREADABLE" | <the backend's>, "error": "<message>", … }  or a usage error (stderr only, stdout stays empty)
+//   exit 1  { "ok": false, "code": "GENPAGE_APPS_UNREADABLE" | <the backend's>, "error": "<message>", ... }  or a usage error (stderr only, stdout stays empty)
 //             the scan could not tell: an app's navigation could not be read, or the scan could not run. The page is NOT taken to be unshared (fail closed, as the app build does).
 //
 // A confirmation covers the apps it names and no other: an app that began to show the page after the user was asked is not in --confirmed-apps, so this refuses again and names it. An app
@@ -30,7 +30,7 @@
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { GUID_RE } = require('../engine/read/genpage-view.js'); const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js')); // the page backend loads when a check runs
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { decide, unconfirmedMessage } = require('../engine/features/app/page-shared-check.js');
@@ -137,13 +137,13 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   } finally {
     try { leftOnDisk = leftOnDiskWarning(await genpage.dispose({ waitMs: DISPOSE_WAIT_MS })); } catch { /* the backend's own throwaway folder; nothing to say when it cannot even answer */ }
   }
-  if (leftOnDisk) (deps.stderr || ((text) => process.stderr.write(text)))(`⚠ ${leftOnDisk}\n`);
+  if (leftOnDisk) (deps.stderr || ((text) => process.stderr.write(text)))(`\u26a0 ${leftOnDisk}\n`);
   return emit(outcome.ok, outcome.payload, outcome.options);
 }
 
 function exitWithUsage(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`✗ ${message}\n${USAGE}\n`);
+  process.stderr.write(`\u2717 ${composedText(message)}\n${USAGE}\n`);
   process.exit(1);
 }
 

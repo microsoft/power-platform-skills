@@ -1,6 +1,6 @@
 'use strict';
 
-// The row proof of one build lease: what the edit writer (engine/gates/edit-writer.js) asks before it pushes an existing row —
+// The row proof of one build lease: what the edit writer (engine/gates/edit-writer.js) asks before it pushes an existing row -
 // `rowSeen(kind, id)`, whether this lease already proved the row exists, and `readRow(kind, id)`, its ONE fallback exact read when
 // it did not. An edit push of a row the server lacks creates it, so an edit is sent only over a proof of THIS row, made by THIS
 // lease, still standing.
@@ -13,7 +13,7 @@
 //     decode, another row's id or a bare 2xx never reaches the recorder, so none of them counts.
 //   - Lineages: the lease's own (its fallback reads, kept while the lease is ready, so sequential edits of one row make one read),
 //     and one per protected operation (its sink's reads, dropped when that operation ends). Each lineage's proof serves that
-//     lineage alone: `rowSeen` — what every edit through the lease's terminal asks — consults only the lease's own reads, and an
+//     lineage alone: `rowSeen` - what every edit through the lease's terminal asks - consults only the lease's own reads, and an
 //     operation's reads answer only through the handle that operation was given (`seen`). No lookup goes through "the operation
 //     running now": a plain edit made while a protected operation holds a proof of the same row is another lineage, so it makes
 //     its own one exact read; a sibling operation's reads prove nothing to this one.
@@ -92,7 +92,7 @@ function createRowProof({ ready, read } = {}) {
 
   // One protected operation's lineage, handed to that operation alone: its sink records what its own exact reads decoded, and
   // `seen` answers from those records only, until `end`. A sink called after the operation ended, or after the lease ended,
-  // records nothing — but a late `absent` still removes the row from every lineage of the lease.
+  // records nothing - but a late `absent` still removes the row from every lineage of the lease.
   function operation() {
     const lineage = new Map();
     let open = live();

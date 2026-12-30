@@ -8,6 +8,8 @@
 // whose navigation holds generative pages only, which derives nothing and is why no test saw it; these run the page backend against an app with an Entity sub-area
 // and components the maker excluded (helpers/fake-app-components.js), and read the AddAppComponents bodies the app received.
 const { test } = require('node:test');
+// A page create placed in an app keeps its record on this machine, under the config folder: this file's own, never the real home's.
+require('./helpers/temp-dirs.js').ownConfigDir();
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -46,11 +48,11 @@ const leaseDir = () => leaseFolder || (leaseFolder = tmp());
 //   views   APP_VIEW_ID is the table's default view — in the app when `defaultViewPinned` — and VIEW_EXCLUDED is another public view that was taken out
 //   charts  CHART_EXCLUDED was taken out
 // OTHER is a page that no navigation names.
-async function inWorld(fn, { defaultViewPinned = true } = {}) {
+async function inWorld(fn, { defaultViewPinned = true, dataSources = ['account'] } = {}) {
   const server = new FakeGenPageServer();
   server.serveTable(ACCOUNT_TABLE);
   server.seedPage(APP_EXISTING_PAGE_ID, { name: 'Existing', config: { dataSources: ['account'], model: '' } });
-  server.seedPage(OTHER, { name: 'Other', config: { dataSources: ['account'], model: '' } });
+  server.seedPage(OTHER, { name: 'Other', config: { dataSources, model: '' } });
   const app = appTransport(server);
   const world = withAppComponents(app, {
     tables: [{
@@ -77,6 +79,42 @@ async function inWorld(fn, { defaultViewPinned = true } = {}) {
 const sorted = (ids) => [...ids].sort();
 const namesPage = (xml, id) => xml.toLowerCase().includes(`genpageid="${id}"`);
 const viewRef = (id) => ({ '@odata.type': 'Microsoft.Dynamics.CRM.savedquery', savedqueryid: id });
+function contradictPublish(t, http) {
+  const original = http.post;
+  let sent = 0;
+  t.mock.method(http, 'post', (url, ...rest) => {
+    if (!url.endsWith('/PublishXml')) return original(url, ...rest);
+    sent += 1;
+    return { status: 200, headers: {}, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } } };
+  });
+  return () => sent;
+}
+
+test('REAL BUNDLE: a page placement stopped by a contradictory app publish is saved and publish-owed', async (t) => {
+  await inWorld(async ({ app, world, genpage }) => {
+    const publishes = contradictPublish(t, world.http);
+    await assert.rejects(genpage.placeInApp(APP_ID, { pages: [{ pageId: OTHER, title: 'Other' }] }), (error) => error.code === 'publish-owed' && error.saved === true);
+    assert.equal(publishes(), 1);
+    assert.ok(namesPage(app.state.xml, OTHER));
+    assert.ok(!namesPage(app.state.publishedXml, OTHER));
+  });
+});
+
+test('REAL BUNDLE: a page upload stopped by a contradictory publish reports publish-owed and never places the page', async (t) => {
+  await inWorld(async ({ app, world, makeBackend }) => {
+    const publishes = contradictPublish(t, world.http);
+    const file = path.join(tmp(), 'page.tsx');
+    fs.writeFileSync(file, SOURCE);
+    // This case leaves a recovery record; another fake shares the environment and app IDs but owns a different page.
+    const out = await upload(['--env', INSTANCE, '--app-id', APP_ID, '--code-file', file, '--name', 'Page with unconfirmed publish', '--prompt', 'p', '--agent-message', 'm', '--add-to-sitemap'], {
+      makeGenpageSdk: makeBackend, emit: (ok, payload) => ({ ok, ...payload }),
+    });
+    assert.equal(out.code, 'publish-owed', JSON.stringify(out));
+    assert.equal(out.ok, false);
+    assert.equal(publishes(), 1);
+    assert.ok(out.pageId && !namesPage(app.state.xml, out.pageId));
+  });
+});
 // The app's current layer is as the maker left it — the table, the one form, the default view when it is pinned and no chart: nothing the edit under test did added to it — and
 // none of what the maker took out was ever in a body the app received.
 function assertMembership(world, { views = [APP_VIEW_ID] } = {}) {
@@ -251,6 +289,262 @@ test('REAL BUNDLE: `genpage-upload.js --add-to-sitemap` over the app — the pag
     assert.ok(namesPage(app.state.publishedXml, out.pageId), 'the page is in what runs');
     assert.deepStrictEqual(world.additions(), [{ AppId: APP_ID, Components: [viewRef(APP_VIEW_ID)] }], 'one AddAppComponents, for the default view');
     assertMembership(world);
+  }, { defaultViewPinned: false });
+});
+
+// A create that names the app and asks for no navigation entry, whose page publish ran and lost its answer: what is left is the pin of its tables' views. The step the
+// message gives is run as it is written, and the page stays out of the navigation, as its maker asked.
+test('REAL BUNDLE: `genpage-upload.js` without --add-to-sitemap, the answer to the page\'s publish lost — the step it gives pins the default view, adds no navigation entry and does not publish the page again', async () => {
+  await inWorld(async ({ server, app, world, makeBackend }) => {
+    const file = path.join(tmp(), 'page.tsx');
+    fs.writeFileSync(file, SOURCE);
+    let lost = 0;
+    const post = async (url, ...rest) => {
+      const answered = await world.http.post(url, ...rest);
+      if (/\/PublishXml$/.test(url) && lost === 0) { lost += 1; throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); }
+      return answered;
+    };
+    const losing = () => makeGenpageSdk(INSTANCE, { httpClient: { ...world.http, post } });
+    // The entries of each layer, saved and published: the SDK writes the XML around them anew with every push of the app.
+    const navigation = () => [app.state.xml, app.state.publishedXml].map((xml) => [...xml.matchAll(/<SubArea [^>]*?(?:GenPageId|Entity)="([^"]+)"/g)].map((m) => m[1]));
+    const before = navigation();
+    assert.deepStrictEqual(before, [[APP_EXISTING_PAGE_ID, 'account'], [APP_EXISTING_PAGE_ID, 'account']]);
+    const out = await upload(['--env', INSTANCE, '--app-id', APP_ID, '--code-file', file, '--name', 'Fresh page', '--data-sources', 'account', '--prompt', 'p', '--agent-message', 'm'], {
+      makeGenpageSdk: losing, emit: (ok, payload) => ({ ok, ...payload }),
+    });
+    assert.deepStrictEqual([out.ok, lost], [false, 1], JSON.stringify(out));
+    assert.deepStrictEqual(world.additions(), [], 'the upload stopped before the pin');
+    const pagePublishes = () => server.published.filter((id) => id.toLowerCase() === out.pageId.toLowerCase()).length;
+    const publishedOnce = pagePublishes();
+    const step = /node scripts\/genpage\.js (add-to-app(?: --[a-z-]+(?: [^\s,)-][^\s,)]*)?)+)/.exec(out.error);
+    assert.ok(step, out.error);
+    const run = () => genpageVerbs(step[1].split(' '), { makeGenpageSdk: makeBackend, emit: (ok, payload) => ({ ok, ...payload }), stderr: () => {} });
+    const pinned = await run();
+    assert.deepStrictEqual(navigation(), before, 'the navigation holds the entries it held, saved and published');
+    assert.deepStrictEqual([pinned.ok, pinned.viewsOnly, pinned.added, pinned.appEdited, pinned.published, pinned.pinnedViews, pinned.warnings], [true, true, false, true, true, [APP_VIEW_ID], undefined], JSON.stringify(pinned));
+    assert.deepStrictEqual(world.additions(), [{ AppId: APP_ID, Components: [viewRef(APP_VIEW_ID)] }]);
+    assertMembership(world);
+    assert.deepStrictEqual([publishedOnce, pagePublishes()], [1, 1], 'the page was published once, by the upload');
+    const again = await run();
+    assert.deepStrictEqual([again.ok, again.appEdited, again.published, again.pinnedViews], [true, false, false, []], 'run again: nothing is missing and nothing is sent');
+    assert.strictEqual(world.additions().length, 1);
+  }, { defaultViewPinned: false });
+});
+
+// The pin is saved and its publish never came: the same command publishes it. What is published already is not published again.
+test('REAL BUNDLE: `genpage.js add-to-app --views-only` run again publishes a pin that was saved and not published — after a refused publish and after a draft — and then nothing more', async () => {
+  for (const how of ['the app publish refused with 429', 'a draft']) {
+    await inWorld(async ({ app, world }) => {
+      let refuse = how === 'a draft' ? 0 : 1;
+      const notices = [];
+      const post = async (url, body, ...rest) => {
+        if (/\/PublishXml$/.test(url) && /<appmodules>/.test((body && body.ParameterXml) || '')) {
+          notices.push('publish');
+          if (refuse > 0) {
+            refuse -= 1;
+            return { status: 429, headers: {}, body: { error: { code: '0x80071151', message: 'Cannot start the requested operation [Publish] because there is another [Import] running at this moment.' } } };
+          }
+        }
+        return world.http.post(url, body, ...rest);
+      };
+      const backend = () => makeGenpageSdk(INSTANCE, { httpClient: { ...world.http, post } });
+      const run = (more = []) => genpageVerbs(['add-to-app', '--env', INSTANCE, '--app-id', APP_ID, '--page-id', OTHER, '--views-only', ...more], {
+        makeGenpageSdk: backend, emit: (ok, payload) => ({ ok, ...payload }),
+        stderr: (text) => { if (text.includes('--draft')) { assert.match(text, /publishes every other change saved in the app/); notices.push('warn'); } },
+      });
+      const live = () => [...(app.state.publishedViews || app.state.views)];
+      const first = await run(how === 'a draft' ? ['--draft'] : []);
+      assert.deepStrictEqual([first.ok, first.published, live()], how === 'a draft' ? [true, false, []] : [false, undefined, []], `${how}: ${JSON.stringify(first)}`);
+      assert.deepStrictEqual(notices.splice(0), how === 'a draft' ? [] : ['warn', 'publish']);
+      assert.strictEqual(world.additions().length, 1, `${how}: the pin is saved`);
+      const again = await run();
+      assert.deepStrictEqual([again.ok, again.viewsOnly, again.appEdited, again.published, live()], [true, true, false, true, [APP_VIEW_ID]], `${how}: ${JSON.stringify(again)}`);
+      assert.deepStrictEqual([world.additions().length, app.state.publishAttempts], [1, 1], `${how}: the publish alone`);
+      assert.deepStrictEqual(notices.splice(0), ['warn', 'publish']);
+      const third = await run();
+      assert.deepStrictEqual([third.ok, third.appEdited, third.published, world.additions().length, app.state.publishAttempts], [true, false, false, 1, 1], `${how}: nothing is left to do`);
+      assert.deepStrictEqual(notices, []);
+      assert.ok(!namesPage(app.state.xml, OTHER) && !namesPage(app.state.publishedXml, OTHER), 'the navigation does not name the page');
+    }, { defaultViewPinned: false });
+  }
+});
+
+test('REAL BUNDLE: `genpage.js add-to-app --views-only` asks for the default views once: one that becomes another while it runs is not a view of ours left unpublished', async () => {
+  await inWorld(async ({ app, world }) => {
+    let asked = 0;
+    const get = async (url, ...rest) => {
+      if (!/\/savedqueries\?.*isdefault eq true/.test(decodeURIComponent(url))) return world.http.get(url, ...rest);
+      asked += 1;
+      return { status: 200, headers: {}, body: { value: [{ savedqueryid: asked === 1 ? APP_VIEW_ID : VIEW_EXCLUDED, isdefault: true, querytype: 0, returnedtypecode: 'account' }] } };
+    };
+    const out = await genpageVerbs(['add-to-app', '--env', INSTANCE, '--app-id', APP_ID, '--page-id', OTHER, '--views-only'], { makeGenpageSdk: () => makeGenpageSdk(INSTANCE, { httpClient: { ...world.http, get } }), emit: (ok, payload) => ({ ok, ...payload }), stderr: () => {} });
+    assert.deepStrictEqual([out.ok, out.published, app.state.publishAttempts, world.additions().length], [true, false, 0, 0], JSON.stringify(out));
+    assert.strictEqual(asked, 1);
+  });
+});
+
+test('REAL BUNDLE: `add-to-app --views-only` leaves an unconfirmed publish of a saved view owed without sending it again', async (t) => {
+  await inWorld(async ({ app, world, makeBackend }) => {
+    const run = (more = []) => genpageVerbs(['add-to-app', '--env', INSTANCE, '--app-id', APP_ID, '--page-id', OTHER, '--views-only', ...more], {
+      makeGenpageSdk: makeBackend, emit: (ok, payload) => ({ ok, ...payload }), stderr: () => {},
+    });
+    const draft = await run(['--draft']);
+    assert.deepStrictEqual([draft.ok, draft.published, ...app.state.views], [true, false, APP_VIEW_ID]);
+    const publishes = contradictPublish(t, world.http);
+    const writes = app.state.writes.slice();
+    const result = await run();
+    assert.deepStrictEqual([result.ok, result.code], [false, 'publish-owed'], JSON.stringify(result));
+    assert.match(result.error, /the default views.*were saved.*publish may still take effect/i);
+    assert.equal(publishes(), 1);
+    assert.deepStrictEqual(app.state.writes, writes, 'the saved pin was not sent again');
+    assert.deepStrictEqual([...app.state.publishedViews], []);
+  }, { defaultViewPinned: false });
+});
+
+test('REAL BUNDLE: `genpage.js add-to-app --views-only` whose published layer is not known publishes nothing and says so — the app row refused, cut short, or its components refused; an app never published is published', async () => {
+  const UNAVAILABLE = { status: 503, headers: {}, body: { error: { code: '0x80040216', message: 'unavailable' } } };
+  for (const [what, answer, why] of [
+    ['the app row refused', (route) => (route === '/appmodules' ? UNAVAILABLE : null), /unavailable/],
+    ['an empty page that names a next one', (route) => (route === '/appmodules' ? { status: 200, headers: {}, body: { value: [], '@odata.nextLink': `${INSTANCE}/api/data/v9.0/appmodules?$skiptoken=1` } } : null), /did not read back as one published app/],
+    ['the row of another app', (route) => (route === '/appmodules' ? { status: 200, headers: {}, body: { value: [{ appmoduleid: OTHER, appmoduleidunique: '33333333-3333-4333-8333-333333333335' }] } } : null), /did not read back as one published app/],
+    ['a row that does not name its app', (route) => (route === '/appmodules' ? { status: 200, headers: {}, body: { value: [{ appmoduleidunique: '33333333-3333-4333-8333-333333333335' }] } } : null), /did not read back as one published app/],
+    ['the components refused', (route, reads) => (route === '/appmodulecomponents' && reads.includes('/appmodules') ? UNAVAILABLE : null), /unavailable/],
+    ['never published', (route) => (route === '/appmodules' ? { status: 200, headers: {}, body: { value: [] } } : null), null],
+  ]) {
+    await inWorld(async ({ app, world }) => {
+      const reads = [];
+      const get = async (url, ...rest) => {
+        const route = new URL(url).pathname.replace(/^\/api\/data\/v[0-9.]+/, '');
+        const given = answer(route, reads);
+        reads.push(route);
+        return given || world.http.get(url, ...rest);
+      };
+      const out = await genpageVerbs(['add-to-app', '--env', INSTANCE, '--app-id', APP_ID, '--page-id', OTHER, '--views-only'], { makeGenpageSdk: () => makeGenpageSdk(INSTANCE, { httpClient: { ...world.http, get } }), emit: (ok, payload) => ({ ok, ...payload }), stderr: () => {} });
+      if (why) {
+        assert.deepStrictEqual([out.ok, out.code, out.outcome], [false, 'GENPAGE_APP_UNREADABLE', 'nothing'], `${what}: ${JSON.stringify(out)}`);
+        assert.match(out.error, why, what);
+      } else assert.deepStrictEqual([out.ok, out.published], [true, true], `${what}: ${JSON.stringify(out)}`);
+      assert.deepStrictEqual([app.state.publishAttempts, world.additions().length], [why ? 0 : 1, 0], what);
+    });
+  }
+});
+
+// `--views-only` on an app whose stored navigation holds another maker's saved, unpublished entry. `run` sends the command and answers what it printed and every request but the reads;
+// `onAdd(send, body)` answers its AddAppComponents in place of the app; `unreadAfterAdd` refuses the reads of the app's components once that was sent.
+const CONTACT_VIEW = '66666666-6666-4666-8666-666666666667';
+async function viewsOnlyWorld(fn, { onAdd, unreadAfterAdd = false, dataSources = ['account'] } = {}) {
+  await inWorld(async ({ app, world }) => {
+    app.state.xml = app.state.xml.replace('</Group>', '<SubArea Id="s_draft" GenPageId="d0d0d0d0-1111-4111-8111-d0d0d0d0d0d0"><Titles><Title LCID="1033" Title="Draft"/></Titles></SubArea></Group>');
+    const stored = app.state.xml;
+    const state = { onAdd, sent: [] };
+    const http = { ...world.http };
+    for (const verb of ['post', 'patch', 'put', 'delete', 'postRaw', 'patchRaw']) {
+      const send = world.http[verb];
+      if (typeof send !== 'function') continue;
+      http[verb] = (url, body, ...rest) => {
+        const route = new URL(url).pathname.replace(/^\/api\/data\/v[0-9.]+/, '');
+        state.sent.push(`${verb.toUpperCase()} ${route}`);
+        const forward = () => send(url, body, ...rest);
+        return route === '/AddAppComponents' && state.onAdd ? state.onAdd(forward, body) : forward();
+      };
+    }
+    http.get = async (url, ...rest) => {
+      const isView = /returnedtypecode eq 'contact'/.test(decodeURIComponent(url).replace(/\+/g, ' '));
+      if (isView) return { status: 200, headers: {}, body: { value: [{ savedqueryid: CONTACT_VIEW, isdefault: true, querytype: 0, returnedtypecode: 'contact' }] } };
+      if (unreadAfterAdd && state.sent.includes('POST /AddAppComponents') && /\/appmodulecomponents/.test(url)) return { status: 403, headers: {}, body: { error: { message: 'read denied' } } };
+      return world.http.get(url, ...rest);
+    };
+    const run = async (...more) => {
+      state.sent = [];
+      const said = [];
+      const out = await genpageVerbs(['add-to-app', '--env', INSTANCE, '--app-id', APP_ID, '--page-id', OTHER, '--views-only', ...more], {
+        makeGenpageSdk: () => makeGenpageSdk(INSTANCE, { httpClient: http, sleep: async () => {} }), emit: (ok, payload) => ({ ok, ...payload }), stderr: (text) => said.push(text),
+      });
+      assert.strictEqual(app.state.xml, stored, 'the stored navigation is byte for byte what it was');
+      return { ...out, sent: state.sent, warned: said.some((text) => /also publishes every other change saved in the app/.test(text)) };
+    };
+    await fn({ app, world, run, state, draftIsLive: () => app.state.publishedXml.includes('s_draft') });
+  }, { defaultViewPinned: false, dataSources });
+}
+const ADD_ONLY = ['POST /AddAppComponents'];
+const REFUSED = () => ({ status: 403, headers: {}, body: { error: { code: '0x80040220', message: 'Principal user is missing prvWriteAppModule privilege.' } } });
+
+// Off (the pin made by the SDK's push): a PATCH of the sitemap comes first, and rewrites what is stored.
+test('REAL BUNDLE: `add-to-app --views-only` writes the app\'s components and never its navigation', async () => {
+  await viewsOnlyWorld(async ({ world, run }) => {
+    const draft = await run('--draft');
+    assert.deepStrictEqual([draft.ok, draft.appEdited, draft.published, draft.pendingPublish, draft.pinnedViews, draft.sent], [true, true, false, true, [APP_VIEW_ID], ADD_ONLY], JSON.stringify(draft));
+    assert.deepStrictEqual(world.additions(), [{ AppId: APP_ID, Components: [viewRef(APP_VIEW_ID)] }]);
+  });
+  await viewsOnlyWorld(async ({ run }) => {
+    const out = await run();
+    assert.deepStrictEqual([out.ok, out.appEdited, out.published, out.pinnedViews, out.warnings, out.warned], [true, true, true, [APP_VIEW_ID], undefined, true], JSON.stringify(out));
+    assert.deepStrictEqual(out.sent, [...ADD_ONLY, 'POST /PublishXml']);
+  });
+});
+
+// Off (the app published whatever was added): the other maker's draft goes live for nothing, and the command says it worked.
+test('REAL BUNDLE: `add-to-app --views-only` that gets no view into the app fails and publishes nothing — refused, lost, accepted and not there, or not readable', async () => {
+  const lost = () => { throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); };
+  for (const [what, options, code, outcome, said] of [
+    ['refused', { onAdd: REFUSED }, 'GENPAGE_VIEWS_NOT_ADDED', 'nothing', /was refused \(HTTP 403: Principal user is missing prvWriteAppModule privilege\.\)\. Nothing was changed or published\..*run the same command again, or add it to the app in the app designer/],
+    ['refused, and the app not readable', { onAdd: REFUSED, unreadAfterAdd: true }, 'GENPAGE_VIEWS_NOT_ADDED', 'nothing', /HTTP 403: Principal user/],
+    ['the answer lost', { onAdd: lost }, 'GENPAGE_VIEWS_UNCONFIRMED', 'unknown', /failed \(.*socket hang up.*\), and the app, read back, does not hold it — that request may still take effect\. Nothing was published.*Run the same command again/],
+    ['a gateway\'s answer', { onAdd: () => ({ status: 504, headers: {}, body: '<html></html>' }) }, 'GENPAGE_VIEWS_UNCONFIRMED', 'unknown', /failed \(HTTP 504\).*may still take effect/],
+    ['accepted and not there', { onAdd: () => ({ status: 204, headers: {}, body: '' }) }, 'GENPAGE_VIEWS_UNCONFIRMED', 'unknown', /the service accepted .*, and the app, read back, does not hold it\. Nothing was published/],
+    ['accepted, and the app not readable', { unreadAfterAdd: true }, 'GENPAGE_VIEWS_UNCONFIRMED', 'unknown', /could not be read back to see whether it holds it \(.*read denied.*\)\. Nothing was published/],
+  ]) {
+    for (const more of [[], ['--draft']]) {
+      await viewsOnlyWorld(async ({ run, draftIsLive }) => {
+        const out = await run(...more);
+        assert.deepStrictEqual([out.ok, out.code, out.outcome, out.appId], [false, code, outcome, APP_ID], `${what}: ${JSON.stringify(out)}`);
+        assert.match(out.error, said, what);
+        assert.ok(out.error.includes(APP_VIEW_ID), `${what}: the view is named`);
+        assert.deepStrictEqual([out.sent, draftIsLive(), out.warned], [ADD_ONLY, false, false], `${what}: nothing is published`);
+      }, options);
+    }
+  }
+});
+
+test('REAL BUNDLE: `add-to-app --views-only` whose answer was lost reads the app: a view that is in it is published', async () => {
+  await viewsOnlyWorld(async ({ run }) => {
+    const out = await run();
+    assert.deepStrictEqual([out.ok, out.published, out.pinnedViews, out.warnings, out.sent], [true, true, [APP_VIEW_ID], undefined, [...ADD_ONLY, 'POST /PublishXml']], JSON.stringify(out));
+  }, { onAdd: async (forward) => { await forward(); throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); } });
+});
+
+test('REAL BUNDLE: `add-to-app --views-only` publishes when some of the views are in the app, or an earlier one waits, and names the others', async () => {
+  const refusesContact = (forward, body) => { body.Components = body.Components.filter((c) => c.savedqueryid !== CONTACT_VIEW); return forward(); };
+  await viewsOnlyWorld(async ({ run, state }) => {
+    const some = await run();
+    assert.deepStrictEqual([some.ok, some.published, some.pinnedViews, some.warned], [true, true, [APP_VIEW_ID], true], JSON.stringify(some));
+    assert.ok(some.warnings.length === 1 && some.warnings[0].includes(CONTACT_VIEW) && !some.warnings[0].includes(APP_VIEW_ID), some.warnings.join('\n'));
+    // What is left was refused, and the view added before is live: there is nothing to publish.
+    state.onAdd = REFUSED;
+    const none = await run();
+    assert.deepStrictEqual([none.ok, none.code, none.sent], [false, 'GENPAGE_VIEWS_NOT_ADDED', ADD_ONLY], JSON.stringify(none));
+    assert.ok(none.error.includes(CONTACT_VIEW) && !none.error.includes(APP_VIEW_ID), none.error);
+  }, { onAdd: refusesContact, dataSources: ['account', 'contact'] });
+  await viewsOnlyWorld(async ({ run, state, app }) => {
+    assert.deepStrictEqual((await run('--draft')).pinnedViews, [APP_VIEW_ID]);
+    state.onAdd = REFUSED;
+    const out = await run();
+    assert.deepStrictEqual([out.ok, out.appEdited, out.published, out.pinnedViews, out.sent, app.state.publishedViews], [true, false, true, [], [...ADD_ONLY, 'POST /PublishXml'], null], JSON.stringify(out));
+    assert.match(out.warnings.join('\n'), new RegExp(`${CONTACT_VIEW}.*was refused \\(HTTP 403: Principal user`));
+  }, { onAdd: refusesContact, dataSources: ['account', 'contact'] });
+});
+
+test('REAL BUNDLE: `add-to-app --views-only` of an app whose saved views cannot be read writes nothing', async () => {
+  await inWorld(async ({ app, world }) => {
+    // The SDK's own read of the app comes before the default views are asked for; the one refused is the command's, of what the app holds.
+    let asked = false;
+    const get = async (url, ...rest) => {
+      if (asked && /\/appmodules\/.*RetrieveUnpublishedMultiple/.test(url)) return { status: 503, headers: {}, body: null };
+      asked = asked || /\/savedqueries\?/.test(url);
+      return world.http.get(url, ...rest);
+    };
+    const out = await genpageVerbs(['add-to-app', '--env', INSTANCE, '--app-id', APP_ID, '--page-id', OTHER, '--views-only'], { makeGenpageSdk: () => makeGenpageSdk(INSTANCE, { httpClient: { ...world.http, get } }), emit: (ok, payload) => ({ ok, ...payload }), stderr: () => {} });
+    assert.deepStrictEqual([out.ok, out.code, out.outcome, app.state.writes, app.state.publishAttempts], [false, 'GENPAGE_APP_UNREADABLE', 'nothing', [], 0], JSON.stringify(out));
   }, { defaultViewPinned: false });
 });
 

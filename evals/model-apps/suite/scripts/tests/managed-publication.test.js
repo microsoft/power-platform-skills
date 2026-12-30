@@ -479,7 +479,7 @@ test('a table publish the customization lock refused names the lock in its stop;
   // effect later (engine/transport/http-client.js, publishOnce) — so it is not sent again; the stop only says what refused it.
   const lock = { error: { code: '0x80071151', message: 'Cannot start the requested operation [Publish] because there is another [EntityCustomization] running at this moment. Use Solution History for more details.' } };
   for (const [answer, says] of [
-    [{ statusCode: 429, body: lock }, /^the publish of managed form "account\/main" failed \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\) and may still complete; /],
+    [{ statusCode: 429, body: lock }, /^the publish of managed form "account\/main" failed \(the customization lock was held: HTTP 429 0x80071151; another customization was running\) and may still complete; run the build again once that customization has ended: it settles when /],
     [{ statusCode: 503, body: { error: { code: '0x80040216', message: 'gateway' } } }, /^the publish of managed form "account\/main" failed and may still complete; /],
   ]) {
     const s = await setup();

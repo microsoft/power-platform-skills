@@ -248,18 +248,39 @@ test('REAL BUNDLE: an exact publish whose published layer reads back differently
   }
 });
 
-test('REAL BUNDLE: every later publish of an exact app proves it again: a membership changed between two publishes is not exact', async (t) => {
-  const { sdk, state, pushed, appWrite } = await exactUpdate(t);
+// Another writer puts FORM_B back as the next PublishXml arrives: after the build looked at the app's saved Main forms, and before the server
+// publishes them. The SDK's guard is gone by then (it has seen the list published), so that publish ships the app as it now is.
+function changeAsPublished({ httpClient, state }) {
+  const { post } = httpClient;
+  let armed = true;
+  httpClient.post = async (url, ...rest) => {
+    if (armed && /\/PublishXml(\?|$)/.test(url)) {
+      armed = false;
+      state.members.add(`60:${FORM_B}`);
+      state.version += 1;
+    }
+    return post(url, ...rest);
+  };
+}
+
+test('REAL BUNDLE: every later publish of an exact app is checked before it is sent and proven after: a membership changed in between is not exact', async (t) => {
+  const server = await exactUpdate(t);
+  const { sdk, state, pushed, appWrite } = server;
   const port = createAppPublication({ appWrite, client: sdk.dataverse });
   port.recordExact(APP, pushed, { name: 'Membership', mainFormsByTable: MAIN });
   await port.publishApp(APP);
   assert.deepEqual(port.unsettled(), []);
   await port.publishApp(APP);
   assert.deepEqual(port.unsettled(), [], 'an unchanged second publish stays proven');
-  // Another writer puts FORM_B back between this build's two publishes; the SDK's guard has seen the list published, so
-  // its next publish ships the app as it now is.
+  // FORM_B put back between this build's two publishes: nothing is sent, and what is published is still the list.
   state.members.add(`60:${FORM_B}`);
-  state.version += 1;
+  const mark = state.requests.length;
+  assert.equal((await port.publishApp(APP)).publish.error.code, 'APP_MAIN_FORM_PUBLISH_WITHHELD');
+  assert.deepEqual(state.requests.slice(mark).filter((line) => !line.startsWith('GET ')), []);
+  assert.deepEqual(port.unsettled(), []);
+  state.members.delete(`60:${FORM_B}`);
+
+  changeAsPublished(server);
   const answer = await port.publishApp(APP);
   assert.notEqual(answer.publish.kind, 'failed', JSON.stringify(answer.publish));
   assert.equal(port.unsettled().length, 1);
@@ -282,16 +303,14 @@ function loseNextPublishAnswer(httpClient) {
   };
 }
 
-// Proven once, then another writer puts FORM_B back; the SDK's guard has seen the list published, so the next publish is a
-// plain PublishXml that ships the app as it now is.
+// Proven once, then changed by another writer as the next publish arrives (changeAsPublished), whose answer is lost.
 async function provenThenChanged(t) {
   const server = await exactUpdate(t);
   const port = createAppPublication({ appWrite: server.appWrite, client: server.sdk.dataverse });
   port.recordExact(APP, server.pushed, { name: 'Membership', mainFormsByTable: MAIN });
   await port.publishApp(APP);
   assert.deepEqual(port.unsettled(), []);
-  server.state.members.add(`60:${FORM_B}`);
-  server.state.version += 1;
+  changeAsPublished(server);
   loseNextPublishAnswer(server.httpClient);
   return { ...server, port };
 }
@@ -307,7 +326,8 @@ test('REAL BUNDLE: a later app publish whose answer is lost after the server ran
   assert.match(port.unsettled()[0].reason, /failed \(CONNECTION_ERROR\)/);
 });
 
-test('REAL BUNDLE: the publish phase\'s own app publish, its answer lost after the server ran it, un-proves the exact app through the port', async (t) => {
+// The publish was sent and its answer lost, so it may have been applied: the publish phase stops owed and does not send it again.
+test('REAL BUNDLE: the publish phase\'s own app publish, its answer lost after the server ran it, un-proves the exact app through the port and stops the build owed', async (t) => {
   const { sdk, state, port } = await provenThenChanged(t);
   // The publish phase (sdk-build.js publishTargets) publishes the app itself; what it answered is handed to the port.
   let appAnswer;
@@ -315,9 +335,9 @@ test('REAL BUNDLE: the publish phase\'s own app publish, its answer lost after t
   const runner = { mapLimit: async (items, _limit, execute) => Promise.all(items.map(execute)) };
   const warnings = [];
   const mark = state.requests.length;
-  const phase = await publishTargets(provision, runner, 1, [], ['app', APP, 'app Membership'], (line) => warnings.push(line));
-  assert.ok(state.requests.slice(mark).some((line) => line.includes('/PublishXml')), 'the publish phase sent the publish');
-  assert.equal(phase.appPublished, false);
+  const halt = await publishTargets(provision, runner, 1, [], ['app', APP, 'app Membership'], (line) => warnings.push(line)).then(() => null, (e) => e);
+  assert.ok(halt && halt.code === 'publish-owed' && halt.retry === 'never', String(halt));
+  assert.equal(state.requests.slice(mark).filter((line) => line.includes('/PublishXml')).length, 1, 'the publish phase sent the publish once');
   assert.equal(appAnswer.publish.kind, 'failed');
   assert.deepEqual(await port.noteAppPublication(APP, { answer: appAnswer }), { accepted: false, code: 'CONNECTION_ERROR' });
   assert.equal((await publishedMainFormsProof(sdk.dataverse, APP, MAIN)).published, 'differs');

@@ -2,7 +2,7 @@
 // The one shape a generative page has as an entry of an app's navigation, in the SDK's App artifact
 // (`siteMap.areas[].groups[].subAreas[]`):
 //
-//   { id: 'sub_0_0_1', title: 'Overview', type: 'GenPage', genPageId: '<page id>', vectorIcon?: '…', icon?: '…' }
+//   { id: 'sub_0_0_1', title: 'Overview', type: 'GenPage', genPageId: '<page id>', vectorIcon?: '...', icon?: '...' }
 //
 // The build writes it for every page of an App Spec (host/sdk-build.js `appDef`), and placing ONE page into an app that already
 // exists (host/genpage-sdk.js `placeInApp`, and apps.js when it creates an app around a first page) writes it too. Both go through
@@ -10,7 +10,7 @@
 // `GenPageId` attribute of a `<SubArea>` and adds the designer defaults (the page icon, `Client`, `AvailableOffline`,
 // `PassParams`) itself, so nothing besides the target is spelled out here.
 //
-// `base` carries what every kind of sub-area has — `{ id, title }` and, when the caller has them, `icon` / `vectorIcon`.
+// `base` carries what every kind of sub-area has - `{ id, title }` and, when the caller has them, `icon` / `vectorIcon`.
 function genPageSubArea(base, genPageId) {
   return { ...base, type: 'GenPage', genPageId };
 }
@@ -23,7 +23,7 @@ function genPageSubAreaId(genPageId) {
   return `genpage_${String(genPageId).replace(/[{}-]/g, '').toLowerCase()}`;
 }
 
-// The vector icon the platform gives a page entry that names none. The SDK writes it on every `GenPage` sub-area it serializes without a `VectorIcon` — the page icon of the Fluent table icon set — so a page the
+// The vector icon the platform gives a page entry that names none. The SDK writes it on every `GenPage` sub-area it serializes without a `VectorIcon` - the page icon of the Fluent table icon set - so a page the
 // spec gives no icon holds it live, and a rebuild must not read it as an icon somebody chose (engine/features/app/sitemap-merge.js); an icon of any other value still is one. It is a constant inside the vendored
 // bundle, which exports nothing to ask: sitemap-adopt-real-bundle.test.js has the bundle write a page entry and holds this to what it wrote, so a bundle that changes its default fails there.
 const GENPAGE_DEFAULT_VECTOR_ICON = '/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg';

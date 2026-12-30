@@ -22,19 +22,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -88,19 +75,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -451,19 +425,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -517,19 +478,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -815,19 +763,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -881,19 +816,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -1179,19 +1101,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -1245,19 +1154,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -1536,23 +1432,10 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Number of requests exceeded the limit. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\",\"written\":false,\"stage\":\"create\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":false,\"sitemap\":false},\"addedToSolution\":false,\"inSolution\":[]}\n",
-    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Number of requests exceeded the limit. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\n",
+    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Number of requests exceeded the limit. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\",\"written\":false,\"stage\":\"create\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":false,\"sitemap\":false},\"addedToSolution\":false,\"inSolution\":[]}\n",
+    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Number of requests exceeded the limit. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",
@@ -1609,19 +1492,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -1900,23 +1770,10 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Number of requests exceeded the limit. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\",\"written\":false,\"stage\":\"create\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":false,\"sitemap\":false},\"addedToSolution\":false,\"inSolution\":[]}\n",
-    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Number of requests exceeded the limit. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\n",
+    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Number of requests exceeded the limit. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\",\"written\":false,\"stage\":\"create\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":false,\"sitemap\":false},\"addedToSolution\":false,\"inSolution\":[]}\n",
+    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Number of requests exceeded the limit. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",
@@ -1973,19 +1830,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -2264,23 +2108,10 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Internal error. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\",\"written\":false,\"stage\":\"create\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":false,\"sitemap\":false},\"addedToSolution\":false,\"inSolution\":[]}\n",
-    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Internal error. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\n",
+    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Internal error. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\",\"written\":false,\"stage\":\"create\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":false,\"sitemap\":false},\"addedToSolution\":false,\"inSolution\":[]}\n",
+    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Internal error. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",
@@ -2337,19 +2168,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -2628,23 +2446,10 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Service unavailable. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\",\"written\":false,\"stage\":\"create\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":false,\"sitemap\":false},\"addedToSolution\":false,\"inSolution\":[]}\n",
-    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Service unavailable. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\n",
+    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Service unavailable. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\",\"written\":false,\"stage\":\"create\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":false,\"sitemap\":false},\"addedToSolution\":false,\"inSolution\":[]}\n",
+    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: Service unavailable. The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",
@@ -2701,19 +2506,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -2992,23 +2784,10 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. HTTP 200 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: The answer to the appmodule create is not a completed create (HTTP 200 is not a completed create): nothing was written after it.\",\"written\":false,\"stage\":\"create\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":false,\"sitemap\":false},\"addedToSolution\":false,\"inSolution\":[]}\n",
-    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. HTTP 200 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: The answer to the appmodule create is not a completed create (HTTP 200 is not a completed create): nothing was written after it.\n",
+    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. HTTP 200 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: The answer to the appmodule create is not a completed create (HTTP 200 is not a completed create): nothing was written after it.\",\"written\":false,\"stage\":\"create\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":false,\"sitemap\":false},\"addedToSolution\":false,\"inSolution\":[]}\n",
+    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. HTTP 200 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: The answer to the appmodule create is not a completed create (HTTP 200 is not a completed create): nothing was written after it.\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",
@@ -3065,19 +2844,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -3356,23 +3122,10 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: socket hang up The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\",\"written\":false,\"stage\":\"create\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":false,\"sitemap\":false},\"addedToSolution\":false,\"inSolution\":[]}\n",
-    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: socket hang up The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\n",
+    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: socket hang up The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\",\"written\":false,\"stage\":\"create\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":false,\"sitemap\":false},\"addedToSolution\":false,\"inSolution\":[]}\n",
+    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: socket hang up The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",
@@ -3429,19 +3182,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -3720,23 +3460,10 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: socket hang up The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\",\"written\":true,\"stage\":\"create\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":false},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":false,\"inSolution\":[]}\n",
-    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: socket hang up The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\n",
+    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: socket hang up The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\",\"written\":true,\"stage\":\"create\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":false},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":false,\"inSolution\":[]}\n",
+    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules: socket hang up The answer to the appmodule create was lost, and another create can hold its id '<new id>' and unique name 'account_metrics_<suffix>', so no read can tell this create's row from another create's: nothing was read, continued, adopted or deleted.\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",
@@ -3793,19 +3520,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -4091,19 +3805,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -4157,19 +3858,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -4662,8 +4350,8 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"written\":false}\n",
-    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/solutions: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"written\":false}\n",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/solutions: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
     "files": {},
     "requests": null
   },
@@ -4683,18 +4371,17 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: The user is not a member of the organization.\",\"written\":false}\n",
-    "stderr": "HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: The user is not a member of the organization.\n",
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/solutions: The user is not a member of the organization.\",\"written\":false}\n",
+    "stderr": "HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/solutions: The user is not a member of the organization.\n",
     "files": {},
     "requests": [
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -4703,11 +4390,10 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -4716,11 +4402,10 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -4729,11 +4414,10 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -4742,11 +4426,10 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -4755,11 +4438,10 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -4783,18 +4465,17 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"INVALID_ARGUMENT\",\"error\":\"could not resolve EntitySetName for 'solution'\",\"written\":false}\n",
-    "stderr": "could not resolve EntitySetName for 'solution'\n",
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/solutions: the answer (HTTP 200) is cut-off JSON or no valid UTF-8, so it was damaged on its way and whether the request was carried out is unknown\",\"written\":false}\n",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/solutions: the answer (HTTP 200) is cut-off JSON or no valid UTF-8, so it was damaged on its way and whether the request was carried out is unknown\n",
     "files": {},
     "requests": [
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -4818,18 +4499,17 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: socket hang up\",\"written\":false}\n",
-    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: socket hang up\n",
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/solutions: socket hang up\",\"written\":false}\n",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/solutions: socket hang up\n",
     "files": {},
     "requests": [
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -4853,23 +4533,10 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Internal error.\",\"written\":true,\"stage\":\"publish\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"]}\n",
-    "stderr": "HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Internal error.\n",
+    "stdout": "{\"ok\":false,\"code\":\"publish-owed\",\"error\":\"the app's publish was sent and failed (PublishXml answered HTTP 500, Dataverse error 0x80040216), so it may still take effect; it was not sent again. The app is saved: check it once the cause is cleared, then publish it: running the create again would not publish this app.\",\"written\":true,\"stage\":\"publish\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"]}\n",
+    "stderr": "the app's publish was sent and failed (PublishXml answered HTTP 500, Dataverse error 0x80040216), so it may still take effect; it was not sent again. The app is saved: check it once the cause is cleared, then publish it: running the create again would not publish this app.\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",
@@ -4926,19 +4593,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -5467,23 +5121,10 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: socket hang up\",\"written\":true,\"stage\":\"publish\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"]}\n",
-    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: socket hang up\n",
+    "stdout": "{\"ok\":false,\"code\":\"publish-owed\",\"error\":\"the app's publish was sent and failed (PublishXml got no usable answer (ECONNRESET)), so it may still take effect; it was not sent again. The app is saved: check it once the cause is cleared, then publish it: running the create again would not publish this app.\",\"written\":true,\"stage\":\"publish\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"]}\n",
+    "stderr": "the app's publish was sent and failed (PublishXml got no usable answer (ECONNRESET)), so it may still take effect; it was not sent again. The app is saved: check it once the cause is cleared, then publish it: running the create again would not publish this app.\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",
@@ -5540,19 +5181,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -6081,23 +5709,10 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: socket hang up\",\"written\":true,\"stage\":\"publish\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":true,\"unpublishedChanges\":false,\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"]}\n",
-    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: socket hang up\n",
+    "stdout": "{\"ok\":false,\"code\":\"publish-owed\",\"error\":\"the app's publish was sent and failed (PublishXml got no usable answer (ECONNRESET)), and it was not sent again. The app reads published, with no change pending, so there is nothing left to publish: check the app, and do not run the create again.\",\"written\":true,\"stage\":\"publish\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":true,\"unpublishedChanges\":false,\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"]}\n",
+    "stderr": "the app's publish was sent and failed (PublishXml got no usable answer (ECONNRESET)), and it was not sent again. The app reads published, with no change pending, so there is nothing left to publish: check the app, and do not run the create again.\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",
@@ -6154,19 +5769,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -6708,19 +6310,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -6792,19 +6381,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -6858,19 +6434,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -7372,19 +6935,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -7449,23 +6999,10 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps: Internal error. The partial app this create wrote was KEPT, because the sitemap write's outcome was never observed, so its row may still appear: appmodule '<new id>' (unique name 'account_metrics_<suffix>') and, if it was written, sitemap '<new id>'. While it exists, a create with that unique name is refused \\u2014 remove it in the maker portal, or, once you have confirmed the rows are this create's own, with deleteRecord('appmodule', '<new id>') and deleteRecord('sitemap', '<new id>').\",\"written\":true,\"stage\":\"create\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":false},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":false,\"inSolution\":[]}\n",
-    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps: Internal error. The partial app this create wrote was KEPT, because the sitemap write's outcome was never observed, so its row may still appear: appmodule '<new id>' (unique name 'account_metrics_<suffix>') and, if it was written, sitemap '<new id>'. While it exists, a create with that unique name is refused — remove it in the maker portal, or, once you have confirmed the rows are this create's own, with deleteRecord('appmodule', '<new id>') and deleteRecord('sitemap', '<new id>').\n",
+    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps: Internal error. The partial app this create wrote was KEPT, because the sitemap write's outcome was never observed, so its row may still appear: appmodule '<new id>' (unique name 'account_metrics_<suffix>') and, if it was written, sitemap '<new id>'. While it exists, a create with that unique name is refused \\u2014 remove it in the maker portal, or, once you have confirmed the rows are this create's own, with deleteRecord('appmodule', '<new id>') and deleteRecord('sitemap', '<new id>').\",\"written\":true,\"stage\":\"create\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":false},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":false,\"inSolution\":[]}\n",
+    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps: Internal error. The partial app this create wrote was KEPT, because the sitemap write's outcome was never observed, so its row may still appear: appmodule '<new id>' (unique name 'account_metrics_<suffix>') and, if it was written, sitemap '<new id>'. While it exists, a create with that unique name is refused — remove it in the maker portal, or, once you have confirmed the rows are this create's own, with deleteRecord('appmodule', '<new id>') and deleteRecord('sitemap', '<new id>').\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",
@@ -7522,19 +7059,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -7839,23 +7363,10 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapid: socket hang up The partial app this create wrote was KEPT, because the sitemap write's outcome was never observed, so its row may still appear: appmodule '<new id>' (unique name 'account_metrics_<suffix>') and, if it was written, sitemap '<new id>'. While it exists, a create with that unique name is refused \\u2014 remove it in the maker portal, or, once you have confirmed the rows are this create's own, with deleteRecord('appmodule', '<new id>') and deleteRecord('sitemap', '<new id>').\",\"written\":true,\"stage\":\"create\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":false},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":false,\"inSolution\":[]}\n",
-    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapid: socket hang up The partial app this create wrote was KEPT, because the sitemap write's outcome was never observed, so its row may still appear: appmodule '<new id>' (unique name 'account_metrics_<suffix>') and, if it was written, sitemap '<new id>'. While it exists, a create with that unique name is refused — remove it in the maker portal, or, once you have confirmed the rows are this create's own, with deleteRecord('appmodule', '<new id>') and deleteRecord('sitemap', '<new id>').\n",
+    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps: socket hang up The partial app this create wrote was KEPT, because the sitemap write's outcome was never observed, so its row may still appear: appmodule '<new id>' (unique name 'account_metrics_<suffix>') and, if it was written, sitemap '<new id>'. While it exists, a create with that unique name is refused \\u2014 remove it in the maker portal, or, once you have confirmed the rows are this create's own, with deleteRecord('appmodule', '<new id>') and deleteRecord('sitemap', '<new id>').\",\"written\":true,\"stage\":\"create\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":false},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":false,\"inSolution\":[]}\n",
+    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps: socket hang up The partial app this create wrote was KEPT, because the sitemap write's outcome was never observed, so its row may still appear: appmodule '<new id>' (unique name 'account_metrics_<suffix>') and, if it was written, sitemap '<new id>'. While it exists, a create with that unique name is refused — remove it in the maker portal, or, once you have confirmed the rows are this create's own, with deleteRecord('appmodule', '<new id>') and deleteRecord('sitemap', '<new id>').\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",
@@ -7912,19 +7423,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -8229,23 +7727,10 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapid: socket hang up The partial app this create wrote was KEPT, because the sitemap write returned no token of its own, and deleting the row without one could destroy another writer's change: appmodule '<new id>' (unique name 'account_metrics_<suffix>') and, if it was written, sitemap '<new id>'. While it exists, a create with that unique name is refused \\u2014 remove it in the maker portal, or, once you have confirmed the rows are this create's own, with deleteRecord('appmodule', '<new id>') and deleteRecord('sitemap', '<new id>').\",\"written\":true,\"stage\":\"create\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":false,\"inSolution\":[]}\n",
-    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapid: socket hang up The partial app this create wrote was KEPT, because the sitemap write returned no token of its own, and deleting the row without one could destroy another writer's change: appmodule '<new id>' (unique name 'account_metrics_<suffix>') and, if it was written, sitemap '<new id>'. While it exists, a create with that unique name is refused — remove it in the maker portal, or, once you have confirmed the rows are this create's own, with deleteRecord('appmodule', '<new id>') and deleteRecord('sitemap', '<new id>').\n",
+    "stdout": "{\"ok\":false,\"code\":\"PUSH_OUTCOME_UNKNOWN\",\"error\":\"push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps: socket hang up The partial app this create wrote was KEPT, because the sitemap write returned no token of its own, and deleting the row without one could destroy another writer's change: appmodule '<new id>' (unique name 'account_metrics_<suffix>') and, if it was written, sitemap '<new id>'. While it exists, a create with that unique name is refused \\u2014 remove it in the maker portal, or, once you have confirmed the rows are this create's own, with deleteRecord('appmodule', '<new id>') and deleteRecord('sitemap', '<new id>').\",\"written\":true,\"stage\":\"create\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":false,\"inSolution\":[]}\n",
+    "stderr": "push app <new id>: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps: socket hang up The partial app this create wrote was KEPT, because the sitemap write returned no token of its own, and deleting the row without one could destroy another writer's change: appmodule '<new id>' (unique name 'account_metrics_<suffix>') and, if it was written, sitemap '<new id>'. While it exists, a create with that unique name is refused — remove it in the maker portal, or, once you have confirmed the rows are this create's own, with deleteRecord('appmodule', '<new id>') and deleteRecord('sitemap', '<new id>').\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",
@@ -8302,19 +7787,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -8626,19 +8098,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -8692,19 +8151,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -9092,19 +8538,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -9158,19 +8591,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -9558,19 +8978,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -9624,19 +9031,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },

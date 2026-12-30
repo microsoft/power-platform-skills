@@ -9,7 +9,7 @@
 // (a frozen one) is settled without throwing, at each call: the attempt's own ledger (run.js) is a plain object that records it, and
 // the writer keeps no latch of its own (module state would be shared by every caller of one engine).
 // It is not a pure read: the barrier's allow records a path it withholds and can mark a routed publish wanted, so it runs exactly once,
-// at the point the answer is final. Settling earlier — at the first SDK rejection inside a step — would be wrong: a step swallows a
+// at the point the answer is final. Settling earlier - at the first SDK rejection inside a step - would be wrong: a step swallows a
 // bulk rejection to fall back, and a worker's rejection can come before a sibling's save that is owed too.
 function settleHaltDebts(err, owed) {
   if (!owed || !err || typeof err !== 'object' || owed.debtsSettled === true) return;

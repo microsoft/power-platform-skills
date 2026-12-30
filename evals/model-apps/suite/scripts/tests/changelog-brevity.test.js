@@ -45,6 +45,11 @@ const LIST_ITEM = /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\S/;
 // A line indented at least two columns belongs to the list item above it (its content starts after `- `).
 const INDENTED = /^(?: {2,}|\t)/;
 
+test('CHANGELOG.md: the note on unconfirmed app components says what is left and what to do', () => {
+  const note = fs.readFileSync(CHANGELOG, 'utf8').split(/\r?\n/).find((line) => line.includes('Unconfirmed app components')) || '';
+  for (const said of [/stop the build/i, /earlier changes may remain/i, /keep the workspace/i, /rerun the full build/i]) assert.match(note, said);
+});
+
 const countWords = (text) => text.split(/\s+/).filter(Boolean).length;
 // Labels match case-insensitively, with inner white space collapsed (CommonMark "matching" of labels).
 const normalizeLabel = (label) => label.trim().replace(/\s+/g, ' ').toLowerCase();

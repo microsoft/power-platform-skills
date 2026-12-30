@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // The capability ledger (docs/capability-ledger.json) against the code: every script, flag, subcommand, hook, documented capability
 // and skill journey the PCF plugin has today has a row that names what serves it and a test that exercises it — for a flag, a test
 // that actually passes it; a script, flag or hook that disappears fails until its row says it was retired and why.

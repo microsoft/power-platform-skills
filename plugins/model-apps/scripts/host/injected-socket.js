@@ -9,7 +9,7 @@ const nodeHttps = require('node:https');
 /**
  * The socket a host of the engine route is given, taken once: its own `agents` holding its own https.Agent, and its own
  * `lookup` and `cancel` when it has them, each read once into a frozen object of this module's. Anything less is refused, so a
- * request can never fall through to Node's default agent — the real network — implicitly: Node's adapter sends on the global
+ * request can never fall through to Node's default agent - the real network - implicitly: Node's adapter sends on the global
  * agent when its `agents` has no https one (host/node/http.js nodeHttpPort). Nothing on a prototype is read. The command line
  * names Node's global agent itself (host/node-transport.js processSocket) and is taken by the same checks: the global agent is
  * not special here.

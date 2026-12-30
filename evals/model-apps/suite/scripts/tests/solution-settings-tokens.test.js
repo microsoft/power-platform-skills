@@ -19,6 +19,7 @@ const ss = require('../../../../../plugins/model-apps/scripts/solution-settings.
 const { createCloud, ORG } = require('./helpers/fake-power-platform.js');
 const { runScript } = require('./helpers/run-with-fakes.js');
 const { WORK_FOLDER, workFoldersIn, entriesOf, assertMadeByTheMaker } = require('./helpers/solution-settings-work-folder.js');
+const { SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, SHAPED_SECRETS } = require('./helpers/synthetic-token.js');
 
 const SOLUTION_SETTINGS = path.resolve(PLUGIN_ROOT, 'scripts', 'solution-settings.js');
 const SETTINGS_HOST = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'solution-settings-node.js');
@@ -147,6 +148,21 @@ test('what pac prints is cleaned too — a failure that quotes the token is prin
   assert.strictEqual(out.code, 'PAC_FAILED');
   assert.match(out.error, /Error: the server rejected bearer <token>/);
   assertNoToken(run, 'pac\'s failure text');
+});
+
+test('template: pac\'s failure carries no token in any spelling — not even one pac obtained itself, which the run never knew — and the URL in its error carries no query string; the rest of pac\'s words stay', () => {
+  const said = `Error: https://contoso.blob.core.windows.net/p/solution.zip?sv=2024&sig=synthetic answered 401 to Bearer ${SHAPED_OPAQUE} (token ${SHAPED_JWT}, AccountKey=${SHAPED_KEY}).\n`;
+  const run = templating({ solution: { stage: { status: 'Failed', missingDependencies: [{ Message: 'needs new_y' }] } }, pac: { responses: [{ match: ['solution', 'create-settings'], status: 1, stderr: said }] } });
+  assert.strictEqual(run.status, 1);
+  const out = JSON.parse(run.lines[0]);
+  assert.strictEqual(out.code, 'PAC_FAILED');
+  assert.match(out.error, /Error: https:\/\/contoso\.blob\.core\.windows\.net\/p\/solution\.zip answered 401 to Bearer <token> \(token <token>, AccountKey=<token>\)\./);
+  assertNoToken(run, 'pac\'s failure text');
+  const printed = [run.stdout, run.stderr, ...Object.values(run.outputs).filter((text) => typeof text === 'string')];
+  for (const text of printed) {
+    for (const secret of SHAPED_SECRETS) assert.ok(!text.includes(secret), `a value pac obtained reached the output:\n${text}`);
+    assert.ok(!text.includes('sig=synthetic'), `a query string reached the output:\n${text}`);
+  }
 });
 
 test('the warnings of a run — what the SDK could not clean up — and the reason read from a failed import\'s job log carry no token (the two paths that were already cleaned stay so)', () => {
