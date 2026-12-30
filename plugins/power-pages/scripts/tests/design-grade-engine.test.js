@@ -151,6 +151,16 @@ test('a failed capture at either width, or a failed page beside a clean one, mak
   assert.deepEqual(onePageFailed.coverage.pagesFailed.map((f) => f.route), ['/about']);
 });
 
+test('a page the navigation crawl could not load is a coverage gap, so the result is Incomplete', () => {
+  const { page } = require('./design-grade-synthetic');
+  const { buildGrade } = require('../lib/design-grade/grade');
+  const pass = Object.fromEntries(judgmentIds().map((id) => [id, { result: 'pass' }]));
+  const navigation = [{ role: null, start: '/', truncated: false, pages: { '/': { path: '/', depth: 0, links: [], nav: [], error: 'user setup failed: no option "Nobody"' } } }];
+  const g = buildGrade({ baseUrl: 'http://x', viewports: { desktop: {}, mobile: {} }, pages: [page()], navigation }, { candidates: {}, pages: { '/': pass } }, {});
+  assert.equal(g.verdict.verdict, 'Incomplete');
+  assert.deepEqual(g.coverage.gaps.map((x) => [x.route, x.step, x.error]), [['Navigation map', 'navigation', '/: user setup failed: no option "Nobody"']]);
+});
+
 test('a cut full-page screenshot is listed under coverage limits without making the result Incomplete', () => {
   const { page } = require('./design-grade-synthetic');
   const { buildGrade } = require('../lib/design-grade/grade');

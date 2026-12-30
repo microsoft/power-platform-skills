@@ -64,6 +64,14 @@ test('navigation: unreachable, deep, no way back, and navigation that changes be
   assert.ok(!found.some((x) => x.endsWith(' /')), 'the home page is the start');
   const truncated = siteChecks({ pages, navigation: [{ ...navigation[0], truncated: true }], flows: [] });
   assert.ok(!truncated.some((i) => i.id === 'NAV-01'), 'no unreachable finding when the crawl stopped early');
+  // A crawled page that failed has no links recorded: what it links to is unknown, and it has no "missing" link back.
+  const broken = { ...navigation[0], pages: { ...navigation[0].pages, '/cases/CS-1': { ...navigation[0].pages['/cases/CS-1'], links: [], nav: [], error: 'Timeout 15000ms exceeded' } } };
+  const partial = ids(siteChecks({ pages, navigation: [broken], flows: [] }));
+  assert.ok(!partial.some((x) => x.startsWith('NAV-01')), partial);
+  assert.ok(!partial.includes('NAV-03 /cases/CS-1'), 'a failed page is not judged for its links');
+  assert.ok(partial.includes('NAV-02 /a/b/c/d'), 'findings from pages that loaded are kept');
+  const switchFailed = { role: null, start: '/', truncated: false, pages: { '/': { path: '/', depth: 0, links: [], nav: [], error: 'user setup failed: no option "Nobody"' } } };
+  assert.deepEqual(ids(siteChecks({ pages, navigation: [switchFailed], flows: [] })).filter((x) => x.startsWith('NAV')), [], 'a failed user switch on home is not every page unreachable');
   const otherRecord = ids(siteChecks({ pages: [...pages, { route: '/cases/CS-9', path: '/cases/CS-9', role: null, viewports: {} }], navigation, flows: [] }));
   assert.ok(!otherRecord.includes('NAV-01 /cases/CS-9'), 'a record the list does not show is fine when its route is reachable through another record');
   const asOfficer = { route: '/assessments/assignment-noah (Officer)', path: '/assessments/assignment-noah', role: 'Officer', viewports: {} };

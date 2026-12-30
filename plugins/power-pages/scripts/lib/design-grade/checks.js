@@ -594,6 +594,8 @@ function siteChecks(evidence) {
   for (const nav of evidence.navigation || []) {
     if (!nav || nav.error || !nav.pages) continue;
     const crawled = nav.pages;
+    // A crawled page that failed to load (or to switch user) has no links recorded, so what it links to is unknown.
+    const crawlFailed = Object.values(crawled).some((r) => r && r.error);
     const listed = (evidence.pages || []).filter((p) => roleKey(p.role) === roleKey(nav.role));
     const known = new Set([...Object.keys(crawled), ...listed.map((p) => p.path || p.route)]);
     const inbound = {};
@@ -631,11 +633,12 @@ function siteChecks(evidence) {
         // A detail page whose route is reachable through another record (the list shows other records by default) is
         // not unreachable; only that record is not listed.
         const shapeReachable = isRecordPath(path) && reachedByAnyone.some((c) => c !== path && sameRoute(c, path));
-        if (!nav.truncated && !(inbound[path] || []).length && !shapeReachable) {
+        if (!nav.truncated && !crawlFailed && !(inbound[path] || []).length && !shapeReachable) {
           add('NAV-01', p.route, { summary: `No link on the ${Object.keys(crawled).length} pages reachable from the home page leads to ${path}.`, instances: [{ selector: path, detail: 'not linked from any page reachable from home' }] });
         }
         continue;
       }
+      if (rec.error) continue;
       if (rec.depth > NAV_DEPTH) {
         add('NAV-02', p.route, { summary: `${path} is ${rec.depth} clicks from the home page.`, metrics: { depth: rec.depth } });
       }

@@ -265,7 +265,12 @@ function buildGrade(evidence, judgments, opts = {}) {
     for (const e of p.collectionErrors || []) if (e.step !== 'screenshot' && !/^a11y/.test(e.step)) gaps.push({ route: p.route, ...e });
   }
   for (const f of scoped.flows || []) if (f.setupError) gaps.push({ route: `Task: ${f.key}`, viewport: 'desktop', step: 'task', error: f.setupError });
-  for (const n of scoped.navigation || []) if (n.error) gaps.push({ route: n.role ? `Navigation map (${n.role})` : 'Navigation map', viewport: 'desktop', step: 'navigation', error: n.error });
+  for (const n of scoped.navigation || []) {
+    const where = n.role ? `Navigation map (${n.role})` : 'Navigation map';
+    if (n.error) { gaps.push({ route: where, viewport: 'desktop', step: 'navigation', error: n.error }); continue; }
+    // A page the crawl could not load leaves its links unknown, so the map is incomplete.
+    for (const r of Object.values(n.pages || {})) if (r && r.error) gaps.push({ route: where, viewport: 'desktop', step: 'navigation', error: `${r.path}: ${r.error}` });
+  }
   const score = scoreAll(ranked, { incomplete: gaps.length > 0, nothingGraded: graded.length === 0, profile });
   return {
     tool: 'design-grade',

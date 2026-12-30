@@ -257,7 +257,9 @@ Beyond single pages, a run can cover how different users move through the site.
 | LAY-04 | The page heading or main navigation sits in a different place than on most pages (desktop) | minor |
 
 The navigation checks run per user, so a staff page is not "unreachable" because visitors cannot see it. A task whose
-user switch fails is a coverage gap (the request is wrong), not a site issue. In the eval runtime, the navigation map
+user switch fails is a coverage gap (the request is wrong), not a site issue. So is a page the navigation crawl could
+not load or switch user on: its links are unknown, so NAV-01 is not reported for that user and the page itself gets
+no NAV-03. In the eval runtime, the navigation map
 and the layout check run as part of `site.design`; users and tasks are `/design-eval` only for now.
 
 ## Accessibility (WCAG 2.2 AA)
