@@ -77,6 +77,17 @@ test('without the sample phase only a finding that both releases refuse is an er
   assert.equal(lookupRepeats, 16, 'the repeated lookup keys that a loading build accepts');
 });
 
+test('no option of a build switches the sample-row check of a build that loads them off', () => {
+  const { createApplyRules } = require(path.join(PLUGIN_ROOT, 'engine', 'build', 'apply-rules.js'));
+  const { validateForBuild } = createApplyRules({ validateAppSpec });
+  const { spec } = SHAPES.find(({ name }) => name === 'key none (distinct), names fold, second key none');
+  for (const extra of [{}, { deferSampleRowKeys: true }, { sampleDataNotLoaded: true }, { sampleDataKeys: 'warn' }]) {
+    const r = validateForBuild(spec, { apply: true, sampleData: true, ...extra });
+    assert.equal(r.ok, false, JSON.stringify(extra));
+    assert.match(r.errors.join('\n'), /one value to Dataverse/);
+  }
+});
+
 const authoringRun = (id) => (spec) => operation(id).run({ input: { spec }, facts, copy: { owned: (value) => value } });
 for (const [gate, run, lint] of [
   ['lint-app-spec', lintSpec, true],

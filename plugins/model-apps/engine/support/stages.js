@@ -67,10 +67,11 @@ function resolvePhases({ only, skip, from, to } = {}) {
   return active.filter((p) => (!onlySet || onlySet.has(p)) && (!skipSet || !skipSet.has(p)));
 }
 
-// Match the writer and plan: sample rows need both the option and the phase.
-const buildValidationOptions = (opts) => ({
+// Match the writer and plan: sample rows need both the option and the phase. `deciding`: a --changed-only run asks before it knows whether it
+// loads them, and asks again once it does. An argument, never an option: no caller of a build can then switch the check off.
+const buildValidationOptions = (opts, deciding = false) => ({
   profile: opts.profile || 'deploy',
-  ...(opts.deferSampleRowKeys ? { deferSampleRowKeys: true } : opts.sampleData && (opts.phases || PHASES).includes('sample-data') ? {} : { sampleDataKeys: 'warn', sampleDataNotLoaded: true }),
+  ...(deciding ? { deferSampleRowKeys: true } : opts.sampleData && (opts.phases || PHASES).includes('sample-data') ? {} : { sampleDataKeys: 'warn', sampleDataNotLoaded: true }),
 });
 
 // Whether a build handed `phases` grants security privileges: the spec declares a persona or a role grant, and the phases run the security
