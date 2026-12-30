@@ -59,7 +59,8 @@ jobs:
               id: baseline
               shell: bash
               env:
-                  BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+                  # A pull request on top of another one has that one's branch as its base, which no maker has.
+                  BASE: ${{ github.event.pull_request.base.ref == 'main' && github.event.pull_request.base.sha || 'origin/main' }}
                   ASKED: ${{ github.event_name == 'workflow_dispatch' && '--asked' || '' }}
               run: |
                   git fetch --no-tags origin "$HEAD"

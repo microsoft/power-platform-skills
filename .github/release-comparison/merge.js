@@ -113,7 +113,7 @@ function report(v) {
   for (const [what, name] of [['opened by the version under test', /^\w>T /], ['its states opened by the released version', /^T>P /], ['relays with it', /^relay \S*T/]]) {
     const mine = Object.entries(v.cells).filter(([cell]) => name.test(cell)).map(([, x]) => x);
     const count = (truth) => mine.filter(truth).length;
-    say(`CELLS ${what} ${mine.length}: ${count(([r]) => r === 'WORKS')} work, ${count(([r]) => r === 'REFUSES')} refuse cleanly, ${count(([r, , , s]) => r === 'FAILS' && !s)} fail, ${count(([, , , s]) => s === 'crashed')} crash, ${count(([, , , s]) => s === 'timed out')} time out, ${count(([r]) => r === 'INVALID')} invalid`);
+    say(`CELLS ${what} ${mine.length}: ${count(([r]) => r === 'WORKS')} work, ${count(([r]) => r === 'REFUSES')} refuse cleanly, ${count(([r, , , s]) => r === 'FAILS' && !s)} fail, ${count(([, , , s]) => s === 'crashed')} crash, ${count(([, , , s]) => s === 'timed out')} time out, ${count(([r]) => r === 'INVALID')} invalid; ${count(([, , why]) => why === 'same in production')} of them as the released version does`);
   }
   say(`SPECS ${v.specs.count} (${v.specs.digest}) by ${Object.keys(v.specs.judged).length} judges: ${v.specs.red.length} groups refused now, ${v.specs.explained} explained`);
   for (const which of ['surface', 'pcf']) say(`${which.toUpperCase()} ${v[which].scenarios} recorded scenarios and inventories: ${v[which].reviewed} differences reviewed, ${v[which].unexplained.length} not, ${v[which].known} known, ${v[which].other.length} other`);
