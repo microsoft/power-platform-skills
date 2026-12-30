@@ -588,6 +588,8 @@ function wireThemeConfig(source, withAppFonts = false) {
     return region === nextRegion ? source : source.replace(region, () => nextRegion);
   }
   if (/from '\.\/brand\/tokens'/.test(region) && /darkTokens\.color/.test(region) && /export const appDarkTheme/.test(region)) {
+    // Customized regions need manual synchronization before enabling or removing font wiring.
+    if (withAppFonts || /\bappFonts\b|from\s*['"]\.\/brand\/fonts['"]/.test(source)) return null;
     return source;
   }
   if (region.replace(/^\s*\/\/.*$/gm, '').trim() !== 'const customConfig = {};') return null;
