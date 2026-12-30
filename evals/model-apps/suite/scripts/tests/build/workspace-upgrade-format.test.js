@@ -86,28 +86,39 @@ const PROVENANCE = JSON.parse(fs.readFileSync(path.join(FIXTURE, 'provenance.jso
 const APP_FILES = Object.keys(PROVENANCE.files).filter((name) => name.startsWith('app/')).map((name) => name.slice('app/'.length));
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
-// The organisation the folder describes: the earlier build's writes, replayed in order, each answered as it was then. The ids the
-// organisation mints are numbered per process (helpers/route-oracle-org.js), so this must be the first organisation the process
-// makes — it is, the file's first test makes it — and a write answered otherwise than it was is a replay that went astray.
-let built;
-async function formatOneFolder() {
-  if (!built) {
-    built = (async () => {
-      const org = makeOrg();
-      await seedForeignWork(org);
-      const writes = JSON.parse(fs.readFileSync(path.join(FIXTURE, 'org-writes.json'), 'utf8'));
-      for (const [i, w] of writes.entries()) {
-        const body = w.body && typeof w.body === 'object' ? Buffer.from(w.body.base64, 'base64') : w.body;
-        const answer = await org.request({ method: w.method, url: w.url, headers: w.headers, body });
-        assert.strictEqual(answer && answer.statusCode, w.got, `write ${i} (${w.method} ${w.url}) was answered ${answer && answer.statusCode}, not ${w.got}: ${answer && answer.body}`);
-      }
-      assert.deepStrictEqual(org.unexpected, [], 'the organisation models every write the earlier build sent');
-      // The teardown preview and the download run on this plugin's own SDK, over the organisation the replay made.
-      const harness = createLifecycleHarness(org, makeTempDir('ws-format1-'));
-      return { appDir: path.join(FIXTURE, 'app'), org, harness };
-    })();
+// The organisation the folder describes: the earlier build's writes, replayed in order, each answered as it was then. The ids an
+// organisation mints are numbered per load of its modules (helpers/route-oracle-org.js), so the replay needs one from modules nothing has
+// made an organisation of yet, and a write answered otherwise than it was is a replay that went astray.
+async function organisationOf(make) {
+  const org = make();
+  await seedForeignWork(org);
+  const writes = JSON.parse(fs.readFileSync(path.join(FIXTURE, 'org-writes.json'), 'utf8'));
+  for (const [i, w] of writes.entries()) {
+    const body = w.body && typeof w.body === 'object' ? Buffer.from(w.body.base64, 'base64') : w.body;
+    const answer = await org.request({ method: w.method, url: w.url, headers: w.headers, body });
+    assert.strictEqual(answer && answer.statusCode, w.got, `write ${i} (${w.method} ${w.url}) was answered ${answer && answer.statusCode}, not ${w.got}: ${answer && answer.body}`);
   }
-  const { appDir, org, harness } = await built;
+  assert.deepStrictEqual(org.unexpected, [], 'the organisation models every write the earlier build sent');
+  // The teardown preview and the download run on this plugin's own SDK, over the organisation the replay made.
+  return { org, harness: createLifecycleHarness(org, makeTempDir('ws-format1-')) };
+}
+// An organisation from modules loaded for it alone: its ids start where the shared one's did, and nothing a test writes to it is seen
+// by another. The modules loaded before are put back.
+const ORG_MODULES = ['route-oracle-org.js', 'fake-lifecycle-org.js', 'fake-lifecycle-metadata.js'].map((name) => require.resolve(`../helpers/${name}`));
+function makeOwnOrg() {
+  const held = ORG_MODULES.map((id) => [id, require.cache[id]]);
+  for (const id of ORG_MODULES) delete require.cache[id];
+  try {
+    return require('../helpers/route-oracle-org.js').makeOrg();
+  } finally {
+    for (const [id, module] of held) if (module) require.cache[id] = module; else delete require.cache[id];
+  }
+}
+// The tests that only read the organisation share one; a test whose build writes to it takes its own (`own`).
+let shared;
+async function formatOneFolder({ own = false } = {}) {
+  const { org, harness } = await (own ? organisationOf(makeOwnOrg) : (shared ??= organisationOf(makeOrg)));
+  const appDir = path.join(FIXTURE, 'app');
   const dir = makeTempDir('ws-upgrade-');
   copyFixture(appDir, dir, APP_FILES);
   const app = { dir, org, harness, origin: org.origin, spec: path.join(dir, 'app-spec.json'), workspace: path.join(dir, '.maker-workspace') };
@@ -256,7 +267,7 @@ test('a build with --apply upgrades a format-1 folder once and says so once', as
 });
 
 // --- a rebuild that runs to its end ------------------------------------------------------------------------
-// Before the tests that take a role's access away: the environment is as the older release left it.
+// Each over an organisation of its own: these builds write to it.
 
 const REBUILD = ['--apply', '--allow-destructive', '--publish', '--sample-data', '--verify'];
 const writesOf = (run) => run.wire.filter((r) => r.method !== 'GET').map((r) => `${r.method} ${r.url.replace(/^.*\/v[\d.]+/, '')}`);
@@ -266,7 +277,7 @@ const ARTIFACT_SETS = Object.keys(ARTIFACT_IDS);
 const idsOf = (org) => Object.fromEntries(ARTIFACT_SETS.map((set) => [set, org.find(set, () => true).map((r) => r[ARTIFACT_IDS[set]]).sort()]));
 
 test('a rebuild of the app folder an older release left finishes: it updates that app in place and creates nothing, and the rebuild after it sends the same', async (t) => {
-  const app = await formatOneFolder();
+  const app = await formatOneFolder({ own: true });
   const before = idsOf(app.org);
   assert.ok(ARTIFACT_SETS.every((set) => before[set].length && before[set].every(Boolean)), 'the organisation holds the app the older release built');
   const first = await runBuild(t, app, REBUILD, { answers: true });
@@ -286,7 +297,7 @@ test('a rebuild of the app folder an older release left finishes: it updates tha
 // last-applied.json is what tells a designer's change from the spec's own: a title that differs from the environment's while the
 // baseline equals the spec is the maker's. One an older release wrote lacks the keys added since, and must still be read.
 test('a rebuild over the baseline 2.30.0 wrote keeps the navigation title a maker changed in the designer', { skip: skipWithoutRelease(RELEASES[0]) }, async (t) => {
-  const app = await formatOneFolder();
+  const app = await formatOneFolder({ own: true });
   assert.strictEqual(RELEASES[0].version, '2.30.0');
   requireRelease(RELEASES[0], 'deployed-baseline.js').writeBaseline(app.workspace, JSON.parse(fs.readFileSync(app.spec, 'utf8')), { appDir: app.dir, environment: app.origin, appUniqueName: OWN });
   const navigation = () => app.org.find('sitemaps', (r) => r.sitemapnameunique === OWN)[0];
@@ -307,7 +318,7 @@ test('a rebuild over the baseline 2.30.0 wrote keeps the navigation title a make
 // byte as it was — not upgraded, the snapshot not invalidated, the create not settled — and only reads were sent, on the command's own
 // requests and on the root's socket alike.
 test('a build with --apply that lacks the approval keys its grants need leaves a format-1 folder, its snapshot and its unsettled page create as they were, and sends only reads', async (t) => {
-  const app = await formatOneFolder();
+  const app = await formatOneFolder({ own: true });
   put(app.workspace, 'apply-snapshot.json', { schemaVersion: 1, kept: true });
   put(app.workspace, `page-ownership.pending.${'e'.repeat(64)}.json`, { schemaVersion: 2, kind: 'pending', appUniqueName: OWN });
   const before = treeOf(app.workspace);
