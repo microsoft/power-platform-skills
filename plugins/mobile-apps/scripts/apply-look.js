@@ -460,7 +460,9 @@ function wireThemeConfig(source, withAppFonts = false) {
   if (region === undefined) return null;
   const nextRegion = buildThemeRegion(withAppFonts);
   if (isManagedThemeRegion(region)) {
-    return region === nextRegion ? source : source.replace(region, () => nextRegion);
+    const wired = region === nextRegion ? source : source.replace(region, () => nextRegion);
+    if (!withAppFonts && /\bappFonts\b|['"]\.\/brand\/fonts['"]/.test(wired)) return null;
+    return wired;
   }
   if (/from '\.\/brand\/tokens'/.test(region) && /darkTokens\.color/.test(region) && /export const appDarkTheme/.test(region)) {
     // Customized regions need manual synchronization before enabling or removing font wiring.
