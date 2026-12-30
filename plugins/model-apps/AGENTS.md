@@ -7902,34 +7902,35 @@ node scripts/run-tests.js --oracles                               # the files th
 
 The run (`scripts/tests/helpers/test-select.js`) prints how many stamped files it selected, and how many files carry no valid stamp
 (0 on a clean tree): such a file is never selected (the stamp test above fails on it). It refuses
-an unknown label (listing the valid ones), a selection that matches nothing, `--with-sdk`, and a stray word (`--area build
+an unknown label (listing the valid ones) or option, a selection that matches nothing, `--with-sdk`, and a stray word (`--area build
 gates` — the labels of one option are a comma list), each with exit code 2, and
 otherwise exits non-zero on any failure exactly as the full run does. **A selected run is never the merge gate:** a change
-reaches past its own area, so run the whole suite — `node scripts/run-tests.js` with no `--area`, `--layer` or `--kind`,
+reaches past its own area, so run the whole suite — `node scripts/run-tests.js` with no argument,
 unchanged by any of this — before a merge; the selected run says so before its tests and again under its summary.
 
-**Running only what a change can reach.** `--changed [<git-ref>]` picks the test files that reach a changed file, nearest
-first. Changes are counted from the merge base of HEAD and `<git-ref>` (default `origin/main`), uncommitted and untracked files
-included:
+**Running only what a change can reach.** While you work, run `node scripts/run-tests.js --changed <ref>` (from the suite;
+`<ref>` is the branch you started from, default `origin/main`):
 
 ```bash
-node scripts/run-tests.js --changed                        # what reaches this branch's changes
-node scripts/run-tests.js --changed HEAD~3 --why --list    # the files, and the chain of references that picked each
-node scripts/run-tests.js --changed --layer unit,root      # the other selectors filter it; --shard deals it out
+node scripts/run-tests.js --changed main                   # what your changes reach: how many, why, about how long; then runs them
+node scripts/run-tests.js --changed main --yes             # also runs a pick longer than 30 recorded test minutes
+node scripts/run-tests.js --changed main --why --list      # the files and the chain of references that picked each; runs nothing
+node scripts/run-tests.js scripts/tests/cli/x.test.js      # only the files you name
 ```
 
-A test reaches a file through any chain of references (`scripts/tests/helpers/test-impact.js`): requires at any depth, lazy ones
-included; scripts and preloads it starts; fixtures, goldens and recordings it names; other tests it runs. What a test reads that
-no chain shows (names joined at run time, a walk of a folder, `git ls-files`) is in `scripts/tests/helpers/tree-readers.json`,
-and it runs on a change in a folder listed there. A test that reads that way and has no entry runs on every change; `--why` says
-which and why. A changed file that no test reaches is named: it is a missing test. pcf's runner takes the same options.
+It picks a test that reaches a changed file through requires, scripts it starts, and the fixtures, goldens and recordings
+it names (`scripts/tests/helpers/test-impact.js`), one that reads a folder holding the change
+(`scripts/tests/helpers/tree-readers.json`), and one whose reads are not recorded. It is often a large part of the suite:
+most of the engine is reached through the operations registry, which any test that builds an engine may call. It says so
+when a change reaches nearly every test, and names changed files no test reaches. The full suite runs only when you name
+no file and give no selector; CI always runs it, and a selected run is never the merge gate. `--area`, `--layer` and `--kind` narrow it.
+pcf's runner takes the same arguments.
 
-`node scripts/record-tree-readers.js [<test file>...]` makes the entries again by running the files and recording what they read;
-what a test reads through git is written by hand under `byHand`.
+`node scripts/record-tree-readers.js [<test file>...]` records again what the tests read; what a test reads through git is
+written by hand under `byHand`. A test whose entry is out of date can be missed until it is recorded again.
 
-**Where a selected run is not enough, and says so:** a change that more than three quarters of the test files reach (the CI run of
-the whole suite is the gate), and a changed file no test reaches. A test whose entry is out of date (it now reads something
-else by name) can still be missed until it is recorded again. Never the merge gate.
+**A new suite test goes in `scripts/tests/<area>/`**, the area its stamp names; the stamp guard fails one anywhere else
+under `scripts/tests` and says where it goes.
 
 ### Path length
 
