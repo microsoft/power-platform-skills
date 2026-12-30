@@ -17,15 +17,17 @@ const { genpageError } = require('../pages/content.js');
 // `later`, those of writes sent after it whose outcome nobody learned; `sourceSha256`, the base marker's hash of the source - and `given`, the marks of what this command gives.
 // `turnOpen`: it repeats a turn the page's history does not hold, so an earlier send of the turn may still arrive; what it gives was then sent, or may have been.
 function heldBy(finishing, fields, turnOpen, hash) {
-  const given = Object.fromEntries(Object.entries(contentMarks(fields, hash)).filter(([key]) => fields[key] !== undefined));
+  const marks = { ...contentMarks(fields, hash), source: hash(normalizePageText(fields.source)) };
+  const given = Object.fromEntries(Object.entries(marks).filter(([key]) => fields[key] !== undefined));
   return { ...finishing, given, turnOpen, later: [...(finishing.later || []), ...(turnOpen ? [given] : [])] };
 }
 
-// The fields, of `among`, in which `page` (as this run has just read it) holds neither what was sent nor what was sent later. Line endings and a byte order mark are no change.
+// The fields, of `among`, in which `page` (as this run has just read it) holds neither what was sent nor what was sent later. Line endings and a byte order mark are no change:
+// the source of `later` is hashed as the base marker's is.
 function keysChanged({ sent, later = [], sourceSha256 }, page, hash, among) {
   const now = contentMarks(page, hash);
-  return keysDiffering(sent, now, among).filter((key) => !later.some((marks) => marks[key] === now[key])
-    && !(key === 'source' && sourceSha256 && hash(normalizePageText(page.source)) === sourceSha256));
+  const [source, own] = [hash(normalizePageText(page.source)), [{ source: sourceSha256 }, ...later]];
+  return keysDiffering(sent, now, among).filter((key) => !own.some((marks) => marks[key] === (key === 'source' ? source : now[key])));
 }
 
 function changedSinceSent(held, page, pageId, hash) {
@@ -41,21 +43,19 @@ function remakes({ replace, sent }, page, hash) {
 }
 
 // What the push of the staged page does to its compiled output, as the SDK decides it: `kept`, or the hash of what it compiled. Nothing is written, and the push does not read the tables' columns again.
-// Undefined when it cannot be told: the push then fails for the same reason, and says it.
-async function outputToSend(sdk, pageId, hash) {
-  try {
-    const { content } = (await sdk.preparePush('genPage', pageId)).payload.files.find((file) => file.name.includes('page.compiled'));
-    return content.status === 'retain' ? { kept: true } : { runtime: hash(decodeBase64(content.data)) };
-  } catch {
-    return undefined;
-  }
+// A page that cannot be prepared is not sent - the push would prepare it again, and what it then sent would be on no record: `refused(error)` makes the stop.
+async function outputToSend(sdk, pageId, hash, refused) {
+  const { payload } = await sdk.preparePush('genPage', pageId).catch((error) => { throw refused(error); });
+  const { content } = payload.files.find((file) => file.name.includes('page.compiled'));
+  return content.status === 'retain' ? { kept: true } : { runtime: hash(decodeBase64(content.data)) };
 }
 
-// Right before such a run sends its staged edits: an update whose publish is owed is held to what it writes, and `onSend` is told the marks of what goes out.
-async function beforeSend(sdk, held, page, pageId, hash, edits) {
-  const { kept, runtime } = (await outputToSend(sdk, pageId, hash)) || {};
+// Right before such a run sends its staged edits: an update whose publish is owed is held to what it writes, and `onSend` is told the marks of what goes out:
+// the fields this write changes, not every field the command names, since one the page held already may be someone else's.
+async function beforeSend(sdk, held, page, pageId, hash, edits, refused) {
+  const { kept, runtime } = await outputToSend(sdk, pageId, hash, refused);
   if (held.owed && !held.replace) changedUnderEdits(held, page, pageId, hash, edits, kept);
-  if (held.onSend) held.onSend({ ...held.given, ...(runtime ? { runtime } : {}) });
+  if (held.onSend) held.onSend({ ...Object.fromEntries(edits.map(({ key }) => [key, held.given[key]])), ...(runtime ? { runtime } : {}) });
 }
 
 // The same for an update that has something to write (`edits`, [{ key, value }]: genpage-backend.js planEdits), over what it writes: a field it leaves alone keeps the change
