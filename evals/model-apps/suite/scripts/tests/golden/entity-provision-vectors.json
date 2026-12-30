@@ -1726,7 +1726,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,TableType,Privileges"
     ],
     [
      "raw.get",
@@ -1816,7 +1816,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,TableType,Privileges"
     ],
     [
      "raw.get",
@@ -1855,7 +1855,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,TableType,Privileges"
     ],
     [
      "raw.get",
@@ -1905,7 +1905,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,TableType,Privileges"
     ],
     [
      "raw.get",
@@ -1943,7 +1943,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,TableType,Privileges"
     ]
    ]
   },

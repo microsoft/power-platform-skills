@@ -5,10 +5,10 @@ const { unansweredCreateOf, createProvedUnsent } = require('./unanswered-create.
 const { HTTP_SEND_HISTORY } = require('./http-client.js');
 const { isServiceProtectionRefusal } = require('./answer-evidence.js');
 
-// A bulk insert of sample rows (the SDK's CreateMultiple, through seedRecordGraph) is one transaction that carries no identity of its rows:
-// the service cannot tell a second copy of it from the first, so a row with no key a re-run can match it by (chooseMatchOn in
-// entity-provision.js) is written again by every insert that runs. So an insert is sent again ONLY on proof that the earlier one did not
-// run - never because its failure is one a retry usually rides out. The SDK raises a failed insert as its ConnectionError:
+// A bulk insert of sample rows (the SDK's CreateMultiple, through seedRecordGraph) is one transaction. The service tells a second copy of it from the first
+// only where its rows carry ids of their own (features/tables/unkeyed-sample-rows.js), which not every insert has: a row with no key a
+// re-run can match it by (chooseMatchOn in entity-provision.js) is else written again by every insert that runs. So an insert is sent again ONLY on proof that the
+// earlier one did not run - never because its failure is one a retry usually rides out, and never because its rows have ids. The SDK raises a failed insert as its ConnectionError:
 //   HTTP 504 from https://<org>/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Gateway Timeout          statusCode 504
 //   HTTP 500 from https://<org>/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: SQL timeout expired.     statusCode 500
 //   Transport failure reaching https://<org>/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Request failed: socket hang up
@@ -44,11 +44,13 @@ function provedNotRun(error) {
   }
   return status >= 400 && status < 500 && status !== 408 && status !== 425;
 }
-// How an insert that may have run ended, for the maker's words - `{ status }`, `{ timedOut }`, `{ idsMissing }`, `{ unread }` - or null when
+// How an insert that may have run ended, for the maker's words - `{ status }`, `{ timedOut }`, `{ idsMissing }`, `{ unread }`, or `{ earlier }`: this
+// answer is a refusal, but an earlier send of the same rows was not answered (`earlierAmbiguous`), so it says nothing of that one - or null when
 // the failure is not the insert's (`sent`: the seeder's view saw the insert leave, which makes any failure after it the insert's), or proves
 // it did not run.
-function bulkInsertOutcomeUnknown(error, { sent = false } = {}) {
+function bulkInsertOutcomeUnknown(error, { sent = false, earlierAmbiguous = false } = {}) {
   if (idsMissing(error)) return { idsMissing: true };
+  if (earlierAmbiguous) return { earlier: true };
   if (!failedAtBulkInsert(error) && !sent) return null;
   if (provedNotRun(error)) return null;
   const unanswered = unansweredCreateOf(error);
@@ -78,6 +80,13 @@ function insertedIds(res) {
   const ids = inspect(Object(answerBody(res)), 'Ids');
   const count = ids.kind === 'data' && isList(ids.value) ? inspect(ids.value, 'length').value : null;
   return Number.isInteger(count) ? Array.from({ length: count }, (_, i) => inspect(ids.value, String(i)).value) : null;
+}
+// What the service answered an insert, read from the answer as it came, for whoever judges a refusal: its status, its code, and whether an earlier send of the same
+// request may have run (http-client.js HTTP_SEND_HISTORY, on the body of an answer that is not a success), undefined when nothing says. The SDK hands on none of them for a 412.
+function insertAnswer(res) {
+  const { answerStatus, answerBody, answerFailure } = require('./dataverse-requests.js');
+  const history = (answerBody(res) || {})[HTTP_SEND_HISTORY];
+  return { status: answerStatus(res), code: (answerFailure(res) || {}).code, earlierAmbiguous: history ? history.earlierAmbiguous : undefined };
 }
 // Joins the ids an insert handed back (`got`, one per row of it, in order) to the rows at `indexes`: answers the step's map of ids and their rows with
 // this insert's added, or null when one id is not proved to be its row's - and then none of them is. Each must be usable, and:
@@ -133,7 +142,7 @@ function earlierWords({ wrote = 0, found = 0, resolved = 0 } = {}, table) {
 // The maker's words for an insert that may have run, and how to check. `names` are the rows' primary names as the spec gives them; `earlier`
 // what the earlier inserts of this step did (earlierWords).
 function sampleInsertUnknown(error, unanswered, { table, matchOn, names, earlier, seeded }) {
-  const how = unanswered.idsMissing ? 'the answer did not carry a valid id for every row'
+  const how = unanswered.earlier ? 'it was refused, but an earlier send of it was not answered' : unanswered.idsMissing ? 'the answer did not carry a valid id for every row'
     : unanswered.unread ? 'no answer could be read'
       : unanswered.status ? `HTTP ${unanswered.status}` : unanswered.timedOut ? 'the request timed out' : 'the connection was reset';
   const shown = names.filter(Boolean).slice(0, 10).map((n) => `'${n}'`);
@@ -162,6 +171,15 @@ function sampleInsertPartial(error, { table, earlier, seeded }) {
 // again, and a keyless insert sent again writes a second copy. Keyed by environment and table; the value reads the ids the attempt that
 // inserted them made, which a later table's rows bind to. It lives as long as the invocation, so a fresh build is not changed by it.
 const seededKey = (seeded, table) => JSON.stringify([seeded.environment, String(table).toLowerCase()]);
+// The keyless inserts of this invocation the service refused because rows were there, or may be (unkeyed-sample-rows.js decideRefused): what was then decided of the table. It is no proved
+// insert, so it is kept beside those, on the same Map: a later attempt leaves the rows out by it, and neither reads the table nor sends them again.
+const REFUSED = Symbol('refusedSampleInserts');
+function keepRefusedInsert(seeded, table, decision) {
+  if (!seeded) return;
+  if (!Object.hasOwn(seeded.done, REFUSED)) Object.defineProperty(seeded.done, REFUSED, { value: new Map() });
+  seeded.done[REFUSED].set(seededKey(seeded, table), decision);
+}
+const refusedThisRun = (seeded, table) => (seeded && Object.hasOwn(seeded.done, REFUSED) ? seeded.done[REFUSED].get(seededKey(seeded, table)) : undefined);
 /** Whether an earlier attempt of this invocation proved it inserted `table`'s keyless rows. */
 const insertedThisRun = (seeded, table) => Boolean(seeded) && seeded.done.has(seededKey(seeded, table));
 function reuseSeededThisRun(seeded, { table, label, runner, createdIds, records }) {
@@ -192,7 +210,8 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, late = () => null,
       out = await seeder.seedRecordGraph([seedGroup], options);
     } catch (err) {
       const after = bulkSends();
-      const unanswered = bulkInsertOutcomeUnknown(err, { sent: before !== null && after !== null && after > before });
+      const { answer } = heard() || {};
+      const unanswered = bulkInsertOutcomeUnknown(err, { sent: before !== null && after !== null && after > before, earlierAmbiguous: !matchOn && Boolean(answer) && answer.earlierAmbiguous === true });
       if (unanswered) throw sampleInsertUnknown(err, unanswered, { table, matchOn, names, earlier, seeded });
       // This insert proved not to have run, but an earlier one of a keyless step did: a re-run would write those rows again.
       const waited = late(err, inserted);
@@ -386,4 +405,4 @@ function choiceId(sdk, name, id, claims) {
     + 'Check the choice in Maker, then run the build again: it looks for it by name before it creates anything'), {}, claims);
 }
 
-module.exports = { choiceId, sampleInsertStep, insertedIds, insertedThisRun, acknowledgedCreate, createdIdentity, partIdentity, idText, takeRead, takeFound, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
+module.exports = { choiceId, sampleInsertStep, insertedIds, insertAnswer, insertedThisRun, keepRefusedInsert, refusedThisRun, acknowledgedCreate, createdIdentity, partIdentity, idText, takeRead, takeFound, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };

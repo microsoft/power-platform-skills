@@ -62,8 +62,9 @@ function environment(options = {}) {
   return { org, build, rows: (set) => org.find(set, () => true) };
 }
 const inserts = (sent) => sent.filter((l) => l.includes('CreateMultiple'));
-const looks = (sent) => sent.filter((l) => l.includes('$count=true') || l.endsWith('$select=LogicalName,EntitySetName,PrimaryIdAttribute'));
-const LOOK_AT = (name) => `GET /EntityDefinitions(LogicalName='${name}')?$select=LogicalName,EntitySetName,PrimaryIdAttribute`;
+const looks = (sent) => sent.filter((l) => l.includes('$count=true') || /\$select=LogicalName,EntitySetName,PrimaryIdAttribute(?:,MetadataId,TableType,Privileges)?$/.test(l));
+// Right before the rows, the same read asks for what the rows' own ids are made of and the account's Read privilege too (sample-rows-once.test.js).
+const LOOK_AT = (name) => `GET /EntityDefinitions(LogicalName='${name}')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,TableType,Privileges`;
 const COUNT_OF = (name) => `GET /${name}s?$select=${name}id&$count=true`;
 
 test('a build adds rows with no key to the table it makes, and a later build leaves the table as it is and finishes', { timeout: 240000 }, async () => {
@@ -552,7 +553,7 @@ test('a table read that fails after a 404 of the type read is the failure: its s
     const url = decodeURIComponent(req.url);
     if (until()) return null;
     if (isTypeRead(req)) return { statusCode: 404, headers: {}, body: '{}' };
-    return url.endsWith('$select=LogicalName,EntitySetName,PrimaryIdAttribute') ? { statusCode: 503, headers: {}, body: '{"error":{"code":"0x80072321","message":"busy"}}' } : null;
+    return /\$select=LogicalName,EntitySetName,PrimaryIdAttribute(?:,MetadataId,TableType,Privileges)?$/.test(url) ? { statusCode: 503, headers: {}, body: '{"error":{"code":"0x80072321","message":"busy"}}' } : null;
   };
   const s = coded(TEXT_CODE, false, { contoso_log: ORIGINAL });
   const stopped = await env.build(s, {}, failing(() => false));
