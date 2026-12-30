@@ -305,6 +305,21 @@ test('reconcilePageIds: no manifest, no spec pageId → absent', () => {
   assert.deepStrictEqual(absentKeys, ['new']);
 });
 
+// Two creation receipts of one key, both pages live: an earlier build made the page twice and cannot say which is the app's. Reading
+// that as "absent" would make a third; reading it as the first would take over one of the two unasked.
+test('reconcilePageIds: two live creation receipts for one key are a conflict, never absent and never a guess', () => {
+  const twice = new Map([['overview', new Set([GP_O, GP_D])]]);
+  const names = new Map([[GP_O, 'Overview'], [GP_D, 'Overview']]);
+  const page = [{ key: 'overview', name: 'Overview' }];
+  const { keyToId, absentKeys, conflicts } = reconcilePageIds(page, null, [GP_O, GP_D], [], names, twice);
+  assert.deepStrictEqual(conflicts, [{ key: 'overview', reason: 'multiple-created-page-ids', pageIds: [GP_O, GP_D] }]);
+  assert.deepStrictEqual(absentKeys, [], 'not created a third time');
+  assert.strictEqual(keyToId.has('overview'), false, 'neither page is taken');
+  // One of the two deleted since: the other is the only candidate, and its receipt and name prove it.
+  const settled = reconcilePageIds(page, null, [GP_D], [], names, twice);
+  assert.deepStrictEqual([settled.keyToId.get('overview'), settled.absentKeys, settled.conflicts], [GP_D, [], []]);
+});
+
 // (a) spec pageId ∈ sitemapIds → binds (edit-snapshot adoption, ownership proven by membership)
 test('reconcilePageIds: spec pageId ∈ sitemapIds → binds (edit-snapshot adoption)', () => {
   const STRAY = 'aabbccdd-1234-4567-89ab-ccddeeff0011';
