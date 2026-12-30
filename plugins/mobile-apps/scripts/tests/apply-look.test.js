@@ -313,3 +313,42 @@ test('wires app-side expo-font brand/fonts.ts when @expo-google-fonts/* packages
   assert.equal(forcedReplace.fontPreset, 'editorial');
   assert.match(fs.readFileSync(path.join(root, 'brand', 'fonts.ts'), 'utf8'), /Lora_700Bold/);
 });
+
+test('refuses font rollback when customized layout wiring would leave references behind', async (t) => {
+  const edits = {
+    'multiline slot': (layout) => layout.replace('{fontsReady ? <Slot /> : null}', '{fontsReady ? (\n          <Slot />\n        ) : null}'),
+    'custom hook declaration': (layout) => layout.replace('const fontsReady = useAppFonts();', 'const fontsReady = useAppFonts( );'),
+    'additional reference': (layout) => layout.replace('return (', 'console.log(fontsReady);\n  return ('),
+    'custom import': (layout) => layout.replace("from '../brand/fonts';", 'from "../brand/fonts";'),
+    'removed import with custom reference': (layout) => layout
+      .replace("import { useAppFonts } from '../brand/fonts';\n", '')
+      .replace('return (', 'console.log(fontsReady);\n  return ('),
+  };
+  for (const [name, edit] of Object.entries(edits)) {
+    await t.test(name, (t) => {
+      const root = makeApp(t);
+      const pkg = path.join(root, 'node_modules', '@expo-google-fonts', 'lora');
+      fs.mkdirSync(pkg, { recursive: true });
+      fs.writeFileSync(path.join(pkg, 'package.json'), '{}');
+      assert.equal(applyLook({ workingDir: root, direction: 'showcase' }).status, 'ok');
+
+      const files = ['app/_layout.tsx', 'tamagui.config.ts', 'brand/fonts.ts', 'brand/tokens.ts', 'brand/tokens.dark.ts', 'native-app-plan.md'];
+      const layout = path.join(root, files[0]);
+      fs.writeFileSync(layout, edit(fs.readFileSync(layout, 'utf8')));
+      const before = files.map((file) => fs.readFileSync(path.join(root, file), 'utf8'));
+
+      const result = applyLook({ workingDir: root, direction: 'saas', fontPreset: 'default' });
+      assert.equal(result.status, 'manual');
+      assert.deepEqual(result.changedFiles, []);
+      assert.match(result.problems[0], /app\/_layout\.tsx/);
+      assert.deepEqual(files.map((file) => fs.readFileSync(path.join(root, file), 'utf8')), before);
+    });
+  }
+});
+
+test('leaves unrelated fontsReady variables alone when no managed font file exists', (t) => {
+  const layout = TEMPLATE_LAYOUT.replace('  return (', '  const fontsReady = true;\n  return (');
+  const root = makeApp(t, { layout });
+  assert.equal(applyLook({ workingDir: root, direction: 'saas' }).status, 'ok');
+  assert.match(fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8'), /const fontsReady = true;/);
+});

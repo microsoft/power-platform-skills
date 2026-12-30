@@ -620,7 +620,7 @@ ${HOST_NAMES.map(([to, from]) => `  ${to}: ${app}.${from},`).join('\n')}
 
 const LAYOUT_FONT_IMPORT = "import { useAppFonts } from '../brand/fonts';\n";
 
-function syncRootLayoutFonts(source, withAppFonts) {
+function syncRootLayoutFonts(source, withAppFonts, removingAppFonts) {
   const hasManagedImport = source.includes(LAYOUT_FONT_IMPORT);
   if (withAppFonts) {
     if (hasManagedImport) return source;
@@ -637,15 +637,18 @@ function syncRootLayoutFonts(source, withAppFonts) {
       .replace(hookAnchor, (line, indent) => `${line}${indent}const fontsReady = useAppFonts();\n`)
       .replace(slotLine, (_, indent) => `${indent}{fontsReady ? <Slot /> : null}\n`);
   }
-  if (!hasManagedImport) return source;
-  return source
+  if (!hasManagedImport && !removingAppFonts) return source;
+  const unwired = source
     .replace(LAYOUT_FONT_IMPORT, '')
     .replace(/^[ \t]*const fontsReady = useAppFonts\(\);\n/m, '')
     .replace(/^([ \t]*)\{fontsReady \? <Slot \/> : null\}\n/m, '$1<Slot />\n');
+  // Customized wiring may not match the generated lines; never delete its font module
+  // or hook declaration while references to either remain.
+  return /\b(?:fontsReady|useAppFonts)\b|['"]\.\.\/brand\/fonts['"]/.test(unwired) ? null : unwired;
 }
 
 /** The root layout passing the same colours (and optional `useAppFonts`) to the Host, or null when the app has its own provider themes. */
-function wireRootLayout(source, withAppFonts = false) {
+function wireRootLayout(source, withAppFonts = false, removingAppFonts = false) {
   let themed = source;
   if (!(/\bappLightTheme\b/.test(source) && /\bappDarkTheme\b/.test(source) && /darkTheme=\{/.test(source))) {
     const provider = "import { PowerAppsProvider } from '@microsoft/power-apps-native-host';\n";
@@ -668,7 +671,7 @@ import type { ThemeTokens } from '@microsoft/power-apps-native-host';
 ${hostTheme('brandedDarkTheme', 'hostDarkTheme', 'appDarkTheme')}
 ${start}`);
   }
-  return syncRootLayoutFonts(themed, withAppFonts);
+  return syncRootLayoutFonts(themed, withAppFonts, removingAppFonts);
 }
 
 // ─── Plan ────────────────────────────────────────────────────────────────────
@@ -762,7 +765,7 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
   const manual = [];
   for (const [file, wire] of [
     [files.config, (source) => wireThemeConfig(source, withAppFonts)],
-    [files.layout, (source) => wireRootLayout(source, withAppFonts)],
+    [files.layout, (source) => wireRootLayout(source, withAppFonts, removals.includes(files.fonts))],
   ]) {
     const wired = wire(toLf(fs.readFileSync(file, 'utf8')));
     if (wired === null) manual.push(path.relative(root, file));
