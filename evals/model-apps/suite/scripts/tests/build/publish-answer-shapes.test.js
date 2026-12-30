@@ -99,13 +99,14 @@ function inTurn(list, count, from = 0) {
 // THE OBSERVED SERVICE PROTECTION ANSWER. Its positive delay with a clean send history proves the publish did not run: on every route the
 // client waits and sends the same publish once more. Without a run's budget the client caps the wait it takes at 60 s (http-client.js
 // RETRY_AFTER_CAP_MS); the command line's budget is the last case. The same refusal with its delay as an HTTP date still ahead, or under
-// a capitalised envelope, is the same refusal.
-for (const [which, answers] of inTurn([
+// a capitalised envelope, is the same refusal. All three on every route: the wait each asks for is the client's to take, and one route that
+// left out the cap, or read a date its own way, would differ from the others in nothing else.
+for (const which of ROUTES) {
+  for (const [label, fault, waits] of [
     ['the observed answer, asked to wait 510 s', () => observedProtection('510'), (w) => assert.deepEqual(w, [60000], 'one wait, capped at 60 s')],
     ['its delay as an HTTP date', () => observedProtection(LATER()), (w) => assert.ok(w.length === 1 && w[0] > 20000 && w[0] <= 30000, `one wait, the one the date asks for: ${w}`)],
     ['a capitalised envelope and a delay of 5 s', () => protection({ Error: { code: '0x80072326', message: PROTECTION_MESSAGE } }, { 'Retry-After': '5' }), (w) => assert.deepEqual(w, [5000])],
-  ], 1)) {
-  for (const [label, fault, waits] of answers) {
+  ]) {
     test(`service protection, ${label}: the ${which} publish is sent again once, the same publish, after the client's wait`, async () => {
       const t = await faulted(which, fault);
       assert.match(scopes(t.sent[ORDER[which]].xml), SHAPES[which]);
