@@ -13,6 +13,8 @@
 //   waits          a throttle wait the journal cannot prove is reported as unavailable, never as none; one it proves is counted;
 //   the inverse    a revert after a settled stop writes what the uninterrupted SDK's revert writes: the same columns and token;
 //   the source     a later result left without its entry does not change which earlier result a send names as its plan's source.
+// First, before a module can take the real timers: the throttle waits a data fix takes are skipped, not waited out (helpers/virtual-clock.js).
+require('../helpers/virtual-clock.js').installVirtualClock();
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');

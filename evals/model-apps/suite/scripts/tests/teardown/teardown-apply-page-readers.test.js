@@ -19,6 +19,8 @@
 //   - The environment named otherwise than its canonical origin (upper case, a trailing slash) is still the environment the records
 //     bind: the readers canonicalise the same --env text the same way the run's transport does.
 
+// First, before a module can take the real timers: the back-offs before a failed read is sent again are skipped, not waited out (helpers/virtual-clock.js).
+require('../helpers/virtual-clock.js').installVirtualClock();
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const { describe, test, after } = require('node:test');
 const assert = require('node:assert/strict');

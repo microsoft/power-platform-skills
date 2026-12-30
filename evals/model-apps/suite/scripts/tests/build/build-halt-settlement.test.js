@@ -5,6 +5,8 @@
 // one 'post' lease of the run's own root (host/engine-build-deps.js settleHalt) before the root ends. Each case runs from the real entry,
 // main(), on both routes, over the same organisation and the same test body, and compares what the settlement sent (the requests after the
 // body's last attempt), what it said, how the run exited and what the journal closed with.
+// First, before a module can take the real timers: the pauses before a stopped build is run again are skipped, not waited out (helpers/virtual-clock.js).
+require('../helpers/virtual-clock.js').installVirtualClock();
 require('../helpers/own-temp-folder.js');
 // Before anything loads the build writer: the test-only look at an attempt's run state the pin halt cases below inject through.
 const { onWriterRun } = require('../helpers/writer-run-hook.js');

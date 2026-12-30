@@ -18,6 +18,8 @@ const SORTED_TESTS_DIR = require('node:path').resolve(__dirname, '..'); // scrip
 // by hand. The maker's commands (resume, plan, apply) run as the real scripts/data-fix.js in a child process over the same fake, which
 // records every request it is sent. A later build that recovers from one of these answers turns its test into a resume that sends only
 // the rows its journal shows not attempted, never the unknown ones.
+// First, before a module can take the real timers: the throttle waits a data fix takes are skipped, not waited out (helpers/virtual-clock.js).
+require('../helpers/virtual-clock.js').installVirtualClock();
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');

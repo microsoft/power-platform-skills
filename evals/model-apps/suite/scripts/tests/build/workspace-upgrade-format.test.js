@@ -16,6 +16,8 @@ const SORTED_TESTS_DIR = require('node:path').resolve(__dirname, '..'); // scrip
 //   - a read-only command's store keeps the SDK's upgrade in memory.
 // What 2.28.0 does with the upgraded folder is that release's own; this version's halt for a folder newer than it reads is pinned below,
 // with format 99.
+// First, before a module can take the real timers: the build's retries of a read the environment answers 503 are skipped, not waited out (helpers/virtual-clock.js).
+require('../helpers/virtual-clock.js').installVirtualClock();
 require('../helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert');
