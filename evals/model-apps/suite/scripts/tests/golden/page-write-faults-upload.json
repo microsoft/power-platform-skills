@@ -17641,7 +17641,7 @@
        "added": 0,
        "removed": 0
       },
-      "error": "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (0 lines added, 0 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. Merge it, or pass --overwrite-deployed to replace the deployed page deliberately."
+      "error": "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (0 lines added, 0 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. To keep it, review the page and publish it in Maker. To replace the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added."
      }
     },
     "stderr": "",

@@ -23,6 +23,7 @@
 // run that publishes it again holds the page to what was sent and looks at its published copy first - or, with something new to write, holds the fields it writes to it.
 //
 // `later`, beside `sent` in either: for each write a run after it sent and never learned the outcome of, the marks of the whole page as that write leaves it, the source hashed as `deployedSha256` is. The page is in one of these states or in `sent`'s, never in a mix; the next answered write drops them.
+// An entry that is not a whole set of marks is read as `{}`: a write nothing is known of, which stops the next run (finishing-page.js ownStates).
 const UNFINISHED = new Set(['publish', 'place']);
 //
 // A page an earlier release deployed through pac carries a UTF-8 BOM and a final CRLF that pac's
@@ -32,7 +33,7 @@ const UNFINISHED = new Set(['publish', 'place']);
 // between content, stay - those are the page.
 
 const { sha256Of } = require('./hashing.js');
-const { areMarks, areSomeMarks } = require('./page-content-marks.js');
+const { areMarks } = require('./page-content-marks.js');
 
 // The marker's reads and writes go through a `files` port (path math, the checked reads and the plugin's safe write and remove), and
 // its stamp through a `clock`; each such function takes them as its last argument. scripts/host/genpage-base.js binds them to Node's,
@@ -63,7 +64,7 @@ function deployedCopyPath(codeFile, { files }) {
   return files.join(files.dirname(codeFile), `${files.basename(codeFile)}.deployed.tsx`);
 }
 
-const sentOf = ({ sent, later }) => (areMarks(sent) ? { sent, ...(Array.isArray(later) && later.length && later.every(areSomeMarks) ? { later } : {}) } : {});
+const sentOf = ({ sent, later }) => (areMarks(sent) ? { sent, ...(later === undefined ? {} : { later: [].concat(later).map((marks) => (areMarks(marks) ? marks : {})) }) } : {});
 const unfinishedOf = (marker) => (marker && UNFINISHED.has(marker.unfinished) ? { unfinished: marker.unfinished, ...sentOf(marker) }
   : marker && marker.publishOwed === true && areMarks(marker.sent) ? { publishOwed: true, ...sentOf(marker) } : {});
 

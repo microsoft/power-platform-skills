@@ -568,7 +568,7 @@ test('while an earlier send of the turn may still arrive, the stop offers only w
     env.sent = [];
     const said = stopsOver(env, await run(), 'model');
     assert.doesNotMatch(said, /--overwrite-deployed|again without|left out/);
-    assert.match(said, /finish the turn first\. In Maker, put the model back to what this command gives, save the page, and run this same command again, unchanged/);
+    assert.match(said, /What works in both cases: put the page back - in Maker, set the model to what this command gives, and save it - and then run this same command again, unchanged/);
     return { env, run };
   };
   const turns = (env) => env.server.messagesOf(env.page()).filter((m) => m.message === 'the edit of the turn').length;
@@ -820,7 +820,7 @@ test('a page write that cannot go as one change set is refused, so no upload lea
 });
 
 const RELEASED = RELEASES[0];
-test(`markers across versions: what ${RELEASED.version} and an earlier build of this release wrote is read here, and ${RELEASED.version} reads this one's as one with no lost send`, { skip: skipWithoutRelease(RELEASED) }, async () => {
+test(`markers across versions: what ${RELEASED.version} wrote is read here, and ${RELEASED.version} reads this one's as one with no lost send`, { skip: skipWithoutRelease(RELEASED) }, async () => {
   const released = requireRelease(RELEASED, 'genpage-base.js');
   const B = ['--data-sources', 'account', '--model', 'model-b'];
   const lost = async () => { const env = await owedUpdate(); env.edit('Stock, sent and lost'); env.fault = LOST; failed(await env.again(...B)); env.sent = []; return env; };
@@ -836,26 +836,28 @@ test(`markers across versions: what ${RELEASED.version} and an earlier build of 
     if (changed) stopsOver(env, out, 'model'); else ok(out);
   }
 
-  // An earlier build of this release named only what the lost write changed.
-  for (const changed of [false, true]) {
+  // An entry that is no whole state: the run stops whatever the page holds, and replacing it is the way on.
+  {
     const env = await lost();
     const marker = readMarker(env.file);
     const { source, model, runtime } = marker.later[0];
-    writeMarker(env.file, { ...marker, later: [{ source, model, runtime }] });
-    assert.deepStrictEqual(readMarker(env.file).later, [{ source, model, runtime }]);
-    if (changed) setConfig(env, env.page(), { model: 'our-model' });
-    const out = await env.again(...B);
-    if (changed) stopsOver(env, out, 'model'); else ok(out);
+    for (const later of [[{ source, model, runtime }], 'damaged', [null]]) {
+      fs.writeFileSync(path.join(path.dirname(env.file), `.${path.basename(env.file)}.genpage-base.json`), JSON.stringify({ ...marker, later }));
+      assert.deepStrictEqual(readMarker(env.file).later, [{}]);
+      const out = await env.again(...B);
+      assert.deepStrictEqual([out.ok, out.code, env.sent], [false, 'deployed-changed', []], JSON.stringify(out));
+    }
+    ok(await env.again(...B, '--overwrite-deployed'));
+    assert.strictEqual(readMarker(env.file).later, undefined);
   }
 
-  // Written here, read there: the same reading with whole entries, with the earlier ones and with none, and it stops over the page as it does without them.
+  // Written here, read there: the same reading with a lost send on record and with none, and it stops over the page as it does without them.
   const env = await lost();
   const marker = readMarker(env.file);
   const { later, ...none } = marker;
-  const { source, model, runtime } = later[0];
-  const readings = [marker, { ...marker, later: [{ source, model, runtime }] }, none].map((one) => { writeMarker(env.file, one); return released.readMarker(env.file); });
-  assert.deepStrictEqual(readings[0], readings[2]);
-  assert.deepStrictEqual(readings[1], readings[2]);
+  assert.strictEqual(later.length, 1);
+  const readings = [marker, none].map((one) => { writeMarker(env.file, one); return released.readMarker(env.file); });
+  assert.deepStrictEqual(readings[0], readings[1]);
   assert.ok(readings[0].publishOwed && readings[0].sent);
   writeMarker(env.file, marker);
   setConfig(env, env.page(), { model: 'our-model' });
@@ -863,4 +865,115 @@ test(`markers across versions: what ${RELEASED.version} and an earlier build of 
   const out = await requireRelease(RELEASED, 'scripts/genpage-upload.js').main(['--env', INSTANCE, '--app-id', APP_ID, '--app-dir', env.dir, '--code-file', env.file, '--name', 'Overview', '--prompt', 'p', '--agent-message', 'm', '--page-id', env.page(), ...B],
     { emit: (o, p) => ({ ok: o, ...p }), reportCompletion: async () => {}, stderr: () => {}, makeGenpageSdk: (e, d) => there(INSTANCE, { ...d, httpClient: env.http, sleep: async () => {}, random: () => 0 }) });
   assert.deepStrictEqual([out.ok, out.code, env.sent], [false, 'deployed-changed', []], JSON.stringify(out));
+});
+
+// Every stop of an upload run again, and each way it names, followed to the letter: the command goes on, or the page is finished with their change in it. Off (the ways before):
+// a turn that was never sent is told to wait for it, and stops for ever; the ways of a turn whose command cannot change name flags it refuses.
+test('each way a stop names works: with no turn, with one refused before its send, refused by the service, or sent and lost, for each field', async () => {
+  const dir = makeTempDir('republish-ways-');
+  const list = (kind, name) => { const file = path.join(dir, `${kind}-${name}.json`); fs.writeFileSync(file, JSON.stringify([{ name }])); return [`--${kind}`, file]; };
+  const commandOf = (n) => ['--name', `Overview ${n}`, '--data-sources', 'account', '--model', `model-${n}`, ...list('connectors', `c${n}`), ...list('actions', `a${n}`)];
+  const [A, B] = [commandOf('a'), commandOf('b')];
+  const [SOURCE_A, SOURCE_B] = ['Stock, edited', 'Stock, edited again'].map((text) => SOURCE.replace('Stock', text));
+  const rename = (env, name) => Object.assign(env.server.state.projects.get(env.page()), { name, etag: env.server.nextEtag(), version: env.server.nextVersion(), draft: true });
+  const FIELDS = {
+    name: { change: (env) => rename(env, 'Theirs'), back: (env, n) => rename(env, `Overview ${n}`) },
+    model: { change: (env) => setConfig(env, env.page(), { model: 'theirs' }), back: (env, n) => setConfig(env, env.page(), { model: `model-${n}` }) },
+    'data sources': { change: (env) => setConfig(env, env.page(), { dataSources: [] }) },
+    'connector bindings': { change: (env) => setConfig(env, env.page(), { connectorBindings: [{ name: 'theirs' }] }) },
+    'Custom API bindings': { change: (env) => setConfig(env, env.page(), { actionBindings: [{ name: 'theirs' }] }) },
+    'compiled output': { change: (env) => env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.compiled', 'export const theirs = 1;') },
+    source: { change: (env) => env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE.replace('Stock', 'Theirs')) },
+  };
+  const copy = (map) => new Map([...map].map(([id, row]) => [id, { ...row }]));
+  const CASES = {
+    'no turn': { before: async () => {} },
+    'a turn that stops before its first send': { turn: true, before: async () => {} },
+    'a turn that stopped before its send, twice': { turn: true, open: true, stopped: 2, before: async () => {} },
+    'a turn the service refused': { turn: true, open: true, before: async (env, run) => { env.fault = { at: '/$batch', refused: true }; failed(await run()); } },
+    'a turn sent and lost': { turn: true, open: true, late: true, before: async (env, run) => { env.fault = { at: '/$batch', strand: true }; failed(await run()); } },
+    'a turn sent, lost and arrived': { turn: true, before: async (env, run) => { env.fault = LOST; failed(await run()); } },
+  };
+  for (const [name, { turn, open, stopped = 0, late, before }] of Object.entries(CASES)) {
+    const env = await owedUpdate({ args: A });
+    env.prompt = 'the edit of the turn';
+    const run = (...extra) => { fs.writeFileSync(env.file, SOURCE_B); return env.again(...B, ...extra); };
+    const TURN_ID = turn ? ['--turn-id', TURN] : [];
+    await before(env, () => run(...TURN_ID));
+    const record = path.join(env.dir, '.maker-workspace', 'turns', `${TURN}.json`);
+    const saved = { record: fs.existsSync(record), state: Object.fromEntries(Object.entries(env.server.state).map(([key, value]) => [key, value instanceof Map ? copy(value) : value])), live: new Map(env.server.publishedPages), marker: readMarker(env.file) };
+    for (const [field, { change, back }] of Object.entries(FIELDS)) {
+      const what = `${name}, ${field}`;
+      const reset = () => {
+        env.server.state = Object.fromEntries(Object.entries(saved.state).map(([key, value]) => [key, value instanceof Map ? copy(value) : value]));
+        env.server.publishedPages = new Map(saved.live);
+        writeMarker(env.file, saved.marker);
+        if (!saved.record) fs.rmSync(record, { force: true });
+        change(env);
+        env.sent = [];
+      };
+      reset();
+      for (let n = 0; n < stopped; n += 1) failed(await run(...TURN_ID));
+      const out = failed(await run(...TURN_ID));
+      assert.deepStrictEqual([out.code, env.sent], ['deployed-changed', []], `${what}: ${JSON.stringify(out)}`);
+      const said = out.error;
+      // A changed source is found before the turn is recorded, so a turn with no record yet is not bound to this command by the stop.
+      const bound = Boolean(turn) && (saved.record || field !== 'source');
+      const settles = Boolean(open) && bound;
+      const finished = (how) => {
+        const live = layersOf(env, env.page())[1];
+        const { model, dataSources, connectorBindings, actionBindings } = JSON.parse(live['config.json']);
+        assert.deepStrictEqual([live['src/pages/page.tsx'], env.server.publishedPages.get(env.page()).project.name, model, dataSources, connectorBindings, actionBindings], [SOURCE_B, 'Overview b', 'model-b', ['account'], [{ name: 'cb' }], [{ name: 'ab' }]], `${what}, ${how}`);
+        assert.ok(!live['src/pages/page.compiled'].includes('theirs'), what);
+      };
+      const edits = () => env.server.messagesOf(env.page()).filter((m) => m.message === 'the edit of the turn').length;
+      let ways = 0;
+
+      if (/To keep (?:that change|it), review (?:it|the page) and publish/.test(said)) {
+        ways += 1;
+        env.server.otherWorkspacePublishes(env.page());
+        assert.deepStrictEqual(layersOf(env, env.page())[0], layersOf(env, env.page())[1], `${what}: their page is live`);
+      }
+      assert.strictEqual(/What works in both cases/.test(said), settles, `${what}: ${said}`);
+      if (settles) {
+        assert.match(said, /either stopped before it sent this edit, or sent it and got no answer; then it can still arrive/);
+        for (const arrives of late ? ['before', 'after'] : ['never']) {
+          ways += 1;
+          reset();
+          const inMaker = /put the page back - in Maker, set the (.+?) to what (this command|your last answered upload of the page) gives, and save it - and then run this same command again, unchanged/.exec(said);
+          if (inMaker) { assert.strictEqual(inMaker[1], field); back(env, inMaker[2] === 'this command' ? 'b' : 'a'); } else {
+            assert.match(said, /put the page back - run the command of your last answered upload of the page again, with its code file as it was then, --overwrite-deployed added and --turn-id left out - and then run this same command again, unchanged/);
+            fs.writeFileSync(env.file, SOURCE_A);
+            env.prompt = 'the upload before';
+            ok(await env.again(...A, '--overwrite-deployed'));
+            env.prompt = 'the edit of the turn';
+          }
+          const land = env.land;
+          if (arrives === 'before') await land();
+          ok(await run(...TURN_ID));
+          if (arrives === 'after') await land();
+          finished(`finishing the turn, the lost send arriving ${arrives}`);
+          assert.strictEqual(edits(), 1, `${what}: the history holds the edit once`);
+        }
+      } else {
+        const over = / --overwrite-deployed added/.test(said);
+        assert.ok(over, `${what}: ${said}`);
+        ways += 1;
+        reset();
+        assert.strictEqual(/--turn-id left out/.test(said), bound, `${what}: ${said}`);
+        ok(await run('--overwrite-deployed', ...(/--turn-id left out/.test(said) ? [] : TURN_ID)));
+        finished('replacing it');
+      }
+      const without = /run this same command again without ((?:--[a-z-]+)(?: and --[a-z-]+)*)/.exec(said);
+      if (without) {
+        ways += 1;
+        reset();
+        fs.writeFileSync(env.file, SOURCE_B);
+        const left = without[1].split(' and ').filter((flag) => flag !== '--turn-id');
+        ok(await uploadMain(['--env', INSTANCE, '--app-id', APP_ID, '--app-dir', env.dir, '--code-file', env.file, '--prompt', env.prompt, '--agent-message', 'm', '--page-id', env.page(), ...B.filter((_, at) => !left.includes(B[at - (at % 2)]))], env.deps));
+        assert.strictEqual(sourceOf(env), SOURCE_B);
+      }
+      assert.ok(ways >= 2, `${what}: a way to keep it and one to replace it`);
+    }
+  }
 });

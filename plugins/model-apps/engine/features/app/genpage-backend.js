@@ -1020,7 +1020,8 @@ function createGenpageBackend(host) {
           if (applied || compiledSent) {
             const own = turnReq.request.specBindings ? { connectorBindings: page.connectorBindings, actionBindings: page.actionBindings } : {};
             const wanted = applied ? { ...fields, ...own, ...Object.fromEntries(edits.map((e) => [e.key, e.value])) } : page;
-            finishingPage().changedSinceSent({ sent: { ...finishingPage().contentMarks(wanted, sha256Of), runtime: compiledSent || null }, later: compiledNow ? [compiledNow] : [] }, page, id, sha256Of);
+            const mine = compiledNow && compiledNow.runtime === finishingPage().contentMarks(page, sha256Of).runtime ? compiledNow.runtime : compiledSent || null;
+            finishingPage().changedSinceSent({ sent: { ...finishingPage().contentMarks(wanted, sha256Of), runtime: mine } }, page, id, sha256Of);
           }
           if (gateFirst) await gate();
           if (edits.length) {

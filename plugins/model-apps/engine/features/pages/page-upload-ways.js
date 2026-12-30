@@ -104,19 +104,24 @@ function uploadWays({ flags, pageId, solution, draft, creating, finishing, recor
 // The page this run was to finish, or to publish again, is no longer what the run that wrote it sent (features/app/finishing-page.js changedSinceSent; `error`): nothing
 // was written. The maker decides whose version stays; each way finishes the page. `replaceable`: a base marker says that the page is this upload's to finish, which
 // is what lets a run that names it write over it. `error.leaveOut`: the changed fields this command could leave out and still have an edit to write (changedUnderEdits).
-// A way that changes the command is never one of the same turn: a turn id names one request. Nor is it offered while an earlier send of the turn may still arrive
-// (`error.turnOpen`): it would land over what was sent another way, and the history would hold the edit twice. The turn is finished, or seen to have arrived, first.
+// A way that changes the command is never one of the same turn: a turn id names one request. Nor is it offered while the page's history does not hold the turn
+// (`error.turnOpen`): an earlier send of it could land over what was sent another way, and the history would hold the edit twice (settleTurn).
 const GIVEN_BY = { name: ['name', 'name-file'], dataSources: ['data-sources', 'clear-data-sources'], model: ['model'], connectorBindings: ['connectors'], actionBindings: ['actions'] };
+// What works whether the earlier runs of a turn stopped before their send or sent it and got no answer, which cannot be told apart: the page put back to a state of ours, and the
+// very same command. Its send carries the ids of the earlier one, so of the two only one can land.
+const settleTurn = (inMaker) => ` To replace it, finish the turn first. An earlier run under this turn id either stopped before it sent this edit, or sent it and got no answer; then it can still arrive. What works in both cases: put the page back - ${inMaker || 'run the command of your last answered upload of the page again, with its code file as it was then, --overwrite-deployed added and --turn-id left out'} - and then run this same command again, unchanged. Make any other change after that, as an edit of its own.`;
+// The ways on from a source someone changed, which the upload finds before anything else (page-upload.js). `held`: the turn has a record, so its command cannot change; `arrived`: the history holds it.
+const changedSourceWays = (held, arrived) => `To keep it, review the page and publish it in Maker.${held && !arrived ? settleTurn()
+  : ` To replace the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added${held ? ' and --turn-id left out' : ''}.`}`;
 function changedPageWays(error, { flags, pageId, solution, placing, replaceable }) {
   const views = flags['app-id'] && error.readsTables ? `, then run ${placePage(flags, pageId, ' --views-only')} for the default views of the tables it reads` : '';
   const added = [flags['page-id'] ? '' : `--page-id ${pageId}`, '--overwrite-deployed'].filter(Boolean).join(' and ');
   const newTurn = flags['turn-id'] ? ' and --turn-id left out' : '';
   const leaveOut = (error.leaveOut || []).flatMap((key) => GIVEN_BY[key]).filter((flag) => flags[flag] !== undefined);
   const without = [...leaveOut, ...(flags['turn-id'] ? ['turn-id'] : [])].map((flag) => `--${flag}`).join(' and ');
-  const settable = error.putBack === true && error.differing.every((name) => ['name', 'model', 'data sources'].includes(name));
-  const settle = ` An earlier run under this turn id may have sent this edit, and it can still arrive, so do not send it another way yet: finish the turn first. ${settable
-    ? `In Maker, put the ${error.differing.join(', ')} back to what this command gives, save the page, and run` : 'Run'} this same command again, unchanged: ${settable ? 'it finishes the turn, or, once' : 'once'} the page's history holds the edit, says how to go on. Make any other change after that, as an edit of its own.`;
-  return `${error.message} To keep that change, review it and publish page ${pageId} in Maker${placing ? `, then run ${placePage(flags, pageId)}` : views}${solution ? `, and then ${joinSolution(flags, pageId, solution)}` : ''}.${flags['turn-id'] ? ' That finishes the page, not the turn: this command, run again under its turn id, still stops here.' : ''}`
+  const settable = (error.putBack || error.first) && error.differing.every((name) => ['name', 'model'].includes(name));
+  const settle = settleTurn(settable && `in Maker, set the ${error.differing.join(' and the ')} to what ${error.putBack ? 'this command' : 'your last answered upload of the page'} gives, and save it`);
+  return `${error.message} To keep ${error.differing.length ? 'that change' : 'what it holds'}, review it and publish page ${pageId} in Maker${placing ? `, then run ${placePage(flags, pageId)}` : views}${solution ? `, and then ${joinSolution(flags, pageId, solution)}` : ''}.${flags['turn-id'] ? ' That finishes the page, not the turn: this command, run again under its turn id, still stops here.' : ''}`
     + (error.turnOpen ? settle : replaceable ? ` To replace it with what this command gives, run this same command again with ${added} added${newTurn} (what the command leaves out stays as the page has it).` : '')
     + (leaveOut.length && !error.turnOpen ? ` To keep it and still save the rest of this command's edit, review it and run this same command again without ${without}: the page is then published with the ${error.differing.join(', ')} it has now.` : '');
 }
@@ -127,4 +132,4 @@ const publishedUnread = (error, { flags, pageId, solution }) => `${error.message
 // The write got no answer, and the marker that tells the next run it was this maker's could not be written (`error`).
 const notOnRecord = (error, flags, pageId) => ` The base marker beside ${flags['code-file']} could not record this write either (${(error && error.message) || error}), so the next run cannot tell it from someone else's change. Before you run it again, open page ${pageId} in Maker and look at its code and its settings: if they are what this command gave, the write arrived, and a stop with deployed-changed is over your own change.`;
 
-module.exports = { uploadWays, changedPageWays, publishedUnread, notOnRecord, placePage, joinSolution };
+module.exports = { uploadWays, changedPageWays, changedSourceWays, publishedUnread, notOnRecord, placePage, joinSolution };

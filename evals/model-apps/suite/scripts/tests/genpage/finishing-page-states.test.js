@@ -87,17 +87,14 @@ test('a value that was someone else\u2019s when a lost write left it alone is no
   await stops(marker, { ...page, model: ONE.model }, { source: 'next', model: 'next' });
 });
 
-test('entries of an earlier build, which name only what a write changed, are read over the state they were sent over where that is certain', async () => {
-  const changed = (...keys) => Object.fromEntries(keys.map((key) => [key, key === 'source' ? pageHash(TWO.source) : marksOf(TWO)[key]]));
-  const whole = { ...markerOf(ONE), later: [changed(...FIELDS)] };
-  for (const page of [ONE, TWO]) await goesOn(whole, page, fieldsOf(THREE));
-  await stops(whole, { ...TWO, model: ONE.model }, fieldsOf(TWO));
-  const some = { ...markerOf(ONE), later: [changed('source', 'runtime')] };
-  await goesOn(some, { ...ONE, source: TWO.source, runtime: TWO.runtime }, fieldsOf(THREE));
-  // The second may have been sent over the first or not: the page it left is not known, so neither is taken for ours.
-  const unsure = { ...markerOf(ONE), later: [changed('source', 'runtime'), changed('model')] };
-  await goesOn(unsure, { ...ONE, source: TWO.source, runtime: TWO.runtime }, fieldsOf(THREE));
-  for (const page of [{ ...ONE, model: TWO.model }, { ...ONE, source: TWO.source, runtime: TWO.runtime, model: TWO.model }]) await stops(unsure, page, fieldsOf(THREE));
+test('a record of a lost write that is no whole state vouches for no page, not even for the state before it', async () => {
+  const { recorded } = await run(markerOf(ONE), ONE, fieldsOf(TWO), TWO.runtime);
+  const { name, ...part } = recorded;
+  for (const later of [[part], [{}], [recorded, part]]) {
+    for (const page of [ONE, TWO, { ...TWO, model: ONE.model }]) for (const command of [ONE, TWO, THREE].map(fieldsOf)) {
+      await assert.rejects(run({ ...markerOf(ONE), later }, page, command, 'next'), (e) => e.code === 'deployed-changed' && /holds a record of a write to it that cannot be read/.test(e.message));
+    }
+  }
 });
 
 test('a compiled output that is on no record is not compared, in any state', async () => {

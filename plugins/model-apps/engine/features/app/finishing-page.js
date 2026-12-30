@@ -8,7 +8,7 @@
 // update that runs again after its publish failed and has something to write, over the fields it writes (changedUnderEdits).
 // The page is held to what the earlier run SENT, never to what was read back after it: a value that reads back different may as well be someone's save, so a service that
 // rewrote what it was sent stops these runs too.
-const { contentMarks, keysDiffering, namesOf, marksDiffering } = require('../../state/page-content-marks.js');
+const { contentMarks, keysDiffering, namesOf, marksDiffering, areMarks } = require('../../state/page-content-marks.js');
 const { normalizePageText } = require('../../state/genpage-base.js');
 const { decodeBase64 } = require('../../support/base64.js');
 const { genpageError } = require('../pages/content.js');
@@ -26,14 +26,13 @@ function heldBy(finishing, fields, turnOpen, hash) {
 
 // The states our own sends can have left the page in, each WHOLE. An upload writes the page's name, files and turn as one change set or is refused (it records two messages, which
 // the SDK sends no other way), so a send leaves the page as it was or as it made it, and nothing in between. Values of two sends side by side are therefore someone else's work.
-// An entry of `later` that names only what its write changed (an earlier build wrote those) says nothing of the page under it: it counts only where every state before it agrees on that.
+// With an entry of `later` that is no whole state, no page can be vouched for: the one state then is one no page holds.
 // `now`: the page's marks, the source hashed as the base marker's is, so line endings and a byte order mark are no change.
 function ownStates({ sent, later = [], sourceSha256 }, page, hash) {
   const raw = contentMarks(page, hash);
   const now = { ...raw, source: hash(normalizePageText(page.source)) };
   const first = { ...sent, source: raw.source === sent.source ? now.source : sourceSha256 || sent.source };
-  const states = later.reduce((known, marks) => (known.every((state) => Object.keys(sent).every((key) => key in marks || state[key] === first[key])) ? [...known, { ...first, ...marks }] : known), [first]);
-  return { states, now };
+  return { states: later.every(areMarks) ? [first, ...later] : [Object.fromEntries(Object.keys(first).map((key) => [key, SOMEONE_ELSES]))], now };
 }
 
 // The state the page is in, or nearest to (the newest of those equally near), and the fields that say it is not that one. `writes`: a run that writes only these leaves the others
@@ -46,8 +45,8 @@ function nearestState({ states, now }, writes) {
 
 function changedSinceSent(held, page, pageId, hash) {
   const known = ownStates(held, page, hash);
-  const { conflicts } = nearestState(known);
-  if (conflicts.length) throw changed(held, page, pageId, conflicts, known);
+  const nearest = nearestState(known);
+  if (nearest.conflicts.length) throw changed(held, page, pageId, nearest, known);
 }
 
 // Whether a run told to replace what the page holds has its compiled output made again: 'missing', or 'changed' - the SDK would keep that one, so it is taken out of the copy first.
@@ -79,24 +78,26 @@ async function beforeSend(sdk, held, page, pageId, hash, edits, refused) {
 
 // The same for an update that has something to write, over what it writes. The copy compared is the very one it writes from; the upload compared an earlier read.
 function changedUnderEdits(held, page, pageId, known, writes) {
-  const { conflicts } = nearestState(known, writes);
+  const nearest = nearestState(known, writes);
+  const { conflicts } = nearest;
   if (!conflicts.length) return;
   // Leaving the conflicting fields out of the command is a way on only when each is one it writes and can leave out, something else is left to write - with nothing left, the
   // next run is held to every field and stops again - and that run would go on.
   const left = writes.filter((key) => !conflicts.includes(key));
   const leaves = conflicts.every((key) => writes.includes(key) && key !== 'source' && key !== 'runtime') && left.some((key) => key !== 'runtime');
-  throw changed(held, page, pageId, conflicts, known, { leaveOut: leaves && !nearestState(known, left).conflicts.length ? conflicts : [] });
+  throw changed(held, page, pageId, nearest, known, { leaveOut: leaves && !nearestState(known, left).conflicts.length ? conflicts : [] });
 }
 
 // The upload words the way on from what the error carries (features/pages/page-upload-ways.js changedPageWays).
-// `putBack`: with these fields put back to what this command gives, the same command goes on.
-function changed({ sent, given = {}, turnOpen }, page, pageId, conflicts, { states, now }, more) {
-  const differing = namesOf(conflicts);
+// `putBack`: with these fields put back to what this command gives, the same command goes on; `first`: put back to what the earlier run sent, it does.
+function changed({ sent, given = {}, turnOpen }, page, pageId, { state, conflicts }, { states, now }, more) {
+  const vouched = state.source !== SOMEONE_ELSES;
+  const differing = vouched ? namesOf(conflicts) : [];
   const then = { ...now, ...Object.fromEntries(conflicts.map((key) => [key, given[key]])) };
   const writes = Object.keys(given).filter((key) => given[key] !== then[key]);
   const putBack = conflicts.every((key) => key in given) && !nearestState({ states, now: then }, writes.length ? [...writes, 'runtime'] : undefined).conflicts.length;
-  return genpageError(`page ${pageId} was changed since the run that wrote it: it does not hold the ${differing.join(', ')} that run sent. Nothing was changed.`,
-    { code: 'deployed-changed', outcome: 'nothing', pageId, sent, differing, readsTables: Array.isArray(page.dataSources) && page.dataSources.length > 0, turnOpen: turnOpen === true, putBack, ...more });
+  return genpageError(`page ${pageId} ${vouched ? `was changed since the run that wrote it: it does not hold the ${differing.join(', ')} that run sent` : 'may have been changed: the base marker holds a record of a write to it that cannot be read'}. Nothing was changed.`,
+    { code: 'deployed-changed', outcome: 'nothing', pageId, sent, differing, readsTables: Array.isArray(page.dataSources) && page.dataSources.length > 0, turnOpen: turnOpen === true, putBack, first: vouched && state === states[0], ...more });
 }
 
 // The stop of a run that cannot tell what is published. `what` could not be read, and `why`; `code`: publish-owed for a run that finishes an earlier one's publish.

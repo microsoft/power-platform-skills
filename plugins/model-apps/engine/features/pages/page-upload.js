@@ -13,7 +13,7 @@ const { takePorts } = require('../../support/required-ports.js');
 const { PAGE_UPLOAD_PORTS } = require('../../contract/page-upload-ports.js');
 const { dataSourcesOf, createdFieldsOf } = require('./content.js');
 const { contentMarks } = require('../../state/page-content-marks.js');
-const { uploadWays, changedPageWays, publishedUnread, notOnRecord } = require('./page-upload-ways.js');
+const { uploadWays, changedPageWays, changedSourceWays, publishedUnread, notOnRecord } = require('./page-upload-ways.js');
 const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelWarning } = require('./griffel-styles.js');
 const { checkPageName } = require('./page-name-taken.js');
 // The first phase, and what the second reads again under a turn, are the checks' own module.
@@ -147,7 +147,7 @@ function deployUpload(prepared, taken, now) {
   const kind = turnId ? now : prepared;
   return deploy({
     ...prepared, genpage, base,
-    completing: kind.completing, updating: kind.updating, resumesCreate: kind.resumesCreate,
+    completing: kind.completing, updating: kind.updating, resumesCreate: kind.resumesCreate, turnHeld: kind.turnHeld,
   });
 }
 
@@ -172,7 +172,7 @@ function uploadCompletion({ ok, payload, error } = {}) {
 // Everything after the flags and the files have been read and checked: an update's guards, the write, the base marker and the placement in an
 // app. It RETURNS what to report - { ok, payload } - instead of reporting it, so that the command line can remove the backend's workspace first.
 async function deploy(context) {
-  const { flags, genpage, base, completing, checkedText, styleProblems, griffelWords, stylesRefusal, prompt, agentMessage, pageName, bindings, clearDataSources, overwriteDeployed, addToSitemap, draft, turnId, updating, resumesCreate } = context;
+  const { flags, genpage, base, completing, checkedText, styleProblems, griffelWords, stylesRefusal, prompt, agentMessage, pageName, bindings, clearDataSources, overwriteDeployed, addToSitemap, draft, turnId, updating, resumesCreate, turnHeld } = context;
   // A draft asks the backend for a save and no publish, of the page and of every placement this upload makes (see the header).
   const draftAsk = draft ? { publish: false } : {};
   const done = (ok, payload) => ({ ok, payload });
@@ -312,10 +312,10 @@ async function deploy(context) {
         });
       }
       const own = ((completing || owedMarker || {}).later || []).some((marks) => marks.source === base.pageHash(probe.deployedText)); // of this maker's write whose answer was lost
-      if (cmp.deployed === 'changed' && !own) {
+      const arrived = Boolean(turnHeld) && (deployed.conversation || []).some((entry) => entry.sender === 'user' && entry.message === prompt.value); // the turn: a page with its very source is its work
+      if (cmp.deployed === 'changed' && !own && !(arrived && base.pageHash(checkedText) === base.pageHash(probe.deployedText))) {
         const lines = base.lineDelta(checkedText, probe.deployedText);
-        let deployedCopy;
-        let copyError;
+        let deployedCopy, copyError;
         try {
           const copyPath = base.deployedCopyPath(flags['code-file']);
           base.writeText(copyPath, probe.deployedText);
@@ -335,7 +335,7 @@ async function deploy(context) {
             + 'because this upload would discard those edits. '
             + (deployedCopy ? `A copy of the deployed page is at ${deployedCopy}. ` : '')
             + (copyError ? `The deployed copy could not be written (${copyError}). ` : '')
-            + 'Merge it, or pass --overwrite-deployed to replace the deployed page deliberately.',
+            + changedSourceWays(turnHeld, arrived),
         });
       }
     }
