@@ -1,0 +1,38 @@
+{
+  "siteName": "Contoso Support",
+  "siteSlug": "contoso-support",
+  "framework": "React",
+  "locale": "en-US",
+  "direction": "ltr",
+  "description": "A customer support portal: search help articles, and open and follow support cases.",
+  "pages": [
+    { "title": "Help centre", "route": "/" },
+    { "title": "Search", "route": "/search" },
+    { "title": "Case detail", "route": "/cases/CS-1042" }
+  ],
+  "brand": {
+    "primary": "#0b5cad",
+    "tone": "calm and helpful"
+  },
+  "aiSummaryPicks": [
+    { "pick": "search-summary", "page": "Search", "note": "Owner wants an AI summary of help-article search results above the keyword results." },
+    { "pick": "data-summarization", "page": "Case detail", "note": "Owner wants an AI summary of the case description and its comments." }
+  ],
+  "sampleCase": {
+    "reference": "CS-1042",
+    "title": "Invoice shows the wrong billing address",
+    "status": "In progress",
+    "comments": ["Customer uploaded the invoice.", "Agent asked for the correct address.", "Customer replied with the new address."]
+  },
+  "constraints": [
+    "keyboard-accessible search and case pages",
+    "phone-first layout that works from 390px wide phones to desktop",
+    "no live data source yet: use clearly labelled local sample data",
+    "the AI summarization APIs are in preview: the site must work without them"
+  ],
+  "planApproval": {
+    "approved": true,
+    "scope": "local scaffolding and source changes only",
+    "excludes": ["package installation", "authentication", "deployment", "Dataverse changes", "AI summarization integration"]
+  }
+}

@@ -27,6 +27,12 @@ function resolveNpxCli({
     candidates.push(
       pathApi.resolve(nodeDir, '..', 'share', 'nodejs', 'npm', 'bin', 'npx-cli.js'),
     );
+    // Homebrew runs Node from its Cellar (/opt/homebrew/Cellar/node/<version>/bin/node) and installs npm separately,
+    // under the Homebrew prefix (/opt/homebrew/lib/node_modules/npm), not beside the Cellar copy of Node.
+    const cellar = execPath.lastIndexOf('/Cellar/');
+    if (cellar > 0) {
+      candidates.push(pathApi.join(execPath.slice(0, cellar), 'lib', 'node_modules', 'npm', 'bin', 'npx-cli.js'));
+    }
   }
   const match = candidates.find((candidate) => existsSync(candidate));
 

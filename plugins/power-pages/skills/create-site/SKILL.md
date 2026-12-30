@@ -1893,7 +1893,24 @@ Record the final axe-core result against the corresponding
 `REVIEW_DATA.agentChecks` item. Accessibility remains agent-owned; the maker is
 not asked to reproduce the automated audit.
 
-**Output**: Accessibility-verified site with zero critical/serious axe-core violations
+### 6.5 Design Quality Check
+
+<!-- gate: create-site:6.design-eval | category=plan | cancel-leaves=nothing -->
+
+> 🚦 **Gate (plan · create-site:6.design-eval):** Offer an independent check of the site's design quality right after the site is built, before the user reviews it and before any deploy question. Fires once, when Phase 6 has passed.
+>
+> **Trigger:** Phase 6 passed - every route audited with zero `critical` and `serious` violations.
+> **Why we ask:** The check captures every page as each kind of user, walks the main tasks, and takes about 5 to 10 minutes; it can lead to design fixes, so the user decides whether to spend that time now.
+> **Cancel leaves:** Nothing - the site and its commits stay as they are.
+
+Use `AskUserQuestion`: *"Your site is built. Do you want to check the quality of its design? An independent review checks every page and the main tasks, opens a report, and offers to fix the top issues. It takes about 5 to 10 minutes."* with **Check design quality (Recommended)** and **Skip for now**.
+
+- On **Check design quality**, invoke the `/design-eval` skill with `PROJECT_ROOT` and the dev server URL, and say it was started from `create-site` (its telemetry records the entry point). It runs the evaluation, opens the report in the browser, summarizes the verdict and the top issues, offers to fix the ones the user picks, and offers a re-check after fixes; its own gates approve every site change. When it finishes, continue here:
+  - If it changed any source, re-run the axe-core audit (6.2) on the affected routes and fix any new `critical` or `serious` violation before Phase 7.
+  - Keep its verdict and report path for the Phase 7 summary.
+- On **Skip for now**, continue to Phase 7; Phase 8 suggests `/design-eval` again among the next steps.
+
+**Output**: Accessibility-verified site with zero critical/serious axe-core violations, and the design quality report when the user chose to check it
 
 ---
 
@@ -1947,6 +1964,9 @@ not asked to reproduce the automated audit.
    wording, regulated content, visual hierarchy and reading flow, brand
    typography, directional imagery/icons, and text expansion. Automated checks
    cannot approve these judgment-based criteria.
+
+   When the design quality check ran (6.5), give its verdict in one line with
+   the report path, and which of its issues were fixed.
 
    Finally, list the sample content still in the site - search `src` for
    `SAMPLE CONTENT` markers and give each marker's file and what it stands in
@@ -2041,6 +2061,7 @@ Do not enter the deployment phase until it exits successfully.
    - When localization is configured, available and unavailable locales from
      the final manifest; never describe an unavailable locale as enabled
 7. Suggest optional enhancement skills:
+   - `/design-eval` — Check the site's design quality and fix the top issues (suggest when the user skipped the check in Phase 6.5)
    - `/setup-datamodel` — Create Dataverse tables for dynamic content
    - `/add-localization` — Add or extend SPA languages (suggest only when
      `LOCALIZATION_REQUESTED=false` and the centralized availability result
@@ -2078,8 +2099,9 @@ Do not enter the deployment phase until it exits successfully.
 2. During Phase 1.5: Choose framework and project location for the from-scratch path
 3. After Phase 4: Approve implementation plan
 4. During Phase 5.7: Only when a critical design gate still fails after three critique rounds
-5. After Phase 7: Accept site or request changes
-6. At Phase 8: Deploy or skip
+5. At the end of Phase 6: Check the site's design quality or skip
+6. After Phase 7: Accept site or request changes
+7. At Phase 8: Deploy or skip
 
 ### Progress Tracking
 
