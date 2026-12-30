@@ -750,8 +750,8 @@ s266 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq adf13c0e-66ab-40fd-b9
 s267 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'&$top=1 #-
   <- s266 200 #ca0130215d39
   <- s267 200 #a0e394db66ed
-s268 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes #-
-  <- s268 200 #13d40a4abe70
+s268 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus #-
+  <- s268 200 #e14b01e4964c
 s269 GET /uxagentprojects?$select=uxagentprojectid,name #-
 s270 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
 s271 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
