@@ -4,9 +4,9 @@
 
 ---
 
-## Cross-Platform Font Presets (Preferred — App-Owned `@expo-google-fonts/*` + Host Font Engine)
+## Cross-Platform Font Presets (App-Side `expo-font` + `@expo-google-fonts/*`)
 
-`@microsoft/power-apps-native-host` ships a cross-platform font engine (`createPowerAppsFontPreset`, `createPowerAppsFont`, and automatic `PowerAppsProvider` font loading) with **zero bundled third-party font binaries**. Each app installs only the pure-JS `@expo-google-fonts/<family>` package(s) it chooses (zero native code, zero Dev Player fingerprint drift, and `react-native-legal` automatically displays the exact SIL OFL 1.1 license in the app's native Third-Party Licenses screen):
+`expo-font` and `expo-asset` are already direct template dependencies, so custom fonts load **100% app-side** with zero changes to `@microsoft/power-apps-native-host`. Each app installs only the pure-JS `@expo-google-fonts/<family>` package(s) it chooses (zero native code, zero Dev Player fingerprint drift, and `react-native-legal` automatically surfaces the exact SIL OFL 1.1 license in the app's native Third-Party Licenses screen):
 
 | Preset | Package(s) (pure JS + `.ttf`) | Pairing | Best for |
 | --- | --- | --- | --- |
@@ -19,36 +19,19 @@
 | `industrial` | `@expo-google-fonts/jetbrains-mono` | `Inter` + `JetBrains Mono` codes | Field inspections, dispatch, warehouse, IoT |
 | `data` | `@expo-google-fonts/ibm-plex-sans`, `@expo-google-fonts/ibm-plex-mono` | `IBM Plex Sans` + `IBM Plex Mono` | Clinical, aviation, finance ops, dense schedules |
 
-After approval, install the chosen pure-JS package (`npm install @expo-google-fonts/lora`) and wire `tamagui.config.ts` (zero edits to `app/_layout.tsx` needed — `PowerAppsProvider` loads native weights via `expo-font` and registers true weight-aware `@font-face` rules on web automatically):
+After approval, install the chosen pure-JS package (for example `npm install @expo-google-fonts/lora`) and run `apply-look.js` (with `--direction <dir>` or `--font-preset <id>`). `apply-look.js`:
 
-```ts
-// tamagui.config.ts (inside CUSTOMIZATION START..END)
-import { Lora_600SemiBold, Lora_700Bold } from '@expo-google-fonts/lora';
-import {
-  createPowerAppsFontPreset,
-  createPowerAppsTamaguiConfig,
-  withPowerAppsSemanticAliases,
-} from '@microsoft/power-apps-native-host/config/tamaguiConfig';
+1. Writes an app-owned `brand/fonts.ts` that preserves the merged Tamagui v5+v6 font size/line-height scale, maps every numeric weight `100..900` to the nearest loaded alias in Tamagui's `face` contract on iOS/Android, calls `expo-font`'s `useFonts` with a 1500ms startup safety fallback, and registers weight-aware `@font-face` rules on web without blocking SSR or hydration.
+2. Wires `fonts: appFonts` into `tamagui.config.ts` (inside `CUSTOMIZATION START..END`) and `const fontsReady = useAppFonts()` into `app/_layout.tsx` (`{fontsReady ? <Slot /> : null}`).
+3. When the preset's `@expo-google-fonts/*` package(s) are not yet installed, leaves the app cleanly on `Inter` and reports `recommendedFontPackages` in its JSON output.
 
-const fontPreset = createPowerAppsFontPreset({
-  id: 'editorial',
-  label: 'Editorial (Lora + Inter)',
-  heading: { family: 'Lora', weights: { 600: Lora_600SemiBold, 700: Lora_700Bold } },
-});
+Shared components in `@/components` (`ScreenHeader`, `Hero`, `SectionHeader`, `ModalHeader`, `BottomSheet`, `MediaCard`, `EmptyState`, `ErrorState`) already use `fontFamily="heading"`; use `className="font-heading"` for screen display titles and `className="font-mono"` for operational codes, order numbers, bays, and IDs.
 
-const customConfig = {
-  fontPreset,
-  themes: { ...defaultConfig.themes, light: appLightTheme, dark: appDarkTheme },
-};
-```
-
-`apply-look.js` wires `createPowerAppsFontPreset(...)` automatically (or accepts `--font-preset <id>`) whenever the installed host exports `createPowerAppsFontPreset` and the recipe's `@expo-google-fonts/*` package(s) are installed; when the font package is not yet installed, `apply-look.js` leaves the app cleanly on `Inter` and reports `recommendedFontPackages` in its JSON output. Shared components in `@/components` (`ScreenHeader`, `Hero`, `SectionHeader`, `ModalHeader`, `BottomSheet`, `MediaCard`, `EmptyState`, `ErrorState`) already use `fontFamily="heading"`; use `className="font-heading"` for screen display titles and `className="font-mono"` for operational codes, order numbers, bays, and IDs.
-
-Any other Google Font (`@expo-google-fonts/<name>`) or customer-supplied corporate `.ttf` (`{ 700: require('./assets/fonts/Brand-Bold.ttf') }`) works through the exact same `createPowerAppsFontPreset(...)` API.
+Any other Google Font (`@expo-google-fonts/<name>`) or customer-supplied corporate `.ttf` (`{ 700: require('../assets/fonts/Brand-Bold.ttf') }`) can be edited directly in `brand/fonts.ts` (once edited, `apply-look.js` will not overwrite custom font code unless `--replace` is passed).
 
 ---
 
-## Font Pairing Catalog (Manual / Older Hosts)
+## Font Pairing Catalog (Manual Setup)
 
 Choose based on `design-planning.md`. For static files, map every used numeric weight to its loaded alias through the installed Tamagui `face` contract; loading separate aliases does not connect them automatically. Preserve host-provided font mappings.
 

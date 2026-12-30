@@ -37,9 +37,10 @@ const COLOR_KEYS = [
 const MARKER = '// Written by apply-look.js';
 const HEX = /^#[0-9a-f]{6}$/i;
 
-// Curated Google Fonts recipes mapped to pure-JS `@expo-google-fonts/*` packages (Option A1).
-// Zero third-party font binaries ship in `@microsoft/power-apps-native-host`; each app installs
-// only the package(s) it uses so `react-native-legal` surfaces exact OFL-1.1 notices automatically.
+// Curated Google Fonts recipes mapped to pure-JS `@expo-google-fonts/*` packages.
+// Loaded 100% app-side via `expo-font` + `brand/fonts.ts` — zero changes to
+// `@microsoft/power-apps-native-host`, zero native fingerprint drift, and `react-native-legal`
+// surfaces exact SIL OFL 1.1 notices automatically from the installed app package(s).
 const FONT_PRESET_RECIPES = {
   default: null,
   editorial: {
@@ -128,23 +129,9 @@ const DIRECTION_FONT_PRESETS = {
   inspection: 'industrial',
 };
 
-function hostSupportsFontPresetEngine(root) {
-  const hostRoot = path.join(root, 'node_modules', '@microsoft', 'power-apps-native-host');
-  for (const rel of ['lib/commonjs/config/tamaguiConfig.js', 'lib/module/config/tamaguiConfig.js']) {
-    const file = path.join(hostRoot, rel);
-    if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('createPowerAppsFontPreset')) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function resolveInstalledFontPreset(root, requestedPreset) {
   const recipe = requestedPreset ? FONT_PRESET_RECIPES[requestedPreset] : null;
   if (!recipe) return { applied: null, recommendedPackages: [] };
-  if (!hostSupportsFontPresetEngine(root)) {
-    return { applied: null, recommendedPackages: [] };
-  }
   const missing = recipe.packages.filter(
     (pkg) => !fs.existsSync(path.join(root, 'node_modules', ...pkg.split('/'), 'package.json')),
   );
@@ -398,30 +385,173 @@ function replaceable(file) {
 
 const REGION = /\/\/ CUSTOMIZATION START[^\n]*\n([\s\S]*?)\/\/ CUSTOMIZATION END/;
 
-function formatFontPresetBlock(presetId) {
-  const recipe = presetId ? FONT_PRESET_RECIPES[presetId] : null;
-  if (!recipe) return '';
-  const roleLines = Object.entries(recipe.roles).map(([role, spec]) => {
+function brandFontsFile(presetId) {
+  const recipe = FONT_PRESET_RECIPES[presetId];
+  const roleEntries = Object.entries(recipe.roles).map(([role, spec]) => {
     const weights = Object.entries(spec.weights)
       .map(([w, sym]) => `${w}: ${sym}`)
       .join(', ');
     return `  ${role}: { family: '${spec.family}', weights: { ${weights} } },`;
   });
-  return `const fontPreset = createPowerAppsFontPreset({
-  id: '${recipe.id}',
-  label: '${recipe.label}',
-${roleLines.join('\n')}
-});
 
+  return `// Font preset: ${recipe.id} — ${recipe.label}
+import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
+import { Asset } from 'expo-asset';
+import * as ExpoFont from 'expo-font';
+import { defaultConfig } from '@tamagui/config/v5';
+import { defaultConfig as v6DefaultConfig } from '@tamagui/config/v6';
+${recipe.imports.join('\n')}
+
+type FontWeight = 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900;
+type FontRoleSpec = {
+  family: string;
+  weights: Partial<Record<FontWeight, ExpoFont.FontSource>>;
+};
+
+const ALL_WEIGHTS: readonly FontWeight[] = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+const WEB_NOOP_FONTS: Record<string, ExpoFont.FontSource> = {};
+
+const FONT_ROLES: Partial<Record<'heading' | 'body' | 'mono', FontRoleSpec>> = {
+${roleEntries.join('\n')}
+};
+
+function nearestWeight(weights: readonly FontWeight[], target: FontWeight): FontWeight {
+  let best = weights[0];
+  let bestDiff = Math.abs(best - target);
+  for (const w of weights) {
+    const diff = Math.abs(w - target);
+    if (diff < bestDiff || (diff === bestDiff && w > best)) {
+      best = w;
+      bestDiff = diff;
+    }
+  }
+  return best;
+}
+
+function resolveWebUri(source: unknown): string | null {
+  if (typeof source === 'string') return source || null;
+  if (typeof source === 'number') {
+    const asset = Asset.fromModule(source);
+    return asset?.uri || asset?.localUri || null;
+  }
+  if (source && typeof source === 'object') {
+    const obj = source as { uri?: unknown; localUri?: unknown; default?: unknown };
+    if (typeof obj.uri === 'number') return resolveWebUri(obj.uri);
+    if (typeof obj.uri === 'string' && obj.uri) return obj.uri;
+    if (typeof obj.localUri === 'string' && obj.localUri) return obj.localUri;
+    if (obj.default !== undefined && obj.default !== source) return resolveWebUri(obj.default);
+  }
+  return null;
+}
+
+// Keep the same v5+v6 font token merge as @microsoft/power-apps-native-host so Tamagui v3
+// components referencing named sizes ("xs", "sm", "base", "lg") resolve to numbers on native.
+const baseBodyFont = {
+  ...defaultConfig.fonts.body,
+  size: {
+    ...v6DefaultConfig.fonts.body.size,
+    ...defaultConfig.fonts.body.size,
+  },
+  lineHeight: {
+    ...v6DefaultConfig.fonts.body.lineHeight,
+    ...defaultConfig.fonts.body.lineHeight,
+  },
+};
+
+const baseHeadingFont = {
+  ...defaultConfig.fonts.heading,
+  size: {
+    ...v6DefaultConfig.fonts.heading.size,
+    ...defaultConfig.fonts.heading.size,
+  },
+  lineHeight: {
+    ...v6DefaultConfig.fonts.heading.lineHeight,
+    ...defaultConfig.fonts.heading.lineHeight,
+  },
+};
+
+const nativeFontSources: Record<string, ExpoFont.FontSource> = {};
+const webFontSpecs: Array<{ family: string; weight: FontWeight; source: ExpoFont.FontSource }> = [];
+
+function buildRoleFont<T extends typeof baseBodyFont | typeof baseHeadingFont>(base: T, spec: FontRoleSpec): T {
+  const weights = (Object.keys(spec.weights).map(Number) as FontWeight[]).sort((a, b) => a - b);
+  if (weights.length === 0) return base;
+  const aliasByWeight = new Map<FontWeight, string>();
+  for (const weight of weights) {
+    const source = spec.weights[weight];
+    if (source === undefined) continue;
+    const alias = \`\${spec.family}_\${weight}\`;
+    nativeFontSources[alias] = source;
+    aliasByWeight.set(weight, alias);
+    webFontSpecs.push({ family: spec.family, weight, source });
+  }
+  // Map every numeric weight 100..900 to the nearest loaded alias so iOS/Android never silently
+  // fall back to system fonts when a component requests an intermediate weight like 500 or 800.
+  const face: Record<number, { normal: string }> = {};
+  for (const w of ALL_WEIGHTS) {
+    const match = aliasByWeight.get(nearestWeight(weights, w));
+    if (match) face[w] = { normal: match };
+  }
+  return { ...base, family: spec.family, face };
+}
+
+export const appFonts = {
+  ...defaultConfig.fonts,
+  body: FONT_ROLES.body ? buildRoleFont(baseBodyFont, FONT_ROLES.body) : baseBodyFont,
+  heading: FONT_ROLES.heading ? buildRoleFont(baseHeadingFont, FONT_ROLES.heading) : baseHeadingFont,
+  mono: FONT_ROLES.mono ? buildRoleFont(baseBodyFont, FONT_ROLES.mono) : baseBodyFont,
+};
+
+/**
+ * Loads custom font weights via \`expo-font\` on iOS/Android (with a 1500ms safety fallback so a
+ * bad asset can never stall launch) and registers weight-aware \`@font-face\` rules on web without
+ * blocking SSR or hydration.
+ */
+export function useAppFonts(): boolean {
+  const [loaded, error] = ExpoFont.useFonts(Platform.OS === 'web' ? WEB_NOOP_FONTS : nativeFontSources);
+  const [timedOut, setTimedOut] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      if (typeof document !== 'undefined' && webFontSpecs.length > 0) {
+        const rules: string[] = [];
+        for (const entry of webFontSpecs) {
+          const uri = resolveWebUri(entry.source);
+          if (uri) {
+            rules.push(
+              \`@font-face{font-family:\${JSON.stringify(entry.family)};font-weight:\${entry.weight};font-style:normal;font-display:swap;src:url(\${JSON.stringify(uri)});}\`,
+            );
+          }
+        }
+        if (rules.length > 0) {
+          const id = 'powerapps-app-fonts';
+          let styleEl = document.getElementById(id) as HTMLStyleElement | null;
+          if (!styleEl) {
+            styleEl = document.createElement('style');
+            styleEl.id = id;
+            document.head?.appendChild(styleEl);
+          }
+          const css = rules.join('\\n');
+          if (styleEl.textContent !== css) styleEl.textContent = css;
+        }
+      }
+      return undefined;
+    }
+    if (loaded || error) return undefined;
+    const timer = setTimeout(() => setTimedOut(true), 1500);
+    return () => clearTimeout(timer);
+  }, [loaded, error]);
+
+  return Platform.OS === 'web' || loaded || Boolean(error) || timedOut;
+}
 `;
 }
 
-function buildThemeRegion(fontPreset) {
-  const recipe = fontPreset ? FONT_PRESET_RECIPES[fontPreset] : null;
-  const fontImports = recipe ? `${recipe.imports.join('\n')}\n` : '';
-  const fontBlock = formatFontPresetBlock(fontPreset);
-  const fontProp = recipe ? '  fontPreset,\n' : '';
-  return `${fontImports}import { tokens as brandTokens } from './brand/tokens';
+function buildThemeRegion(withAppFonts) {
+  const fontImport = withAppFonts ? "import { appFonts } from './brand/fonts';\n" : '';
+  const fontProp = withAppFonts ? '  fonts: appFonts,\n' : '';
+  return `${fontImport}import { tokens as brandTokens } from './brand/tokens';
 import { darkTokens } from './brand/tokens.dark';
 
 export const appLightTheme = withPowerAppsSemanticAliases(
@@ -434,7 +564,7 @@ export const appDarkTheme = withPowerAppsSemanticAliases(
   darkTokens.color,
 );
 
-${fontBlock}const customConfig = {
+const customConfig = {
 ${fontProp}  themes: {
     ...defaultConfig.themes,
     light: appLightTheme,
@@ -444,55 +574,18 @@ ${fontProp}  themes: {
 `;
 }
 
-/** True when the customization region was written by `apply-look.js` (with or without a fontPreset). */
+/** True when the customization region was written by `apply-look.js` (with or without `appFonts`). */
 function isManagedThemeRegion(region) {
-  if (!/from '\.\/brand\/tokens'/.test(region) || !/darkTokens\.color/.test(region) || !/export const appDarkTheme/.test(region)) {
-    return false;
-  }
-  const match = /\bid:\s*'([a-z-]+)'/.exec(region);
-  const existingPreset = match && FONT_PRESET_RECIPES[match[1]] ? match[1] : null;
-  return region === buildThemeRegion(existingPreset);
+  return region === buildThemeRegion(false) || region === buildThemeRegion(true);
 }
 
-const HOST_IMPORT_WITH_FONT_ENGINE = `import { defaultConfig } from '@tamagui/config/v5';
-import {
-  createPowerAppsFontPreset,
-  createPowerAppsTamaguiConfig,
-  withPowerAppsSemanticAliases,
-} from '@microsoft/power-apps-native-host/config/tamaguiConfig';
-`;
-
-const HOST_IMPORT_WITHOUT_FONT_ENGINE = `import { defaultConfig } from '@tamagui/config/v5';
-import {
-  createPowerAppsTamaguiConfig,
-  withPowerAppsSemanticAliases,
-} from '@microsoft/power-apps-native-host/config/tamaguiConfig';
-`;
-
-function syncHostFontImport(source, needsFontEngine) {
-  if (needsFontEngine) {
-    if (source.includes(HOST_IMPORT_WITHOUT_FONT_ENGINE)) {
-      return source.replace(HOST_IMPORT_WITHOUT_FONT_ENGINE, HOST_IMPORT_WITH_FONT_ENGINE);
-    }
-    return source;
-  }
-  if (source.includes(HOST_IMPORT_WITH_FONT_ENGINE)) {
-    return source.replace(HOST_IMPORT_WITH_FONT_ENGINE, HOST_IMPORT_WITHOUT_FONT_ENGINE);
-  }
-  return source;
-}
-
-/** The app's theme config with both palettes (and installed font preset) wired in, or null when the app has its own. */
-function wireThemeConfig(source, fontPreset = null) {
+/** The app's theme config with both palettes (and optional `brand/fonts.ts`) wired in, or null when the app has its own. */
+function wireThemeConfig(source, withAppFonts = false) {
   const region = REGION.exec(source)?.[1];
   if (region === undefined) return null;
-  const nextRegion = buildThemeRegion(fontPreset);
-  const needsFontEngine = Boolean(fontPreset && FONT_PRESET_RECIPES[fontPreset]);
+  const nextRegion = buildThemeRegion(withAppFonts);
   if (isManagedThemeRegion(region)) {
-    const updatedImports = syncHostFontImport(source, needsFontEngine);
-    return region === nextRegion && updatedImports === source
-      ? source
-      : updatedImports.replace(region, () => nextRegion);
+    return region === nextRegion ? source : source.replace(region, () => nextRegion);
   }
   if (/from '\.\/brand\/tokens'/.test(region) && /darkTokens\.color/.test(region) && /export const appDarkTheme/.test(region)) {
     return source;
@@ -501,7 +594,12 @@ function wireThemeConfig(source, fontPreset = null) {
   const factory = "import { createPowerAppsTamaguiConfig } from '@microsoft/power-apps-native-host/config/tamaguiConfig';\n";
   if (!source.includes(factory)) return null;
   return source
-    .replace(factory, needsFontEngine ? HOST_IMPORT_WITH_FONT_ENGINE : HOST_IMPORT_WITHOUT_FONT_ENGINE)
+    .replace(factory, `import { defaultConfig } from '@tamagui/config/v5';
+import {
+  createPowerAppsTamaguiConfig,
+  withPowerAppsSemanticAliases,
+} from '@microsoft/power-apps-native-host/config/tamaguiConfig';
+`)
     // A function, because `$` in a replacement string has its own meaning.
     .replace(region, () => nextRegion);
 }
@@ -518,28 +616,57 @@ ${HOST_NAMES.map(([to, from]) => `  ${to}: ${app}.${from},`).join('\n')}
 };
 `;
 
-/** The root layout passing the same colours to the Host, or null when the app has its own provider themes. */
-function wireRootLayout(source) {
-  if (/\bappLightTheme\b/.test(source) && /\bappDarkTheme\b/.test(source) && /darkTheme=\{/.test(source)) return source;
-  const provider = "import { PowerAppsProvider } from '@microsoft/power-apps-native-host';\n";
-  const config = "import tamaguiConfig from '../tamagui.config';\n";
-  const prop = /^([ \t]*)tamaguiConfig=\{tamaguiConfig\}\n/m;
-  const component = /^export default function /m;
-  if (!source.includes(provider) || !source.includes(config) || !prop.test(source) || !component.test(source)) return null;
-  if (/\b(?:theme|darkTheme)=\{/.test(source)) return null;
+const LAYOUT_FONT_IMPORT = "import { useAppFonts } from '../brand/fonts';\n";
+
+function syncRootLayoutFonts(source, withAppFonts) {
+  const hasManagedImport = source.includes(LAYOUT_FONT_IMPORT);
+  if (withAppFonts) {
+    if (hasManagedImport) return source;
+    // Leave customer-owned font loaders untouched instead of layering a second loader on top.
+    if (/\b(?:useFonts|useAppFonts)\s*\(/.test(source)) return null;
+    const tamaguiImport = /^import tamaguiConfig[^\n]*from '\.\.\/tamagui\.config';\n/m;
+    const hookAnchor = /^([ \t]*)const colorScheme = useColorScheme\(\);\n/m;
+    const slotLine = /^([ \t]*)<Slot \/>\n/m;
+    if (!tamaguiImport.test(source) || !hookAnchor.test(source) || !slotLine.test(source)) {
+      return null;
+    }
+    return source
+      .replace(tamaguiImport, (line) => `${line}${LAYOUT_FONT_IMPORT}`)
+      .replace(hookAnchor, (line, indent) => `${line}${indent}const fontsReady = useAppFonts();\n`)
+      .replace(slotLine, (_, indent) => `${indent}{fontsReady ? <Slot /> : null}\n`);
+  }
+  if (!hasManagedImport) return source;
   return source
-    .replace(provider, `import {
+    .replace(LAYOUT_FONT_IMPORT, '')
+    .replace(/^[ \t]*const fontsReady = useAppFonts\(\);\n/m, '')
+    .replace(/^([ \t]*)\{fontsReady \? <Slot \/> : null\}\n/m, '$1<Slot />\n');
+}
+
+/** The root layout passing the same colours (and optional `useAppFonts`) to the Host, or null when the app has its own provider themes. */
+function wireRootLayout(source, withAppFonts = false) {
+  let themed = source;
+  if (!(/\bappLightTheme\b/.test(source) && /\bappDarkTheme\b/.test(source) && /darkTheme=\{/.test(source))) {
+    const provider = "import { PowerAppsProvider } from '@microsoft/power-apps-native-host';\n";
+    const config = "import tamaguiConfig from '../tamagui.config';\n";
+    const prop = /^([ \t]*)tamaguiConfig=\{tamaguiConfig\}\n/m;
+    const component = /^export default function /m;
+    if (!source.includes(provider) || !source.includes(config) || !prop.test(source) || !component.test(source)) return null;
+    if (/\b(?:theme|darkTheme)=\{/.test(source)) return null;
+    themed = source
+      .replace(provider, `import {
   PowerAppsProvider,
   lightTheme as hostLightTheme,
   darkTheme as hostDarkTheme,
 } from '@microsoft/power-apps-native-host';
 import type { ThemeTokens } from '@microsoft/power-apps-native-host';
 `)
-    .replace(config, "import tamaguiConfig, { appDarkTheme, appLightTheme } from '../tamagui.config';\n")
-    .replace(prop, (line, indent) => `${line}${indent}theme={brandedLightTheme}\n${indent}darkTheme={brandedDarkTheme}\n`)
-    .replace(component, (start) => `${hostTheme('brandedLightTheme', 'hostLightTheme', 'appLightTheme')}
+      .replace(config, "import tamaguiConfig, { appDarkTheme, appLightTheme } from '../tamagui.config';\n")
+      .replace(prop, (line, indent) => `${line}${indent}theme={brandedLightTheme}\n${indent}darkTheme={brandedDarkTheme}\n`)
+      .replace(component, (start) => `${hostTheme('brandedLightTheme', 'hostLightTheme', 'appLightTheme')}
 ${hostTheme('brandedDarkTheme', 'hostDarkTheme', 'appDarkTheme')}
 ${start}`);
+  }
+  return syncRootLayoutFonts(themed, withAppFonts);
 }
 
 // ─── Plan ────────────────────────────────────────────────────────────────────
@@ -567,6 +694,7 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
     layout: path.join(root, 'app', '_layout.tsx'),
     light: path.join(root, 'brand', 'tokens.ts'),
     dark: path.join(root, 'brand', 'tokens.dark.ts'),
+    fonts: path.join(root, 'brand', 'fonts.ts'),
     plan: path.join(root, 'native-app-plan.md'),
   };
   const blocked = (...problems) => ({ status: 'blocked', direction, changedFiles: [], problems });
@@ -583,6 +711,7 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
   const { applied: appliedFontPreset, recommendedPackages: recommendedFontPackages } = resolveInstalledFontPreset(root, desiredFontPreset);
 
   const writes = new Map();
+  const removals = [];
   const adjusted = {};
   if (direction) {
     let { light, dark } = readPalettes(direction);
@@ -607,10 +736,31 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
     if (missing.length) return blocked(`${missing.map((file) => path.relative(root, file)).join(' and ')} is missing. Pass --direction, or write both palettes first.`);
   }
 
+  const hasExistingFonts = fs.existsSync(files.fonts);
+  const fontsReplaceable = replaceable(files.fonts);
+  let withAppFonts = hasExistingFonts;
+
+  if (appliedFontPreset) {
+    if (!replace && !fontsReplaceable) {
+      return blocked('brand/fonts.ts holds font code this script did not write. Show the maker the new preset, then pass --replace once they approve it.');
+    }
+    writes.set(files.fonts, stamped(brandFontsFile(appliedFontPreset)));
+    withAppFonts = true;
+  } else if (desiredFontPreset !== null) {
+    // Switching to default or to a preset whose packages aren't installed yet: remove a previously
+    // script-managed `brand/fonts.ts`, but never touch a hand-edited one unless `--replace` was explicitly passed.
+    if (hasExistingFonts && (fontsReplaceable || replace)) {
+      removals.push(files.fonts);
+      withAppFonts = false;
+    } else if (hasExistingFonts && fontPreset === 'default' && !replace) {
+      return blocked('brand/fonts.ts holds font code this script did not write. Pass --replace once the maker approves removing it.');
+    }
+  }
+
   const manual = [];
   for (const [file, wire] of [
-    [files.config, (source) => wireThemeConfig(source, appliedFontPreset)],
-    [files.layout, wireRootLayout],
+    [files.config, (source) => wireThemeConfig(source, withAppFonts)],
+    [files.layout, (source) => wireRootLayout(source, withAppFonts)],
   ]) {
     const wired = wire(toLf(fs.readFileSync(file, 'utf8')));
     if (wired === null) manual.push(path.relative(root, file));
@@ -627,6 +777,12 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
   }
 
   const changedFiles = [];
+  for (const file of removals) {
+    if (fs.existsSync(file)) {
+      fs.rmSync(file);
+      changedFiles.push(path.relative(root, file).split(path.sep).join('/'));
+    }
+  }
   for (const [file, text] of writes) {
     const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
     if (current !== null && toLf(current) === text) continue;
