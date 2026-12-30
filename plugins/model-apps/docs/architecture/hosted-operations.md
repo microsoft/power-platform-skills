@@ -46,7 +46,7 @@ has this tag), `[admin]` (an administrator's task), `[pro-dev]` (a developer's t
 built into). `engine/policy.js` refuses to load a profile in which such a reason has no tag; a rule's reason
 says why the rule is on and carries none. `engine/tests/hosted-scope.test.js` pins one row per hosting cell;
 `engine/tests/hosted-boundary.test.js` proves, on the shipped engine and its profiles, that nothing a hosted
-engine admits sends a write, a `$batch` or a staging commit; `scripts/tests/engine-profiles.test.js` holds the
+engine admits sends a write, a `$batch` or a staging commit; `scripts/tests/engine-core/engine-profiles.test.js` holds the
 claims above. The engine also refuses to load a profile whose `name` is not the name it is registered under
 (`engine/profiles/index.js`).
 
@@ -65,7 +65,7 @@ receives keeps that section.
 A host hands the engine its ports as objects whose members are the host's functions. Reading a port, or
 one of its members, is a declaration: it must run no host code and have no effect. Only a call does
 something. `engine/tests/refusal-before-send.test.js` proves this for the memory host's ports, and
-`scripts/tests/refusal-before-send.test.js` for the Node host's: reading every member leaves an empty
+`scripts/tests/build/refusal-before-send.test.js` for the Node host's: reading every member leaves an empty
 effect log.
 
 The engine does not rely on it to say what a failed run changed, because it cannot check it: a getter or
@@ -175,10 +175,10 @@ itself as the cause, of a run that obtained none. A command line's process guard
 (`scripts/host/output-redaction.js`), and its commands use what a run answers before anything is written — the download
 opens its read again for the app name a refusal names — so a second reading in the engine would change requests, exit
 codes and bytes. The public entry, the operation descriptors and the hosted bundle have no way to that reading: the
-factory's fourth argument is passed by that one module, which `scripts/tests/architecture-engine-layers.test.js` names.
+factory's fourth argument is passed by that one module, which `scripts/tests/architecture/architecture-engine-layers.test.js` names.
 
 `engine/tests/redaction-engine-rule.test.js` holds the first reading, under Node and through the bundled engine in a realm
-that has only the language; `engine/tests/redaction-scope.test.js` and `scripts/tests/bearer-echo-stand-in.test.js` the
+that has only the language; `engine/tests/redaction-scope.test.js` and `scripts/tests/cli/bearer-echo-stand-in.test.js` the
 second.
 
 ## Before a host enables writes

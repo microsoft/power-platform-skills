@@ -117,12 +117,12 @@ const GROUPS = Object.freeze({
 // The recovery pin files that are in scripts/tests now: every one of them must be in exactly one group, so a pin file added (or one
 // split again) is run bare too, and a group naming a file that is gone fails.
 const PIN_FILE = /^configuration-recover(?:y-pins|-dispatch)(?:-[\w-]+)?\.test\.js$/;
-const pinFiles = () => fs.readdirSync(TESTS).filter((name) => PIN_FILE.test(name)).map((name) => name.replace(/\.test\.js$/, ''));
+const pinFiles = () => fs.readdirSync(TESTS, { recursive: true }).map((name) => path.basename(name)).filter((name) => PIN_FILE.test(name)).map((name) => name.replace(/\.test\.js$/, ''));
 const filesOf = (group) => Object.keys(GROUPS[group].files);
 
 // What the split must keep, as problems (empty when it kept all): every pin file in one group, each file declaring the tests its group
 // lists and naming the tables it runs, and every table run by some file. `read(name)` answers a pin file's source.
-function splitProblems({ files = pinFiles(), read = (name) => fs.readFileSync(path.join(TESTS, `${name}.test.js`), 'utf8') } = {}) {
+function splitProblems({ files = pinFiles(), read = (name) => fs.readFileSync(fs.readdirSync(TESTS, { recursive: true }).map((one) => path.join(TESTS, one)).find((one) => path.basename(one) === `${name}.test.js`), 'utf8') } = {}) {
   const { titleIndex } = require('./test-durations-refresh.js');
   const problems = [];
   const listed = Object.keys(GROUPS).flatMap(filesOf);

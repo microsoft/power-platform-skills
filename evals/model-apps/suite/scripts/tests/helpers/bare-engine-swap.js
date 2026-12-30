@@ -73,7 +73,7 @@ function runSwapped({ modules = CREATE_CHAIN, suites, namePattern = null, mutant
   if (mutant) env.MODEL_APPS_BARE_SWAP_MUTANT = JSON.stringify(mutant);
   const tests = path.resolve(__dirname, '..');
   const args = ['--test', '--test-reporter=spec', '--test-timeout=60000', ...(namePattern ? [`--test-name-pattern=${namePattern}`] : []),
-    ...suites.map((name) => path.join(tests, `${name}.test.js`))];
+    ...suites.map((name) => require('node:fs').readdirSync(tests, { recursive: true }).map((one) => path.join(tests, one)).find((one) => path.basename(one) === `${path.basename(name)}.test.js`))];
   const run = spawnSync(process.execPath, args, { cwd: path.resolve(PLUGIN_ROOT), env, encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
   const out = `${run.stdout}\n${run.stderr}`;
   const count = (label) => Number((out.match(new RegExp(`^ℹ ${label} (\\d+)$`, 'm')) || [])[1]);

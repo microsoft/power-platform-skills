@@ -58,7 +58,7 @@ able to tell what moved from the docs alone):
 | [`docs/app-builder-design.md`](docs/app-builder-design.md) | `/app-builder` **design record** — Part I staged-flow architecture (**cited from code by section number — never renumber**), Part II the `--changed-only` contract | You change the staged flow or the partial-apply contract |
 | [`docs/configuration-create-recovery.md`](docs/configuration-create-recovery.md) | The maker-facing guide to interrupted configuration creates: why a build stops, `configuration-recovery.js`, every `configuration-create-*` stop code and its way forward | You change the receipt guard, the recovery command or a stop code |
 | [`docs/plain-dashboard-publication.md`](docs/plain-dashboard-publication.md) | The plain dashboard publication contract: the record written before a create, settlement, recovery, the maker's `--authorize` decisions, limits | You change `host/dashboard-plain-publication.js`, `host/dashboard-create-journal.js`, `host/dashboard-decision-command.js`, or a message they print |
-| [`CHANGELOG.md`](CHANGELOG.md) | Keep-a-Changelog — at most 300 words per release entry and 45 per bullet, enforced by `scripts/tests/changelog-brevity.test.js`; the reasoning and evidence belong in the PR and `docs/` | Any user-visible change |
+| [`CHANGELOG.md`](CHANGELOG.md) | Keep-a-Changelog — at most 300 words per release entry and 45 per bullet, enforced by `scripts/tests/architecture/changelog-brevity.test.js`; the reasoning and evidence belong in the PR and `docs/` | Any user-visible change |
 | [`references/app-spec-schema.md`](references/app-spec-schema.md) | The App Spec contract (always-present fields) | You change the App Spec shape or validation |
 | [`references/app-spec-schema-advanced.md`](references/app-spec-schema-advanced.md) | The conditional App Spec fields (business rules, BPFs, commands, web resources, global choices, dashboards, roleGrants) — split out so the always-read contract stays small | You change one of those features |
 
@@ -84,7 +84,7 @@ A corollary for **error messages**: an error must stand alone. `operator 'X' is 
 *"This Repo Is PUBLIC"*. The docs here have already had to be scrubbed once for internal repo paths,
 a real Dataverse environment name, review provenance, and indexes into documents an outside reader
 cannot open. Record that kind of context in the PR conversation instead.
-`scripts/tests/review-references-hygiene.test.js` enforces the review-provenance part for this plugin
+`scripts/tests/architecture/review-references-hygiene.test.js` enforces the review-provenance part for this plugin
 and `evals/model-apps`: it fails on finding ids (in a comment, a message, or at the start of a test
 title), numbered findings (a heading that gives a finding a number, and the test titles that carry it),
 a count of the findings of a review, hyphenated finding and override labels, numbered severities, and
@@ -118,7 +118,7 @@ agent launches without it. `TaskCreate`/`TaskUpdate`/`TaskList` are the live exa
 alias table lists them, so `todo` must be declared alongside. Recognizing a name is not delivering the
 tool, though: a Copilot CLI session gave `genpage-page-builder` no task tool at all, so an agent's
 task-tracking step says what to do without one (`references/agent-interaction-contract.md`, pinned by
-`scripts/tests/agent-task-tracking.test.js`). Both skills also support **unattended
+`scripts/tests/architecture/agent-task-tracking.test.js`). Both skills also support **unattended
 runs** (Copilot autopilot / Claude auto-accept) via
 `scripts/resolve-interaction-mode.js`; suppressing a prompt never authorizes destructive work.
 For the end-to-end flow,
@@ -1226,7 +1226,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   options a maker labelled alike: Dataverse fills the base language in with the same text when a label is
   created in another language only (measured), so they hold two languages each. All three live in
   `app-spec.js`; `references/localization.md` is about generated **page** code, a separate concern.
-  Guarded by `scripts/tests/lcid-real-bundle.test.js`, which drives the REAL vendored bundle — a mock
+  Guarded by `scripts/tests/build/lcid-real-bundle.test.js`, which drives the REAL vendored bundle — a mock
   would keep passing against a bundle that ignored the option.
   **A label-bearing metadata read must not run ahead of a create that may carry a localized label**
   (AB#6686428). Measured, order-controlled: a broad read that returns labels (`findTables`,
@@ -1307,9 +1307,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   write **or is the old default** (the parent's logical name): an explicit label is never repaired, so
   writing the identifier out would carry the defect through download → edit → rebuild, where leaving it
   out hands it to the repair. Any other label is written as it is. Pinned by
-  `scripts/tests/lookup-label-default.test.js` (its REAL BUNDLE tests drive the `createRelationship`
+  `scripts/tests/build/lookup-label-default.test.js` (its REAL BUNDLE tests drive the `createRelationship`
   body, the `updateColumn` PUT and a pushed form cell through the vendored bundle) and
-  `scripts/tests/lookup-label-download.test.js`.
+  `scripts/tests/download/lookup-label-download.test.js`.
   **Choice labels in view filters resolve against the ENVIRONMENT** (ADO 6691114,
   `engine/features/tables/filter-labels.js`). The spec alone (`choiceValueMap`, 100000000 + index) is right only for an
   option set this build created. A view on a table the spec reuses without declaring the column
@@ -1397,7 +1397,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   is a missing filter whatever the options are (a deployed value equal to the build's fallback still verifies);
   and `lint-app-spec` says offline that a label is "checked against the environment at build time" when the
   spec alone cannot prove it. Sample-data labels still resolve from the spec alone. Pinned by
-  `scripts/tests/view-filter-labels.test.js`, which includes REAL BUNDLE reads of a global-bound column's
+  `scripts/tests/features/view-filter-labels.test.js`, which includes REAL BUNDLE reads of a global-bound column's
   option set and of a global option set, a build test per gap, tests that no write precedes the
   pre-flight's halt, and tests that no label-bearing read precedes a create of a localized spec.
   `--verify` (opt-in) auto-runs the read-only reconcile after a successful apply and exits non-zero on a silent partial build (the same
@@ -1423,7 +1423,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   carrying that table's MetadataId, failing closed on an inconclusive read. That last point is the
   general rule this bug taught: **assert what you PRODUCED, not what you intended** — "some table
   component exists" was true of the corrupt apps too, and `ValidateApp` reported success on them.
-  Pinned by `scripts/tests/app-entity-components-real-bundle.test.js`.
+  Pinned by `scripts/tests/build/app-entity-components-real-bundle.test.js`.
   **Hidden table membership is explicit via `app.tables`** (AB#6603388), not inferred from
   `entities[]`. `engine/managed/app-components.js` is the one home for component inventory, pin/proof
   and layer reads. It resolves `MetadataId,EntitySetName` before any app write, pins only missing
@@ -1630,7 +1630,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   never attempted after it. What the version cannot see — another app pinning the sitemap, or a row of its id made again, after the last read —
   is the same snapshot limit as the SDK's reverse-owner check. Not reached: an app with live generative pages stops earlier, at the page proof
   (its navigation is gone), as before — delete such an app in Power Apps, then run the teardown again. The SDK's sentence only chooses this path;
-  the proof decides (pinned against the real bundle in `scripts/tests/teardown-dangling-sitemap-real-bundle.test.js`).
+  the proof decides (pinned against the real bundle in `scripts/tests/teardown/teardown-dangling-sitemap-real-bundle.test.js`).
   The reverse-owner check is a snapshot, not a cross-app lock: another app adding a pin afterwards moves neither row token, so this does not
   promise to prevent that race. Each row's delete is conditioned on its
   **row** token from a by-id read, not the unpublished-aware read's content token, which runs ahead
@@ -1642,21 +1642,21 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   ran — a SQL deadlock or a 429 for conditional deletes, a 429 for a change set that only creates columns — and why a conditional write that gets no answer is never re-sent).
   The SDK re-sends an app delete itself when the platform's search-index insert race refuses it (HTTP
   400, SQL 547) — an answer this client never re-sends — so the two layers add and never multiply
-  (counts pinned in `scripts/tests/sdk-resend-layers.test.js`).
+  (counts pinned in `scripts/tests/hosts/sdk-resend-layers.test.js`).
   An app-create rollback preserves the SDK's distinction between **KEPT** (a whole atomic change set was refused by the customization lock
   and deleted nothing) and **unconfirmed** (its answer cannot prove what happened). Its advice is surfaced unchanged: verify that the rows
   are this create's own before removing them; a raw outer 429 remains unconfirmed and retains its lock error, rather than proving KEPT.
   Neither `PublishXml` nor an unguarded rollback is re-sent.
   Pinned by
-  `scripts/tests/app-delete-real-bundle.test.js` against the real bundle — every other teardown test
+  `scripts/tests/teardown/app-delete-real-bundle.test.js` against the real bundle — every other teardown test
   drives a mock and would stay green through a regression here. The teardown of an app that was created and never
   published (its pages proven by the saved sitemap, the platform's refusal of a page another app references, a saved navigation
-  that cannot be read) is pinned against the real bundle too, in `scripts/tests/teardown-never-published-real-bundle.test.js`:
+  that cannot be read) is pinned against the real bundle too, in `scripts/tests/teardown/teardown-never-published-real-bundle.test.js`:
   the app is made by `createApp` and left unpublished, so the sitemap that holds its pages is the one the SDK writes. What counts as
   navigation — a page named only in a comment or a CDATA section is not proven, a single-quoted `GenPageId` is, for a published app and for an
   app that was never published, found by its sitemap component or by name — and the rule that the current row of a sitemap found by name carries the
   app's own unique name (both row orders, nothing recorded or deleted) are pinned against the real bundle in
-  `scripts/tests/teardown-navigation-proof-real-bundle.test.js`, where the pages deleted are checked against the pages the SDK's own reader of the sitemap retains;
+  `scripts/tests/teardown/teardown-navigation-proof-real-bundle.test.js`, where the pages deleted are checked against the pages the SDK's own reader of the sitemap retains;
   so are the markers of one construct inside another (a processing instruction that holds `<!--`, a CDATA section that holds `-->`), a sitemap that is not one
   well-formed document (nothing written, nothing recorded, and a retry in the same workspace after the repair deletes only what the repaired navigation names),
   and the exact requests of a published app's teardown (`scripts/tests/golden/teardown-published-requests.txt`).
@@ -1705,7 +1705,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   through the Node host (`scripts/host/app-teardown-plan.js`, over the download's pieces in
   `scripts/host/node-command-run.js`): read-only, with no SDK scratch folder, and a refusal or session fault is a
   FAILED PREVIEW (`dryRun: true`, `ok: false`, exit 1); there is no other plan to fall back to. The spawned command-line
-  scenarios (`scripts/tests/teardown-plan-command-pairs.test.js`, and `scripts/tests/teardown-plan-command-records.test.js`
+  scenarios (`scripts/tests/teardown/teardown-plan-command-pairs.test.js`, and `scripts/tests/teardown/teardown-plan-command-records.test.js`
   where the page-ownership records are read) and the recorded cases hold it; the differences from the plan it replaced
   are listed in `docs/architecture/guardrails.md`. **`--apply` is the engine's `app.teardown`**
   (`engine/operations/app-teardown.js`, mutating; its hosting cell is off until a hosted apply is live-verified): the entry reads
@@ -1715,8 +1715,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   host's SDK — `runTeardown`, now `engine/teardown/run.js` bound by `host/sdk-teardown.js` —, the fence re-read, the printer, the
   host's end under the lease) and `journal` (the build lease, the tombstone, its heartbeat and release, the configuration create
   evidence, the folder a lease made), so a host can own the lease, the holds and the unresolved writes. Its output, requests and
-  files are the command line's, byte for byte (`scripts/tests/teardown-entry-golden.test.js`); a bare-V8 realm runs it with
-  in-memory ports to the same answer (`scripts/tests/teardown-op-hosted.test.js`).
+  files are the command line's, byte for byte (`scripts/tests/teardown/teardown-entry-golden.test.js`); a bare-V8 realm runs it with
+  in-memory ports to the same answer (`scripts/tests/teardown/teardown-op-hosted.test.js`).
   Best-effort continue (a failed step is recorded, teardown proceeds). A not-found (already-gone)
   error is never a failure, the table delete's **not-found-on-success** is tolerated (`tolerateNotFound`),
   and system/managed artifacts that cannot be deleted are recorded as `skipped` rather than failing.
@@ -1795,7 +1795,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   and answers the download's result
   plus `warnings` (each WARNING or NOTE line, in the order it arose); its engine bundle, run in the strict
   realm over the answers of the recorded downloads, answers what the command line's read answered
-  (`scripts/tests/strict-read-model-app.test.js`). It reaches the file system or the
+  (`scripts/tests/download/strict-read-model-app.test.js`). It reaches the file system or the
   process only through what it is handed: the prior-data readers (`prior`: `pageKeys`, called once after the
   app, sitemap, theme, page manifest and page enumeration are checked; `exists`, then `text`, only in the late
   membership/theme branch; `path`, when given, is how a warning or refusal names the earlier spec, else
@@ -4338,7 +4338,7 @@ claude --plugin-dir /path/to/plugins/model-apps
 This plugin keeps no separate release checklist; these are the items a maintainer runs before a release.
 
 - **Browser tool version.** `scripts/launch-playwright-mcp.js` starts the browser tool (`@playwright/mcp`) at the exact version held in
-  its `PLAYWRIGHT_MCP_VERSION` constant; `scripts/tests/launch-playwright-mcp.test.js` refuses a tag or a range there. Before a release run
+  its `PLAYWRIGHT_MCP_VERSION` constant; `scripts/tests/support/launch-playwright-mcp.test.js` refuses a tag or a range there. Before a release run
   `node scripts/check-playwright-mcp-update.js` from `evals/model-apps/suite/` (it reads the npm registry, so it needs the network, and no test
   runs it). It exits 1 when a newer version is published. Adopt one in an ordinary pull request that changes the constant and
   shows a browser smoke (start the launcher, open a page, take a snapshot). The pin does not lock the package's transitive dependencies.
@@ -4505,7 +4505,7 @@ scripts/
   vendor/typescript/           ← the TypeScript 5.8.3 compiler the SDK compiles generative pages with (brotli; PROVENANCE.json; licenses)
   _vendor-build/               ← esbuild vendoring tooling (build.js + build-typescript.js + pinned deps)
 engine/                        ← the engine: the modules that run without Node, in tiered folders (folder map: docs/architecture/current-structure.md; rules: docs/architecture/guardrails.md). Among them:
-  operations/registry.js       ← what is registered, and one operation's descriptor. A LOOKUP by id (`OPERATION_IDS`, the profile cells, a refusal of an unknown name, the names a refusal may quote: `pathTokensOf`) loads no operation's file; `findChecked(id)` loads that one, reads each member the engine uses ONCE, in a fixed order, into a frozen record (`readDescriptor`: the id is the lookup key; the record owns what it holds — every list a genuine array, each slot and member its own and read once, every list, row, `calls` and schema a fresh frozen copy, an object met twice within one descriptor read once and its copy reused; a list that is not an array, an inherited slot or member, or a value member that holds an object is refused) and CHECKS that record in full — its shape, every member of its input the engine reads at a run, its result schema, and the services, views and tokens it declares (their names: `DECLARABLE` in the generated index, copied from engine/services.js and engine/bindings.js); `findOperation(id)` answers the descriptor that check passed. Admission, describe(), an answer and `operations-catalog.js --check` go by the record (create-with-profile.js `checkedOperation(id)`), so what was checked is what is described and run; admission alone reads `refusal` (under safe diagnostics) and then `mutates`, once each, and describe() reads `mutates` once. The command line's batch preflight asks the registry itself (`findOperation`, then `loadImplementation`). A host's batch preflight is the public `checkedOperation(id)` of engine/index.js, a confirmation wrapping it: `true` once the descriptor loaded and passed the check, `undefined` for an id that is not registered, the original error thrown otherwise — no registry object is returned on success. A run is admitted with the record's result schema, and its answer is assembled from that reference. Engine code never loads every descriptor (`allOperations()` is for the catalogue, the check and tests): `scripts/tests/command-module-count.test.js` pins what each command loads and `engine-lazy-operations.test.js` what an engine loads.
+  operations/registry.js       ← what is registered, and one operation's descriptor. A LOOKUP by id (`OPERATION_IDS`, the profile cells, a refusal of an unknown name, the names a refusal may quote: `pathTokensOf`) loads no operation's file; `findChecked(id)` loads that one, reads each member the engine uses ONCE, in a fixed order, into a frozen record (`readDescriptor`: the id is the lookup key; the record owns what it holds — every list a genuine array, each slot and member its own and read once, every list, row, `calls` and schema a fresh frozen copy, an object met twice within one descriptor read once and its copy reused; a list that is not an array, an inherited slot or member, or a value member that holds an object is refused) and CHECKS that record in full — its shape, every member of its input the engine reads at a run, its result schema, and the services, views and tokens it declares (their names: `DECLARABLE` in the generated index, copied from engine/services.js and engine/bindings.js); `findOperation(id)` answers the descriptor that check passed. Admission, describe(), an answer and `operations-catalog.js --check` go by the record (create-with-profile.js `checkedOperation(id)`), so what was checked is what is described and run; admission alone reads `refusal` (under safe diagnostics) and then `mutates`, once each, and describe() reads `mutates` once. The command line's batch preflight asks the registry itself (`findOperation`, then `loadImplementation`). A host's batch preflight is the public `checkedOperation(id)` of engine/index.js, a confirmation wrapping it: `true` once the descriptor loaded and passed the check, `undefined` for an id that is not registered, the original error thrown otherwise — no registry object is returned on success. A run is admitted with the record's result schema, and its answer is assembled from that reference. Engine code never loads every descriptor (`allOperations()` is for the catalogue, the check and tests): `scripts/tests/cli/command-module-count.test.js` pins what each command loads and `engine-lazy-operations.test.js` what an engine loads.
   operations/shared/           ← what two operations share, in files that are NOT operations: `plan-options.js` (a plan's closed option list; app.plan and app.build), `web-api-answer.js` (the Web API answer's schema; dataverse.request and dataverse.read), `doc-view.js` (the design document's view; spec.render and spec.writeDoc). An operation's file never requires another operation's — `operations-catalog.js` refuses one that does — so asking for an operation, or refusing it, loads that one descriptor and no other. A shared file's own lazy requires are listed among what each operation that requires it loads before it runs.
   build/changed-only/classify.js ← changed-only: classify a spec diff → fast (page-content) | full | noop + sticky debt
   build/changed-only/projection.js ← changed-only: pure form-placement / sitemap projections — test-only, no build runs them (v1 fast path is pages-only, checked by page verify)
@@ -4584,7 +4584,7 @@ engine/                        ← the engine: the modules that run without Node
   features/views/assignment.js ← pure: which declared views share one table and name (`declaredViewGroups`), who owns which savedqueryid (`createOwnerLedger`: one owner per row, a conflict whatever the sources), which rows of a name a paginated read identified (`viewCandidates`, with why it is incomplete) and whether distinct rows can satisfy the declarations nobody owns (`matchDistinctRows`: a witness or a Hall-deficient set, never an assignment) — verify's proof for same-named declared views
   features/tables/filter-labels.js ← resolves a view filter's Choice labels against the environment's option metadata; the build's pre-flight (skipped for a spec with a localized label) and views-phase gate, the dry run, verify and lint all use it
   gates/theme-read-session.js  ← `createThemeReadSession({ socket, makeClient, workflowEffectGate, makeError })`: the download's theme capture over the gate run — one run, its dataverse connection fenced on `socket`, the client made with its decisions (theme reads judged), the root view, and `adopt(sdk)` → `{ sdk, themeReads }`: the SDK seen through the root, and the port whose `open` runs the capture in `root.withScope(run.themeRead({ appId }), …)` on the child's view of that SDK (`join` drains the child). Pure; used by tests only (`scripts/tests/helpers/download-theme-reads.js`): the command line's capture is a theme family of `session-root.js`
-  gates/theme-read.js          ← the theme read policy's rules as pure decisions over a state the caller owns (no AsyncLocalStorage, no module state): which reads it judges (`shapeOf`), a judged collection read to its end through the caller's `nextPage` (at most 40 pages, every row placed, a follow-up GET included) and answered as one page, the setting checks, and the state's write counter and first-failure latch (`createThemeReadState`, `judgeThemeAnswer`; given `live()`, a later page whose request fails while the scope is live is latched too, and a continuation link must name the collection it pages (`pageAfter` `samePath`), neither of which the ambient guard does). The ambient guard (`scripts/host/app-theme-reads.js`) and the gate run's `themeRead` facet (`gates/gate-run.js`: a run- and attempt-bound scope whose sends are admitted by the client's injected check, opened only on a run whose dataverse client judges theme reads and on a view that declares that client (otherwise refused unopened, by name), each write counted once at its first handoff; the same facet nested reuses the outer scope's counters, as the ambient guard nested in itself does) both use it; `tests/gate-theme-read.test.js` and `scripts/tests/gate-pairs-theme.test.js` pin the two against each other
+  gates/theme-read.js          ← the theme read policy's rules as pure decisions over a state the caller owns (no AsyncLocalStorage, no module state): which reads it judges (`shapeOf`), a judged collection read to its end through the caller's `nextPage` (at most 40 pages, every row placed, a follow-up GET included) and answered as one page, the setting checks, and the state's write counter and first-failure latch (`createThemeReadState`, `judgeThemeAnswer`; given `live()`, a later page whose request fails while the scope is live is latched too, and a continuation link must name the collection it pages (`pageAfter` `samePath`), neither of which the ambient guard does). The ambient guard (`scripts/host/app-theme-reads.js`) and the gate run's `themeRead` facet (`gates/gate-run.js`: a run- and attempt-bound scope whose sends are admitted by the client's injected check, opened only on a run whose dataverse client judges theme reads and on a view that declares that client (otherwise refused unopened, by name), each write counted once at its first handoff; the same facet nested reuses the outer scope's counters, as the ambient guard nested in itself does) both use it; `tests/gate-theme-read.test.js` and `scripts/tests/gates/gate-pairs-theme.test.js` pin the two against each other
   read/model-app.js            ← `readModelApp(sdk, options, { prior, parser, pageSink, warn, progress, services, themeReads })`: the app download without its host (every remote read and all the assembly; no file, no output, no process state). `scripts/download-model-app.js` is its host. The modules below, to `omissions-report.js`, are its parts, each pure over what it is handed:
   read/download-basics.js      ← the orders a download writes pages, artifacts and notes in, a table's metadata path, the accepted read concurrency, Dataverse label reading, rows by id
   read/app-inventory.js        ← what the sitemap names (`collectSitemap`), the command bar, shell settings, component descriptions, and the field security profiles a rebuild would not bring
@@ -4620,12 +4620,12 @@ engine/                        ← the engine: the modules that run without Node
   transport/insert-outcome.js  ← the bulk insert of a table's sample rows (`sampleInsertStep`, used by `entity-provision.js provisionSampleData`). The insert (the SDK's CreateMultiple) carries no identity of its rows, so it is sent again ONLY on proof the earlier one did not run: a failure positively recognised as one before it could leave, or one the transport proved never dispatched (`unanswered-create.js createProvedUnsent`), the service protection limits' 429 with no earlier send ambiguous, or any other 4xx but 408/425. Every other outcome — a 500 (the SQL timeout `0x80044151` included, and one that reads as a deadlock victim: the HTTP client never sends this request again on a 500, as no recording fixes where its answer puts the deadlock's trailer), 502/503/504, a reset or timeout after it could leave, a status-0 failure it does not recognise (a 200 cut off or too large to read, an unnamed transport failure), any failure after the answer's status arrived whatever its code or words (`answer-evidence.js createAnswerBegun`), an answer whose ids are not proved to be the rows' own (`joinIds`: one usable id per row, never the empty GUID; shared only by rows with one key value, across a self-referencing table's inserts too; equal to what the service answered - the id of the row the lookup found for that key, else the id at the row's place in the insert's own `Ids`, which the seeder's view hears before the SDK does - and checked whether or not the call sent an insert, for an SDK with no view too; when none was sent, the stop says that nothing was inserted) — stops the build with `SAMPLE_DATA_OUTCOME_UNKNOWN`, final, so the build's whole-run retry never sends it again. Nothing outside the run remembers it, so the stop names the table, says the rows may already be there, and says that the next build with `--sample-data` adds keyless rows only to an empty table (naming the tables this build already added to): to have it add them all, remove the rows already there first. A keyless insert proved to have run is also kept for the rest of the invocation (`build-model-app.js seededSamples`, handed to every attempt; `reuseSeededThisRun`): when a later phase fails and the build's whole-run retry runs every phase again, that table's rows are not inserted again — the step is reported as a skip, and its ids are reused for the rows that bind to it. Pinned by `sample-insert-once-real-bundle.test.js` over the real SDK, client and retry loop. A keyless group (`app-spec.js sampleRowKey`, problem `unkeyed`) is sent only where `features/tables/unkeyed-sample-rows.js` decided it can be. Also `acknowledgedCreate`: the create of a table, a column, a Customer column or a relationship is used only once its own answer names what it made (`createdIdentity`: the `OData-EntityId`/`Location` header and the body's `MetadataId`, or a Customer column's `AttributeId`, as they came), checked before the SDK reads it, through a tap the session's `hearing` binds (`openIdentityTap`), which also hands the SDK the checked id where it would read another (`namedForSdk`: a column's header names its table first); `partIdentity` reads the same of each part of the change set that creates columns, and `choiceId` holds a global choice's id before a column is bound to it; every id taken is held in one two-way ledger of the invocation (`write-outcome.js takeId`); otherwise the build stops as it does on an uncertain create (`docs/architecture.md`, "What a create's answer names"). Pinned by `returned-ids-real-bundle.test.js`.
   transport/memory-storage-port.js ← `createMemoryStoragePort({ purposes, maxBytes, maxEntries, hooks })` → `{ port, applyWorkspace, state(), livePurposes() }`: the storage port held in memory — one persistent `apply` workspace, a fresh one for every other purpose, a session view that refuses every call after its release (a released session drops its scratch workspace, so nothing it held is retained) and an `open` that refuses what `ports/storage.js` `takeStorageRequest` refuses (over `support/memory-storage.js`). The hooks (`refuse`, `failOpen`, `onOpen`, `onCall`, `onRelease`) are where a host logs, injects and counts; a hook that throws answers its error once, as the rejection of the open, call or release it observed, and an open it fails is undone (`tests/memory-storage-port.test.js`); `engine/tests/helpers/memory-host.js` is one such host, and `tests/port-conformance.test.js` runs the storage contract on the port alone too
   transport/power-apps-service-client.js ← the Power Apps service client with no Node in it: its token, request and URL reads are the ports its caller hands in (`host/power-apps-service-client.js` hands Node's)
-  transport/read-only-session.js ← what a read session's SDK and operation are handed. `createCheckedTransport(client, { makeError, policy })` — the HttpClient the SDK is made over: a `get` is snapshot (its options copied once into frozen plain data; an accessor, a symbol key or a non-text header is refused unread) and passes only when the read policy's `admitCall` admits the snapshot, which is then what is sent; `post`/`patch`/`delete` are refused by name; every refusal is before the send (`READ_ONLY_SESSION_WRITE_REFUSED`, the method and the path without its query in `refusals()`); no other option exists (no write mode, no read-POST recogniser). And `readOnlyFacade(sdk, { makeError, surface })`: a frozen null-prototype object with exactly the approved surface bound when it is made (`READ_MODEL_APP_SURFACE`: `fetchArtifact`, `fetchArtifactList`, `fetchEntityMetadata`, `getSolution`, `queryRecords`, and `dataverse.get`/`getAbsolute`/`apiUrl` — what readModelApp uses, held to it by `scripts/tests/read-only-surface.test.js`); any other surface is refused (`SESSION_SURFACE_UNAPPROVED`), a listed member the SDK lacks too (`READ_ONLY_SURFACE_INCOMPLETE`); each answer is handed over only as an OWNED COPY of plain data (`support/clone.js`: objects, arrays, text, numbers, booleans, null, bytes as a fresh Uint8Array of the viewed bytes alone; a page's non-enumerable boolean `hasMore` is kept; a function, accessor, Date, class instance, Proxy whose trap throws or other object is refused: `SESSION_RESULT_UNAPPROVED`). Proving an object plain costs thirteen brand checks, each one a thrown and caught TypeError on plain data, so a raw read (`dataverse.get`/`getAbsolute`) skips them for each object its session's client parsed — `parsed`, the session's WeakSet, filled by `run-transport.js` from `noteParsed` and read only as the options' own data (absent or null: no record; anything but a WeakSet, an own accessor included and never run, refuses every raw read, before its answer is looked at; the record's accessor is told by its descriptor's OWN `value`, through an `Object.hasOwn` that `support/clone.js` captures at load, so nothing planted on `Object.prototype` passes it for data); the copy is still an owned copy, made by every other check, the tag decision included, and a page (`hasMore`) is never copied by the record. Every other member's answer, and any object of a raw read that is not in the record (one the SDK put in place of a parsed one included), is probed in full: that is the session's isolation boundary (`tests/read-only-session-parsed.test.js`), and a failure as an error made by the facade with the failure's code, message and primitive fields only (`SESSION_READ_FAILED` when it has no code) — a synchronous throw, `apiUrl`'s included, the same — so nothing the SDK or its client closes over is reachable; nothing the SDK answers is assimilated as a promise (only a native promise is waited on, and the copy is made before the facade's own promise resolves), so no `then` the engine did not make is read or called. Both count the work under way (`busy`, `settled`) and refuse every call after `revoke()` (`SESSION_CLOSED`). Not used by any operation yet
-  transport/read-policy.js     ← `createReadPolicy({ origin, operation, makeError })` → `{ origin, operation, entitySets, admitCall, admitSend }`: what a read session may send, as READ TARGETS judged on the request (method, path, query option names, header names, body), not on the verb, and the operation's own (`READ_TARGETS`; `readsThroughSession(op)`; an operation that lists none is refused by `gates/session-root.js` and `createReadPolicy` throws). For `app.read`: a GET with no body, to the pinned origin under `/api/data/v9.0` or `/api/data/v9.2` (`API_VERSIONS`), whose target is a listed entity set (bare, or a row by GUID key, the set's name compared in any case), a function listed by name and bound to listed sets (`RetrieveUnpublishedMultiple` on the collection, `RetrieveUnpublished` on a row), a listed row value (`uxagentprojectfiles(<id>)/filecontent/$value`), the metadata reads (option sets, one entity by id or logical name, a listed navigation, a listed attribute cast) or the listed unbound function `RetrieveSetting` with its named parameters. Query options are not pinned: any of `READ_QUERY_OPTIONS` (`$select`, `$filter`, `$orderby`, `$expand`, `$top`, `$skiptoken`), each at most once, with any value as the SDK frames it (encoded or with literal spaces) but no control character, other whitespace, `#` or `\`, and no space or `%` in the path; only the listed header names (`READ_HEADERS`, values not pinned), each once; `$batch` and any other `$` resource, any of the three method-override headers in any casing, a credential or impersonation header and a body are refused. `admitCall` judges the caller's request (no Authorization), `admitSend` the request as it leaves (exactly the engine's one). Both take the HTTP client's per-send scope admission signature `(scope, { method, url, headers, body })`. The list is DERIVED and checked both ways by `tests/read-policy-inventory.test.js` (over `tests/helpers/read-targets.js`: every path literal the engine's read modules and the vendored SDK's read members can send in the source forms the walk recognises, holes resolved from the source, computed names accounted for where they are computed; a recognised target that is not listed fails, and so does a listed one nothing requests; CI may miss a read in a form the walk does not recognise — an aliased receiver, an element access, a computed target with no path text — and at run time any unlisted target such a read sends is refused by the session's admission, which is the guarantee: it judges requests, not source syntax). Held to the recorded download exactly as it leaves the client (`scripts/tests/read-policy-download-wire.test.js`); targets and refusals in `tests/read-policy.test.js`; the reads only some apps send are replayed through `app.read` by `scripts/tests/app-read-secured-columns.test.js` and `scripts/tests/app-read-business-rules.test.js`
+  transport/read-only-session.js ← what a read session's SDK and operation are handed. `createCheckedTransport(client, { makeError, policy })` — the HttpClient the SDK is made over: a `get` is snapshot (its options copied once into frozen plain data; an accessor, a symbol key or a non-text header is refused unread) and passes only when the read policy's `admitCall` admits the snapshot, which is then what is sent; `post`/`patch`/`delete` are refused by name; every refusal is before the send (`READ_ONLY_SESSION_WRITE_REFUSED`, the method and the path without its query in `refusals()`); no other option exists (no write mode, no read-POST recogniser). And `readOnlyFacade(sdk, { makeError, surface })`: a frozen null-prototype object with exactly the approved surface bound when it is made (`READ_MODEL_APP_SURFACE`: `fetchArtifact`, `fetchArtifactList`, `fetchEntityMetadata`, `getSolution`, `queryRecords`, and `dataverse.get`/`getAbsolute`/`apiUrl` — what readModelApp uses, held to it by `scripts/tests/gates/read-only-surface.test.js`); any other surface is refused (`SESSION_SURFACE_UNAPPROVED`), a listed member the SDK lacks too (`READ_ONLY_SURFACE_INCOMPLETE`); each answer is handed over only as an OWNED COPY of plain data (`support/clone.js`: objects, arrays, text, numbers, booleans, null, bytes as a fresh Uint8Array of the viewed bytes alone; a page's non-enumerable boolean `hasMore` is kept; a function, accessor, Date, class instance, Proxy whose trap throws or other object is refused: `SESSION_RESULT_UNAPPROVED`). Proving an object plain costs thirteen brand checks, each one a thrown and caught TypeError on plain data, so a raw read (`dataverse.get`/`getAbsolute`) skips them for each object its session's client parsed — `parsed`, the session's WeakSet, filled by `run-transport.js` from `noteParsed` and read only as the options' own data (absent or null: no record; anything but a WeakSet, an own accessor included and never run, refuses every raw read, before its answer is looked at; the record's accessor is told by its descriptor's OWN `value`, through an `Object.hasOwn` that `support/clone.js` captures at load, so nothing planted on `Object.prototype` passes it for data); the copy is still an owned copy, made by every other check, the tag decision included, and a page (`hasMore`) is never copied by the record. Every other member's answer, and any object of a raw read that is not in the record (one the SDK put in place of a parsed one included), is probed in full: that is the session's isolation boundary (`tests/read-only-session-parsed.test.js`), and a failure as an error made by the facade with the failure's code, message and primitive fields only (`SESSION_READ_FAILED` when it has no code) — a synchronous throw, `apiUrl`'s included, the same — so nothing the SDK or its client closes over is reachable; nothing the SDK answers is assimilated as a promise (only a native promise is waited on, and the copy is made before the facade's own promise resolves), so no `then` the engine did not make is read or called. Both count the work under way (`busy`, `settled`) and refuse every call after `revoke()` (`SESSION_CLOSED`). Not used by any operation yet
+  transport/read-policy.js     ← `createReadPolicy({ origin, operation, makeError })` → `{ origin, operation, entitySets, admitCall, admitSend }`: what a read session may send, as READ TARGETS judged on the request (method, path, query option names, header names, body), not on the verb, and the operation's own (`READ_TARGETS`; `readsThroughSession(op)`; an operation that lists none is refused by `gates/session-root.js` and `createReadPolicy` throws). For `app.read`: a GET with no body, to the pinned origin under `/api/data/v9.0` or `/api/data/v9.2` (`API_VERSIONS`), whose target is a listed entity set (bare, or a row by GUID key, the set's name compared in any case), a function listed by name and bound to listed sets (`RetrieveUnpublishedMultiple` on the collection, `RetrieveUnpublished` on a row), a listed row value (`uxagentprojectfiles(<id>)/filecontent/$value`), the metadata reads (option sets, one entity by id or logical name, a listed navigation, a listed attribute cast) or the listed unbound function `RetrieveSetting` with its named parameters. Query options are not pinned: any of `READ_QUERY_OPTIONS` (`$select`, `$filter`, `$orderby`, `$expand`, `$top`, `$skiptoken`), each at most once, with any value as the SDK frames it (encoded or with literal spaces) but no control character, other whitespace, `#` or `\`, and no space or `%` in the path; only the listed header names (`READ_HEADERS`, values not pinned), each once; `$batch` and any other `$` resource, any of the three method-override headers in any casing, a credential or impersonation header and a body are refused. `admitCall` judges the caller's request (no Authorization), `admitSend` the request as it leaves (exactly the engine's one). Both take the HTTP client's per-send scope admission signature `(scope, { method, url, headers, body })`. The list is DERIVED and checked both ways by `tests/read-policy-inventory.test.js` (over `tests/helpers/read-targets.js`: every path literal the engine's read modules and the vendored SDK's read members can send in the source forms the walk recognises, holes resolved from the source, computed names accounted for where they are computed; a recognised target that is not listed fails, and so does a listed one nothing requests; CI may miss a read in a form the walk does not recognise — an aliased receiver, an element access, a computed target with no path text — and at run time any unlisted target such a read sends is refused by the session's admission, which is the guarantee: it judges requests, not source syntax). Held to the recorded download exactly as it leaves the client (`scripts/tests/download/read-policy-download-wire.test.js`); targets and refusals in `tests/read-policy.test.js`; the reads only some apps send are replayed through `app.read` by `scripts/tests/download/app-read-secured-columns.test.js` and `scripts/tests/download/app-read-business-rules.test.js`
   transport/retry-policy.js    ← which failures a build runs again, and the publish lock's wait (`host/retry-policy.js` hands it Node's URL parser)
   transport/run-transport.js   ← `createRunTransport({ http, clock, entropy, url, cancel, getToken, dataverseOrigin, target, makeError, deadlineMs, maxResponseBytes, answerLimits?, throttle?, reading?, onDispatch?, warn? })` → `{ origin, throttle, openSession({ admitSend }), redact(text), tokenCount(), signing? }` (`signing`, a run its host signs only: `{ mode: 'host', issuanceId }`): one run's Dataverse transport. The `http`, `url` and `cancel` ports are taken and checked when it is made and a client is made once as a probe, so a missing or malformed port is refused before any storage opens; a session subscribes to the run's cancel signal last, so a session that cannot be made leaves no subscription from the invocation's ports, pinned to one environment (`target`, refused unpinned: `SESSION_TARGET_UNPINNED`). Shared by the run: the deadline, the cancel signal, the throttle budget and the dispatch observers. Per session (`openSession`): its own `http-client.js` client (token, 401 refresh and ambiguous-send memory never shared), its own cancel signal (the run's, and `close()`), and ONE fence every attempt passes before the port — retries and the refreshed one included: closed (`SESSION_CLOSED`), the request snapshot, exactly the Authorization the engine just signed with (`SESSION_SIGNATURE_FOREIGN`), the session's `admitSend`, then the observers (one that throws stops the send: `SESSION_DISPATCH_UNOBSERVED`), then closed again (an observer may close the session or cancel the run), with no await between that check and the port. `close()` closes the fence at once and runs its teardown through `support/teardown.js`: cancel the session's signal (ending its backoff waits, so nothing leaves after it) — once, whether the run's cancel or `close()` does it first — then remove the run subscription; it answers a promise of nothing, never rejected. A step that fails goes, as it happens, to the `report` the session was opened with (`openSession({ admitSend, report })`, both required): `{ step, code, because }` — a host listener that threw on cancellation, `SESSION_CANCEL_LISTENER_FAILED`, or an unsubscribe that failed, `SESSION_UNSUBSCRIBE_FAILED`. An `http` port that signs for itself (`credentials: 'host'`) is taken only for a READ transport whose port carries, as own data, the issuance a hosting service's trusted admission made (`ports/credentials.js`: tenant, subject, organisation, audience, generation; no secret): the run holds no token and is given no `getToken`, each gated read is handed to the port as a frozen image naming the issuance (no Authorization; the read policy's `admitImage` judges it), and the answer is read only once its attestation names the same issuance — a mismatch, or a credential the host refused for its binding, is `SESSION_SIGNER_BINDING_MISMATCH`, a 401 `SESSION_REAUTH_REQUIRED` after one send, and either ends the run. Any other host port (a write transport's, one with no issuance) is refused by name (`SESSION_HOST_SIGNING_UNSUPPORTED`), one that does not serve Dataverse too (`SESSION_AUDIENCE_UNSERVED`) (`tests/host-signed-reads.test.js`). `reading` (own plain data; a local invocation's only — `native-views.js` refuses it on a hosted one) is the command line's account of its socket: failure words (so a reset or a timeout is sent again, each send through the hand-off check), answer limits and header reading, `parseDate`, `toHostBytes`, a `sleep` the session's close ends, and `throttleBudget: false` (no budget: each wait capped at 60 s, silently) (`tests/run-transport.test.js`, `tests/run-transport-reading.test.js`)
   transport/sdk-first.js       ← the SDK-first route and its pac fallback, over the ports its caller hands in (`host/sdk-first.js` hands Node's)
-  transport/sdk-host.js        ← `sdkHostFunctions({ url, clock, entropy })`: the SDK connection binding's four host functions (`parseUrl`, `randomUUID`, `now`, `sleep`) made from engine ports, so the SDK reads no `URL`, `crypto`, `Date` or timer global on a hosted run. `parseUrl` is the url port's parse held to the facts contract and reduced to `{ protocol, host, origin }` (undefined for no URL; a refusal throws through, which the SDK reads as no URL); `sleep` is the clock's, ended by the SDK's stop signal; a missing port is `PORT_MISSING` when they are made. An embedding host's native run makes them from its host's ports (`engine/index.js` passes the maker to the internal factory as `internal.sdkHost`, loaded once a native run opens; `engine/native-views.js` hands them to each connection); the command line's engine (`scripts/host/engine-node-core.js`) is made without the maker, never loads this module (`scripts/tests/cli-sdk-defaults.test.js`), and keeps the SDK's own, because each would change what it does — an injected `randomUUID` also mints the form model's internal ids, the clock's `sleep` ends at a wall-clock deadline, `now` replaces `new Date`, and a `parseUrl` of its own turns off the SDK's canonical-IPv6 check (`host/sdk-bundle.js`) (`engine/tests/sdk-host.test.js`)
+  transport/sdk-host.js        ← `sdkHostFunctions({ url, clock, entropy })`: the SDK connection binding's four host functions (`parseUrl`, `randomUUID`, `now`, `sleep`) made from engine ports, so the SDK reads no `URL`, `crypto`, `Date` or timer global on a hosted run. `parseUrl` is the url port's parse held to the facts contract and reduced to `{ protocol, host, origin }` (undefined for no URL; a refusal throws through, which the SDK reads as no URL); `sleep` is the clock's, ended by the SDK's stop signal; a missing port is `PORT_MISSING` when they are made. An embedding host's native run makes them from its host's ports (`engine/index.js` passes the maker to the internal factory as `internal.sdkHost`, loaded once a native run opens; `engine/native-views.js` hands them to each connection); the command line's engine (`scripts/host/engine-node-core.js`) is made without the maker, never loads this module (`scripts/tests/hosts/cli-sdk-defaults.test.js`), and keeps the SDK's own, because each would change what it does — an injected `randomUUID` also mints the form model's internal ids, the clock's `sleep` ends at a wall-clock deadline, `now` replaces `new Date`, and a `parseUrl` of its own turns off the SDK's canonical-IPv6 check (`host/sdk-bundle.js`) (`engine/tests/sdk-host.test.js`)
   transport/sdk-session.js     ← `createSessionDecorator(host)` → `{ decorate(create) }`: every decoration an SDK this plugin makes is given, in order — the host's compiler behind `support/page-nesting.js`; the client through the theme read policy (only for `themeReads`), the table-list guard and the app-header guard; the storage through the stored-text scrub and, outermost, the sensitive-configuration memory, with one warning per workspace folder per decorator for leftover copies; the Power Apps service client for `connectivity`. The host (`scripts/host/maker-sdk.js`) injects the error, compiler, url port, redaction, leftover lister and where a warning goes. The theme read policy and its scopes are the host's (`scripts/host/app-theme-reads.js`, AsyncLocalStorage) for every SDK that asks for `themeReads`. Its rules are `gates/theme-read.js`, which the gate run's explicit `themeRead` facet uses too; the download captures its theme through that facet (`gates/theme-read-session.js`) and asks for no `themeReads`. Also `openSdkSession(core, { parseUrl, pushResults, host }, options)`: the SDK session itself (`host`, when given, is the connection binding's host functions, `transport/sdk-host.js`, handed to every connection it makes), with every behaviour the plugin adds to the bundle — the raw `dataverse` client (`transport/dataverse-shim.js`: `/api/data/v9.0` URLs, `Consistency: Strong` on metadata reads, the solution header on writes, `withoutSolution`, a same-origin next-page link, a transport failure worded as the retired SDK worded it, a gate refusal typed, a client missing a required verb refused with `CLIENT_VERB_MISSING` where the call reads it, so that request is not sent, a gate run's call entry opened first), the connection made with `deadlockResend: false`, one lifetime for everything it hands out (a member called after `dispose` is refused), the remembered collection names (a platform table's is known and never asked: `KNOWN_SET_NAMES`), its `members` — each SDK method bound as the retired SDK bound it: called on its own instance, a synchronous one answered synchronously, a push settled to its typed result, the label language fill, the source connection for `planPromotion` — frozen settings (each view a copy), the request port, the guarded-delete mark, `withTransport` views and the hearing of the metadata creates (`CREATE_TAP_AT`: a table's, column's, Customer column's or relationship's create takes a tap after its own arguments, `insert-outcome.js` `openIdentityTap`, whose refusal of the answer keeps the rest of that call from being sent, and whose `answer` says what the SDK is handed; and `createColumns`: a call that hands a recorder of its own as a third argument, `dataverse-requests.js` `openRecorder`, has it taken off before the SDK sees the call and is sent through a `withTransport` view of its own over the same session, read where the session already reads it, which completes one slot of that recorder per write with that write's own answer and with what the plugin's HTTP client told that one dispatch's receipt (`send-hooks.js` `told`: the answer with its header lines as received and its bytes, a send never dispatched, or a 401 whose fresh credential could not be had; the receipt is handed only to a session that holds the write permission, which only a stock apply composition mints and installs privately, never through `withTransport` or any public option; every other session, a host's own client among them, never gets the one-by-one creates after a change set: its columns are read by key, `docs/architecture.md`, "Who may create the columns one by one"); nothing is matched by contents or timing, nothing on the value the call throws is read, and a call without a recorder is sent as before); `transport/sdk-facade.js` lays that view out as the retired SDK's one object and requires the session at the first SDK it makes
   gates/session-root.js        ← `createSessionRoot({ storage, transport, createSession, cancel, clock, makeError, drainMs, profile, offers })` → `{ run(declaration, use) }` and `admitDeclaration`: the read SDK sessions of one operation. `declaration` is `{ operation, facts, families: [{ name, role, purpose, access?: 'read', surface?, theme?: true }] }`, snapshot into a frozen value (own data only; an accessor is refused unread) and admitted before anything opens: the operation's needs for `facts` under the root's profile (`ports/requirements.js`) must be offered, and each family's purpose needed and held by the storage port; a write family (`SESSION_WRITE_UNDECLARED`/`SESSION_WRITE_UNSUPPORTED`), a child view (`of`: `SESSION_CHILD_VIEW_UNSUPPORTED`), a `theme` other than `true` (`SESSION_DECLARATION_INVALID`), SDK options or another surface (`SESSION_SURFACE_UNAPPROVED`) are refused by name. Per family, in order: open the storage, guard it (`workspace-storage-guard.js`), open ONE gate run (`gate-run.js`) and a run-transport session gated by its one connection (`openSession({ admitSend, admitCall, gate })`: the client is made with the gate's decisions, and each attempt's final send runs the read policy (`read-policy.js` `admitSend`), the dispatch observers, then the gate's `handoffCheck`), check its client (`read-only-session.js`), make the SDK ONCE over the checked client unbound (`createSession`; a request it sends itself carries no ticket and is refused), see it through the run's root view (`withTransport`), initialise its workspace through that view; the operation gets only the read-only facades over it. A theme family also gets a theme reads port, `use(sessions, themes)` with `themes[name]` = `{ guarded(sdk), open(facade, { appId }, work) }`: each `open` runs `work(scope, themed)` in a `themeRead` child scope of the run, judged and counted at the send (a foreign SDK: `APP_THEME_READ_INCOMPLETE`), `themed` a `THEMED_READ_SURFACE` facade made for that scope and revoked when it settles. Per request, in order: the checked snapshot and `policy.admitCall` (with the continuation chain's claim), the client's admission (`admitCall`, then the gate's: the ticket spent), the workflow screen, then per attempt the session fence (closed, snapshot, signature, `admitSend`, observers, closed/cancelled), the gate's handoff (ticket, attempt, lineage, screened request, rechecks), closed/cancelled, the `http` port. Cancellation is seen between every step, after the last open and during the drain, and `use` is never called once cancelled. On every path: revoke and close everything, drain (bounded by `drainMs`), then in reverse, per family whose work drained, dispose its SDK and only after a disposal that succeeded release its storage. A family whose work had not drained is neither disposed nor released under it: reported (`SESSION_STORAGE_RETAINED`) and handed back in `retained` with a once-only, never-rejecting `release()` that awaits the drain, then the disposal, then the release (`{ released: true }` or `{ released: false, quarantined }`). A disposal that fails, a release that fails, an open answered with no release: the storage is QUARANTINED (`SESSION_STORAGE_QUARANTINED`, listed in `quarantined`) — never released, never handed back as releasable, never reused. Host failures (an open, a dispose or a release that throws or rejects, a malformed or unreadable open answer) are cleaned up and reported by name. Teardown is total by construction: every clean-up step (each revoke, transport close, the drain, retain, dispose, release, the drain's timer, the unsubscribe) is a step of the one runner (`support/teardown.js`), run once whatever another did; a step that throws, rejects, or answers anything but nothing is a leak (a session's own failed steps arrive by its `report` as `transport.<step>`) (and a release failure a `releaseFailures` entry) naming its `family` and `step` (its `code` read guarded, else the step's), never thrown; a drain clock that fails is reported (`SESSION_DRAIN_CLOCK_FAILED`); an SDK's `dispose` and `initWorkspace` are read once, and an SDK whose `dispose` cannot be read is not disposable (its storage is quarantined); a cancel signal that cannot be asked (`SESSION_CANCEL_UNREADABLE`) or whose subscription answers no unsubscribe (`SESSION_CANCEL_UNSUBSCRIBE_FAILED`) fails the run before anything opens. Answers a frozen `{ ok, status, value, error, leaks, releaseFailures, retained, quarantined }`, never throws for the operation. Not used by any operation yet (`tests/session-root.test.js`; strict realm, over the real core and HTTP client, under both profiles: `tests/strict-sessions.test.js`)
   gates/session-admission.js   ← `admitDeclaration(declaration, { profile, offers, storagePurposes })` and `SESSION_ROOT_CODES`: the session root's admission, apart — pure, no I/O, every value read once; what the root cannot hand is refused by name before anything opens. `session-root.js` re-exports both
@@ -4733,7 +4733,7 @@ TypeScript type definitions generated from Dataverse metadata. Contains entity t
 
 The generated `UxAgentDataApi` does not declare `setPageOutput`, the method a page opened as a dialog returns its value with
 (AB#6757591): the runtime has it, and a direct call fails type checking. `references/rules.md` ("Dialog output") gives the narrow
-typed intersection that type-checks. `scripts/tests/genpage-dialog-output.test.js` generates the types with the vendored SDK,
+typed intersection that type-checks. `scripts/tests/genpage/genpage-dialog-output.test.js` generates the types with the vendored SDK,
 type-checks the rule's own snippets against them with the vendored TypeScript, and fails when the SDK starts to declare the method,
 so the rule can then say to call it directly. The fix belongs in the SDK's shared data API contract (`setPageOutput(value: unknown): void`).
 
@@ -5557,7 +5557,7 @@ Judge changes to it by **both** error directions, and weight them correctly:
 - a false **reject** blocks a real user mid-build, which is worse, because their page was
   fine.
 
-`scripts/tests/source-literals.test.js` carries a **false-positive corpus** over every
+`scripts/tests/genpage/source-literals.test.js` carries a **false-positive corpus** over every
 committed `.tsx` in `samples/` and `evals/model-apps/genpage/fixtures/` (enumerated via
 `git ls-files`, so it does not race the transient fixture dirs `capture-fixture.test.js`
 creates). Two lexer bugs were invisible to hand-written cases and caught only by that
@@ -5993,7 +5993,7 @@ process of your own, which replaces the guard itself. `output-redaction.test.js`
 those of a client that takes nothing out). `solution-settings.js` keeps its own guard on what it writes (below), which stacks with this one. The pcf plugin carries the copy of the module and notes the tokens it reads; its
 `pcf-push.js` writes its receipt through it and `makePcfSdk` guards the SDK's workspace (`plugins/pcf/scripts/tests/pcf-push-token.test.js`), and it has no SDK call that writes through a change set.
 
-That guard is the COMMAND LINE's. What a run hands back inside the engine is read in one of two ways, fixed by how the engine is made (`docs/architecture/hosted-operations.md`, "What an answer is read for"): a host that embeds the engine through `engine/index.js` has its DIAGNOSTIC exits read by the engine's own rule (`engine/redaction.js`: what `run()` resolves and rejects with — a refusal made before the operation ran too — the live warning hook, each call of a port method that TELLS the host something and what a producer handed to one answers; one hand-over is the rule on each piece, then the host's `redact`, taken when the engine was made, then the same rule once more over the whole; obtained tokens of 16 characters or more in the spellings the contract names, recognised credential shapes with no token obtained too, a copy handed back; a failure of the reading — any exception thrown where the engine looks at a value of the host's or the operation's (an answer, a warning, a value told, a producer's answer or the message of what it threw, one classification read of a promise's `then`, a member a safe projection reads), known by that position and never by what was thrown: guard each such look with the run scope's `look`/`unread` before any catch can translate it — is the run's private state and, until the run's one final hand-over decides the answer (`finish`), decides it whatever the operation answered — a fresh `REDACTOR_CONTRACT` (the fixed envelope under safe diagnostics) for an otherwise admissible, stable plain-data payload; for a changing or code-running observation the code is unspecified, but the run does not succeed (the edge of the promise, `hosted-operations.md`) — while one that happens after that decision fails that one late call alone; a value told that is not plain data decides the answer, `NOT_PLAIN_DATA`, whatever the operation did next; both are latched, and every live transfer (a warning, a telling call, a producer's answer or failure; a fixed note through `tell`, which skips only the redactor) leaves through ONE transfer boundary (`transfer`), whose one gate stands immediately before it — nothing live is delivered once anything is latched, a delivery abandoned because preparing or reading it failed is recorded on the run there (so it cannot leave the run successful), the promise a producer's caller gets is the engine's own and only that boundary settles it, and the host's function is called after the gate, outside the catch; `finish` decides by the latch alone and never by the kind of what was thrown; a failure's code is handed over when one look at its own data member `code` finds one of the closed list `FAILURE_CODES` of `engine/support/refusal.js`, read like any text). Every answer an embedding run gives passes `finish`: do not return or throw past it. The port methods that ASK the host to do work, what they are handed and what is lent to them are WORK interfaces, trusted and not read — do not write that everything leaving the engine is sanitised. `engine/tests/fixtures/port-roles.json` is the inventory of both kinds and of every place a function is lent; a run of the suite fails on a function handed at a role it does not list, however deep in what was handed, on a call with more arguments than it lists, and on anything the watch cannot look into (`!unread`) — a run that writes the inventory again too; an own key `stack` of anything is the watch's stated limit, written `!stack` without materializing the stack and not looked into, which the runner and the writer pass over (`node scripts/tests/helpers/port-roles.js --write <file>` writes it again, from a run with `PORT_ROLES_WRITE=<file>`; the invocation ports' methods are read from the port contracts in `engine/ports`), and a code newly named through `refusal`, a data fix, a halt or a stop goes into `FAILURE_CODES` (`node scripts/tests/helpers/failure-codes.js` prints the list); the command line's engines keep the reading they always had (`scripts/host/command-line-redaction.js`, handed to the internal factory by `scripts/host/engine-node-core.js` and by nothing else), because its commands use a run's answer before the process's guard reads what is written. Do not hand that reading to another host, and do not add a second module that loads `engine/create-with-profile.js`: `scripts/tests/architecture-engine-layers.test.js` lists the one.
+That guard is the COMMAND LINE's. What a run hands back inside the engine is read in one of two ways, fixed by how the engine is made (`docs/architecture/hosted-operations.md`, "What an answer is read for"): a host that embeds the engine through `engine/index.js` has its DIAGNOSTIC exits read by the engine's own rule (`engine/redaction.js`: what `run()` resolves and rejects with — a refusal made before the operation ran too — the live warning hook, each call of a port method that TELLS the host something and what a producer handed to one answers; one hand-over is the rule on each piece, then the host's `redact`, taken when the engine was made, then the same rule once more over the whole; obtained tokens of 16 characters or more in the spellings the contract names, recognised credential shapes with no token obtained too, a copy handed back; a failure of the reading — any exception thrown where the engine looks at a value of the host's or the operation's (an answer, a warning, a value told, a producer's answer or the message of what it threw, one classification read of a promise's `then`, a member a safe projection reads), known by that position and never by what was thrown: guard each such look with the run scope's `look`/`unread` before any catch can translate it — is the run's private state and, until the run's one final hand-over decides the answer (`finish`), decides it whatever the operation answered — a fresh `REDACTOR_CONTRACT` (the fixed envelope under safe diagnostics) for an otherwise admissible, stable plain-data payload; for a changing or code-running observation the code is unspecified, but the run does not succeed (the edge of the promise, `hosted-operations.md`) — while one that happens after that decision fails that one late call alone; a value told that is not plain data decides the answer, `NOT_PLAIN_DATA`, whatever the operation did next; both are latched, and every live transfer (a warning, a telling call, a producer's answer or failure; a fixed note through `tell`, which skips only the redactor) leaves through ONE transfer boundary (`transfer`), whose one gate stands immediately before it — nothing live is delivered once anything is latched, a delivery abandoned because preparing or reading it failed is recorded on the run there (so it cannot leave the run successful), the promise a producer's caller gets is the engine's own and only that boundary settles it, and the host's function is called after the gate, outside the catch; `finish` decides by the latch alone and never by the kind of what was thrown; a failure's code is handed over when one look at its own data member `code` finds one of the closed list `FAILURE_CODES` of `engine/support/refusal.js`, read like any text). Every answer an embedding run gives passes `finish`: do not return or throw past it. The port methods that ASK the host to do work, what they are handed and what is lent to them are WORK interfaces, trusted and not read — do not write that everything leaving the engine is sanitised. `engine/tests/fixtures/port-roles.json` is the inventory of both kinds and of every place a function is lent; a run of the suite fails on a function handed at a role it does not list, however deep in what was handed, on a call with more arguments than it lists, and on anything the watch cannot look into (`!unread`) — a run that writes the inventory again too; an own key `stack` of anything is the watch's stated limit, written `!stack` without materializing the stack and not looked into, which the runner and the writer pass over (`node scripts/tests/helpers/port-roles.js --write <file>` writes it again, from a run with `PORT_ROLES_WRITE=<file>`; the invocation ports' methods are read from the port contracts in `engine/ports`), and a code newly named through `refusal`, a data fix, a halt or a stop goes into `FAILURE_CODES` (`node scripts/tests/helpers/failure-codes.js` prints the list); the command line's engines keep the reading they always had (`scripts/host/command-line-redaction.js`, handed to the internal factory by `scripts/host/engine-node-core.js` and by nothing else), because its commands use a run's answer before the process's guard reads what is written. Do not hand that reading to another host, and do not add a second module that loads `engine/create-with-profile.js`: `scripts/tests/architecture/architecture-engine-layers.test.js` lists the one.
 
 When you do go direct, all four of these apply:
 
@@ -6045,7 +6045,7 @@ node scripts/run-tests.js --area teardown
 NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk-repo
 ```
 
-- `run-tests.js` runs the full `scripts/tests/*.test.js` suite and prints a combined PASS/FAIL.
+- `run-tests.js` runs the full `scripts/tests/**/*.test.js` suite and prints a combined PASS/FAIL.
   The suite runs in a temporary folder of its own (TEMP, TMP and TMPDIR point into it), and the run
   FAILS when a test leaves a file or folder in it, naming what was left: a test removes everything it
   makes. `scripts/tests/helpers/temp-dirs.js` (`makeTempDir`) is the shared way — require it at the top
@@ -6143,10 +6143,10 @@ a file the workspace trusts, the SDK seam, a host port):
   invocation alone, reads no environment variable and offers no other host. Every route-oracle recording is made on
   that choice and replayed by `node scripts/tests/record-route-oracle.js --check`; the pieces that replay rests on
   (the recorder's Node peer, its logical clock and jitter supply) and the engine's compat clients and certification
-  read are held on their own in `scripts/tests/engine-route-parts.test.js`.
+  read are held on their own in `scripts/tests/hosts/engine-route-parts.test.js`.
 - **The old build construction is gone, test seam included.** Every test builds on the host the product chooses:
   `scripts/build-model-app.js` makes its engine entry unconditionally and uses its host only through `host.make(…)`,
-  with no injection point a test could hand another construction through. `scripts/tests/architecture-one-route.test.js`
+  with no injection point a test could hand another construction through. `scripts/tests/architecture/architecture-one-route.test.js`
   fails if a product module names the old host, a selector or a route choice again, if a helper whose name starts
   `old-route-` comes back, or if a test file other than the guard and its helper names the old seam
   (`architecture-baselines/one-route.json`, groups `testSeam` and `seamUsers`); `build-route-edges.test.js` plants a
@@ -6338,7 +6338,7 @@ node plugins/model-apps/scripts/_vendor-build/build-typescript.js --tarball <dir
 `build-typescript.js` refuses a tarball that is not the pinned one (npm sha1 + sha512) and a source file that is not the
 pinned SHA-256, checks that the minified file still loads both as a function body and as a bare script, and writes a
 `PROVENANCE.json` with no timestamp, so a rebuild from the same tarball writes the same files.
-`scripts/tests/vendor-typescript.test.js` checks every committed byte against that provenance, that a copy which does not
+`scripts/tests/architecture/vendor-typescript.test.js` checks every committed byte against that provenance, that a copy which does not
 match it is refused before it runs, and that the vendored compiler emits exactly what the official package emits for the
 pages in `scripts/tests/fixtures/vendored-typescript/` (their `.expected.js` were written by the unminified package).
 
@@ -6365,7 +6365,7 @@ sha256 — check it.
 
 The build writes no package name of the SDK's repository into this one. It reads the SDK package's name, and so
 the scope of the sibling packages it stubs or redirects, from the checkout's own `package.json`
-(`scripts/_vendor-build/sdk-package.js`; `scripts/tests/vendor-build-sdk-names.test.js` holds the build's files
+(`scripts/_vendor-build/sdk-package.js`; `scripts/tests/architecture/vendor-build-sdk-names.test.js` holds the build's files
 to that), and the checkout is given with `--sdk` or the `MAKER_SDK_ROOT` variable. One stubbed package is matched by a rule over its name rather than by the name; the build refuses a checkout whose project list (`rush.json`) has more than one match, so the rule never stubs a second package unseen. The banner at the top of a
 bundle says "the Maker SDK" for the same reason. A bundle vendored before the banner changed still carries the
 older first lines, so a rebuild at its recorded commit differs from it in the banner alone until it is re-vendored.
@@ -6377,7 +6377,7 @@ nothing. The SHA is what identifies the source, and `sdk-async-surface.test.js` 
 comes back. So do not read the SHA as a description of the uptake — name the change in
 `CHANGELOG.md` instead, which is where a reader looks for what actually arrived.
 
-`scripts/tests/sdk-surface-contract.test.js` — the **method-presence** guard. Asserts every SDK
+`scripts/tests/hosts/sdk-surface-contract.test.js` — the **method-presence** guard. Asserts every SDK
 method the engines call (`SKILL_SDK_SURFACE`, kept in sync with the `provision.*` / `sdk.*` call
 sites by a source-scan test that also covers `artifact-intent.js`) is a function on the real vendored
 bundle. A re-vendored SDK that **renames or removes** a method the skill uses fails HERE, listing the
@@ -6387,7 +6387,7 @@ SDK's **generic** surface (`createArtifact`/`addElement`/`updateElement`/`remove
 `fetchArtifact`/`pushArtifact`), NOT per-artifact mutators — a bundle that drops the generic surface
 fails here. Update `SKILL_SDK_SURFACE` **and** migrate the call sites together.
 
-`scripts/tests/hardening2-real-bundle.test.js` — **compiler↔adapter integration** against the real
+`scripts/tests/build/hardening2-real-bundle.test.js` — **compiler↔adapter integration** against the real
 bundle: it drives `artifact-intent.js` + the generic surface exactly as the engine does and asserts
 the real wire output — **parity** with a pre-swap golden (`fixtures/parity-golden.json`, via the pure
 `wire-facts.js` normalizer), multi-tab/section create, **metadata-derived control classIds** (a Lookup
@@ -6397,7 +6397,7 @@ plugin must NOT precompute classId), sub-grid relationship/target/view serializa
 `PushResult`** signal `requireSuccessfulPush` halts on. The mock-based `sdk-build.test.js` covers the
 engine ORCHESTRATION (call order, idempotency, phase selection); this covers what a mock cannot.
 
-`scripts/tests/form-timeline-real-bundle.test.js` (with `form-timeline.test.js` for the pure helpers) — the
+`scripts/tests/features/form-timeline-real-bundle.test.js` (with `form-timeline.test.js` for the pure helpers) — the
 **Notes timeline shape** against the real bundle: the exact FormXML a new host serializes to (control id
 `notescontrol`, a 23-row `auto="false"` cell, 22 empty rows, no duplicate control id), the engine's own
 create path, the in-place repair of an old-shape host on an explicit and an auto layout (same section,
@@ -6416,7 +6416,7 @@ what the build then does is pinned both ways. `form-timeline.test.js` pins each 
 verify's `notesHostInspector` on its own, one inspector asked about every cell as `--verify` does. It shares
 `tests/helpers/form-store-harness.js` — the SDK over a stub HTTP client that stores one systemform row.
 
-`scripts/tests/form-subgrid-placement-real-bundle.test.js` (with `form-subgrid-placement.test.js` for the pure
+`scripts/tests/features/form-subgrid-placement-real-bundle.test.js` (with `form-subgrid-placement.test.js` for the pure
 rules, the spec gate and lint parity, verify over hand-built FormXML, the wireframe and the plan) — **sub-grid
 placement** against the real bundle: where a new grid lands (between sections, before/after an anchor, in a tab
 or form-column, on an auto layout), a rebuild moving the grid an older build appended into place (one move OF
@@ -6432,7 +6432,7 @@ behind it — each of which wrote the field into the grid's section or halted th
 was queued by index — and a section that is gone altogether), and a recorded
 **regression guard** — a spec without placement keys writes exactly what it always did.
 
-`scripts/tests/vendor-sdk-smoke.test.js` — the **behavior/return-shape** `CONTRACT:` tests (drive the
+`scripts/tests/architecture/vendor-sdk-smoke.test.js` — the **behavior/return-shape** `CONTRACT:` tests (drive the
 public `createMakerSdk` factory — the `MakerSdk`/`AppAdapter` classes are no longer bundle exports):
 - **Raw OData filters pass through, single-encoded** — the skill builds raw `$filter` strings
   (quoted string literals via `contract/odata.js`, and **unquoted GUID literals** like `objectid eq <guid>`);
@@ -6452,7 +6452,7 @@ public `createMakerSdk` factory — the `MakerSdk`/`AppAdapter` classes are no l
   that share a key value is refused before any group is sent, so every group with a
   key carries `matchOn`; one without is sent only to an empty table, `features/tables/unkeyed-sample-rows.js`).
 
-`scripts/tests/sdk-async-surface.test.js` — the **sync-vs-async** guard, and the one to read first
+`scripts/tests/hosts/sdk-async-surface.test.js` — the **sync-vs-async** guard, and the one to read first
 after a re-vendor. The SDK's generic surface is asynchronous (`addElement`, `findElements`,
 `getArtifact`, `moveElement`, `queryTree`, `removeElement`, `updateElement` all return Promises; a
 read may revalidate against the server before serving its cached copy). Forgetting an `await` does
@@ -6466,16 +6466,16 @@ list — so if a future SDK makes one synchronous again, the scan can't go on en
 
 More files watch the SDK boundary at every re-vendor:
 
-- **No partial publish reported as success.** `scripts/tests/publish-completeness-real-bundle.test.js` spoils one publish per build (the tables, a page, the app,
+- **No partial publish reported as success.** `scripts/tests/build/publish-completeness-real-bundle.test.js` spoils one publish per build (the tables, a page, the app,
   the tables and the app together, a dashboard, a web resource, a new app; refused, throttled, its answer lost before or after it ran) and reads from the requests
   what is saved and not live (`helpers/publish-ledger.js`): a build that ends well leaves nothing pending or warns of each thing that is, one that stops names it, and
-  the next build publishes the rest. `scripts/tests/app-pin-damaged-answer-real-bundle.test.js` answers the change set that adds a view to the app in six ways that
+  the next build publishes the rest. `scripts/tests/build/app-pin-damaged-answer-real-bundle.test.js` answers the change set that adds a view to the app in six ways that
   prove nothing: the app is never published without the view, and an answer spoiled after the change set ran is confirmed by reading, not sent again.
-- **Lifecycle request trail.** `scripts/tests/lifecycle-trail-golden-real-bundle.test.js` pins every request of the kitchen-sink lifecycle
+- **Lifecycle request trail.** `scripts/tests/build/lifecycle-trail-golden-real-bundle.test.js` pins every request of the kitchen-sink lifecycle
   (build, unchanged rebuild, edit rebuild, download, verify, teardown) over the real bundle: method, path and query, body shape with list
   lengths, status, and everything each publish names (`scripts/tests/golden/lifecycle-trail.*.txt`). On a difference, map each one to a
   release-note line (or to the change that made it), then regenerate on a developer machine:
-  `UPDATE_GOLDENS=1 node --test scripts/tests/lifecycle-trail-golden-real-bundle.test.js` — that run FAILS by design (a run that rewrites a
+  `UPDATE_GOLDENS=1 node --test scripts/tests/build/lifecycle-trail-golden-real-bundle.test.js` — that run FAILS by design (a run that rewrites a
   golden never passes); run it again without `UPDATE_GOLDENS` and review the goldens' diff. Under CI (`CI`, `GITHUB_ACTIONS` or `TF_BUILD`
   set) `UPDATE_GOLDENS=1` is refused: the run fails and never rewrites the committed goldens.
   The edit phase runs under the replay controls (eager, in request order): run free, how many views and forms the SDK re-reads depends
@@ -6497,7 +6497,7 @@ More files watch the SDK boundary at every re-vendor:
   definitions, a failed page) also keep the in-order run's request trail and what the download captured (`theme-*.{trail,capture}.txt`);
   they are the reference for the download's theme capture route, so a change to that route must replay them unchanged rather than
   re-record them.
-  The command line's download also has a differential oracle (`scripts/tests/download-oracle.test.js`; goldens in
+  The command line's download also has a differential oracle (`scripts/tests/download/download-oracle.test.js`; goldens in
   the repository's `evals/model-apps/engine/recordings/download-oracle/`, see guardrails.md): each case runs the real command line in its own process against
   a loopback fake and must answer its golden exactly, byte for byte (raw header pairs, bodies, streams and files as bytes, the
   authority of each request). The goldens are the command line before its download moves to the engine (a change of the
@@ -6521,7 +6521,7 @@ More files watch the SDK boundary at every re-vendor:
   A replay can also hold a store's mark (`replay.mark(name)`: a completion `a<n> MARK <name> o<k>`, printed `mark` / `<- marked`), so a
   schedule puts a scope's close before or after a write's dispatch mark; a request a wrapper under `aboveGate` waits on before handing it
   on prints `held`, not `refused` (`gate-replay.test.js`). No recorded schedule holds a mark today.
-- **SDK codes.** `scripts/tests/sdk-error-codes-real-bundle.test.js` fails when the bundle can report a code that
+- **SDK codes.** `scripts/tests/hosts/sdk-error-codes-real-bundle.test.js` fails when the bundle can report a code that
   `scripts/tests/fixtures/sdk-error-codes.json` does not classify (or no longer reports one it lists). Classify a new code first — a write
   whose outcome is unknown goes to `OUTCOME_UNKNOWN_CODES` (`host/retry-policy.js`), a page refusal raised before any write to
   `PRE_WRITE_REFUSALS` (`host/genpage-sdk.js`), a maker step to `operatorRemedy` (`host/entity-provision.js`) — then add it to the fixture.
@@ -6574,7 +6574,7 @@ not take a workspace, or (Windows) its access list lets someone else change it o
 applies only to what is made inside the folder, a folder of the system's, and a folder made in a temp folder everyone can write to), the workspace is made in the plain temp
 folder as before.
 
-`scripts/tests/workspace-projection-real-bundle.test.js` — the **upgrade** guard. The SDK refuses to
+`scripts/tests/build/workspace-projection-real-bundle.test.js` — the **upgrade** guard. The SDK refuses to
 push a workspace copy stamped with another parser version (`ARTIFACT_PROJECTION_STALE`), so a
 re-vendor that raises it makes every existing `.maker-workspace` old. Upgrades stay invisible only
 because a plain fetch re-reads a clean old copy (and the build fetches every existing form, view,
@@ -6604,7 +6604,7 @@ to look at the change in Maker and put into the spec what should stay, then make
 re-download is no substitute: it captures no forms, views or charts, and an interrupted first build
 can leave them before the app exists.)
 
-`scripts/tests/workspace-upgrade-real-bundle.test.js` and `workspace-upgrade-entry-real-bundle.test.js` prove the
+`scripts/tests/build/workspace-upgrade-real-bundle.test.js` and `workspace-upgrade-entry-real-bundle.test.js` prove the
 upgrade end to end with BOTH bundles (`tests/helpers/workspace-upgrade.js`): the previous release's bundle builds the
 lifecycle kitchen-sink app, and the FIRST thing the vendored one does on that workspace — an unchanged rebuild, an
 edited rebuild (with verify), a download, or a teardown, each its own path from the state the previous bundle left — is
@@ -6627,7 +6627,7 @@ its plugin version checked; without it the test skips locally and FAILS in CI. O
 **Newer SDK behaviors the plugin adopts, and the options it leaves off.** Each is pinned against the
 real bundle, because a stub stays green through a change in the SDK's own rule.
 
-- **A workspace belongs to its environment** (`scripts/tests/workspace-binding.test.js`). The SDK
+- **A workspace belongs to its environment** (`scripts/tests/build/workspace-binding.test.js`). The SDK
   records the environment a workspace was first opened for in `manifest.json` and refuses an SDK for
   another one (`WORKSPACE_ORG_MISMATCH`) before it reads or writes anything. Only `build-model-app.js
   --apply` opens the app folder's workspace — a dry run, download, `ai-preflight`, the `provision-*`
@@ -6684,7 +6684,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   gets a fresh folder only. Handing the SDK one canonical origin would prevent neither: it already
   ignores case and trailing slashes, and the plugin does not treat the two hosts as one.
 - **`createRecovery: 'adoptExact'` on the SDK that creates forms** (`provisionSdk` in
-  `build-model-app.js`; `scripts/tests/form-create-recovery-real-bundle.test.js`). The HTTP client
+  `build-model-app.js`; `scripts/tests/features/form-create-recovery-real-bundle.test.js`). The HTTP client
   re-sends a create whose answer never arrived, and the platform answers the re-send 412 because the SDK
   mints the `formid`. The SDK then reads that row and adopts it only when it is exactly what was sent (a
   Main form with the same XML, name, table and type). The push comes back `{ saved: false,
@@ -6710,7 +6710,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   The header-carrying `sdk` does not get the option: it does no workspace I/O, so it never creates forms.
 - **An AI override saved but not yet published is `pendingPublish`** — see the AI features note above.
 - **A form or dashboard is read and written only as its own kind**
-  (`scripts/tests/form-kind-real-bundle.test.js`, `form-order-real-bundle.test.js`,
+  (`scripts/tests/features/form-kind-real-bundle.test.js`, `form-order-real-bundle.test.js`,
   `sdk-resend-layers.test.js`). A fetch and a push decode the row's `type` from a read they already make — a
   fetch's `RetrieveUnpublished()` selects it, a push's content-token read selects `formid,type` — so the check
   costs no request; only a delete adds one, a `RetrieveUnpublished()?$select=type` before it, because it reads
@@ -6725,8 +6725,8 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   is the second line. A fake Dataverse that stores a systemform must answer its `type` (a Main form is 2),
   honour `$select` and leave a null column out, as the platform does; otherwise every form read in a
   real-bundle test is refused.
-- **An app header write is never unconditional** (`scripts/tests/app-ai-description-real-bundle.test.js`,
-  `scripts/tests/app-header-text-real-bundle.test.js`). The
+- **An app header write is never unconditional** (`scripts/tests/build/app-ai-description-real-bundle.test.js`,
+  `scripts/tests/build/app-header-text-real-bundle.test.js`). The
   SDK writes the app's name, description and routing description conditioned on the appmodule ROW token a
   fetch read, even when its own read of the header fails (the header PATCH carries only the texts that changed:
   `name`, `description` and, when one is supplied, `aiappdescription` — and every text its copy holds when that read
@@ -6737,7 +6737,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   — the icon and the unique name are written at create and never again — so the
   build does not meet the refusal; a sitemap-only push needs no header token at all. If a push ever did meet
   it, `pushAppHeader` resets the copy and the next run, whose fetch reads a token, saves the edit.
-- **Metadata reads ask for the latest definition** (`scripts/tests/sdk-uptake-contract.test.js`). The SDK
+- **Metadata reads ask for the latest definition** (`scripts/tests/hosts/sdk-uptake-contract.test.js`). The SDK
   sends `Consistency: Strong` on every read of `/EntityDefinitions`, `/RelationshipDefinitions` and
   `/GlobalOptionSetDefinitions` — about 10% more per read — and on no other path, so a read right after a
   metadata write is not served the definition from before it, and a schema write drops the cached
@@ -6774,7 +6774,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   `readOrgLanguageCode` (`host/dataverse-auth.js`) stay: they run before an SDK exists (it needs the language
   at construction) and fail soft, where the SDK's read is strict.
 - **The environment's apps and tables come from the SDK** (`scripts/apps.js`, `scripts/list-tables.js`;
-  `scripts/tests/apps.test.js`, `apps-real-bundle.test.js`, `list-tables.test.js`,
+  `scripts/tests/cli/apps.test.js`, `apps-real-bundle.test.js`, `list-tables.test.js`,
   `list-tables-real-bundle.test.js`, `pac-replaced-commands.test.js`). They are the replacements for
   `pac model list`, `pac model create` and `pac model list-tables`: no production script runs any of the
   three (a source scan pins it), and no skill, agent, reference, README or doc names them either
@@ -7546,7 +7546,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
     `node_modules/` and `tests/`): a new way to start it fails there until it is argued for. The one start no refusal of the
     SDK precedes — the settings template made offline from a zip, `template --package` with no `--env` — is a named route in
     that file (`NAMED_ROUTES`), pinned to its one call and its `if (!request.env)` guard.
-- **One layer re-sends a deadlock: the HTTP client** (`scripts/tests/sdk-resend-layers.test.js` pins every
+- **One layer re-sends a deadlock: the HTTP client** (`scripts/tests/hosts/sdk-resend-layers.test.js` pins every
   count). The SDK connection is made with `deadlockResend: false` (`engine/transport/sdk-session.js`, and PCF's
   `pcf-dataverse.js`), so the SDK sends each read, create, publish and row-summary delete once and hands a
   deadlock back as it came; the compatibility entry's `dataverse` reads are not re-sent either. The HTTP client
@@ -7610,7 +7610,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   of it over the real bundle). The table delete that follows reports the dependency if the skill row is still there, and
   a model left behind blocks only a later row summary for the same table, by name.
 - **A web resource whose publication the SDK cannot confirm is recorded, put in the solution, and recovered by the
-  next run** (`scripts/tests/web-resource-unconfirmed.test.js`). The SDK reads a web resource's PUBLISHED content back
+  next run** (`scripts/tests/build/web-resource-unconfirmed.test.js`). The SDK reads a web resource's PUBLISHED content back
   after every create and every content write it publishes — one GET per write (the lifecycle matrix's first build reads
   four more) — and throws `WEB_RESOURCE_UNVERIFIED` when the publish failed or the read-back could not confirm the
   content: after the row exists, with its id (`error.id`) and the failure as its non-enumerable `cause`. A second
@@ -7647,7 +7647,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   recovery by the known id. Not covered: a process killed while the SDK publishes (no error,
   so no record — the next run reuses the row as before), and another workspace (no record, and no page receipts).
 - **A dashboard created by a build that stops before adding it to the solution is added to it by the next run**
-  (`scripts/tests/dashboard-creation-recovery-real-bundle.test.js`). A new dashboard is two requests: the push POSTs the
+  (`scripts/tests/features/dashboard-creation-recovery-real-bundle.test.js`). A new dashboard is two requests: the push POSTs the
   `systemforms` row, and AddSolutionComponent puts it in the app's solution — the only later proof that it is the app's.
   A run that stopped between them (killed, the create's answer lost, or the add and its undo both refused) left the row
   outside the solution with nothing to remember it: the next build's name lookup reads the PUBLISHED layer, where a
@@ -7737,7 +7737,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
 - **On only for the page backend: `readConcurrency`**, which overlaps a generative page's file downloads and
   `fetchSolution`'s component reads. The page backend (`host/genpage-sdk.js`) reads pages through the SDK, so its
   SDK is created with it (4: a page is a handful of file reads, and verify and download read many pages); no script
-  fetches a solution. `scripts/tests/sdk-opt-ins.test.js` fails if the option is passed where no script reads a
+  fetches a solution. `scripts/tests/hosts/sdk-opt-ins.test.js` fails if the option is passed where no script reads a
   page or a solution, or if a script starts to make one of those reads without passing it.
 - **Left off: creating the app as a draft (`published: false`), so the final publish covers it.** A
   draft is not in the published projection: a by-id read answers 404 and `findArtifact('app')` finds
@@ -7745,7 +7745,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   sitemap and navigation reads of the pages phase, the app-shell "does it exist" check. A failed first
   build would leave an app its own re-run cannot see, the pages phase right after the create would find
   no sitemap, and a build without `--publish` would never publish it. The app is created published;
-  `scripts/tests/sdk-opt-ins.test.js` pins the SDK facts this rests on and that no script but `apps.js`
+  `scripts/tests/hosts/sdk-opt-ins.test.js` pins the SDK facts this rests on and that no script but `apps.js`
   passes `published: false`. `apps.js create` does, without `--publish`, because that flag has to mean
   what it meant to `pac model create` and, after a create that worked, nothing it does looks the app up by
   name or id: the ids it needs are chosen before the first write. (A create that failed does read the app
@@ -7753,7 +7753,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   probes do not.)
 
 
-`scripts/tests/rebuild-writes-real-bundle.test.js` — the **unchanged-rebuild write budget**, against the
+`scripts/tests/build/rebuild-writes-real-bundle.test.js` — the **unchanged-rebuild write budget**, against the
 real bundle and a stateful fake Dataverse (`tests/helpers/fake-dataverse.js`), so what is asserted is
 what reaches the wire, not which SDK methods a mock saw. Every test name starts `rebuild writes:`. A
 first build followed by a rebuild of the same spec with `--publish` must send only the phase-8
@@ -7861,7 +7861,7 @@ lives, and how a Node port key is added ("Adding a Node port key"), are in the s
 ### Test stamps
 
 Line 1 of every test file names what it covers: `'use strict'; // @test area=<area> layer=<layer> kind=<kind>`.
-`scripts/tests/test-stamps.test.js` fails on a new file without one, or with a label outside these lists
+`scripts/tests/architecture/test-stamps.test.js` fails on a new file without one, or with a label outside these lists
 (`scripts/tests/helpers/test-stamp.js` holds them and the one parser, which the runner's selection below reads too). There is no
 exception list: every test file is stamped, so every file belongs to exactly one area and the area runs together cover
 the whole suite. The eval tests carry the same stamp and the same guard: every `*.test.js` under `evals/model-apps` outside
@@ -7928,7 +7928,7 @@ else by name) can still be missed until it is recorded again. Never the merge ga
 ### Path length
 
 The plugin is installed by copying its folder under the user's profile, and on Windows a path over 260 characters can fail
-to install or to load. `evals/model-apps/suite/scripts/tests/plugin-path-length.test.js` (area `architecture`) fails when a tracked path under
+to install or to load. `evals/model-apps/suite/scripts/tests/architecture/plugin-path-length.test.js` (area `architecture`) fails when a tracked path under
 `plugins/model-apps` is longer than 100 characters, or one under `evals/model-apps` longer than 140, counted from the
 repository root. Workspace files carry a 64-hex digest in
 their names (`page-ownership.created.<sha256>.json`, `managed-bindings.<sha256>.json`), so a fixture holding one keeps it under
@@ -7941,7 +7941,7 @@ fixture's provenance or the test. The bytes stay the fixture's.
 V8 keeps a script's source as a one-byte string only when every character is Latin-1, and Node reads a module as UTF-8, so a
 single em dash in a comment makes V8 hold that whole source as a two-byte string for as long as its functions live. Every
 shipped `.js` / `.cjs` / `.mjs` file under `plugins/model-apps/engine`, `scripts` and `hooks`, and every file pcf copies from
-them, is therefore ASCII: `evals/model-apps/suite/scripts/tests/ascii-sources.test.js` (area `architecture`) fails on a
+them, is therefore ASCII: `evals/model-apps/suite/scripts/tests/architecture/ascii-sources.test.js` (area `architecture`) fails on a
 non-ASCII byte. `evals/model-apps/suite/scripts/tests/helpers/ascii-sources.js` (the tool) makes most of that change, inside
 this boundary:
 
@@ -8026,7 +8026,7 @@ a commit of its own, holding only what the tool wrote, so it can be made again:
    `--propose <path>...`, review each comment it prints, and add its manifest lines. Commit these edits as the input, and note
    that commit: it is the input commit.
 3. `--write`, then `--check`, then `--verify <input commit>`, then
-   `node --test evals/model-apps/suite/scripts/tests/ascii-sources.test.js` and `node scripts/validate-plugin-copies.js`.
+   `node --test evals/model-apps/suite/scripts/tests/architecture/ascii-sources.test.js` and `node scripts/validate-plugin-copies.js`.
 4. `git add -u -- plugins`, and look at the staged paths: each is a file in scope or a pcf copy of one.
 5. Run `--write` again: it must write 0 files.
 6. Commit the staged output alone, with a message that gives the command of step 3.
@@ -8192,7 +8192,7 @@ node scripts/tests/helpers/cli-differential.js measure --trees <commit>,<commit>
 command lines it does not have are recorded as absent). The digest keeps every part in the order the recording has it.
 Baselines are recorded on Windows and reproduce idle, beside a running test area, and with `TEMP` moved; on another
 platform `check` prints `SKIPPED, NOT PASSED` and exits 2, while `diff` (both sides recorded on the same machine)
-works anywhere. `scripts/tests/cli-differential.test.js` proves the recorder on planted trees (about 20 s); a full
+works anywhere. `scripts/tests/support/cli-differential.test.js` proves the recorder on planted trees (about 20 s); a full
 recording takes 20-35 s idle and up to about 100 s on a loaded machine (`diff` records two trees).
 
 Not covered yet — the unit that changes one of these paths adds its scenario first (`NOT_COVERED` in the helper): a
@@ -8310,7 +8310,7 @@ every 10th corpus spec (CI); `--tier smoke` the committed specs only; `--tier fu
 `evals/model-apps/engine/tests/parity.test.js` runs the same comparison on a small subset and plants
 differences to show the comparison notices them. The comparison itself is the plugin's
 (`scripts/tests/helpers/profile-agreement.js`), and the plugin suite runs it on the samples and a corpus
-slice (`scripts/tests/engine-profile-agreement.test.js`).
+slice (`scripts/tests/engine-core/engine-profile-agreement.test.js`).
 
 Then the read operation, `app.read`, on fixtures of its own (`evals/model-apps/engine/lib/app-read-parity.js`;
 not run for `--fixtures`): the command line's download of the kitchen-sink app is recorded

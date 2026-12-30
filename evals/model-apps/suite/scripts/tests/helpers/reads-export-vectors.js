@@ -2,7 +2,7 @@
 // The functions the read scripts export to other modules and tests, called with the inputs those callers pass — and with the odd ones
 // a caller could (a mixed-case name, a value of the wrong type, a read that fails) — over an in-memory Dataverse. Each vector answers
 // what came back (or what was thrown: its class, code, status and message) and the requests it sent, so the script's export can be
-// held to what it did before its logic moved into the engine (scripts/tests/reads-exports-pinned.test.js).
+// held to what it did before its logic moved into the engine (scripts/tests/cli/reads-exports-pinned.test.js).
 // `load(name)` answers the module a script name stands for: the script itself, or (when the pins are recorded) its earlier copy.
 const fs = require('node:fs');
 const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');

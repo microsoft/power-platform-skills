@@ -22,7 +22,7 @@ on:
             # an eval-only change must still trigger the eval job below.
             - "evals/model-apps/**"
             # The plugin ships physical copies of the shared telemetry library and the shared skill
-            # workflows, and scripts/tests/telemetry-lib-copy.test.js fails when a copy drifts from its
+            # workflows, and scripts/tests/architecture/telemetry-lib-copy.test.js fails when a copy drifts from its
             # source. That guard is only useful if a change to the SOURCE runs it too.
             - "shared/telemetry/**"
             - "shared/skills/**"
@@ -170,7 +170,7 @@ jobs:
                   echo "MODEL_APPS_DOWNGRADE_SCRIPTS=$RUNNER_TEMP/model-apps-downgrade/plugins/model-apps/scripts" >> "$GITHUB_ENV"
 
             # The commits the committed command-line baselines were recorded at (evals/model-apps/suite/scripts/tests/fixtures/cli-baselines/*.json), for the
-            # differential's `check` (scripts/tests/cli-differential.test.js), which records the scenarios from that commit's tree. The checkout is shallow, so they
+            # differential's `check` (scripts/tests/support/cli-differential.test.js), which records the scenarios from that commit's tree. The checkout is shallow, so they
             # are fetched by their hashes; run-tests.test.js checks this list against the baselines, so a baseline recorded again fails until it is named here.
             # In CI the tests FAIL without them rather than skip.
             - name: fetch-cli-baseline-commits
@@ -185,7 +185,7 @@ jobs:
               shell: bash
               run: git fetch --no-tags --depth=1 origin 91e5124e714a784608f0589fa61571df224e3bcb
 
-            # The SDK the uptake replaced, for the paired selectors (scripts/tests/sdk-uptake-observable-changes.test.js): its SDK core,
+            # The SDK the uptake replaced, for the paired selectors (scripts/tests/hosts/sdk-uptake-observable-changes.test.js): its SDK core,
             # adapters and safe-code pin are read by blob id (helpers/uptake-parent-bundle.js) from a public commit whose tree holds
             # them (the helper's SOURCE; a test checks this step names it). The checkout is shallow, so the commit is fetched by its
             # hash. In CI the tests FAIL without it rather than skip.
@@ -194,7 +194,7 @@ jobs:
               run: git fetch --no-tags --depth=1 origin 2c9bff7be357924650a5bd9c4de2ab1631d0b96d
 
             # The xmldom the vendored SDK bundles, at the version its provenance records, for the strict XML reader's oracle test
-            # (scripts/tests/strict-xml-oracle.test.js; helpers/xmldom-oracle.js refuses another package or version). The bundle no
+            # (scripts/tests/engine-core/strict-xml-oracle.test.js; helpers/xmldom-oracle.js refuses another package or version). The bundle no
             # longer installs its xmldom as a global the test could take, so it is installed beside the suite: under RUNNER_TEMP and
             # without install scripts, as the parsers below. In CI the test FAILS without it rather than skip.
             - name: install-xmldom-oracle
@@ -359,7 +359,7 @@ jobs:
               run: node scripts/run-tests.js --oracles
 
     # The vendor build's own guards - the drift guard over the SDK's hosting steps, the scan of the production core, the compiler
-    # evidence - are held to the variants they must refuse in scripts/tests/vendor-build-hosting-steps.test.js, which needs the build's
+    # evidence - are held to the variants they must refuse in scripts/tests/architecture/vendor-build-hosting-steps.test.js, which needs the build's
     # pinned esbuild and ESLint. The suite job installs no dependency, so there those tests skip. This job installs the build's locked
     # tools (a clean install in its own folder, from its lockfile, without install scripts) and runs that file with VENDOR_BUILD_TOOLS_REQUIRED=1,
     # under which a missing tool fails the test instead of skipping it.
@@ -387,4 +387,4 @@ jobs:
             - name: run-vendor-build-tool-tests
               shell: bash
               working-directory: evals/model-apps/suite
-              run: node --test scripts/tests/vendor-build-hosting-steps.test.js
+              run: node --test scripts/tests/architecture/vendor-build-hosting-steps.test.js
