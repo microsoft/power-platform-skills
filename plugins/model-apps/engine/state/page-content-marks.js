@@ -30,7 +30,9 @@ const namesOf = (keys) => keys.map((key) => FIELDS[key]);
 const marksDiffering = (sent, now) => namesOf(keysDiffering(sent, now));
 
 // Whether `value`, read from a file, is a full set of marks.
-const areMarks = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === Object.keys(FIELDS).length
-  && Object.keys(FIELDS).every((key) => Object.prototype.hasOwnProperty.call(value, key) && (value[key] === null || (typeof value[key] === 'string' && SHA256.test(value[key]))));
+const areMarks = (value) => areSomeMarks(value) && Object.keys(value).length === Object.keys(FIELDS).length;
+// Whether it is the marks of some of the fields: what an update sent, which gives only those it was given.
+const areSomeMarks = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+  && Object.keys(value).every((key) => Object.prototype.hasOwnProperty.call(FIELDS, key) && (value[key] === null || (typeof value[key] === 'string' && SHA256.test(value[key]))));
 
-module.exports = { contentMarks, keysDiffering, namesOf, marksDiffering, areMarks };
+module.exports = { contentMarks, keysDiffering, namesOf, marksDiffering, areMarks, areSomeMarks };

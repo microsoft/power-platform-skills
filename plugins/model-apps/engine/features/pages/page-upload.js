@@ -194,7 +194,7 @@ async function deploy(context) {
   // The run that finishes a page an earlier upload created is made over what that upload sent, and nothing else (features/app/finishing-page.js), unless --overwrite-deployed says otherwise.
   // So is the run that publishes an update again whose publish failed or may have been applied (the marker's `publishOwed`): over every field while it has nothing new to write,
   // and over the fields it writes when it has.
-  let finishingWrite = {};
+  let finishingWrite = {}, sending = null; // sending: the marks of what that run is about to send, for the marker when nobody learns whether it was applied
   if (typeof flags.solution === 'string' && flags.solution.trim()) {
     try {
       solutionTarget = await genpage.solutionTarget(flags.solution);
@@ -311,7 +311,8 @@ async function deploy(context) {
             + 'Record a base with genpage-base.js record, or pass --overwrite-deployed to replace the deployed page deliberately.',
         });
       }
-      if (cmp.deployed === 'changed') {
+      const own = ((completing || owedMarker || {}).later || []).some((marks) => marks.source === contentMarks({ source: probe.deployedText }).source); // of this maker's write whose answer was lost
+      if (cmp.deployed === 'changed' && !own) {
         const lines = base.lineDelta(checkedText, probe.deployedText);
         let deployedCopy;
         let copyError;
@@ -342,7 +343,8 @@ async function deploy(context) {
   if (completing || owedMarker) {
     // A marker an earlier release wrote holds no marks: nothing but the code file may have changed in the command since, so its page is held to what this command sends and to the source just compared.
     const own = () => ({ ...contentMarks(createdFieldsOf({ source: checkedText, name: pageName.value, dataSources: clearDataSources ? [] : flags['data-sources'], model: flags.model, ...bindings })), source: contentMarks({ source: probedText === null ? checkedText : probedText }).source });
-    finishingWrite = { finishing: { sent: (completing || owedMarker).sent || own(), ...(completing ? {} : { owed: true, sourceSha256: owedMarker.deployedSha256 }), ...(overwriteDeployed ? { replace: true } : {}) } };
+    const { sent, later, deployedSha256 } = completing || owedMarker;
+    finishingWrite = { finishing: { sent: sent || own(), sourceSha256: deployedSha256, ...(later ? { later } : {}), onSend: (marks) => { sending = marks; }, ...(completing ? {} : { owed: true }), ...(overwriteDeployed ? { replace: true } : {}) } };
   }
   // A create that places its page stops on a title the app's navigation already has (engine/features/pages/page-name-taken.js): run a second time without --page-id, it made a second page and a second entry under that title. It reads the titles in the environment's base language, and the placement below titles its entry in that same answer (`named.languageCode`) instead of asking again.
   // checkPageName checks the backend and the store it is handed have their members (requirePorts), so it is handed those two themselves.
@@ -567,6 +569,8 @@ async function deploy(context) {
   } catch (e) {
     // Everything the backend knows about a failed write goes out with it: the page's id (an unknown outcome has one to look for), whether anything was written, and the SDK's own code; a rerun's refusal adds the one fact it names (recoveryRefusal). The page's id is the one known BEFORE the try or learned in it - a failure after the write cannot drop it.
     const id = (e && e.pageId) || knownPageId;
+    const { later = [], ...marker } = completing || owedMarker || {};
+    if (sending && e && e.outcome === 'unknown') try { base.writeMarker(flags['code-file'], { ...marker, later: [...later, sending] }); } catch { /* the marker stays: the next run may stop over this one's own write */ }
     const changed = e && e.code === 'deployed-changed' && Array.isArray(e.differing);
     const said = { flags, pageId: id, solution: joins, placing };
     return done(false, {
