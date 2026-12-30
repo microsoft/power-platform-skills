@@ -392,3 +392,44 @@ test('does not wire appFonts/useAppFonts for a customer-owned brand/fonts.ts lac
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8'), /brand\/fonts|appFonts/);
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8'), /brand\/fonts|useAppFonts/);
 });
+
+test('returns manual instead of duplicating fontsReady when enabling a font preset on a customized layout', (t) => {
+  const layout = TEMPLATE_LAYOUT.replace('  return (', '  const fontsReady = true;\n  return (');
+  const root = makeApp(t, { layout });
+  const pkg = path.join(root, 'node_modules', '@expo-google-fonts', 'lora');
+  fs.mkdirSync(pkg, { recursive: true });
+  fs.writeFileSync(path.join(pkg, 'package.json'), '{}');
+
+  const result = applyLook({ workingDir: root, direction: 'showcase' });
+  assert.equal(result.status, 'manual');
+  assert.deepEqual(result.changedFiles, []);
+  assert.match(result.problems[0], /app\/_layout\.tsx/);
+  assert.equal(fs.existsSync(path.join(root, 'brand', 'fonts.ts')), false);
+});
+
+test('preset-only switches and rollback without --direction sync brand/tokens.ts typography families', (t) => {
+  const root = makeApp(t);
+  for (const pkg of ['lora', 'playfair-display']) {
+    const dir = path.join(root, 'node_modules', '@expo-google-fonts', pkg);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'package.json'), '{}');
+  }
+  assert.equal(applyLook({ workingDir: root, direction: 'showcase', primary: '#8B5E3C' }).status, 'ok');
+  const initialTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(initialTokens, /display:\s*\{ family: 'Lora',/);
+
+  // Preset-only switch (no --direction) updates families while keeping the custom #8B5E3C palette intact.
+  const toLuxury = applyLook({ workingDir: root, fontPreset: 'luxury' });
+  assert.equal(toLuxury.status, 'ok');
+  const luxuryTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(luxuryTokens, /display:\s*\{ family: 'PlayfairDisplay',/);
+  assert.match(luxuryTokens, /primary:\s*'#8B5E3C'/);
+
+  // Preset-only rollback to default resets families back to Inter without losing the palette.
+  const toDefault = applyLook({ workingDir: root, fontPreset: 'default' });
+  assert.equal(toDefault.status, 'ok');
+  const defaultTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(defaultTokens, /display:\s*\{ family: 'Inter',/);
+  assert.match(defaultTokens, /primary:\s*'#8B5E3C'/);
+  assert.equal(fs.existsSync(path.join(root, 'brand', 'fonts.ts')), false);
+});

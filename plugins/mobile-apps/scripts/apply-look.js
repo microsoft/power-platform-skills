@@ -499,7 +499,8 @@ function syncRootLayoutFonts(source, withAppFonts, removingAppFonts) {
   const hasManagedImport = source.includes(LAYOUT_FONT_IMPORT);
   if (withAppFonts) {
     if (hasManagedImport) return source;
-    // Leave customer-owned font loaders untouched instead of layering a second loader on top.
+    // Leave customer-owned font loaders or existing `fontsReady` bindings untouched instead of
+    // inserting a colliding declaration.
     if (/\b(?:useFonts|useAppFonts)\s*\(|\bfontsReady\b/.test(source)) return null;
     const tamaguiImport = /^import tamaguiConfig[^\n]*from '\.\.\/tamagui\.config';\n/m;
     const hookAnchor = /^([ \t]*)const colorScheme = useColorScheme\(\);\n/m;
@@ -565,6 +566,29 @@ function planWithDirection(plan, direction, replace) {
   return plan.replace(section[0], () => `## Design Direction\n\n${readSection(direction, 'Bundle')}\n\n`);
 }
 
+/** Updates `typography.*.family` inside a script-managed `brand/tokens.ts` without altering its palette or geometry. */
+function syncTokenFontFamilies(source, fontPreset = null) {
+  const body = source.startsWith(MARKER) ? source.slice(source.indexOf('\n') + 1) : source;
+  const recipe = fontPreset ? FONT_PRESET_RECIPES[fontPreset] : null;
+  const roleFamilies = {
+    display: recipe?.roles.heading?.family || 'Inter',
+    heading: recipe?.roles.heading?.family || 'Inter',
+    title: recipe?.roles.heading?.family || 'Inter',
+    body: recipe?.roles.body?.family || 'Inter',
+    bodySm: recipe?.roles.body?.family || 'Inter',
+    caption: recipe?.roles.body?.family || 'Inter',
+    mono: recipe?.roles.mono?.family || 'monospace',
+  };
+  let updated = body;
+  for (const [role, family] of Object.entries(roleFamilies)) {
+    updated = updated.replace(
+      new RegExp(`(^\\s*${role}:\\s*\\{\\s*family:\\s*')[^']*(')`, 'm'),
+      `$1${family}$2`,
+    );
+  }
+  return stamped(updated);
+}
+
 // ─── Command ─────────────────────────────────────────────────────────────────
 
 function applyLook({ workingDir, direction, primary, fontPreset, replace = false }) {
@@ -614,6 +638,11 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
   } else {
     const missing = [files.light, files.dark].filter((file) => !fs.existsSync(file));
     if (missing.length) return blocked(`${missing.map((file) => relPosix(root, file)).join(' and ')} is missing. Pass --direction, or write both palettes first.`);
+    // Preset-only switches (without --direction) still synchronize typography families on a
+    // script-managed brand/tokens.ts while preserving its palette, geometry, and hand-edit guard.
+    if (fontPreset && replaceable(files.light)) {
+      writes.set(files.light, syncTokenFontFamilies(toLf(fs.readFileSync(files.light, 'utf8')), appliedFontPreset));
+    }
   }
 
   const hasExistingFonts = fs.existsSync(files.fonts);
