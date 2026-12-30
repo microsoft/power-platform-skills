@@ -58,8 +58,9 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   Tailwind `<Text>` inside `<Pressable>`, pair `truncate` with `numberOfLines={1}`
   (with `min-w-0` on `flex-1` parents) for single-line text, add `justify-between`
   to custom cards inside `ScrollRow`, keep phone rows to 2–3 horizontal columns,
-  use WAI-ARIA props on Tamagui v3 elements, and use explicit `"px"` /
-  `leading-[Npx]` line heights. Inside bottom `<Tabs>`
+  use WAI-ARIA props on Tamagui v3 elements, and omit `lineHeight` or use
+  unitless relative ratio strings (`lineHeight="1.35"`) instead of fixed-pixel
+  `"px"` / `leading-[Npx]` strings so Dynamic Type never clips. Inside bottom `<Tabs>`
   navigators, use `<SafeAreaView edges={['top']}>` (never `edges={['top', 'bottom']}`
   — the tab bar already absorbs the home-indicator inset) and keep
   `BottomActionBar` compact (only pass `includeSafeArea` on non-tab screens

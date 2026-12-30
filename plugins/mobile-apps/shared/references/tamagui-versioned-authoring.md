@@ -43,7 +43,7 @@ customization markers and provider ownership.
 import { Button, Text, YStack } from 'tamagui';
 
 <YStack bg="surface0" p="4" opacity="1 press:0.9">
-  <Text color="text0" fontSize="5" lineHeight="24px">Inspection details</Text>
+  <Text color="text0" fontSize="5" lineHeight="1.35">Inspection details</Text>
   <Button size="md" bg="accentBase">
     <Button.Text color="accentOnAccent">Save</Button.Text>
   </Button>
@@ -58,9 +58,12 @@ import { Button, Text, YStack } from 'tamagui';
 - A numeric Tamagui line height is a ratio in v3 — **including inside
   `style={{ lineHeight: 20 }}` on Tamagui `Text`/`Paragraph`** (passing `20`
   multiplies `20 × fontSize = 280px` per line on Android and iOS, pushing
-  controls off-screen). Always use explicit `px` strings (`lineHeight="20px"`,
-  `style={{ lineHeight: "20px" }}`, or Tailwind `leading-[20px]`) on Tamagui
-  text elements. Only raw React Native `Text` uses numeric pixel `lineHeight`.
+  controls off-screen). At the same time, fixed-pixel strings (`lineHeight="20px"`
+  or `leading-[20px]`) clip glyphs under iOS Dynamic Type. **Omit `lineHeight`
+  (preferring the theme's relative scale) or pass a unitless relative ratio
+  string (`lineHeight="1.35"`)** on Tamagui text elements so text scales cleanly
+  at every accessibility font size. Only raw React Native `Text` uses numeric
+  pixel `lineHeight`.
 - `PowerAppsProvider` owns the Tamagui, portal and toast infrastructure. Do not
   add a second provider or app-level toast root. Likewise, `TamaguiProvider`
   from `'tamagui'` already mounts `PortalProvider` — never nest a second

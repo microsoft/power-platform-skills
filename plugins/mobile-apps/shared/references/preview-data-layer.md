@@ -278,7 +278,7 @@ For each entity module:
 1. Replace the `DATA SOURCE START - preview` block with an adapter that implements the same `InspectionSource` type, and change the marker to the real binding: `dataverse <table logical name>`, `connector <connector API name>`, or `local` for data that intentionally stays on the device.
 2. Map records both ways in the adapter (`toInspection(record)`, `toRecord(draft)`), using exactly the column, choice, and lookup names from the mapping and the generated model.
 3. Call `unwrapResult(result)` on every service result, so a failed call throws and the screen's existing error UI shows it.
-4. Implement named queries with server-side support where it exists, such as `count: true` for dashboard totals, rather than counting a capped page.
+4. **Never rely on `@odata.count` / `count: true` for visible totals.** Generated Dataverse services (`Service.getAll`) and the native offline SQLite runtime do not reliably populate `@odata.count`, so reading `(result as any).count ?? 0` renders `0` badges even when lists are populated. Implement named count/stats queries with a paginated minimal-column `getAll` (`select` primary key plus only the status/date/grouping columns needed, with a generous `maxPageSize` such as `500`, following `skipToken` until exhausted so totals never count a capped page) and derive totals in JS using the **exact same filter predicates** as the list beneath them.
 5. Remove the fixture import, and delete fixture files nothing imports.
 
 ```ts

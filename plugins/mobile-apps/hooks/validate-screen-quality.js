@@ -551,13 +551,17 @@ function findCraftConsistencyProblems(content) {
     });
   }
 
-  // 8b. Competing list filters: rendering both MetricPill and SegmentedControl on the same screen
-  // stacks redundant filter/count chrome above the list. Embed counts inside SegmentedControl.
-  if (/<MetricPill\b/.test(content) && /<SegmentedControl\b/.test(content)) {
+  // 8b. Competing list filters: rendering an interactive filter MetricPill (`onPress` / `selected`)
+  // alongside a SegmentedControl on the same screen stacks redundant filter chrome. Read-only
+  // dashboard summary MetricPills without interactive filter props are allowed.
+  const hasInteractiveMetricPill = findJsxOpeningTags(content, ['MetricPill']).some(
+    ({ tag }) => /\b(?:onPress|selected)\s*=/.test(tag),
+  );
+  if (hasInteractiveMetricPill && /<SegmentedControl\b/.test(content)) {
     violations.push({
       rule: 'competing-list-filters',
-      match: '<MetricPill ... /> alongside <SegmentedControl ... />',
-      fix: 'Use one filter control per list: embed counts inside SegmentedControl options (`count`) instead of stacking a MetricPill row above a SegmentedControl.',
+      match: 'interactive <MetricPill ... /> alongside <SegmentedControl ... />',
+      fix: 'Use one filter control per list: embed counts inside SegmentedControl options (`count`) instead of stacking interactive filter MetricPills above a SegmentedControl.',
     });
   }
 

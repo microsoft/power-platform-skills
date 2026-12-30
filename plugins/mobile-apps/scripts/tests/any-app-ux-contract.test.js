@@ -552,7 +552,7 @@ export default function Bad() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.surface0.val }}>
       <Text lineHeight="22px" className="leading-[20px]">Clipped</Text>
-      <MetricPill count={3} label="Open" />
+      <MetricPill count={3} label="Open" selected={true} onPress={() => {}} />
       <SegmentedControl options={[]} selectedKey="a" onChange={() => {}} />
       <Button bg="accentBase" opacity={disabled ? 0.5 : 1} disabled={disabled}>Save</Button>
     </SafeAreaView>
@@ -563,8 +563,34 @@ export default function Bad() {
     assert.equal(report.status, 0);
     const rules = new Set(JSON.parse(report.stdout).issues.map((i) => i.rule));
     assert.ok(rules.has('fixed-pixel-line-height'), 'must catch fixed-pixel lineHeight & leading-[...px]');
-    assert.ok(rules.has('competing-list-filters'), 'must catch MetricPill + SegmentedControl on the same screen');
-    assert.ok(rules.has('translucent-disabled-primary-cta'), 'must catch translucent opacity on disabled accentBase Button');
+    assert.ok(rules.has('competing-list-filters'), 'must catch interactive MetricPill stacked with SegmentedControl');
+    assert.ok(rules.has('translucent-disabled-primary-cta'), 'must catch translucent disabled accentBase CTA');
+
+    // Read-only summary MetricPill alongside a SegmentedControl (different purpose) must NOT be blocked.
+    const okFile = path.join(appDir, 'ok.tsx');
+    fs.writeFileSync(okFile, `
+import { SafeAreaView } from 'react-native-safe-area-context';
+export default function Ok() {
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.surface0.val }}>
+      <Text lineHeight="1.35">Scales</Text>
+      <MetricPill count={3} label="Open" />
+      <SegmentedControl options={[]} selectedKey="a" onChange={() => {}} />
+    </SafeAreaView>
+  );
+}
+`);
+    const okReport = spawnSync(process.execPath, [validator, '--report', okFile], { encoding: 'utf8' });
+    assert.equal(okReport.status, 0);
+    const okRules = new Set(JSON.parse(okReport.stdout).issues.map((i) => i.rule));
+    assert.equal(okRules.has('competing-list-filters'), false, 'read-only MetricPill + SegmentedControl must not be falsely blocked');
+
+    // Bundled v3 components must pass fixed-pixel-line-height cleanly.
+    const bundledV3 = path.join(pluginRoot, 'shared', 'samples', 'v3', 'src', 'components', 'index.tsx');
+    const v3Report = spawnSync(process.execPath, [validator, '--report', bundledV3], { encoding: 'utf8' });
+    assert.equal(v3Report.status, 0);
+    const v3Rules = new Set(JSON.parse(v3Report.stdout).issues.map((i) => i.rule));
+    assert.equal(v3Rules.has('fixed-pixel-line-height'), false, 'bundled v3 components must not ship fixed-pixel lineHeight');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

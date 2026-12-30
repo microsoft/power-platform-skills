@@ -165,7 +165,7 @@ Platform API scopes. The Wrap page remains the final authority for redirect
 platforms, packaging permissions, third-party-app allowlisting, and admin consent.
 
 - **Selected registration** — use its client ID and continue to "Verify and write the selected client ID".
-- **Create new** — run "Create a new app registration in Power Apps Wrap", then rerun discovery so the user selects the new registration from the verified list. If that discovery fails or cannot see it, immediately ask for its client ID and continue to "Verify and write the selected client ID" with permission check `unavailable`.
+- **Create new** — run "Create a new app registration in Power Apps Wrap" (one guided step): if the user pastes the new client ID GUID directly, run the pasted-ID verification below and finish at "Verify and write the selected client ID"; if they choose `Rediscover registrations`, rerun discovery so they can select it (falling back to pasting its client ID with permission check `unavailable` if discovery cannot see it); if they choose `Skip for now`, run "Skip auth for later".
 - **Paste a client ID not shown** — rerun the script with `--client-id <guid>` and the same `$CONNECTOR_PERMISSION_ARG`. On any failure or no returned registration, accept the validated GUID and continue to "Verify and write the selected client ID" with permission check `unavailable`; directory roles can limit discovery.
 - **Skip** — run "Skip auth for later".
 
