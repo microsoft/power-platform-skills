@@ -358,25 +358,36 @@ test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBa
   assert.match(prepareSrc, /deviceActions\.ts/);
 });
 
-test('enqueueOptimistic serializes overlapping failures so cache always restores the committed baseline', async () => {
+test('enqueueOptimistic serializes overlapping identical and prefix-matched scopes so cache always restores the committed baseline', async () => {
   const coreSrc = read('shared/samples/src/hooks/data/core.ts');
   const queueBlock = coreSrc.slice(
-    coreSrc.indexOf('const optimisticQueues = new WeakMap'),
+    coreSrc.indexOf('interface PendingOptimisticEntry'),
     coreSrc.indexOf('export function useSourceMutation('),
   );
   // Strip TypeScript annotations to execute the exact queue implementation in plain Node.
   const jsSource = queueBlock
+    .replace(/interface PendingOptimisticEntry \{[\s\S]*?\}\n+/, '')
     .replace(/new WeakMap<[^\n]*>\(\)/, 'new WeakMap()')
-    .replace(/new Map<[^\n]*>\(\)/, 'new Map()')
-    .replace(/new Promise<[^\n]*>\(/, 'new Promise(')
+    .replace(/function isPlainObject\(value: unknown\): value is Record<string, unknown> \{/, 'function isPlainObject(value) {')
+    .replace(/function queryKeysCanOverlap\(a: unknown, b: unknown\): boolean \{/, 'function queryKeysCanOverlap(a, b) {')
+    .replace(/function enqueueOptimistic<T>\([\s\S]*?\): Promise<T> \{/, 'function enqueueOptimistic(queryClient, queryKey, task) {')
     .replace(/let release!: \(\) => void;/, 'let release;')
-    .replace(/function enqueueOptimistic<T>\([\s\S]*?\): Promise<T> \{/, 'function enqueueOptimistic(queryClient, queueKey, task) {');
-  const enqueueOptimistic = new Function(`${jsSource}\nreturn enqueueOptimistic;`)();
+    .replace(/new Promise<[^\n]*>\(/, 'new Promise(')
+    .replace(/const entry: PendingOptimisticEntry =/, 'const entry =');
+  const { enqueueOptimistic, queryKeysCanOverlap } = new Function(
+    `${jsSource}\nreturn { enqueueOptimistic, queryKeysCanOverlap };`,
+  )();
+
+  assert.equal(queryKeysCanOverlap(['items'], ['items', 'item', '1']), true);
+  assert.equal(queryKeysCanOverlap(['items', 'item', '1'], ['items']), true);
+  assert.equal(queryKeysCanOverlap(['items', 'item', '1'], ['items', 'item', '2']), false);
+  assert.equal(queryKeysCanOverlap(['items', { status: 'open' }], ['items', { page: 1 }]), true);
+  assert.equal(queryKeysCanOverlap(['items', { status: 'open' }], ['items', { status: 'closed' }]), false);
 
   const client = {};
   let cache = 0;
-  const runOptimistic = (nextValue, shouldSucceed) =>
-    enqueueOptimistic(client, '["items"]', async () => {
+  const runOptimistic = (key, nextValue, shouldSucceed) =>
+    enqueueOptimistic(client, key, async () => {
       const snapshot = cache;
       cache = nextValue;
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -387,15 +398,31 @@ test('enqueueOptimistic serializes overlapping failures so cache always restores
       return { ok: true };
     });
 
-  // Scenario 1: overlapping A (0 -> 1, fail) and B (0 -> 2, fail) must restore 0, never A's failed 1.
-  const [resA, resB] = await Promise.all([runOptimistic(1, false), runOptimistic(2, false)]);
+  // Scenario 1: overlapping identical keys A (0 -> 1, fail) and B (0 -> 2, fail) restore 0.
+  const [resA, resB] = await Promise.all([
+    runOptimistic(['items'], 1, false),
+    runOptimistic(['items'], 2, false),
+  ]);
   assert.deepEqual(resA, { ok: false });
   assert.deepEqual(resB, { ok: false });
   assert.equal(cache, 0, 'overlapping optimistic failures must restore original baseline 0');
 
-  // Scenario 2: A (0 -> 1, succeed) followed by B (1 -> 2, fail) must restore A's committed 1.
-  const [resC, resD] = await Promise.all([runOptimistic(1, true), runOptimistic(2, false)]);
+  // Scenario 2: overlapping broad key ['items'] and nested item key ['items', 'item', '1'] both fail
+  // offline (no refetch) — nested rollback must restore original 0, never the broad run's failed 1.
+  const [resBroad, resItem] = await Promise.all([
+    runOptimistic(['items'], 1, false),
+    runOptimistic(['items', 'item', '1'], 2, false),
+  ]);
+  assert.deepEqual(resBroad, { ok: false });
+  assert.deepEqual(resItem, { ok: false });
+  assert.equal(cache, 0, 'broad-key + item-key overlapping failures must restore original baseline 0');
+
+  // Scenario 3: A (0 -> 1, succeed) followed by nested B (1 -> 2, fail) must restore A's committed 1.
+  const [resC, resD] = await Promise.all([
+    runOptimistic(['items'], 1, true),
+    runOptimistic(['items', 'item', '1'], 2, false),
+  ]);
   assert.deepEqual(resC, { ok: true });
   assert.deepEqual(resD, { ok: false });
-  assert.equal(cache, 1, 'failure after a committed optimistic write must restore committed value 1');
+  assert.equal(cache, 1, 'failure after a committed broad-key write must restore committed value 1');
 });

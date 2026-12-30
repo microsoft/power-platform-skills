@@ -271,37 +271,73 @@ export interface RunMutationOptions {
  * cache updates with automatic rollback on failure. Adapters signal failure by throwing; this
  * turns that into a `MutationResult` the screen can render.
  */
-// Per-(QueryClient, queryKey) FIFO queue for optimistic mutations so overlapping writes never
-// snapshot another pending optimistic write or restore a failed optimistic value when multiple
-// writes fail offline.
-const optimisticQueues = new WeakMap<QueryClient, Map<string, Promise<void>>>();
+// Per-QueryClient FIFO queue for optimistic mutations that serializes any overlapping
+// TanStack Query key scopes (e.g. `['items']` and `['items', 'item', '1']`) while allowing
+// disjoint keys to run concurrently. Guarantees a failed overlapping mutation never snapshots
+// or restores another pending mutation's uncommitted optimistic state.
+interface PendingOptimisticEntry {
+  key: readonly unknown[];
+  done: Promise<void>;
+}
+
+const optimisticQueues = new WeakMap<QueryClient, PendingOptimisticEntry[]>();
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+/** True when two TanStack Query key segments could match a common cached query key. */
+function queryKeysCanOverlap(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    const shared = Math.min(a.length, b.length);
+    for (let i = 0; i < shared; i += 1) {
+      if (!queryKeysCanOverlap(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (isPlainObject(a) && isPlainObject(b)) {
+    for (const key of Object.keys(a)) {
+      if (Object.prototype.hasOwnProperty.call(b, key) && !queryKeysCanOverlap(a[key], b[key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return false;
+}
 
 function enqueueOptimistic<T>(
   queryClient: QueryClient,
-  queueKey: string,
+  queryKey: readonly unknown[],
   task: () => Promise<T>,
 ): Promise<T> {
-  let clientQueues = optimisticQueues.get(queryClient);
-  if (!clientQueues) {
-    clientQueues = new Map<string, Promise<void>>();
-    optimisticQueues.set(queryClient, clientQueues);
+  let entries = optimisticQueues.get(queryClient);
+  if (!entries) {
+    entries = [];
+    optimisticQueues.set(queryClient, entries);
   }
-  const previous = clientQueues.get(queueKey) ?? Promise.resolve();
+  const blockers = entries
+    .filter((existing) => queryKeysCanOverlap(existing.key, queryKey))
+    .map((existing) => existing.done);
+
   let release!: () => void;
-  const current = new Promise<void>((resolve) => {
+  const done = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const tail = previous.then(() => current);
-  clientQueues.set(queueKey, tail);
+  const entry: PendingOptimisticEntry = { key: queryKey, done };
+  entries.push(entry);
 
-  return previous.then(async () => {
+  return Promise.all(blockers).then(async () => {
     try {
       return await task();
     } finally {
+      const idx = entries.indexOf(entry);
+      if (idx >= 0) entries.splice(idx, 1);
+      if (entries.length === 0) optimisticQueues.delete(queryClient);
       release();
-      if (clientQueues?.get(queueKey) === tail) {
-        clientQueues.delete(queueKey);
-      }
     }
   });
 }
@@ -369,7 +405,7 @@ export function useSourceMutation(invalidateKey: readonly unknown[]) {
 
       try {
         if (optimisticUpdate) {
-          return await enqueueOptimistic(queryClient, JSON.stringify(targetKey), execute);
+          return await enqueueOptimistic(queryClient, targetKey, execute);
         }
         return await execute();
       } finally {
