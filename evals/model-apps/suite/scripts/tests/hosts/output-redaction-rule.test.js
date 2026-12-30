@@ -123,6 +123,9 @@ const SHAPE_VECTORS = [
   // A connection string's secret field, by the connection-string grammar.
   [`DefaultEndpointsProtocol=https;AccountName=contoso;AccountKey=${SHAPED_KEY};EndpointSuffix=core.windows.net`, 'DefaultEndpointsProtocol=https;AccountName=contoso;AccountKey=<token>;EndpointSuffix=core.windows.net'],
   [`Endpoint=sb://contoso.servicebus.windows.net/;SharedAccessKeyName=root;SharedAccessKey=${SHAPED_KEY}`, 'Endpoint=sb://contoso.servicebus.windows.net/;SharedAccessKeyName=root;SharedAccessKey=<token>'],
+  // A shared access signature is the secret whole: its rights and expiry are not printed beside a masked `sig`.
+  ['BlobEndpoint=https://contoso.blob.core.windows.net/;SharedAccessSignature=sv=2024&sp=rl&sig=synthetic;Encrypt=true', 'BlobEndpoint=https://contoso.blob.core.windows.net/;SharedAccessSignature=<token>;Encrypt=true'],
+  ['Endpoint=sb://contoso.servicebus.windows.net/;SharedAccessSignature=synthetic-opaque-value', 'Endpoint=sb://contoso.servicebus.windows.net/;SharedAccessSignature=<token>'],
   ['Server=tcp:contoso.example;User ID=maker;Password=synthetic-pass;Encrypt=true', 'Server=tcp:contoso.example;User ID=maker;Password=<token>;Encrypt=true'],
   ['Server=tcp:x;User ID=maker;Password="syn;the""tic";Encrypt=true', 'Server=tcp:x;User ID=maker;Password="<token>";Encrypt=true'],
   ["Server=tcp:x;Password='syn;thetic';Encrypt=true", "Server=tcp:x;Password='<token>';Encrypt=true"],
