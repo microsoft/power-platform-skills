@@ -594,12 +594,12 @@ const RECONCILED_SDK = 'sdk publishArtifacts [view {view contoso_task}, view {vi
 const RECONCILED_SDK_REVERSED = 'sdk publishArtifacts [view {view contoso_project}, view {view contoso_task}]';
 // On a lapsed sign-in both SDK view lookups fail before a send. The build reports whichever failure
 // the SDK surfaces from the batch; the comparison still pins both attempted reads and each table's warning.
-const LAPSED_VIEW_LOG = /^(log\s+\[\d+\/\d+\] ✗ app "Kitchen Sink" — Transport failure reaching https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/savedqueries\(\{view contoso_)project(\}\): Failed to get Azure CLI token for https:\/\/contoso\.crm\.dynamics\.com\. Run 'az login' first\.)$/;
+const FIRST_VIEW_LOG = /(^log .* app "Kitchen Sink" — Transport failure reaching \S+\/savedqueries\(\{view )(contoso_project|contoso_task)(\}\): Failed to get Azure CLI token )/;
 const reconciledLine = (line) => {
   if (line === RECONCILED_SDK_REVERSED) return RECONCILED_SDK;
   if (line === `try POST /PublishXml ${PROJECT_FIRST}`) return `try POST /PublishXml ${TASK_FIRST}`;
   if (line === `wire POST /PublishXml ${PROJECT_FIRST}`) return `wire POST /PublishXml ${TASK_FIRST}`;
-  return line.replace(LAPSED_VIEW_LOG, '$1task$2');
+  return line;
 };
 function reconciledView(run) {
   const refused = run.trace.findIndex((line) => line.startsWith('wire !'));
@@ -615,6 +615,54 @@ function reconciledView(run) {
     ended: run.ended,
   };
 }
+
+const FALLBACK_TABLES = ['contoso_project', 'contoso_task'];
+const VIEW_READ_ATTEMPT = /^try GET \/savedqueries\(\{view contoso_(?:project|task)\}\)\?\$select=savedqueryid$/;
+const FALLBACK_WARNING = /^warn the build stopped before its publish phase; publish .* FAILED: .*\/savedqueries\(\{view (contoso_(?:project|task))\}\):/;
+
+const lapsedSummary = (view) => ({ ...view, afterRefusal: view.afterRefusal
+  .filter((line) => !VIEW_READ_ATTEMPT.test(line)).map((line) => line.replace(FIRST_VIEW_LOG, '$1<either>$3')) });
+
+// The SDK batch preflights views in the supplied order and fails before its
+// second read when the credential is missing. Each table then has one single
+// fallback of its own. Keep the real batch head in each wave (the two heads need
+// not be the same), but count the batch read separately from the two siblings.
+function lapsedFallbackOrder(trace) {
+  const start = trace.findIndex((line) => line.startsWith('wire !'));
+  const lines = trace.slice(Math.max(start, 0)).map(byTable);
+  const first = lines.findIndex((line) => line === RECONCILED_SDK || line === RECONCILED_SDK_REVERSED);
+  const halted = lines.findIndex((line) => FIRST_VIEW_LOG.test(line));
+  const verify = lines.findIndex((line) => line.startsWith('try GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()'));
+  const prefix = lines.slice(0, first);
+  const wave = (events) => {
+    const [batch, read, credential, ...rest] = events;
+    const head = batch === RECONCILED_SDK ? 'contoso_task' : batch === RECONCILED_SDK_REVERSED ? 'contoso_project' : null;
+    const readOf = (table) => `try GET /savedqueries({view ${table}})?$select=savedqueryid`;
+    const chains = Object.fromEntries(FALLBACK_TABLES.map((table) => [table, []]));
+    const unexpected = [];
+    for (let i = 0; i < rest.length; i += 1) {
+      const line = rest[i];
+      const offered = FALLBACK_TABLES.find((table) => line === `sdk publishArtifact [view {view ${table}}]`);
+      const asked = FALLBACK_TABLES.find((table) => line === readOf(table));
+      const warning = FALLBACK_WARNING.exec(line);
+      if (offered) chains[offered].push('single publish');
+      else if (asked) chains[asked].push('view read', rest[++i]);
+      else if (warning) chains[warning[1]].push('warning');
+      else unexpected.push(line);
+    }
+    return { head, readsHead: head !== null && read === readOf(head), credential, chains, unexpected };
+  };
+  const { head, ...publish } = wave(lines.slice(first, halted));
+  const { head: cleanupHead, ...cleanup } = wave(lines.slice(halted + 1, verify));
+  return {
+    prefix,
+    publish,
+    haltNamesHead: head !== null && FIRST_VIEW_LOG.exec(lines[halted])?.[2] === head,
+    cleanup: { batch: cleanupHead !== null, ...cleanup },
+    verification: lines.slice(verify),
+  };
+}
+
 // A teardown's reset and everything after it, in the order it happened: from its read of the first table's default views (`querytype eq
 // 0`) to the end. What came before - the reads that find the app, its pages, forms and views to delete - is not the reset's.
 const resetOrder = (trace) => { const from = trace.findIndex((line) => / querytype eq 0\b/.test(line)); return from < 0 ? null : trace.slice(from); };
@@ -622,5 +670,5 @@ const resetOrder = (trace) => { const from = trace.findIndex((line) => / queryty
 module.exports = {
   BODIES, SIGN_IN, TRACED_SIGN_IN, refusal, clientOf, elide, refusedBuild, refusedCreate, refusedTeardown, PAGE, createRejectingSdk, rejected,
   createEnvelopeRejectingSdk, createPairedRejectingSdk, tracedBuild, tracedCreate, tracedTeardown, accounts, arms, losing,
-  createObservedSdk, reconciledRebuild, REBUILD_PLAIN, orderedTeardown, reconciledView, resetOrder,
+  createObservedSdk, reconciledRebuild, REBUILD_PLAIN, orderedTeardown, reconciledView, lapsedSummary, lapsedFallbackOrder, resetOrder,
 };

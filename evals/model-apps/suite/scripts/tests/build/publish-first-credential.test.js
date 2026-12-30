@@ -224,9 +224,18 @@ const EDITED = 'view {view contoso_project:Open Projects}';
 const PLAIN_TABLES = '<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>';
 const TABLES_BEFORE_APP = /^wire POST \/PublishXml <entities>(?:<entity>contoso_project<\/entity><entity>contoso_task<\/entity>|<entity>contoso_task<\/entity><entity>contoso_project<\/entity>)<\/entities>$/;
 
-// The two edited views are read at the same time, and the app's line names the one whose credential was refused first: either one.
-const FIRST_VIEW = /(^log .* app "Kitchen Sink" — Transport failure reaching \S+\/savedqueries\(\{view )contoso_(?:project|task)(\}\): Failed to get Azure CLI token )/;
-const eitherView = (view) => ({ ...view, afterRefusal: view.afterRefusal.map((line) => line.replace(FIRST_VIEW, '$1<either>$2')) });
+// The lapsed view lookups are checked by wave and by table below, not by the
+// old summary's count attributed to one particular head of the SDK batch.
+const verificationRead = RECONCILED[LAPSED].afterRefusal.find((line) => line.startsWith('try GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()'));
+const verificationWarning = RECONCILED[LAPSED].afterRefusal.find((line) => line.startsWith('warn ') && line.includes('which forms, views and charts'));
+const chain = ['single publish', 'view read', 'credential plain none'];
+const wave = (steps) => ({ readsHead: true, credential: 'credential plain none',
+  chains: { contoso_project: steps, contoso_task: steps }, unexpected: [] });
+const LAPSED_ORDER = {
+  prefix: [`wire !POST /PublishXml ${PLAIN_TABLES}`, 'credential fresh none'],
+  publish: wave(chain), haltNamesHead: true, cleanup: { batch: true, ...wave([...chain, 'warning']) },
+  verification: [verificationRead, 'credential plain none', verificationWarning],
+};
 
 test('a refused refresh preserves the nonempty reconciled-table fallback before the app', async (t) => {
   for (const mode of [LAPSED, RESUMED]) {
@@ -255,6 +264,18 @@ test('a refused refresh preserves the nonempty reconciled-table fallback before 
         assert.deepEqual(trace.slice(refused + 1).filter((l) => l.startsWith('wire ')), [], `${label}: nothing sent after the refusal`);
         assert.ok(!trace.slice(refused).some((l) => /appmodule|sdk publishArtifacts? \[app /.test(l)), `${label}: no app write or publish`);
         assert.match(run.ended.message, /Failed to get Azure CLI token/, label);
+        assert.deepEqual(runs.lapsedFallbackOrder(trace), LAPSED_ORDER, `${label}: ordered refusal, table fallbacks and verification`);
+        if (body === BODY_NAMES[0]) {
+          const attempt = trace.findIndex((line, i) => i > fallback && line.startsWith('try GET /savedqueries('));
+          const single = trace.findIndex((line, i) => i > attempt && line.startsWith('sdk publishArtifact [view '));
+          assert.ok(attempt > fallback && single > attempt);
+          for (const wrong of [
+            [...trace.slice(0, refused + 1), 'wire POST /PublishXml <appmodules><appmodule>{#4}</appmodule></appmodules>', ...trace.slice(refused + 1)],
+            trace.filter((_, i) => i !== attempt),
+            [...trace.slice(0, attempt), trace[attempt], ...trace.slice(attempt)],
+            [...trace.slice(0, single), ...trace.slice(single + 1, single + 3), trace[single], ...trace.slice(single + 3)],
+          ]) assert.notDeepEqual(runs.lapsedFallbackOrder(wrong), LAPSED_ORDER, 'early publish, changed multiplicity or a broken table chain is not a legal interleaving');
+        }
       } else {
         // The control: once the credential answers again the same populated fallback is executable - its publish of the reconciled tables
         // reaches the service after the refusal and before the app's own publish, and the build ends well.
@@ -264,10 +285,11 @@ test('a refused refresh preserves the nonempty reconciled-table fallback before 
         assert.deepEqual(run.ended, { ok: true, code: null }, label);
       }
       // 5. As the build before the change: its halt, retry, warnings, credential requests, sends, waits and what followed the refusal.
-      const actual = eitherView(runs.reconciledView(run));
+      const view = mode === LAPSED ? runs.lapsedSummary : (v) => v;
+      const actual = view(runs.reconciledView(run));
       // A sibling can invalidate the saved-view copy before the refresh outcome is known, in either sign-in case.
       const reads = run.requests.length === RECONCILED[mode].requests.count + BOTH_VIEW_RECHECKS.length ? BOTH_VIEW_RECHECKS : VIEW_RECHECK;
-      const expected = withRecheck(eitherView(RECONCILED[mode]), actual, run.requests, reads);
+      const expected = withRecheck(view(RECONCILED[mode]), actual, run.requests, reads);
       assert.deepEqual(actual, expected, `${label}: as the build before the change`);
       if (body === BODY_NAMES[0]) {
         assertRecheckControl(run.requests, RECONCILED[mode].requests, reads);
@@ -283,7 +305,7 @@ test('a refused refresh preserves the nonempty reconciled-table fallback before 
           [...published.slice(0, index), published[index], ...published.slice(index)],
           [...published.slice(0, index), published[index].replace(/<entity>contoso_task<\/entity>/, ''), ...published.slice(index + 1)],
           [...published.slice(0, index - 1), published[index], published[index - 1], ...published.slice(index + 1)],
-        ]) assert.notDeepEqual(eitherView(runs.reconciledView({ ...run, published: wrong })), expected, 'duplicate, missing table, or early publish still differs');
+        ]) assert.notDeepEqual(runs.reconciledView({ ...run, published: wrong }), expected, 'duplicate, missing table, or early publish still differs');
       }
       if (body === BODY_NAMES[0]) t.diagnostic(`${mode}: refused at ${refused}, SDK handed ${trace[fallback]}; ended ${JSON.stringify(run.ended)}`);
     }
