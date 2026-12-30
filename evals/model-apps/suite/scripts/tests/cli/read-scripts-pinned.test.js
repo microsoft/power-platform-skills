@@ -34,6 +34,7 @@ function pinnedCases(logDir) {
       ...(c.id.startsWith('fake/') ? { WRITE_PIN_AZ_TOKEN: '1' } : {}),
       WRITE_PIN_INNER_PRELOAD: c.preload || '',
       WRITE_PIN_REQUEST_LOG: log,
+      WRITE_PIN_VIRTUAL_CLOCK: '1',
     });
     return { ...c, preload: RECORDER, env, log };
   });
