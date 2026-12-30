@@ -461,7 +461,7 @@ async function smallest(row, root, requests) {
 }
 
 // `margin`: how many MiB above the release's median peak this checkout's may be (cli/dispatcher-freeze.test.js PLAN_GATE says why there is
-// one). Over 30 runs of one tree on Node 26 a download's peak differed by 1.2 MiB and a verify's by 0.6; this version is 17 and 3 below 2.30.0.
+// one). Over 30 runs of one tree on Node 26 a download's peak differed by 1.2 MiB and a verify's by 0.6; 2.31.0 went 17 and 3 below 2.30.0.
 for (const [row, peak, rung, requests, margin] of [[SMALL, 32, 28, 58, 3], [VERIFY, 25, 20, 9, 2]]) {
   test(`download floors quiet: ${row.command} small`, { skip: !QUIET, timeout: TIMEOUT }, async (t) => {
     assert.ok(RELEASE, `model-apps ${RELEASES[0].version} is not here to compare with: fetch its commit (${RELEASES[0].commit}) or name its plugins/model-apps folder in DOWNLOAD_FLOORS_RELEASE_PLUGIN`);

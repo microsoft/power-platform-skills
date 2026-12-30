@@ -6633,12 +6633,12 @@ its tests skip locally and FAIL in CI. On the next re-vendor, add the release be
 commit to the workflow's fetch (`run-tests.test.js` holds them equal), and keep the others. The downgrade
 tests of a variable's refused value (`configuration-protected.test.js`) run earlier releases, unchanged, over
 each binding record this one writes for it (refused, claimed, sealed, acknowledged but unsettled, completed): none
-sends the definition again, or a value that may have been sent (2.30.0 completes a value proved unsent, 2.27.0 stops).
+sends the definition again, or a value that may have been sent (2.30.0 and later complete a value proved unsent, 2.27.0 stops).
 `managed-bindings.test.js` and `build-entry-cross-route.test.js` read the records those releases' own stores wrote.
-Their code comes from `RELEASES` of `tests/helpers/downgrade-release.js` (2.30.0 and 2.27.0) — the folder
+Their code comes from `RELEASES` of `tests/helpers/downgrade-release.js` (2.31.1, 2.30.0 and 2.27.0) — the folder
 `MODEL_APPS_RELEASES` names, one folder per version (CI fetches the release commits by hash and extracts them) or else
 git history, each plugin version checked; without it the tests skip locally and FAIL in CI. On the next release, put the
-release being replaced first in `RELEASES` and in the workflow's step, and keep one older.
+release being replaced first in `RELEASES` and in the workflow's steps, and keep what an older one alone still shows.
 
 **Newer SDK behaviors the plugin adopts, and the options it leaves off.** Each is pinned against the
 real bundle, because a stub stays green through a change in the SDK's own rule.

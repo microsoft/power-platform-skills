@@ -3091,8 +3091,8 @@ test('a string variable whose value alone the service refused completes in a lat
 // Each earlier release a maker can go back to, run unchanged over each record this release's #847 path writes (a value refused,
 // claimed, sealed, sent and acknowledged but not settled, and completed). None sends the definition again, or a value that may
 // have been sent. A value proved unsent (refused, or claimed and never sealed) is where they differ: 2.27.0 has no path that
-// completes it and stops, 2.30.0 has it and sends that value, once.
-const SENDS_UNSENT_VALUE = { '2.30.0': true, '2.27.0': false };
+// completes it and stops, 2.30.0 and later have it and send that value, once.
+const SENDS_UNSENT_VALUE = { '2.31.1': true, '2.30.0': true, '2.27.0': false };
 for (const release of RELEASES) test(`model-apps ${release.version} reads every variable value record this release writes and never sends the definition, or a value that may have been sent, again`, { skip: skipWithoutRelease(release) }, async () => {
   const OLD = {};
   for (const [file, names] of [

@@ -138,7 +138,7 @@ function defineTests() {
   const ENV_URL = 'https://contoso.crm.dynamics.com';
   const QUIET = process.env.DISPATCHER_FREEZE_QUIET === '1';
   const PARENT = process.env.DISPATCHER_FREEZE_PARENT ? path.resolve(process.env.DISPATCHER_FREEZE_PARENT) : null;
-  const { RELEASES, releaseRoot } = require('../helpers/downgrade-release.js');
+  const { RELEASES, releaseRoot, placedLikeRelease } = require('../helpers/downgrade-release.js');
   const RELEASE = process.env.DISPATCHER_FREEZE_RELEASE ? path.resolve(process.env.DISPATCHER_FREEZE_RELEASE) : QUIET ? releaseRoot(RELEASES[0]) : null;
   const OPT_OUTS = { POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1' };
   // The seconds, and the sampled peak against a fixed ceiling a few percent above it, are judged on a developer's quiet machine alone:
@@ -424,7 +424,7 @@ function defineTests() {
   // `marginMiB`: how far above the release's median peak this checkout's may be. A peak is sampled between collections, so one build's own
   // runs differ: over 30 runs of one tree on Node 26, r220 by 3.3 MiB, wide by 13.3, small by 0.1. Without a
   // margin the comparison fails by chance as soon as the release is as light as this checkout; each margin is above that spread and below
-  // what a release has moved an input by (from 2.30.0 to this one: 28, 16 to 23 and 14 MiB).
+  // what a release has moved an input by (from 2.30.0 to 2.31.0: 28, 16 to 23 and 14 MiB).
   const PLAN_GATE = [
     { input: 'r220', seconds: 1.3, peakMiB: 115, limitMiB: 80, marginMiB: 8 },
     { input: 'wide', seconds: 1.0, peakMiB: 65, limitMiB: 48, marginMiB: 15 },
@@ -442,13 +442,15 @@ function defineTests() {
         const result = await measure({ command: 'dry', input: gate.input, observe: (seen) => asked.push(`${seen.method} https://${seen.host}${seen.url} ${seen.body}`), ...options });
         return { ...result, did: doneBy(result, asked) };
       };
+      // Both trees from the same kind of place, which a sampled peak depends on.
+      const plugin = placedLikeRelease(PLUGIN_ROOT);
       // Alternated with the release: release first on even samples, after on odd ones, so a drift of the machine falls on both trees
       // alike.
       const samples = [];
       const release = [];
       for (let i = 0; i < SAMPLES_PER_INPUT; i += 1) {
         if (i % 2 === 0) release.push(await dry({ plugin: RELEASE }));
-        samples.push(await dry({}));
+        samples.push(await dry({ plugin }));
         if (i % 2 === 1) release.push(await dry({ plugin: RELEASE }));
       }
       const limited = await dry({ budget: String(gate.limitMiB) });
