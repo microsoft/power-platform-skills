@@ -230,7 +230,7 @@ test('wires app-side expo-font brand/fonts.ts when @expo-google-fonts/* packages
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8'), /useAppFonts/);
 
   // Install pure-JS @expo-google-fonts packages (no host changes needed).
-  for (const pkg of ['lora', 'playfair-display']) {
+  for (const pkg of ['lora', 'playfair-display', 'dm-sans', 'space-grotesk', 'jetbrains-mono']) {
     const dir = path.join(root, 'node_modules', '@expo-google-fonts', pkg);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: `@expo-google-fonts/${pkg}`, version: '0.4.0' }));
@@ -241,6 +241,10 @@ test('wires app-side expo-font brand/fonts.ts when @expo-google-fonts/* packages
   assert.equal(withEditorial.fontPreset, 'editorial');
   assert.equal(withEditorial.recommendedFontPackages, undefined);
   assert.ok(withEditorial.changedFiles.includes('brand/fonts.ts'));
+  const editorialTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(editorialTokens, /display:\s*\{ family: 'Lora',/);
+  assert.match(editorialTokens, /heading:\s*\{ family: 'Lora',/);
+  assert.match(editorialTokens, /body:\s*\{ family: 'Inter',/);
 
   const fontsTs = fs.readFileSync(path.join(root, 'brand', 'fonts.ts'), 'utf8');
   assert.match(fontsTs, /^\/\/ Written by apply-look\.js/);
@@ -279,17 +283,40 @@ test('wires app-side expo-font brand/fonts.ts when @expo-google-fonts/* packages
     fs.readFileSync(path.join(root, 'brand', 'fonts.ts'), 'utf8'),
     /from '@expo-google-fonts\/playfair-display'/,
   );
+  assert.match(
+    fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8'),
+    /display:\s*\{ family: 'PlayfairDisplay',/,
+  );
+
+  // Geometric (body + heading) and expressive (heading + mono) sync every role in brand/tokens.ts.
+  const withGeometric = applyLook({ workingDir: root, direction: 'product', fontPreset: 'geometric' });
+  assert.equal(withGeometric.status, 'ok');
+  const geometricTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(geometricTokens, /display:\s*\{ family: 'DMSans',/);
+  assert.match(geometricTokens, /body:\s*\{ family: 'DMSans',/);
+  assert.match(geometricTokens, /caption:\s*\{ family: 'DMSans',/);
+
+  const withExpressive = applyLook({ workingDir: root, direction: 'saas', fontPreset: 'expressive' });
+  assert.equal(withExpressive.status, 'ok');
+  const expressiveTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(expressiveTokens, /heading:\s*\{ family: 'SpaceGrotesk',/);
+  assert.match(expressiveTokens, /mono:\s*\{ family: 'JetBrainsMono',/);
+
   assert.equal(
     (fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8').match(/useAppFonts/g) || []).length,
     2,
     'useAppFonts import + call must not duplicate',
   );
 
-  // Switching back to default cleanly removes managed brand/fonts.ts and unwires config + layout.
+  // Switching back to default cleanly removes managed brand/fonts.ts, resets tokens.ts families, and unwires config + layout.
   const backToDefault = applyLook({ workingDir: root, direction: 'saas' });
   assert.equal(backToDefault.status, 'ok');
   assert.equal(backToDefault.fontPreset, undefined);
   assert.equal(fs.existsSync(path.join(root, 'brand', 'fonts.ts')), false);
+  const resetTokens = fs.readFileSync(path.join(root, 'brand', 'tokens.ts'), 'utf8');
+  assert.match(resetTokens, /display:\s*\{ family: 'Inter',/);
+  assert.match(resetTokens, /body:\s*\{ family: 'Inter',/);
+  assert.match(resetTokens, /mono:\s*\{ family: 'monospace',/);
   const defaultCfg = fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8');
   assert.doesNotMatch(defaultCfg, /brand\/fonts|fonts:\s*appFonts/);
   const defaultLayout = fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8');

@@ -316,10 +316,16 @@ function readPalettes(direction) {
 
 const colorLines = (palette) => COLOR_KEYS.map((key) => `    ${key}: '${palette[key]}',`).join('\n');
 
-function lightTokens(direction, palette) {
+function lightTokens(direction, palette, fontPreset = null) {
   const profile = directionProfile(direction);
   const { space, size, radius, surface, typography } = profile;
-  const formatType = (role) => `{ family: '${role.family}', size: ${role.size}, weight: '${role.weight}', lineHeight: ${role.lineHeight}, tracking: ${role.tracking} }`;
+  // Sync tokens.typography.*.family with the active app-side font preset in brand/fonts.ts so
+  // metadata consumers see the exact registered family names rather than stale 'Inter' defaults.
+  const recipe = fontPreset ? FONT_PRESET_RECIPES[fontPreset] : null;
+  const headingFamily = recipe?.roles.heading?.family;
+  const bodyFamily = recipe?.roles.body?.family;
+  const monoFamily = recipe?.roles.mono?.family;
+  const formatType = (role, familyOverride) => `{ family: '${familyOverride || role.family}', size: ${role.size}, weight: '${role.weight}', lineHeight: ${role.lineHeight}, tracking: ${role.tracking} }`;
   return `// Look: ${direction}
 
 export const tokens = {
@@ -344,13 +350,13 @@ ${colorLines(palette)}
     rowStyle: '${surface.rowStyle}',
   },
   typography: {
-    display: ${formatType(typography.display)},
-    heading: ${formatType(typography.heading)},
-    title: ${formatType(typography.title)},
-    body: ${formatType(typography.body)},
-    bodySm: ${formatType(typography.bodySm)},
-    caption: ${formatType(typography.caption)},
-    mono: ${formatType(typography.mono)},
+    display: ${formatType(typography.display, headingFamily)},
+    heading: ${formatType(typography.heading, headingFamily)},
+    title: ${formatType(typography.title, headingFamily)},
+    body: ${formatType(typography.body, bodyFamily)},
+    bodySm: ${formatType(typography.bodySm, bodyFamily)},
+    caption: ${formatType(typography.caption, bodyFamily)},
+    mono: ${formatType(typography.mono, monoFamily)},
     tabularNumerals: true,
   },
 } as const;
@@ -731,7 +737,7 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
     if (kept.length) {
       return blocked(`${kept.map((file) => path.relative(root, file)).join(' and ')} holds a palette this script did not write. Show the maker the new one, then pass --replace once they approve it.`);
     }
-    writes.set(files.light, stamped(lightTokens(direction, light)));
+    writes.set(files.light, stamped(lightTokens(direction, light, appliedFontPreset)));
     writes.set(files.dark, stamped(darkTokens(direction, dark)));
     if (fs.existsSync(files.plan)) {
       writes.set(files.plan, planWithDirection(toLf(fs.readFileSync(files.plan, 'utf8')), direction, replace));
