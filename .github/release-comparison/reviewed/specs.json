@@ -1,6 +1,6 @@
 {
   "about": "App Specs the released version accepts and the one under test refuses on purpose. spec-check.js says how a row reads.",
-  "since": "d8d658c5bee051fd142e5655dcb1b74038d69bd6",
+  "since": "50849340dded6a3f9d448bd96f615af2ed7942ad",
   "reasons": {},
   "rows": []
 }

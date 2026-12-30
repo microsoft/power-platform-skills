@@ -60,10 +60,10 @@ function makeCatalogue(v) {
 
   // --- command lines ----------------------------------------------------------------------------------------------------------------
   // Only for grants the spec in the folder declares: a downloaded spec holds none, and an approval that matches nothing is refused.
-  const keys = (ctx, tree, kind, given) => (given && tree.grantKeys && fs.readFileSync(specFile(ctx), 'utf8').includes('Kitchen Planner') ? SPECS[kind].grants.flatMap((k) => ['--authorize', k]) : []);
+  const keys = (ctx, kind, given) => (given && fs.readFileSync(specFile(ctx), 'utf8').includes('Kitchen Planner') ? SPECS[kind].grants.flatMap((k) => ['--authorize', k]) : []);
   const base = (ctx) => ['--env', ENVIRONMENT, '--spec', `@${specFile(ctx)}`];
   const build = (tree, kind, { id = 'build', extra = [], granted = false, ...more } = {}) => ({
-    id, tree, script: 'build-model-app.js', args: (ctx) => [...base(ctx), '--apply', '--publish', ...(kind === 'kitchen' ? ['--sample-data'] : []), ...extra, ...keys(ctx, tree, kind, granted)], ...more,
+    id, tree, script: 'build-model-app.js', args: (ctx) => [...base(ctx), '--apply', '--publish', ...(kind === 'kitchen' ? ['--sample-data'] : []), ...extra, ...keys(ctx, kind, granted)], ...more,
   });
   const plan = (tree) => ({ id: 'plan', tree, script: 'build-model-app.js', args: base });
   const verify = (tree, id = 'verify') => ({ id, tree, script: 'verify-model-app.js', args: base });

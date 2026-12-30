@@ -64,20 +64,7 @@ function tree(label, ref) {
   return {
     label, commit, dir, plugin, pcf, version: versionOf(plugin), pcfVersion: versionOf(pcf),
     treeId: git(['rev-parse', `${commit}^{tree}`]), pluginTreeId: git(['rev-parse', `${commit}:plugins/model-apps`]), pcfTreeId: git(['rev-parse', `${commit}:plugins/pcf`]),
-    // Whether this version asks for a maker's approval of each grant (`--authorize grant:role:…`): an older one refuses the key itself.
-    grantKeys: mentions(plugin, 'ROLE_GRANT_UNAUTHORIZED'),
   };
-}
-
-// Whether any product source of a plugin holds `text`. Read, never required: a version's code runs only in processes of its own.
-function mentions(plugin, text) {
-  const walk = (at) => fs.readdirSync(at, { withFileTypes: true }).some((e) => {
-    if (e.name === 'node_modules' || e.name === 'vendor' || e.name === 'tests') return false;
-    const p = path.join(at, e.name);
-    if (e.isDirectory()) return walk(p);
-    return e.name.endsWith('.js') && fs.readFileSync(p, 'utf8').includes(text);
-  });
-  return ['engine', 'scripts'].some((d) => fs.existsSync(path.join(plugin, d)) && walk(path.join(plugin, d)));
 }
 
 /** The versions of a run by label, and the suite's helpers (`helper('memory-budget')`). */
