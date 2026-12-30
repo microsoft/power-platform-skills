@@ -153,6 +153,9 @@ function makeCatalogue(v) {
   // The forms of a build, which it writes side by side: the create of one, its place in the solution (component type 60 is a form:
   // https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/solutioncomponent), and the files the workspace keeps of it.
   const BESIDE = /^rebuild(?:-again)? (?:POST \S+\/(?:systemforms\?\$select=formid|AddSolutionComponent \(ComponentType 60\))|(?:created|changed) app\/\.maker-workspace\/(?:\.metadata\/)?forms\/<id>(?:\.baseline|\.meta)?\.json)$/;
+  // A rebuild stops at a quick form that the stopped build had sent. Where it had sent both, every version names now the one, now the other, and what it says
+  // of the kind of form, and where that text is cut off, goes with the name.
+  const EITHER = /form '(?:Task Quick Create|Project Card)' on \S+ \([^)]*\): an earlier build was stopped while it created this form\.[^|]*/;
   const AFTER_CUT = ['plan', 'rebuild-twice', 'teardown'];
   const STATES = [
     { id: 'built', kind: 'kitchen', writes: (W) => [build(W, 'kitchen', first('kitchen'))], readers: AFTER_BUILD },
@@ -166,8 +169,8 @@ function makeCatalogue(v) {
     // Views are created side by side, and so are forms, so which one a cut meets first is chance: it is named, and what a rebuild makes of it depends on it.
     { id: 'cut-view', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/savedqueries(?:\?|$)/, body: /"name":"Open Tasks"/ }), readers: AFTER_CUT },
     { id: 'cut-view-projects', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/savedqueries(?:\?|$)/, body: /"name":"Open Projects"/ }), readers: ['rebuild-twice'] },
-    // The build that finds this form unsettled stops while others are written beside it, so which of them it finishes is chance too, on every version.
-    { id: 'cut-form', kind: 'kitchen', aside: BESIDE, writes: cutBuild({ how: 'after', method: 'POST', path: /\/systemforms(?:\?|$)/, body: /"name":"Task Quick Create"/ }), readers: ['rebuild-twice'] },
+    // The build that finds this form unsettled stops while others are written beside it, so which of them it finishes, and which it names, is chance too, on every version.
+    { id: 'cut-form', kind: 'kitchen', aside: { did: BESIDE, says: EITHER }, writes: cutBuild({ how: 'after', method: 'POST', path: /\/systemforms(?:\?|$)/, body: /"name":"Task Quick Create"/ }), readers: ['rebuild-twice'] },
     { id: 'cut-app-unsent', kind: 'kitchen', writes: cutBuild({ how: 'before', method: 'POST', path: /\/appmodules(?:\?|$)/ }), readers: ['rebuild-twice'] },
     { id: 'cut-app', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/appmodules(?:\?|$)/ }), readers: AFTER_CUT },
     { id: 'cut-app-late', kind: 'kitchen', writes: cutBuild({ how: 'late', method: 'POST', path: /\/appmodules(?:\?|$)/ }), readers: ['rebuild-twice'] },

@@ -228,8 +228,8 @@ const saysOf = (c) => withoutIds([c.result, ...(c.refusal ? [`${c.refusal.code}:
  * of them are chance; how many there were, and the files the words name, are then not held to each other either.
  */
 function alike(a, b, aside = null) {
-  const words = (c) => (aside ? saysOf(c).replace(/after \d+ write\(s\)|changed the folder: [^|]*/g, '…') : saysOf(c));
-  const did = (c) => JSON.stringify(c.outcome.did.filter((line) => !aside || !aside.test(line)));
+  const words = (c) => (aside ? saysOf(c).replace(/after \d+ write\(s\)|changed the folder: [^|]*/g, '…').replace(aside.says, '…') : saysOf(c));
+  const did = (c) => JSON.stringify(c.outcome.did.filter((line) => !aside || !aside.did.test(line)));
   return Boolean(a.outcome && b.outcome) && words(a) === words(b) && did(a) === did(b);
 }
 

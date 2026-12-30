@@ -234,7 +234,10 @@ test('beside its control a cell is red for what is lost, and one reviewed entry 
   // The same failure in both versions: the same requests and files too, but for those a state names as chance.
   const did = (...lines) => ({ ...failed, outcome: { ...works.outcome, did: ['rebuild POST /x', ...lines] } });
   const like = (b, aside) => judge.alike(did('rebuild POST /forms'), b, aside);
-  assert.deepEqual([like(did('rebuild POST /forms')), like(did()), like(did(), /\/forms$/), like(did('rebuild POST /roles'), /\/forms$/), like(did('rebuild changed app/manifest.json'), /\/forms$/), like(did('rebuild POST /x'), /\/forms$/)], [true, false, true, false, false, false]);
+  const chance = { did: /\/forms$/, says: /form '[AB]' was sent[^|]*/ };
+  assert.deepEqual([like(did('rebuild POST /forms')), like(did()), like(did(), chance), like(did('rebuild POST /roles'), chance), like(did('rebuild changed app/manifest.json'), chance), like(did('rebuild POST /x'), chance)], [true, false, true, false, false, false]);
+  const stops = (text) => ({ ...did(), refusal: { code: null, text } });
+  assert.deepEqual(["form 'B' was sent, a view", "form 'C' was sent, a card", "form 'B' was refused"].map((text) => judge.alike(stops("form 'A' was sent, a card"), stops(text), chance)), [true, false, false]);
 });
 
 test('only what one version varies in by itself is left out of a comparison', () => {
