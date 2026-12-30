@@ -369,7 +369,7 @@ jobs:
 
     # The memory limits the suite skips (scripts/tests/run-limits.js says which and why once): how much heap a dry plan, a download, a
     # verify and a teardown preview need at full size, against a fixed heap limit and the 2.30.0 release, whose code is
-    # read from its commit. Windows and Node 26 are where the limits were set. About two minutes on four cores.
+    # read from its commit. Windows and Node 26 are where the limits were set. About three minutes.
     test-model-apps-limits:
         name: test-model-apps-limits
         runs-on: windows-latest

@@ -895,6 +895,8 @@ test('the model-apps CI workflow runs the memory limits once, against the releas
   assert.ok(fetchAt >= 0 && runAt > fetchAt, 'the job fetches the release, then runs the limits');
   const sources = FILES.map((file) => fs.readFileSync(path.join(SORTED_TESTS_DIR, file), 'utf8'));
   for (const name of Object.keys(SWITCHES)) assert.ok(sources.some((text) => text.includes(`process.env.${name}`)), `a listed file reads ${name}`);
+  // Two commands measured side by side take each other's memory and time.
+  assert.match(fs.readFileSync(path.join(SORTED_TESTS_DIR, 'run-limits.js'), 'utf8'), /'--test-concurrency=1'/, 'one file at a time');
   assert.deepStrictEqual(resultsOf('ok 1 - quiet: a\n    ok 1 - inner\nnot ok 2 - quiet: b\nok 3 - quiet: c # SKIP set X\n'),
     [{ ok: true, name: 'quiet: a' }, { ok: false, name: 'quiet: b' }], 'a skipped limit is not one that ran');
 });

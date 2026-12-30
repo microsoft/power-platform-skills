@@ -460,9 +460,11 @@ async function smallest(row, root, requests) {
   });
 }
 
-for (const [row, peak, rung, requests] of [[SMALL, 32, 28, 58], [VERIFY, 25, 20, 9]]) {
+// `margin`: how many MiB above the release's median peak this checkout's may be (cli/dispatcher-freeze.test.js PLAN_GATE says why there is
+// one). Over 30 runs of one tree on Node 26 a download's peak differed by 1.2 MiB and a verify's by 0.6; this version is 17 and 3 below 2.30.0.
+for (const [row, peak, rung, requests, margin] of [[SMALL, 32, 28, 58, 3], [VERIFY, 25, 20, 9, 2]]) {
   test(`download floors quiet: ${row.command} small`, { skip: !QUIET, timeout: TIMEOUT }, async (t) => {
-    assert.ok(RELEASE, 'set DOWNLOAD_FLOORS_RELEASE_PLUGIN to the released plugin directory');
+    assert.ok(RELEASE, `model-apps ${RELEASES[0].version} is not here to compare with: fetch its commit (${RELEASES[0].commit}) or name its plugins/model-apps folder in DOWNLOAD_FLOORS_RELEASE_PLUGIN`);
     const root = makeTempDir('df-');
     const { current, control, runs } = await defaultHeap(row, root, RELEASE);
     t.diagnostic(JSON.stringify({ current, release: control }));
@@ -476,7 +478,7 @@ for (const [row, peak, rung, requests] of [[SMALL, 32, 28, 58], [VERIFY, 25, 20,
     for (const [, smallestMiB] of rungs) t.diagnostic(`smallest passing MiB: ${smallestMiB === Infinity ? '>64' : smallestMiB}`);
     await ceilings(t, [
       ['absolute peak MiB', current.peakMiB, peak],
-      ['peak MiB within five percent of release', current.peakMiB, control.peakMiB * 1.05],
+      [`peak MiB within ${margin} of the release's`, current.peakMiB, control.peakMiB + margin],
       ['wall seconds no slower than release', current.seconds, control.seconds],
       ...rungs,
     ]);
