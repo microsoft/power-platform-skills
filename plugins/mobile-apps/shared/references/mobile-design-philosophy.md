@@ -7,22 +7,35 @@ Colour and size names here are the app's own theme names. Write them bare in a v
 
 ## Quality Bar
 
-Every screen should feel designed, not generated. Benchmark: a well-made iOS app — same attention to whitespace, alignment, hierarchy. Screenshot your screen next to iOS Settings — if it looks busier or more cramped, fix it.
+Every screen should feel like a top iOS App Store (Apple HIG) and Android Google Play (Material 3) app — generous whitespace, clean alignment, borderless native headers, and clear hierarchy. These defaults apply to every generated app unless the user explicitly asks for a different layout or style. Screenshot your screen next to a flagship native app — if it looks busier, boxed-in, or more cramped, fix it.
 
 ---
 
 ## 1. Visual Hierarchy
 
-Every screen has exactly one primary action and one primary piece of information.
+Every screen has **at most one solid primary CTA (`accentBase`)** and one primary piece of information. Per-row actions and secondary controls use `variant="outlined"`, `variant="quiet"`, or tonal `accentSoft` pills so primary actions never compete with each other on the same viewport; gated actions stay visually disabled until prerequisites are met.
 
 | Role | Tamagui | Size |
 |---|---|---|
-| Screen title | `ScreenHeader` | 28px |
+| Screen title (`large`) | `ScreenHeader` (`variant="large"`) | 32px iOS / 28px Android |
+| Pushed detail / sub-screen bar | `ScreenHeader` (`variant="compact"`, `onBack`) | 17px iOS (centered) / 20px Android (left) |
+| Context switcher / search top bar | `ScreenHeader` (`variant="context"` or `"search"`) | Single compact row (`44–48pt`) |
 | Hero value or title | `Hero` | 18px and up, bold |
 | Section header | `SectionHeader`, size 5, weight 600 | 16px |
 | Row title and body | size 4 or 5, `text0` | 15–16px |
 | Secondary | size 3, `text1` | 14px |
 | Caption / meta | size 2, `text1` | 13px |
+
+### Native App Headers (App Store & Play Store Defaults)
+
+- **Borderless at rest (`y = 0`):** `ScreenHeader` defaults to `bordered={false}`, matching Apple HIG and Material 3 `elevation: 0` top bars. Use `bordered` only when a sticky bar sits over scrolling content.
+- **Let large headers scroll:** On tab roots and list screens, place `ScreenHeader` (`variant="large"`, `"context"`, or `"search"`) inside `ListHeaderComponent` or the `ScrollView` so it scrolls naturally rather than pinning ~130px of chrome above every list.
+- **Pick the generic OS header shape that fits the screen's primary verb** (unless the user specifies another):
+  - `variant="large"` — default borderless Large Title (optional uppercase `eyebrow` *above* title, quiet right avatar/icon).
+  - `variant="context"` — compact single-row active location, site, store, workspace, or account switcher (`contextIcon` + `title` + optional `onContextPress` caret + right circular icon actions), avoiding a redundant 28px tab title.
+  - `variant="search"` — Search-First Pill Top Bar (inline search + optional `searchTrailingAction` such as scan/filter + right avatar) for screens users open primarily to browse or search a catalog, inventory, or directory.
+  - `variant="compact"` — single-row `44–52pt` bar with `onBack` integrated on the left of the **same row** for every pushed Detail or sub-screen. Never stack a separate `< Back` bar on top of a second `ScreenHeader`.
+- **Quiet top-right chrome:** Prefer 1–2 circular icon buttons or an avatar in `rightAction` rather than wide text buttons that force the title onto two lines.
 
 - **Weight:** `700` titles, `600` section headers, `400` body. Never bold body text.
 - **Color:** Primary `text0`, secondary `text1`. Accent (`accentBase`) for the primary action, what is selected, and at most one intentional focal highlight per screen.
@@ -68,25 +81,28 @@ Use the theme's spacing steps, whose real sizes are in [tamagui-versioned-author
 
 ## 3. Information Density
 
-- **List rows:** 2–3 lines max. Title (bold) + description + optional meta.
-- **Cards:** 1 title, 1 subtitle, 0–1 action. >3 pieces → split with separator.
+- **List rows:** 2–3 lines max. Title (bold) + description + optional meta. Keep at most 1–2 semantic pills per card (such as status or deadline) — render secondary attributes (zones, codes, categories, locations) as crisp plain `text1` text rather than gray capsules around every field.
+- **Cards:** 1 title, 1 subtitle, 0–1 action. Never nest a bordered card inside another bordered card, and never repeat identical `"Open … >"` link copy on every tappable card (the whole card is tappable — a subtle `›` chevron is enough).
+- **Settings & Profile:** Follow native iOS Settings / Material 3 **grouped settings rows** — a compact identity row plus grouped `surface1` sections containing concise 1-line `InfoRow` (short non-wrapping labels), `SwitchRow`, and `ActionRow` items separated by hairline `<Separator />` so preferences stay visible above the fold. Never fill mobile settings/status cards with multi-sentence explanatory paragraphs, and never nest dead-looking gray `surface2` summary boxes inside `surface1` cards (they read as disabled input fields).
 - **Forms:** 3–5 visible fields before scroll. Group with section headers.
 - **Glance Test:** Can user understand this screen in 2 seconds from title + one visual element alone?
 
 ### Home Screen
 
-Design Home for **this app's actual first job** — never stamp one cookie-cutter layout across different apps.
+Design Home for **this app's actual first job** — never stamp `[Title + Subtitle + MetricPill Strip + 1-Col Card Stack]` across different apps. User-requested layouts always take precedence; otherwise default to the native mobile opening that fits the prompt's primary verb:
 
-- **Pick the opening that fits the domain:** a slim 1-row action strip (such as a compact scan or quick-capture bar), a search + visual shelf straight into items, a live day-strip or timeline, an editorial or photo banner, a large typographic metric/progress summary, a search-first queue, or an optional `<Hero>` card when it genuinely earns its height.
-- **Show real content in the first viewport.** Never bury Home behind welcome filler, boilerplate status boxes, or tall 2×2 / 3-column KPI number grids that truncate labels and push actual items below the fold. Use one compact `MetricPill` row when filterable counts help, or skip counts altogether when browsing or scheduling is the point.
-- **Match the visual medium to the subject.** Show verified imagery (`MediaCard` / `expo-image`) when people recognise or choose items by sight (products, food/drinks, physical equipment, venues, books); otherwise lead with crisp typography, `AvatarInitials`, times, amounts, or status rows.
-- **Keep chrome quiet and honest.** Show the primary action once (never repeated in the header, banner, and FAB), use the app's own domain words, keep a single `px-4` (18px) left gutter (`ScrollRow` for horizontal rows), and give every section its own next-step empty state.
+- **Browse / search visual items:** `ScreenHeader variant="search"` (with optional inline scan/filter `searchTrailingAction`) + compact category chips + **2-column visual `MediaCard` grid** (`FlatList numColumns={2}`, `columnWrapperStyle={{ gap: 12 }}`, `imageHeight={120}`) or horizontal `ScrollRow` visual shelf. Skip status-count `MetricPill` rows on browse/catalog screens.
+- **Triage / act on a live queue or active site/workspace:** `ScreenHeader variant="context"` (or `"large"`) + compact status filters only when records carry filterable statuses + scannable priority rows or a focused next-up card.
+- **Schedule / editorial / personal hub / general workspace:** Scrolling `ScreenHeader variant="large"` (optional `eyebrow` above title) + day-strip/timeline, typographic summary, or an optional inset `<Hero>` when it genuinely earns its height.
+- **Show real content in the first viewport.** Never bury Home behind welcome filler, boilerplate status boxes, pinned multi-layer header chrome, or tall 2×2 / 3-column KPI number grids that push actual items below the fold.
+- **Keep chrome quiet and honest.** Show the primary action once (never repeated in the header, banner, and every row), use the app's own domain words, keep a single `px-4` (18px) left gutter (`ScrollRow` for horizontal rows), and give every section its own next-step empty state.
 
 ### Images, Counts, and Tab Bars
 
-- **Use photos where they help people recognise or choose something.** Render an entity's image field with `MediaCard` or `Image` (`resizeMode="cover"`), and an `onError` fallback to an `accentSoft` icon tile so an offline view still looks intentional. An entity with no image field gets a text-first row, not a stand-in picture.
+- **Use 2-column grids for visual photo catalogs.** When people scan or pick items by picture (products, dishes, produce, assets, venues, equipment), default to a **2-column compact `MediaCard` grid** (`FlatList numColumns={2}`, `imageHeight={120}`) so 4+ items appear in the first viewport, and open a `BottomSheet` or Detail screen on tile tap rather than repeating two full-width action buttons under every photo. Keep photo framing consistent (`contentFit="cover"` + `onError` fallback to an `accentSoft` icon tile). An entity with no image field gets a text-first row, not a stand-in picture.
 - **Keep counts on one line.** A row of `MetricPill` filters without pushing real content down the screen; `StatTile` takes at most two per row.
 - **Keep tab labels to one short word** (about 10 characters), so they still fit at larger text sizes.
+- **Hide the tab bar on pushed Detail/Form screens.** Owning `<Tabs>` layouts hide the tab bar on pushed child routes so a sticky `BottomActionBar` sits directly above the home indicator (`includeSafeArea`) rather than double-stacking on top of the tab bar. Keep each entity's detail route inside the folder of the tab that owns its list so tapping a row never flips the active tab highlight to an unrelated tab.
 - **Let the navigator size the tab bar.** Its default height and padding include the home indicator or Android's navigation buttons. A `height` or `paddingBottom` in `tabBarStyle` replaces that space and puts the labels underneath them.
 
 ---
@@ -180,10 +196,10 @@ Use saturated status/accent colors only when they improve field readability. Yel
 1. **Consistent radius:** `rounded-4` for cards and photos, like the shared parts, one other for buttons and fields, and a circle for avatars.
 2. **Text truncation:** Titles `numberOfLines={1}`, descriptions `numberOfLines={2}`.
 3. **Separator vs gap:** `<Separator />` between different concepts, `gap` within same section.
-4. **Button hierarchy:** One primary, `accentBase` with `accentOnAccent` text on `Button.Text`; the rest are outlined or quiet. Never `theme="blue"`, `"active"`, or `"primary"`: they ignore the brand. A delete is a quiet button that opens `ConfirmDialog`.
+4. **Button hierarchy:** At most **one** solid primary (`accentBase` with `accentOnAccent` text on `Button.Text`) per viewport; all other buttons and per-row actions are `variant="outlined"`, `variant="quiet"`, or tonal `accentSoft`. Disabled/gated primary actions must look clearly muted (`disabled`) alongside a 1-line reason. Never `theme="blue"`, `"active"`, or `"primary"`: they ignore the brand. A delete is a quiet button that opens `ConfirmDialog`.
 5. **Icon + text:** Icon-only OK in headers. In body, always pair with label.
 6. **Consistent row structure:** Same height, padding, info architecture in a list.
-7. **Header weight:** Background difference or bottom border — never floating.
+7. **Header weight:** Borderless on `surface0` at scroll `y = 0` (`ScreenHeader` default); add `bordered` only on sticky headers once content scrolls underneath.
 8. **Intentional space:** Use `mt="auto"` to push actions to bottom naturally.
 9. **Codes people read out or compare,** such as a serial number, may use `fontFamily="mono"` when the look has one. Prices, dates, and times stay in the body font.
 
@@ -284,5 +300,9 @@ Before returning, check none of these are present:
 - [ ] A status shown in anything but its own pair, or by colour alone
 - [ ] Stock greys (`surface2`, `color4`, hex) where a brand colour name exists
 - [ ] A pale strip behind the status bar in dark mode, because `SafeAreaView` has no `backgroundColor`
+- [ ] A hard bottom border under a top header at scroll `y = 0`, or a `< Back` bar stacked above a second `ScreenHeader` on a pushed detail screen
+- [ ] Two or more competing full-width solid primary (`accentBase`) buttons on the same screen, or a sticky footer double-stacked above a visible tab bar
+- [ ] Nested bordered cards inside bordered cards, 4+ gray pills on a single list card, or giant 1-column photo catalog cards where a 2-column `MediaCard` grid fits
+- [ ] Multi-sentence instructional paragraphs inside Settings or Profile cards, dead gray `surface2` inset boxes inside `surface1` cards, or wrapped 2-line key labels in `InfoRow`s
 
 If 3+ are present, fix before returning.

@@ -259,12 +259,14 @@ export function MetricPill({
       {...(onPress ? selectedState(selected) : null)}
       aria-label={`${count} ${label}`}
     >
-      <YStack
-        width={7}
-        height={7}
-        rounded={4}
-        bg={selected ? 'accentOnAccent' : METRIC_DOT_COLORS[tone]}
-      />
+      {!selected && (
+        <YStack
+          width={7}
+          height={7}
+          rounded={4}
+          bg={METRIC_DOT_COLORS[tone]}
+        />
+      )}
       <Text
         fontSize="3"
         fontWeight="700"
@@ -422,7 +424,7 @@ export function MediaCard({
         {showImage ? (
           <Image
             source={{ uri: imageUri }}
-            style={{ width: '100%', height: '100%' }}
+            style={{ width: '100%', height: imageHeight }}
             contentFit="cover"
             transition={150}
             // expo-image's transition path on web reads accessibilityLabel rather than alt.
@@ -695,16 +697,19 @@ export function InfoRow({
   value: string | number;
   mono?: boolean;
 }) {
+  // Let short values hug the right edge instead of clamping both sides to 50% width,
+  // so labels stay on one clean line beside short values.
   return (
-    <XStack justify="space-between" py="2" items="center">
-      <Text color="text1" fontSize="4" flex={1}>{label}</Text>
+    <XStack justify="space-between" gap="3" py="2.5" minH={44} items="center">
+      <Text color="text1" fontSize="4" shrink={1} numberOfLines={1}>{label}</Text>
       <Text
         fontSize="4"
         fontWeight="500"
         fontFamily={mono ? 'mono' : undefined}
         color="text0"
         text="right"
-        flex={1}
+        shrink={0}
+        maxW="60%"
         numberOfLines={1}
       >
         {String(value)}
@@ -1044,14 +1049,26 @@ export function SearchField({
   value,
   onChangeText,
   placeholder,
+  trailingAction,
 }: {
   value: string;
   onChangeText: (text: string) => void;
   placeholder: string;
+  /** Optional inline icon button inside the pill (e.g., barcode scan, voice, or filter). */
+  trailingAction?: React.ReactNode;
 }) {
   const theme = useTheme();
   return (
-    <XStack items="center" minH={44} pl="3" rounded="10" bg="surface1" borderWidth={1} borderColor="surface3">
+    <XStack
+      items="center"
+      minH={44}
+      pl="3"
+      pr={trailingAction && !value ? '1.5' : '1'}
+      rounded="10"
+      bg="surface1"
+      borderWidth={1}
+      borderColor="surface3"
+    >
       <Ionicons name="search-outline" size={18} color={theme.text1.val} />
       <Input
         flex={1}
@@ -1078,42 +1095,253 @@ export function SearchField({
           <Ionicons name="close-circle" size={18} color={theme.text1.val} />
         </Pressable>
       ) : null}
+      {trailingAction}
     </XStack>
   );
 }
 
 // ─── ScreenHeader ────────────────────────────────────────────────────────────
 
+export type ScreenHeaderVariant = 'large' | 'compact' | 'context' | 'search';
+
 export function ScreenHeader({
   title,
+  eyebrow,
   subtitle,
+  variant,
+  bordered = false,
+  onBack,
+  backLabel = 'Back',
+  contextIcon = 'location-outline',
+  onContextPress,
+  searchValue,
+  onSearchChange,
+  searchPlaceholder,
+  searchTrailingAction,
   status,
   meta,
   rightAction,
   children,
 }: {
   title: string;
+  /** Small uppercase kicker rendered above the title (e.g., date, shift, or section context). */
+  eyebrow?: string;
   subtitle?: string;
+  /**
+   * Standard iOS HIG & Android Material 3 header shapes:
+   * - `large`: borderless scrolling Large Title (default for tab roots)
+   * - `compact`: single-row 44–52pt navigation bar (default whenever `onBack` is provided)
+   * - `context`: compact single-row workspace/location/site switcher for Home screens
+   * - `search`: search-first pill top bar for catalog/directory/browse Home screens
+   */
+  variant?: ScreenHeaderVariant;
+  /** Opt-in hairline divider under the header; defaults to `false` (borderless at scroll y = 0). */
+  bordered?: boolean;
+  /** Renders a platform-native back arrow (`chevron-back` on iOS, `arrow-back` on Android) on the same row. */
+  onBack?: () => void;
+  backLabel?: string;
+  /** Leading Ionicon for `variant="context"`. */
+  contextIcon?: IoniconName;
+  /** Makes the `variant="context"` label a tappable switcher with a chevron caret. */
+  onContextPress?: () => void;
+  searchValue?: string;
+  onSearchChange?: (text: string) => void;
+  searchPlaceholder?: string;
+  searchTrailingAction?: React.ReactNode;
   status?: React.ReactNode;
   meta?: React.ReactNode;
   rightAction?: React.ReactNode;
   children?: React.ReactNode;
 }) {
-  // Top padding of its own: a browser reports a zero safe-area inset, so in the web preview the
-  // title would otherwise touch the top edge. On a device it adds a little air below the inset.
+  const theme = useTheme();
+  const isAndroid = Platform.OS === 'android';
+  const resolvedVariant: ScreenHeaderVariant = variant ?? (onBack ? 'compact' : 'large');
+  const borderProps = bordered ? { borderBottomWidth: 1, borderBottomColor: 'surface3' as const } : {};
+
+  if (resolvedVariant === 'compact') {
+    const showRightSpacer = Boolean(onBack) && !rightAction && !isAndroid;
+    return (
+      <YStack px={isAndroid ? '3' : '4'} pt="2" pb="2.5" gap="2" {...borderProps}>
+        <XStack items="center" justify="space-between" gap="2" minH={44}>
+          {onBack ? (
+            <Pressable
+              onPress={() => { triggerHaptic('light'); onBack(); }}
+              accessibilityRole="button"
+              accessibilityLabel={backLabel}
+              android_ripple={{ color: theme.accentSoft.val, borderless: true, radius: 22 }}
+              style={({ pressed }) => ({
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginLeft: -8,
+                opacity: pressed ? 0.65 : 1,
+              })}
+            >
+              <Ionicons name={isAndroid ? 'arrow-back' : 'chevron-back'} size={24} color={theme.text0.val} />
+            </Pressable>
+          ) : null}
+          <YStack flex={1} minW={0} items={isAndroid || !onBack ? 'flex-start' : 'center'} gap="0.5">
+            <XStack items="center" gap="2" maxW="100%">
+              <Text
+                fontFamily="heading"
+                fontSize={isAndroid ? 20 : 17}
+                lineHeight={isAndroid ? '26px' : '22px'}
+                fontWeight={isAndroid ? '600' : '700'}
+                letterSpacing={isAndroid ? -0.3 : -0.2}
+                color="text0"
+                shrink={1}
+                numberOfLines={1}
+                text={isAndroid || !onBack ? 'left' : 'center'}
+              >
+                {title}
+              </Text>
+              {status}
+            </XStack>
+            {subtitle ? (
+              <Text
+                fontSize={12}
+                color="text1"
+                fontWeight="500"
+                numberOfLines={1}
+                text={isAndroid || !onBack ? 'left' : 'center'}
+              >
+                {subtitle}
+              </Text>
+            ) : null}
+          </YStack>
+          {rightAction ?? (showRightSpacer ? <YStack width={36} /> : null)}
+        </XStack>
+        {meta}
+        {children}
+      </YStack>
+    );
+  }
+
+  if (resolvedVariant === 'context') {
+    const contextBody = (
+      <XStack items="center" gap="2.5" minH={44} flex={1} minW={0}>
+        <YStack
+          width={36}
+          height={36}
+          rounded="3"
+          bg="accentBase"
+          items="center"
+          justify="center"
+          shrink={0}
+        >
+          <Ionicons name={contextIcon} size={18} color={theme.accentOnAccent.val} />
+        </YStack>
+        <YStack flex={1} minW={0} gap="0.5" items="flex-start">
+          {eyebrow ? (
+            <Text fontSize={11} fontWeight="700" color="text1" letterSpacing={0.6} maxW="100%" numberOfLines={1} text="left">
+              {eyebrow.toUpperCase()}
+            </Text>
+          ) : null}
+          {/* Bound row width and allow title to shrink so long names ellipsize cleanly before the caret and right actions. */}
+          <XStack items="center" gap="1" maxW="100%" minW={0}>
+            <Text
+              fontFamily="heading"
+              fontSize={16}
+              lineHeight="21px"
+              fontWeight="700"
+              letterSpacing={-0.2}
+              color="text0"
+              shrink={1}
+              numberOfLines={1}
+              text="left"
+            >
+              {title}
+            </Text>
+            {onContextPress ? (
+              <Ionicons name="chevron-down" size={16} color={theme.text1.val} />
+            ) : null}
+          </XStack>
+          {subtitle ? (
+            <Text fontSize={12} color="text1" fontWeight="500" maxW="100%" numberOfLines={1} text="left">
+              {subtitle}
+            </Text>
+          ) : null}
+        </YStack>
+      </XStack>
+    );
+
+    return (
+      <YStack px="4" pt="2.5" pb="2" gap="2" {...borderProps}>
+        <XStack items="center" justify="space-between" gap="3">
+          {onContextPress ? (
+            <Pressable
+              onPress={() => { triggerHaptic('selection'); onContextPress(); }}
+              accessibilityRole="button"
+              accessibilityLabel={`Switch context: ${title}`}
+              style={({ pressed }) => ({ flex: 1, minWidth: 0, opacity: pressed ? 0.72 : 1 })}
+            >
+              {contextBody}
+            </Pressable>
+          ) : (
+            contextBody
+          )}
+          {(status || rightAction) ? (
+            <XStack items="center" gap="2" shrink={0}>
+              {status}
+              {rightAction}
+            </XStack>
+          ) : null}
+        </XStack>
+        {meta}
+        {children}
+      </YStack>
+    );
+  }
+
+  if (resolvedVariant === 'search') {
+    return (
+      <YStack px="4" pt="2.5" pb="2" gap="2" {...borderProps}>
+        <XStack items="center" gap="2.5">
+          <YStack flex={1} minW={0}>
+            <SearchField
+              value={searchValue ?? ''}
+              onChangeText={onSearchChange ?? (() => {})}
+              placeholder={searchPlaceholder ?? title}
+              trailingAction={searchTrailingAction}
+            />
+          </YStack>
+          {rightAction}
+        </XStack>
+        {meta}
+        {children}
+      </YStack>
+    );
+  }
+
+  // Default `large`: Apple HIG & Material 3 borderless scrolling Large Title.
   return (
-    <YStack px="4" pt="3" pb="3" gap="2" borderBottomWidth={1} borderBottomColor="surface3">
+    <YStack px="4" pt="3" pb="2.5" gap="2" {...borderProps}>
       <XStack items="center" justify="space-between" gap="3">
-        <YStack flex={1} gap="1">
+        <YStack flex={1} minW={0} gap="1">
+          {eyebrow ? (
+            <Text fontSize={11} fontWeight="700" color="text1" letterSpacing={0.8} numberOfLines={1}>
+              {eyebrow.toUpperCase()}
+            </Text>
+          ) : null}
           <XStack items="center" gap="2" flexWrap="wrap">
-            {/* An explicit line height: a long title wraps beside the right action, and without one
-                the two lines overlap on web, where Tamagui keeps the default token's smaller height. */}
-            <Text fontFamily="heading" fontSize={28} lineHeight="34px" fontWeight="700" letterSpacing={-0.6}>{title}</Text>
+            {/* Explicit line height prevents wrapped multi-line titles from colliding on web. */}
+            <Text
+              fontFamily="heading"
+              fontSize={isAndroid ? 28 : 32}
+              lineHeight={isAndroid ? '34px' : '38px'}
+              fontWeight="700"
+              letterSpacing={-0.6}
+              color="text0"
+            >
+              {title}
+            </Text>
             {status}
           </XStack>
-          {subtitle && (
+          {subtitle ? (
             <Text fontSize={13} color="text1" fontWeight="500">{subtitle}</Text>
-          )}
+          ) : null}
         </YStack>
         {rightAction}
       </XStack>

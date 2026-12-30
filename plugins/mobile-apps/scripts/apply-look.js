@@ -11,9 +11,11 @@
  *   node scripts/apply-look.js --working-dir <app> --direction saas --primary '#0F5132'
  *   node scripts/apply-look.js --working-dir <app>      # wire the palettes already in brand/
  *
- * `--primary` puts a brand colour on the direction. The theme uses that one colour for buttons,
- * links, and icons, so a colour too light to read on white, or too dark to read on a dark screen, is
- * shifted until it is readable there, and `adjusted` says so.
+ * `--primary` puts a brand colour on the direction. `primary` (mapped to `accentDeep`) shifts as
+ * needed for 4.5:1 / 5.5:1 WCAG AA readability on text links and active tabs, while `primaryFill`
+ * (mapped to `accentBase`) preserves vivid brand hues (orange, yellow, green, cyan, coral) at
+ * >= 3.0:1 UI contrast paired with an automatic WCAG AA `onPrimary` ink (`#FFFFFF` or `#111111`).
+ * `adjusted` reports any colour that had to move.
  *
  * Prints one JSON object. `status` is:
  *   ok       every file is written and wired; `changedFiles` lists what changed
@@ -34,6 +36,10 @@ const BRAND_FONTS_TEMPLATE = path.join(__dirname, '..', 'shared', 'samples', 'br
 const relPosix = (root, file) => path.relative(root, file).split(path.sep).join('/');
 const COLOR_KEYS = [
   'bg', 'surface', 'primary', 'accent', 'text', 'textMuted', 'border',
+  'statusSuccess', 'statusWarning', 'statusDanger', 'statusInfo',
+];
+const TOKEN_COLOR_KEYS = [
+  'bg', 'surface', 'primary', 'primaryFill', 'onPrimary', 'accent', 'text', 'textMuted', 'border',
   'statusSuccess', 'statusWarning', 'statusDanger', 'statusInfo',
 ];
 const MARKER = '// Written by apply-look.js';
@@ -168,6 +174,63 @@ function mix(over, under, amount) {
   return `#${a.map((value, i) => Math.round(value * amount + b[i] * (1 - amount)).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 }
 
+/**
+ * Chooses a WCAG AA (>= 4.5:1) foreground ink for a filled brand surface.
+ * Prefers white when white already passes AA (so deep/medium brands keep crisp white labels);
+ * switches to near-black `#111111` on vivid light/warm hues (orange, yellow, bright green, cyan,
+ * coral) so buttons stay vibrant instead of being muddied into dark brown or olive.
+ * See: https://www.w3.org/TR/WCAG22/#contrast-minimum
+ */
+function pickReadableInk(fill) {
+  if (contrast(fill, '#FFFFFF') >= 4.5) return '#FFFFFF';
+  if (contrast(fill, '#111111') >= 4.5) return '#111111';
+  return null;
+}
+
+/**
+ * Resolves a vivid brand fill (`primaryFill` -> `accentBase`) and its AA foreground (`onPrimary`
+ * -> `accentOnAccent`). Keeps the brand hue as close to untouched as possible while meeting
+ * WCAG 2.2 SC 1.4.11 non-text UI contrast (>= 3.0:1 against canvas and card surface) and
+ * SC 1.4.3 text contrast (>= 4.5:1 for the label drawn on top of the fill).
+ * See: https://www.w3.org/TR/WCAG22/#non-text-contrast
+ */
+function withVibrantFill(palette, brand, { toward, minUiRatio = 3.0 }) {
+  const fitsSurface = (hex) => contrast(hex, palette.bg) >= minUiRatio && contrast(hex, palette.surface) >= minUiRatio;
+  const untouchedInk = pickReadableInk(brand);
+  if (fitsSurface(brand) && untouchedInk) {
+    return { ...palette, primaryFill: brand, onPrimary: untouchedInk };
+  }
+  if (fitsSurface(brand)) {
+    for (let step = 1; step <= 8; step += 1) {
+      const darker = mix('#000000', brand, step / 100);
+      if (fitsSurface(darker) && contrast(darker, '#FFFFFF') >= 4.5) {
+        return { ...palette, primaryFill: darker, onPrimary: '#FFFFFF' };
+      }
+    }
+  }
+  for (let step = 1; step <= 100; step += 1) {
+    const candidate = mix(toward, brand, step / 100);
+    const ink = pickReadableInk(candidate);
+    if (fitsSurface(candidate) && ink) {
+      return { ...palette, primaryFill: candidate, onPrimary: ink };
+    }
+  }
+  return {
+    ...palette,
+    primaryFill: palette.primary,
+    onPrimary: pickReadableInk(palette.primary) || '#FFFFFF',
+  };
+}
+
+/** Ensures every emitted palette carries `primaryFill` and `onPrimary`, even without `--primary`. */
+function withDefaultFill(palette) {
+  return {
+    ...palette,
+    primaryFill: palette.primaryFill || palette.primary,
+    onPrimary: palette.onPrimary || pickReadableInk(palette.primaryFill || palette.primary) || '#FFFFFF',
+  };
+}
+
 /** The palette with `brand` as its primary colour, moved toward `toward` only as far as reading it needs. */
 function withPrimary(palette, brand, { toward, tint, ratio, bgTint = 0, borderTint = 0 }) {
   for (let step = 0; step <= 100; step += 1) {
@@ -185,10 +248,10 @@ function withPrimary(palette, brand, { toward, tint, ratio, bgTint = 0, borderTi
         const safe = foregrounds.every((fg) => contrast(next[fg], tintedBg) >= (fg === 'primary' ? ratio : 4.5));
         if (safe) next = { ...next, bg: tintedBg, border: tintedBorder };
       }
-      return next;
+      return withVibrantFill(next, brand, { toward });
     }
   }
-  return palette;
+  return withDefaultFill(palette);
 }
 
 // ─── Palettes & Per-Direction Profiles ───────────────────────────────────────
@@ -316,7 +379,10 @@ function readPalettes(direction) {
   return { light, dark };
 }
 
-const colorLines = (palette) => COLOR_KEYS.map((key) => `    ${key}: '${palette[key]}',`).join('\n');
+const colorLines = (palette) => {
+  const full = withDefaultFill(palette);
+  return TOKEN_COLOR_KEYS.map((key) => `    ${key}: '${full[key]}',`).join('\n');
+};
 
 function lightTokens(direction, palette, fontPreset = null) {
   const profile = directionProfile(direction);
@@ -423,7 +489,7 @@ function brandFontsFile(presetId) {
     .replace('  // __FONT_ROLES__', () => roleEntries.join('\n'));
 }
 
-function buildThemeRegion(withAppFonts) {
+function buildLegacyThemeRegion(withAppFonts) {
   const fontImport = withAppFonts ? "import { appFonts } from './brand/fonts';\n" : '';
   const fontProp = withAppFonts ? '  fonts: appFonts,\n' : '';
   return `${fontImport}import { tokens as brandTokens } from './brand/tokens';
@@ -449,9 +515,50 @@ ${fontProp}  themes: {
 `;
 }
 
-/** True when the customization region was written by `apply-look.js` (with or without `appFonts`). */
+function buildThemeRegion(withAppFonts) {
+  const fontImport = withAppFonts ? "import { appFonts } from './brand/fonts';\n" : '';
+  const fontProp = withAppFonts ? '  fonts: appFonts,\n' : '';
+  return `${fontImport}import { tokens as brandTokens } from './brand/tokens';
+import { darkTokens } from './brand/tokens.dark';
+
+// primaryFill preserves vivid brand colours on filled surfaces (buttons, active chips, Hero)
+// while primary stays >= 4.5:1 AA readable for text links and active tab labels (accentDeep).
+// Including shared key primary avoids TS2559 weak-type errors on hand-written 11-key palettes.
+const lightAccentFill: { primary: string; primaryFill?: string } = brandTokens.color;
+const darkAccentFill: { primary: string; primaryFill?: string } = darkTokens.color;
+
+export const appLightTheme = {
+  ...withPowerAppsSemanticAliases(
+    defaultConfig.themes.light,
+    brandTokens.color,
+  ),
+  ...(lightAccentFill.primaryFill ? { accentBase: lightAccentFill.primaryFill } : {}),
+};
+
+export const appDarkTheme = {
+  ...withPowerAppsSemanticAliases(
+    defaultConfig.themes.dark,
+    darkTokens.color,
+  ),
+  ...(darkAccentFill.primaryFill ? { accentBase: darkAccentFill.primaryFill } : {}),
+};
+
+const customConfig = {
+${fontProp}  themes: {
+    ...defaultConfig.themes,
+    light: appLightTheme,
+    dark: appDarkTheme,
+  },
+};
+`;
+}
+
+/** True when the customization region was written by `apply-look.js` (current or earlier format). */
 function isManagedThemeRegion(region) {
-  return region === buildThemeRegion(false) || region === buildThemeRegion(true);
+  return region === buildThemeRegion(false)
+    || region === buildThemeRegion(true)
+    || region === buildLegacyThemeRegion(false)
+    || region === buildLegacyThemeRegion(true);
 }
 
 /** The app's theme config with both palettes (and optional `brand/fonts.ts`) wired in, or null when the app has its own. */
@@ -497,6 +604,64 @@ ${HOST_NAMES.map(([to, from]) => `  ${to}: ${app}.${from},`).join('\n')}
 
 const LAYOUT_FONT_IMPORT = "import { useAppFonts } from '../brand/fonts';\n";
 
+/**
+ * Returns the character `[start, end)` range of the exported default component's function body
+ * (`export default function ... { ... }`), or null if it cannot be unambiguously bounded.
+ * Scoping hook and `<Slot />` edits strictly to this range prevents injecting `fontsReady` into a
+ * helper component above `RootLayout` that also calls `useColorScheme()`.
+ */
+function findDefaultExportBodyRange(source) {
+  const match = /^export default function\b[^\n{]*\{/m.exec(source);
+  if (!match) return null;
+  const openBrace = match.index + match[0].length - 1;
+  let depth = 0;
+  let quote = null;
+  let lineComment = false;
+  let blockComment = false;
+  let escaped = false;
+  for (let i = openBrace; i < source.length; i += 1) {
+    const ch = source[i];
+    const next = source[i + 1];
+    if (lineComment) {
+      if (ch === '\n') lineComment = false;
+      continue;
+    }
+    if (blockComment) {
+      if (ch === '*' && next === '/') {
+        blockComment = false;
+        i += 1;
+      }
+      continue;
+    }
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      lineComment = true;
+      i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      blockComment = true;
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return { start: openBrace, end: i + 1 };
+    }
+  }
+  return null;
+}
+
 function syncRootLayoutFonts(source, withAppFonts, removingAppFonts) {
   const hasManagedImport = source.includes(LAYOUT_FONT_IMPORT);
   if (withAppFonts) {
@@ -505,21 +670,38 @@ function syncRootLayoutFonts(source, withAppFonts, removingAppFonts) {
     // inserting a colliding declaration.
     if (/\b(?:useFonts|useAppFonts)\s*\(|\bfontsReady\b/.test(source)) return null;
     const tamaguiImport = /^import tamaguiConfig[^\n]*from '\.\.\/tamagui\.config';\n/m;
-    const hookAnchor = /^([ \t]*)const colorScheme = useColorScheme\(\);\n/m;
-    const slotLine = /^([ \t]*)<Slot \/>\n/m;
-    if (!tamaguiImport.test(source) || !hookAnchor.test(source) || !slotLine.test(source)) {
+    const rootRange = findDefaultExportBodyRange(source);
+    if (!rootRange) return null;
+    const beforeRoot = source.slice(0, rootRange.start);
+    const rootBody = source.slice(rootRange.start, rootRange.end);
+    const afterRoot = source.slice(rootRange.end);
+    const hookGlobal = /^([ \t]*)const colorScheme = useColorScheme\(\);\n/gm;
+    const slotGlobal = /^([ \t]*)<Slot \/>\n/gm;
+    const hookMatches = [...rootBody.matchAll(hookGlobal)];
+    const slotMatches = [...rootBody.matchAll(slotGlobal)];
+    if (
+      !tamaguiImport.test(beforeRoot)
+      || hookMatches.length !== 1
+      || slotMatches.length !== 1
+      || hookMatches[0].index >= slotMatches[0].index
+    ) {
       return null;
     }
-    return source
-      .replace(tamaguiImport, (line) => `${line}${LAYOUT_FONT_IMPORT}`)
-      .replace(hookAnchor, (line, indent) => `${line}${indent}const fontsReady = useAppFonts();\n`)
-      .replace(slotLine, (_, indent) => `${indent}{fontsReady ? <Slot /> : null}\n`);
+    const nextBefore = beforeRoot.replace(tamaguiImport, (line) => `${line}${LAYOUT_FONT_IMPORT}`);
+    const nextBody = rootBody
+      .replace(/^([ \t]*)const colorScheme = useColorScheme\(\);\n/m, (line, indent) => `${line}${indent}const fontsReady = useAppFonts();\n`)
+      .replace(/^([ \t]*)<Slot \/>\n/m, (_, indent) => `${indent}{fontsReady ? <Slot /> : null}\n`);
+    return `${nextBefore}${nextBody}${afterRoot}`;
   }
   if (!hasManagedImport && !removingAppFonts) return source;
-  const unwired = source
-    .replace(LAYOUT_FONT_IMPORT, '')
+  const rootRange = findDefaultExportBodyRange(source);
+  if (!rootRange) return null;
+  const nextBefore = source.slice(0, rootRange.start).replace(LAYOUT_FONT_IMPORT, '');
+  const nextBody = source
+    .slice(rootRange.start, rootRange.end)
     .replace(/^[ \t]*const fontsReady = useAppFonts\(\);\n/m, '')
     .replace(/^([ \t]*)\{fontsReady \? <Slot \/> : null\}\n/m, '$1<Slot />\n');
+  const unwired = `${nextBefore}${nextBody}${source.slice(rootRange.end)}`;
   // Customized wiring may not match the generated lines; never delete its font module
   // or hook declaration while references to either remain.
   return /\b(?:fontsReady|useAppFonts)\b|['"]\.\.\/brand\/fonts['"]/.test(unwired) ? null : unwired;
@@ -627,6 +809,11 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
       dark = withPrimary(dark, brand, { toward: '#FFFFFF', tint: 0.22, ratio: 5.5, bgTint: 0.04, borderTint: 0.1 });
       if (light.primary !== brand) adjusted.light = light.primary;
       if (dark.primary !== brand) adjusted.dark = dark.primary;
+      if (light.primaryFill !== brand) adjusted.lightFill = light.primaryFill;
+      if (dark.primaryFill !== brand) adjusted.darkFill = dark.primaryFill;
+    } else {
+      light = withDefaultFill(light);
+      dark = withDefaultFill(dark);
     }
     const kept = [files.light, files.dark].filter((file) => !replace && !replaceable(file));
     if (kept.length) {
@@ -742,4 +929,4 @@ if (require.main === module) {
   process.exitCode = result.status === 'ok' ? 0 : 1;
 }
 
-module.exports = { applyLook, contrast, directionNames, directionProfile, readPalettes, readSection };
+module.exports = { applyLook, contrast, directionNames, directionProfile, pickReadableInk, readPalettes, readSection, withVibrantFill };

@@ -433,3 +433,109 @@ test('preset-only switches and rollback without --direction sync brand/tokens.ts
   assert.match(defaultTokens, /primary:\s*'#8B5E3C'/);
   assert.equal(fs.existsSync(path.join(root, 'brand', 'fonts.ts')), false);
 });
+
+test('preserves vivid brand fills (primaryFill + onPrimary) while keeping primary AA readable for text', (t) => {
+  const rgbDistance = (a, b) => [1, 3, 5]
+    .reduce((sum, at) => sum + Math.abs(parseInt(a.slice(at, at + 2), 16) - parseInt(b.slice(at, at + 2), 16)), 0);
+
+  for (const [hex, expectedInk] of [
+    ['#FC8019', '#111111'],
+    ['#1DB954', '#111111'],
+    ['#06B6D4', '#111111'],
+    ['#FF5A5F', '#111111'],
+    ['#2874F0', '#FFFFFF'],
+    ['#4F46E5', '#FFFFFF'],
+  ]) {
+    const root = makeApp(t, { plan: null });
+    const result = applyLook({ workingDir: root, direction: 'product', primary: hex });
+    assert.equal(result.status, 'ok', hex);
+    const readColor = (file, key) => {
+      const m = new RegExp(`\\b${key}:\\s*'(#[0-9A-F]{6})'`).exec(fs.readFileSync(path.join(root, file), 'utf8'));
+      assert.ok(m, `${hex} missing ${key} in ${file}`);
+      return m[1];
+    };
+    for (const [file, textRatio] of [['brand/tokens.ts', 4.5], ['brand/tokens.dark.ts', 5.5]]) {
+      const primary = readColor(file, 'primary');
+      const fill = readColor(file, 'primaryFill');
+      const ink = readColor(file, 'onPrimary');
+      const bg = readColor(file, 'bg');
+      const surface = readColor(file, 'surface');
+      assert.equal(ink, expectedInk, `${hex} ${file} onPrimary`);
+      assert.ok(contrast(fill, ink) >= 4.5, `${hex} ${file} ink on primaryFill must pass AA`);
+      assert.ok(contrast(fill, bg) >= 3.0 && contrast(fill, surface) >= 3.0, `${hex} ${file} primaryFill UI contrast`);
+      assert.ok(contrast(primary, surface) >= textRatio, `${hex} ${file} primary text contrast`);
+      assert.ok(rgbDistance(fill, hex) <= rgbDistance(primary, hex), `${hex} ${file} primaryFill must stay closer to brand than primary`);
+    }
+    const config = fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8');
+    assert.match(config, /const lightAccentFill: \{ primary: string; primaryFill\?: string \} = brandTokens\.color;/);
+    assert.match(config, /const darkAccentFill: \{ primary: string; primaryFill\?: string \} = darkTokens\.color;/);
+  }
+});
+
+test('upgrades an earlier untouched apply-look tamagui.config.ts wiring in place without going manual', (t) => {
+  const legacyConfig = `import { defaultConfig } from '@tamagui/config/v5';
+import {
+  createPowerAppsTamaguiConfig,
+  withPowerAppsSemanticAliases,
+} from '@microsoft/power-apps-native-host/config/tamaguiConfig';
+import type {} from 'tamagui';
+
+// CUSTOMIZATION START - DO NOT REMOVE OR RENAME THE COMMENT
+import { tokens as brandTokens } from './brand/tokens';
+import { darkTokens } from './brand/tokens.dark';
+
+export const appLightTheme = withPowerAppsSemanticAliases(
+  defaultConfig.themes.light,
+  brandTokens.color,
+);
+
+export const appDarkTheme = withPowerAppsSemanticAliases(
+  defaultConfig.themes.dark,
+  darkTokens.color,
+);
+
+const customConfig = {
+  themes: {
+    ...defaultConfig.themes,
+    light: appLightTheme,
+    dark: appDarkTheme,
+  },
+};
+// CUSTOMIZATION END - DO NOT REMOVE OR RENAME THE COMMENT
+
+export const tamaguiConfig = createPowerAppsTamaguiConfig(customConfig);
+export default tamaguiConfig;
+`;
+  const root = makeApp(t, { config: legacyConfig, plan: null });
+  const upgraded = applyLook({ workingDir: root, direction: 'saas', primary: '#FC8019' });
+  assert.equal(upgraded.status, 'ok');
+  assert.ok(upgraded.changedFiles.includes('tamagui.config.ts'));
+  assert.match(fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8'), /lightAccentFill\.primaryFill/);
+  assert.deepEqual(applyLook({ workingDir: root, direction: 'saas', primary: '#FC8019' }).changedFiles, []);
+});
+
+test('scopes fontsReady hook injection strictly to RootLayout when a helper component above it also calls useColorScheme', (t) => {
+  const layoutWithHelper = TEMPLATE_LAYOUT.replace(
+    'export default function RootLayout() {',
+    `function ThemedStatusBar() {\n  const colorScheme = useColorScheme();\n  return colorScheme === 'dark' ? null : null;\n}\n\nexport default function RootLayout() {`,
+  );
+  const root = makeApp(t, { layout: layoutWithHelper });
+  const pkg = path.join(root, 'node_modules', '@expo-google-fonts', 'lora');
+  fs.mkdirSync(pkg, { recursive: true });
+  fs.writeFileSync(path.join(pkg, 'package.json'), '{}');
+
+  const result = applyLook({ workingDir: root, direction: 'showcase' });
+  assert.equal(result.status, 'ok');
+  const wired = fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8');
+  const helperSection = wired.slice(wired.indexOf('function ThemedStatusBar'), wired.indexOf('export default function RootLayout'));
+  const rootSection = wired.slice(wired.indexOf('export default function RootLayout'));
+  assert.doesNotMatch(helperSection, /fontsReady|useAppFonts/, 'helper above RootLayout must not receive fontsReady');
+  assert.match(rootSection, /const fontsReady = useAppFonts\(\);[\s\S]*\{fontsReady \? <Slot \/> : null\}/);
+
+  // Rolling back to default cleanly removes fontsReady from RootLayout while preserving ThemedStatusBar.
+  const rolledBack = applyLook({ workingDir: root, direction: 'saas' });
+  assert.equal(rolledBack.status, 'ok');
+  const restored = fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8');
+  assert.match(restored, /function ThemedStatusBar\(\)/);
+  assert.doesNotMatch(restored, /fontsReady|useAppFonts/);
+});

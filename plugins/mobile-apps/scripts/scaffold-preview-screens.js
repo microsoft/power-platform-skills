@@ -200,6 +200,13 @@ function innerLayout(folder) {
   for (const sub of folder.subfolders) entries.push(`      <Stack.Screen name=${JSON.stringify(path.posix.basename(sub))} />`);
   return stamped(LAYOUT_MARKER, `import { Stack } from 'expo-router';
 
+// Declares the folder's anchor route. Pairs with router.push(target, { withAnchor: true })
+// or <Link withAnchor> (and deep links) so index mounts beneath a pushed child route.
+// See: https://docs.expo.dev/router/advanced/router-settings/
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
+
 export default function ${name}() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
@@ -298,17 +305,21 @@ function outerLayout(base, navigation, entries, known = null) {
   }).join('\n');
   const options = isTabs
     ? `        headerShown: false,
+        // Returning to a tab always lands on its root index rather than a stale pushed detail.
+        popToTopOnBlur: true,
         tabBarActiveTintColor: theme.accentDeep,
         // Use text1 (not the fainter text2) so inactive tab labels and icons pass AA contrast.
         tabBarInactiveTintColor: theme.text1,
         // Surface and border colors come from the active Host theme so dark mode never renders
         // React Navigation's default #ffffff tab bar behind light-on-dark tints. Web preview only
         // adds height 56 and lineHeight 13 so react-native-web does not clip descenders; native
-        // keeps react-navigation's inset-aware height and padding.
+        // keeps react-navigation's inset-aware height and padding. Hide the tab bar on pushed
+        // child routes inside a tab stack so sticky bottom actions never stack above the tabs.
         tabBarStyle: {
           backgroundColor: theme.surface1,
           borderTopColor: theme.surface3,
           ...(Platform.OS === 'web' ? { height: 56 } : null),
+          display: hideTabBar ? 'none' : 'flex',
         },
         tabBarLabelStyle: {
           fontSize: 11,
@@ -338,12 +349,17 @@ ${screens}
     </${navigator}>
   );`);
   out = out.replace(/import \{ Redirect, Stack \} from 'expo-router';/, isTabs
-    ? "import { Redirect, Tabs } from 'expo-router';"
+    ? "import { Redirect, Tabs, useSegments } from 'expo-router';"
     : "import { Redirect } from 'expo-router';\nimport { Drawer } from 'expo-router/drawer';");
   out = out.replace(/import \{ useAuth \} from '@microsoft\/power-apps-native-host';/,
     "import { Ionicons } from '@expo/vector-icons';\nimport { useAuth, useThemeTokens } from '@microsoft/power-apps-native-host';\nimport { Platform } from 'react-native';");
   // Hooks run before the early return of the auth guard, as the rules of hooks require.
-  out = out.replace(/(const \{[^}]*\} = useAuth\(\);\n)/, '$1  const theme = useThemeTokens();\n');
+  out = out.replace(
+    /(const \{[^}]*\} = useAuth\(\);\n)/,
+    isTabs
+      ? "$1  const segments = useSegments() as readonly string[];\n  const hideTabBar = segments.length > 2 && segments[2] !== 'index';\n  const theme = useThemeTokens();\n"
+      : '$1  const theme = useThemeTokens();\n',
+  );
   if (!isTabs) out = out.replace("import { Platform } from 'react-native';\n", '');
   if (!/useThemeTokens\(\)/.test(out) || !out.includes(`<${navigator}`)) return null;
   // Embed the exact original Stack return statement inside the stamped generated file itself so
@@ -366,9 +382,16 @@ function untouched(current, marker) {
   return text.slice(marker.length, end).trim() === '' || text === stamped(marker, text.slice(end + 1));
 }
 
+function isNestedTabChild(file) {
+  if (!file || !file.startsWith(`${APP_GROUP}/`)) return false;
+  const parts = file.slice(APP_GROUP.length + 1).split('/');
+  return parts.length > 2 || (parts.length === 2 && parts[1] !== 'index.tsx');
+}
+
 function placeholder(screen, navigation = 'Stack') {
   const usesBottomTabs = navigation === 'Tabs' || navigation === 'Tabs + Stack';
-  const edges = usesBottomTabs ? "['top']" : "['top', 'bottom']";
+  const showsBottomTabBar = usesBottomTabs && !isNestedTabChild(screen.file);
+  const edges = showsBottomTabBar ? "['top']" : "['top', 'bottom']";
   const body = `import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, View } from '@tamagui/tailwind';
 import { Spinner, useTheme } from 'tamagui';
@@ -438,12 +461,13 @@ function restoreStarterOuterLayout(generated) {
     }
   }
   const restored = body
-    .replace(/import \{ Redirect, Tabs \} from 'expo-router';/, "import { Redirect, Stack } from 'expo-router';")
+    .replace(/import \{ Redirect, Tabs(?:, useSegments)? \} from 'expo-router';/, "import { Redirect, Stack } from 'expo-router';")
     .replace(/import \{ Redirect \} from 'expo-router';\nimport \{ Drawer \} from 'expo-router\/drawer';/, "import { Redirect, Stack } from 'expo-router';")
     .replace(
       /import \{ Ionicons \} from '@expo\/vector-icons';\nimport \{ useAuth, useThemeTokens \} from '@microsoft\/power-apps-native-host';\n(?:import \{ Platform \} from 'react-native';\n)?/,
       "import { useAuth } from '@microsoft/power-apps-native-host';\n",
     )
+    .replace(/  const segments = useSegments\(\) as readonly string\[\];\n  const hideTabBar = segments\.length > 2 && segments\[2\] !== 'index';\n/, '')
     .replace(/  const theme = useThemeTokens\(\);\n/, '')
     .replace(/return \(\s*<(?:Tabs|Drawer)\b[\s\S]*?<\/(?:Tabs|Drawer)>\s*\);/, () => stackReturn);
   return TEMPLATE_RETURN.test(restored) ? restored : null;

@@ -420,3 +420,27 @@ export default function AppLayout() {
   assert.equal(read(root, 'app/(app)/_layout.tsx'), publishedLayout);
   assert.equal(fs.readFileSync(outsideVictim, 'utf8'), injectedLayout);
 });
+
+test('tabs hide the bottom bar on pushed child routes and cover bottom safe area on nested placeholders', (t) => {
+  const root = freshApp();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  scaffoldPreviewScreens({ workingDir: root, graph: INSPECTIONS, replaceHomeIfSha256: starterHomeSha256 });
+
+  const outer = read(root, 'app/(app)/_layout.tsx');
+  assert.match(outer, /import \{ Redirect, Tabs, useSegments \} from 'expo-router';/);
+  assert.match(outer, /const segments = useSegments\(\) as readonly string\[\];/);
+  assert.match(outer, /const hideTabBar = segments\.length > 2 && segments\[2\] !== 'index';/);
+  assert.match(outer, /popToTopOnBlur:\s*true/);
+  assert.match(outer, /display:\s*hideTabBar \? 'none' : 'flex'/);
+
+  const inner = read(root, 'app/(app)/inspections/_layout.tsx');
+  assert.match(inner, /withAnchor: true/);
+  assert.match(inner, /export const unstable_settings = \{\n\s*initialRouteName: 'index',\n\};/);
+
+  // Root tabs keep edges={['top']} because the tab bar owns the bottom inset; pushed detail/form
+  // children hide the tab bar and therefore cover edges={['top', 'bottom']}.
+  assert.match(read(root, 'app/(app)/home.tsx'), /edges=\{\['top'\]\}/);
+  assert.match(read(root, 'app/(app)/inspections/index.tsx'), /edges=\{\['top'\]\}/);
+  assert.match(read(root, 'app/(app)/inspections/new.tsx'), /edges=\{\['top', 'bottom'\]\}/);
+  assert.match(read(root, 'app/(app)/inspections/[id]/index.tsx'), /edges=\{\['top', 'bottom'\]\}/);
+});
