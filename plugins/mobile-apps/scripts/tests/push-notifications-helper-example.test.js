@@ -32,6 +32,7 @@ function scenario({
   tokenFailures = 0,
   subscribeError,
   unsubscribeFailures = 0,
+  deleteTokenFailures = 0,
   storageStore = new Map(),
 } = {}) {
   const calls = [];
@@ -44,6 +45,7 @@ function scenario({
   let permission = granted;
   let failures = tokenFailures;
   let unsubFailures = unsubscribeFailures;
+  let delFailures = deleteTokenFailures;
   const listen = (listeners, listener) => {
     listeners.push(listener);
     return () => listeners.splice(listeners.indexOf(listener), 1);
@@ -61,6 +63,13 @@ function scenario({
         throw new Error('SERVICE_NOT_AVAILABLE');
       }
       return 'token';
+    },
+    deleteToken: async () => {
+      calls.push('deleteToken');
+      if (delFailures > 0) {
+        delFailures -= 1;
+        throw new Error('OFFLINE');
+      }
     },
     subscribeToTopic: async (_messaging, topic) => {
       calls.push(`subscribe:${topic}`);
@@ -374,7 +383,127 @@ run('shared device: next user sign-in drains previous user pending unsubscribe b
   assert.equal(storageStore.has('powerapps.push.pendingUnsubscribes.v1'), false);
 });
 
-test('push notifications: Power Automate WIF sender reference documents keyless WIF -> FCM HTTP v1 flow safely', () => {
+run('a hanging onTokenChange callback never blocks durable sign-out unsubscribe persistence or execution', async () => {
+  const storageStore = new Map();
+  // Offline for both the cleanup attempt and the immediate signed-out retry:
+  const s = scenario({ unsubscribeFailures: 2, storageStore });
+  const layout = s.hooks.mount();
+  // Never-resolving Dataverse callback during registration:
+  let releaseSync;
+  const pendingSync = new Promise((resolve) => { releaseSync = resolve; });
+  layout.render(() =>
+    s.api.usePushNotifications(true, undefined, 'opaque-user-a', () => pendingSync),
+  );
+  await settle();
+  // Sign out while onTokenChange is still hanging:
+  layout.render(() => s.api.usePushNotifications(false));
+  await settle();
+  assert.equal(storageStore.get('powerapps.push.pendingUnsubscribes.v1'), JSON.stringify(['opaque-user-a']));
+  assert.equal(count(s.calls, 'unsubscribe:opaque-user-a'), 2);
+  // Resuming online drains the pending unsubscribe even while the old onTokenChange is still pending:
+  s.resume();
+  await settle();
+  assert.equal(storageStore.has('powerapps.push.pendingUnsubscribes.v1'), false);
+  releaseSync();
+  await settle();
+});
+
+run('out-of-order or post-sign-out token syncs are dropped by session and order guards', async () => {
+  const s = scenario();
+  const synced = [];
+  let releaseFirst;
+  const layout = s.hooks.mount();
+  layout.render(() =>
+    s.api.usePushNotifications(true, undefined, 'allUsers', async (tok) => {
+      if (tok === 'token') {
+        await new Promise((resolve) => { releaseFirst = resolve; });
+      }
+      synced.push(tok);
+    }),
+  );
+  await settle();
+  // Two refreshes happen while the first sync is still in flight; only the latest ('token-3') should run next.
+  s.tokenRefresh.forEach((listener) => listener('token-2'));
+  s.tokenRefresh.forEach((listener) => listener('token-3'));
+  await settle();
+  releaseFirst();
+  await settle();
+  assert.deepEqual(synced, ['token', 'token-3']);
+});
+
+run('permission-denied user still drains prior user pending unsubscribe on resume without re-prompting', async () => {
+  const storageStore = new Map([
+    ['powerapps.push.pendingUnsubscribes.v1', JSON.stringify(['opaque-user-a'])],
+  ]);
+  // First drain fails offline, AND User B denies notification permission:
+  const s = scenario({ granted: false, unsubscribeFailures: 1, storageStore });
+  s.hooks.mount().render(() => s.api.usePushNotifications(true, undefined, 'opaque-user-b'));
+  await settle();
+  assert.equal(storageStore.get('powerapps.push.pendingUnsubscribes.v1'), JSON.stringify(['opaque-user-a']));
+  assert.equal(count(s.calls, 'subscribe:opaque-user-b'), 0);
+
+  // Resume while permission is STILL denied: pending unsubscribe must drain anyway!
+  s.resume();
+  await settle();
+  assert.equal(storageStore.has('powerapps.push.pendingUnsubscribes.v1'), false);
+  assert.equal(count(s.calls, 'unsubscribe:opaque-user-a'), 2);
+  assert.equal(count(s.calls, 'request'), 1, 'must not re-prompt permission on resume');
+  assert.equal(count(s.calls, 'subscribe:opaque-user-b'), 0, 'registration stays gated by permission');
+});
+
+run('token-table sign-out revokes Dataverse binding and durably invalidates FCM token across offline restarts', async () => {
+  const storageStore = new Map();
+  const revoked = [];
+  let revokeShouldFail = true;
+  const onTokenRevoke = async (tok) => {
+    if (revokeShouldFail) throw new Error('offline');
+    revoked.push(tok);
+  };
+
+  // Offline for both the cleanup attempt and the immediate signed-out drain:
+  const sessionA = scenario({ deleteTokenFailures: 2, storageStore });
+  const rootHost = sessionA.hooks.mount();
+  rootHost.render(() =>
+    sessionA.api.usePushNotifications(true, undefined, 'allUsers', () => undefined, onTokenRevoke),
+  );
+  await settle();
+
+  // Sign out offline while root host stays mounted (app/_layout.tsx):
+  rootHost.render(() =>
+    sessionA.api.usePushNotifications(false, undefined, 'allUsers', () => undefined, onTokenRevoke),
+  );
+  await settle();
+  assert.equal(storageStore.get('powerapps.push.pendingTokenDelete.v1'), '1');
+  assert.equal(storageStore.get('powerapps.push.pendingTokenRevocations.v1'), JSON.stringify(['token']));
+
+  // Signed-out restart / resume once back online deletes the FCM token without prompting:
+  const signedOutRestart = scenario({ storageStore });
+  const restartedHost = signedOutRestart.hooks.mount();
+  restartedHost.render(() => signedOutRestart.api.usePushNotifications(false));
+  await settle();
+  assert.equal(count(signedOutRestart.calls, 'deleteToken'), 1);
+  assert.equal(storageStore.has('powerapps.push.pendingTokenDelete.v1'), false);
+  assert.equal(count(signedOutRestart.calls, 'request'), 0);
+
+  // Next signed-in session drains deferred Dataverse token revocation before syncing new token:
+  revokeShouldFail = false;
+  const synced = [];
+  restartedHost.render(() =>
+    signedOutRestart.api.usePushNotifications(true, undefined, 'allUsers', (t) => { synced.push(t); }, onTokenRevoke),
+  );
+  await settle();
+  assert.deepEqual(revoked, ['token']);
+  assert.deepEqual(synced, ['token']);
+  assert.equal(storageStore.has('powerapps.push.pendingTokenRevocations.v1'), false);
+
+  // Explicit pre-signOut helper revokes immediately while auth session is still active:
+  const explicitRevoked = [];
+  await signedOutRestart.api.revokePushRegistration((tok) => { explicitRevoked.push(tok); });
+  assert.deepEqual(explicitRevoked, ['token']);
+  assert.equal(count(signedOutRestart.calls, 'deleteToken'), 2);
+});
+
+test('push notifications: Power Automate WIF sender reference documents Entra v2 WIF -> FCM HTTP v1 and token revocation safely', () => {
   const refPath = path.resolve(
     __dirname,
     '../../skills/add-native/add-push-notifications/references/power-automate-wif-sender.md',
@@ -386,7 +515,12 @@ test('push notifications: Power Automate WIF sender reference documents keyless 
   assert.match(content, /900s/);
   assert.match(content, /Secure Inputs/);
   assert.match(content, /Secure Outputs/);
-  assert.match(content, /assertion\.azp|assertion\.appid/);
+  assert.match(content, /requestedAccessTokenVersion":\s*2/);
+  assert.match(content, /--allowed-audiences="<entra-app-client-id>"/);
+  assert.doesNotMatch(content, /--allowed-audiences="api:\/\//);
+  assert.match(content, /assertion\.azp == '<entra-app-client-id>'/);
+  assert.doesNotMatch(content, /assertion\.appid/);
+  assert.match(content, /revokePushRegistration/);
   assert.match(content, /UNREGISTERED/);
   assert.doesNotMatch(content, /BEGIN PRIVATE KEY|private_key_id|\.ghe\.com/i);
 });

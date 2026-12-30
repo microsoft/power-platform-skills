@@ -29,9 +29,12 @@ How push notifications reach a wrapped app:
 ### Targeting & security rules (broadcast vs. per-user)
 
 - **Broadcast announcements (non-sensitive):** Use `ALL_USERS_TOPIC` (`allUsers`). A topic subscription is not an authorization boundary — never put secrets or sensitive customer records in broadcast payloads.
-- **Per-user targeting (recommended — Dataverse device-token table):** Pass `onTokenChange` to `usePushNotifications(...)` so the app upserts `(token, platform)` into a user-scoped Dataverse table via its generated service on registration and token refresh. Power Automate queries the intended user's active tokens and sends via FCM HTTP v1 (pruning `404 UNREGISTERED` tokens). This avoids topic hijacking and requires no changes to `@microsoft/power-apps-native-host`.
+- **Per-user targeting (recommended — Dataverse device-token table with sign-out revocation & ownership transfer):** Pass both `onTokenChange` and `onTokenRevoke` to `usePushNotifications(...)` (and call `revokePushRegistration(onTokenRevoke)` right before `useAuth().signOut()` while the outgoing user's Dataverse session is still active).
+  - **Upsert & ownership transfer:** Key the Dataverse device-token table uniquely on `fcmToken` (alternate key or lookup-before-create) so when User B signs into a shared device, upserting the device token reassigns or deactivates any prior user's active binding for that installation — never leave two active user rows pointing at the same token.
+  - **Sign-out revocation & FCM token rotation:** Topic unsubscribe alone does not invalidate an installation's FCM token and `404 UNREGISTERED` pruning will not fire for a still-valid binding. On sign-out, the wrapper runs `onTokenRevoke(token)` (persisted to AsyncStorage for retry if offline) **and** calls `deleteToken(messaging)` (also durably persisted to AsyncStorage and retried on signed-out restart/resume or before the next user registers if offline) so the previous user's token is invalidated at FCM (`404 UNREGISTERED`) and the next user gets a fresh token.
+  - **Sender:** Power Automate queries only active rows for the intended recipient, sends via FCM HTTP v1, and prunes any `404 UNREGISTERED` row as a secondary safety net.
 - **Per-user topics (only with opaque IDs + wake-up payloads):** Never pass a raw email address (FCM rejects `@` — valid topics match `^[a-zA-Z0-9-_.~%]+$`) or a guessable identifier such as a bare Entra OID or Dataverse Contact ID as a topic carrying sensitive data, because any client with the embedded Firebase client config can subscribe to a known topic name. If you use per-user topics for automatic multi-device fan-out, generate an unguessable per-user topic token stored in a user-scoped Dataverse row **and** send wake-up-only payloads (`recordId` only, fetching record details over authenticated Dataverse on open).
-- **Offline sign-out safety:** Pending topic unsubscribes are persisted to `@react-native-async-storage/async-storage` before calling `unsubscribeFromTopic` and retried automatically on next mount, app resume, and token refresh (even before another user signs in), preventing stale topic leaks on shared or kiosk devices.
+- **Offline sign-out safety:** Pending topic unsubscribes and token deletions are persisted to `@react-native-async-storage/async-storage` immediately on sign-out and retried automatically on next mount, app resume (independently of notification permission), and token refresh. Mount the hook in `app/_layout.tsx` beneath `<PowerAppsProvider>` (outside protected `(app)` routes) so signed-out restarts and resumes still have a mounted owner to drain pending cleanups.
 
 Hard rules:
 - Do not install packages, patch `node_modules/@microsoft/power-apps-native-host`, or edit `app.config.js` or native config. The app's release ships `@react-native-firebase/app`, `@react-native-firebase/messaging`, `expo-notifications`, `@react-native-async-storage/async-storage`, and the placeholder files, and its `@microsoft/power-apps-native-host` configures them.
@@ -77,14 +80,18 @@ Read and execute [native-artifact-compatibility.md](${PLUGIN_ROOT}/shared/refere
 Steps 1–3 for the push notifications row before any writes or reuse. Inherit the current
 approval/mode from `/add-native`; do not repeat a valid scoped approval.
 Inspect `src/native/pushNotifications.ts` for `isPushNotificationsAvailable`,
-`isValidFcmTopic`, `registerForPushNotifications`, `showPushMessage`,
-`usePushNotifications`, `ALL_USERS_TOPIC`, `PushMessage`, and `PushResult`, the
-Firebase app check before the push modules load, FCM topic validation, foreground
-and token-refresh handling (including optional `onTokenChange`), durable pending
-topic unsubscribes persisted across offline sign-outs/restarts with topic updates
-serialized at module scope (across remounts), and the permission-checked retry on
-return to the app. Inspect `app/(app)/_layout.tsx` for one unconditional
-`usePushNotifications` call. A wrapper that imports Firebase or `expo-notifications`
+`isValidFcmTopic`, `registerForPushNotifications`, `revokePushRegistration`,
+`showPushMessage`, `usePushNotifications`, `ALL_USERS_TOPIC`, `PushMessage`, and
+`PushResult`, the Firebase app check before the push modules load, FCM topic
+validation, foreground and token-refresh handling (including non-blocking
+`onTokenChange` / `onTokenRevoke` with session-order guards and durable sign-out
+token invalidation), durable pending topic unsubscribes persisted immediately on
+sign-out and retried on resume independently of notification permission with topic
+updates serialized at module scope (across remounts), and the permission-checked
+registration retry on return to the app. Inspect `app/_layout.tsx` for one
+unconditional `usePushNotifications` call mounted inside `<PowerAppsProvider>`
+outside protected `(app)` routes (so signed-out restarts and resumes still drain
+pending cleanups). A wrapper that imports Firebase or `expo-notifications`
 statically, or calls Firebase without the check, is not compatible. An incompatible
 artifact outside approval returns `NEEDS_CONTEXT` to the owner, or asks standalone.
 
@@ -118,6 +125,8 @@ export const ALL_USERS_TOPIC = 'allUsers';
 // See: https://firebase.google.com/docs/cloud-messaging/send/topic-messaging
 const FCM_TOPIC_PATTERN = /^[a-zA-Z0-9-_.~%]+$/;
 const PENDING_UNSUBSCRIBES_KEY = 'powerapps.push.pendingUnsubscribes.v1';
+const PENDING_TOKEN_DELETE_KEY = 'powerapps.push.pendingTokenDelete.v1';
+const PENDING_TOKEN_REVOCATIONS_KEY = 'powerapps.push.pendingTokenRevocations.v1';
 
 export type PushMessage = RemoteMessage;
 
@@ -172,11 +181,11 @@ function loadStorage(): AsyncStorageLike | null {
   }
 }
 
-async function readPendingUnsubscribes(): Promise<string[]> {
+async function readPendingList(key: string): Promise<string[]> {
   const storage = loadStorage();
   if (!storage) return [];
   try {
-    const raw = await storage.getItem(PENDING_UNSUBSCRIBES_KEY);
+    const raw = await storage.getItem(key);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -186,32 +195,53 @@ async function readPendingUnsubscribes(): Promise<string[]> {
   }
 }
 
-async function writePendingUnsubscribes(topics: readonly string[]): Promise<void> {
+async function writePendingList(key: string, items: readonly string[]): Promise<void> {
   const storage = loadStorage();
   if (!storage) return;
   try {
-    const unique = Array.from(new Set(topics.filter((item) => item.length > 0)));
+    const unique = Array.from(new Set(items.filter((item) => item.length > 0)));
     if (unique.length === 0) {
-      await storage.removeItem(PENDING_UNSUBSCRIBES_KEY);
+      await storage.removeItem(key);
     } else {
-      await storage.setItem(PENDING_UNSUBSCRIBES_KEY, JSON.stringify(unique));
+      await storage.setItem(key, JSON.stringify(unique));
     }
   } catch {
     // Best-effort persistence: never block push lifecycle if storage is unavailable.
   }
 }
 
-async function addPendingUnsubscribe(topic: string): Promise<void> {
-  const current = await readPendingUnsubscribes();
-  if (!current.includes(topic)) {
-    await writePendingUnsubscribes([...current, topic]);
+async function addPendingItem(key: string, value: string): Promise<void> {
+  const current = await readPendingList(key);
+  if (!current.includes(value)) {
+    await writePendingList(key, [...current, value]);
   }
 }
 
-async function removePendingUnsubscribe(topic: string): Promise<void> {
-  const current = await readPendingUnsubscribes();
-  if (current.includes(topic)) {
-    await writePendingUnsubscribes(current.filter((item) => item !== topic));
+async function removePendingItem(key: string, value: string): Promise<void> {
+  const current = await readPendingList(key);
+  if (current.includes(value)) {
+    await writePendingList(key, current.filter((item) => item !== value));
+  }
+}
+
+async function hasPendingTokenDelete(): Promise<boolean> {
+  const storage = loadStorage();
+  if (!storage) return false;
+  try {
+    return (await storage.getItem(PENDING_TOKEN_DELETE_KEY)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+async function setPendingTokenDelete(pending: boolean): Promise<void> {
+  const storage = loadStorage();
+  if (!storage) return;
+  try {
+    if (pending) await storage.setItem(PENDING_TOKEN_DELETE_KEY, '1');
+    else await storage.removeItem(PENDING_TOKEN_DELETE_KEY);
+  } catch {
+    // Best-effort persistence.
   }
 }
 
@@ -225,7 +255,7 @@ async function drainPendingUnsubscribes(
   messaging: Messaging,
   skipTopic?: string,
 ): Promise<number> {
-  const pending = await readPendingUnsubscribes();
+  const pending = await readPendingList(PENDING_UNSUBSCRIBES_KEY);
   if (pending.length === 0) return 0;
   const remaining: string[] = [];
   for (const pendingTopic of pending) {
@@ -241,12 +271,84 @@ async function drainPendingUnsubscribes(
       remaining.push(pendingTopic);
     }
   }
-  await writePendingUnsubscribes(remaining);
+  await writePendingList(PENDING_UNSUBSCRIBES_KEY, remaining);
+  return remaining.length;
+}
+
+/**
+ * Invalidates the installation's FCM token when a previous per-user token-table session signed out
+ * offline, so stale Dataverse device-token rows receive 404 UNREGISTERED and the next user gets a
+ * brand-new installation token. Returns true while a deletion is still pending.
+ */
+async function drainPendingTokenDelete(fcm: FirebaseMessaging, messaging: Messaging): Promise<boolean> {
+  if (!(await hasPendingTokenDelete())) return false;
+  if (typeof fcm.deleteToken !== 'function') {
+    await setPendingTokenDelete(false);
+    return false;
+  }
+  try {
+    await fcm.deleteToken(messaging);
+    await setPendingTokenDelete(false);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Retries any persisted Dataverse device-token revocations on the independent token-sync lane.
+ */
+async function drainPendingTokenRevocations(
+  revokeHandler?: (token: string) => void | Promise<void>,
+): Promise<number> {
+  const pending = await readPendingList(PENDING_TOKEN_REVOCATIONS_KEY);
+  if (pending.length === 0 || !revokeHandler) return pending.length;
+  const remaining: string[] = [];
+  for (const token of pending) {
+    try {
+      await revokeHandler(token);
+    } catch {
+      remaining.push(token);
+    }
+  }
+  await writePendingList(PENDING_TOKEN_REVOCATIONS_KEY, remaining);
   return remaining.length;
 }
 
 export function isPushNotificationsAvailable(): boolean {
   return loadPush() !== null;
+}
+
+/**
+ * Explicitly revokes the current device's per-user FCM registration before calling `useAuth().signOut()`
+ * (while the outgoing user's Dataverse session is still active). Persists offline failures so the
+ * root-layout hook retries token revocation and FCM token invalidation automatically once online.
+ */
+export async function revokePushRegistration(
+  onTokenRevoke?: (token: string) => void | Promise<void>,
+): Promise<void> {
+  const push = loadPush();
+  if (!push) return;
+  const { fcm, messaging } = push;
+  let currentToken: string | null = null;
+  try {
+    currentToken = await fcm.getToken(messaging);
+  } catch {
+    currentToken = null;
+  }
+  if (currentToken && onTokenRevoke) {
+    await addPendingItem(PENDING_TOKEN_REVOCATIONS_KEY, currentToken);
+    try {
+      await onTokenRevoke(currentToken);
+      await removePendingItem(PENDING_TOKEN_REVOCATIONS_KEY, currentToken);
+    } catch (error) {
+      if (__DEV__) console.log('[push] token revocation deferred', error instanceof Error ? error.message : String(error));
+    }
+  }
+  if (typeof fcm.deleteToken === 'function') {
+    await setPendingTokenDelete(true);
+    await drainPendingTokenDelete(fcm, messaging);
+  }
 }
 
 /**
@@ -289,12 +391,14 @@ export function showPushMessage({ notification }: PushMessage): void {
 }
 
 /**
- * Topic (un)subscriptions run one at a time, across effect runs and across mounts: signing out
- * unmounts the signed-in layout, so the next sign-in's registration must wait for the previous
- * session's unsubscribe, which in turn waits for any registration still in flight. A failed one
- * doesn't hold up the next, and is logged in development builds.
+ * Topic (un)subscriptions and FCM token invalidations run one at a time across effect runs and
+ * across mounts so sign-out cleanup always completes before the next session registers. External
+ * Dataverse token syncs run on an independent queue (`tokenSyncUpdates`) so a slow or hanging
+ * backend callback can never stall durable unsubscribe persistence.
  */
 let topicUpdates: Promise<void> = Promise.resolve();
+let tokenSyncUpdates: Promise<void> = Promise.resolve();
+let activeSessionId = 0;
 
 function updateTopic(update: () => Promise<unknown>): void {
   topicUpdates = topicUpdates.then(update).then(
@@ -305,22 +409,34 @@ function updateTopic(update: () => Promise<unknown>): void {
   );
 }
 
+function enqueueTokenSync(task: () => Promise<unknown>): void {
+  tokenSyncUpdates = tokenSyncUpdates.then(task).then(
+    () => undefined,
+    (error: unknown) => {
+      if (__DEV__) console.log('[push] token sync failed', error instanceof Error ? error.message : String(error));
+    },
+  );
+}
+
 /**
  * Registers the signed-in user's device for push notifications, hands notifications that arrive
  * while the app is open to `onForegroundMessage`, keeps the topic subscription across token
- * refreshes, and notifies `onTokenChange` (for apps syncing tokens to a Dataverse device table).
- * On sign-out or topic change, the unsubscribe is persisted to AsyncStorage before running so
- * offline sign-outs are retried on the next launch, app resume, or token refresh — preventing
- * stale pushes from leaking on shared devices. Mount once in the signed-in layout.
+ * refreshes, and notifies `onTokenChange` / `onTokenRevoke` on an independent non-blocking queue
+ * (for apps syncing tokens to a Dataverse device-token table). On sign-out or topic change,
+ * pending unsubscribes (and per-user FCM token deletion/revocation) are persisted to AsyncStorage
+ * immediately and retried on signed-out launch, app resume (independently of notification
+ * permission), and token refresh. Mount once in `app/_layout.tsx` inside `<PowerAppsProvider>`.
  */
 export function usePushNotifications(
   enabled: boolean,
   onForegroundMessage: (message: PushMessage) => void = showPushMessage,
   topic: string = ALL_USERS_TOPIC,
   onTokenChange?: (token: string) => void | Promise<void>,
+  onTokenRevoke?: (token: string) => void | Promise<void>,
 ): void {
   const foregroundHandler = useRef(onForegroundMessage);
   const tokenChangeHandler = useRef(onTokenChange);
+  const tokenRevokeHandler = useRef(onTokenRevoke);
 
   useEffect(() => {
     foregroundHandler.current = onForegroundMessage;
@@ -331,25 +447,34 @@ export function usePushNotifications(
   }, [onTokenChange]);
 
   useEffect(() => {
+    tokenRevokeHandler.current = onTokenRevoke;
+  }, [onTokenRevoke]);
+
+  useEffect(() => {
+    const sessionId = ++activeSessionId;
     let active = true;
 
     // When signed out, stay completely inert (no Firebase imports, no listeners) unless a prior
-    // offline sign-out left persisted pending unsubscribes that must be drained once online.
+    // offline sign-out left persisted pending unsubscribes or token deletions to drain.
     if (!enabled) {
       let retryAppState: { remove(): void } | null = null;
       const drainSignedOut = () => {
         updateTopic(async () => {
           if (!active) return;
-          const pending = await readPendingUnsubscribes();
-          if (pending.length === 0) {
+          const [pendingTopics, pendingDelete] = await Promise.all([
+            readPendingList(PENDING_UNSUBSCRIBES_KEY),
+            hasPendingTokenDelete(),
+          ]);
+          if (pendingTopics.length === 0 && !pendingDelete) {
             retryAppState?.remove();
             retryAppState = null;
             return;
           }
           const push = loadPush();
           if (!push) return;
-          const remaining = await drainPendingUnsubscribes(push.fcm, push.messaging);
-          if (remaining === 0) {
+          const remainingTopics = await drainPendingUnsubscribes(push.fcm, push.messaging);
+          const stillPendingDelete = await drainPendingTokenDelete(push.fcm, push.messaging);
+          if (remainingTopics === 0 && !stillPendingDelete) {
             retryAppState?.remove();
             retryAppState = null;
           } else if (active && !retryAppState) {
@@ -371,27 +496,39 @@ export function usePushNotifications(
     if (!push) return undefined;
     const { fcm, messaging, notifications } = push;
     let registered = false;
+    let lastSyncedToken: string | null = null;
+    let tokenSyncOrder = 0;
 
-    const notifyToken = async (token: string) => {
+    // Run Dataverse token syncs off the topic queue with session/order guards so a slow or
+    // failing backend call can never stall sign-out unsubscribe persistence, and an older token
+    // never overwrites a newer one or fires after sign-out.
+    const scheduleTokenSync = (token: string) => {
       if (!active || !tokenChangeHandler.current) return;
-      try {
-        await tokenChangeHandler.current(token);
-      } catch (error) {
-        if (__DEV__) console.log('[push] token sync failed', error instanceof Error ? error.message : String(error));
-      }
+      lastSyncedToken = token;
+      const order = ++tokenSyncOrder;
+      enqueueTokenSync(async () => {
+        if (!active || sessionId !== activeSessionId || order !== tokenSyncOrder) return;
+        const handler = tokenChangeHandler.current;
+        if (!handler) return;
+        await drainPendingTokenRevocations(tokenRevokeHandler.current);
+        if (!active || sessionId !== activeSessionId || order !== tokenSyncOrder) return;
+        await handler(token);
+      });
     };
 
     const register = () =>
       updateTopic(async () => {
         if (!active || registered) return;
-        // Drain any stale topic unsubscribes from a prior offline sign-out before subscribing.
+        // Drain any stale token deletion and topic unsubscribes from a prior offline sign-out
+        // before requesting a token or subscribing the new session.
+        await drainPendingTokenDelete(fcm, messaging);
         await drainPendingUnsubscribes(fcm, messaging, topic);
         if (!active || registered) return;
         const result = await registerWith(push, topic);
         registered = result.ok;
         if (result.ok) {
-          await removePendingUnsubscribe(topic);
-          await notifyToken(result.value);
+          await removePendingItem(PENDING_UNSUBSCRIBES_KEY, topic);
+          scheduleTokenSync(result.value);
         }
         if (__DEV__) console.log('[push] registration', result.ok ? 'succeeded' : result.reason, result.ok ? '' : result.message ?? '');
       });
@@ -401,31 +538,41 @@ export function usePushNotifications(
     const stopTokenRefresh = fcm.onTokenRefresh(messaging, (nextToken) => {
       updateTopic(async () => {
         if (!active) return;
+        await drainPendingTokenDelete(fcm, messaging);
         await drainPendingUnsubscribes(fcm, messaging, topic);
         if (!active || !isValidFcmTopic(topic)) return;
         await fcm.subscribeToTopic(messaging, topic);
-        await removePendingUnsubscribe(topic);
+        await removePendingItem(PENDING_UNSUBSCRIBES_KEY, topic);
         if (typeof nextToken === 'string' && nextToken.length > 0) {
-          await notifyToken(nextToken);
+          scheduleTokenSync(nextToken);
         }
       });
     });
 
-    // Retry a failed registration or pending unsubscribe on return to the app, without showing the
-    // permission prompt again on every resume.
+    // On return to the app, ALWAYS retry pending unsubscribes / token cleanups independently of
+    // notification permission (so a new user with PERMISSION_DENIED still drains a prior user's
+    // offline unsubscribe). Only gate new registration retries on the permission check.
     const appState = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
+      updateTopic(async () => {
+        if (!active) return;
+        await drainPendingTokenDelete(fcm, messaging);
+        await drainPendingUnsubscribes(fcm, messaging, topic);
+      });
+      if (tokenRevokeHandler.current) {
+        enqueueTokenSync(async () => {
+          if (active && sessionId === activeSessionId) {
+            await drainPendingTokenRevocations(tokenRevokeHandler.current);
+          }
+        });
+      }
       if (!registered) {
         void notifications.getPermissionsAsync().then(
           ({ granted }) => {
-            if (granted) register();
+            if (active && granted) register();
           },
           () => undefined,
         );
-      } else {
-        updateTopic(async () => {
-          if (active) await drainPendingUnsubscribes(fcm, messaging, topic);
-        });
       }
     });
 
@@ -434,36 +581,73 @@ export function usePushNotifications(
       appState.remove();
       stopMessages();
       stopTokenRefresh();
-      // Persist pending unsubscribe BEFORE the network call so an offline sign-out or sudden app
-      // termination still unsubscribes this topic on the next launch or resume.
+
+      const usesTokenTable = Boolean(tokenChangeHandler.current || tokenRevokeHandler.current);
+      const tokenToRevoke = lastSyncedToken;
+      const revokeHandler = tokenRevokeHandler.current;
+
+      // Persist unsubscribe & token-invalidation intent IMMEDIATELY (before waiting on any
+      // in-flight registration or slow callback) so sudden app termination cannot lose cleanup.
+      const persistTopic = isValidFcmTopic(topic)
+        ? addPendingItem(PENDING_UNSUBSCRIBES_KEY, topic)
+        : Promise.resolve();
+      const persistTokenDelete = usesTokenTable && typeof fcm.deleteToken === 'function'
+        ? setPendingTokenDelete(true)
+        : Promise.resolve();
+
+      if (tokenToRevoke && revokeHandler) {
+        const persistRevoke = addPendingItem(PENDING_TOKEN_REVOCATIONS_KEY, tokenToRevoke);
+        enqueueTokenSync(async () => {
+          await persistRevoke;
+          await drainPendingTokenRevocations(revokeHandler);
+        });
+      }
+
       updateTopic(async () => {
-        if (!isValidFcmTopic(topic)) return;
-        await addPendingUnsubscribe(topic);
-        await fcm.unsubscribeFromTopic(messaging, topic);
-        await removePendingUnsubscribe(topic);
+        await Promise.all([persistTopic, persistTokenDelete]);
+        if (isValidFcmTopic(topic)) {
+          await fcm.unsubscribeFromTopic(messaging, topic);
+          await removePendingItem(PENDING_UNSUBSCRIBES_KEY, topic);
+        }
+        if (usesTokenTable) {
+          await drainPendingTokenDelete(fcm, messaging);
+        }
       });
     };
   }, [enabled, topic]);
 }
 ```
 
-## 4. Mount it in the signed-in layout
+## 4. Mount it in the root layout (`app/_layout.tsx`)
 
-Apply Step 2a's decision for `app/(app)/_layout.tsx`: add the call when missing,
-reuse unchanged only if compatible, or make only the approved scoped update.
-Call the hook once, unconditionally, right after `useAuth()` and before any early return:
+Apply Step 2a's decision for `app/_layout.tsx`: add a lightweight `<PushNotificationsHost />` child component inside `<PowerAppsProvider>` beside `<Slot />` (outside protected `(app)` routes), or reuse unchanged if already present. Mounting here keeps `usePushNotifications(isSignedIn)` mounted across sign-out, `/login`, and signed-out restarts so any offline pending unsubscribe or FCM token deletion drains automatically once online while staying completely inert when signed out with no pending work:
 
 ```tsx
-import { usePushNotifications } from '../../src/native/pushNotifications';
+import { useAuth } from '@microsoft/power-apps-native-host';
+import { usePushNotifications } from '../src/native/pushNotifications';
 
-export default function AppLayout() {
-  const { isSignedIn, isLoading } = useAuth();
+function PushNotificationsHost() {
+  const { isSignedIn } = useAuth();
   usePushNotifications(isSignedIn);
-  // …existing redirect and return stay unchanged
+  return null;
+}
+
+export default function RootLayout() {
+  // …existing hooks stay unchanged
+  return (
+    <SafeAreaProvider>
+      <PowerAppsProvider
+        // …existing props stay unchanged
+      >
+        <PushNotificationsHost />
+        <Slot />
+      </PowerAppsProvider>
+    </SafeAreaProvider>
+  );
 }
 ```
 
-Keep every other line of the layout unchanged. In an app with `src/hooks/data/`, this is one of the two native imports `check-data-layer.js` allows the signed-in layout. `/create-mobile-app` writes the layout's navigator before this helper runs (screens first), or later rewrites only its `return` (data model first, Step 10b), so the call stays. When the approved screens need a different foreground presentation (for example an in-app banner from the design system), pass a stable handler as the second argument instead of the default alert. When the app targets specific users via a Dataverse device-token table, pass an `onTokenChange` callback as the fourth argument to upsert the current FCM token for the signed-in user.
+Keep every other line of `app/_layout.tsx` unchanged. In an app with `src/hooks/data/`, `check-data-layer.js` allows `app/_layout.tsx` to import `src/native/pushNotifications.ts` as host wiring (screens and components still may not). When the approved screens need a different foreground presentation (for example an in-app banner from the design system), pass a stable handler as the second argument instead of the default alert. When the app targets specific users via a Dataverse device-token table, pass `onTokenChange` (fourth argument) and `onTokenRevoke` (fifth argument), and call `await revokePushRegistration(onTokenRevoke)` in the Profile sign-out handler right before `useAuth().signOut()`.
 
 ## 4a. Add the Firebase client files
 
@@ -492,7 +676,7 @@ created/updated/reused paths before reporting:
 Push notifications : READY | NOT CONFIGURED (Firebase files not added yet)
 Packages present   : @react-native-firebase/app, @react-native-firebase/messaging, expo-notifications
 Wrapper            : src/native/pushNotifications.ts
-Mounted in         : app/(app)/_layout.tsx
+Mounted in         : app/_layout.tsx (inside <PowerAppsProvider>)
 Firebase files     : firebase/google-services.json, firebase/GoogleService-Info.plist (<project id> | placeholders)
 Native config      : not changed
 Next steps         : /deploy publishes the Firebase files with the app; turn on push notifications per platform when wrapping the app with <bundle id>

@@ -257,7 +257,7 @@ In an app with a data layer they never apply, and `check-data-layer.js` fails a 
   with `trackInBackground: false`; `stopTracking()` and `isTracking()` have no
   `app_id`. Do not introduce `configureSync` / `HttpSyncContract`.
 - **Notifications have fixed owners.** `/add-native push-notifications` mounts
-  `usePushNotifications` in `app/(app)/_layout.tsx`, and
+  `usePushNotifications` in `app/_layout.tsx` (inside `<PowerAppsProvider>`), and
   `/add-native scheduled-notifications` mounts `useScheduledNotificationSession`
   there; screens never register for push notifications or schedule and cancel
   notifications themselves. When the screen spec names this screen as the owner

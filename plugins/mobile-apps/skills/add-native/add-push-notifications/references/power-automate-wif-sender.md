@@ -4,8 +4,8 @@ Use this reference when a customer wants **Power Automate** (for example on a Da
 
 ## Security model
 
-- **No Google service-account private keys:** Power Automate exchanges a short-lived Microsoft Entra app-only JWT for a 900-second Google Cloud access token scoped only to `https://www.googleapis.com/auth/firebase.messaging` via [Google Cloud Workload Identity Federation (WIF)](https://cloud.google.com/iam/docs/workload-identity-federation).
-- **Exact application trust (never tenant-only):** Configure the Google OIDC provider attribute condition to require the observed `iss` **and** exact `appid` or `azp` equality with the dedicated Entra sender application ID — never allow any app in the Entra tenant to impersonate the FCM service account.
+- **No Google service-account private keys:** Power Automate exchanges a short-lived Microsoft Entra v2 app-only JWT for a 900-second Google Cloud access token scoped only to `https://www.googleapis.com/auth/firebase.messaging` via [Google Cloud Workload Identity Federation (WIF)](https://cloud.google.com/iam/docs/workload-identity-federation).
+- **Exact application trust (never tenant-only):** Configure the Entra API to issue v2 access tokens (`"requestedAccessTokenVersion": 2`) and configure the Google OIDC provider attribute condition to require the tenant `tid` **and** exact v2 `azp` equality with the dedicated Entra sender application ID — never allow any app in the Entra tenant to impersonate the FCM service account.
 - **Secure Inputs & Outputs:** Turn on **Secure Inputs** and **Secure Outputs** in Power Automate settings on every Key Vault, Entra token, Google STS, IAM Credentials, and FCM HTTP action so secrets and bearer tokens never appear in run history.
 - **Bounded observability:** Log only the returned FCM message ID, HTTP status code, and sanitized error category (for example `UNREGISTERED` or `PERMISSION_DENIED`) — never tokens, headers, or credentials.
 - **Non-sensitive payloads:** Keep notification text generic (for example `"New approval waiting"` + `data.recordId`) and fetch sensitive business fields over authenticated Dataverse APIs after the user opens the app.
@@ -38,8 +38,9 @@ sequenceDiagram
 
 1. Register a dedicated **Microsoft Entra ID** application for the push sender (separate from the mobile app's interactive sign-in registration). Note its **Application (client) ID** (`<entra-app-client-id>`) and **Directory (tenant) ID** (`<tenant-id>`).
 2. Under **Expose an API**, set the Application ID URI to `api://<entra-app-client-id>`.
-3. Create a client secret (with an expiry policy and rotation reminder) and store it in **Azure Key Vault** (for example secret name `fcm-wif-entra-client-secret`).
-4. Request one test token locally or inspect the issued JWT claims (`iss`, `aud`, `appid`, `azp`) so your Google OIDC provider configuration matches the exact observed issuer and claim names.
+3. Under **Manage → Manifest**, set `"api": { "requestedAccessTokenVersion": 2 }` (or `"accessTokenAcceptedVersion": 2` in the legacy manifest view) so Entra issues **v2 access tokens** from `https://login.microsoftonline.com/<tenant-id>/v2.0` with `aud = <entra-app-client-id>` (the client-ID GUID, not the `api://` URI) and `azp = <entra-app-client-id>` ([Microsoft Entra access token claims reference](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference)). Without `requestedAccessTokenVersion: 2`, Entra issues v1 tokens with a different issuer and `appid` instead of `azp`, and Google STS rejects the exchange.
+4. Create a client secret (with an expiry policy and rotation reminder) and store it in **Azure Key Vault** (for example secret name `fcm-wif-entra-client-secret`).
+5. Request one test token locally and verify the decoded JWT carries `iss: "https://login.microsoftonline.com/<tenant-id>/v2.0"`, `aud: "<entra-app-client-id>"`, `tid: "<tenant-id>"`, and `azp: "<entra-app-client-id>"`.
 
 ## 2. One-time Google Cloud WIF & IAM setup
 
@@ -70,15 +71,16 @@ gcloud iam workload-identity-pools create "power-automate-pool" \
   --display-name="Power Automate Pool" \
   --project="<firebase-project-id>"
 
-# Create the Microsoft Entra OIDC provider restricted to the EXACT Entra app ID
+# Create the Microsoft Entra v2 OIDC provider restricted to the EXACT Entra app ID.
+# Entra v2 access tokens set `aud` to the API's client-ID GUID (not `api://<id>`) and `azp` to the caller app ID.
 gcloud iam workload-identity-pools providers create-oidc "entra-fcm-provider" \
   --location="global" \
   --workload-identity-pool="power-automate-pool" \
   --display-name="Entra FCM Sender" \
   --issuer-uri="https://login.microsoftonline.com/<tenant-id>/v2.0" \
-  --allowed-audiences="api://<entra-app-client-id>" \
+  --allowed-audiences="<entra-app-client-id>" \
   --attribute-mapping="google.subject=assertion.sub,attribute.tid=assertion.tid,attribute.app=assertion.azp" \
-  --attribute-condition="assertion.tid == '<tenant-id>' && (assertion.azp == '<entra-app-client-id>' || assertion.appid == '<entra-app-client-id>')" \
+  --attribute-condition="assertion.tid == '<tenant-id>' && assertion.azp == '<entra-app-client-id>'" \
   --project="<firebase-project-id>"
 
 # Allow only this federated principal to impersonate the FCM sender service account
@@ -176,5 +178,10 @@ Enable **Settings → Secure Inputs** and **Settings → Secure Outputs** on Ste
 }
 ```
 
-### Handling stale tokens (token-table targeting)
-When Step 5 returns HTTP `404` with `error.details[].errorCode == "UNREGISTERED"`, deactivate or delete that device row in your Dataverse device-token table so uninstalled or rotated devices are pruned automatically.
+### Sign-out revocation, ownership transfer, and stale-token pruning (token-table targeting)
+
+Topic unsubscribe does **not** invalidate an installation's FCM token, and `404 UNREGISTERED` pruning never fires while the token is still live — so leaving a previous user's row active in Dataverse leaks notifications on shared or kiosk devices. Follow all three safeguards:
+
+1. **Revoke & rotate on sign-out:** In the mobile app, pass `onTokenRevoke` to `usePushNotifications(...)` and call `await revokePushRegistration(onTokenRevoke)` right before `useAuth().signOut()` (while the outgoing user's Dataverse session is still active). The wrapper deactivates/deletes the row in Dataverse and calls `deleteToken(messaging)` to invalidate the FCM token immediately (persisting offline failures to AsyncStorage for automatic retry on signed-out restart or resume via `app/_layout.tsx`).
+2. **Unique-token ownership transfer on upsert:** Define a Dataverse alternate key (or lookup-before-create check) on `cr123_fcmtoken` so upserting a token for a newly signed-in user reassigns or deactivates any prior user's active binding for that token — never allow two active users to own the same `fcmToken`.
+3. **Prune `404 UNREGISTERED` in Power Automate:** When Step 5 returns HTTP `404` with `error.details[].errorCode == "UNREGISTERED"`, deactivate or delete that device row in your Dataverse device-token table so rotated, revoked, or uninstalled tokens are cleaned up automatically.
