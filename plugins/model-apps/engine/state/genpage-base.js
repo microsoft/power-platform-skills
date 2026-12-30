@@ -20,7 +20,7 @@
 // A marker an earlier release left unfinished has none.
 //
 // `publishOwed`, with `sent` in the same way, is an UPDATE whose publish failed or may have been applied: the page is in its app, so nothing about it is unfinished, but the
-// run that publishes it again holds the page to what was sent and looks at its published copy first.
+// run that publishes it again holds the page to what was sent and looks at its published copy first - or, with something new to write, holds the fields it writes to it.
 const UNFINISHED = new Set(['publish', 'place']);
 //
 // A page an earlier release deployed through pac carries a UTF-8 BOM and a final CRLF that pac's

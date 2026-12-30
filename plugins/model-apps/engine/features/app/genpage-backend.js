@@ -950,6 +950,7 @@ function createGenpageBackend(host) {
       // the result, because the caller must still record that the page exists.
       async create(args = {}) {
         // A caller's turn id: the request is normalized and held to the id's record before anything else (turnRequestOf), and the create goes on with the normalized values.
+        const { compiledSent } = args; // the hash of the compiled output an earlier run of this create sent, from the caller's record of it: evidence, taken here because it is no part of the turn's request
         const turnReq = turnRequested(args) ? await turnRequestOf('create', undefined, args) : null;
         if (turnReq) args = turnReq.args;
         const name = args.name === undefined || args.name === null || !String(args.name).trim() ? 'Generative page' : String(args.name);
@@ -1014,9 +1015,13 @@ function createGenpageBackend(host) {
           // against the page's entries, so an entry keeps what the spec could not state. Without a turn id, a create plans as it always did.
           const edits = turnReq ? planEdits(fields, page, { specBindings: turnReq.request.specBindings }) : planEdits(fields, page);
           // The page's conversation holds this very turn: the create was applied, so a field that differs is someone's change since, which is not put back (finishing-page.js).
-          if (turnReq && turnReq.held && turnHeldIn(page.conversation, turn)) {
+          // The compiled output is held to what the caller recorded, and only for a page found before this call sent anything: one this call made was compiled now.
+          const applied = turnReq && turnReq.held && turnHeldIn(page.conversation, turn);
+          const runtime = (gateFirst && compiledSent) || null;
+          if (applied || runtime) {
             const own = turnReq.request.specBindings ? { connectorBindings: page.connectorBindings, actionBindings: page.actionBindings } : {};
-            finishingPage().changedSinceSent(finishingPage().contentMarks({ ...fields, ...own, ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of), page, id, sha256Of);
+            const held = applied ? { ...fields, ...own, ...Object.fromEntries(edits.map((e) => [e.key, e.value])) } : page;
+            finishingPage().changedSinceSent({ ...finishingPage().contentMarks(held, sha256Of), runtime }, page, id, sha256Of);
           }
           if (gateFirst) await gate();
           if (edits.length) {
@@ -1174,8 +1179,8 @@ function createGenpageBackend(host) {
         // A caller's turn id (see create): normalized and held to its record before the page is read, and bound once its turn is known - after the page is read, before
         // anything is planned or sent. An update a create continues under its own turn was bound by that create.
         const continued = args[TURN_CONTINUATION];
-        // A run that finishes what an earlier upload left (finishing-page.js): `{ sent }`, the marks of what that run sent; `owed: true` when that was an update whose publish is owed, which counts only while this one has nothing to write;
-        // and `replace: true` to write over whatever the page holds instead of stopping. Not part of a turn's request.
+        // A run that finishes what an earlier upload left (finishing-page.js): `{ sent }`, the marks of what that run sent; `owed: true` when that was an update whose publish is owed: with something to write, this one is then held to
+        // the fields it writes, and its source to `sourceSha256` (the base marker's hash); and `replace: true` to write over whatever the page holds instead of stopping. Not part of a turn's request.
         const { finishing } = args;
         const turnReq = !turnRequested(args) ? null : continued !== undefined ? continuedTurnOf(id, args, continued) : await turnRequestOf('update', id, args);
         if (turnReq) args = turnReq.args;
@@ -1213,7 +1218,7 @@ function createGenpageBackend(host) {
         const planFor = (page) => planEdits(fields, page, { specBindings });
         const fingerprint = fingerprintOf(fields);
         let edits = planFor(baseline);
-        if (finishing && !finishing.replace && (!finishing.owed || !edits.length)) finishingPage().changedSinceSent(finishing.sent, baseline, id, sha256Of);
+        if (finishing && !finishing.replace) finishingPage().changedForUpdate(finishing, baseline, id, sha256Of, edits);
         // This very turn was applied (the page's conversation holds it): a field that differs is someone's change since, not this update's to write again.
         if (edits.length && turnReq && turnReq.held && turnHeldIn(baseline.conversation, turn)) {
           finishingPage().changedSinceSent(finishingPage().contentMarks({ ...projectionOf(baseline), ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of), baseline, id, sha256Of);

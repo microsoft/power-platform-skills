@@ -4,17 +4,45 @@
 // has saved by then. What was never published is known to be so, and is published.
 // A run that has something new to write - an edit, a placement the saved navigation lacks, a removal it still holds - is an ordinary one, with the reads, words and publish it
 // always had. page-republish-rule.test.js names every publish of the page code and holds each to this.
-// Apart from that, a run that finishes a page, or repeats a turn that was applied, does not write over what someone changed since: it stops (changedSinceSent).
-const { contentMarks, marksDiffering } = require('../../state/page-content-marks.js');
+// Apart from that, a run that finishes a page, or repeats a turn that was applied, does not write over what someone changed since: it stops (changedSinceSent). So does an
+// update that runs again after its publish failed and has something to write, over the fields it writes (changedForUpdate).
+// The page is held to what the earlier run SENT, never to what was read back after it: a value that reads back different may as well be someone's save, so a service that
+// rewrote what it was sent stops these runs too.
+const { contentMarks, keysDiffering, namesOf, marksDiffering } = require('../../state/page-content-marks.js');
+const { normalizePageText } = require('../../state/genpage-base.js');
 const { genpageError } = require('../pages/content.js');
 
 // `sent`: the marks of every field the earlier run sent (state/page-content-marks.js). `page`: the page as this run has just read it, which it writes or publishes from.
 // The upload words the way on from `differing` and `readsTables` (features/pages/page-upload-ways.js changedPageWays).
 function changedSinceSent(sent, page, pageId, hash) {
   const differing = marksDiffering(sent, contentMarks(page, hash));
-  if (!differing.length) return;
-  throw genpageError(`page ${pageId} was changed since the run that wrote it: it does not hold the ${differing.join(', ')} that run sent. Nothing was changed.`,
-    { code: 'deployed-changed', outcome: 'nothing', pageId, sent, differing, readsTables: Array.isArray(page.dataSources) && page.dataSources.length > 0 });
+  if (differing.length) throw changed(sent, page, pageId, differing);
+}
+
+// The same for an update that finishes an earlier run (`finishing`: `{ sent, owed?, sourceSha256? }`), before it writes `edits`, [{ key, value }] (genpage-backend.js planEdits).
+// With nothing to write, or to finish a create, every field is compared. An update whose own publish is `owed` and that has something to write is held to what it writes; a
+// field it leaves alone keeps the change someone made to it, as in any update.
+// The source is compared as the base marker compares it (`sourceSha256`: line endings and a byte order mark are no change), here on the very copy the update writes from:
+// the upload compared an earlier read. Nobody edits the compiled output by name, but an edit of the source or the tables makes it again, over whatever is there.
+function changedForUpdate({ sent, owed, sourceSha256 }, page, pageId, hash, edits) {
+  if (!owed || !edits.length) return changedSinceSent(sent, page, pageId, hash);
+  const writes = edits.map((edit) => edit.key);
+  const settings = writes.filter((key) => key !== 'source');
+  const compiles = writes.includes('source') || writes.includes('dataSources');
+  const conflicts = [
+    ...(sourceSha256 && hash(normalizePageText(page.source)) !== sourceSha256 ? ['source'] : []),
+    ...keysDiffering(sent, contentMarks(page, hash), [...settings, ...(compiles ? ['runtime'] : [])]),
+  ];
+  if (!conflicts.length) return undefined;
+  // Leaving the conflicting fields out of the command is a way on only when each is one a command can leave out, and something is left to write: with nothing left, the
+  // next run is held to every field (changedSinceSent) and stops again.
+  const leaveOut = conflicts.every((key) => settings.includes(key)) && writes.some((key) => !conflicts.includes(key)) ? conflicts : [];
+  throw changed(sent, page, pageId, namesOf(conflicts), { leaveOut });
+}
+
+function changed(sent, page, pageId, differing, more) {
+  return genpageError(`page ${pageId} was changed since the run that wrote it: it does not hold the ${differing.join(', ')} that run sent. Nothing was changed.`,
+    { code: 'deployed-changed', outcome: 'nothing', pageId, sent, differing, readsTables: Array.isArray(page.dataSources) && page.dataSources.length > 0, ...more });
 }
 
 // The stop of a run that cannot tell what is published. `what` could not be read, and `why`; `code`: publish-owed for a run that finishes an earlier one's publish.
@@ -95,4 +123,4 @@ function removalPublishFailure(published, saved, { appId, pageId }) {
   { code: owed ? 'publish-owed' : 'GENPAGE_APP_PUBLISH_FAILED', ...(owed ? { cause: published.cause } : {}), saved: true, appId, pageId });
 }
 
-module.exports = { contentMarks, changedSinceSent, cannotTell, publishedCopy, publishedAlready, appShows, placementPublishFailure, removalPublishFailure };
+module.exports = { contentMarks, changedSinceSent, changedForUpdate, cannotTell, publishedCopy, publishedAlready, appShows, placementPublishFailure, removalPublishFailure };

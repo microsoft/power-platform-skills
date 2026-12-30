@@ -289,7 +289,7 @@ for (const ingress of Object.keys(INGRESSES)) {
         const [key, value] = Object.entries(change)[0];
         const held = () => (key === 'name' ? env.server.state.projects.get(page).name : configOf(env, page)[key]);
         if (way === 'keep') {
-          assert.match(stopped.error, new RegExp(`To keep that change, publish page ${page} in Maker, then run node scripts/genpage\\.js add-to-app `));
+          assert.match(stopped.error, new RegExp(`To keep that change, review it and publish page ${page} in Maker, then run node scripts/genpage\\.js add-to-app `));
           env.server.otherWorkspacePublishes(page);
           for (const command of commandsIn(stopped.error)) assert.strictEqual((await runPrinted(env, command)).ok, true);
           assert.deepStrictEqual(held(), value, 'their change is kept');
@@ -303,6 +303,30 @@ for (const ingress of Object.keys(INGRESSES)) {
       }
     });
   }
+
+  // Off (the marks compared only when there is nothing to write): the older model, or the tables, go back over theirs and live.
+  test(`${ingress}: an update whose publish failed, run again after another maker changed only the model or only the tables, sends nothing`, async () => {
+    for (const [change, said] of [[{ model: 'their-model' }, 'model'], [{ dataSources: [] }, 'data sources']]) {
+      clearRecords();
+      const env = environment();
+      const file = codeFile();
+      const options = { 'data-sources': 'account', model: 'our-model' };
+      const appDir = makeTempDir('gp-rerun-app-');
+      assert.strictEqual((await INGRESSES[ingress](env, file, { appDir, ...asked(options) })).ok, true);
+      const [page] = env.made();
+      fs.writeFileSync(file, EDITED);
+      const update = () => INGRESSES[ingress](env, file, { appDir, placed: false, ...asked({ ...options, 'page-id': page }) });
+      env.fault = { at: env.writes().length + 2, kind: 'fail', status: 503 };
+      assert.strictEqual((await update()).ok, false);
+      env.fault = null;
+      otherMaker(env, page, change);
+      env.trace.length = 0;
+      const stopped = await update();
+      assert.deepStrictEqual([stopped.code, stopped.outcome, env.writes()], ['deployed-changed', 'nothing', []], JSON.stringify(stopped));
+      assert.ok(stopped.error.includes(`it does not hold the ${said} that run sent`), stopped.error);
+      assert.deepStrictEqual(configOf(env, page)[Object.keys(change)[0]], Object.values(change)[0]);
+    }
+  });
 
   // Off (the marks compared as the options were typed, not as the page holds them): the finishing run takes its own page for a changed one.
   test(`${ingress}: a create of every option is finished by the printed command, and one a marker of an earlier release records is held to this command's own values`, async () => {

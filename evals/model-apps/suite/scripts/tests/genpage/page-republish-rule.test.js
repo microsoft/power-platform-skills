@@ -54,6 +54,7 @@ test('every publish of the page code is on the list', () => {
 
 // The app, its pages and the tables. `fault`: { at: 'page' | 'app', applied }, the publish answered 504, carried out or not. `unread`: a test of (route, plain) for the
 // reads answered 403; `plain` is a read of the published layer (no MSCRM.IncludeUnpublished). `reads`: every GET, `sent`: every other request.
+// A fault's `status` is another answer than 504, and `then` runs once it is answered. `onRead(route)` runs just before a GET is answered.
 function world() {
   const server = new FakeGenPageServer();
   server.serveTable(ACCOUNT_TABLE);
@@ -66,6 +67,7 @@ function world() {
     http[verb] = async (url, ...rest) => {
       const route = new URL(url).pathname.replace(/^\/api\/data\/v[0-9.]+/, '');
       if (verb === 'get') {
+        if (env.onRead) env.onRead(route);
         const plain = !Object.keys((rest[0] && rest[0].headers) || {}).some((name) => name.toLowerCase() === 'mscrm.includeunpublished');
         env.reads.push(`${plain ? 'published' : 'saved'} ${decodeURIComponent(url)}`);
         return env.unread && env.unread(route, plain, decodeURIComponent(url)) ? { status: 403, headers: {}, body: { error: { message: 'read denied' } } } : send(url, ...rest);
@@ -73,11 +75,12 @@ function world() {
       const what = route === '/PublishXml' ? (/<appmodules>/.test(rest[0].ParameterXml) ? 'publish app' : 'publish page') : `${verb} ${route.replace(/\(.*/, '')}`;
       env.sent.push(what);
       if (env.fault && (what === `publish ${env.fault.at}` || what.endsWith(env.fault.at))) {
-        const { applied, refused } = env.fault;
+        const { applied, refused, status, headers, body, then } = env.fault;
         env.fault = null;
         if (refused) return { status: 403, headers: {}, body: { error: { message: 'write denied' } } };
         if (applied) await send(url, ...rest);
-        return { status: 504, headers: {}, body: { error: { message: 'gateway timeout' } } };
+        if (then) then(env);
+        return { status: status || 504, headers: headers || {}, body: body || { error: { message: 'gateway timeout' } } };
       }
       return send(url, ...rest);
     };
@@ -162,8 +165,7 @@ for (const rerun of RERUNS) {
   }
 }
 // The same reruns over a page another maker changed since. Off (changedSinceSent left out of that call): their change is written over or, for what the update does not plan -
-// the compiled output - published unseen. What is not held to it: the compiled output alone, for a turn's retry (`fields`), and the fields an update gives whose publish is owed
-// (`runtime`): it has those to write, so it is an ordinary update.
+// the compiled output - published unseen. An update that repeats an applied turn with no marker is not held to the compiled output alone: nothing it can read keeps that hash.
 const configOf = (env, page) => JSON.parse(env.server.rowText(page, 'config.json'));
 const setConfig = (env, page, change) => env.server.otherWorkspaceDraft(page, 'config.json', JSON.stringify({ ...configOf(env, page), ...change }));
 const CHANGES = {
@@ -173,6 +175,8 @@ const CHANGES = {
   // Off (`recompile` only when nothing else differs): the model is put back, and their compiled output is what is published.
   'the model and the compiled output': { make: (env, page) => { CHANGES['the model they set'].make(env, page); CHANGES['the compiled output alone'].make(env, page); }, held: (env, page) => env.server.rowText(page, 'src/pages/page.compiled'), said: 'model, compiled output', runtime: true, fields: true },
 };
+// Every file of the page as it is saved and as it is published.
+const layersOf = (env, page) => [env.server.filesOf(page), (env.server.publishedPages.get(page) || { files: [] }).files].map((files) => Object.fromEntries(files.map((row) => [row.filename, Buffer.from(row.content).toString()])));
 // A command a message prints, as a shell hands it on: words apart, and what is in single quotes one word.
 const commandIn = (message, verb) => {
   const found = new RegExp(`node scripts/genpage\\.js ${verb}((?: (?:'[^']*'|[\\w./:-]*[\\w/-]))+)`).exec(message);
@@ -183,8 +187,10 @@ const TABLE = ['--data-sources', 'account', '--model', 'our-model'];
 const WRITERS = [
   { name: 'the upload that finishes a create', at: 'page', before: (e) => e.upload(...PLACED, ...TABLE), again: (e, ...x) => e.upload(...PLACED, ...TABLE, '--page-id', e.page(), ...x) },
   { name: 'the upload that finishes a placement', at: 'app', before: (e) => e.upload(...PLACED, ...TABLE), again: (e, ...x) => e.upload(...PLACED, ...TABLE, '--page-id', e.page(), ...x) },
-  { name: 'a create under a turn', at: 'app', turn: true, takes: (c) => c.fields || !c.runtime, says: (c) => c.said.replace(', compiled output', ''), before: (e) => e.upload(...PLACED, ...TABLE, '--turn-id', TURN), again: (e) => e.upload(...PLACED, ...TABLE, '--turn-id', TURN), replace: (e, ...x) => e.upload(...PLACED, ...TABLE, '--page-id', e.page(), ...x) },
-  { name: 'an update whose publish failed', at: 'page', update: true, takes: (c) => c.runtime && !c.fields, first: (e) => e.upload(...PLACED, ...TABLE), before: (e) => e.edit().upload('--page-id', e.page(), ...TABLE), again: (e, ...x) => e.upload('--page-id', e.page(), ...TABLE, ...x) },
+  { name: 'a create under a turn', at: 'app', turn: true, before: (e) => e.upload(...PLACED, ...TABLE, '--turn-id', TURN), again: (e) => e.upload(...PLACED, ...TABLE, '--turn-id', TURN), replace: (e, ...x) => e.upload(...PLACED, ...TABLE, '--page-id', e.page(), ...x) },
+  { name: 'a create under a turn, with --page-id', at: 'page', turn: true, before: (e) => e.upload(...PLACED, ...TABLE, '--turn-id', TURN), again: (e) => e.upload(...PLACED, ...TABLE, '--turn-id', TURN, '--page-id', e.page()), replace: (e, ...x) => e.upload(...PLACED, ...TABLE, '--page-id', e.page(), ...x) },
+  // Off (the marks compared only when there is nothing to write): the older model, or the tables, are written over theirs and published. What it does not write is not named.
+  { name: 'an update whose publish failed', at: 'page', update: true, says: (c) => c.said.replace(', compiled output', ''), first: (e) => e.upload(...PLACED, ...TABLE), before: (e) => e.edit().upload('--page-id', e.page(), ...TABLE), again: (e, ...x) => e.upload('--page-id', e.page(), ...TABLE, ...x) },
   // Off (turnHeldIn in update): the turn, which the page's conversation holds already, writes its fields over theirs.
   { name: 'an update that was applied, under its turn', turn: true, update: true, applied: true, takes: (c) => !c.runtime, first: (e) => e.upload(...PLACED, ...TABLE), before: (e) => e.edit().upload('--page-id', e.page(), ...TABLE, '--turn-id', TURN), again: (e) => e.upload('--page-id', e.page(), ...TABLE, '--turn-id', TURN), replace: (e, ...x) => e.upload('--page-id', e.page(), ...TABLE, ...x) },
 ];
@@ -200,17 +206,19 @@ for (const writer of WRITERS) {
         const compiled = env.server.rowText(page, 'src/pages/page.compiled');
         change.make(env, page);
         const theirs = change.held(env, page);
+        const layers = layersOf(env, page);
         env.sent = [];
         const out = failed(await writer.again(env));
         assert.deepStrictEqual([out.code, out.outcome, env.sent], ['deployed-changed', 'nothing', []], JSON.stringify(out));
+        assert.deepStrictEqual(layersOf(env, page), layers, 'what is saved and what is published are as they were');
         assert.ok(out.error.includes(`it does not hold the ${(writer.says || ((c) => c.said))(change)} that run sent`), out.error);
         if (way === 'keep') {
-          assert.match(out.error, new RegExp(`To keep that change, publish page ${page} in Maker`));
+          assert.match(out.error, new RegExp(`To keep that change, review it and publish page ${page} in Maker`));
           env.server.otherWorkspacePublishes(page);
           if (!writer.update) ok(await commandMain(['add-to-app', ...commandIn(out.error, 'add-to-app')], env.deps));
           assert.deepStrictEqual(change.held(env, page), theirs, 'their change is live');
         } else {
-          assert.match(out.error, new RegExp(` run this same command again with ${writer.turn && !writer.update ? `--page-id ${page} and ` : ''}--overwrite-deployed added${writer.turn ? ' and --turn-id left out' : ''} `));
+          assert.match(out.error, new RegExp(` run this same command again with ${writer.turn && !writer.update && !writer.name.includes('--page-id') ? `--page-id ${page} and ` : ''}--overwrite-deployed added${writer.turn ? ' and --turn-id left out' : ''} `));
           ok(await (writer.replace || writer.again)(env, '--overwrite-deployed'));
           assert.notDeepStrictEqual(change.held(env, page), theirs, 'this command\u2019s value is back');
           if (change.runtime) assert.strictEqual(change.held(env, page), compiled, 'and it is what this command compiles to');
@@ -306,4 +314,199 @@ test('two creates of one backend at the same time: each answer holds the marks o
   await genpage.dispose();
   assert.deepStrictEqual(marks, pages.map((page) => contentMarks(page)));
   assert.ok(marks.every((m) => /^[0-9a-f]{64}$/.test(m.runtime)) && marks[0].runtime !== marks[1].runtime);
+});
+
+// An update that was written and whose publish then failed (`fault`), of the page of a placed upload, both with `args`. The retry is the test's.
+const owedUpdate = async ({ args = TABLE, fault = {}, text = 'Stock, edited', turn = [] } = {}) => {
+  const env = world();
+  ok(await env.upload(...PLACED, ...args));
+  env.fault = { at: 'page', applied: false, ...fault };
+  failed(await env.edit(text).upload('--page-id', env.page(), ...args, ...turn));
+  assert.strictEqual(env.fault, null, 'the publish failed');
+  env.sent = [];
+  env.reads = [];
+  env.again = (...given) => env.upload('--page-id', env.page(), ...given);
+  return env;
+};
+const stopsOver = (env, out, said) => {
+  assert.deepStrictEqual([out.ok, out.code, out.outcome, env.sent], [false, 'deployed-changed', 'nothing', []], JSON.stringify(out));
+  assert.ok(out.error.includes(`it does not hold the ${said} that run sent`), out.error);
+  return out.error;
+};
+const sourceOf = (env) => env.server.rowText(env.page(), 'src/pages/page.tsx');
+const liveConfig = (env) => JSON.parse(layersOf(env, env.page())[1]['config.json']);
+const TABLES = CHANGES['a table they removed'];
+const THEIR_MODEL = CHANGES['the model they set'];
+
+test('an update whose publish may have been applied, run again over a model someone set since, stops before the published copy is read', async () => {
+  for (const applied of [true, false]) {
+    const env = await owedUpdate({ fault: { applied } });
+    THEIR_MODEL.make(env, env.page());
+    env.unread = unreadPage;
+    stopsOver(env, await env.again(...TABLE), 'model');
+    // Two reads of the page and one of the navigation, as every update makes before it writes: nothing is read for the comparison.
+    assert.ok(env.reads.length < 25 && !env.reads.some((url) => /^published .*uxagentproject/.test(url)), env.reads.join('\n'));
+  }
+});
+
+// Off (`leaveOut` offered for any changed field): the first command, followed, stops again; not offered at all: the maker has to give up the model or the edit.
+test('leaving the changed field out is offered only to a command that has another edit, and there it saves the edit and keeps their change', async () => {
+  for (const turn of [[], ['--turn-id', TURN]]) {
+    for (const [change, flags, without] of [[THEIR_MODEL, ['--data-sources', 'account'], '--model'], [TABLES, ['--model', 'our-model'], '--data-sources']]) {
+      const env = await owedUpdate();
+      change.make(env, env.page());
+      const theirs = change.held(env, env.page());
+      const nothingElse = stopsOver(env, await env.again(...TABLE, ...turn), change.said);
+      assert.doesNotMatch(nothingElse, /again without/);
+      if (!turn.length) stopsOver(env, await env.again(...flags), change.said); // which is why it is not offered
+
+      const said = stopsOver(env, await env.edit('Stock, edited again').again(...TABLE, ...(turn.length ? ['--turn-id', '3f2504e0-4f89-41d3-9a0c-0305e82c3302'] : [])), change.said);
+      assert.ok(said.includes(` run this same command again without ${without}${turn.length ? ' and --turn-id' : ''}: the page is then published with the ${change.said} it has now.`), said);
+      ok(await env.again(...flags));
+      assert.deepStrictEqual([change.held(env, env.page()), liveConfig(env)[change === TABLES ? 'dataSources' : 'model']], [theirs, theirs]);
+      assert.ok(sourceOf(env).includes('Stock, edited again') && layersOf(env, env.page())[1]['src/pages/page.tsx'].includes('Stock, edited again'));
+    }
+  }
+});
+
+test('an update whose publish failed, run again with an edit of its own over what that run left, is written and published', async () => {
+  for (const [args, text] of [[TABLE, 'Stock, edited again'], [['--data-sources', 'account', '--model', 'our-next-model']], [['--clear-data-sources', '--model', 'our-model']]]) {
+    const env = await owedUpdate();
+    if (text) env.edit(text);
+    ok(await env.again(...args));
+    assert.deepStrictEqual(env.sent.slice(0, 2), ['/$batch', 'publish page'].map((what, i) => (i ? what : `postRaw ${what}`)));
+    assert.deepStrictEqual([sourceOf(env), liveConfig(env).model, liveConfig(env).dataSources], [fs.readFileSync(env.file, 'utf8'), args.at(-1), args[0] === '--clear-data-sources' ? [] : ['account']]);
+  }
+});
+
+test('tables cleared on purpose are something to write over theirs; tables left out are not', async () => {
+  const CLEARED = ['--clear-data-sources', '--model', 'our-model'];
+  const theyAdd = async (args) => { const env = await owedUpdate({ args }); setConfig(env, env.page(), { dataSources: ['account'] }); return env; };
+  const cleared = await theyAdd(CLEARED);
+  stopsOver(cleared, await cleared.again(...CLEARED), 'data sources');
+  assert.match(stopsOver(cleared, await cleared.edit('Again').again(...CLEARED), 'data sources'), / again without --clear-data-sources: /);
+  const omitted = await theyAdd(['--model', 'our-model']);
+  stopsOver(omitted, await omitted.again('--model', 'our-model'), 'data sources');
+  ok(await omitted.edit('Again').again('--model', 'our-model'));
+  assert.deepStrictEqual(liveConfig(omitted).dataSources, ['account'], 'an update leaves what it does not name');
+});
+
+// Off (the text of config.json compared, or the source's exact text): the run stops over a file nobody changed.
+test('spacing and key order of the settings, and line endings of the source, are no change', async () => {
+  const connectors = path.join(makeTempDir('republish-connectors-'), 'connectors.json');
+  fs.writeFileSync(connectors, JSON.stringify([{ name: 'shared_office365', connectionId: 'c1' }]));
+  const args = [...TABLE, '--connectors', connectors];
+  const reordered = async () => {
+    const env = await owedUpdate({ args });
+    const { connectorBindings, ...rest } = configOf(env, env.page());
+    env.server.otherWorkspaceDraft(env.page(), 'config.json', JSON.stringify(Object.fromEntries(Object.entries({ ...rest, connectorBindings: connectorBindings.map((b) => Object.fromEntries(Object.entries(b).reverse())) }).reverse()), null, 4));
+    return env;
+  };
+  ok(await (await reordered()).again(...args));
+  ok(await (await reordered()).edit('Again').again(...args));
+  for (const text of [null, 'Again']) {
+    const env = await owedUpdate();
+    env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', `\uFEFF${sourceOf(env).replace(/\n/g, '\r\n')}`);
+    if (text) env.edit(text);
+    ok(await env.again(...TABLE));
+    assert.strictEqual(sourceOf(env), fs.readFileSync(env.file, 'utf8'));
+  }
+});
+
+// The failed run reads the page back for its marker. Off (what it read recorded as what it sent): a save made before that is taken for its own, and written over.
+// A service that itself rewrote the model would look the same, so that stops too, and --overwrite-deployed is the way on.
+test('a save made between the failed publish and the read after it is noticed', async () => {
+  for (const args of [TABLE, ['--data-sources', 'account', '--model', 'our-next-model']]) {
+    const env = await owedUpdate({ fault: { then: (e) => THEIR_MODEL.make(e, e.page()) } });
+    stopsOver(env, await env.again(...args), 'model');
+    assert.strictEqual(configOf(env, env.page()).model, 'their-model');
+    ok(await env.again(...args, '--overwrite-deployed'));
+    assert.strictEqual(liveConfig(env).model, args.at(-1));
+  }
+});
+
+// Off (`sourceSha256` not checked by the update): their source, saved after the upload compared it, is written over.
+test('a source someone saved after the upload compared it, and before the update read the page, stops the retry', async () => {
+  for (const [their, stops] of [['Theirs', true], [null, false]]) {
+    const env = await owedUpdate();
+    const page = env.page();
+    let reads = 0;
+    env.onRead = (route) => {
+      if (route.toLowerCase() !== `/uxagentprojects(${page})` || ++reads !== 2) return; // the upload's own read of the page is the first
+      env.server.otherWorkspaceDraft(page, 'src/pages/page.tsx', their ? SOURCE.replace('Stock', their) : sourceOf(env).replace(/\n/g, '\r\n'));
+    };
+    const out = await env.edit('Again').again(...TABLE);
+    assert.ok(reads >= 2);
+    if (stops) assert.doesNotMatch(stopsOver(env, out, 'source'), /again without/);
+    else ok(out);
+  }
+});
+
+// The source or the tables written again are compiled again. Off (the runtime left out of what an edit is held to): their compiled output goes without a word.
+test('an edit that is compiled again stops over a compiled output someone replaced; one that is not leaves it alone', async () => {
+  const replaced = async () => { const env = await owedUpdate(); CHANGES['the compiled output alone'].make(env, env.page()); return env; };
+  let env = await replaced();
+  assert.doesNotMatch(stopsOver(env, await env.edit('Again').again(...TABLE), 'compiled output'), /again without/);
+  env = await replaced();
+  stopsOver(env, await env.again('--data-sources', 'account,contact', '--model', 'our-model'), 'compiled output');
+  env = await replaced();
+  ok(await env.again('--data-sources', 'account', '--model', 'our-next-model'));
+  assert.ok(env.server.rowText(env.page(), 'src/pages/page.compiled').includes('Theirs'));
+});
+
+// What the marker of the unfinished create says was compiled is evidence for the run that resumes it, and only that. Off (a missing hash taken for a changed one): a create
+// an older version left, or one stopped before its marker, is refused.
+test('a create under its turn, run again with no usable record of its compiled output, goes on as it did, with the same requests', async () => {
+  const seen = {};
+  for (const [what, damage] of Object.entries({
+    kept: () => {},
+    missing: (e) => fs.rmSync(path.join(path.dirname(e.file), `.${path.basename(e.file)}.genpage-base.json`)),
+    older: (e) => { const { sent, ...marker } = readMarker(e.file); writeMarker(e.file, marker); },
+    'no hash': (e) => { const marker = readMarker(e.file); writeMarker(e.file, { ...marker, sent: { ...marker.sent, runtime: null } }); },
+    'another page': (e) => writeMarker(e.file, { ...readMarker(e.file), pageId: DRAFT }),
+  })) {
+    for (const replaced of what === 'kept' ? [false] : [false, true]) {
+      const env = world();
+      env.fault = { at: 'page', applied: false };
+      failed(await env.upload(...PLACED, ...TABLE, '--turn-id', TURN));
+      damage(env);
+      if (replaced) CHANGES['the compiled output alone'].make(env, env.page());
+      env.sent = [];
+      env.reads = [];
+      ok(await env.upload(...PLACED, ...TABLE, '--turn-id', TURN));
+      if (!replaced) seen[what] = [...env.sent, env.reads.length];
+      assert.strictEqual(env.sent.filter((s) => s === 'publish page').length, 1, what);
+    }
+  }
+  for (const what of ['older', 'no hash']) assert.deepStrictEqual(seen[what], seen.kept, what);
+  // With no marker for this page the app is asked what it shows, as before, and nothing else is.
+  assert.deepStrictEqual(seen.missing.slice(0, -1), seen.kept.slice(0, -1));
+});
+
+test('a create under a turn whose placement alone is left stops over a replaced compiled output too: its marker does not say which is left', async () => {
+  const env = world();
+  env.fault = { at: 'app', applied: false };
+  failed(await env.upload(...PLACED, ...TABLE, '--turn-id', TURN));
+  assert.strictEqual(readMarker(env.file).unfinished, 'place');
+  CHANGES['the compiled output alone'].make(env, env.page());
+  env.server.otherWorkspacePublishes(env.page()); // live as well, so the page itself has nothing left to publish
+  env.sent = [];
+  stopsOver(env, await env.upload(...PLACED, ...TABLE, '--turn-id', TURN), 'compiled output');
+});
+
+const TOO_MANY = { error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } };
+test('a write or a publish refused with 429: the write is sent again only over the page it was made for, and a retry of the publish recovers or stops as any other', async () => {
+  for (const changed of [false, true]) {
+    const env = await owedUpdate({ fault: { status: 429, body: TOO_MANY } });
+    if (changed) THEIR_MODEL.make(env, env.page());
+    const out = await env.again(...TABLE);
+    if (changed) stopsOver(env, out, 'model');
+    else assert.deepStrictEqual([ok(out).ok, env.sent], [true, ['publish page']]);
+
+    const write = await owedUpdate();
+    write.fault = { at: '/$batch', status: 429, headers: { 'retry-after': '1' }, body: TOO_MANY, then: () => { if (changed) THEIR_MODEL.make(write, write.page()); } };
+    const sent = await write.edit('Again').again('--data-sources', 'account', '--model', 'our-next-model');
+    if (changed) assert.deepStrictEqual([sent.code, sent.outcome, write.sent.includes('publish page'), configOf(write, write.page()).model], ['VERSION_CONFLICT', 'nothing', false, 'their-model'], JSON.stringify(sent));
+    else ok(sent);
+  }
 });
