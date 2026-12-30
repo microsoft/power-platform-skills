@@ -18,9 +18,13 @@
 //     still ahead) with a clean send history is the only form that is sent again:
 //     https://learn.microsoft.com/power-apps/developer/data-platform/api-limits#retry-operations
 //
-// Over the REAL vendored SDK, the plugin's own HTTP client and the stateful fake of helpers/fake-lifecycle-org.js, faulted at its socket.
-// The client is made as a library caller makes it - without a run's throttle budget - so a wait it asks for is recorded, not slept. The
-// command line's own run, with its budget, is the last case. What reached the wire is asserted before how the build ended.
+// Every answer is read once by the one rule the client and the build share, so all of them are held there first, in one table; then each
+// OUTCOME the rule can give is built once or twice on every route, the answer taken in turn from that outcome's list, so a route that
+// acted on an outcome differently shows whichever answer gave it.
+//
+// The builds run over the REAL vendored SDK, the plugin's own HTTP client and the stateful fake of helpers/fake-lifecycle-org.js, faulted
+// at its socket. The client is made as a library caller makes it - without a run's throttle budget - so a wait it asks for is recorded,
+// not slept. The command line's own run, with its budget, is the last case. What reached the wire is asserted before how the build ended.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -32,6 +36,7 @@ const {
   LATER, OBSERVED_PROTECTION_BODY, observedProtectionHeaders, observedProtection, protection, PROTECTION_MESSAGE, LOCK_ADVICE, LOCK_VARIANTS, DEADLOCK_VARIANTS, NOT_DEADLOCK, UNKNOWN,
   FIXED_NOW, VALID_DELAYS, INVALID_DELAYS,
 } = require('../helpers/observed-publish-answers.js');
+const { rule } = require('../../../../../../plugins/model-apps/engine/transport/governed-answer.js');
 const { makeThrottleBudget } = require('../../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
 
 const ROUTES = Object.keys(ORDER);
@@ -52,16 +57,55 @@ function assertSentOnceAndOwed(t, which) {
   assert.deepEqual(t.clientWaits, [], 'the client asked for no wait');
 }
 
+// THE RULE. Each observed answer and each form of it varied here, and the class the rule gives it.
+const CLASSES = {
+  protection: Object.fromEntries(Object.entries(VALID_DELAYS).map(([label, value]) => [label, () => observedProtection(value)])),
+  unknown: {
+    ...UNKNOWN,
+    ...Object.fromEntries(Object.entries(INVALID_DELAYS).map(([label, value]) => [`a delay that is not one: ${label} (${value})`, () => observedProtection(value)])),
+    ...NOT_DEADLOCK,
+  },
+  lock: LOCK_VARIANTS,
+  victim: DEADLOCK_VARIANTS,
+};
+// The delays are read against a fixed clock; the answers that carry a date of their own (a past, a present or a later one) against the real one.
+const clockOf = (label) => (label in VALID_DELAYS || label.startsWith('a delay that is not one') ? () => FIXED_NOW : () => Date.now());
+test('the rule reads every form of each answer as its outcome: sent again after its wait, unknown, the lock, or the deadlock victim', () => {
+  const read = {};
+  const expected = {};
+  for (const [outcome, faults] of Object.entries(CLASSES)) {
+    for (const [label, fault] of Object.entries(faults)) {
+      const answer = `${outcome}: ${label}`; // the lock and the refusals share some labels
+      read[answer] = rule(fault(), { sends: 1, earlierAmbiguous: false }, clockOf(label));
+      expected[answer] = outcome;
+    }
+  }
+  assert.equal(Object.keys(expected).length, 61, 'every answer is read once');
+  assert.deepEqual(read, expected);
+  // After an earlier send that may have been applied, no answer proves the publish did not run.
+  for (const outcome of ['protection', 'victim']) {
+    for (const [label, fault] of Object.entries(CLASSES[outcome])) assert.equal(rule(fault(), { sends: 2, earlierAmbiguous: true }, clockOf(label)), 'unknown', `${label}, after a send in doubt`);
+  }
+});
+
+// `count` entries of a list for each route, taken in turn over the routes, so the routes together meet different answers. Every route gets
+// `count` however short the list is. `from`: the entry the first turn takes.
+function inTurn(list, count, from = 0) {
+  const entries = Array.isArray(list) ? list : Object.entries(list);
+  let next = from;
+  return ROUTES.map((which) => [which, Array.from({ length: count }, () => entries[(next++) % entries.length])]);
+}
+
 // THE OBSERVED SERVICE PROTECTION ANSWER. Its positive delay with a clean send history proves the publish did not run: on every route the
 // client waits and sends the same publish once more. Without a run's budget the client caps the wait it takes at 60 s (http-client.js
 // RETRY_AFTER_CAP_MS); the command line's budget is the last case. The same refusal with its delay as an HTTP date still ahead, or under
 // a capitalised envelope, is the same refusal.
-for (const which of ROUTES) {
-  for (const [label, fault, waits] of [
+for (const [which, answers] of inTurn([
     ['the observed answer, asked to wait 510 s', () => observedProtection('510'), (w) => assert.deepEqual(w, [60000], 'one wait, capped at 60 s')],
     ['its delay as an HTTP date', () => observedProtection(LATER()), (w) => assert.ok(w.length === 1 && w[0] > 20000 && w[0] <= 30000, `one wait, the one the date asks for: ${w}`)],
     ['a capitalised envelope and a delay of 5 s', () => protection({ Error: { code: '0x80072326', message: PROTECTION_MESSAGE } }, { 'Retry-After': '5' }), (w) => assert.deepEqual(w, [5000])],
-  ]) {
+  ], 1)) {
+  for (const [label, fault, waits] of answers) {
     test(`service protection, ${label}: the ${which} publish is sent again once, the same publish, after the client's wait`, async () => {
       const t = await faulted(which, fault);
       assert.match(scopes(t.sent[ORDER[which]].xml), SHAPES[which]);
@@ -72,7 +116,9 @@ for (const which of ROUTES) {
       assert.equal(t.run.out.result.ok, true);
     });
   }
-  for (const [label, fault] of Object.entries(UNKNOWN)) {
+}
+for (const [which, answers] of inTurn(UNKNOWN, 2)) {
+  for (const [label, fault] of answers) {
     test(`not the service protection refusal (${label}): the ${which} publish is sent once, with no wait, and stops owed`, async () => {
       assertSentOnceAndOwed(await faulted(which, fault), which);
     });
@@ -84,9 +130,10 @@ for (const which of ROUTES) {
 // invalid one - a day or time that does not exist, a weekday that is not the date's, more seconds than the clock can count, a grammar the
 // header does not have - proves nothing: one send, no wait, nothing drawn from the budget, and an owed stop.
 for (const channel of ['sleep', 'budget']) {
-  for (const which of ROUTES) {
+  const invalid = new Map(inTurn(INVALID_DELAYS, 1, channel === 'budget' ? ROUTES.length : 0)); // other answers on each channel
+  for (const [which, valid] of inTurn(VALID_DELAYS, 1)) {
     const deps = () => ({ now: () => FIXED_NOW, ...(channel === 'budget' ? { throttle: makeThrottleBudget() } : {}) });
-    for (const [label, value] of Object.entries(VALID_DELAYS)) {
+    for (const [label, value] of valid) {
       test(`delay on a fixed clock (${channel}), ${label}: the ${which} publish is sent again once after a wait of 30 s`, async () => {
         const given = deps();
         const t = await faulted(which, () => observedProtection(value), false, given);
@@ -97,7 +144,7 @@ for (const channel of ['sleep', 'budget']) {
         assert.equal(t.run.halt, null, t.run.halt && t.run.halt.message);
       });
     }
-    for (const [label, value] of Object.entries(INVALID_DELAYS)) {
+    for (const [label, value] of invalid.get(which)) {
       test(`delay on a fixed clock (${channel}), ${label} (${value}): the ${which} publish is sent once, with no wait, and stops owed`, async () => {
         const given = deps();
         const t = await faulted(which, () => observedProtection(value), false, given);
@@ -112,8 +159,8 @@ for (const channel of ['sleep', 'budget']) {
 // a service protection refusal. Every variant, under either envelope casing, is sent once, with no wait, stops owed and gives the same
 // advice - on one route the halt is the same, word for word, whichever variant it met.
 const lockHalts = new Map();
-for (const [label, fault] of Object.entries(LOCK_VARIANTS)) {
-  for (const which of ROUTES) {
+for (const [which, answers] of inTurn(LOCK_VARIANTS, 2)) {
+  for (const [label, fault] of answers) {
     test(`customization lock with ${label}: the ${which} publish is sent once, with no wait, and stops owed with the lock's advice`, async () => {
       const t = await faulted(which, fault);
       assertSentOnceAndOwed(t, which);
@@ -130,8 +177,10 @@ for (const [label, fault] of Object.entries(LOCK_VARIANTS)) {
 // its headers or envelope casing; at every send it is sent within the client's bound - four sends, 1 s, 2 s and 4 s apart - and the
 // build then takes the path a rolled-back publish always took. The SDK reports its own without a re-send (an envelope then publishes each
 // of its targets on its own: publish-once-build.test.js).
-for (const [label, fault] of Object.entries(DEADLOCK_VARIANTS)) {
-  for (const [which, sends, waits] of [['plainTables', 2, [1000]], ['pinnedApp', 2, [1000]], ['sdkApp', 1, []], ['envelope', 1, []]]) {
+const VICTIM_SENDS = { plainTables: [2, [1000]], pinnedApp: [2, [1000]], sdkApp: [1, []], envelope: [1, []] };
+for (const [which, answers] of inTurn(DEADLOCK_VARIANTS, 1)) {
+  const [sends, waits] = VICTIM_SENDS[which];
+  for (const [label, fault] of answers) {
     test(`deadlock victim with ${label}: the ${which} publish is sent ${sends === 2 ? 'again once, after 1 s,' : 'once'} and the build goes on`, async () => {
       const t = await faulted(which, fault);
       assert.match(scopes(t.sent[ORDER[which]].xml), SHAPES[which]);
@@ -150,8 +199,8 @@ for (const which of ['plainTables', 'pinnedApp']) {
     assert.deepEqual(t.clientWaits, [1000, 2000, 4000]);
   });
 }
-for (const [label, fault] of Object.entries(NOT_DEADLOCK)) {
-  for (const which of ROUTES) {
+for (const [which, answers] of inTurn(NOT_DEADLOCK, 2)) {
+  for (const [label, fault] of answers) {
     test(`not a deadlock victim (${label}): the ${which} publish is sent once, with no publish per target, and stops owed`, async () => {
       assertSentOnceAndOwed(await faulted(which, fault), which);
     });
