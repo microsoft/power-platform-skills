@@ -155,19 +155,25 @@ jobs:
               shell: bash
               run: git fetch --no-tags --depth=1 origin 91e5124e714a784608f0589fa61571df224e3bcb 5b6866cfe02c716f729728becc76f312d1204527
 
-            # The previous release's own code (model-apps 2.27.0), for the downgrade tests: a binding store this release writes
-            # must be read safely by that release, run unchanged (scripts/tests/helpers/downgrade-release.js, which checks its
-            # version). The checkout is shallow, so the release commit is fetched by its hash and only its plugin manifest, lib and
-            # vendor folders are extracted (tar runs in the folder: GNU tar reads the drive of a Windows path as a remote host).
-            # In CI the tests FAIL without it rather than skip.
-            - name: fetch-downgrade-release
+            # The code of earlier releases (model-apps 2.30.0 and 2.27.0), for the downgrade tests: a binding store this release writes
+            # must be read safely by them, run unchanged, and a record they wrote by this release (scripts/tests/helpers/downgrade-release.js,
+            # which checks each version). The checkout is shallow, so the release commits are fetched by their hashes and only the folders
+            # the tests load are extracted (tar runs in the folder: GNU tar reads the drive of a Windows path as a remote host).
+            # In CI the tests FAIL without them rather than skip.
+            - name: fetch-downgrade-releases
               shell: bash
               run: |
-                  git fetch --no-tags --depth=1 origin cb07d811d384ebec4ef29be589539c08f2db7833
-                  git archive -o "$RUNNER_TEMP/model-apps-downgrade.tar" FETCH_HEAD plugins/model-apps/.plugin/plugin.json plugins/model-apps/scripts/lib plugins/model-apps/scripts/vendor
-                  mkdir -p "$RUNNER_TEMP/model-apps-downgrade"
-                  (cd "$RUNNER_TEMP/model-apps-downgrade" && tar -xf ../model-apps-downgrade.tar)
-                  echo "MODEL_APPS_DOWNGRADE_SCRIPTS=$RUNNER_TEMP/model-apps-downgrade/plugins/model-apps/scripts" >> "$GITHUB_ENV"
+                  git fetch --no-tags --depth=1 origin 91e5124e714a784608f0589fa61571df224e3bcb cb07d811d384ebec4ef29be589539c08f2db7833
+                  extract() {
+                      local into="$RUNNER_TEMP/model-apps-releases/$1" commit="$2"
+                      shift 2
+                      mkdir -p "$into"
+                      git archive -o "$into/release.tar" "$commit" "$@"
+                      (cd "$into" && tar -xf release.tar)
+                  }
+                  extract 2.30.0 91e5124e714a784608f0589fa61571df224e3bcb plugins/model-apps/.plugin/plugin.json plugins/model-apps/feature-flags.json plugins/model-apps/engine plugins/model-apps/scripts
+                  extract 2.27.0 cb07d811d384ebec4ef29be589539c08f2db7833 plugins/model-apps/.plugin/plugin.json plugins/model-apps/scripts/lib plugins/model-apps/scripts/vendor
+                  echo "MODEL_APPS_RELEASES=$RUNNER_TEMP/model-apps-releases" >> "$GITHUB_ENV"
 
             # The commits the committed command-line baselines were recorded at (evals/model-apps/suite/scripts/tests/fixtures/cli-baselines/*.json), for the
             # differential's `check` (scripts/tests/support/cli-differential.test.js), which records the scenarios from that commit's tree. The checkout is shallow, so they

@@ -317,34 +317,33 @@ test('on the engine route a page naming a connection reference is written once t
 // record can never prove it unsent. The engine route reads its reserved root absent, plans it again identically and claims it
 // once, against the file as read before that read; the claim opens the window possibly sent, and the create and its activation
 // leave under it once each. A write between that read and the claim refuses the claim, and nothing is sent.
-const { requireDowngrade, skipWithoutDowngrade } = require('../helpers/downgrade-release.js');
-const RELEASED_SKIP = skipWithoutDowngrade();
+const { RELEASES, requireRelease, skipWithoutRelease } = require('../helpers/downgrade-release.js');
 const FLOW = { name: 'Project process', entity: 'contoso_project', reconcile: 'declared', stages: [{ key: 'triage', name: 'Triage', steps: [{ key: 'status', name: 'Status', field: 'contoso_status', required: true }] }] };
 const UNWINDOWED = { rule: ruleSpec, bpf: () => org.spec({ minimumPluginVersion: '2.21.0', entities: ruleSpec().entities, businessProcessFlows: [FLOW] }) };
 const storePath = (folder) => path.join(folder.workspaceDir, fs.readdirSync(folder.workspaceDir).find((n) => /^managed-bindings\..+\.json$/.test(n)));
-const releasedStore = (folder, left) => requireDowngrade('lib/managed-bindings.js').openManagedBindings({ workspaceDir: folder.workspaceDir, environment: ENVIRONMENT, appUniqueName: left.appUniqueName, solutionUniqueName: left.solutionUniqueName });
+const releasedStore = (release, folder, left) => requireRelease(release, 'managed-bindings.js').openManagedBindings({ workspaceDir: folder.workspaceDir, environment: ENVIRONMENT, appUniqueName: left.appUniqueName, solutionUniqueName: left.solutionUniqueName });
 // The attempt as the released plugin's own store writes it: its prepare, then its mark with no observer. Its arguments are the
 // ones this release plans (taken from a run cut at its create, the POST refused unapplied), so only the writer differs.
-async function releasedSending(t, spec, folder, orgOf) {
+async function releasedSending(release, t, spec, folder, orgOf) {
   const wf = createWorkflowWire();
   wf.script((e) => e.method === 'POST', { statusCode: 503, unapplied: true, body: { error: { code: '0x80040216', message: 'Service unavailable.' } } });
   await mainRun(t, spec, { folder, orgOf, answer: workflowsOn(wf) });
   const left = bindingStore(folder);
   const [a] = left.attempts;
   fs.rmSync(storePath(folder));
-  const old = releasedStore(folder, left);
+  const old = releasedStore(release, folder, left);
   const token = old.prepareAttempt({ family: a.family, key: a.key, root: a.root, knownScopes: a.knownScopes, declarationSha256: a.declarationSha256, declaration: a.declaration, completionBytes: a.completionReserve.bytes });
   assert.deepStrictEqual(old.markSending(token, a.expected), { epoch: null }, 'the release marks it sending with no window');
   return { token, left, expected: a.expected };
 }
 const isCreate = (req) => req.method === 'POST' && /\/workflows/i.test(req.url);
 
-for (const [family, specOf] of Object.entries(UNWINDOWED)) {
-  test(`a ${family} create the released plugin left sending with no window is resumed from main(): claimed once possibly sent, then created and activated once`, { skip: RELEASED_SKIP }, async (t) => {
+for (const release of RELEASES) for (const [family, specOf] of Object.entries(UNWINDOWED)) {
+  test(`model-apps ${release.version}: a ${family} create the released plugin left sending with no window is resumed from main(): claimed once possibly sent, then created and activated once`, { skip: skipWithoutRelease(release) }, async (t) => {
     const spec = specOf();
     const folder = appFolder(spec);
     const orgOf = org.makeOrg();
-    const { token } = await releasedSending(t, spec, folder, orgOf);
+    const { token } = await releasedSending(release, t, spec, folder, orgOf);
     assert.strictEqual(bindingStore(folder).attempts[0].sendWindow, undefined);
     const wf = createWorkflowWire();
     const pass = workflowsOn(wf);
@@ -364,18 +363,18 @@ for (const [family, specOf] of Object.entries(UNWINDOWED)) {
   });
 }
 
-test('the claim of a released unwindowed rule create is refused when the store is written between its absence read and the claim: no create sent, the store as the rival left it', { skip: RELEASED_SKIP }, async (t) => {
+for (const release of RELEASES) test(`model-apps ${release.version}: the claim of a released unwindowed rule create is refused when the store is written between its absence read and the claim: no create sent, the store as the rival left it`, { skip: skipWithoutRelease(release) }, async (t) => {
   const spec = ruleSpec();
   const folder = appFolder(spec);
   const orgOf = org.makeOrg();
-  const { token, left, expected } = await releasedSending(t, spec, folder, orgOf);
+  const { token, left, expected } = await releasedSending(release, t, spec, folder, orgOf);
   const wf = createWorkflowWire();
   const pass = workflowsOn(wf);
   let rivalBytes = null;
   const r = await mainRun(t, spec, { folder, orgOf, argv: RESUME_ARGV, answer: async (req, text) => {
     // The absence read of the reserved root: a rival marks the attempt sending again (the release's own mark) as it is answered.
     if (req.method === 'GET' && rivalBytes === null && /\/workflows\?/i.test(req.url) && /workflowid eq/i.test(decodeURIComponent(req.url))) {
-      releasedStore(folder, left).markSending(token, expected);
+      releasedStore(release, folder, left).markSending(token, expected);
       rivalBytes = fs.readFileSync(storePath(folder));
     }
     return pass(req, text);
@@ -398,11 +397,12 @@ const draftFiles = (folder) => {
   };
   walk(folder.appDir);
   return out;
-};test('a released unwindowed rule create claimed, then cut at its lost create answer: the released reader neither retires nor continues it and keeps its hold, and the next run does not bind the row it finds without the adoption approval', { skip: RELEASED_SKIP }, async (t) => {
+};
+for (const release of RELEASES) test(`model-apps ${release.version}: a released unwindowed rule create claimed, then cut at its lost create answer: the released reader neither retires nor continues it and keeps its hold, and the next run does not bind the row it finds without the adoption approval`, { skip: skipWithoutRelease(release) }, async (t) => {
   const spec = ruleSpec();
   const folder = appFolder(spec);
   const orgOf = org.makeOrg();
-  const { token, left, expected } = await releasedSending(t, spec, folder, orgOf);
+  const { token, left, expected } = await releasedSending(release, t, spec, folder, orgOf);
   const declared = fs.readFileSync(folder.specPath, 'utf8');
   const wf = createWorkflowWire();
   // The create lands; its answer is lost.
@@ -420,8 +420,8 @@ const draftFiles = (folder) => {
   const ruleDraft = [path.join('.maker-workspace', 'business-rules', `${claimed.root.id}.json`), path.join('.maker-workspace', '.metadata', 'business-rules', `${claimed.root.id}.meta.json`)];
   assert.ok(ruleDraft.every((f) => draft[f] !== undefined) && draft[ruleDraft[0]].includes(claimed.root.id), 'the rule\'s draft is on disk at the cut');
   assert.strictEqual(draft['app-spec.json'], declared, 'beside the declaration as the maker wrote it');
-  const M = requireDowngrade('lib/managed-bindings.js');
-  const old = releasedStore(folder, left);
+  const M = requireRelease(release, 'managed-bindings.js');
+  const old = releasedStore(release, folder, left);
   const codeOf = (fn) => { try { fn(); } catch (e) { return e.code; } return null; };
   assert.strictEqual(codeOf(() => old.retireUnsentAttempt({ token, baseGeneration: null })), 'managed-settlement-pending', 'the release does not retire it as unsent');
   assert.strictEqual(codeOf(() => old.markSending(token, expected, { observed: true, claim: 'continue' })), 'managed-settlement-pending', 'nor continues it');

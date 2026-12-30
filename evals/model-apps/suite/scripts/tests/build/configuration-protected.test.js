@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { carryToViews, standIn } = require('../helpers/sdk-views.js');
-const { skipWithoutDowngrade, requireDowngrade } = require('../helpers/downgrade-release.js');
+const { RELEASES, skipWithoutRelease, requireRelease } = require('../helpers/downgrade-release.js');
 const { createConfigOrg } = require('../helpers/fake-config-org.js');
 const { validateAppSpec, CONFIGURATION_IDENTITY_MIN_VERSION } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const { lintAppSpec } = require('../../../../../../plugins/model-apps/engine/contract/spec-lint.js');
@@ -2821,7 +2821,7 @@ test('a later process never receipts a variable definition from a matching read 
 
 // A later build in a process of its own: a fresh binding store over the same file, a fresh send-once gate and SDK (so no
 // workspace copy and no answer carry over), and a fresh context with the maker's exact approvals. `M` is the plugin runtime
-// it runs: this release's, or the release before it (helpers/downgrade-release.js) for the downgrade cases.
+// it runs: this release's, or an earlier one (helpers/downgrade-release.js) for the downgrade cases.
 const CURRENT = { openManagedBindings, createDeferredManagedCreateGate, createAzHttpClient, configurationSendOnce, createMakerSdk, createNodeWorkspaceStorage, createManagedCreateContext, B, P, readDeploymentBindings, createConfigurationRuntime };
 async function laterProcess(h, approvals = [], M = CURRENT) {
   const store = M.openManagedBindings({ workspaceDir: path.dirname(h.store.file), environment: h.org.origin, appUniqueName: 'contoso_configured', solutionUniqueName: SOL });
@@ -3088,23 +3088,24 @@ test('a string variable whose value alone the service refused completes in a lat
   assert.deepEqual(rerun.sent, []);
 });
 
-// The release before this one, run unchanged over each record this release's #847 path writes (a value refused, claimed,
-// sealed, sent and acknowledged but not settled, and completed): it sends nothing it should not — it never sends the value
-// or the definition again — and only the completed record builds.
-const DOWNGRADE_SKIP = skipWithoutDowngrade();
-test('the release before this one reads every variable value record this one writes and sends nothing again', { skip: DOWNGRADE_SKIP }, async () => {
+// Each earlier release a maker can go back to, run unchanged over each record this release's #847 path writes (a value refused,
+// claimed, sealed, sent and acknowledged but not settled, and completed). None sends the definition again, or a value that may
+// have been sent. A value proved unsent (refused, or claimed and never sealed) is where they differ: 2.27.0 has no path that
+// completes it and stops, 2.30.0 has it and sends that value, once.
+const SENDS_UNSENT_VALUE = { '2.30.0': true, '2.27.0': false };
+for (const release of RELEASES) test(`model-apps ${release.version} reads every variable value record this release writes and never sends the definition, or a value that may have been sent, again`, { skip: skipWithoutRelease(release) }, async () => {
   const OLD = {};
   for (const [file, names] of [
-    ['lib/managed-bindings.js', ['openManagedBindings']], ['lib/managed-create-transport.js', ['createDeferredManagedCreateGate']],
-    ['lib/sdk-http-client.js', ['createAzHttpClient']], ['lib/configuration-transport.js', ['configurationSendOnce']],
-    ['lib/maker-sdk.js', ['createMakerSdk', 'createNodeWorkspaceStorage']], ['lib/managed-create-context.js', ['createManagedCreateContext']],
-    ['lib/configuration-artifacts.js', ['readDeploymentBindings']], ['lib/configuration-build.js', ['createConfigurationRuntime']],
+    ['managed-bindings.js', ['openManagedBindings']], ['managed-create-transport.js', ['createDeferredManagedCreateGate']],
+    ['sdk-http-client.js', ['createAzHttpClient']], ['configuration-transport.js', ['configurationSendOnce']],
+    ['maker-sdk.js', ['createMakerSdk', 'createNodeWorkspaceStorage']], ['managed-create-context.js', ['createManagedCreateContext']],
+    ['configuration-artifacts.js', ['readDeploymentBindings']], ['configuration-build.js', ['createConfigurationRuntime']],
   ]) {
-    const m = requireDowngrade(file);
+    const m = requireRelease(release, file);
     for (const name of names) OLD[name] = m[name];
   }
-  OLD.B = requireDowngrade('lib/configuration-create-bindings.js');
-  OLD.P = requireDowngrade('lib/configuration-protected.js');
+  OLD.B = requireRelease(release, 'configuration-create-bindings.js');
+  OLD.P = requireRelease(release, 'configuration-protected.js');
   assert.notEqual(OLD.P, P, 'the release runs its own modules');
   for (const cut of ['refused', 'claimed', 'sealed', 'acknowledged-pending', 'committed']) {
     const { h, allow } = await valueRefusedSecret();
@@ -3129,12 +3130,14 @@ test('the release before this one reads every variable value record this one wri
     }
     const rows = variableRows(h);
     const out = await pass(await laterProcess(h, [], OLD), secretSpec(), variableSettings(secretSpec(), KV, OLD));
-    assert.deepEqual(variablePosts(out), [], `${cut}: ${said(out)}`);
-    assert.deepEqual(variableRows(h), rows, cut);
-    // The release's own reading of each record, pinned by code: an unsent value is a completion it does not make, a
+    const completes = SENDS_UNSENT_VALUE[release.version] && (cut === 'refused' || cut === 'claimed');
+    assert.deepEqual(variablePosts(out), completes ? ['/environmentvariablevalues'] : [], `${cut}: ${said(out)}`);
+    assert.deepEqual(variableRows(h), completes ? [1, 1] : rows, cut);
+    // The release's own reading of each record, pinned by code: an unsent value is completed or is a completion it does not make, a
     // possibly-sent one is adopted only under the value's own approval (the definition is receipted), and only a completed
     // record builds. A reader that took any of them for a create to make again would stop on another code, or send.
-    const expected = { refused: 'create-completion-required', claimed: 'create-completion-required', sealed: 'create-completion-required', 'acknowledged-pending': 'create-ownership-required', committed: null };
+    const unsent = completes ? null : 'create-completion-required';
+    const expected = { refused: unsent, claimed: unsent, sealed: 'create-completion-required', 'acknowledged-pending': 'create-ownership-required', committed: null };
     assert.equal(out.halt && out.halt.code, expected[cut], `${cut}: ${said(out)}`);
     if (cut === 'acknowledged-pending') assert.match(out.halt.message, /yours: "adopt:environmentVariableValue:contoso_key\/value"\.$/, said(out));
   }

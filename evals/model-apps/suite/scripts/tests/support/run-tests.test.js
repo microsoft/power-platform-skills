@@ -867,19 +867,21 @@ test('the model-apps CI workflow gives every suite run the earlier releases\' SD
   }
 });
 
-// The downgrade tests (configuration-protected.test.js) run the release before this one over the binding store this one writes, and FAIL
-// in CI without it: the job that runs the suite fetches that release by its hash (the lexer-oracle job runs none of them) and names its scripts — the same commit
-// helpers/downgrade-release.js extracts from git history and checks the version of, so the two cannot drift apart on the next release.
-test('the model-apps CI workflow gives every suite run the release before this one, which the downgrade tests run', () => {
-  const { DOWNGRADE_RELEASE } = require('../helpers/downgrade-release.js');
+// The downgrade tests run earlier releases over the binding store this one writes, and read what those wrote, and FAIL in CI without
+// them: the job that runs the suite (the lexer-oracle job runs none of them) fetches each by its hash and extracts the paths its modules
+// need - the commits, versions and paths of helpers/downgrade-release.js, so the two cannot drift apart on the next release.
+test('the model-apps CI workflow gives every suite run the earlier releases the downgrade tests run', () => {
+  const { RELEASES, PLUGIN } = require('../helpers/downgrade-release.js');
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
   for (const id of ['test-model-apps-scripts']) {
     const job = workflowJob(wf, id);
-    const fetchAt = job.indexOf(`git fetch --no-tags --depth=1 origin ${DOWNGRADE_RELEASE}`);
-    assert.ok(fetchAt >= 0, `${id} fetches the release (${DOWNGRADE_RELEASE}) by its hash`);
-    assert.ok(job.includes('git archive -o "$RUNNER_TEMP/model-apps-downgrade.tar" FETCH_HEAD plugins/model-apps/.plugin/plugin.json plugins/model-apps/scripts/lib plugins/model-apps/scripts/vendor'), `${id} extracts its manifest and code under RUNNER_TEMP`);
-    assert.match(job, /echo "MODEL_APPS_DOWNGRADE_SCRIPTS=\$RUNNER_TEMP\/model-apps-downgrade\/plugins\/model-apps\/scripts" >> "\$GITHUB_ENV"/, `${id} names it to the later steps`);
-    assert.ok(fetchAt < job.search(SUITE_RUN), `${id} fetches it before the suite runs`);
+    const fetchAt = job.indexOf(`git fetch --no-tags --depth=1 origin ${RELEASES.map((r) => r.commit).join(' ')}\n`);
+    assert.ok(fetchAt >= 0, `${id} fetches the releases by their hashes`);
+    for (const { version, commit, paths } of RELEASES) {
+      assert.ok(job.includes(`extract ${version} ${commit} ${paths.map((p) => `${PLUGIN}/${p}`).join(' ')}\n`), `${id} extracts ${version} with the paths its modules need`);
+    }
+    assert.ok(job.includes('echo "MODEL_APPS_RELEASES=$RUNNER_TEMP/model-apps-releases" >> "$GITHUB_ENV"'), `${id} names the folder to the later steps`);
+    assert.ok(fetchAt < job.search(SUITE_RUN), `${id} fetches them before the suite runs`);
   }
 });
 

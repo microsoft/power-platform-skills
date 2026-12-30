@@ -6617,12 +6617,14 @@ refused either. Each path runs once from every release in `RELEASES` of `tests/h
 read from the release commits in git history and checked by their SHA-256 (CI fetches those commits by their hashes); without one
 its tests skip locally and FAIL in CI. On the next re-vendor, add the release being replaced to `RELEASES` and its
 commit to the workflow's fetch (`run-tests.test.js` holds them equal), and keep the others. The downgrade
-tests of a variable's refused value (`configuration-protected.test.js`) run the release before this one, unchanged, over
-each binding record this one writes for it (refused, claimed, sealed, acknowledged but unsettled, completed): it never
-sends the value or the definition again. Its code comes from `tests/helpers/downgrade-release.js` — the `scripts` folder
-`MODEL_APPS_DOWNGRADE_SCRIPTS` names (CI fetches the release commit by hash in both suite jobs) or else git history,
-its plugin version checked; without it the test skips locally and FAILS in CI. On the next release, point
-`DOWNGRADE_RELEASE` and `DOWNGRADE_VERSION`, and the workflow's fetch, at the release being replaced.
+tests of a variable's refused value (`configuration-protected.test.js`) run earlier releases, unchanged, over
+each binding record this one writes for it (refused, claimed, sealed, acknowledged but unsettled, completed): none
+sends the definition again, or a value that may have been sent (2.30.0 completes a value proved unsent, 2.27.0 stops).
+`managed-bindings.test.js` and `build-entry-cross-route.test.js` read the records those releases' own stores wrote.
+Their code comes from `RELEASES` of `tests/helpers/downgrade-release.js` (2.30.0 and 2.27.0) — the folder
+`MODEL_APPS_RELEASES` names, one folder per version (CI fetches the release commits by hash and extracts them) or else
+git history, each plugin version checked; without it the tests skip locally and FAIL in CI. On the next release, put the
+release being replaced first in `RELEASES` and in the workflow's step, and keep one older.
 
 **Newer SDK behaviors the plugin adopts, and the options it leaves off.** Each is pinned against the
 real bundle, because a stub stays green through a change in the SDK's own rule.

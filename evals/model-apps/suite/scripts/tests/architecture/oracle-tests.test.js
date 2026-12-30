@@ -48,7 +48,7 @@ test('no product file reads a parser-oracle variable', () => {
 // The job fetches the parsers and the 2.13.0 scripts only; the previous release's bundle and the downgrade release are fetched by the
 // main suite job, which runs every file that reads them.
 test('no oracle test reads the previous-release variables the oracle job does not fetch', () => {
-  assert.deepEqual(deriveOracleTests(ORACLE_TESTS, readSuite, ['MODEL_APPS_PREVIOUS_BUNDLE', 'MODEL_APPS_DOWNGRADE_SCRIPTS']), []);
+  assert.deepEqual(deriveOracleTests(ORACLE_TESTS, readSuite, ['MODEL_APPS_PREVIOUS_BUNDLE', 'MODEL_APPS_RELEASES']), []);
 });
 
 // A tree in memory: plugin-relative path -> text. The reads in these texts are spelt with `${q}` and `${dot}` so this file itself

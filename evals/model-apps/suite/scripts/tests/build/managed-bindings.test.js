@@ -2297,16 +2297,15 @@ test('created dashboard root: the store mints its create evidence from the ackno
 // before its root was read absent (markSending 'resume' with an observation): the claim opens its window, and opens it
 // possibly sent (`possible: 1`, the release's own uncounted send), so neither a count, a not-started answer to the new send nor
 // any reader — the release's own included — ever takes the attempt for one proved unsent or retires it as such.
-const { skipWithoutDowngrade, requireDowngrade } = require('../helpers/downgrade-release.js');
+const { RELEASES, skipWithoutRelease, requireRelease } = require('../helpers/downgrade-release.js');
 const { fingerprint } = require('../../../../../../plugins/model-apps/engine/managed/managed-activation-reclaim.js');
 const UNWINDOWED = { rule: [RULE, 'business-rule', 'rule-v1'], bpf: [BPF, 'bpf', 'bpf-v1'] };
-const RELEASED_SKIP = skipWithoutDowngrade();
-const released = (dir) => requireDowngrade('lib/managed-bindings.js').openManagedBindings({ workspaceDir: dir, environment: ENV, appUniqueName: APP, solutionUniqueName: SOL });
-function releasedSending(family) {
+const released = (release, dir) => requireRelease(release, 'managed-bindings.js').openManagedBindings({ workspaceDir: dir, environment: ENV, appUniqueName: APP, solutionUniqueName: SOL });
+function releasedSending(release, family) {
   const dir = makeTempDir('mb-released-sending-');
   const [id, kind, schema] = UNWINDOWED[family];
   const key = `account/${family}`;
-  const old = released(dir);
+  const old = released(release, dir);
   const token = old.prepareAttempt({ family, key, baseGeneration: null, root: { kind, key, id }, knownScopes: [], declarationSha256: H('e') });
   assert.deepEqual(old.markSending(token, expected(id, [], schema)), { epoch: null }, 'the release marks it sending with no window');
   return { dir, key, token, exp: expected(id, [], schema) };
@@ -2314,9 +2313,9 @@ function releasedSending(family) {
 const seenNow = (dir, family, key) => fingerprint(open(dir).snapshot().envelope, family, key);
 const resumed = (seen) => ({ observed: true, claim: 'resume', resumeObservation: seen });
 
-for (const family of Object.keys(UNWINDOWED)) {
-  test(`a ${family} create the released plugin marked sending with no window is claimed once on an observed resume, its window opened possibly sent: no count, answer or reader proves it unsent`, { skip: RELEASED_SKIP }, () => {
-    const { dir, key, token, exp } = releasedSending(family);
+for (const release of RELEASES) for (const family of Object.keys(UNWINDOWED)) {
+  test(`model-apps ${release.version}: a ${family} create the released plugin marked sending with no window is claimed once on an observed resume, its window opened possibly sent: no count, answer or reader proves it unsent`, { skip: skipWithoutRelease(release) }, () => {
+    const { dir, key, token, exp } = releasedSending(release, family);
     const store = open(dir);
     const key0 = Object.freeze({});
     assert.deepEqual(store.markSending(token, exp, resumed(seenNow(dir, family, key)), key0), { epoch: 1 });
@@ -2325,7 +2324,7 @@ for (const family of Object.keys(UNWINDOWED)) {
 
     // The released reader of the file just claimed: nothing it can do proves the attempt unsent or retires it.
     const cut = fileText(store);
-    const old = released(dir);
+    const old = released(release, dir);
     assert.notEqual(codeOf(() => old.retireUnsentAttempt({ token, baseGeneration: null })), null, 'the release does not retire it as unsent');
     assert.notEqual(codeOf(() => old.markSending(token, exp, { observed: true, claim: 'continue' })), null, 'nor continues it as proved unsent');
     assert.equal(fileText(store), cut, 'and writes nothing');
@@ -2345,12 +2344,12 @@ for (const family of Object.keys(UNWINDOWED)) {
   });
 }
 
-test('the claim of a released unwindowed create is refused, with nothing written, unless the file is exactly as read and the attempt still such a create', { skip: RELEASED_SKIP }, () => {
-  const { dir, key, token, exp } = releasedSending('rule');
+for (const release of RELEASES) test(`model-apps ${release.version}: the claim of a released unwindowed create is refused, with nothing written, unless the file is exactly as read and the attempt still such a create`, { skip: skipWithoutRelease(release) }, () => {
+  const { dir, key, token, exp } = releasedSending(release, 'rule');
   const store = open(dir);
   const seen = seenNow(dir, 'rule', key);
   // An older route's resume, carrying no observation, is as it was: no window, no epoch.
-  const plain = releasedSending('rule');
+  const plain = releasedSending(release, 'rule');
   assert.deepEqual(open(plain.dir).markSending(plain.token, plain.exp, { observed: true, claim: 'resume' }), { epoch: null });
   assert.equal(open(plain.dir).snapshot().envelope.attempts[0].sendWindow, undefined);
 
@@ -2362,7 +2361,7 @@ test('the claim of a released unwindowed create is refused, with nothing written
   assert.equal(fileText(store), before, 'nothing written');
 
   // A rival's write between the read and the claim — even one that leaves the attempt as it was — refuses it.
-  const rival = released(dir);
+  const rival = released(release, dir);
   rival.markSending(token, exp);
   const after = fileText(store);
   assert.equal(codeOf(() => store.markSending(token, exp, resumed(seen))), CODES.conflict);
@@ -2375,8 +2374,8 @@ test('the claim of a released unwindowed create is refused, with nothing written
   const w = fingerprint(windowed.snapshot().envelope, 'rule', key);
   assert.equal(codeOf(() => windowed.markSending(t2, expected(RULE, [], 'rule-v1'), resumed(w))), CODES.pending);
 });
-test('the claim of a released unwindowed create is the engine\'s keyed claim only: an unkeyed resume carrying the fingerprint opens no window and writes nothing', { skip: RELEASED_SKIP }, () => {
-  const { dir, key, token, exp } = releasedSending('rule');
+for (const release of RELEASES) test(`model-apps ${release.version}: the claim of a released unwindowed create is the engine's keyed claim only: an unkeyed resume carrying the fingerprint opens no window and writes nothing`, { skip: skipWithoutRelease(release) }, () => {
+  const { dir, key, token, exp } = releasedSending(release, 'rule');
   const store = open(dir);
   const before = fileText(store);
   assert.equal(codeOf(() => store.markSending(token, exp, resumed(seenNow(dir, 'rule', key)))), CODES.pending);
@@ -2476,10 +2475,10 @@ test('adopted dashboard draft digest: carried by every later generation of that 
   assert.deepEqual([rootOf(store).id, digestOf(store)], [reborn, undefined], 'a new incarnation does not inherit it');
 });
 
-test('a group recovered with the draft digest is read by the released store as a valid adopted group that it never credits as created', { skip: RELEASED_SKIP }, () => {
+for (const release of RELEASES) test(`model-apps ${release.version}: a group recovered with the draft digest is read by the released store as a valid adopted group that it never credits as created`, { skip: skipWithoutRelease(release) }, () => {
   const dir = makeTempDir('mb-dash-digest-released-');
   adopt(open(dir), lostCreate(open(dir)).token, RECEIPT.draftSha256);
-  const { committed, pending } = released(dir).readGroup('dashboard', 'ops');
+  const { committed, pending } = released(release, dir).readGroup('dashboard', 'ops');
   const root = committed.records.find((r) => r.kind === 'dashboard');
   assert.equal(pending, null);
   assert.deepEqual([root.id, root.origin, root.localCreateDraft, root.partsSha256[DIGEST]], [DASH, 'adopted', undefined, RECEIPT.draftSha256]);
