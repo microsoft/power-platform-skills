@@ -139,12 +139,13 @@ const COUNT_LIMIT = 5000;
 const goesOn = (body) => body['@odata.nextLink'] !== undefined || ['@Microsoft.Dynamics.CRM.morerecords', 'morerecords'].some((k) => body[k] !== undefined && body[k] !== false);
 const ok = (res) => res && res.status >= 200 && res.status < 300 && res.body && typeof res.body === 'object';
 // The table's set and id column: null when there is no such table, `{ unread }` for an answer that does not say.
-async function tableOf(client, logical) {
+// `also`: the other columns of its definition a caller wants, answered with it as `definition`.
+async function tableOf(client, logical, also = null) {
   if (!client || typeof client.get !== 'function') return { unread: { why: 'this host cannot read it' } };
-  const table = await client.get(`/EntityDefinitions(LogicalName='${odataLit(logical)}')?$select=LogicalName,EntitySetName,PrimaryIdAttribute`);
+  const table = await client.get(`/EntityDefinitions(LogicalName='${odataLit(logical)}')?$select=LogicalName,EntitySetName,PrimaryIdAttribute${also === null ? '' : `,${also}`}`);
   if (table && table.status === 404) return null;
   if (!ok(table) || !table.body.EntitySetName || !table.body.PrimaryIdAttribute) return { unread: { status: table && table.status } };
-  return { set: table.body.EntitySetName, id: table.body.PrimaryIdAttribute };
+  return { set: table.body.EntitySetName, id: table.body.PrimaryIdAttribute, ...(also === null ? {} : { definition: table.body }) };
 }
 async function rowsOf(provision, logical) {
   const client = provision && requestClientOf(provision);
@@ -170,7 +171,14 @@ async function presentIds(provision, { e, logical, table: name }, records, spec,
   const client = provision && requestClientOf(provision);
   const table = await tableOf(client, logical);
   if (table === null || table.unread) return table;
-  const keyFold = keyFoldOf({ matchOn: column, records: sampleRowsResolved(e, records, spec).map((body) => ({ body })) }, name);
+  const read = await lookUpRows(client, table, keyFoldOf({ matchOn: column, records: sampleRowsResolved(e, records, spec).map((body) => ({ body })) }, name));
+  if (read.unread) return read;
+  return read.ids.every((id) => typeof id === 'string' && id) ? read : null;
+}
+// Each row's id by that lookup, in their order: undefined for one that is not there. The hosted plan of the sample rows
+// (build/live-data-plan.js) asks it of every keyed group, through a client that throws for a page it cannot call whole.
+async function lookUpRows(client, table, keyFold) {
+  const { column } = keyFold;
   const view = foldedKeyAnswers(() => keyFold)(client);
   const values = [...keyFold.byValue.keys()];
   const ids = new Map();
@@ -190,8 +198,7 @@ async function presentIds(provision, { e, logical, table: name }, records, spec,
       page = await view.getAbsolute(next);
     }
   }
-  const found = keyFold.valueOfRow.map((value) => ids.get(value));
-  return found.every((id) => typeof id === 'string' && id) ? { ids: found } : null;
+  return { ids: keyFold.valueOfRow.map((value) => ids.get(value)) };
 }
 
 const written = (stage, table) => (stage === 'run' ? 'Nothing was written.' : `No sample row of ${table} was written.`);
@@ -358,4 +365,4 @@ function unkeyedRowsWarning(e, rows, decision) {
 /** What the step's line says after its name when the rows are left out. */
 const leftOutNote = (decision) => (decision.state === 'there' ? 'already there, left as they are' : `not added: the table ${holds(decision)} and these rows have no key`);
 
-module.exports = { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, decideUnkeyedSampleRows, sampleRowsDecider, rowsToRemove, unkeyedRowsWarning, leftOutNote };
+module.exports = { runEnded, goesOn, tableOf, lookUpRows, sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, decideUnkeyedSampleRows, sampleRowsDecider, rowsToRemove, unkeyedRowsWarning, leftOutNote };

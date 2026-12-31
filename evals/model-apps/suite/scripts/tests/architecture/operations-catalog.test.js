@@ -76,6 +76,34 @@ test('generating writes the index, the policy lists and the profile rows, keepin
   assert.deepEqual(catalog.stale(root), []);
 });
 
+test('an operation\'s hosted file is listed apart from its module, with what its run needs, and is held to the rules a module is', () => {
+  const root = plant();
+  const write = (rel, text) => fs.writeFileSync(path.join(root, rel), text);
+  const file = path.join(root, 'engine/operations/catalog/a.run.json');
+  const entry = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const named = (hostedModule) => fs.writeFileSync(file, JSON.stringify({ ...entry, hostedModule }));
+  fs.mkdirSync(path.join(root, 'engine/features'));
+  write('engine/features/live.js', '');
+  write('engine/operations/a-run.js', "module.exports = { id: 'a.run', input: { properties: { spec: {}, count: {} } } };\n");
+  write('engine/operations/a-live.js', "const live = (...args) => require('../features/live.js').live(...args);\nmodule.exports = { id: 'a.run', live, input: { properties: { spec: {} } } };\n");
+  named('a-live.js');
+  catalog.write(root);
+  const index = require(path.join(root, 'engine/operations/index.js'));
+  assert.match(String(index.DESCRIPTORS['a.run']), /a-run\.js/);
+  // In a file apart, which the index does not name: the command line loads the index.
+  const hosted = require(path.join(root, 'engine/hosted-operations.js'));
+  assert.match(String(hosted['a.run'].descriptor), /a-live\.js/);
+  assert.match(String(hosted['a.run'].implementation), /features\/live\.js/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'engine/operations/index.js'), 'utf8'), /live|hosted/);
+  assert.deepEqual([index.PATH_TOKENS.local, index.PATH_TOKENS.hosting], [['count', 'spec'], ['spec']]);
+  write('engine/operations/a-live.js', "require('./a-run.js');\nmodule.exports = { id: 'a.run' };\n");
+  assert.deepEqual(catalog.operationRequires(root), ['a-live.js requires a-run.js']);
+  for (const name of ['a-run.js', 'nowhere.js', '../features/live.js', null]) {
+    named(name);
+    assert.throws(() => catalog.readCatalog(root), /hostedModule .* must match a file/, String(name));
+  }
+});
+
 test('an operation\'s implementation is the requires its file makes inside a function, with those of a shared file it uses; one that requires another operation\'s file is reported', () => {
   const root = plant();
   const write = (rel, text) => fs.writeFileSync(path.join(root, rel), text);
