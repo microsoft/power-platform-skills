@@ -12,18 +12,25 @@ tools:
   - create
   - edit
   - apply_patch
+  - mcp__plugin_canvas-apps_canvas-authoring__list_controls
   - mcp__canvas-authoring__list_controls
   - canvas-authoring/list_controls
+  - mcp__plugin_canvas-apps_canvas-authoring__describe_control
   - mcp__canvas-authoring__describe_control
   - canvas-authoring/describe_control
+  - mcp__plugin_canvas-apps_canvas-authoring__list_data_sources
   - mcp__canvas-authoring__list_data_sources
   - canvas-authoring/list_data_sources
+  - mcp__plugin_canvas-apps_canvas-authoring__get_data_source_schema
   - mcp__canvas-authoring__get_data_source_schema
   - canvas-authoring/get_data_source_schema
+  - mcp__plugin_canvas-apps_canvas-authoring__list_apis
   - mcp__canvas-authoring__list_apis
   - canvas-authoring/list_apis
+  - mcp__plugin_canvas-apps_canvas-authoring__describe_api
   - mcp__canvas-authoring__describe_api
   - canvas-authoring/describe_api
+  - mcp__plugin_canvas-apps_canvas-authoring__search_stock_images
   - mcp__canvas-authoring__search_stock_images
   - canvas-authoring/search_stock_images
 ---
