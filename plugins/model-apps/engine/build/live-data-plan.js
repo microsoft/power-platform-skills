@@ -40,8 +40,9 @@ const { seededSecuredTables } = require('./writer/field-security-steps.js');
 // What the step would stop at, known for certain:
 //   table-missing       no such table                       column-not-secured  a column the spec secures is not secured
 //   rows-refused        rows it refuses: two that are one under a text key, two that need one id, parents in a circle, a parent in a table it seeds later
-//   status-reason       a row with a custom status reason: its value is known only to a run that has just made the reason (buildSeedGroup), so
-//                       the step alone stops at the table, even when every row is there
+//   status-reason       a row with a status reason the live table does not have: a build of the spec makes it, never the step, which stops at the
+//                       table even when every row is there. One the table has is planned at its live value and state (liveReasons); the step reads
+//                       none itself, so who runs it for an approval hands it those (dataModel.statusReasonValues), which the rows to send hold
 
 // The reads a plan makes, so that a spec of many tables, or a key thousands of rows share, ends: a table takes about a dozen, and each page
 // after the first of a lookup is one more. A table over either bound is not decided.
@@ -180,6 +181,47 @@ async function solutionOf(spec, reader) {
 // Web API takes (vendor/cds-maker-sdk.core.cjs, the bulk create's rows).
 const asInserted = (body) => Object.fromEntries(Object.entries(body).map(([name, value]) => [name, Array.isArray(value) && value.every((v) => typeof v === 'number') ? value.join(',') : value]));
 
+// The status reasons a table's rows name, as the live table has them, from the one read of its choice columns (planTable): { values, unknown, doubts,
+// found }. Any language's label of an option names it: exactly, else but for its case, as lint takes a row's label.
+//   values    what buildSeedGroup takes: each label as the rows write it -> { value, stateCode }. A label in `unknown` or `doubts` has no number: the
+//             rows can still be built and looked up, and nothing is approved
+//   unknown   labels no option has: a build makes the reason first
+//   doubts    label -> 'partial' (the answer does not say: an option without a label, or this one's state), 'ambiguous' (two options are called so), or
+//             'value' (below)
+//   found     what a person is shown and approves: [{ reason, label, value, state, differs }]. The LIVE option is used, whatever the spec says of it, since
+//             a build leaves a reason that is there as it is; `differs` says where the spec's author wrote another value or state. What a build gives a
+//             reason whose value or state is left out (statusReasonTargets) is nobody's word, and no difference.
+const STATUS_COLUMNS = ['statuscode', 'statecode'];
+function liveReasons(e, labels, live) {
+  const answer = { values: Object.create(null), unknown: [], doubts: new Map(), found: [] };
+  const targets = statusReasonTargets(e);
+  // The step compares a key over the status by the reasons the spec declares, by their very label and declared state (contract/sample-row-key.js
+  // wholeKeyRepeat), so two rows that are one there under the live option would pass it. Such a key is decided only where the two agree.
+  const keyed = (e.alternateKeys || []).some((key) => (key.columns || []).some((column) => STATUS_COLUMNS.includes(lower(column))));
+  for (const label of labels) {
+    answer.values[label] = { value: null, stateCode: null };
+    const called = (same) => live.filter((option) => option.labels.some(same));
+    const exact = called((l) => l === label);
+    const hits = exact.length ? exact : called((l) => lower(l) === lower(label));
+    const [option] = hits;
+    // The later of two declared under one label, as a build records them.
+    const declared = targets.filter(({ statusReason }) => statusReason.label === label).pop();
+    const target = declared || targets.find(({ statusReason }) => lower(statusReason.label) === lower(label));
+    if (!option && live.every((o) => o.labels.length)) { answer.unknown.push(label); continue; }
+    const doubt = !option || !Number.isInteger(option.state) ? 'partial'
+      : hits.some((o) => o.value !== option.value) ? 'ambiguous'
+        : keyed && (!declared || declared.stateCode !== option.state) ? 'value' : null;
+    if (doubt) { answer.doubts.set(label, doubt); continue; }
+    answer.values[label] = { value: option.value, stateCode: option.state };
+    const differs = !target ? [] : [
+      ...(typeof target.statusReason.value === 'number' && target.value !== option.value ? [{ what: 'value', spec: target.value }] : []),
+      ...(target.statusReason.state !== undefined && target.stateCode !== option.state ? [{ what: 'state', spec: target.stateCode }] : []),
+    ];
+    answer.found.push({ reason: label, label: option.shown, value: option.value, state: option.state, differs });
+  }
+  return answer;
+}
+
 // Each option value one row would send, held to the live table's options: it has the form its column takes (a number, or a multi-select's
 // comma-separated text), every number is an option there, and a label the author wrote means that number by the build's own judgement of a label
 // against an environment (filter-labels.js judgeLabel). `labels` are the spec's, by column: only one of them is a label, so '100' is one where the
@@ -190,8 +232,8 @@ function optionsUsed({ spec, e, labels, authored, body, attributes }) {
   const used = [];
   for (const [name, value] of Object.entries(body)) {
     const column = lower(name);
-    // A custom status reason stops the step (planTable), so what its columns would hold is not judged.
-    if (value === null || value === undefined || (authored.statusReason && ['statuscode', 'statecode'].includes(column))) continue;
+    // The state of a status reason goes with it (liveReasons), so the reason alone is what a person approves.
+    if (value === null || value === undefined || (authored.statusReason && column === 'statecode')) continue;
     const live = attributes.get(column);
     const declared = (e.columns || []).find((c) => c && typeof c.schemaName === 'string' && lower(c.schemaName) === column);
     if (!live) {
@@ -226,7 +268,10 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   const { logical, table, records } = tableRows;
   const facts = { table, stops: [], undecided: [] };
   const rows = records.map((_, row) => ({ row, state: 'undecided' }));
-  const notDecided = (what, why) => { facts.undecided.push({ what, why }); return why; };
+  const notDecided = (what, why) => {
+    if (!facts.undecided.some((u) => u.what === what && u.why === why)) facts.undecided.push({ what, why });
+    return why;
+  };
   // Every row not decided otherwise is not decided for the reason given.
   const answered = (why, bound = null) => ({ facts: { ...facts, rows: rows.map((r) => (r.state === 'undecided' ? { row: r.row, state: r.state, why: r.why || why } : { row: r.row, state: r.state })) }, bound: facts.undecided.length || facts.stops.length ? null : bound });
 
@@ -257,14 +302,31 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   let typed;
   let e;
   let group;
+  // Read once, whatever asks for it: { attributes, why }, `why` null when the whole list was answered.
+  let choices = null;
+  const choicesOf = () => (choices = choices || readChoiceAttributes(reader, logical, { languageCode: spec.languageCode })
+    .then((read) => ({ attributes: read.attributes || new Map(), why: read.state === 'ok' && read.complete ? null : reader.why() })));
+  const named = new Set(records.filter((record) => record.statusReason).map((record) => String(record.statusReason)));
+  let reasons = { values: Object.create(null), unknown: [], doubts: new Map(), found: [] };
+  if (named.size) await choicesOf(); // here, not below: a run that ended is no refused row
   try {
     typed = withSampleKeyTypes(spec, keyTypes, { tables: [tableRows] });
     e = typed.entities.find((x) => lower(x.schemaName) === logical);
-    // The values the data-model phase gives the declared reasons (entity-provision.js applyStatusReasons), only so that the rows can be built and
-    // looked up: the step alone has none, and stops.
-    if (tableRows.records.some((record) => record.statusReason)) facts.stops.push('status-reason');
-    const reasons = Object.assign(Object.create(null), Object.fromEntries(statusReasonTargets(e).map(({ statusReason, value, stateCode }) => [statusReason.label, { value, stateCode }])));
-    group = buildSeedGroup({ spec: typed, e, records: sampleRecordsFor(typed, e), statusReasonValues: { [logical]: reasons } });
+    if (named.size) {
+      const { attributes, why } = await choicesOf();
+      // Every table has a status with at least one option, so an answer without one is no whole answer, and says of no reason that it is not there.
+      const status = attributes.get('statuscode');
+      const live = status && status.kind === 'Status' ? status.options : [];
+      if (live.length) reasons = liveReasons(e, named, live);
+      else {
+        notDecided('values', why || 'partial');
+        for (const label of named) reasons.values[label] = { value: null, stateCode: null };
+      }
+      for (const doubt of reasons.doubts.values()) notDecided('values', doubt);
+      if (reasons.unknown.length) facts.stops.push('status-reason');
+      if (reasons.found.length) facts.statusReasons = reasons.found;
+    }
+    group = buildSeedGroup({ spec: typed, e, records: sampleRecordsFor(typed, e), statusReasonValues: { [logical]: reasons.values } });
     selfReferenceWaves(logical, group.records, String);
     // The SDK makes the binds of the whole group before it looks a row up, so one to a table that comes later stops the step even when both rows are there:
     // "Cannot resolve bind '...': parent '...'[0] has no created id" (vendor/cds-maker-sdk.core.cjs, seedRecordGraph). Two tables that refer to each other are taken as the spec lists them.
@@ -301,13 +363,13 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   // The option values matter for the rows that would be sent; one that is there is left as it is.
   const used = new Map();
   if (rows.some((r) => r.state === 'undecided')) {
-    const choices = await readChoiceAttributes(reader, logical, { languageCode: spec.languageCode });
-    if (choices.state !== 'ok' || !choices.complete) return answered(notDecided('values', reader.why()));
+    const { attributes, why: unread } = await choicesOf();
+    if (unread) return answered(notDecided('values', unread));
     const labels = choiceValueMap(e, typed);
     const doubts = new Set();
     for (const { row } of rows.filter((r) => r.state === 'undecided')) {
-      const options = optionsUsed({ spec: typed, e, labels, authored: records[row], body: group.records[row].body, attributes: choices.attributes });
-      const doubt = typeof options === 'string' ? options : miscasedBinds(typed, e, [records[row]]).length ? 'value' : null;
+      const options = optionsUsed({ spec: typed, e, labels, authored: records[row], body: group.records[row].body, attributes });
+      const doubt = reasons.doubts.get(String(records[row].statusReason)) || (typeof options === 'string' ? options : miscasedBinds(typed, e, [records[row]]).length ? 'value' : null);
       if (doubt) { rows[row].why = doubt; doubts.add(doubt); continue; }
       rows[row].state = 'missing';
       for (const option of options) used.set(`${option.column}=${option.value}`, option);
@@ -315,7 +377,7 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
     for (const why of doubts) notDecided('values', why);
   }
   return answered(undefined, {
-    table: logical, tableId: definition.MetadataId, entitySet: found.set, owner: facts.owner, key: facts.key, options: [...used.values()],
+    table: logical, tableId: definition.MetadataId, entitySet: found.set, owner: facts.owner, key: facts.key, options: [...used.values()], ...(facts.statusReasons ? { statusReasons: facts.statusReasons } : {}),
     rows: rows.map(({ row, state }) => {
       const { body, binds } = group.records[row];
       const key = String(body[facts.key]);

@@ -95,7 +95,7 @@ to name in the design document, in the words `envUrl` gives it. It is text: no p
 ## The sample-data plan
 
 A hosted `data.plan` answers what adding the spec's sample rows would do in the environment now, by the sample-data step ALONE, as
-`data.add` runs it: no table, column or status reason is made first, as a whole build would. It is the same name as the
+`data.add` runs it: no table, column or status reason is made first, as a whole build would; a status reason that is there is looked up. It is the same name as the
 command line's and another operation: `engine/operations/catalog/data.plan.json` names a `hostedModule`, the file a hosted
 engine runs, describes and loads under that name in place of the command line's. Only the public entry, `engine/index.js`, names
 the list of such files (`engine/hosted-operations.js`), so the command line cannot load one. The command line's `data.plan` counts the rows
@@ -130,7 +130,13 @@ lookup and its option values stand. What would stop the step is in the table's `
 | `table-missing` | the table is not there |
 | `column-not-secured` | a column the spec secures is there, and not secured |
 | `rows-refused` | two rows are one under the key, two rows state one id and it is needed for both (one that is there under another id does not need it), their parents go in a circle, or a row refers to a row of a table the step comes to later (two tables that refer to each other), which has no id yet |
-| `status-reason` | a row has a `statusReason`. The step takes a reason's value from the run that made the reason, and alone it has none. It stops at the table even when every row is there |
+| `status-reason` | a row has a `statusReason` that no option of the live table is called: a build of the spec makes it first. It stops the table even when every row is there |
+
+A `statusReason` the live table has is planned at its LIVE value and state, whatever the spec says of it, and listed in the table's `statusReasons`
+(and in `approval`): `{ reason, label, value, state, differs }`. `differs` names the value or the state the spec's author wrote where it is another one,
+with that number (`{ what, spec }`): **show it before the approval**, a state above all, since the row is then active or inactive. A value or state the
+spec leaves out is no difference. Two options of that name, or one whose state was not answered, are `undecided`. The step reads no reason itself, so a
+host that adds the rows hands it these, after planning again: another value, state or label is another approval.
 
 What is not decided is in its `undecided`, as `{ what, why }`:
 

@@ -12,7 +12,7 @@
 // `enabledKinds`. Those same rules keep the request small.
 //
 // WHAT AN APPROVAL IS BOUND TO is `approval`, whole: the environment, the app and its solution, and for each table its id, key and owner, the
-// option values used with their live labels, the rows to add as they would be sent, and the ids of those already there. It is in the
+// option values used with their live labels, the status reasons with their live values and states, the rows to add as they would be sent, and the ids of those already there. It is in the
 // answer only when `status` is 'ready', so an answer with anything undecided has nothing to approve. The engine signs nothing: the host
 // binds its own receipt to it, and plans again before it writes.
 
@@ -24,6 +24,11 @@ const { planSampleData } = lazyFunctions(() => require('../build/live-data-plan.
 
 const ROW_STATES = Object.freeze(['present', 'missing', 'undecided']);
 const OWNERS = Object.freeze(['app', 'other']);
+// A status reason the rows name, as the live table has it. `differs`: the value or state the spec's author wrote for it, where that is another one.
+const STATUS_REASONS = R.list(R.object({
+  reason: R.authored, label: R.requested, value: R.requested, state: R.requested,
+  differs: R.list(R.object({ what: R.engine(['value', 'state']), spec: R.scalar })),
+}));
 const REASONS = Object.freeze(['forbidden', 'failed', 'partial', 'limit', 'ambiguous', 'no-key', 'value', 'refused']);
 
 module.exports = {
@@ -75,6 +80,7 @@ module.exports = {
       owner: R.engine(OWNERS),
       key: R.authored,
       stops: R.list(R.engine(['table-missing', 'rows-refused', 'column-not-secured', 'status-reason'])),
+      statusReasons: STATUS_REASONS,
       undecided: R.list(R.object({ what: R.engine(['table', 'owner', 'key', 'columns', 'rows', 'values']), why: R.engine(REASONS) })),
       rows: R.list(R.object({ row: R.count, state: R.engine(ROW_STATES), why: R.engine(REASONS) })),
     })),
@@ -89,6 +95,7 @@ module.exports = {
         owner: R.engine(OWNERS),
         key: R.authored,
         options: R.list(R.object({ column: R.authored, value: R.scalar, label: R.requested })), // a value may be negative
+        statusReasons: STATUS_REASONS,
         rows: R.list(R.object({
           row: R.count,
           state: R.engine(ROW_STATES),
