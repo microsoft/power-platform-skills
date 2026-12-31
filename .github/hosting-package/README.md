@@ -10,6 +10,9 @@ build and check its own side. Nothing here is part of the installed plugin.
 | `engine-schema.js` | Makes it from the engine's own descriptors: `--write` rewrites it, `--check` says whether it is current |
 | `port-shapes.js` | The shape of each port, for `engine-schema.js` |
 | `hash-examples.json` | Values with their canonical text and SHA-256, and values that must be refused, for a digest that two languages compute |
+| `cases.json` | The cases of the hosting contract that are shown in this repository: by what, and what is still missing |
+| `portable-cases.json` | Cases as data: a request, the replies of an environment, the exact answer, the exact requests |
+| `portable-runner.js` | Runs one of them in the realm of the engine, also in the script engine of a service |
 
 ## Read the schema
 
@@ -31,6 +34,18 @@ build and check its own side. Nothing here is part of the installed plugin.
 
 Everything in `accept` gives that text and that digest. Everything in `refuse` is refused before anything is hashed, by the `rules` at the top.
 This engine makes no digest yet, so its side of `refuse` has **not run**. A test here only holds each example to the fault it names.
+
+## Run the cases
+
+A host offers an operation only when every case that applies to it is `proven` here, and its own cases too. `partly` and `open` are not passed.
+
+Run the portable cases in the script engine you use: evaluate `engine.js`, the SDK file and `portable-runner.js` in one realm, hand over a case as
+text, and read `passed`. They are recorded from real runs over the test environment of the suite. To record them again, from
+`evals/model-apps/suite`:
+
+```
+node scripts/tests/helpers/portable-cases-record.js --write
+```
 
 ## When the engine changes
 

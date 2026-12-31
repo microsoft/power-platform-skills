@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1356 stamped files.
+1357 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -23,7 +23,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | features | 120 | 5 | 2 | 10 | 0 | 137 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 100 | 3 | 0 | 10 | 0 | 113 |
-| hosts | 135 | 4 | 18 | 9 | 0 | 166 |
+| hosts | 135 | 4 | 19 | 9 | 0 | 167 |
 | support | 51 | 4 | 8 | 1 | 0 | 64 |
 | teardown | 35 | 7 | 5 | 2 | 0 | 49 |
 
@@ -1359,6 +1359,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - guard
     - `engine/tests/host-signed-reads.test.js`
     - `engine/tests/host-signed-signer.test.js`
+    - `scripts/tests/hosts/hosting-package-cases.test.js`
     - `scripts/tests/hosts/hosting-package-ports.test.js`
     - `scripts/tests/hosts/hosting-package-schema.test.js`
   - pin
