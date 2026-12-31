@@ -696,7 +696,7 @@ pages-only and is checked after the apply by the build's mandatory page verify, 
 hashes recorded in the snapshot (`snapshot-index.js`). Before a build relies on `sitemapProjection`, its URL rule
 must change: it drops every URL host, not only the environment's, and lowercases case-sensitive paths. Tests:
 form-placement collision, page dual-hash, sitemap normalization, and that no product module loads the file
-(`scripts/tests/projection.test.js`).
+(`scripts/tests/build/projection.test.js`).
 
 ## Phase submodes + phase-local publish
 On `--changed-only`, phases run in restricted submodes — forms `fieldReconcileOnly` (no promote/

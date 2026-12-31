@@ -18,7 +18,7 @@ const call = (url, extra = {}) => ({ method: 'GET', url, headers: {}, body: unde
 const send = (url, extra = {}) => ({ method: 'GET', url, headers: { ...SIGNED }, body: undefined, ...extra });
 
 // Requests of the recorded download as they left the HTTP client, framed exactly as on the wire (the GUIDs replaced and some
-// long $select lists shortened; scripts/tests/read-policy-download-wire.test.js replays the whole download and checks every one). The SDK frames a query two ways: its query
+// long $select lists shortened; scripts/tests/download/read-policy-download-wire.test.js replays the whole download and checks every one). The SDK frames a query two ways: its query
 // builder percent-encodes each value, while some reads (the app's current layer, the form and site map layers) send the filter
 // text as is, with literal spaces.
 const V90 = `${ORIGIN}/api/data/v9.0`;

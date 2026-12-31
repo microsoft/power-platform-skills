@@ -374,7 +374,7 @@ const oneAppNamedByBearer = [
 // that holds the bearer: the plan quotes the name in the page step's line. (It quotes it in the step's error too, when the page
 // cannot be looked up; that text also quotes the URL of the failed read, so it is not a scenario here — the output rule leaves a
 // quoted URL's query out, an approved change, and the scenario could not compare equal with a tree from before it.
-// scripts/tests/bearer-echo-stand-in.test.js records that run itself.)
+// scripts/tests/cli/bearer-echo-stand-in.test.js records that run itself.)
 const PAGE_MANIFEST = /^\/api\/data\/v9\.\d\/webresourceset\?\$select=content/;
 const manifestWithBearer = {
   method: 'GET', path: PAGE_MANIFEST, nth: 1,

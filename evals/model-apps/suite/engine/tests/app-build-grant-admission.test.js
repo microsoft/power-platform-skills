@@ -257,7 +257,7 @@ test('a paged or malformed privilege map refuses a keyed apply before the constr
 });
 
 // The shared answers (scripts/tests/helpers/privilege-map-cases.js) the privilege map refuses or accepts, here at admission; the send
-// site runs the same table (scripts/tests/privilege-map-both-sites.test.js). A refused one is answered with the existing wording before
+// site runs the same table (scripts/tests/features/privilege-map-both-sites.test.js). A refused one is answered with the existing wording before
 // anything behind admission, sends only GET requests and changes nothing; an accepted one is admitted and its build runs.
 const { CASES, PADDED_SOURCE_CASES, padOwnRead } = require('../../scripts/tests/helpers/privilege-map-cases.js');
 const AT_ADMISSION = { granted: 'contoso_task', unrelated: 'contoso_unrelated' };

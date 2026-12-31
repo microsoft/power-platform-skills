@@ -6,7 +6,7 @@
 // An answer that is not a complete envelope for the operation asked never agrees, and an operation that throws under both
 // profiles is a crash, not an agreement.
 //
-// Shared by the plugin's own test (scripts/tests/engine-profile-agreement.test.js, a few specs in Node) and the two-host parity eval
+// Shared by the plugin's own test (scripts/tests/engine-core/engine-profile-agreement.test.js, a few specs in Node) and the two-host parity eval
 // (evals/model-apps/engine, every App Spec, and the hosting profile in a strict realm as well), so the two judge alike.
 //
 // The safe projection (engine/safe-envelope.js) turns each validator or lint line into a finding
