@@ -1117,6 +1117,38 @@ test('rows that refer to one another, refused as duplicates of rows this account
   assert.deepEqual([r.ok, r.code], [false, 'SAMPLE_DATA_STATE_UNREAD'], r.message);
 });
 
+// The words a server has for a duplicate id in the first insert after a column was added (live-verified), and for others of the kind.
+const SQL = (number) => json(400, { error: { code: '0x80073002', message: ` Sql error: The operation attempted to insert a duplicate value for an attribute with a unique constraint. CRM ErrorCode: -2147012606 Sql ErrorCode: -2146232060 Sql Number: ${number}` } });
+test('an id that is there, told as a SQL error right after a column was added, is the same duplicate; the same words with no row under the ids are another rule\'s', LIMIT, async () => {
+  const keyed = CHILDREN.map((row, i) => ({ ...row, contoso_name: `E${i}` }));
+  for (const [what, set, held] of [['rows without a key', '/contoso_logs/', isInsert], ['rows with a key below them', '/contoso_entrys/', isEntryInsert]]) {
+    const org = createLifecycleOrg(), build = maker(org), s = spec(NO_KEY, { entries: keyed });
+    await build(spec(null));
+    let late = null;
+    assert.equal((await build(s, (req) => { if (!held(req)) return null; late = req; return RESET; })).code, 'SAMPLE_DATA_OUTCOME_UNKNOWN', what);
+    let sent = 0;
+    const r = await build(s, async (req) => { if (!held(req)) return null; sent += 1; if (sent > 1) return null; await org.request(late); assert.equal((await org.request(req)).statusCode, 412, set); return SQL(2627); });
+    assert.deepEqual([r.ok, sent, notes(org), childrenOf(org)], [true, 1, ['first', 'second'], BOUND], `${what}: ${r.message}`);
+    assert.ok(r.said.includes(set === '/contoso_logs/' ? THERE_SAID(2) : THERE_SAID(3, 'contoso_entry')), r.said.join('\n'));
+  }
+  // Another row has the value of an alternate key, say: no row is there under the ids, so the build ends on the refusal, as it always did.
+  for (const [what, held, answer, read] of [
+    ['rows without a key', isInsert, SQL(2627), null], ['rows with a key', isEntryInsert, SQL(2627), null], ['another number, rows with a key', isEntryInsert, SQL(2601), null],
+    ['a read the table is closed to', isInsert, SQL(2627), refusal(403, '0x80040220')],
+  ]) {
+    const org = createLifecycleOrg(), build = maker(org);
+    await build(spec(null));
+    const r = await build(spec(NO_KEY, { entries: keyed }), (req) => (held(req) ? answer : read && isAnchorRead(req) ? read : null));
+    assert.deepEqual([r.ok, r.code, childrenOf(org).length], [false, 'CONNECTION_ERROR', 0], `${what}: ${r.message}`);
+    assert.match(r.message, /HTTP 400/, what);
+  }
+  // A row under the id that this account may not read is told so by its own words.
+  const org = createLifecycleOrg(), build = maker(org);
+  await build(spec(null));
+  const r = await build(spec(NO_KEY), (req) => (isInsert(req) ? SQL(2627) : isAnchorRead(req) ? refusal(403, '0x80048306') : null));
+  assert.deepEqual([r.ok, r.said], [true, [NO_KEY_SAID(2), UNSURE_SAID(2)]], r.message);
+});
+
 // A build whose first part another build's insert came before, to an account that is shown none of the rows; `read(at)` answers its reads by id, `at` from 1.
 async function hiddenFirst(rows, read) {
   const org = createLifecycleOrg(), one = maker(org);

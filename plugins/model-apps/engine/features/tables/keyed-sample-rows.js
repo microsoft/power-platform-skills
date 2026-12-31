@@ -11,7 +11,7 @@ const { sampleRowKeyAdvice } = require('../../contract/sample-row-key.js');
 const { refusal } = require('../../support/refusal.js');
 const { keyFoldOf, SAMPLE_DATA_MATCH_AMBIGUOUS } = require('./sample-key-answers.js');
 const { hashedId } = require('./sample-row-ids.js');
-const { runEnded, whyUnread, unreadHalt, answeredRefusal, refusedAsDuplicate, tableOf, ownFacts, keyOf, parentsOf, presentIds, written, unread, lookUpRows } = require('./sample-row-reads.js');
+const { runEnded, whyUnread, unreadHalt, answeredRefusal, refusedAsDuplicate, toldBySql, tableOf, ownFacts, keyOf, parentsOf, presentIds, written, unread, lookUpRows } = require('./sample-row-reads.js');
 
 const lower = (name) => String(name).toLowerCase();
 const KEYED = 'model-apps/sample-rows/keyed/v1'; // the first line of the text an id is the hash of (sample-row-ids.js)
@@ -77,6 +77,7 @@ async function keyedRows(provision, { e, facts, made, who, entitySetFor, sayTher
         throw unreadHalt(`Dataverse refused the sample rows of ${e.schemaName} as duplicates, and whether they are there could not be read (${why}). None of them was added. Run the command again once the environment answers.`, read.unread, why);
       }
       const missing = wave.filter((i) => !idText(read.ids[i]));
+      if (missing.length === wave.length && toldBySql(refused)) return null; // no row explains it, so another rule refused them
       const found = wave.length - missing.length;
       if (!missing.length) {
         sayThere(wave.length);

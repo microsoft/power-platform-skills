@@ -83,10 +83,13 @@ function insertedIds(res) {
 }
 // What the service answered an insert, read from the answer as it came, for whoever judges a refusal: its status, its code, and whether an earlier send of the same
 // request may have run (http-client.js HTTP_SEND_HISTORY, on the body of an answer that is not a success), undefined when nothing says. The SDK hands on none of them for a 412.
+// `sqlNumber` only where the message ends with one: `... CRM ErrorCode: -2147012606 Sql ErrorCode: -2146232060 Sql Number: 2627`.
 function insertAnswer(res) {
   const { answerStatus, answerBody, answerFailure } = require('./dataverse-requests.js');
   const history = (answerBody(res) || {})[HTTP_SEND_HISTORY];
-  return { status: answerStatus(res), code: (answerFailure(res) || {}).code, earlierAmbiguous: history ? history.earlierAmbiguous : undefined };
+  const { code, message } = answerFailure(res) || {};
+  const [, sqlNumber] = /\bSql Number: (\d+)\b/.exec(message) || [];
+  return { status: answerStatus(res), code, earlierAmbiguous: history ? history.earlierAmbiguous : undefined, ...(sqlNumber ? { sqlNumber } : {}) };
 }
 // Joins the ids an insert handed back (`got`, one per row of it, in order) to the rows at `indexes`: answers the step's map of ids and their rows with
 // this insert's added, or null when one id is not proved to be its row's - and then none of them is. Each must be usable, and:

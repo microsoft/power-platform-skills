@@ -3,7 +3,7 @@
 // does not say is, in words, and which refusal of an insert is a duplicate's. It decides nothing of what is added.
 const { sampleRowsResolved } = require('../../contract/app-spec.js');
 const { odataLit } = require('../../contract/odata.js');
-const { requestClientOf, failureChain } = require('../../transport/dataverse-requests.js');
+const { requestClientOf, failureChain, answerFailure } = require('../../transport/dataverse-requests.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { RETRY, retryPolicyFor } = require('../../transport/retry-policy.js');
 const { foldedKeyAnswers, keyFoldOf } = require('./sample-key-answers.js');
@@ -95,12 +95,21 @@ function unread(table, failure, stage, what, below = table, ownIds = false) {
     + 'Run the command again once the environment answers, or run it without --sample-data.', failure, why);
 }
 
-/** Whether an insert's refusal is the one of a row that is there already under the id it was sent with. */
-const refusedAsDuplicate = ({ status, code }) => status === 412 && lower(code) === '0x80040237';
+/**
+ * Whether an insert's refusal can be the one of a row that is there already under the id it was sent with. Live-verified for CreateMultiple:
+ *   412 { "error": { "code": "0x80040237", "message": "A record with matching key values already exists." } }
+ *   400 { "error": { "code": "0x80073002", "message": "Sql error: ... a duplicate value for an attribute with a unique constraint. ... Sql Number: 2627" } }     in the first insert after a column was added
+ * Neither names the row, and either can be another rule's, so what is there is always read. The second is SQL's own word for any unique constraint
+ * (https://learn.microsoft.com/sql/relational-databases/errors-events/mssqlserver-2627-database-engine-error; 2601 is a unique index's, which an alternate key is): without a row under one of the ids it is not taken for a duplicate.
+ */
+const refusedAsDuplicate = (refused) => (refused.status === 412 && lower(refused.code) === '0x80040237') || toldBySql(refused);
+const toldBySql = ({ status, code, sqlNumber }) => status === 400 && lower(code) === '0x80073002' && sqlNumber === '2627';
+/** Whether the answer to a read by id says that the row is there and this account may not read it: 403 with this code. A row that is not there answers 404, and any other 403 is the table's, whatever the id. */
+const isHiddenRow = (row) => Boolean(row) && row.status === 403 && lower((answerFailure(row) || {}).code) === '0x80048306';
 
 /** Whether an insert was answered with a refusal: not one after which it may have run (408, 425, a 5xx, or an earlier send that was not answered), nor the service's limits (429). */
 const answeredRefusal = (refused) => Boolean(refused) && refused.earlierAmbiguous === false && refused.status >= 400 && refused.status < 500 && ![408, 425, 429].includes(refused.status);
 
 const parentsOf = (records) => records.flatMap((row) => [].concat((row && row.$parent) || [], (row && row.$parents) || [])).filter((b) => b && b.entity);
 
-module.exports = { keyOf, runEnded, goesOn, ok, tableOf, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, answeredRefusal, parentsOf };
+module.exports = { keyOf, runEnded, goesOn, ok, tableOf, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, parentsOf };

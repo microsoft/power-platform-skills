@@ -52,7 +52,7 @@ const { BuildHalt } = require('../../transport/halt.js');
 const { refusal } = require('../../support/refusal.js');
 const { RETRY } = require('../../transport/retry-policy.js');
 const { SAMPLE_DATA_MATCH_AMBIGUOUS } = require('./sample-key-answers.js');
-const { keyOf, runEnded, goesOn, ok, tableOf, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, answeredRefusal, parentsOf } = require('./sample-row-reads.js');
+const { keyOf, runEnded, goesOn, ok, tableOf, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, parentsOf } = require('./sample-row-reads.js');
 const { anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, groupThere, madeTableFacts } = require('./sample-row-ids.js');
 
 const lower = (name) => String(name).toLowerCase();
@@ -232,7 +232,7 @@ async function decideRefused(provision, { e, spec, keyless, rowIds, refused, set
   // A row under any of the ids says that somebody's rows are there. When the read shows none, the first row's is asked for by itself: its answer tells one this account may not read from one that is not there.
   // The duplicate can be another row of the group than the first, too, where somebody removed that one: an account shown not to read every row (`inPart`) cannot tell.
   const said = found && found.there && found.there.some(Boolean) ? { anchored: true }
-    : await anchorRefusal(provision, { setOf: () => set, anchor: { column, id: ids[waves[0][0]] }, refused }) || (found && ids.length > 1 && keyless.inPart ? { unconfirmed: true } : null);
+    : await anchorRefusal(provision, { setOf: () => set, anchor: { column, id: ids[waves[0][0]] }, refused }) || (found && ids.length > 1 && keyless.inPart && !toldBySql(refused) ? { unconfirmed: true } : null);
   if (!said) return null;
   const entry = { state: 'left', ...said, ...(keyless.problem ? { problem: keyless.problem } : {}), ...(keyless.ownIds ? { ownIds: true } : {}) };
   // Another refusal than a duplicate's says nothing of the rows but the first one's. Where a later wave was still to be added, the others are read now: the other build may have added its first wave only, and
@@ -257,7 +257,6 @@ async function decideRefused(provision, { e, spec, keyless, rowIds, refused, set
  */
 async function hiddenOrStop(provision, { e, table, set, column, ids, later }) {
   const { mapLimit } = require('../../support/map-limit.js');
-  const { answerFailure } = require('../../transport/dataverse-requests.js');
   const client = requestClientOf(provision);
   const twice = later.find((i) => ids[i] !== null && ids.indexOf(ids[i]) !== ids.lastIndexOf(ids[i]));
   const shown = await mapLimit(later, 8, async (i) => {
@@ -266,7 +265,7 @@ async function hiddenOrStop(provision, { e, table, set, column, ids, later }) {
     let failure;
     try {
       const row = await client.get(`/${set}(${odataGuid(id)})?$select=${column}`);
-      if ((ok(row) && lower(row.body[column]) === id) || (row && row.status === 403 && lower((answerFailure(row) || {}).code) === '0x80048306')) return true;
+      if ((ok(row) && lower(row.body[column]) === id) || isHiddenRow(row)) return true;
       if (row && [403, 404].includes(row.status)) return false;
       failure = { status: row && row.status };
     } catch (thrown) {
@@ -326,7 +325,7 @@ async function anchorRefusal(provision, { setOf, anchor, refused }) {
   try {
     const row = await requestClientOf(provision).get(`/${await setOf()}(${anchor.id})?$select=${anchor.column}`);
     if (ok(row)) return lower(row.body[anchor.column]) === anchor.id ? { anchored: true } : null;
-    return row && row.status === 403 && refusedAsDuplicate(refused) ? { unconfirmed: true } : null;
+    return row && row.status === 403 && refusedAsDuplicate(refused) && (!toldBySql(refused) || isHiddenRow(row)) ? { unconfirmed: true } : null;
   } catch (thrown) {
     if (runEnded(thrown)) throw thrown;
     return null; // the step then stops on the insert's own refusal
