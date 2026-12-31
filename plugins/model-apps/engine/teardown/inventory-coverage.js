@@ -1,10 +1,17 @@
 'use strict';
-// Which of the things inside a table (inventory.js INSIDE_A_TABLE) the platform's answer about the TABLE itself is proven to speak for: whether
-// `RetrieveDependenciesForDelete` of a table names what still needs one of its columns, keys, relationships, forms, views or charts.
+// What the hosted teardown preview (inventory.js) may take as proven, in one place.
 //
-// Only a check in a live environment proves one, so none is listed yet. A part that is not listed is never taken for free of dependents: each form,
-// view and chart is then asked about itself, and the columns, keys and relationships, which are too many for that, leave the table undecided.
-// So until they are listed, no app with a table of its own can be approved.
-const TABLE_ANSWER_COVERS = Object.freeze([]);
+// TABLE_ANSWER_COVERS: the parts of a table whose users outside it the platform's answer about the TABLE itself names, saved and published
+// (`RetrieveDependenciesForDelete`, type 1). Live-verified on 9.2.26112 for these four, each used by a view, form or dashboard of another table or app
+// and by nothing else. A form, view or chart that were not listed would be asked about by itself; columns are too many for that.
+//   relationships  NOT covered: a lookup on another table, in a form or view there, is not named. A table that is removed answers for its own lookups as
+//                  for any column of it; one on a table that stays is an item of its own, asked about by itself; and what only joins the link
+//                  table of an N:N is named by no answer at all, so those views are looked for (transport/teardown-inventory-reads.js `linkViewsSaved`).
+//   keys           not shown either way: nothing that refers to a key could be made. A table that has one is not decided.
+const TABLE_ANSWER_COVERS = Object.freeze(['columns', 'forms', 'views', 'charts']);
 
-module.exports = { TABLE_ANSWER_COVERS };
+// Whether something PROVES that a build of this app made a table or relationship. That the app's solution holds it does not: what a maker added by hand is
+// there too. Nothing that this preview reads proves it yet, so none is, and each is undecided (`origin-unproven`) until it is.
+const provesOrigin = () => false;
+
+module.exports = { TABLE_ANSWER_COVERS, provesOrigin };

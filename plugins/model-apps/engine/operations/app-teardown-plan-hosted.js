@@ -6,7 +6,7 @@
 //
 // A NATIVE operation, handed one view, a read session: no page-ownership record, delete, publish or write. Everything is read once
 // (teardown/inventory-discover.js), decided once (teardown/inventory.js), and both the answer and the digest are made from that one decision.
-// Generative pages, command buttons, row summaries and process flows are not removed by it yet; an app that has one is 'undecided'.
+// Generative pages, row summaries and process flows are not removed by it yet; an app that has one is 'undecided'. A table with a command button is kept.
 //
 // Statuses: 'ready', with the digest; 'nothing', none of it is there; 'undecided', something was not read whole (`unread` says which reads), is
 // ambiguous, or is of a kind this preview does not remove yet - then there is no digest, so nothing to approve; 'not-ours', the app or its solution
@@ -24,7 +24,7 @@ const { fieldSecurityTeardownNotes } = lazyFunctions(() => require('../contract/
 const { planTeardown } = lazyFunctions(() => require('../teardown/plan.js'));
 const { discoverInventory } = lazyFunctions(() => require('../teardown/inventory-discover.js'));
 const { kindOf, nameOf, tableOf } = lazyFunctions(() => require('../teardown/inventory.js'));
-const coverage = lazyFunctions(() => ({ covers: () => require('../teardown/inventory-coverage.js').TABLE_ANSWER_COVERS }));
+const coverage = lazyFunctions(() => ({ proven: () => { const { TABLE_ANSWER_COVERS, provesOrigin } = require('../teardown/inventory-coverage.js'); return { covers: TABLE_ANSWER_COVERS, provesOrigin }; } }));
 
 const DIGEST_VERSION = 1;
 const KINDS = Object.freeze(['app', 'pages', 'dashboard', 'buttons', 'business-rule', 'process-flow', 'form', 'role', 'chart', 'view', 'default-views', 'relationship', 'row-summary', 'visualization', 'table', 'web-resource', 'global-choice', 'solution']);
@@ -32,16 +32,16 @@ const OUTCOMES = Object.freeze({ remove: 'removed', goes: 'removed-with-table', 
 const REASONS = Object.freeze([
   // kept
   'other-solution', 'other-app', 'solution-missing', 'built-in-solution', 'managed', 'existing', 'not-custom', 'other-publisher', 'not-in-solution', 'part-of-table',
-  'used-by-app', 'needed-by', 'in-other-solution', 'has-own-process', 'holds-kept', 'table-stays', 'default-view', 'last-main-form', 'no-other-form', 'still-holds', 'no-marker', 'created-by-other', 'modified-by-other',
+  'used-by-app', 'needed-by', 'in-other-solution', 'has-own-process', 'holds-kept', 'holds-button', 'table-stays', 'default-view', 'last-main-form', 'no-other-form', 'still-holds', 'no-marker', 'created-by-other', 'modified-by-other',
   // undecided: a read, then what the reads say, then what this preview does not remove yet
   'forbidden', 'failed', 'partial', 'limit', 'app-use-unread', 'dependents-unread', 'version-unread', 'ownership-unread',
   'ambiguous', 'other-item', 'pin-missing', 'two-sitemaps', 'navigation-unclear', 'navigation-unreadable', 'needed-by-undecided', 'table-undecided', 'holds-undecided',
-  'contents-unproven', 'pages', 'buttons', 'row-summary', 'origin-unproven',
+  'contents-unproven', 'pages', 'row-summary', 'origin-unproven',
 ]);
 const CONTENTS = Object.freeze(['rows', 'columns', 'keys', 'relationships', 'forms', 'views', 'charts']);
 // The reads that may be missing, as transport/teardown-inventory-reads.js names them, and the answer itself.
 const READS = Object.freeze([
-  'solution', 'appSaved', 'appPublished', 'components', 'links', 'sitemapSaved', 'sitemapPublished', 'sitemapNamedSaved', 'sitemapNamedPublished', 'tables', 'workflows', 'holders', 'solutionNames', 'forms', 'views',
+  'solution', 'appSaved', 'appPublished', 'components', 'links', 'sitemapSaved', 'sitemapPublished', 'sitemapNamedSaved', 'sitemapNamedPublished', 'tables', 'inside', 'linkViewsSaved', 'linkViewsPublished', 'workflows', 'holders', 'solutionNames', 'forms', 'views',
   'charts', 'buttons', 'summaries', 'models', 'relationships', 'lookup', 'webResources', 'dashboards', 'pinned', 'choice', 'caller', 'rootUnit', 'roles', 'roleUse', 'usage', 'dependents', 'answer',
 ]);
 
@@ -152,7 +152,7 @@ module.exports = {
     const outcome = await ports.session.read(async (sessions, themes, bindApp, origin) => {
       // Both of the app's identities: the reads then hold the environment's app to the same two (teardown/inventory.js appRefusal).
       if (!bindApp({ uniqueName: app, appId })) return { other: nothing(`app '${app}' is not the app the host opened this preview for, so nothing was read`) };
-      return { origin, ...(await discoverInventory(plan, spec, sessions.app.dataverse, { solutionId, appId, covers: coverage.covers() })) };
+      return { origin, ...(await discoverInventory(plan, spec, sessions.app.dataverse, { solutionId, appId, ...coverage.proven() })) };
     });
     for (const owner of outcome.retained) owner.release();
     if (outcome.status !== 'ok' || outcome.leaks.length || outcome.retained.length || outcome.quarantined.length) {
@@ -190,7 +190,7 @@ module.exports = {
       id: R.requested,
       outcome: R.engine(Object.values(OUTCOMES)),
       reason: R.engine(REASONS),
-      effects: R.list(R.object({ action: R.engine(['deactivate', 'activate', 'make-default', 'delete']), kind: R.engine(['app', 'sitemap', 'dashboard', 'workflow', 'form', 'role', 'chart', 'view', 'relationship', 'table', 'web-resource', 'global-choice', 'solution']), id: R.requested })),
+      effects: R.list(R.object({ action: R.engine(['deactivate', 'activate', 'publish', 'make-default', 'delete']), kind: R.engine(['app', 'sitemap', 'dashboard', 'workflow', 'form', 'role', 'chart', 'view', 'relationship', 'table', 'web-resource', 'global-choice', 'solution']), id: R.requested })),
       backing: R.object({ name: R.requested }),
       alsoIn: R.list(R.requested),
       includes: R.list(R.engine(CONTENTS)),

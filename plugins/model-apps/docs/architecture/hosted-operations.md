@@ -236,8 +236,9 @@ A hosted `app.teardown.plan` answers what removing one app would remove now, wha
 approval can be bound to. The command line's, of the same name, lists the steps and lets the platform refuse what is still in use when they
 run; it is unchanged (`hostedModule`, as for the sample-data plan above).
 
-**Its hosting cell is off.** What the platform's answer about a table says of the things inside it was not checked in a live environment yet.
-`TABLE_ANSWER_COVERS` (`engine/teardown/inventory-coverage.js`) lists what was, and is empty; until it is filled, a table of the app is undecided.
+**Its hosting cell is off.** Nothing it reads proves yet that a build made a table or a relationship (`provesOrigin`, `engine/teardown/inventory-coverage.js`):
+the solution holds what a maker added by hand as well. So each is undecided (`origin-unproven`), and with it every app that has a table.
+The same file lists what the platform's answer about a table was shown to cover: the users of its columns, forms, views and charts.
 
 - **Input:** `{ spec, solutionId, appId }`, the two ids from the host's own record. When the environment's app or solution of those names is another one,
   managed, or for the solution gone, all is kept and nothing more is read. What a hosted build cannot make yet is no reason to refuse a
@@ -256,7 +257,7 @@ tooling too) and proven to be used by nothing that stays. What stays protects wh
 |---|---|---|
 | `ready` | all of it was read and decided, and there is something to remove | yes |
 | `nothing` | nothing is there to remove | no |
-| `undecided` | something was not read whole (`unread`), is ambiguous, or is of a kind this preview does not remove yet: a generative page, a command button on a table that would go, a row summary, a process flow, a lookup on a table that stays | no |
+| `undecided` | something was not read whole (`unread`), is ambiguous, or is of a kind this preview does not remove yet: a generative page, a row summary, a process flow, a table, a lookup on a table that stays | no |
 | `not-ours` | the app or the solution is not the one the host named | no |
 
 Each of `items` has `kind`, `name`, `outcome` (`removed`, `removed-with-table`, `absent`, `kept`, `undecided`) and, for the last two, a `reason`:
@@ -264,6 +265,7 @@ Each of `items` has `kind`, `name`, `outcome` (`removed`, `removed-with-table`, 
 | `reason` of a kept item | |
 |---|---|
 | `used-by-app`, `needed-by` | another app holds it (`usedBy`), or something that stays still needs it (`neededBy`) |
+| `holds-button` | a command button is on the table: the platform refuses to delete a table that has one, and the preview removes none |
 | `holds-kept`, `has-own-process` | a table with something in it, or a relationship at its end, that must stay; or that a rule or flow runs on which is not the app's |
 | `table-stays`, `still-holds` | it is on a table that stays; the solution still holds something of the app that stays |
 | `not-in-solution`, `part-of-table`, `other-publisher`, `managed`, `not-custom`, `existing` | it is not the app's |
@@ -274,18 +276,33 @@ Each of `items` has `kind`, `name`, `outcome` (`removed`, `removed-with-table`, 
 `beside` lists the forms, views and charts the spec does not name, another maker's among them. A business rule is an item of its own, with its
 own `effects`. What the solution holds beside the app is in `other` and is not removed.
 
+**What the platform's answers do not say** was measured, and is read otherwise:
+- a view that joins only the link table of an N:N is named by no answer about dependents, and is broken once the table is gone. Such views are looked
+  for by the link table's name in their query, in both layers, and count as users (`neededBy`). A maker's personal views are not looked for;
+- another maker's N:N to a table that stays loses its links without a refusal, so it keeps the table;
+- the list of what apps hold keeps the rows of every earlier layer of an app for good. Only a layer that an app has now counts as an app. What a layer
+  holds that no app is answered for is asked about by itself: an app that this account cannot open is named there;
+- the apps of a role are cut without a word to those this account can open. The answer about the role's dependents is not;
+- a table with an alternate key is undecided (`contents-unproven`): nothing that refers to a key could be made to try it.
+
 **A process flow is not decided** (`origin-unproven`), and with it the table it runs on. A build adds a flow it finds under the spec's name to its own
 solution, whoever made it, so being in the solution, on a table of the app, or named `new_...` proves nothing. One that is shown to be somebody
 else's is kept: a managed one, or one that another solution holds too (`in-other-solution`, and `alsoIn` names them). `backing` names the
 table that would go with the flow: it holds where every record stands in it.
 
-**A lookup on a table that stays is not decided either**, for the same reason: the solution also holds a lookup a maker added by hand, and removing one
+**A lookup on a table that stays is not decided either**, for the same reason, and removing one
 takes its column, with every row's value, off a table that stays. The table it looks up stays undecided with it. One
 that is managed, reused by the spec or not in the solution is kept. A lookup between two tables that both go goes with them.
 
 **A change to something that stays is an effect of its own**, held to the same rules: the form that is switched on or made the default in place of
-those that go, one for each table and once. The command line does more there: it switches on
-every other main form of the table and makes the first the default, whoever's they are.
+those that go, one for each table and once. A form that was switched on is in force only after a `publish` of its table, which puts every other saved
+change of that table in force too, so that is an effect as well. The command line does more there, and less: it switches on every other main form of
+the table and makes the first the default, whoever's they are, and publishes nothing.
+
+**For the removal that is to replay the effects**, each measured: the delete of an app leaves its navigation, which has an effect of its own; a rule must
+be switched off first, that changes its version and its activated copy's, and the copy stays until it is deleted itself (the version `as-left`: read
+again after the removal's own change); a table made again under its name has another id, so a table is deleted by its id; and a flow whose delete is
+refused stays switched off.
 
 **The digest covers** the engine's version, the spec, the environment, the app with its layers and navigation, the solution, every effect in its order
 with the version of the row, and what each decision rests on. The host adds who approved, until when, and for one use, and previews again before
@@ -293,8 +310,8 @@ anything is removed: another digest is another decision.
 
 **Limits.** A preview makes at most 1,000 requests and reads at most 20 pages of a list, and its lists hold at most 10,000 entries. What meets one is
 `undecided`, and `unread` says which read it was, with `limit`: its `kind` (`requests`, `pages`, `entries`), the `maximum`, and how much was
-`observed`, at least. It costs one request for each thing that would be removed, sent four at a time, and about twenty-three beside them; a
-request that the transport sends again is counted once. How long that takes is for the host to measure against its own time limit.
+`observed`, at least. It costs one request for each thing that would be removed, sent four at a time, one for each table, and about twenty-five beside them, and
+one for each thing an earlier layer of an app holds; a request that the transport sends again is counted once. How long that takes is for the host to measure against its own time limit.
 
 `scripts/tests/teardown/teardown-plan-hosted.test.js` holds each of these, the numbers, and the effects to the command line's.
 

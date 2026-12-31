@@ -15,6 +15,8 @@ const XML = '<SiteMap><Area Id="a"><Group Id="g"><SubArea Id="s" Entity="contoso
 function matcher(filter) {
   const link = /^appmoduleroles_association\/any\(x:x\/roleid eq ([0-9a-f-]+)\)$/.exec(filter);
   if (link) return (row) => (row.roles || []).includes(link[1]);
+  // `contains(<column>,'<text>') or ...`: any letter case.
+  if (filter.startsWith('contains(')) { const parts = [...filter.matchAll(/contains\((\w+),'((?:[^']|'')*)'\)/g)]; return (row) => parts.some(([, column, text]) => String(row[column] || '').toLowerCase().includes(text.toLowerCase())); }
   const tokens = filter.match(/'(?:[^']|'')*'|[()]|[^\s()]+/g);
   let at = 0;
   const value = (text) => (text.startsWith("'") ? text.slice(1, -1).replace(/''/g, "'").toLowerCase() : text === 'null' ? null : /^\d+$/.test(text) ? Number(text) : text.toLowerCase());
@@ -34,7 +36,7 @@ function matcher(filter) {
 const LISTS = Object.freeze({
   solutions: 'solutions', solutioncomponents: 'components', [`appmodules${SAVED}`]: 'apps', appmodules: 'publishedApps', appmodulecomponents: 'usage',
   [`sitemaps${SAVED}`]: 'sitemaps', sitemaps: 'publishedSitemaps', EntityDefinitions: 'tables', RelationshipDefinitions: 'relationships', [`systemforms${SAVED}`]: 'forms',
-  [`savedqueries${SAVED}`]: 'views', [`savedqueryvisualizations${SAVED}`]: 'charts', workflows: 'workflows', [`webresourceset${SAVED}`]: 'webResources',
+  [`savedqueries${SAVED}`]: 'views', savedqueries: 'publishedViews', [`savedqueryvisualizations${SAVED}`]: 'charts', workflows: 'workflows', [`webresourceset${SAVED}`]: 'webResources',
   businessunits: 'units', roles: 'roles', appactions: 'buttons', aiskillconfigs: 'summaries', msdyn_aimodels: 'models',
 });
 
@@ -46,7 +48,7 @@ function teardownOrg(size = {}) {
   const { tables = 2, forms = 2, views = 1, charts = 1, choices = 1, webResources = 1, roles = 1, dashboards = 1, rules = 1, otherApps = 1, componentsOfOthers = 3 } = size;
   let next = 100;
   const id = () => { next += 1; return `00000000-0000-4000-8000-${String(next).padStart(12, '0')}`; };
-  const org = { lists: Object.fromEntries(Object.values(LISTS).map((name) => [name, []])), choices: new Map(), columns: new Map(), dependents: new Map(), ids: {}, root: ROOT };
+  const org = { lists: Object.fromEntries(Object.values(LISTS).map((name) => [name, []])), choices: new Map(), columns: new Map(), keys: new Map(), dependents: new Map(), ids: {}, root: ROOT };
   const { lists, ids } = org;
   let stamp = 0;
   const row = (list, value) => { stamp += 1; const made = { '@odata.etag': `W/"${stamp}"`, ...value }; list.push(made); return made; };
@@ -147,6 +149,11 @@ function teardownOrg(size = {}) {
     const [path, query = ''] = at.split(/\?(.*)/s);
     const lookup = /^EntityDefinitions\(LogicalName='(\w+)'\)\/Attributes\(LogicalName='(\w+)'\)$/.exec(path);
     if (lookup) return org.columns.has(`${lookup[1]}.${lookup[2]}`) ? { status: 200, body: { MetadataId: org.columns.get(`${lookup[1]}.${lookup[2]}`), LogicalName: lookup[2] } } : { status: 404, body: { error: { code: '0x0', message: 'not found' } } };
+    const inside = /^EntityDefinitions\(LogicalName='(\w+)'\)$/.exec(path);
+    if (inside) {
+      const links = org.lists.relationships.filter((one) => one.IntersectEntityName && [one.Entity1LogicalName, one.Entity2LogicalName].includes(inside[1]));
+      return { status: 200, body: { LogicalName: inside[1], Keys: (org.keys.get(inside[1]) || []).map((SchemaName) => ({ SchemaName })), ManyToManyRelationships: links } };
+    }
     if (path === 'WhoAmI()') return { status: 200, body: { UserId: ME } };
     const dependents = /^RetrieveDependenciesForDelete\(ObjectId=([^,]+),/.exec(path);
     if (dependents) return { status: 200, body: { value: (org.dependents.get(dependents[1]) || []).map(([type, objectid, parent = null]) => ({ dependentcomponentobjectid: objectid, dependentcomponenttype: type, dependentcomponentparentid: parent })) } };

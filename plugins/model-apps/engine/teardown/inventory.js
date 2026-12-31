@@ -13,26 +13,26 @@
 // that is kept for another reason hides it. With a gap nothing is approved (operations/app-teardown-plan-hosted.js).
 //
 //   facts    name -> { rows, complete, why } of each list (transport/teardown-inventory-reads.js), every row with the columns asked for, and `gaps`,
-//            `sitemaps`, `lookups`, `choices`, `caller`, `roles` and `roleUse` as inventory-discover.js answers them. Without `usage`, `uses` says
+//            `sitemaps`, `inside`, `linkViews`, `lookups`, `choices`, `caller`, `roles`, `roleUse` and `layerNames` as inventory-discover.js answers them. Without `usage`, `uses` says
 //            whose use to read; without `dependents`, `asks` says whose dependents.
-//   covers   TABLE_ANSWER_COVERS (inventory-coverage.js)
+//   covers, provesOrigin   inventory-coverage.js
 
 const { SDK_ROLE_MARKER, dashboardNameKey } = require('../contract/app-spec.js');
 const { concreteVersion } = require('../contract/row-version.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
-const { currentLayerRows } = require('../managed/app-components.js');
 const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { navigationGenPageIds } = require('../features/app/sitemap-pages.js');
 const { manifestResourceName } = require('../features/pages/manifest.js');
 const { pinProblem } = require('../features/forms/form-lookup.js');
+const { recordsOf, low, byText, UNREAD } = require('./inventory-records.js');
 const { settleRoleRows, roleDeleteVerdict } = require('./delete-outcomes.js');
 const { TYPE, FLOW, HELD_BY_APPS, summaryName, modelName } = require('../transport/teardown-inventory-reads.js');
 
 const RANK = Object.freeze({ absent: 0, remove: 0, goes: 0, undecided: 1, keep: 2 });
-const UNREAD = Object.freeze({ rows: Object.freeze([]), complete: false, why: 'failed' });
-// What a table holds beside its rows, which the platform deletes with it.
-const INSIDE_A_TABLE = Object.freeze(['columns', 'keys', 'relationships', 'forms', 'views', 'charts']);
-// The three of them that are listed: their list, its id and table columns, and the component's type.
+// What an effect's version is when an effect before it changes the row (live-verified for a rule, its activated copy and a flow): the one read at
+// approval is refused then, so the removal reads the row again after its own change, and nothing else may have changed it.
+const AS_LEFT = 'as-left';
+// What of a table is listed: their list, its id and table columns, and the component's type.
 const LISTED_INSIDE = Object.freeze([
   { part: 'forms', kind: 'form', id: 'formid', on: 'objecttypecode', type: TYPE.form },
   { part: 'views', kind: 'view', id: 'savedqueryid', on: 'returnedtypecode', type: TYPE.view },
@@ -45,57 +45,15 @@ const RULE = 2; // workflow.category of a business rule
 const ROLE_REASONS = Object.freeze({ shared: 'used-by-app', 'ownership-unreadable': 'ownership-unread', 'association-unreadable': 'app-use-unread', 'version-unknown': 'version-unread' });
 const KINDS = Object.freeze({ genpage: 'pages', businessRules: 'business-rule', businessProcessFlows: 'process-flow', commands: 'buttons', resetDefaultViews: 'default-views', columnVisualization: 'visualization', aiSummary: 'row-summary', globalChoice: 'global-choice', webResource: 'web-resource' });
 
-const low = (value) => (typeof value === 'string' ? value.toLowerCase() : '');
 const bare = (value) => low(value).replace(/[{}]/g, '');
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' && dashboardNameKey(a) === dashboardNameKey(b); // as the service compares names
-const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const versionOf = (row) => concreteVersion(row['@odata.etag']);
 const kindOf = (step) => KINDS[step.kind] || step.kind;
 const nameOf = ({ target: t }) => t.columnLogical || t.logical || t.name || t.schemaName || t.uniqueName || t.entity || t.entityLogical || t.entityLogicalName || 'pages';
 const tableOf = ({ target: t }) => low(t.entity || t.entityLogical || t.entityLogicalName) || undefined;
 
-// The records of a list by id, in the order of their ids, each by its current row: { byId, complete, why }. A record whose rows do not say which is
-// the current one leaves the list incomplete: it could be the one that was asked about.
-function recordsOf(list, column) {
-  const read = list || UNREAD;
-  const groups = new Map();
-  for (const row of read.rows) groups.set(low(row[column]), [...(groups.get(low(row[column])) || []), row]);
-  const byId = new Map();
-  let known = true;
-  for (const [id, rows] of [...groups].sort(([a], [b]) => byText(a, b))) {
-    const current = currentLayerRows(rows);
-    if (current.length === 1) byId.set(id, current[0]); else known = false;
-  }
-  return { byId, complete: read.complete && known, why: read.why || (known ? null : 'partial') };
-}
-
-/** Null when the spec's solution is the one the host named, else { status: 'not-ours' | 'undecided', why }. Asked before anything else is read. */
-function solutionRefusal(spec, facts, solutionId) {
-  if (isRestrictedSolution(spec.solution.uniqueName)) return { status: 'not-ours', why: 'built-in-solution' };
-  const read = recordsOf(facts.solution, 'solutionid');
-  if (!read.complete || read.byId.size > 1) return { status: 'undecided', why: read.why || 'ambiguous' };
-  const [found] = read.byId;
-  if (found === undefined) return { status: 'not-ours', why: 'solution-missing' };
-  if (found[0] !== low(solutionId)) return { status: 'not-ours', why: 'other-solution' };
-  return found[1].ismanaged ? { status: 'not-ours', why: 'managed' } : null;
-}
-
-/**
- * The same for the app: null too when there is none. The lookups are by the unique name and by the id the host named together, so another app under
- * the name, and the host's app under another name, are both seen.
- */
-function appRefusal(facts, { appId, uniqueName }) {
-  const [saved, published] = [recordsOf(facts.appSaved, 'appmoduleid'), recordsOf(facts.appPublished, 'appmoduleid')];
-  const short = [saved, published].find((read) => !read.complete);
-  if (short) return { status: 'undecided', why: short.why };
-  const rows = [...facts.appSaved.rows, ...facts.appPublished.rows];
-  if (rows.some((row) => low(row.appmoduleid) !== low(appId) || low(row.uniquename) !== low(uniqueName))) return { status: 'not-ours', why: 'other-app' };
-  if (published.byId.size > saved.byId.size) return { status: 'undecided', why: 'partial' }; // the saved layer holds every app
-  return rows.some((row) => row.ismanaged) ? { status: 'not-ours', why: 'managed' } : null;
-}
-
 /** The decision (see the header): { items, uses, asks, gaps, other, layers, evidenceOf }, the items in the order of `plan` (plan.js planTeardown). */
-function decideInventory(plan, spec, facts, { covers }) {
+function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
   const gaps = [...(facts.gaps || [])];
   const cache = {};
   const records = (name, column) => {
@@ -114,7 +72,7 @@ function decideInventory(plan, spec, facts, { covers }) {
   // not asked about; `holders`: the tables it goes with, or is on; `effects`: what the removal does, in order; `ours`: it is the app's, so the
   // solution stays when it does.
   const add = (step, state, reason = null, more = {}) => {
-    const item = { step, kind: kindOf(step), name: nameOf(step), table: tableOf(step), state, reason, things: [], also: [], effects: [], usedBy: new Set(), neededBy: new Map(), holders: [], tables: [], ours: state === 'remove' || state === 'goes', ...more };
+    const item = { step, kind: kindOf(step), name: nameOf(step), table: tableOf(step), state, reason, things: [], also: [], effects: [], usedBy: new Set(), neededBy: new Map(), holders: [], tables: [], links: [], ours: state === 'remove' || state === 'goes', ...more };
     items.push(item);
     return item;
   };
@@ -157,10 +115,15 @@ function decideInventory(plan, spec, facts, { covers }) {
         if (value.ismanaged) raise(item, 'keep', 'holds-kept');
       }
     }
-    if (buttonsOf(logical).length) raise(item, 'undecided', 'buttons');
+    // The platform refuses to delete a table while a command button is on it (live-verified), whoever made that, and this preview removes none. A column
+    // visualization does the same: the table's own answer names it, as something that needs the table.
+    if (buttonsOf(logical).length) raise(item, 'keep', 'holds-button');
     if (!buttons.complete) raise(item, 'undecided', buttons.why);
     if (!workflows.complete) raise(item, 'undecided', workflows.why);
-    if (['columns', 'keys', 'relationships'].some((part) => !covers.includes(part))) raise(item, 'undecided', 'contents-unproven');
+    const inside = facts.inside.get(logical) || UNREAD;
+    if (!inside.row) raise(item, 'undecided', inside.why || 'partial');
+    else item.links.push(...inside.row.ManyToManyRelationships.map((one) => ({ id: low(one.MetadataId), table: low(one.IntersectEntityName), other: [one.Entity1LogicalName, one.Entity2LogicalName].map(low).find((end) => end !== logical) || logical })));
+    if (!covers.includes('columns') || (inside.row && inside.row.Keys.length && !covers.includes('keys'))) raise(item, 'undecided', 'contents-unproven');
   };
   const byTable = new Map();
   const findTable = (step) => {
@@ -177,6 +140,7 @@ function decideInventory(plan, spec, facts, { covers }) {
     // rootcomponentbehavior 0: the table with all it holds; 1 and 2 say that only parts of it are the solution's.
     if (whole.rootcomponentbehavior !== 0) return add(step, 'keep', 'part-of-table', { id });
     const item = add(step, 'remove', null, { id, effects: [{ action: 'delete', kind: 'table', id }] });
+    if (!provesOrigin('table', id)) raise(item, 'undecided', 'origin-unproven');
     takeTable(item, logical, id);
     return item;
   };
@@ -304,8 +268,10 @@ function decideInventory(plan, spec, facts, { covers }) {
     const item = found(step, TYPE.workflow, id, row, { ...how, deletes: 'workflow' });
     if (item.state !== 'remove') return item;
     if (row.statecode === 1) item.effects.unshift({ action: 'deactivate', kind: 'workflow', id, version: item.version });
+    // Neither switching the rule off nor deleting it removes its activated copy (live-verified), and switching off changes both rows.
     for (const [copy, value] of copies) item.effects.push({ action: 'delete', kind: 'workflow', id: copy, version: versionOf(value) });
     if (item.effects.some((effect) => effect.version === null)) raise(item, 'undecided', 'version-unread');
+    if (row.statecode === 1) for (const effect of item.effects) if (effect.action === 'delete' && effect.version !== null) effect.version = AS_LEFT;
     return item;
   };
   const findRoles = (step) => {
@@ -353,7 +319,8 @@ function decideInventory(plan, spec, facts, { covers }) {
     });
     if (column) item.things.push({ type: TYPE.column, id: column, ask: true });
     if (owners.some((table) => table && table.state === 'undecided' && !table.ours)) raise(item, 'undecided', 'table-undecided');
-    raise(item, 'undecided', 'origin-unproven');
+    if (!provesOrigin('relationship', id)) raise(item, 'undecided', 'origin-unproven');
+    if (!isLookup) item.links = [{ id, table: low(row.IntersectEntityName) }];
     item.changes = on.filter((logical) => goingTable(logical).length === 0);
     item.watches = owners.filter((table) => table && table.ours);
     return item;
@@ -391,11 +358,11 @@ function decideInventory(plan, spec, facts, { covers }) {
     app: (step) => { appItem = findApp(step); },
     genpage: findPages,
     dashboard: (step) => findNamed(step, records('dashboards', 'formid'), TYPE.form, (row) => row.type === FORM_TYPES.dashboard && same(row.name, step.target.name), { pinned: step.target.dashboardId, many: true, deletes: 'dashboard' }),
-    // Buttons are kept in rows that outlive their table, and may be another maker's: any one leaves its table undecided (takeTable).
+    // Buttons are kept in rows that block the removal of their table, and may be another maker's: any one keeps its table (takeTable), and stays with it.
     commands: (step) => {
       const logical = tableOf(step);
       if (goingTable(logical).length === 0) return findWithTable(step);
-      return buttonsOf(logical).length ? add(step, 'undecided', 'buttons') : missing(step, buttons);
+      return buttonsOf(logical).length ? add(step, 'keep', 'table-stays') : missing(step, buttons);
     },
     businessRules: (step) => findProcess(step, RULE),
     businessProcessFlows: (step) => findProcess(step, FLOW),
@@ -440,9 +407,9 @@ function decideInventory(plan, spec, facts, { covers }) {
     if (!facts.usage) { uses.add(id); return { state: 'later', apps: [] }; }
     const users = [...(usersOf.get(`${type}|${id}`) || [])];
     const app = appItem.state;
-    const apps = users.filter((layer) => !layers.has(layer) || (app === 'keep' && item !== appItem));
+    const apps = users.filter((layer) => (layers.has(layer) ? app === 'keep' && item !== appItem : facts.layerNames.has(layer)));
     const unknown = !facts.usage.complete || !facts.usage.asked.has(id);
-    return { apps, state: apps.length ? 'held' : unknown ? 'unread' : users.length && app === 'undecided' && item !== appItem ? 'open' : 'free' };
+    return { apps, unnamed: users.some((layer) => !layers.has(layer) && !facts.layerNames.has(layer)), state: apps.length ? 'held' : unknown ? 'unread' : users.length && app === 'undecided' && item !== appItem ? 'open' : 'free' };
   };
   // `RetrieveDependenciesForDelete` answers what still needs a component, one row each, e.g.
   //   { "dependentcomponentobjectid": "...", "dependentcomponenttype": 26, "dependentcomponentparentid": "<the table it is on>", ... }
@@ -451,21 +418,36 @@ function decideInventory(plan, spec, facts, { covers }) {
     if (!facts.usage) return { state: 'later', needs: [] };
     if (!facts.dependents) { asks.set(id, type); return { state: 'later', needs: [] }; }
     const read = facts.dependents.get(id);
-    const outside = (read ? read.rows : []).map((row) => ({ type: row.dependentcomponenttype, id: low(row.dependentcomponentobjectid), parent: low(row.dependentcomponentparentid) }))
-      .filter((one) => one.id !== id && !removed.has(one.id) && !removed.has(one.parent));
+    return outsideOf((read ? read.rows : []).map((row) => ({ type: row.dependentcomponenttype, id: low(row.dependentcomponentobjectid), parent: low(row.dependentcomponentparentid) })), id, Boolean(read) && read.complete);
+  };
+  // Of `users` of the thing `id`, those that do not go as well. `whole`: whether all of its users are known.
+  const outsideOf = (users, id, whole) => {
+    const outside = users.filter((one) => one.id !== id && !removed.has(one.id) && !removed.has(one.parent));
     const needs = outside.filter((one) => !open.has(one.id) && !open.has(one.parent));
-    return { needs, state: needs.length ? 'held' : !read || !read.complete ? 'unread' : outside.length ? 'open' : 'free' };
+    return { needs, state: needs.length ? 'held' : !whole ? 'unread' : outside.length ? 'open' : 'free' };
+  };
+  // Who needs an N:N that goes: the views that join its link table, which no dependency answer names; and, for one the spec does not have, the
+  // table at its other end when that stays - somebody made that relationship, and its links go without a refusal.
+  const usersOfLink = ({ id, table, other }) => {
+    const names = new RegExp(`<(?:link-)?entity\\b[^>]*\\sname\\s*=\\s*(["'])${table}\\1`, 'i');
+    const views = facts.linkViews.flatMap((read) => read.rows).filter((view) => names.test(view.fetchxml || '')).map((view) => ({ type: TYPE.view, id: low(view.savedqueryid) }));
+    const end = byTable.get(other);
+    const itself = other === undefined ? [] : [{ type: TYPE.relationship, id, parent: end && end.ours ? end.id : null }];
+    return outsideOf([...views, ...itself], null, facts.linkViews.every((read) => read.complete));
   };
   const judgeThing = (item, thing) => {
     const use = useOf(thing, item);
     for (const layer of use.apps) item.usedBy.add(layer);
-    const need = thing.ask ? needsOf(thing) : { state: 'free', needs: [] };
+    // Held by a layer that no app is answered for: whether that is an app, only its own dependents say (inventory-discover.js).
+    const need = thing.ask || use.unnamed ? needsOf(thing) : { state: 'free', needs: [] };
     for (const { type, id } of need.needs) item.neededBy.set(id, { type, id });
     if (use.state === 'held') return raise(item, 'keep', 'used-by-app');
-    if (need.state === 'held') return raise(item, 'keep', 'needed-by');
+    if (need.state === 'held') return raise(item, 'keep', need.needs.some(({ type }) => type === TYPE.app) ? 'used-by-app' : 'needed-by');
     if (use.state === 'unread' || need.state === 'unread') return raise(item, 'undecided', use.state === 'unread' ? 'app-use-unread' : 'dependents-unread');
     return (use.state === 'open' || need.state === 'open') && raise(item, 'undecided', 'needed-by-undecided');
   };
+  // The apps a role is linked to are cut, without a word, to those this account can open (live-verified). Its dependents are not, and are asked as those of
+  // any other thing (judgeThing): an app named only there keeps the role.
   const judgeRole = (item) => {
     const use = facts.roleUse.get(item.id);
     const users = use ? [...use.saved.rows, ...use.published.rows].map((row) => low(row.appmoduleid)) : [];
@@ -499,7 +481,11 @@ function decideInventory(plan, spec, facts, { covers }) {
       const need = use.state === 'held' ? use : needsOf(thing);
       const state = [use.state, need.state].find((one) => one !== 'free') || 'free';
       if (state !== 'free') { states.add(state); continue; }
-      return { state, needs, touched: thing, effects: [...(isOn(row) ? [] : [{ action: 'activate', kind: 'form', id, version }]), ...(byDefault ? [{ action: 'make-default', kind: 'form', id, version }] : [])] };
+      // Which forms are on is a saved change that only a publish of the table puts in force, with every other saved change of that table; which one is the
+      // default is in force at once (both live-verified).
+      const [[owner] = []] = rowsOfTable(table);
+      const on = isOn(row) ? [] : [{ action: 'activate', kind: 'form', id, version }, { action: 'publish', kind: 'table', id: owner }];
+      return { state, needs, touched: thing, effects: [...on, ...(byDefault ? [{ action: 'make-default', kind: 'form', id, version: on.length ? AS_LEFT : version }] : [])] };
     }
     return { state: ['later', 'unread', 'open'].find((one) => states.has(one)) || 'unsafe', needs };
   };
@@ -511,6 +497,12 @@ function decideInventory(plan, spec, facts, { covers }) {
   const judge = (item) => {
     let changed = item.role ? judgeRole(item) : false;
     for (const thing of item.things) changed = judgeThing(item, thing) || changed;
+    for (const link of item.links) {
+      const { needs, state } = usersOfLink(link);
+      for (const { type, id } of needs) item.neededBy.set(id, { type, id });
+      if (state === 'held') changed = raise(item, 'keep', 'needed-by') || changed;
+      else if (state !== 'free') changed = raise(item, 'undecided', state === 'unread' ? 'dependents-unread' : 'needed-by-undecided') || changed;
+    }
     for (const [id, row] of workflows.byId) {
       if (!item.tables.includes(low(row.primaryentity)) || removed.has(id)) continue;
       changed = (open.has(id) ? raise(item, 'undecided', 'holds-undecided') : raise(item, 'keep', 'has-own-process')) || changed;
@@ -566,6 +558,7 @@ function decideInventory(plan, spec, facts, { covers }) {
       component: component ? component.rootcomponentbehavior : undefined,
       apps: [...(usersOf.get(`${type}|${id}`) || [])].sort(),
       ...(role ? { roleApps: [role.saved, role.published].map((layer) => layer.rows.map((row) => low(row.appmoduleid)).sort()) } : {}),
+      ...(type === TYPE.table && item.links.length ? { links: item.links.map((one) => [one.id, one.table].join('|')).sort() } : {}),
       dependents: read ? read.rows.map((row) => [low(row.dependentcomponentobjectid), row.dependentcomponenttype, low(row.dependentcomponentparentid)].join('|')).sort() : null,
     };
   }).sort((a, b) => byText(a.id, b.id));
@@ -580,4 +573,4 @@ function decideInventory(plan, spec, facts, { covers }) {
   };
 }
 
-module.exports = { decideInventory, solutionRefusal, appRefusal, kindOf, nameOf, tableOf, INSIDE_A_TABLE };
+module.exports = { decideInventory, kindOf, nameOf, tableOf };
