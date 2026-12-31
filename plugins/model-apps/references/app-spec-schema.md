@@ -2194,7 +2194,7 @@ set a custom status with `statusReason`. All are topologically inserted and boun
 - **A number column takes a number.** Write it without quotes, or leave the column out (`null` does the same). What Dataverse refuses in an `Integer`,
   `BigInt`, `Decimal`, `Double` or `Money` column is refused before anything is written, naming the table, the row and the column: any text in a
   `Decimal`, `Money` or `BigInt` column (`"12"` too), and text that is no plain number (`"lots"`, `"$12"`, `""`) or `true` in every one. An `Integer`
-  column takes `"12"` and not `"1,000"` or `"1.5"`; a `Double` column takes all three.
+  column takes a plain whole number (`"12"`) and no other text; a `Double` column takes `"1.5"` too, and not `"5%"`, `"1/2"`, `"1:30"` or a date.
 - **A lookup column takes no plain value.** `"new_customerid": "Northwind"` is refused before anything is written, since Dataverse refuses such a
   row (one with `null` or an object under the lookup's lower-case name as well, and one with text or `null` in a `Customer` column): bind the parent with `$parent`, or, for a row that is already in the environment, write
   `"new_CustomerId@odata.bind": "/new_customers(<row id>)"`, whose name before `@` is the lookup's `schemaName` exactly as the relationship writes it.

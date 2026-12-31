@@ -23,15 +23,16 @@ const NUMBER_COLUMNS = Object.freeze({
 
 // What Dataverse does with text in a column of numbers (each refusal is 400 0x80048d19 but for infinity and NaN):
 //   Decimal, Money, BigInt   takes no text at all: '12' is refused
-//   Integer                  takes '12', ' 12 ' and '+5'; refuses '1,000', '1.5', '.5', '12.' and '1e5'
-//   Double                   takes '12', ' 12 ', '+5', '1,000', '1.5', '1e5', '.5' and '12.'
+//   Integer                  takes '12', ' 12 ' and '+5', a plain whole number; refuses '1,000', '1,5', '1.5', '.5', '12.', '1e5', '5%', '2026-01-01', '1/2', '1:30'
+//   Double                   takes '12', ' 12 ', '+5', '1,000', '1.5', '1e5', '.5' and '12.'; refuses '5%', '2026-01-01', '1/2' and '1:30'
 //   each of them             refuses '', only spaces, 'lots', '12 pcs', '0x1F', '$12', '(5)', '1 000', '1.000,5', digits of another script, NaN,
 //                            infinity and true; takes null, which means no value
-// Text of another shape ('5%', '2026-01-01') was not measured and is let through where a type takes any text.
+// Text of another shape ('#5', '1_000') was not measured in a Double and is let through there.
 const TAKES_NO_TEXT = new Set(['Decimal', 'Money', 'BigInt']);
 const isNumber = (text) => /\d/.test(text) && !/[^\P{N}0-9]|\p{L}/u.test(text.replace(/(\d\.?)e(?=[+-]?\d)/i, '$1'));
 const NOT_PLAIN = /[\p{Sc}()]|\S\s+\S|\.[^,]*,/u; // a currency sign, brackets, a space inside, or a comma after the point
-const NOT_WHOLE = /[,.]|\de[+-]?\d/i;
+const WHOLE = /^[+-]?\d+$/;
+const NOT_FLOATING = /[%/:]|\d-\d/; // a percentage, a fraction, a time or a date; '1e-5' has no digit before its minus
 
 // Whether a number written without quotes, which a spec's JSON holds as a double, is the number the text says: not '9007199254740993', which
 // becomes 9007199254740992. Text that is not plain digits says nothing of it.
@@ -50,7 +51,8 @@ const numberProblem = (type, what) => (value) => {
   else if (!isNumber(text)) said = `'${value}' is not a number`;
   else if (TAKES_NO_TEXT.has(type)) said = `it does not take '${value}', which is text`;
   else if (NOT_PLAIN.test(text)) said = `'${value}' is not a plain number`;
-  else if (type === 'Integer' && NOT_WHOLE.test(text)) said = `'${value}' is not a plain whole number`;
+  else if (type === 'Double' && NOT_FLOATING.test(text)) said = `'${value}' is not a plain number`;
+  else if (type === 'Integer' && !WHOLE.test(text)) said = `'${value}' is not a plain whole number`;
   else return null;
   return { said: `is ${what}, and ${said}`, advice: keptWithoutQuotes(value) ? WRITE_A_NUMBER
     : 'Written without quotes this number would lose digits, so leave the column out of the row and set the value after the build.' };

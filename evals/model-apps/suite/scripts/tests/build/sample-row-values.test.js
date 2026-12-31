@@ -150,11 +150,12 @@ const ANY = NUMBERS.map(([type]) => type);
 const NONE = [];
 const TEXT = ['Integer', 'Double'];
 const MEASURED = [
+  ['1,5', ['Double']], ['5%', NONE], ['2026-01-01', NONE], ['1/2', NONE], ['1:30', NONE],
   ['12', TEXT], [' 12 ', TEXT], ['+5', TEXT], ['1,000', ['Double']], ['1.5', ['Double']], ['1e5', ['Double']], ['.5', ['Double']], ['12.', ['Double']], [null, ANY], [12, ANY],
   ...['', ' ', '  ', '\t', '\n', '\u00a0', 'abc', '12 pcs', 'n/a', '-', 'true', 'false', 'null', 'USD 12', '12d', '12L', 'one', '$12', '(5)', '0x1F', '1 000', '1.000,5', '\uff11\uff12', '\u0661\u0662', 'NaN', 'Infinity', '-INF', true].map((v) => [v, NONE]),
 ];
 test('every value measured live is refused before anything is written exactly where Dataverse refuses it', () => {
-  assert.equal(MEASURED.length, 38);
+  assert.equal(MEASURED.length, 43);
   for (const [type, what] of NUMBERS) for (const [value, taken] of MEASURED) {
     const { errors } = validateAppSpec(specOf(named([{ contoso_effort: 3 }, { contoso_effort: value }]), { type }), { profile: 'deploy' });
     if (taken.includes(type)) assert.deepEqual(errors, [], `${type} ${JSON.stringify(value)}`);
@@ -168,6 +169,7 @@ test('a number written as text says what is wrong with it for its column, and ne
     ['Money', '12', "and it does not take '12', which is text"], ['Decimal', '-1.50', "and it does not take '-1.50', which is text"], ['BigInt', '9007199254740991', "and it does not take '9007199254740991', which is text"],
     ['BigInt', '9007199254740993', "and it does not take '9007199254740993', which is text", LOSES], ['Decimal', '12345678901.1234567891', "and it does not take '12345678901.1234567891', which is text", LOSES],
     ['Double', '', 'and its value here is empty text'], ['Double', '$12', "and '$12' is not a plain number"], ['Integer', '1,000', "and '1,000' is not a plain whole number"], ['Integer', true, 'and true is not a number'],
+    ['Integer', '5%', "and '5%' is not a plain whole number"], ['Integer', '2026-01-01', "and '2026-01-01' is not a plain whole number"], ['Double', '5%', "and '5%' is not a plain number"], ['Double', '1:30', "and '1:30' is not a plain number"],
   ]) {
     const what = NUMBERS.find(([t]) => t === type)[1];
     await judgedEverywhere(specOf(named([{ contoso_effort: value }]), { type }), [refusal(0, 'contoso_effort', `${what} (${type})`, said, advice)], `${type} ${JSON.stringify(value)}`);
@@ -177,7 +179,7 @@ test('a number written as text says what is wrong with it for its column, and ne
 // What was not measured is not refused: a spec that may build today goes on being sent.
 test('a value Dataverse takes, or that was not measured, is accepted everywhere and sent unchanged', async () => {
   const numbers = [0, 7.5, -3, null, false, { a: 1 }];
-  const values = { Integer: ['12', ' 12 ', '+5', '-3', '007', '5%', '2026-01-01', ...numbers], Double: ['12', '1,000', '1.5', '-3.5', '1e5', '1.5E-3', '.5', '12.', '5%', '2026-01-01', ...numbers], Decimal: numbers, Money: numbers, BigInt: numbers };
+  const values = { Integer: ['12', ' 12 ', '+5', '-3', '007', ...numbers], Double: ['12', '1.5', '-3.5', '1e5', '1.5E-3', '.5', '12.', '#5', '1_000', ...numbers], Decimal: numbers, Money: numbers, BigInt: numbers };
   for (const [type] of NUMBERS) {
     const spec = specOf(named(values[type].map((v) => ({ contoso_effort: v }))), { type });
     await judgedEverywhere(spec, [], type);
