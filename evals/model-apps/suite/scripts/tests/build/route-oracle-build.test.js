@@ -925,9 +925,10 @@ test('the build recordings carry the gate boundary: screens before sends, pins, 
   // Workflow rule, resumed: the stored effect is quarantined behind the barrier.
   assert.ok(acts('workflow-rule-resumed').includes('quarantine'));
   // Managed creates: pinned and unpinned, held and released, sent under a permit that dispatched. A managed create whose answer
-  // is lost is held and never released or permitted again: its attempt stays pending, so no second create can be sent.
+  // is lost is held and never released or permitted again: its attempt stays pending, so no second create can be sent. Its table is
+  // blocked for the run too, so no later publish ships it (managed/final-outcome-veto.js).
   for (const act of ['pin', 'unpin', 'hold', 'release', 'permit', 'permit-dispatch']) assert.ok(acts('managed-create-resumed').includes(act), act);
-  assert.deepEqual([...new Set(acts('managed-create-retry'))].filter((a) => a !== 'allowTables').sort(), ['hold', 'pin', 'unpin']);
+  assert.deepEqual([...new Set(acts('managed-create-retry'))].filter((a) => a !== 'allowTables').sort(), ['blockScope', 'hold', 'pin', 'unpin']);
   // A declared dashboard's create: its draft and its dispatch noted, then screened and sent once, answered 201, and its answer
   // noted after the reply.
   const dash = linesOf('build', 'dashboard-declared-new');

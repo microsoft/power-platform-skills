@@ -1200,7 +1200,10 @@ The invocation's publication barrier carries ONE registry of final outcomes (`en
 `noteFinalOutcome`, `finalOutcomesOf`). It is filled at one choke point: on an SDK that answers typed outcomes, the
 build's provisioning SDK has its `pushArtifact`, `pushPrepared` and `pushAll` read where the build chooses that SDK
 (`engine/managed/final-outcome-veto.js`, installed by `sdk-build.js` `createCallInputs`, on the same object so the lease
-still knows its base by identity). A final answer, thrown or returned by value (a partial row, a batch item), is written
+still knows its base by identity). The attempt's solution SDK and the SDK of a view or chart create's own scope report through
+the same wrapper (`engine/gates/build-ports.js` `BESIDE`), and with no lease so do the solution SDK and an SDK's session
+family. The scopes of a workflow, a dashboard receipt and a protected configuration do not: their runner records the send,
+proves a lost one by a fresh read and holds its scope itself while it cannot. A final answer, thrown or returned by value (a partial row, a batch item), is written
 to the registry and its publish scope (its table, or a dashboard by its id) blocked on the barrier before the caller
 sees it — so before the limiter chooses the attempt's error, before any phase's catch, and for every later publish and
 the clean-up after the last attempt. The outer retry (`build-model-app.js`) never runs an attempt again once the

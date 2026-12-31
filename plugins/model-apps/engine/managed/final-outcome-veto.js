@@ -24,10 +24,10 @@
 //
 // Typed SDKs only: an SDK that answers no typed outcome (contract/typed-outcomes.js typedOutcomesOf) is handed back as it came, and
 // sdk-build.js loads this module only for a typed SDK, so an untyped route loads and runs nothing of it. The SDK the plugin ships is typed.
-const { neverResend, pushFactsOf, noteFinalOutcome, answerBeneath } = require('../support/push-facts.js');
+const { neverResend, refusedUnsent, pushFactsOf, noteFinalOutcome, answerBeneath } = require('../support/push-facts.js');
 const { rateLimitedCreate } = require('../transport/answer-evidence.js');
 const { typedOutcomesOf } = require('../contract/typed-outcomes.js');
-const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
+const { FAMILIES, familiesOf, mapFamilies } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const PUSH_MEMBERS = new Set(['pushArtifact', 'pushPrepared', 'pushAll']);
 
@@ -85,7 +85,8 @@ async function noteAll(sdk, barrier, finals, before) {
     // scope; the reconciler withholds the table for the pending create in its own words (stable-view-refusal.js refusedStop),
     // which a block here would replace with "ended refused or unknown after saving".
     const limited = error ? rateLimitedCreate(answerBeneath(error), facts.type, facts.id, facts.id) : null;
-    const scope = limited && limited.refused ? null : await scopeOf(sdk, facts, before);
+    // So is a push a gate refused before anything of it was sent: nothing of the row is on the server, and a publish of its table is as safe as before it.
+    const scope = (limited && limited.refused) || refusedUnsent(value) ? null : await scopeOf(sdk, facts, before);
     noteFinalOutcome(barrier, { type: facts.type, id: facts.id, code, scope });
     if (scope) barrier.blockScope(scope, `${facts.type} ${facts.id} (${code}: its outcome is final, so it is not sent again; read it back and review it before this is published)`);
   }
@@ -125,9 +126,32 @@ function wrapPush(sdk, state, member, live) {
   };
 }
 
-function vetoFinalPushes(sdk, barrier) {
+// The session family with its push members wrapped. A Proxy over an EMPTY target, as a lease's fence is (build-ports.js fence): the family is frozen, or is itself a Proxy
+// with no members of its own to copy. A caller reads a member by name or as own data (support/sdk-families.js), so both are answered, reported configurable.
+function sessionOver(sdk, state, members) {
+  const wrapped = new Map();
+  const member = (key, live) => {
+    if (!PUSH_MEMBERS.has(key) || typeof live !== 'function') return live;
+    if (!wrapped.has(key)) wrapped.set(key, wrapPush(sdk, state, key, live.bind(members)));
+    return wrapped.get(key);
+  };
+  return new Proxy(Object.create(null), {
+    get: (_, key) => member(key, members[key]),
+    has: (_, key) => key in members,
+    ownKeys: () => Reflect.ownKeys(members), // a wrapper over this SDK may copy the family
+    getOwnPropertyDescriptor: (_, key) => {
+      const own = Object.getOwnPropertyDescriptor(members, key);
+      return own && 'value' in own ? { value: member(key, own.value), writable: false, enumerable: own.enumerable, configurable: true } : undefined;
+    },
+  });
+}
+
+// `sdk` is the provisioning SDK, answered as it is handed. `other` is the invocation's solution SDK: with no lease it is an SDK of its own, whose pushes nothing else
+// reads; a lease routes it, and a view or chart create's own SDK, through the provisioning holder's wrapper itself (build-ports.js fence, BESIDE).
+function vetoFinalPushes(sdk, barrier, other = sdk) {
   if (!barrier || !typedOutcomesOf(sdk)) return sdk;
   const leased = sdk[LEASED_PUSHES];
+  if (typeof leased !== 'function' && other !== sdk) vetoFinalPushes(other, barrier);
   if (typeof leased === 'function') {
     // Its first install keeps this state; a later one (the same holder, a new invocation's barrier) gets it back only for wrapPush.
     const state = leased(wrapPush, { barrier });
@@ -151,6 +175,10 @@ function vetoFinalPushes(sdk, barrier) {
     if (typeof live !== 'function') continue;
     Object.defineProperty(sdk, member, { writable: true, enumerable: true, configurable: true, ...(own && 'value' in own ? own : {}), value: wrapPush(sdk, state, member, live) });
   }
+  // The session family holds the same pushes under the SDK's own functions, so it is answered with its push members wrapped too; every other member and family is the
+  // SDK's. Only on an SDK that keeps its map: a wrapper that composes one at each read (a lease's fence) answers its own, and a map put on what it wraps would be composed twice.
+  const map = () => (Object.getOwnPropertyDescriptor(sdk, FAMILIES) || {}).value;
+  if (map() !== undefined && map() === map()) Object.defineProperty(sdk, FAMILIES, { value: mapFamilies(sdk, (members, name) => (name === 'session' ? sessionOver(sdk, state, members) : members)), configurable: true });
   return sdk;
 }
 

@@ -133,16 +133,16 @@ const { FAMILIES, mapFamilies } = require('../support/sdk-families.js'); // the 
 // A Proxy over an EMPTY target, never over `value`: the views a root hands out are frozen, and a Proxy of a frozen object must answer each of its own functions unchanged. An own-data lookup
 // (support/sdk-families.js) gets fenced families and members, never `value`'s, reported configurable (an empty target's Proxy may). Each member, by name or as own data, is bound by the load-time Function.prototype.bind (no `bind` of it read; no frame of its own: the same stack).
 // An ATTEMPT lease's provisioning holder (`pushes`, apply-root-leases.js) also answers LEASED_PUSHES with `install(wrap, state)`, through which managed/final-outcome-veto.js reads its push members (one defined on this Proxy would land on its empty target, which it never reads): once
-// installed, a call of its three push members is made through `wrap`'s wrapper around the fenced member. The wrapper is looked up at the CALL, after check() - so a push member read before the install reports as one read after it, and a refused call reaches no wrapper. The first install keeps (wrap, state); a later one gets that state back for the same `wrap` only. Its session family and its own-data lookup share that binding (never `install`: only the holder answers it), so a push read through either is wrapped the same.
-const bindTo = (() => {}).call.bind((() => {}).bind), LEASED_PUSHES = Symbol.for('power-platform-skills.model-apps.leased-pushes'), PUSHES = Object.freeze(['pushArtifact', 'pushPrepared', 'pushAll']);
+// installed, a call of its three push members is made through `wrap`'s wrapper around the fenced member. The wrapper is looked up at the CALL, after check() - so a push member read before the install reports as one read after it, and a refused call reaches no wrapper. The first install keeps (wrap, state); a later one gets that state back for the same `wrap` only. Its session family and its own-data lookup share that binding (never `install`: only the holder answers it), so a push read through either is wrapped the same. A holder made `BESIDE` it - the attempt's solution SDK, the SDK of a view or chart create's own scope - never answers LEASED_PUSHES and reports its pushes through the same wrapper and state (`pushes.of`, read at the call), over its own SDK: a final answer there is noted, and its table held, as one through the provisioning SDK is. The scopes of a workflow, a dashboard receipt and a protected configuration are NOT made so: their runner records the send, proves a lost one by a fresh read and holds its scope itself while it cannot (managed/managed-feature-contract.js), so a hold placed at the answer would keep a table unpublished that the read then proved.
+const BESIDE = 'beside the provisioning SDK', bindTo = (() => {}).call.bind((() => {}).bind), LEASED_PUSHES = Symbol.for('power-platform-skills.model-apps.leased-pushes'), PUSHES = Object.freeze(['pushArtifact', 'pushPrepared', 'pushAll']);
 function fence(value, check, authority = null, pushes = null, called = () => value) { // `called`: what a function's call reaches once check() has passed
   if (typeof value === 'function') return (...args) => { const why = check(); return why ? Promise.reject(require('../transport/answer-evidence.js').markRefusedUnsent(why, authority)) : called()(...args); }; // marked: refused before any transport
   if (value === null || typeof value !== 'object') return value;
   const families = () => mapFamilies(value, (members, name) => fence(members, check, authority, name === 'session' ? pushes : null)); // each family fenced as the SDK is: a read through one is refused as by name
-  const fenced = (key, member) => { const bound = bindTo(member, value), live = fence(bound, check, authority); return pushes && PUSHES.includes(key) ? fence(bound, check, authority, null, () => (pushes.wrap ? pushes.wrap(pushes.holder, pushes.state, key, live) : bound)) : live; };
+  const fenced = (key, member) => { const bound = bindTo(member, value), live = fence(bound, check, authority); return pushes && PUSHES.includes(key) ? fence(bound, check, authority, null, () => { const { wrap, state } = pushes.of || pushes; return wrap ? wrap(pushes.holder, state, key, live) : bound; }) : live; };
   const install = (wrap, state) => { if (!pushes.wrap) Object.assign(pushes, { wrap, state }); return pushes.wrap === wrap ? pushes.state : null; };
   const holder = new Proxy(Object.create(null), {
-    get: (_, key) => { if (key === FAMILIES) return families(); if (key === LEASED_PUSHES && pushes && pushes.holder === holder) return install; const member = value[key]; return typeof member === 'function' ? fenced(key, member) : member; },
+    get: (_, key) => { if (key === FAMILIES) return families(); if (key === LEASED_PUSHES && pushes && !pushes.of && pushes.holder === holder) return install; const member = value[key]; return typeof member === 'function' ? fenced(key, member) : member; },
     has: (_, key) => key in value,
     getOwnPropertyDescriptor: (_, key) => {
       if (key === FAMILIES) { const map = families(); return map && { value: map, writable: false, enumerable: false, configurable: true }; }
@@ -239,7 +239,7 @@ function createAttemptLeases(parts) {
     if (!KINDS.includes(kind) || typeof work !== 'function') return Promise.reject(new TypeError('withAttempt: a kind (pre, attempt, post) and a work function are required'));
     const fresh = state === 'finished-ok';
     const lease = {
-      kind, phase: 'opening', view: null, tasks: new Set(), getOnly: null, releases: [], drained: false, cancelled: false,
+      kind, phase: 'opening', view: null, tasks: new Set(), pushes: kind === 'attempt' ? {} : null, getOnly: null, releases: [], drained: false, cancelled: false,
       releaseHeld: null, scoped: null, finishing: null, cleanup: null, workDone: false,
     };
     // Reserved, and its transition published, BEFORE any owner callback runs (the run's newAttempt, `scope`, the view's
@@ -276,7 +276,7 @@ function createAttemptLeases(parts) {
         const check = () => ingressRefusal(lease);
         // `fence` lets the projection fence a member itself, so the one fenced object can also go where the lease's projection
         // is not yet made (the operations a lease is minted with), and stay the same object there and on the lease.
-        const members = await project(lease.view, Object.freeze({ kind, getOnly: lease.getOnly ? lease.getOnly.client : null, adopt, fence: (value, provision) => fence(value, check, authority, provision === true && kind === 'attempt' ? {} : null), asIs: boxAsIs }));
+        const members = await project(lease.view, Object.freeze({ kind, getOnly: lease.getOnly ? lease.getOnly.client : null, adopt, fence: (value, provision) => fence(value, check, authority, !lease.pushes ? null : provision === true ? lease.pushes : provision === BESIDE ? { of: lease.pushes } : null), asIs: boxAsIs }));
         if (lease.cancelled) throw refusal(LEASE_CODES.CANCELLED, 'the lease was cancelled while it was opening');
         // Built inside the open: a member the projection cannot hand over (a getter that throws) fails the open, which frees
         // what it made and closes its scope, rather than leaving the lease opening.
@@ -597,4 +597,4 @@ function createTerminalAuthority(parts) {
   return Object.freeze({ bindValueEntrance, port });
 }
 
-module.exports = { createGetOnly, fallbackUnlessCancelled, createAttemptLeases, LEASE_CODES, createTerminalAuthority, TERMINAL_CODES };
+module.exports = { BESIDE, createGetOnly, fallbackUnlessCancelled, createAttemptLeases, LEASE_CODES, createTerminalAuthority, TERMINAL_CODES };

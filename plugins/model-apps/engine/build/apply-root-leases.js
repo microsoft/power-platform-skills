@@ -42,7 +42,7 @@
 // managedSetOf (engine/build/apply-create-drivers.js), all three of ONE drivers instance, the one whose registries know the inputs
 // it makes (on Node the process's one instance, scripts/host/build-create-drivers.js).
 
-const { createAttemptLeases, LEASE_CODES, TERMINAL_CODES } = require('../gates/build-ports.js');
+const { BESIDE, createAttemptLeases, LEASE_CODES, TERMINAL_CODES } = require('../gates/build-ports.js');
 const { createAppThemeRun } = require('../features/app/app-theme.js');
 const { joined } = require('./root-settle.js');
 const { createDryOpener } = require('./dry-opener.js');
@@ -181,7 +181,7 @@ function createRootLeases(parts) {
   const themes = createLeaseThemes({ run: root.run, client });
 
   async function project(view, made) {
-    const sdk = made.fence(view[SDKS].sdk);
+    const sdk = made.fence(view[SDKS].sdk, BESIDE);
     const provisionSdk = made.fence(view[SDKS].provisionSdk, true); // the attempt's provisioning holder: its pushes take the final-outcome veto (build-ports.js fence)
     const record = { working: false, task: null };
     const task = (name, fn) => (record.task ? record.task(name, fn) : Promise.reject(Object.assign(new Error('a task was not run: its lease is still opening'), { code: 'lease-busy' })));
@@ -255,7 +255,7 @@ function createRootLeases(parts) {
     const dry = createDryOpener({ env: input.env, closed: closedFor(record), task, store: terminals.store, capture });
     // The lease's view and chart creation port (engine/build/create-port.js), the one caller of its create pin: both are made here, once, and
     // cost nothing until a create calls them. The pin reads the draft over the create child's provision workspace (`localDraft`).
-    const runCreate = createViewChartPort({ view, run: root.run, ready, store: terminals.store, provisionOf, witness: lifecycle.viewWitness,
+    const runCreate = createViewChartPort({ view, run: root.run, ready, store: terminals.store, provisionOf: (child) => made.fence(child[SDKS].provisionSdk, BESIDE), witness: lifecycle.viewWitness,
       pin: dry.pinFor({ run: root.run, provisionOf, localDraft: readers ? readers.localDraft : null, sdk: provisionSdk }) });
     // The lease's protected configuration port is selected through the root's hookup over this lease's own solution SDK and a reader
     // of it (GET only: the port's sends go through the lease's bindings), read when it is selected, never at the mint.
