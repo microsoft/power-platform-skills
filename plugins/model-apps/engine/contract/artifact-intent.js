@@ -121,6 +121,9 @@ function fieldCellIntent(logical, opts) {
 // custom control - but validateAppSpec emits a warning so the choice is deliberate rather than accidental.
 const NON_FORM_RENDERABLE_TYPES = new Set(['BigInt']);
 
+// Whether Dataverse refuses to save a form of this type that holds a column of that type (the auto layout below; the advice of spec-lint.js).
+const refusedOnForm = (formType, columnType) => formType === 'QuickCreate' && columnType === 'File';
+
 // A span is `undefined` only when the author SAID NOTHING. An explicit 1 is preserved as 1: the
 // previous rule mapped every value <= 1 to undefined, which made "author asked for the default"
 // and "author said nothing" IDENTICAL - the opposite of what its comment claimed. The consequence
@@ -432,7 +435,7 @@ function compileFormIntent(spec, formSpec, opts) {
         if (NON_FORM_RENDERABLE_TYPES.has(c.type)) continue;
         // Dataverse refuses to save a Quick Create form that holds a File column (400 0x80040203, live), and the build stopped there with a form
         // nobody had laid out. Its answer for an Image column was not measured, so that one is still placed; so is a File an explicit layout lists.
-        if (formType === 'QuickCreate' && c.type === 'File') continue;
+        if (refusedOnForm(formType, c.type)) continue;
         cells.push(autoCell(c.schemaName.toLowerCase(), { isRequired: c.required === true }));
       }
       // Parent lookups live on relationships[], not columns[]. Surface them so the parent
@@ -596,6 +599,7 @@ module.exports = {
   equalColumnWidths,
   fieldCellIntent,
   NON_FORM_RENDERABLE_TYPES,
+  refusedOnForm,
   normalizeFieldEntry,
   fieldOptionsMap,
   mergeFieldOptions,

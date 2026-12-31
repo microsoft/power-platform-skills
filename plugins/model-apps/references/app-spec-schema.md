@@ -1674,7 +1674,7 @@ placed. An explicit layout still honours a BigInt you list by name (you may be p
 custom control), but the spec validator emits a warning.
 
 **A `File` column cannot go on a Quick Create form**: Dataverse refuses to save the form. The `auto` layout of a
-`QuickCreate` form leaves `File` columns out; do not list one in an explicit layout of such a form. Users add the file
+`QuickCreate` form leaves `File` columns out, and the spec check names them; do not list one in an explicit layout of such a form. Users add the file
 on the Main form once the row is saved.
 
 ## pages[] (optional — generative pages / genux)  [schemaVersion 2]

@@ -90,6 +90,17 @@ test('an auto layout\'s fieldOptions flag on a field the layout does not place i
   ]);
 });
 
+test('a flag on a File column of a generated Quick Create form is never told to go into an explicit layout, which Dataverse refuses', () => {
+  const s = base();
+  s.entities[1].columns.push({ schemaName: 'new_contract', displayName: 'Contract', type: 'File' });
+  const flagged = (formType) => {
+    s.forms = [{ entity: 'new_ticket', name: 'Ticket', formType, layout: 'auto', fieldOptions: { new_contract: { readOnly: true } } }];
+    return lintAppSpec(s).warnings.filter((w) => /fieldOptions\['new_contract'\]/.test(w));
+  };
+  assert.deepStrictEqual(flagged('QuickCreate'), ["Form new_ticket 'Ticket': fieldOptions['new_contract'] sets readOnly on a File column, which Dataverse does not take on a Quick Create form, so the auto layout leaves it off the form and the build never applies it. Put the option on the Main form."]);
+  assert.deepStrictEqual(flagged('Main'), [], 'a Main form places it');
+});
+
 test('malformed top-level collections return lint errors instead of throwing', () => {
   for (const spec of [
     null,

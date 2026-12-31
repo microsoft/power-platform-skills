@@ -145,6 +145,17 @@ test('auto layout leaves a File column out of a Quick Create form only, and an e
   assert.deepStrictEqual(placed({ formType: 'QuickCreate', layout: 'explicit', tabs }), ['new_name', 'new_contract']);
 });
 
+test('the check of the spec, which a build prints too, names the File columns a generated Quick Create form leaves out', () => {
+  const said = (form, files = ['new_Contract', 'new_Scan']) => {
+    const spec = specWithBigInt(form);
+    spec.entities[0].columns.push(...files.map((schemaName) => ({ schemaName, displayName: schemaName, type: 'File' })));
+    return validateAppSpec(spec, { profile: 'deploy' }).warnings.filter((w) => /File column/.test(w));
+  };
+  assert.deepStrictEqual(said({ formType: 'QuickCreate' }), ["form 'Item': Dataverse does not take a File column on a Quick Create form, so the generated layout leaves out new_Contract, new_Scan. Users add the file on the Main form, once the row is saved."]);
+  assert.deepStrictEqual(said({ formType: 'QuickCreate' }, []), []);
+  for (const form of [{ formType: 'Main' }, {}, { formType: 'QuickCreate', tabs: [{ label: 'General', sections: [{ label: 'D', fields: ['new_name'] }] }] }]) assert.deepStrictEqual(said(form), [], JSON.stringify(form));
+});
+
 test('NON_FORM_RENDERABLE_TYPES is keyed by App Spec type name, matching entity.columns[].type', () => {
   assert.ok(NON_FORM_RENDERABLE_TYPES.has('BigInt'));
   assert.ok(!NON_FORM_RENDERABLE_TYPES.has('Integer'), 'Integer renders fine and must not be excluded');
