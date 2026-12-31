@@ -125,8 +125,7 @@ async function main(argv, { versions = setup.versions } = {}) {
     const hooks = [...new Set([...invP.hooks, ...invT.hooks])];
     // --suite: the suite's own scenarios alone.
     const make = (plugin, tree) => {
-      if (o.suite) return suite;
-      const list = [...(which === 'model-apps' ? [...suite, ...gapScenarios(cli)] : []), ...workingScenarios(cli, which, tree), ...hookScenarios(which, plugin, hooks)];
+      const list = o.suite ? suite : [...(which === 'model-apps' ? [...suite, ...gapScenarios(cli)] : []), ...workingScenarios(cli, which, tree), ...hookScenarios(which, plugin, hooks)];
       const twice = list.find((s, i) => list.findIndex((x) => x.id === s.id) !== i);
       if (twice) throw new Error(`two scenarios are named ${twice.id}`);
       return o.match ? list.filter((s) => s.id.includes(o.match)) : list;

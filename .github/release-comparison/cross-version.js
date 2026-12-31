@@ -112,7 +112,7 @@ function tasksOf(v, catalogue) {
 
 /** The exit code of judged cells, by the rule of the full verdict: 2 where a cell could not be measured, 1 where one is red or the reviewed list is wrong. */
 function codeOf(cells, problems) {
-  if (cells.some((c) => c.result === 'INVALID')) return 2;
+  if (cells.some((c) => !c.result || c.result === 'INVALID')) return 2;
   return problems.length || cells.some((c) => judge.redOf(c.cell, judge.told(c))) ? 1 : 0;
 }
 
@@ -173,8 +173,8 @@ async function main(argv) {
     ...setup.binding(v), seconds: Math.round((Date.now() - started) / 1000), problems: verdict.problems,
     cells: verdict.cells.map(({ steps, outcome, changes, ...c }) => c),
   });
-  const red = verdict.red.filter((c) => judge.redOf(c.cell, judge.told(c)));
-  for (const c of verdict.red) {
+  const red = verdict.cells.filter((c) => judge.redOf(c.cell, judge.told(c)));
+  for (const c of new Set([...red, ...verdict.red])) {
     say(`${red.includes(c) ? '' : 'NOT RED, the released version does so: '}${c.verdict} ${c.cell}: ${c.result}${c.refusal && c.refusal.code ? ` [${c.refusal.code}]` : ''}, control ${c.against}${c.production ? `, production ${c.production}${c.sameInProduction ? ' IN THE SAME WORDS' : ''}` : ''}`);
     say(`    all of it: ${fileOf(c)}`);
     for (const line of [...c.reasons, ...(c.verdict === 'GAP' && c.refusal ? [`it said: ${c.refusal.text}`] : []), ...c.differences].slice(0, 8)) say(`    ${String(line).replace(/\s+/g, ' ').slice(0, 300)}`);

@@ -244,6 +244,8 @@ const told = (c) => [c.result, c.verdict, c.reviewed ? 'reviewed' : c.sameInProd
 const involved = (cell) => /^(?:(?:relay|trip) )?\S*T/.test(cell);
 /** Why a cell is red, or null. The one rule for the full verdict (merge.js) and for a run of some cells by itself (cross-version.js). */
 function redOf(cell, [result, verdict, why, stopped]) {
+  // Without a result nothing was measured, whatever else is said of it.
+  if (!result) return 'not there';
   if (result === 'INVALID' || stopped) return stopped ? `${stopped.toUpperCase()}, no refusal` : result;
   return involved(cell) && verdict !== 'ok' && !why ? `${result === 'REFUSES' ? 'refuses cleanly' : result}, and not in the released version` : null;
 }

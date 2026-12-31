@@ -58,8 +58,8 @@ function redsOf({ expected, cells = {}, cellProblems = [], controls = {}, specs,
     }
   }
   for (const cell of new Set([...expected.cells, ...Object.keys(cells)])) {
-    const is = cells[cell];
-    const red = !is || !expected.cells.includes(cell) ? (is ? 'is not expected' : 'not there') : judge.redOf(cell, is);
+    const is = cells[cell] || [];
+    const red = is[0] && !expected.cells.includes(cell) ? 'is not expected' : judge.redOf(cell, is);
     if (red) reds.push(`cell ${cell}: ${red}`);
   }
   reds.push(...gapsOf(specs).map((x) => `specs: ${x}`), ...((specs || {}).red || []).map((x) => `specs refused now: ${x}`), ...((specs || {}).problems || []).map((x) => `specs: ${x}`));

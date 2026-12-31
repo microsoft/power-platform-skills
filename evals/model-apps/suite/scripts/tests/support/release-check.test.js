@@ -271,9 +271,12 @@ test('a surface run whose --match names no scenario is refused', async () => {
   const out = makeTempDir('surface-match-');
   const tree = { plugin: PLUGIN_ROOT, pcf: path.join(REPO_ROOT, 'plugins', 'pcf'), commit: 'c' };
   // --complete records nothing: a scenario that is named is then missing, which says that it was chosen.
-  const run = (match) => require(path.join(TOOL, 'surface.js')).main(['--plugin', 'pcf', '--match', match, '--complete', '--out', out], { versions: () => ({ P: { ...tree, label: 'P' }, T: { ...tree, label: 'T' }, helper: () => differential }) });
+  const run = (match, ...more) => require(path.join(TOOL, 'surface.js')).main(['--plugin', 'pcf', '--match', match, ...more, '--complete', '--out', out], { versions: () => ({ P: { ...tree, label: 'P' }, T: { ...tree, label: 'T' }, helper: () => differential }) });
   await assert.rejects(run('no-such-scenario'), /no scenario of pcf has "no-such-scenario" in its name/);
   await assert.rejects(run('pcf'), /recordings are missing/);
+  // The suite's own scenarios are chosen from in the same way.
+  await assert.rejects(run('no-such-scenario', '--suite'), /no scenario of pcf has "no-such-scenario" in its name/);
+  await assert.rejects(run(differential.SCENARIOS[0].id, '--suite'), (error) => { const all = differential.SCENARIOS.filter((s) => s.id.includes(differential.SCENARIOS[0].id)).length * 2; assert.match(error.message, new RegExp(`^${all} of ${all} recordings are missing`)); return true; });
 });
 
 test('the parts of a run are put together and judged only when they are one whole run, and what a run left can be judged again', async () => {
@@ -310,6 +313,7 @@ test('the parts of a run are put together and judged only when they are one whol
   for (const [title, cells, code] of [
     ['the same failure in both versions', [released, mine], 0], ['one of this version alone', [released, { ...mine, sameInProduction: false }], 1], ['a refusal of this version alone', [{ ...mine, result: 'REFUSES', verdict: 'GAP', sameInProduction: false }], 1], ['a reviewed one', [{ ...mine, result: 'REFUSES', verdict: 'GAP', sameInProduction: false, reviewed: 'why' }], 0],
     ['a crash of both', [released, { ...mine, stopped: 'crashed' }], 1], ['a hang of the released version', [{ ...released, stopped: 'timed out' }], 1], ['one that could not be measured', [{ ...released, result: 'INVALID', verdict: 'INVALID' }, mine], 2],
+    ...[null, undefined, ''].map((result) => [`one whose result is ${JSON.stringify(result)}, whatever else it says`, [released, { ...mine, result, verdict: 'ok', sameInProduction: false }], 2]), ['such a one of the released version', [{ ...released, result: null, verdict: 'ok' }, mine], 2],
   ]) {
     const full = redsOf({ expected: { cells: cells.map((c) => c.cell), controls: {} }, cells: Object.fromEntries(cells.map((c) => [c.cell, judge.told(c)])) }).filter((line) => line.startsWith('cell '));
     assert.deepEqual([codeOf(cells, []), full.length > 0], [code, code > 0], title);
@@ -350,7 +354,7 @@ test('the parts of a run are put together and judged only when they are one whol
   const good = lists.readJson(path.join(root, 'judged', 'verdict-again.json'));
   const reds = (more) => redsOf({ ...good, specs: { ...good.specs, problems: [] }, ...more }).length > 0;
   const cell = (...x) => ({ cells: { 'P>T s c': x } });
-  assert.deepEqual([{}, { cells: {} }, { controls: {} }, { controls: { cells: { one: 'missed' } } }, { specs: undefined }, { surface: undefined }, cell('INVALID', 'INVALID', '', null), cell('FAILS', 'FAIL', '', 'crashed'), cell('REFUSES', 'GAP', '', null), cell('REFUSES', 'GAP', 'reviewed', null)].map(reds), [false, true, true, true, true, true, true, true, true, false], 'what is not there, or did nothing, is red');
+  assert.deepEqual([{}, { cells: {} }, { controls: {} }, { controls: { cells: { one: 'missed' } } }, { specs: undefined }, { surface: undefined }, cell('INVALID', 'INVALID', '', null), cell(null, 'ok', '', null), cell(), cell('FAILS', 'FAIL', '', 'crashed'), cell('REFUSES', 'GAP', '', null), cell('REFUSES', 'GAP', 'reviewed', null)].map(reds), [false, true, true, true, true, true, true, true, true, true, true, false], 'what is not there, or did nothing, is red');
   const own = { ...good, specs: { ...good.specs, problems: [] }, expected: { ...good.expected, cells: ['P>T s c', 'P>P s c'] } };
   assert.deepEqual([null, 'timed out'].map((stopped) => redsOf({ ...own, cells: { ...good.cells, 'P>P s c': ['FAILS', 'FAIL', '', stopped] } }).length), [0, 1], 'a stop of the released version alone is red too, and its own failure is not this version\'s');
 });
