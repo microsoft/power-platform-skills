@@ -3,7 +3,7 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 // The handlers a teardown uses on an SDK whose remote deletes are GUARDED (engine/transport/push-result.js guardedDeletesOf), in place of
 // their kinds' own (host/sdk-teardown.js KIND_HANDLERS, teardownHandlers). The runner calls each only through its run guard, as it calls
 // every handler. Made with host/sdk-teardown.js's own "not found" test, handed in, so this module requires nothing of it.
-const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { requestClientOf, saysNoTable } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { serviceCodeOf } = require('../transport/retry-policy.js');
 const { odataLit } = require('../contract/odata.js');
 const { FOREIGN_BAR_REASON } = require('../features/commands/bar-scope.js');
@@ -157,20 +157,33 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
 // Dataverse cannot resolve for a table it does not have, so it answers the find of one with
 //   HTTP 400 { "error": { "code": "0x80041102", "message": "The entity with a name = 'contoso_item' with namemapping = 'Logical' was not found in the MetadataCache..." } }
 // and not with an empty list. Nothing of such a table is left to delete, and a teardown that stopped after it deleted the table could never be finished if
-// that stopped it. But the same answer is given for a while for a table made a moment ago, so it is believed only when the table's own definition is
-// answered "not found" by the platform itself:
-//   GET /EntityDefinitions(LogicalName='contoso_item')?$select=LogicalName  ->  404 { "error": { "code": "0x...", "message": "..." } }
-// A table that is there, a refusal, a gateway's own 404 page and a read that fails prove nothing. `known` keeps each table's answer for the run, so
-// the views and charts of one table cost one read, and a run that finds every table there none.
+// that stopped it. But the same answer is given for a while for a table made a moment ago, so it is believed only when Dataverse says of the table's own
+// definition, too, that there is no such table (saysNoTable, for the answer):
+//   GET /EntityDefinitions(LogicalName='contoso_item')?$select=LogicalName
+// A table that is there, a refusal, any other 404 (a gateway's page, an address the platform cannot read) and a read that fails prove nothing. `known`
+// keeps each table's answer for the run, so the views and charts of one table cost one read, and a run that finds every table there none.
 async function tableProvenGone(sdk, table, err, known) {
   if (!table || serviceCodeOf(err) !== '0x80041102' || !errMsg(err).toLowerCase().includes(`'${table}' with namemapping`)) return false;
   if (!known.has(table)) {
     const client = sdk && requestClientOf(sdk);
-    const res = client ? await client.get(`/EntityDefinitions(LogicalName='${odataLit(table)}')?$select=LogicalName`).catch(() => null) : null;
-    const code = res && res.status === 404 && res.body && res.body.error ? res.body.error.code : null;
-    known.set(table, /^0x[0-9a-f]{8}$/i.test(String(code)));
+    known.set(table, Boolean(client) && saysNoTable(await client.get(`/EntityDefinitions(LogicalName='${odataLit(table)}')?$select=LogicalName`).catch(() => null), table));
   }
   return known.get(table);
 }
 
-module.exports = { guardedHandlers, tableProvenGone };
+// Both of those answers can still come from a server that has not caught up. So a table counts as gone only until a later read of the run finds it: then its
+// charts and views may have been passed over while they are there, and the run stops, before the table is deleted with them; a run again reads them all.
+//   foundAfterAll(table)       the error to stop with (`stopsTeardown`: whatever the step's kind);
+//   stillGone(step, found, known)    what the step's own find answered, handed on, or that error thrown: a view or chart find of the table that is answered at
+//                                    all, and a table step whose list of tables holds it, or does not say (its item's `seen`; one the spec reuses is not read).
+const foundAfterAll = (table) => Object.assign(new Error(`Dataverse answered earlier in this run that table '${table}' does not exist, and now that it is there, so its views and charts may have been passed over`), { stopsTeardown: true });
+function stillGone(step, found, known) {
+  const { entity, logical, existing } = step.target || {};
+  const table = step.kind === 'table' ? logical : entity;
+  if (known.get(table) !== true) return found;
+  if (step.kind === 'view' || step.kind === 'chart') throw foundAfterAll(table);
+  if (step.kind === 'table' && existing !== true && !(Array.isArray(found) && found.every((item) => item.seen === false))) throw foundAfterAll(table);
+  return found;
+}
+
+module.exports = { guardedHandlers, tableProvenGone, stillGone, foundAfterAll };

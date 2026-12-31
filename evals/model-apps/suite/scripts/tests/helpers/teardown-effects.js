@@ -77,6 +77,8 @@ const PURE = new Map([
   ['previewLines', 'turns the plan and the page resolutions already read into the preview\'s lines; no I/O'],
   ['guardedDeletesOf', 'reads a symbol the compat SDK set on itself (engine/transport/push-result.js); calls nothing on it, sends nothing'],
   ['guardedDeletes', 'the run\'s marks port: guardedDeletesOf handed in by the binding (engine/teardown/run.js); calls nothing on the SDK, sends nothing'],
+  ['stillGone', 'judges what the find of a step already answered against the tables read as gone; no I/O'],
+  ['foundAfterAll', 'makes the error a step stops with; no I/O'],
   ['createPageOwnershipRecords', 'makes the record functions over the ports it is handed, reading and writing nothing itself; what it returns is a sink'],
 ]);
 // Imports in PURE that make functions over ports: what they return reads or writes, so each name destructured from it is a sink.

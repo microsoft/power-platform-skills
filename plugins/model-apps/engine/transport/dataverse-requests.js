@@ -377,6 +377,16 @@ async function keyedRead(raw, url) {
   return body === undefined ? { state: 'unproved', get, why: 'the answer is not an object' } : { state: 'found', get, body };
 }
 
+// Whether `answer`, to a read of a table's definition by its logical name (lower case), is the platform's own word that there is no such table (live):
+//   404 { "error": { "code": "0x80060888", "message": "EntityMetadata With Id = LogicalName='contoso_item' does not exist." } }
+// The code alone does not say it: the platform answers it for an address it cannot read too ("Resource not found for the segment '...'."), and a gateway's
+// 404 has none. So the code and the sentence are both asked for, and any other 404 proves nothing.
+function saysNoTable(answer, logical) {
+  const failure = answerStatus(answer) === 404 ? answerFailure(answer) : undefined;
+  const said = (text) => String(text).trim().toLowerCase();
+  return failure !== undefined && said(failure.code) === '0x80060888' && said(failure.message) === `entitymetadata with id = logicalname='${logical}' does not exist.`;
+}
+
 // ---- A change set's own dispatch, recorded ---------------------------------------------------------------------------------------------------------
 // The SDK keeps only the text of a failed request's body, and a value it throws can be any caller's, so what a change set's failure proves is read
 // from what its OWN dispatch recorded, and from nothing else. openRecorder is opened by the caller before the call and handed to it twice: `hand`
@@ -470,5 +480,5 @@ module.exports = {
   requestClientOf, ownRequestClientOf,
   ABSENT, ACCESSOR, UNINSPECTABLE, inspect, isList, isRecord, ownString, answerStatus, answerBody, answerFailure, BARE_GUID, idIn, judgeIds,
   idOf, plain, ownValue, USABLE_NAME, nameIn, nameRows, errorRecord, jsonOf, changeSetOf, historyOf, snapshotOwn, failureChain, summaryOf, inventoryAnswer,
-  keyedRead, readFailed, REQUEST_PORT, WRITE_TAP, WriteEvidence, openRecorder,
+  keyedRead, readFailed, saysNoTable, REQUEST_PORT, WRITE_TAP, WriteEvidence, openRecorder,
 };

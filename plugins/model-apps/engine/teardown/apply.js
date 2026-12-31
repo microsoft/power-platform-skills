@@ -95,7 +95,7 @@ const { errMsg } = require('../support/err-msg.js');
 const { createPageOwnershipRecords } = require('../state/page-ownership-records.js');
 const { takePorts } = require('../support/required-ports.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../features/app/app-sitemap-dangling.js');
-const { guardedHandlers, tableProvenGone } = require('./guarded.js');
+const { guardedHandlers, tableProvenGone, stillGone, foundAfterAll } = require('./guarded.js');
 const { restoreStockMainForm } = require('./stock-main-form.js');
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
@@ -1442,7 +1442,7 @@ function createTeardownApply(ports) {
         try {
           const prepared = pageResolutions.get(step);
           if (prepared && prepared.error) throw prepared.error;
-          resolved = prepared ? prepared.resolved : await guard.effect('read', () => handler.resolve(sdk, step.target));
+          resolved = prepared ? prepared.resolved : stillGone(step, await guard.effect('read', () => handler.resolve(sdk, step.target)), provenGone);
         } catch (resolveErr) {
           // Resolving forms/charts/views filters by an entity's typecode; if that entity was never
           // created (partial build) or is already gone, Dataverse answers 400 "entity ... not found
@@ -1511,7 +1511,7 @@ function createTeardownApply(ports) {
           if (verdict === 'deleted') { completePendingCreations(opts.workspaceDir, step.target.appUnique, [item.id], opts.env); guard.settle(step.label, item.id); }
         }) : undefined;
         const { deletedIds, absentIds, skipped, handledIds = [], notAttemptedIds = [], answeredAbsentIds = [] } = await deleteStep(sdk, handler, items, step.kind === 'resetDefaultViews' || pageStep || step.kind === 'app' ? deferredResetPublishes : undefined, { guard, kind: step.kind, label: step.label, afterDelete, acknowledged });
-        if (step.kind === 'table' && (deletedIds.length || absentIds.length)) tablesGone.add(String(step.target.logical).toLowerCase());
+        if (step.kind === 'table' && (deletedIds.length || absentIds.length)) tablesGone.add(String(step.target.logical).toLowerCase()); else if (step.kind === 'resetDefaultViews' && deletedIds.length && provenGone.get(step.target.entityLogical)) throw guard.raise(resolveUnprovenError(step, foundAfterAll(step.target.entityLogical))); // it found a view
         const parts = stepParts(keptLabels, skipped, handledIds, notAttemptedIds);
         // The step met a survivor: the guard recorded it when it was met. What the step did delete is reported, and nothing more runs - no bookkeeping, no evidence.
         if (guard.stopped) {
