@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1350 stamped files.
+1351 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 315 | 63 | 10 | 39 | 1 | 428 |
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
-| engine-core | 122 | 11 | 8 | 5 | 0 | 146 |
+| engine-core | 123 | 11 | 8 | 5 | 0 | 147 |
 | features | 120 | 5 | 2 | 10 | 0 | 137 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 100 | 3 | 0 | 10 | 0 | 113 |
@@ -786,6 +786,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/verify-reader-host.test.js`
     - `engine/tests/verify-spec-bare-v8.test.js`
     - `engine/tests/verify-spec-ports.test.js`
+    - `engine/tests/verify-warning-rules.test.js`
     - `engine/tests/write-operations-admission.test.js`
     - `engine/tests/write-ops-bare-v8.test.js`
     - `engine/tests/write-scripts-bare-v8.test.js`
