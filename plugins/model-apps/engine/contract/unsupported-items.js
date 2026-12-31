@@ -85,8 +85,16 @@ const KEYED = 'Give every row its own primary name, under the column the table\'
   + `Let no two rows share an alternate key's value. Values that differ only in letter case, accents or trailing spaces count as the same. ${FEWER}`;
 const NO_ROWS = 'Leave this table\'s sample rows out.';
 // A chart's series is its table's primary id, of which only a count has a meaning. The command line refuses any other measure of a managed
-// chart; one of a chart that is not managed it sends unchecked, so it is not offered as a way to build that either.
-const localTakes = (chart) => ID_MEASURES.includes(isDeclaredChart(chart) && typeof chart.measure === 'string' ? chart.measure.toLowerCase() : chart.measure);
+// chart (chart-reconcile.js, in any letter case); one of a chart that is not managed it sends unchecked, so it is not offered as a way to build that either.
+function localTakesChart(chart) {
+  if (!isDeclaredChart(chart)) return ID_MEASURES.includes((chart && chart.measure) || 'count');
+  return chart.measure === undefined || (typeof chart.measure === 'string' && ID_MEASURES.includes(chart.measure.toLowerCase()));
+}
+// What the command line refuses in an entry it refuses whatever the item about it is: its section, a managed part of it, or a rule.
+const LOCAL_TAKES = Object.freeze({
+  charts: (spec, index) => localTakesChart(spec.charts[index]),
+  sampleData: (spec, table) => !sampleRowsStop(spec, Object.keys(spec.sampleData).indexOf(table)),
+});
 const entryAt = (leaf) => (spec, d) => [d.section, d.index, leaf];
 const tableAt = (spec, d) => ['sampleData', Object.keys(spec.sampleData)[d.index]];
 const RULE_ITEMS = Object.freeze({
@@ -99,7 +107,7 @@ const RULE_ITEMS = Object.freeze({
   sampleDataKeyed: { at: tableAt, options: (d, spec) => ({ change: KEYED, remove: NO_ROWS, local: !sampleRowsStop(spec, d.index) }) },
   sampleDataBounded: { at: tableAt, options: () => ({ change: FEWER, remove: NO_ROWS, local: false }) },
   noAssignment: { at: entryAt('assignTo'), options: () => ({ remove: 'Take out "assignTo", and have an administrator of the environment assign it.' }) },
-  chartMeasurePrimaryCount: { at: entryAt('measure'), options: (d, spec) => ({ change: 'Take out "measure", or set it to "count".', local: localTakes(spec.charts[d.index]) }) },
+  chartMeasurePrimaryCount: { at: entryAt('measure'), options: (d, spec) => ({ change: 'Take out "measure", or set it to "count".', local: localTakesChart(spec.charts[d.index]) }) },
 });
 const SHAPE_OPTIONS = Object.freeze({ change: 'Correct this part of the App Spec first; what else it holds is then checked in full.', local: false });
 
@@ -109,11 +117,16 @@ const optionsOf = ({ change, remove, local = true }) => [
   ...(local ? [{ action: 'local', text: LOCAL }] : []),
 ];
 
-// Where a feature is used and what can be done about it: for one the profile or a flag refuses, and for a kind the server has not enabled.
-function featureUse(key, { code }, profile, { spec, enabledKinds }) {
+// Where a feature is used and what can be done about it at each place: for one the profile or a flag refuses, and for a kind the server has not
+// enabled. A kind is judged only of a spec whose parts all have their shape; sample rows are read by that shape, so they are looked at only then.
+function featureUse(key, { code, rule }, profile, { spec, enabledKinds }) {
   const { change, needs = [], remove = REMOVE } = own(FEATURE_OPTIONS, key) || {};
   const offered = needs.every((need) => profile.features[need] === 'on' && (enabledKinds === undefined || enabledKinds.includes(need)));
-  return { places: FEATURES.get(key).places(spec), options: optionsOf({ remove, change: offered ? change : undefined, local: code !== 'FEATURE_DISABLED' }) };
+  const optionsAt = ([section, at]) => optionsOf({
+    remove, change: offered ? change : undefined,
+    local: code !== 'FEATURE_DISABLED' && (section === 'charts' || (section === 'sampleData' && rule === KINDS_RULE) ? LOCAL_TAKES[section](spec, at) : true),
+  });
+  return { places: FEATURES.get(key).places(spec).map((path) => ({ path, options: optionsAt(path) })) };
 }
 
 function itemOf(refusal, profile, request) {
@@ -122,11 +135,11 @@ function itemOf(refusal, profile, request) {
   if (refusal.rule === KINDS_RULE) return { kind: 'rule', id: KINDS_RULE, ...featureUse(d.kind, refusal, profile, request) };
   // A rule this file has no row for is still listed, at the entry its refusal names.
   const { at = () => (d.section === undefined ? [] : [d.section, d.index]), options = () => ({ remove: REMOVE }) } = own(RULE_ITEMS, refusal.rule) || {};
-  return { kind: 'rule', id: refusal.rule, places: [at(request.spec, d)], options: optionsOf(options(d, request.spec)) };
+  return { kind: 'rule', id: refusal.rule, places: [{ path: at(request.spec, d), options: optionsOf(options(d, request.spec)) }] };
 }
 
 const shapeItems = ({ details }) => (details.findings || [{ code: 'not-an-object', path: [] }])
-  .map((f) => ({ kind: 'shape', id: f.code, places: [f.path], options: optionsOf(SHAPE_OPTIONS) }));
+  .map((f) => ({ kind: 'shape', id: f.code, places: [{ path: f.path, options: optionsOf(SHAPE_OPTIONS) }] }));
 
 // The name the spec gives what is at a path: that of the innermost thing on the way to it that has one. Labels may be maps by language,
 // so only text counts.
@@ -163,11 +176,11 @@ function unsupportedIn(profile, request) {
   // A rule is refused once per place and a feature once per spec, so the places of one kind of item are brought together before they
   // are counted: those in one section of the spec, which one item can name. That item offers what can be done about every one of them.
   const groups = new Map();
-  for (const { places, options, ...item } of judged) {
-    for (const path of places) {
-      const key = JSON.stringify([item.id, item.message, path[0]]);
+  for (const { places, ...item } of judged) {
+    for (const place of places) {
+      const key = JSON.stringify([item.id, item.message, place.path[0]]);
       if (!groups.has(key)) groups.set(key, { item, places: [] });
-      groups.get(key).places.push({ path, options });
+      groups.get(key).places.push(place);
     }
   }
   return [...groups.values()].flatMap(({ item: { code, kind, id, message }, places }) => {

@@ -356,12 +356,17 @@ function requestNotices(spec) {
   return notices;
 }
 
-/** Whether the rows of the table at `index` of sampleData, refused by the keyed rule, stop the command line too. Rows with no key do not, but a table with no primary name does, and so does a value its column cannot take. */
+/** Whether the rows of the table at `index` of sampleData, which a host refuses, stop the command line too. Rows with no key do not, but a table with no primary name does, and so does a value its column cannot take. A table the spec does not have is nothing to say of. */
 function sampleRowsStop(spec, index) {
   const [table, rows] = Object.entries(spec.sampleData)[index];
   const entity = entityByLogical(spec, table);
-  return !(entity.primaryAttribute && entity.primaryAttribute.schemaName) || refusesSampleRows(sampleKey(spec, entity, rows).problem)
-    || require('./sample-row-values.js').sampleRowValueFindings(spec, entity, rows, table).length > 0;
+  if (!entity) return false;
+  try {
+    return !(entity.primaryAttribute && entity.primaryAttribute.schemaName) || refusesSampleRows(sampleKey(spec, entity, rows).problem)
+      || require('./sample-row-values.js').sampleRowValueFindings(spec, entity, rows, table).length > 0;
+  } catch {
+    return true; // a part of the table these checks cannot read (a column's type that is no text), which the command line refuses as well
+  }
 }
 
 const summaryOf = (key) => {

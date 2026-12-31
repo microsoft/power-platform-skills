@@ -129,7 +129,7 @@ lookup and its option values stand. What would stop the step is in the table's `
 |---|---|
 | `table-missing` | the table is not there |
 | `column-not-secured` | a column the spec secures is there, and not secured |
-| `rows-refused` | two rows are one under the key, or their parents go in a circle |
+| `rows-refused` | two rows are one under the key, their parents go in a circle, or a row refers to a row of a table the step comes to later (two tables that refer to each other), which has no id yet |
 | `status-reason` | a row has a `statusReason`. The step takes a reason's value from the run that made the reason, and alone it has none. It stops at the table even when every row is there |
 
 What is not decided is in its `undecided`, as `{ what, why }`:
@@ -146,7 +146,7 @@ What is not decided is in its `undecided`, as `{ what, why }`:
 | `why` | |
 |---|---|
 | `forbidden`, `failed` | the read was answered 401 or 403; or failed in another way |
-| `partial` | the answer was not the whole one, or not one the step could match. A next-page link that is not the same lookup, or was followed before, is one: it is not followed. So is a list with fewer rows than it says there are, and a row whose id is all zeros, at which the step would stop |
+| `partial` | the answer was not the whole one, or not one the step could match. A next-page link that is not the same lookup, or was followed before, is one: it is not followed. So is a list with fewer rows than it says there are, and a row whose id is all zeros, at which the step would stop. So is a list of columns with an entry that names no column, a column listed twice, or an option without its number or label: the column a row sends a value for may be that one |
 | `limit` | it would take more reads than a plan makes |
 | `ambiguous` | two rows there could be the one sample row: the step stops at it too |
 | `value` | an option value the live table does not have, or has under another option's label, or that is not of the live column's kind (one number for a choice, a list for a multi-select); or a bind the row writes in another case than the spec writes its lookup |

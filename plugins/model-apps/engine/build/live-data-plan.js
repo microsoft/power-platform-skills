@@ -39,7 +39,7 @@ const { seededSecuredTables } = require('./writer/field-security-steps.js');
 //   refused    the step refuses this table's rows (below), so none of them was looked up
 // What the step would stop at, known for certain:
 //   table-missing       no such table                       column-not-secured  a column the spec secures is not secured
-//   rows-refused        rows it refuses: two that are one under a text key, parents in a circle
+//   rows-refused        rows it refuses: two that are one under a text key, parents in a circle, a parent in a table it seeds later
 //   status-reason       a row with a custom status reason: its value is known only to a run that has just made the reason (buildSeedGroup), so
 //                       the step alone stops at the table, even when every row is there
 
@@ -56,6 +56,29 @@ const isGuid = (value) => typeof value === 'string' && idText(value) === value;
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/count-rows
 const rowsSaid = (body) => Math.max(-1, ...['@odata.count', '@Microsoft.Dynamics.CRM.totalrecordcount'].map((name) => Number(body[name])).filter((n) => n > -1));
 
+// Whether a list of a table's columns says what each entry is. The readers of it (filter-labels.js, field-security.js) pass over an entry they cannot
+// read, which a build can afford: it asks for the columns it names. Here a column that is not in the list is taken for none, so an entry that names
+// no column may be the very one a row sends a value for. The same goes for a column listed twice, and for an option without its number or label:
+//   { "value": [ { "LogicalName": "contoso_tier", "OptionSet": { "Options": [ { "Value": 100000000, "Label": { "LocalizedLabels": [...] } } ] } } ] }
+// `kinds`: the columns an option cast listed before, each with that cast's address, since a column is of one kind.
+const COLUMN_LIST = /\/Attributes(?:\/([^?]*))?\?/;
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const saysOption = (option) => isObject(option) && Number.isInteger(option.Value) && isObject(option.Label) && Array.isArray(option.Label.LocalizedLabels);
+function namesItsColumns(url, rows, kinds) {
+  const [, cast] = COLUMN_LIST.exec(url);
+  const seen = new Set();
+  return rows.every((row) => {
+    if (!isObject(row) || typeof row.LogicalName !== 'string' || row.LogicalName === '') return false;
+    const column = lower(row.LogicalName);
+    if (seen.has(column)) return false;
+    seen.add(column);
+    if (cast === undefined) return true;
+    if (kinds.has(column) && kinds.get(column) !== cast) return false;
+    kinds.set(column, cast);
+    return !isObject(row.OptionSet) || !Array.isArray(row.OptionSet.Options) || row.OptionSet.Options.every(saysOption);
+  });
+}
+
 /**
  * One table's reads over the session's Dataverse client: `get`, each answer whole or no answer; `pages(fits)`, the client a paged
  * lookup follows links through, each row held to `fits`; and `why()`, the first reason a read since the last asking could not be used
@@ -67,6 +90,7 @@ function readerOf(dataverse, budget) {
   let first = null;
   let absent = false;
   let ended = null;
+  const kinds = new Map();
   const note = (why) => { if (first === null) first = why; };
   const stop = (why) => { note(why); throw new Error(`a read of the sample-data plan was not used: ${why}`); };
   const byStatus = (status) => (status === 401 || status === 403 ? 'forbidden' : 'failed');
@@ -92,7 +116,8 @@ function readerOf(dataverse, budget) {
     return answer;
   }
   return {
-    get: (url, options) => asked(() => dataverse.get(url, options), (body) => !goesOn(body) && !(Array.isArray(body.value) && rowsSaid(body) > body.value.length)),
+    get: (url, options) => asked(() => dataverse.get(url, options), (body) => !goesOn(body)
+      && !(Array.isArray(body.value) && (rowsSaid(body) > body.value.length || (COLUMN_LIST.test(url) && !namesItsColumns(url, body.value, kinds))))),
     pages(fits) {
       const chain = dataverse.chain();
       let first;
@@ -190,8 +215,9 @@ function optionsUsed({ spec, e, labels, authored, body, attributes }) {
 /**
  * One table of the plan: { facts, bound }. `facts` is what a person is shown (its rows by state, what is not decided and what would
  * stop the step); `bound` the same table as an approval has to hold it, null unless every part of it is decided and nothing stops it.
+ * `seededBefore`: the tables whose rows have ids by the time the step comes to this one.
  */
-async function planTable({ spec, tableRows, solution, reader }) {
+async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   const { logical, table, records } = tableRows;
   const facts = { table, stops: [], undecided: [] };
   const rows = records.map((_, row) => ({ row, state: 'undecided' }));
@@ -235,6 +261,9 @@ async function planTable({ spec, tableRows, solution, reader }) {
     const reasons = Object.assign(Object.create(null), Object.fromEntries(statusReasonTargets(e).map(({ statusReason, value, stateCode }) => [statusReason.label, { value, stateCode }])));
     group = buildSeedGroup({ spec: typed, e, records: sampleRecordsFor(typed, e), statusReasonValues: { [logical]: reasons } });
     selfReferenceWaves(logical, group.records, String);
+    // The SDK makes the binds of the whole group before it looks a row up, so one to a table that comes later stops the step even when both rows are there:
+    // "Cannot resolve bind '...': parent '...'[0] has no created id" (vendor/cds-maker-sdk.core.cjs, seedRecordGraph). Two tables that refer to each other are taken as the spec lists them.
+    if (group.records.some(({ binds }) => binds.some((b) => b.parentEntity !== logical && !seededBefore.has(b.parentEntity)))) throw new Error('a parent row is of a table that is seeded later');
     group.records = group.records.map((record) => ({ ...record, body: asInserted(record.body) }));
   } catch {
     facts.stops.push('rows-refused');
@@ -300,7 +329,9 @@ async function planSampleData(spec, dataverse) {
   const budget = { left: MAX_READS.plan };
   let asked = null;
   const solution = () => (asked = asked || solutionOf(spec, readerOf(dataverse, budget)));
-  const planned = await mapLimit(sampleKeyTables(spec), TABLES_AT_ONCE, (tableRows) => planTable({ spec, tableRows, solution, reader: readerOf(dataverse, budget) }), { firstInOrder: true });
+  const inOrder = sampleKeyTables(spec); // the step's own order (contract/_graph.js topoOrderEntities)
+  const seededBefore = new Map(inOrder.map(({ logical }, i) => [logical, new Set(inOrder.slice(0, i).map((t) => t.logical))]));
+  const planned = await mapLimit(inOrder, TABLES_AT_ONCE, (tableRows) => planTable({ spec, tableRows, seededBefore: seededBefore.get(tableRows.logical), solution, reader: readerOf(dataverse, budget) }), { firstInOrder: true });
   const tables = planned.map((p) => p.facts);
   const status = tables.some((t) => t.undecided.length) ? 'undecided'
     : tables.some((t) => t.stops.length) ? 'stops'

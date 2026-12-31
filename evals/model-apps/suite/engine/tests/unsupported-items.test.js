@@ -628,6 +628,35 @@ test('the local skill is offered only for a spec its own check and its build dec
   assert.deepEqual([...said].map(([id, texts]) => [id, texts.size]), [['sampleDataKeyed', 1], ['sampleDataBounded', 1]]);
 });
 
+// One entry can be listed for more than one reason. What the command line refuses in it, it refuses whichever reason is read.
+test('no item about a part the command line refuses offers the local skill, whatever the item is about and whichever kinds the server has', async () => {
+  const offers = (item) => item.options.some((o) => o.action === 'local');
+  let refused = 0;
+  for (const { id, label, spec: s } of allCases()) {
+    if ((await localVerdict(s)).errors.length === 0) continue;
+    const section = list(s).find((u) => u.id === id).path[0];
+    for (const enabledKinds of [undefined, KINDS.filter((k) => k !== section), []]) {
+      const items = list(s, { enabledKinds }).filter((u) => u.path[0] === section);
+      assert.deepEqual(items.filter(offers).map((u) => [u.id, u.path]), [], `${label}, kinds ${enabledKinds}`);
+      refused += items.length;
+    }
+  }
+  assert.ok(refused > 20, String(refused));
+  // A table the command line cannot read is no table it builds, and asking is no crash. One the spec does not declare is not judged here.
+  const kinds = { enabledKinds: KINDS.filter((k) => k !== 'sampleData') };
+  const rows = (over, name = 'contoso_task') => list({ ...rowsOf([{ contoso_name: 'One' }], over), sampleData: { [name]: [{ contoso_name: 'One' }] } }, kinds).filter((u) => u.id === 'enabledKinds').map(offers);
+  assert.deepEqual([rows({}), rows({ columns: [{ schemaName: 'contoso_code', type: { toString: 1 } }] }), rows({}, 'contoso_other')], [[true], [false], [true]]);
+  assert.deepEqual(list(whole({ charts: [{ ...CHART, reconcile: 'declared', measure: { toString: 1 } }] }), { enabledKinds: [] }).filter((u) => u.path[0] === 'charts' && offers(u)), []);
+  // Chart by chart: a sum of ids is offered for neither kind of chart, a count or no measure for both.
+  const chart = (name, over) => ({ ...CHART, name, ...over });
+  const s = whole({ charts: [chart('a', { reconcile: 'declared', measure: 'sum' }), chart('b', { reconcile: 'declared' }), chart('c', { reconcile: 'declared', measure: 'COUNT' }), chart('d', { measure: 'sum' }), chart('e'), chart('f', { measure: '' })] });
+  const at = (items, id) => items.filter((u) => u.id === id).map((u) => [u.path[1], offers(u)]);
+  assert.deepEqual(at(list(s), 'charts.declared'), [[0, false], [1, true], [2, true]]);
+  const off = list(s, { enabledKinds: KINDS.filter((k) => k !== 'charts') });
+  assert.deepEqual(at(off, 'enabledKinds'), [[0, false], [1, true], [2, true], [3, false], [4, true], [5, true]]);
+  assert.deepEqual(at(off, 'charts.declared'), [[0, false], [1, true], [2, true]]);
+});
+
 test('past the bound the one item offers only what can be done about every place it stands for', () => {
   const charts = (measure) => Array.from({ length: MAX_PLACES + 1 }, (_, i) => ({ ...CHART, name: `Chart ${i}`, measure: measure(i) }));
   const actions = (measure) => { const [item] = list(whole({ charts: charts(measure) })); assert.equal(item.count, MAX_PLACES + 1); return item.options.map((o) => o.action); };

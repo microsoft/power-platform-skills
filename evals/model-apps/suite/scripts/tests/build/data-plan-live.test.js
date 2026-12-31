@@ -204,11 +204,21 @@ const AGREEMENT = {
   },
 };
 const withReason = () => { const rows = ROWS(); rows.contoso_project[1].statusReason = 'In Review'; return rows; };
+// A project refers to a task and a task to a project. `bound`: whether the first project's row does.
+const opposite = (spec) => { spec.relationships.push({ type: 'OneToMany', referenced: 'contoso_task', referencing: 'contoso_project', lookup: { schemaName: 'contoso_FirstTaskId', displayName: 'First task' } }); };
+const OPPOSITE = (bound = true) => ({
+  contoso_project: [{ contoso_name: 'Alpha', ...(bound ? { $parent: { entity: 'contoso_task', match: { contoso_name: 'T1' } } } : {}) }, { contoso_name: 'Beta' }],
+  contoso_task: [{ contoso_name: 'T1' }],
+});
 const STOPS = {
   'table-missing': { built: null, plan: specOf(ROWS()), tables: 2, says: /contoso_project/ },
   'column-not-secured': { plan: specOf(ROWS(), (s) => { s.entities[0].columns[0].isSecured = true; }), says: /not secured in the environment/ },
   'rows-refused': { built: specOf(undefined, coded(true)), plan: specOf({ contoso_project: [{ contoso_name: 'Alpha', contoso_code: 'c1' }, { contoso_name: 'Beta', contoso_code: 'C1' }] }, coded(false)), says: /contoso_code/ },
   'status-reason': { plan: specOf(withReason()), says: /its status value wasn't captured/ },
+  // Each table refers to the other, so none comes first by itself: the step takes them as the spec lists them, and the first has no id to bind to -
+  // whether its row is still to be added or is there already, since the binds are made before the rows are looked up.
+  'rows-refused, by a row of a table that is seeded later': { built: specOf(undefined, opposite), plan: specOf(OPPOSITE(), opposite), states: ['undecided', 'undecided'], says: /has no created id/ },
+  'rows-refused, by such a row, every row there': { built: specOf(OPPOSITE(false), opposite), plan: specOf(OPPOSITE(), opposite), states: ['undecided', 'undecided'], says: /has no created id/ },
   'status-reason, every row there': { built: specOf(withReason()), plan: specOf(withReason()), states: ['present', 'present'], says: /its status value wasn't captured/ },
 };
 for (const [name, c] of Object.entries(STOPS)) {
@@ -443,6 +453,51 @@ test('an option value that is not on the live table, or is another option there,
   const renamed = await tiers('Gold Tier', 'Silver');
   assert.equal(renamed.status, 'ready');
   assert.deepEqual(renamed.approval.tables[0].options.slice(0, 2), [{ column: 'contoso_tier', value: 100000000, label: 'Gold Tier' }, { column: 'contoso_tier', value: 100000001, label: 'Silver' }]);
+});
+
+// A list of columns that does not say what each entry is may be missing the very one a row sends a value for, which the spec need not declare.
+test('a list of columns with an entry that says nothing of its column is no whole answer: what the rows send is not decided', { timeout: 240000 }, async () => {
+  const env = await world();
+  const option = (value, text) => ({ Value: value, Label: { LocalizedLabels: [{ Label: text, LanguageCode: 1033 }] } });
+  const column = (LogicalName, Options = [option(1, 'One')]) => ({ LogicalName, OptionSet: { Options } });
+  // A number for a column the spec does not declare: only the live table says that it is a choice, and which values it has.
+  const spec = specOf({ contoso_project: [{ contoso_name: 'Alpha', contoso_extra: 5 }] });
+  const plan = async (picklists, { cast = 'Picklist', others = [] } = {}) => planned(await env.plan(spec, {
+    answer: (p) => (/AttributeMetadata\?/.test(p) && p.includes("'contoso_project'") ? json(200, { value: p.includes(`CRM.${cast}Attribute`) ? picklists : p.includes('CRM.Picklist') ? others : [] }) : null),
+  }));
+  assert.equal((await plan([])).status, 'ready', 'no choice column: the number is one of a number column');
+  assert.equal((await plan([column('contoso_extra', [option(5, 'Five')])])).status, 'ready');
+  assert.deepEqual((await plan([column('contoso_extra')])).tables[0].undecided, [{ what: 'values', why: 'value' }]);
+  for (const [what, picklists, more] of [
+    ['null', [null]], ['a text', ['contoso_extra']], ['a list', [[]]],
+    ['no name', [{ OptionSet: { Options: [option(5, 'Five')] } }]], ['a name that is no text', [column(7)]], ['a blank name', [column('')]],
+    ['one column twice', [column('contoso_extra', [option(5, 'Five')]), column('Contoso_Extra')]],
+    ['one column of two kinds', [column('contoso_extra', [option(5, 'Five')])], { cast: 'State', others: [column('contoso_extra', [option(5, 'Five')])] }],
+    ['an option that is null', [column('contoso_extra', [option(5, 'Five'), null])]],
+    ['an option with no value', [column('contoso_extra', [option(5, 'Five'), option(null, 'Six')])]],
+    ['an option with a value that is no number', [column('contoso_extra', [option('5', 'Five')])]],
+    ['an option with no label', [column('contoso_extra', [{ Value: 5 }])]],
+  ]) {
+    const result = await plan(picklists, more);
+    assert.deepEqual([result.status, Object.hasOwn(result, 'approval'), result.tables[0].undecided, result.tables[0].rows], ['undecided', false, [{ what: 'values', why: 'partial' }], [{ row: 0, state: 'undecided', why: 'partial' }]], what);
+  }
+});
+
+test('the other lists of columns a plan reads are held to the same: the types of its key columns, and which columns are secured', { timeout: 240000 }, async () => {
+  const env = await world({ built: specOf(undefined, coded(true)) });
+  const secured = specOf({ contoso_project: [{ contoso_name: 'Alpha' }] }, (s) => { s.entities[0].columns[0].isSecured = true; });
+  const row = (IsSecured, LogicalName = 'contoso_tier') => ({ LogicalName, IsSecured });
+  const answered = async (spec, of, value) => planned(await env.plan(spec, { answer: (p) => (p.includes(of) ? json(200, { value }) : null) }));
+  assert.equal((await answered(secured, 'LogicalName,IsSecured', [row(true)])).status, 'ready');
+  assert.deepEqual((await answered(secured, 'LogicalName,IsSecured', [row(false)])).tables[0].stops, ['column-not-secured']);
+  for (const value of [[row(true), null], [row(true), { IsSecured: false }], [row(false), row(true)]]) {
+    const result = await answered(secured, 'LogicalName,IsSecured', value);
+    assert.deepEqual([result.status, result.tables[0].undecided, result.tables[0].stops], ['undecided', [{ what: 'columns', why: 'partial' }], []], JSON.stringify(value));
+  }
+  const keyed = specOf({ contoso_project: [{ contoso_name: 'Alpha', contoso_code: 'c1' }] }, coded(false));
+  const type = { LogicalName: 'contoso_code', AttributeType: 'String' };
+  assert.equal((await answered(keyed, 'LogicalName,AttributeType', [type])).status, 'ready');
+  for (const value of [[type, null], [type, { AttributeType: 'String' }], [type, type]]) assert.deepEqual((await answered(keyed, 'LogicalName,AttributeType', value)).tables[0].undecided, [{ what: 'key', why: 'partial' }], JSON.stringify(value));
 });
 
 test('an option value is held to its column\'s kind, a label of digits is a label, and a negative value reaches the caller', { timeout: 240000 }, async () => {
