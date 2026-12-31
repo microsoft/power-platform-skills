@@ -256,7 +256,7 @@ tooling too) and proven to be used by nothing that stays. What stays protects wh
 |---|---|---|
 | `ready` | all of it was read and decided, and there is something to remove | yes |
 | `nothing` | nothing is there to remove | no |
-| `undecided` | something was not read whole (`unread`), is ambiguous, or is of a kind this preview does not remove yet: a generative page, a command button on a table that would go, a row summary | no |
+| `undecided` | something was not read whole (`unread`), is ambiguous, or is of a kind this preview does not remove yet: a generative page, a command button on a table that would go, a row summary, a process flow | no |
 | `not-ours` | the app or the solution is not the one the host named | no |
 
 Each of `items` has `kind`, `name`, `outcome` (`removed`, `removed-with-table`, `absent`, `kept`, `undecided`) and, for the last two, a `reason`:
@@ -271,12 +271,17 @@ Each of `items` has `kind`, `name`, `outcome` (`removed`, `removed-with-table`, 
 | `default-view`, `last-main-form`, `no-other-form` | a table that stays keeps its default view and one main form that is on; no other form can take the place of this one without changing what is not the app's |
 
 **One approval covers a table and everything in it:** its rows, columns, keys, relationships, forms, views and charts. `includes` says so, and
-`beside` lists the forms, views and charts the spec does not name, another maker's among them. A business rule or a process flow is an item of
-its own, with its own `effects`; a flow takes the table it keeps its rows in with it, which `backing` names. What the solution holds beside
-the app is in `other` and is not removed.
+`beside` lists the forms, views and charts the spec does not name, another maker's among them. A business rule is an item of its own, with its
+own `effects`. What the solution holds beside the app is in `other` and is not removed.
+
+**A process flow is not decided** (`origin-unproven`), and with it the table it runs on. A build adds a flow it finds under the spec's name to its own
+solution, whoever made it, so being in the solution, on a table of the app, or named `new_...` proves nothing. One that is shown to be somebody
+else's is kept: a managed one, or one that another solution holds too (`in-other-solution`, and `alsoIn` names them). `backing` names the
+table that would go with the flow: it holds where every record stands in it.
 
 **A change to something that stays is an effect of its own**, held to the same rules: the lookup a relationship put on another table (`changes` names
-the table), and the form that is switched on or made the default in place of one that goes. The command line does more there: it switches on
+the table), and the form that is switched on or made the default in place of those that go,
+one for each table and once. The command line does more there: it switches on
 every other main form of the table and makes the first the default, whoever's they are.
 
 **The digest covers** the engine's version, the spec, the environment, the app with its layers and navigation, the solution, every effect in its order

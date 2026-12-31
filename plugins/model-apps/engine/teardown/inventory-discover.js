@@ -57,7 +57,6 @@ async function discoverInventory(plan, spec, dataverse, { solutionId, appId, cov
     for (const read of answers) { all.rows.push(...read.rows); if (read.why) Object.assign(all, { complete: false, why: read.why }); }
     return all;
   };
-  const both = (first, second) => ({ rows: [...first.rows, ...second.rows], complete: first.complete && second.complete, why: first.why || second.why });
   const targets = (kind) => plan.filter((step) => step.kind === kind).map((step) => step.target);
   const named = (kind, member = 'name') => targets(kind).map((target) => target[member]);
 
@@ -79,19 +78,19 @@ async function discoverInventory(plan, spec, dataverse, { solutionId, appId, cov
     ? { saved: await list('sitemapSaved', maps), published: await list('sitemapPublished', maps) }
     : { saved: await list('sitemapNamedSaved', app), published: await list('sitemapNamedPublished', app) };
 
-  // --- the tables, the processes on them, and the tables in which process flows keep their rows; then what is on all of these
+  // --- the tables, the processes on them, and what else is on them
   const own = targets('table').filter((target) => target.existing !== true).map((target) => target.logical);
   const onTables = ['form', 'view', 'chart', 'businessRules', 'businessProcessFlows'].flatMap((kind) => named(kind, 'entity'));
-  const tables = await list('tables', [...named('table', 'logical'), ...onTables]);
-  const there = new Set(tables.rows.map((one) => low(one.LogicalName)));
+  facts.tables = await list('tables', [...named('table', 'logical'), ...onTables]);
+  const there = new Set(facts.tables.rows.map((one) => low(one.LogicalName)));
   const looked = unique([...own, ...onTables]).filter((table) => there.has(table));
-  const workflows = await list('workflows', looked);
+  facts.workflows = await list('workflows', looked);
+  // Which solutions hold a process flow of the spec, by name: one of somebody's own says that it is not the app's (inventory.js).
   const flowNames = new Set(targets('businessProcessFlows').map((target) => dashboardNameKey(target.name)));
-  const backing = unique(workflows.rows.filter((one) => one.category === FLOW && one.type === 1 && flowNames.has(dashboardNameKey(one.name))).map((one) => low(one.uniquename))).filter((table) => !there.has(table));
-  facts.tables = both(tables, await list('tables', backing));
-  facts.workflows = both(workflows, await list('workflows', backing));
-  for (const name of ['forms', 'views', 'charts']) facts[name] = await list(name, [...looked, ...backing]);
-  facts.buttons = await list('buttons', [...own.filter((table) => there.has(table)), ...backing]);
+  facts.holders = await list('holders', facts.workflows.rows.filter((one) => one.category === FLOW && one.type === 1 && flowNames.has(dashboardNameKey(one.name))).map((one) => low(one.workflowid)));
+  facts.solutionNames = await list('solutionNames', facts.holders.rows.map((one) => low(one._solutionid_value)).filter((id) => id !== low(solutionId)));
+  for (const name of ['forms', 'views', 'charts']) facts[name] = await list(name, looked);
+  facts.buttons = await list('buttons', own.filter((table) => there.has(table)));
   const summaries = named('aiSummary', 'entityLogicalName').filter((table) => there.has(table));
   facts.summaries = await list('summaries', summaries.map(summaryName));
   facts.models = await list('models', summaries.map(modelName));

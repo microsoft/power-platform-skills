@@ -24,6 +24,7 @@ const { currentLayerRows } = require('../managed/app-components.js');
 const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { navigationGenPageIds } = require('../features/app/sitemap-pages.js');
 const { manifestResourceName } = require('../features/pages/manifest.js');
+const { pinProblem } = require('../features/forms/form-lookup.js');
 const { settleRoleRows, roleDeleteVerdict } = require('./delete-outcomes.js');
 const { TYPE, FLOW, HELD_BY_APPS, summaryName, modelName } = require('../transport/teardown-inventory-reads.js');
 
@@ -37,8 +38,6 @@ const LISTED_INSIDE = Object.freeze([
   { part: 'views', kind: 'view', id: 'savedqueryid', on: 'returnedtypecode', type: TYPE.view },
   { part: 'charts', kind: 'chart', id: 'savedqueryvisualizationid', on: 'primaryentitytypecode', type: TYPE.chart },
 ]);
-// The table a process flow keeps its rows in: that it goes with the flow, with all in it, is one more thing only a live check proves.
-const FLOW_TABLE = 'flow-table';
 // systemform.type: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/systemform
 const FORM_TYPES = Object.freeze({ dashboard: 0, main: 2, quickview: 6, quickviewform: 6, quickcreate: 7, card: 11 });
 const formType = (name) => FORM_TYPES[String(name || 'Main').toLowerCase().replace(/[^a-z]/g, '')];
@@ -145,8 +144,8 @@ function decideInventory(plan, spec, facts, { covers }) {
   const buttons = facts.buttons || UNREAD;
   const buttonsOf = (logical) => buttons.rows.filter((row) => low(row.contextvalue) === logical);
   const isPublishers = (logical) => logical.startsWith(`${low(spec.solution.publisherPrefix)}_`);
-  // What an item that removes a table answers for: the table and all that is on it, `parts` of which the platform's answer about it must cover.
-  const takeTable = (item, logical, id, parts) => {
+  // What an item that removes a table answers for: the table and all that is on it, as far as the platform's answer about it is proven to cover that.
+  const takeTable = (item, logical, id) => {
     item.things.push({ type: TYPE.table, id, ask: true });
     item.tables.push(logical);
     for (const { part, kind, id: column, on, type } of LISTED_INSIDE) {
@@ -161,7 +160,7 @@ function decideInventory(plan, spec, facts, { covers }) {
     if (buttonsOf(logical).length) raise(item, 'undecided', 'buttons');
     if (!buttons.complete) raise(item, 'undecided', buttons.why);
     if (!workflows.complete) raise(item, 'undecided', workflows.why);
-    if (parts.some((part) => !covers.includes(part))) raise(item, 'undecided', 'contents-unproven');
+    if (['columns', 'keys', 'relationships'].some((part) => !covers.includes(part))) raise(item, 'undecided', 'contents-unproven');
   };
   const byTable = new Map();
   const findTable = (step) => {
@@ -178,7 +177,7 @@ function decideInventory(plan, spec, facts, { covers }) {
     // rootcomponentbehavior 0: the table with all it holds; 1 and 2 say that only parts of it are the solution's.
     if (whole.rootcomponentbehavior !== 0) return add(step, 'keep', 'part-of-table', { id });
     const item = add(step, 'remove', null, { id, effects: [{ action: 'delete', kind: 'table', id }] });
-    takeTable(item, logical, id, ['columns', 'keys', 'relationships']);
+    takeTable(item, logical, id);
     return item;
   };
   for (const step of plan) if (step.kind === 'table') byTable.set(step.target.logical, findTable(step));
@@ -240,12 +239,13 @@ function decideInventory(plan, spec, facts, { covers }) {
   };
 
   // --- what has a name, or an id the spec pins. A pinned id that is another thing is not looked for by its name instead: which was meant is not known.
-  const findNamed = (step, read, type, fits, { pinned, strict = false, many = false, ...how }) => {
+  // `isPin`: whether the row a pin names is the one that is meant; a pin with such a rule is not looked for by name when it is gone either.
+  const findNamed = (step, read, type, fits, { pinned, isPin = null, many = false, ...how }) => {
     if (pinned) {
       const pins = records('pinned', 'formid');
       const row = pins.byId.get(bare(pinned));
-      if (row) return fits(row) ? found(step, type, bare(pinned), row, { ...how, row }) : add(step, 'undecided', 'other-item');
-      if (!pins.complete || strict) return add(step, 'undecided', pins.why || 'pin-missing');
+      if (row) return (isPin || fits)(row) ? found(step, type, bare(pinned), row, { ...how, row }) : add(step, 'undecided', 'other-item');
+      if (!pins.complete || isPin) return add(step, 'undecided', pins.why || 'pin-missing');
     }
     const hits = [...read.byId].filter(([, row]) => fits(row));
     if (!read.complete || hits.length === 0) return missing(step, read);
@@ -261,13 +261,29 @@ function decideInventory(plan, spec, facts, { covers }) {
     const holders = goingTable(entity);
     const from = items.length;
     findNamed(step, records(part, id), type, (row) => low(row[on]) === entity && same(row.name, name) && fits(row), {
-      pinned: formId, strict: true, holders, ask: holders.length === 0 || !covers.includes(part), deletes: holders.length ? null : kind,
+      pinned: formId, isPin: (row) => pinProblem(row, { ...step.target, entityLogicalName: entity }) === null, holders, ask: holders.length === 0 || !covers.includes(part), deletes: holders.length ? null : kind,
     });
     if (part === 'views' && holders.length === 0) for (const item of items.slice(from)) if (item.row && item.row.isdefault) raise(item, 'keep', 'default-view');
     return undefined;
   };
-  // A business rule or a process flow, by its definition. It never goes with its table: it has effects of its own, sent before the table's. A rule's
-  // activated copy stays behind when its definition is deleted, so it has one too; a flow's is the platform's, and goes with it.
+  // A business rule or a process flow, by its definition. It never goes with its table: a rule has effects of its own, sent before the table's, and its
+  // activated copy, which stays behind when the definition is deleted, has one too.
+  //
+  // WHOSE A PROCESS FLOW IS. Nothing that can be read proves that a build made one: the `new_` of its unique name is the tool's and not the publisher's, a
+  // build that finds a flow of the spec's name - one made in the Default solution, say - takes it over and adds it to its own solution, and a table of the
+  // app may carry anybody's flow. So membership in the app's solution is no proof, and a flow is not decided, wherever it is. It is kept when it is shown
+  // to be somebody else's: a product's, or held by another solution too (Active, Default and Basic hold everything and say nothing). The command
+  // line's teardown is to settle what counts as proof; this takes that rule over then, and does not have one of its own.
+  // Its deletion takes the table along that holds where every record stands in the flow, which is named (`backing`).
+  const otherSolutionsOf = (id) => {
+    const { holders = UNREAD, solutionNames = UNREAD } = facts;
+    const named = new Map(solutionNames.rows.map((row) => [low(row.solutionid), row.uniquename]));
+    const [own] = recordsOf(facts.solution, 'solutionid').byId.keys();
+    const ids = [...new Set(holders.rows.filter((row) => low(row.objectid) === id).map((row) => low(row._solutionid_value)))].filter((one) => one !== own);
+    const names = ids.map((one) => named.get(one)).filter((name) => name !== undefined && !isRestrictedSolution(name)).sort(byText);
+    // A solution that cannot be named could be one that says nothing, or somebody's.
+    return { names, why: !holders.complete ? holders.why : !solutionNames.complete ? solutionNames.why : ids.some((one) => !named.has(one)) ? 'partial' : null };
+  };
   const findProcess = (step, category) => {
     const { entity, name } = step.target;
     const none = tableRead(entity);
@@ -277,22 +293,19 @@ function decideInventory(plan, spec, facts, { covers }) {
     if (hits.length > 1) return add(step, 'undecided', 'ambiguous');
     const [[id, row]] = hits;
     const copies = [...workflows.byId].filter(([, copy]) => copy.type === 2 && low(copy._parentworkflowid_value) === id);
-    const item = found(step, TYPE.workflow, id, row, { holders: goingTable(entity), deletes: 'workflow', also: copies.map(([copy]) => copy) });
+    const how = { holders: goingTable(entity), also: copies.map(([copy]) => copy) };
+    if (category === FLOW) {
+      const flow = { ...how, id, version: versionOf(row), things: [{ type: TYPE.workflow, id, ask: false }], backing: { name: low(row.uniquename) }, ours: memberOf(TYPE.workflow, id) !== null };
+      if (row.ismanaged) return add(step, 'keep', 'managed', flow);
+      const others = otherSolutionsOf(id);
+      if (others.names.length) return add(step, 'keep', 'in-other-solution', { ...flow, alsoIn: others.names });
+      return add(step, 'undecided', others.why || 'origin-unproven', flow);
+    }
+    const item = found(step, TYPE.workflow, id, row, { ...how, deletes: 'workflow' });
     if (item.state !== 'remove') return item;
     if (row.statecode === 1) item.effects.unshift({ action: 'deactivate', kind: 'workflow', id, version: item.version });
-    if (category === RULE) {
-      for (const [copy, value] of copies) item.effects.push({ action: 'delete', kind: 'workflow', id: copy, version: versionOf(value) });
-      if (item.effects.some((effect) => effect.version === null)) raise(item, 'undecided', 'version-unread');
-      return item;
-    }
-    // The table a flow keeps its rows in goes with it, so it is held to what a table of the app is, and told.
-    const logical = low(row.uniquename);
-    const [[backing, table] = [], ...more] = rowsOfTable(logical);
-    if (backing === undefined || more.length) { raise(item, 'undecided', 'backing-table-unread'); return item; }
-    item.backing = { id: backing, name: logical };
-    takeTable(item, logical, backing, [...INSIDE_A_TABLE, FLOW_TABLE]);
-    if (table.IsManaged) raise(item, 'keep', 'managed');
-    else if (!table.IsCustomEntity || !isPublishers(logical)) raise(item, 'keep', 'other-publisher');
+    for (const [copy, value] of copies) item.effects.push({ action: 'delete', kind: 'workflow', id: copy, version: versionOf(value) });
+    if (item.effects.some((effect) => effect.version === null)) raise(item, 'undecided', 'version-unread');
     return item;
   };
   const findRoles = (step) => {
@@ -406,6 +419,7 @@ function decideInventory(plan, spec, facts, { covers }) {
   items.sort((a, b) => order.get(a.step) - order.get(b.step) || byText(a.id || '', b.id || ''));
 
   // --- what stays protects what it needs
+  const parts = items.filter((item) => item.kind !== 'solution');
   const usersOf = new Map();
   for (const row of facts.usage ? facts.usage.rows : []) {
     const key = `${row.componenttype}|${low(row.objectid)}`;
@@ -460,38 +474,41 @@ function decideInventory(plan, spec, facts, { covers }) {
     if (verdict.outcome === 'delete') return users.length > 0 && appItem.state === 'undecided' && raise(item, 'undecided', 'needed-by-undecided');
     return raise(item, verdict.outcome === 'unresolved' ? 'undecided' : 'keep', ROLE_REASONS[verdict.cause] || verdict.cause);
   };
-  // A main form that goes from a table that stays. The table needs one main form that is on, and a default one. When the form that goes was neither
-  // the last one on nor the default, nothing else changes. Otherwise another takes its place, and that changes a form that stays: only one of the
-  // solution's own that nothing else uses, or the form is kept. { state, effects?, touched? }, `state` as useOf, or 'none' and 'unsafe'.
+  // The main forms that go from a table that stays, together: the table needs one main form that is on, and a default one. While one that stays is on and
+  // the default does not go, nothing else changes. Otherwise ONE other takes the place, once for all that go, and that changes a form that stays: only
+  // one of the solution's own that nothing else uses. Without one, the form that needs a successor stays - the default, or else one that is on - and
+  // the others can go beside it. { state, needs, effects?, touched? }: `state` as useOf, or 'none' and 'unsafe'; `needs` the item that needs it.
   const leavesMainForm = (item) => item.kind === 'form' && item.holders.length === 0 && item.row && item.row.type === FORM_TYPES.main;
-  const replacementOf = (item) => {
-    const left = [...records('forms', 'formid').byId].filter(([id, row]) => id !== item.id && row.type === FORM_TYPES.main && low(row.objecttypecode) === item.table && !removed.has(id));
-    if (left.length === 0) return { state: 'none' };
-    const isOn = ([, row]) => row.formactivationstate === 1;
-    if (!item.row.isdefault && left.some(isOn)) return { state: 'free', effects: [] };
+  const successionOf = (table) => {
+    const leaving = parts.filter((item) => item.table === table && item.state === 'remove' && leavesMainForm(item));
+    const isOn = (row) => row.formactivationstate === 1;
+    const left = [...records('forms', 'formid').byId].filter(([id, row]) => row.type === FORM_TYPES.main && low(row.objecttypecode) === table && !removed.has(id) && !leaving.some((item) => item.id === id));
+    const byDefault = leaving.find((item) => item.row.isdefault);
+    const needs = byDefault || leaving.find((item) => isOn(item.row)) || leaving[0];
+    if (!needs) return { state: 'free', effects: [] };
+    if (left.length === 0) return { state: 'none', needs };
+    if (!byDefault && (left.some(([, row]) => isOn(row)) || !isOn(needs.row))) return { state: 'free', needs, effects: [] };
     const states = new Set();
-    for (const form of [...left.filter(isOn), ...left.filter((one) => !isOn(one))]) {
-      const [id, row] = form;
+    for (const [id, row] of [...left.filter(([, one]) => isOn(one)), ...left.filter(([, one]) => !isOn(one))]) {
       const version = versionOf(row);
       if (row.ismanaged || version === null || open.has(id) || memberOf(TYPE.form, id) === null) { states.add(open.has(id) ? 'open' : 'held'); continue; }
       const thing = { type: TYPE.form, id };
-      const use = useOf(thing, item);
+      const use = useOf(thing, needs);
       const need = use.state === 'held' ? use : needsOf(thing);
       const state = [use.state, need.state].find((one) => one !== 'free') || 'free';
       if (state !== 'free') { states.add(state); continue; }
-      return { state, touched: thing, effects: [...(isOn(form) ? [] : [{ action: 'activate', kind: 'form', id, version }]), ...(item.row.isdefault ? [{ action: 'make-default', kind: 'form', id, version }] : [])] };
+      return { state, needs, touched: thing, effects: [...(isOn(row) ? [] : [{ action: 'activate', kind: 'form', id, version }]), ...(byDefault ? [{ action: 'make-default', kind: 'form', id, version }] : [])] };
     }
-    return { state: ['later', 'unread', 'open'].find((one) => states.has(one)) || 'unsafe' };
+    return { state: ['later', 'unread', 'open'].find((one) => states.has(one)) || 'unsafe', needs };
   };
-  const judgeMainForm = (item) => {
-    const { state } = replacementOf(item);
-    if (state === 'none' || state === 'unsafe') return raise(item, 'keep', state === 'none' ? 'last-main-form' : 'no-other-form');
-    return (state === 'unread' || state === 'open') && raise(item, 'undecided', state === 'open' ? 'needed-by-undecided' : 'dependents-unread');
+  const judgeMainForms = (table) => {
+    const { state, needs } = successionOf(table);
+    if (state === 'none' || state === 'unsafe') return raise(needs, 'keep', state === 'none' ? 'last-main-form' : 'no-other-form');
+    return (state === 'unread' || state === 'open') && raise(needs, 'undecided', state === 'open' ? 'needed-by-undecided' : 'dependents-unread');
   };
   const judge = (item) => {
     let changed = item.role ? judgeRole(item) : false;
     for (const thing of item.things) changed = judgeThing(item, thing) || changed;
-    if (leavesMainForm(item)) changed = judgeMainForm(item) || changed;
     for (const [id, row] of workflows.byId) {
       if (!item.tables.includes(low(row.primaryentity)) || removed.has(id)) continue;
       changed = (open.has(id) ? raise(item, 'undecided', 'holds-undecided') : raise(item, 'keep', 'has-own-process')) || changed;
@@ -513,19 +530,23 @@ function decideInventory(plan, spec, facts, { covers }) {
     for (const table of item.ends || (WITH_TABLE.includes(item.reason) ? [] : item.holders)) changed = raise(table, item.state, item.state === 'keep' ? 'holds-kept' : 'holds-undecided') || changed;
     return changed;
   };
-  const parts = items.filter((item) => item.kind !== 'solution');
+  const formTables = [...new Set(parts.filter(leavesMainForm).map((item) => item.table))];
   for (let changed = true; changed;) {
     removed = new Set(parts.filter(going).flatMap(idsOf));
     open = new Set(parts.filter((item) => item.state === 'undecided').flatMap(idsOf));
     changed = false;
     for (const item of parts) if (item.ours && item.state !== 'keep') changed = judge(item) || changed;
     for (const item of parts) changed = judgeHolders(item) || changed;
+    // Once the removals of this round are known: each table's forms are settled together.
+    if (!changed) for (const table of formTables) changed = judgeMainForms(table) || changed;
   }
-  for (const item of parts) {
-    if (item.state !== 'remove' || !leavesMainForm(item)) continue;
-    const { effects = [], touched } = replacementOf(item);
-    item.effects.unshift(...effects);
-    item.touched = touched;
+  // Before the first form of the table goes, whichever needs it: every one of them is deleted from a table that has its main form.
+  for (const table of formTables) {
+    const { effects = [], touched } = successionOf(table); // none yet while its reads are still to be made
+    const first = parts.find((item) => item.table === table && item.state === 'remove' && leavesMainForm(item));
+    if (!first) continue;
+    first.effects.unshift(...effects);
+    first.touched = touched;
   }
   const solution = items.find((item) => item.kind === 'solution');
   if (parts.some((item) => item.ours && item.state === 'keep')) raise(solution, 'keep', 'still-holds');

@@ -107,7 +107,7 @@ else, tracked or new, whatever this doc says.
 | `engine/build/` | 6 | 99 | ~25,300 |
 | `engine/data/` | 6 | 7 | ~2,300 |
 | `engine/read/` | 6 | 25 | ~6,300 |
-| `engine/teardown/` | 6 | 17 | ~4,500 |
+| `engine/teardown/` | 6 | 17 | ~4,600 |
 | `engine/verify/` | 6 | 27 | ~6,200 |
 | `engine/features/ai/` | 5 | 1 | ~80 |
 | `engine/features/app/` | 5 | 39 | ~11,800 |

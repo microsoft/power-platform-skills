@@ -42,6 +42,9 @@ const LAYER = { appmoduleid: 'id', appmoduleidunique: 'id', name: 'text' };
 const LISTS = Object.freeze({
   solution: { path: 'solutions', columns: { solutionid: 'id', uniquename: 'name', ismanaged: 'yes' }, column: 'uniquename', group: 'solution', tells: [] },
   components: { path: 'solutioncomponents', columns: { objectid: 'id', componenttype: 'whole', rootcomponentbehavior: 'whole?' }, column: '_solutionid_value', ids: true, tells: [] },
+  // Which solutions hold a component, and what they are called.
+  holders: { path: 'solutioncomponents', columns: { objectid: 'id', componenttype: 'whole', _solutionid_value: 'id' }, column: 'objectid', ids: true, tells: ['_solutionid_value'] },
+  solutionNames: { path: 'solutions', columns: { solutionid: 'id', uniquename: 'name' }, column: 'solutionid', ids: true, tells: [] },
   // By name and by the id the host named, so that an app of either is seen.
   appSaved: { path: `appmodules${SAVED}`, columns: APP, beside: 'appmoduleid', column: 'uniquename', group: 'app', tells: ['appmoduleidunique'] },
   appPublished: { path: 'appmodules', columns: APP, beside: 'appmoduleid', column: 'uniquename', group: 'app', tells: ['appmoduleidunique'] },
@@ -224,8 +227,6 @@ function createTeardownInventoryReads(names, ids) {
         if (row === null || typeof row !== 'object') continue;
         for (const column of LISTS[read.list].tells) tell(row[column]);
         if (read.list === 'relationships' && typeof row.ReferencingEntity === 'string' && typeof row.ReferencingAttribute === 'string') lookups.add(`${row.ReferencingEntity.toLowerCase()}|${row.ReferencingAttribute.toLowerCase()}`);
-        // A process flow keeps its rows in a table of its own, named by the flow, which goes with it.
-        if (read.list === 'workflows' && row.category === FLOW && typeof row.uniquename === 'string' && row.uniquename && groups.tables) groups.tables.add(row.uniquename.toLowerCase());
       }
     },
     refusal: (root, path, query) => (root === HOSTED_READ_ROOT && readOf(path, query) !== null ? null : `'${path}' is not a read the teardown preview sends`),

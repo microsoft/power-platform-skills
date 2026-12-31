@@ -28,7 +28,6 @@ require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.
 const core = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 const APP = 'contoso_supportdesk';
 const INSIDE = ['columns', 'keys', 'relationships', 'forms', 'views', 'charts'];
-const ALL = [...INSIDE, 'flow-table'];
 const OTHER_ID = '22222222-2222-4222-8222-222222222222';
 const engines = new Map();
 // The engine with the cell on, and `covers` as the list of what a table's answer covers (null: as it is shipped).
@@ -39,7 +38,7 @@ const opened = (covers) => {
 };
 
 // One preview of `env` (helpers/teardown-org.js). `answer(url, n)`: another answer to the nth request, or undefined.
-async function preview({ spec, org }, { covers = ALL, answer = () => undefined, solutionId = org.ids.solution, appId = org.ids.app, app = APP, hooks = {}, pageSize, cancelAt = 0, realm = null } = {}) {
+async function preview({ spec, org }, { covers = INSIDE, answer = () => undefined, solutionId = org.ids.solution, appId = org.ids.app, app = APP, hooks = {}, pageSize, cancelAt = 0, realm = null } = {}) {
   const sent = [];
   const { E, sdkCore, compose, cross } = realm || { E: opened(covers).engine, sdkCore: core, compose: composePorts, cross: (fn) => fn };
   const composed = compose(E, sdkCore, cross(async (text) => {
@@ -163,6 +162,28 @@ test('a form that goes changes no form that is not the solution\'s own, or that 
   assert.deepEqual(await kept({ isDefault: false, others: other, ours: false }), ['removed', 'removed', true]);
 });
 
+test('the main forms that go from one table have one successor, switched on once and before the first of them goes', async () => {
+  // Two forms of the app that are on, one of them the default, and one more of its own that is off.
+  const twoGo = (spare, options = {}) => {
+    const made = onRetained({ isDefault: options.first !== false, others: [['Second', { isdefault: options.first === false }], ...spare], ...options });
+    const { spec } = made.env;
+    spec.forms.push({ entity: 'contoso_ticket', name: 'Second', formType: 'Main' });
+    return made;
+  };
+  const off = [['Plain', { formactivationstate: 0 }]];
+  for (const first of [true, false]) {
+    const { env, form, others: [second, plain] } = twoGo(off, { first });
+    const result = await answered(env);
+    assert.equal(result.status, 'ready');
+    assert.deepEqual(effectsOf(result).filter((effect) => / form /.test(effect)), [`activate form ${plain}`, `make-default form ${plain}`, `delete form ${form}`, `delete form ${second}`]);
+  }
+  // Nothing can take their place: the default stays, and the other goes beside it.
+  const { env, others: [second] } = twoGo([['Theirs', { ismanaged: true }]]);
+  const result = await answered(env);
+  assert.deepEqual([brief(result, 'form'), effectsOf(result).filter((effect) => / form /.test(effect))], ['kept: no-other-form, removed', [`delete form ${second}`]]);
+  assert.deepEqual([brief(await answered(twoGo([]).env), 'form')], ['kept: last-main-form, removed']);
+});
+
 test('a lookup on a table that stays is removed by an effect of its own, and only when nothing else needs it', async () => {
   const { env, column, relationship } = lookedUp();
   const result = await answered(env);
@@ -252,40 +273,37 @@ test('two things that need only each other go together; one of them needed elsew
   assert.deepEqual([brief(result, 'web-resource', 'contoso_icon0.svg'), brief(result, 'web-resource', 'contoso_icon1.svg')], ['kept: needed-by', 'kept: needed-by']);
 });
 
-test('a process flow goes with the table it keeps its rows in: that is said, and the table is held to what a table is', async () => {
-  const flowOf = () => {
-    const env = teardownOrg({ rules: 0 });
+test('a process flow is never the app\'s for certain: it is not decided, and kept when it is shown to be somebody else\'s', async () => {
+  // `on`: the table it runs on is the app's own, or one that stays. `holds`: the solutions that hold it, by unique name.
+  const flowOn = ({ own = true, holds = [], change = () => {} } = {}) => {
+    const env = teardownOrg({ rules: 0, forms: 0, views: 0, charts: 0, dashboards: 0 });
     const { spec, org } = env;
+    if (!own) Object.assign(spec, { entities: spec.entities.map((entity) => (entity.schemaName === 'contoso_ticket' ? { ...entity, existing: true } : entity)), relationships: [] });
     spec.businessProcessFlows = [{ entity: 'contoso_ticket', name: 'Handle', stages: [{ name: 'Start', steps: [{ name: 'Name', field: 'contoso_name' }] }] }];
-    const ids = { flow: org.id(), copy: org.id(), backing: org.id() };
-    const row = { name: 'Handle', category: 4, primaryentity: 'contoso_ticket', uniquename: 'contoso_handle', businessprocesstype: 0, ismanaged: false, statecode: 1 };
-    org.row(org.lists.workflows, { ...row, workflowid: ids.flow, type: 1, _parentworkflowid_value: null });
-    org.row(org.lists.workflows, { ...row, workflowid: ids.copy, type: 2, _parentworkflowid_value: ids.flow });
-    org.lists.tables.push({ MetadataId: ids.backing, LogicalName: 'contoso_handle', IsManaged: false, IsCustomEntity: true });
-    org.dependents.set(org.ids.tables.contoso_ticket, [[10, org.id(), ids.backing], [29, ids.copy]]);
-    return { env, org, ids, view: org.viewOn('contoso_handle', 'All runs') };
+    const [flow, copy] = [org.id(), org.id()];
+    const row = { name: 'Handle', category: 4, primaryentity: 'contoso_ticket', uniquename: 'new_handle', businessprocesstype: 0, ismanaged: false, statecode: 1 };
+    org.row(org.lists.workflows, { ...row, workflowid: flow, type: 1, _parentworkflowid_value: null });
+    org.row(org.lists.workflows, { ...row, workflowid: copy, type: 2, _parentworkflowid_value: flow });
+    for (const name of holds) {
+      const id = name === 'SupportDesk' ? org.ids.solution : org.id();
+      if (name !== 'SupportDesk') org.row(org.lists.solutions, { solutionid: id, uniquename: name, ismanaged: false });
+      org.lists.components.push({ objectid: flow, componenttype: 29, rootcomponentbehavior: 0, _solutionid_value: id });
+    }
+    change(org);
+    return env;
   };
-  const { env, ids, view } = flowOf();
-  const result = await answered(env);
-  assert.equal(result.status, 'ready');
-  const item = result.items.find((one) => one.kind === 'process-flow');
-  assert.deepEqual(item.effects, [{ action: 'deactivate', kind: 'workflow', id: ids.flow }, { action: 'delete', kind: 'workflow', id: ids.flow }]);
-  assert.deepEqual([item.backing, item.includes, item.beside], [{ id: ids.backing, name: 'contoso_handle' }, ['rows', ...INSIDE], [{ kind: 'view', id: view, name: 'All runs' }]]);
-
-  // As long as no live check proves it, the case stays open, however much is proven of tables.
-  assert.equal(brief(await answered(flowOf().env, { covers: INSIDE }), 'process-flow'), 'undecided: contents-unproven');
-  for (const [change, outcome, table] of [
-    [({ org, ids: { backing } }) => org.dependents.set(backing, [[26, org.id()]]), 'kept: needed-by', 'kept: holds-kept'],
-    [({ org, ids: { backing } }) => org.addApp('Sales', [[1, backing]]), 'kept: used-by-app', 'kept: holds-kept'],
-    [({ org }) => { org.lists.tables.at(-1).IsManaged = true; org.dependents.clear(); }, 'kept: managed', 'kept: has-own-process'],
-    [({ org }) => org.lists.buttons.push({ appactionid: org.id(), contextvalue: 'contoso_handle' }), 'undecided: buttons', 'undecided: needed-by-undecided'],
-    [({ org }) => { org.lists.tables.pop(); org.dependents.clear(); }, 'undecided: backing-table-unread', 'undecided: holds-undecided'],
-  ]) {
-    const made = flowOf();
-    change(made);
-    const kept = await answered(made.env);
-    assert.deepEqual([brief(kept, 'process-flow'), brief(kept, 'table', 'contoso_ticket')], [outcome, table]);
-  }
+  const says = async (made, options) => { const { result } = await preview(flowOn(made), options); const item = result.items.find((one) => one.kind === 'process-flow'); return [brief(result, 'process-flow'), brief(result, 'table', 'contoso_ticket'), item.alsoIn, item.effects, item.backing.name, Boolean(result.approval)]; };
+  const unproven = ['undecided: origin-unproven', 'undecided: holds-undecided', undefined, undefined, 'new_handle', false];
+  // On a table of the app without membership; with it; and one of the Default solution that a build took over.
+  assert.deepEqual(await says({}), unproven);
+  assert.deepEqual(await says({ holds: ['SupportDesk', 'Active'] }), unproven);
+  assert.deepEqual(await says({ holds: ['Default', 'SupportDesk'] }), unproven);
+  assert.deepEqual(await says({ own: false, holds: ['SupportDesk'] }), ['undecided: origin-unproven', 'kept: existing', undefined, undefined, 'new_handle', false]);
+  // Somebody else's.
+  assert.deepEqual(await says({ holds: ['SupportDesk', 'Sales'] }), ['kept: in-other-solution', 'kept: has-own-process', ['Sales'], undefined, 'new_handle', true]);
+  assert.deepEqual(await says({ change: (org) => { for (const row of org.lists.workflows) row.ismanaged = true; } }), ['kept: managed', 'kept: has-own-process', undefined, undefined, 'new_handle', true]);
+  // A solution that is not named to this account is not taken for one that says nothing.
+  assert.deepEqual((await says({ holds: ['SupportDesk', 'Hidden'], change: (org) => org.lists.solutions.pop() })).slice(0, 2), ['undecided: partial', 'undecided: holds-undecided']);
 });
 
 const PAGE = '11111111-1111-4111-8111-111111111111';
@@ -310,6 +328,7 @@ const OPEN = {
   'a pinned form that is gone, though another has its name': [({ spec }) => { spec.forms[0].formId = OTHER_ID; }, 'form Form 0', 'pin-missing'],
   'a pinned form that is on another table': [({ spec, org }) => { spec.forms[0].formId = org.ids.forms[1]; }, 'form Form 0', 'other-item'],
   'a pinned form that has another name': [({ spec, org }) => { spec.forms[0].formId = org.formOn('contoso_ticket', 'Renamed'); }, 'form Form 0', 'other-item'],
+  'a pinned form whose name has another accent': [({ spec, org }) => { spec.forms[0].formId = org.ids.forms[0]; org.lists.forms[0].name = 'F\u00f3rm 0'; }, 'form Form 0', 'other-item'],
   'a dashboard without a version': [({ org }) => { delete org.lists.forms.find((row) => row.type === 0)['@odata.etag']; }, 'dashboard', 'version-unread'],
 };
 for (const [what, [change, key, reason]] of Object.entries(OPEN)) {
@@ -431,7 +450,7 @@ test('as it is shipped, an app with a table is undecided: what its answer covers
   assert.deepEqual([shipped.result.status, shipped.result.approval, brief(shipped.result, 'table')], ['undecided', undefined, 'undecided: contents-unproven, undecided: contents-unproven']);
   // A part that is not covered is asked about one by one: a quick view form of this table on a form of another.
   env.org.dependents.set(env.org.ids.forms[0], [[60, env.org.id()]]);
-  const [covered, each] = [await preview(env), await preview(env, { covers: ALL.filter((part) => part !== 'forms') })];
+  const [covered, each] = [await preview(env), await preview(env, { covers: INSIDE.filter((part) => part !== 'forms') })];
   assert.deepEqual([brief(covered.result, 'table', 'contoso_ticket'), brief(each.result, 'table', 'contoso_ticket'), brief(each.result, 'form', 'Form 0')], ['removed', 'kept: needed-by', 'kept: needed-by']);
 });
 
@@ -538,7 +557,7 @@ test('in a realm with no host global the hosted single script answers the same',
   const evaluate = (code, { filename }) => vm.runInContext(code, context, { filename });
   const copy = createRealmCopy({ realm: { evaluate } });
   const realm = {
-    E: evaluate(bundleEngine({ root: opened(ALL).engineDir }).code, { filename: 'hosted-engine.bundle.js' }),
+    E: evaluate(bundleEngine({ root: opened(INSIDE).engineDir }).code, { filename: 'hosted-engine.bundle.js' }),
     sdkCore: evaluate(`(function () { const module = { exports: {} }; (function (exports, module) {${fs.readFileSync(CORE, 'utf8')}\n})(module.exports, module); return module.exports; })()`, { filename: 'cds-maker-sdk.core.cjs' }),
     compose: evaluate(`(${composePorts})`, { filename: 'native-run-ports.js' }),
     cross: (fn) => copy.toBare(fn),
