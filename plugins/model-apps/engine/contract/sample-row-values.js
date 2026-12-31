@@ -10,7 +10,7 @@
 // Only what the service was seen to refuse is found here (measured live, one row a value). A value it takes, or that was not measured, is sent
 // as it always was: refusing it would stop a spec that builds today.
 
-const { NOT_LOADED } = require('./sample-row-key.js');
+const { NOT_LOADED, sampleRowWrites } = require('./sample-row-key.js');
 
 const lower = (v) => String(v === undefined || v === null ? '' : v).toLowerCase();
 const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -181,6 +181,16 @@ function sampleRowValueFindings(spec, entity, rows, table = Object.keys(spec.sam
     + `Dataverse would refuse the row partway through the run, after tables or other rows were written. ${problem.advice}${alsoIn(others)}`);
 }
 
+// The rows (their indexes) whose status reason the table declares under the Inactive state. The loader sends such a row with statecode 1, and Dataverse
+// adds a row only in the Active state: 400 0x80048408 (live). It is no finding of the rows' values above, which stop a build wherever they are: a row
+// that is there already, or left out, is not sent, so only a look at the environment tells (features/tables/inactive-sample-rows.js).
+function inactiveStatusRows(spec, entity, rows) {
+  const { statusOf } = sampleRowWrites(spec, entity, rows);
+  return listOf(rows).flatMap((_row, i) => { const status = statusOf(i); return status && status.statecode === 1 ? [i] : []; });
+}
+const inactiveStatusFinding = (table, rows, [first, ...others]) => `sampleData['${table}'][${first}]: the status reason '${rows[first].statusReason}' is one of the Inactive state, and Dataverse refuses to add a row in that state. `
+  + `Give it an Active status reason or none, and deactivate the row in the app after the build.${alsoIn(others)}`;
+
 // Where the spec gate puts them (app-spec.js), by whether rows are loaded: errors where the run adds the rows, a warning that says so where
 // it judges the spec without adding them, and nothing where the spec is only read to verify, preview or tear down what is deployed.
 function reportSampleRowValues({ spec, entity, table, rows, errors, warnings, refuse, notLoaded }) {
@@ -189,10 +199,13 @@ function reportSampleRowValues({ spec, entity, table, rows, errors, warnings, re
   for (const { row, name, right } of miscasedBinds(spec, entity, rows)) {
     warnings.push(`sampleData['${table}'][${row}]: '${name}${BIND}' is not how the App Spec writes that column. Dataverse tells these names apart by case, and refuses a row with one it does not have. Write ${right.map((r) => `'${r}${BIND}'`).join(' or ')}, unless the column was made in the other case before.`);
   }
+  // Said here, and refused by a run that has to add the row.
+  const inactive = inactiveStatusRows(spec, entity, rows);
+  if (inactive.length) warnings.push(inactiveStatusFinding(table, rows, inactive));
   for (const finding of sampleRowValueFindings(spec, entity, rows, table)) {
     if (notLoaded) warnings.push(NOT_LOADED + finding);
     else errors.push(finding);
   }
 }
 
-module.exports = { sampleRowValueFindings, reportSampleRowValues, miscasedBinds };
+module.exports = { sampleRowValueFindings, reportSampleRowValues, miscasedBinds, inactiveStatusRows, inactiveStatusFinding };

@@ -2259,7 +2259,9 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   would be ambiguous, so `validateAppSpec` **rejects** it rather than silently picking the first
   declared relationship and asserting something false about the data.
 - **`statusReason`** must match a declared `statusReasons[]` label on the entity; the engine resolves
-  it to the right `statecode` + `statuscode` (so "Completed orders with Passed/Pending QA" just work).
+  it to the right `statecode` + `statuscode`. Use a reason of the **Active** state: Dataverse refuses to add a row in the Inactive
+  state, so a build that has to add one stops before it writes anything. Deactivate such a row in the app after the build; it is then
+  left as it is.
   The status option value is captured during the **data-model** phase — if you set `statusReason` on
   a sample row, **don't `--skip data-model`** in the same run (the build halts loudly rather than
   silently inserting a default status). Re-running *with* `data-model` is safe: status reasons are

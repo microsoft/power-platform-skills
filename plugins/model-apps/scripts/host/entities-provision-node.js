@@ -39,8 +39,9 @@ function entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, p
       take();
       return checkLocalizedLabelLanguages(spec, deps.provisionedLanguages);
     },
-    checkSampleRows: (spec) => {
+    checkSampleRows: async (spec) => {
       const { provision } = take();
+      await require('../../engine/features/tables/inactive-sample-rows.js').refuseInactiveSampleRows({ spec, provision });
       return require('../../engine/features/tables/unkeyed-sample-rows.js').decideUnkeyedSampleRows({ spec, provision, stage: 'run', bindsOf: require('../../engine/features/tables/entity-provision.js').sampleBinds(spec), whoAmI });
     },
     provisionSolution: ({ runner, solution }) => {

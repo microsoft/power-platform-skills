@@ -108,7 +108,7 @@ else, tracked or new, whatever this doc says.
 | `engine/data/` | 6 | 7 | ~2,300 |
 | `engine/read/` | 6 | 24 | ~6,200 |
 | `engine/teardown/` | 6 | 14 | ~3,800 |
-| `engine/verify/` | 6 | 27 | ~6,200 |
+| `engine/verify/` | 6 | 27 | ~6,300 |
 | `engine/features/ai/` | 5 | 1 | ~80 |
 | `engine/features/app/` | 5 | 39 | ~11,800 |
 | `engine/features/charts/` | 5 | 3 | ~550 |
@@ -150,12 +150,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/host/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1085
+- Modules whose require closure reaches the SDK: 58 of 1086
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 853 of 1085.
+- Modules whose require closure reaches no hard I/O built-in: 854 of 1086.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
