@@ -22,10 +22,12 @@ async function checkUnkeyedSampleRows({ spec, provision, sampleData, has, opts }
   return decideUnkeyedSampleRows({ spec, provision, known, seeded: seededOf(opts), made: (logical) => createdTables instanceof Set && createdTables.has(logical), stage: 'run', bindsOf: sampleBinds(spec), whoAmI: opts.whoAmI });
 }
 
-// A row to add with a status reason of the Inactive state, which Dataverse refuses, stops the build here too, before anything is written. A run without the
-// data-model phase has no value for a declared reason and stops on the row by itself (entity-provision.js buildSeedGroup), with nothing written.
+// A row to add in an inactive status, which Dataverse refuses, stops the build here too, before anything is written. A run without the data-model phase has
+// no value for a declared reason and stops on such a row by itself (entity-provision.js buildSeedGroup), with nothing written; a status code is sent as it is.
 async function checkInactiveSampleRows({ spec, provision, sampleData, has, opts }) {
-  if (!has('sample-data') || !sampleData || !has('data-model') || !(spec.entities || []).some((e) => (e.statusReasons || []).some((r) => r && r.state === 'Inactive'))) return;
+  if (!has('sample-data') || !sampleData) return;
+  const reasons = has('data-model') && (spec.entities || []).some((e) => (e.statusReasons || []).some((r) => r && r.state === 'Inactive'));
+  if (!reasons && !Object.values(spec.sampleData || {}).some((rows) => Array.isArray(rows) && rows.some((row) => row && typeof row.statuscode === 'number'))) return;
   await require('../../features/tables/inactive-sample-rows.js').refuseInactiveSampleRows({ spec, provision, made: (logical) => opts.createdTables instanceof Set && opts.createdTables.has(logical) });
 }
 

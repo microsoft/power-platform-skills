@@ -2265,7 +2265,7 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   declared relationship and asserting something false about the data.
 - **`statusReason`** must match a declared `statusReasons[]` label on the entity; the engine resolves
   it to the right `statecode` + `statuscode`. Use a reason of the **Active** state: Dataverse refuses to add a row in the Inactive
-  state, so deactivate it in the app after the build; it is then left as it is. A build that can tell that it has to add such a row
+  state (a `statuscode` of the row's own too, and it passes over `statecode: 1` alone), so deactivate it in the app after the build; it is then left as it is. A build that can tell that it has to add such a row
   stops before it writes anything. For rows of a table that is there already, it sometimes cannot tell: when they are found by a key on a
   column the spec does not declare, or when the environment does not answer, Dataverse refuses the row instead, after the tables
   were written.

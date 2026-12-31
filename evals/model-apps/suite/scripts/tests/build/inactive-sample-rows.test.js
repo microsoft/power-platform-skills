@@ -157,6 +157,29 @@ test('only the two answers of a missing table together stop the run, and not for
   ]) assert.deepEqual(await look(tables, UNKNOWN), [false, 1], JSON.stringify(tables));
 });
 
+// Measured live: a new row with an inactive status code is refused with every state code, and one with `statecode: 1` alone is stored as Active.
+test('a status code a row states itself is judged like a status reason, where it is known to be an inactive one', async () => {
+  const refused = (s) => validateAppSpec(s, { profile: 'deploy' }).warnings.filter((w) => /is one of the Inactive state/.test(w));
+  const one = (row, more) => spec([{ contoso_name: 'A', ...row }], more);
+  assert.deepEqual(refused(one({ statuscode: 2 })), ["sampleData['contoso_order'][0]: the status code 2 is one of the Inactive state, and Dataverse refuses to add a row in that state. Give it an Active status reason or none, and deactivate the row in the app after the build."]);
+  for (const row of [{ statuscode: 2, statecode: 1 }, { statuscode: 2, statecode: 0 }, { statuscode: 100000001 }]) assert.equal(refused(one(row)).length, 1, JSON.stringify(row));
+  for (const row of [{ statuscode: 1 }, { statuscode: 100000000 }, { statuscode: 7 }, { statuscode: null }, { statuscode: 2, statusReason: 'In Review' }]) assert.deepEqual(refused(one(row)), [], JSON.stringify(row));
+  assert.deepEqual(refused(one({ statuscode: 2 }, { existing: true })), [], 'a table the app did not make can have another code 2');
+
+  const missing = { get: async (at) => (at.startsWith('/savedqueries') ? { status: 400, body: { error: { code: '0x80041102' } } } : { status: 200, body: { value: [] } }) };
+  const check = require(path.join(PLUGIN_ROOT, 'engine', 'build', 'writer', 'sample-data.js')).checkInactiveSampleRows;
+  // Without the data-model phase too: such a row is sent as it is.
+  for (const has of [() => true, (phase) => phase === 'sample-data']) {
+    await assert.rejects(check({ spec: one({ statuscode: 2 }), provision: { dataverse: missing }, sampleData: true, has, opts: {} }), { code: 'SAMPLE_DATA_INACTIVE_STATUS' });
+  }
+});
+
+test('a state code of its own is said to be passed over, and stops nothing', () => {
+  const said = (row) => { const { errors, warnings } = validateAppSpec(spec([ACTIVE, { contoso_name: 'B', ...row }]), { profile: 'deploy' }); assert.deepEqual(errors, []); return warnings.filter((w) => /statecode/.test(w)); };
+  assert.deepEqual(said({ statecode: 1 }), ["sampleData['contoso_order'][1]: Dataverse passes over statecode 1 when it adds a row, without a word: the row is added as Active. Leave statecode out, and deactivate the row in the app after the build."]);
+  for (const row of [{ statecode: 0 }, { statecode: 1, statuscode: 2 }, { statecode: 1, statusReason: 'Shipped' }, {}]) assert.deepEqual(said(row), [], JSON.stringify(row));
+});
+
 test('a 404 of the table from a gateway stops no build whose rows are there', TIMEOUT, async () => {
   const env = environment();
   assert.equal((await env.build(spec())).ok, true);

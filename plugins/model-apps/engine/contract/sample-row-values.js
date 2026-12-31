@@ -10,7 +10,7 @@
 // Only what the service was seen to refuse is found here (measured live, one row a value). A value it takes, or that was not measured, is sent
 // as it always was: refusing it would stop a spec that builds today.
 
-const { NOT_LOADED, sampleRowWrites } = require('./sample-row-key.js');
+const { NOT_LOADED, sampleRowWrites, statusReasonTargets } = require('./sample-row-key.js');
 
 const lower = (v) => String(v === undefined || v === null ? '' : v).toLowerCase();
 const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -200,14 +200,27 @@ function sampleRowValueFindings(spec, entity, rows, table = Object.keys(spec.sam
     + `Dataverse would refuse the row partway through the run, after tables or other rows were written. ${problem.advice}${alsoIn(others)}`);
 }
 
-// The rows (their indexes) whose status reason the table declares under the Inactive state. The loader sends such a row with statecode 1, and Dataverse
-// adds a row only in the Active state: 400 0x80048408 (live). It is no finding of the rows' values above, which stop a build wherever they are: a row
+// The rows (their indexes) in an inactive status: by a status reason the table declares under the Inactive state, or by a `statuscode` of the row's own that
+// is known to be one - such a reason's value, or 2, the platform's own Inactive, in a table the app makes. Dataverse adds a row only in the Active state, and
+// refuses these with every state code: 400 0x80048408 (live). It is no finding of the rows' values above, which stop a build wherever they are: a row
 // that is there already, or left out, is not sent, so only a look at the environment tells (features/tables/inactive-sample-rows.js).
 function inactiveStatusRows(spec, entity, rows) {
   const { statusOf } = sampleRowWrites(spec, entity, rows);
-  return listOf(rows).flatMap((_row, i) => { const status = statusOf(i); return status && status.statecode === 1 ? [i] : []; });
+  let inactive = null; // the codes known to be inactive ones
+  const ofItsOwn = (code) => {
+    if (!inactive) {
+      const declared = statusReasonTargets(entity);
+      inactive = new Set(declared.filter((r) => r.stateCode === 1).map((r) => r.value));
+      if (require('./form-order.js').isOwnCustomTable(spec, entity.schemaName) && !declared.some((r) => r.value === 2)) inactive.add(2);
+    }
+    return inactive.has(code);
+  };
+  return listOf(rows).flatMap((row, i) => {
+    const status = statusOf(i); // undefined where the row names no reason; a reason's own code and state are written over the row's
+    return (status === undefined ? isRecord(row) && typeof row.statuscode === 'number' && ofItsOwn(row.statuscode) : status !== null && status.statecode === 1) ? [i] : [];
+  });
 }
-const inactiveStatusFinding = (table, rows, [first, ...others]) => `sampleData['${table}'][${first}]: the status reason '${rows[first].statusReason}' is one of the Inactive state, and Dataverse refuses to add a row in that state. `
+const inactiveStatusFinding = (table, rows, [first, ...others]) => `sampleData['${table}'][${first}]: the ${rows[first].statusReason ? `status reason '${rows[first].statusReason}'` : `status code ${rows[first].statuscode}`} is one of the Inactive state, and Dataverse refuses to add a row in that state. `
   + `Give it an Active status reason or none, and deactivate the row in the app after the build.${alsoIn(others)}`;
 
 // Where the spec gate puts them (app-spec.js), by whether rows are loaded: errors where the run adds the rows, a warning that says so where
@@ -222,6 +235,9 @@ function reportSampleRowValues({ spec, entity, table, rows, errors, warnings, re
   // Said here, and refused by a run that has to add the row.
   const inactive = inactiveStatusRows(spec, entity, rows);
   if (inactive.length) warnings.push(inactiveStatusFinding(table, rows, inactive));
+  // A state code without a status is passed over, and the row stored as Active (live), so it stops nothing.
+  const passedOver = listOf(rows).flatMap((row, i) => (isRecord(row) && row.statecode === 1 && !row.statusReason && (row.statuscode === undefined || row.statuscode === null) ? [i] : []));
+  if (passedOver.length) warnings.push(`sampleData['${table}'][${passedOver[0]}]: Dataverse passes over statecode 1 when it adds a row, without a word: the row is added as Active. Leave statecode out, and deactivate the row in the app after the build.${alsoIn(passedOver.slice(1))}`);
   for (const finding of sampleRowValueFindings(spec, entity, rows, table)) {
     if (notLoaded) warnings.push(NOT_LOADED + finding);
     else errors.push(finding);
