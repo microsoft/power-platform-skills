@@ -2196,6 +2196,7 @@ set a custom status with `statusReason`. All are topologically inserted and boun
 - **A name declared twice with two types** (`new_note` as Text and `new_Note` as Integer) is not judged for its values: a build creates one of the two and skips the other.
 - **Lint, spec validation, and plans or builds that skip loading sample rows** warn about newer sample-row key findings, and about values a column cannot take.
   The warning explains what would stop a full build that loads these rows. Only key findings that stop both a 2.30.0 build and a current loading build remain errors.
+- **State an id for one row only.** Two rows of a table that state the same `<table>id` stop a run that would add rows of that table, before it writes anything: Dataverse refuses the second.
 - **A key on a column the spec does not declare**, that every row fills, is the rows' key when the column is a text one, ahead of the name: a row that a maker
   renamed is then still that row, and what binds to it still finds it. Only the environment knows the type, so a run that adds sample data reads it, with one
   request for each such table, also on an unchanged rebuild. Declare the column to save the request. If the type cannot be read, rows that would be found by
@@ -2225,14 +2226,15 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   below them, the run first reads whether they are this spec's own by the ids it gave them - an earlier run's whose answer was lost, for one - and, when all are, adds the rows below them.
   An id that the spec states itself does not show that, so a table whose rows all state their own id, or all but the first, is not looked at so, nor is one with a single row or one that is not standard.
   Rows with a key that are added below keyless ones also get ids, made of the key's value, so that a lost insert that arrives late does not add them twice. If you rename such a row, it is still that row for a later run: it is
-  not added again, a warning says its name, and rows that refer to it are linked to it. Only when its new name is another sample row's does the run stop (`SAMPLE_DATA_ROWS_NOT_THERE`): give the row its name back, or give the sample row another one in the App Spec. In a child table that is not standard nothing refuses the second insert, so there the run stops as for parents it does not know. Two
+  not added again, a warning says its name, and rows that refer to it are linked to it. Only when its new name is another sample row's does the run stop (`SAMPLE_DATA_ROWS_NOT_THERE`): give the row its name back, or give that other sample row another name in the App Spec. In a child table that is not standard nothing refuses the second insert, so there the run stops as for parents it does not know. Two
   things stop the run: a table whose rows, or whether they are this spec's, cannot be read for another reason (`SAMPLE_DATA_STATE_UNREAD`, before any sample row of that table is added; run it again), and rows
   to add that bind through `$parent` to a row that is left out and not known by its id (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
   anything is written).
-  When an insert of such rows got no answer (`SAMPLE_DATA_OUTCOME_UNKNOWN`), **run the same command again first**: it adds the rows if the table is still empty, and, when all are there, leaves them and adds
-  the rows below them as just said. Remove rows only if that run stops because of them, or leaves out rows you need.
+  When an insert of such rows got no answer (`SAMPLE_DATA_OUTCOME_UNKNOWN`), **run the same command again first**: it adds the rows if the table is still empty, and, when all are there, leaves them and, in most cases, adds
+  the rows below them; where it cannot tell whose they are, it stops and says so. Remove rows only if that run stops because of them, or leaves out rows you need. In a table that is not standard, wait some minutes and look at the table
+  first, since a late insert would add the rows a second time.
   A child table whose rows have a key and are all there already is left as it is, with a warning, so an unchanged
-  rebuild finishes; give a **parent** table's rows a key to add more child rows later, unless this version or a later one added them, and at least one row but the first does not state its own id.
+  rebuild finishes; give a **parent** table's rows a key from the start if you want to add more child rows later. Without one, a run adds them only where it can tell that the parents are this spec's.
 - **`$parents`** is the array form of `$parent` — each entry binds one lookup, so a junction/intersect
   row links to every parent it points at (the engine sets each `<lookup>@odata.bind`).
 - **Self-referencing parents work.** A row may point at another row of the **same** entity — an org

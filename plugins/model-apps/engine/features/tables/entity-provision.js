@@ -85,7 +85,7 @@ const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, se
 const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView, selfReferenceWaves } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 const { refusesSampleRows } = require('../../contract/sample-row-key.js'); const { sampleRowValueFindings } = lazyFunctions(() => require('../../contract/sample-row-values.js'));
-const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, sampleRowIds, decideRefused, identityReader, proofOf, unkeyedRowsWarning, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
+const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, sampleRowIds, decideRefused, identityReader, proofOf, unkeyedRowsWarning, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts, idStatedTwice } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) - it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
@@ -3295,7 +3295,7 @@ function refuseUnmatchableSampleRows(spec) {
     const records = sampleRecordsFor(spec, e);
     if (!records.length) continue;
     try {
-      chooseMatchOn(e, sampleRowsResolved(e, records, spec).map((body) => ({ body })), spec, records);
+      const twice = chooseMatchOn(e, sampleRowsResolved(e, records, spec).map((body) => ({ body })), spec, records) && idStatedTwice(e, records, e.schemaName); if (twice) throw refusal(twice, { code: 'SAMPLE_DATA_KEY_REPEATED' });
       for (const value of sampleRowValueFindings(spec, e, records)) throw refusal(value); // the first value its column cannot take
     } catch (err) {
       throw sampleDataHalt(err);

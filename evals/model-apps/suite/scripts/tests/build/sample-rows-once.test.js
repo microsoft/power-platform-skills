@@ -67,7 +67,7 @@ function maker(org, observer) {
     return {
       ok: Boolean(out.result && out.result.ok), code: (stop && (stop.code || (stop.cause && stop.cause.code))) || null, message: String((stop && (stop.message || stop.error)) || ''), log: out.log || [],
       records: (out.result && out.result.created && out.result.created.records) || {},
-      inserts: sent.filter(isInsert).map(targets), gets: sent.filter((r) => r.method === 'GET').map(pathOf),
+      writes: sent.filter((r) => r.method !== 'GET').map(pathOf), inserts: sent.filter(isInsert).map(targets), gets: sent.filter((r) => r.method === 'GET').map(pathOf),
       said: lines.filter((l) => l.startsWith('WARNING: ')).map((l) => l.split('. ')[0]), told: lines.filter((l) => l.startsWith('WARNING: ')).at(-1),
     };
   };
@@ -624,7 +624,7 @@ function twoBelow() {
 }
 test('a sample row a maker renamed, further below rows without a key, is still that row: the build goes on, adds nothing twice, binds new rows to it and says its name', LIMIT, async () => {
   const { levels, inFree, names, idOf, change, world, counted } = twoBelow();
-  const SAYS = "WARNING: sample row(s) for contoso_free are there already with another contoso_name: 'S0' is now 'Mine'. They count as added and were left as they are; sample rows that refer to them are linked to them. To have such a row added again, give the sample row another contoso_name in the App Spec.\n";
+  const SAYS = "WARNING: sample row(s) for contoso_free are there already with another contoso_name: 'S0' is now 'Mine'. They count as added and were left as they are; sample rows that refer to them are linked to them.\n";
   for (const [what, answer] of [['as an id that is there', () => null], ['as a SQL error', (req) => (inFree(req) ? SQL(2627) : null)]]) {
     const { org, build } = await world();
     const old = idOf(org, 'S0');
@@ -653,8 +653,8 @@ test('a renamed sample row that has another sample row\'s name now, or that this
   const stop = await counted(other.build, levels(TWO, TWO));
   assert.deepEqual([stop.code, names(other.org)], ['SAMPLE_DATA_ROWS_NOT_THERE', ['S1']], stop.message);
   assert.equal(stop.message, "sample-data failed: Dataverse refused the 1 sample row(s) this build sent for contoso_free as duplicates of rows that are there, and added none of them. The row a build added for 'S0' now has the contoso_name 'S1', which is another sample row's. The same command again stops here too: "
-    + 'give that row its contoso_name back, or give the sample row another one in the App Spec. Or run the command without --sample-data.');
-  assert.deepEqual([(await counted(other.build, levels(TWO, [{ ...TWO[0], contoso_name: 'S9' }, TWO[1]]))).ok, names(other.org)], [true, ['S1', 'S9']]);
+    + 'give that row its contoso_name back, or give the sample row \'S1\' another contoso_name in the App Spec. Or run the command without --sample-data.');
+  assert.deepEqual([(await counted(other.build, levels(TWO, [TWO[0], { ...TWO[1], contoso_name: 'S9' }]))).ok, other.org.find('contoso_frees', () => true).map((d) => [d.contoso_name, d.contoso_note]).sort()], [true, [['S1', 's0'], ['S9', 's1']]], 'each row once, the right one added');
   // Two names swapped are two rows found by their names: nothing is sent.
   const swapped = await world();
   await change(swapped.org, 'PATCH', 'S0', { contoso_name: 'T' });
@@ -916,9 +916,6 @@ test('child rows still to be added are not bound to rows found only by ids the s
   assert.deepEqual([later.ok, later.inserts.length, notes(early.org)], [true, 0, ['child', 'root']], later.message);
   const late = await lose({ rows: family, theirs: async (at) => { assert.equal((await maker(at)(spec(family))).ok, true); } });
   assert.deepEqual([late.r.ok, late.r.inserts.length, late.r.said, notes(late.org)], [true, 1, [OWN_IDS_SAID(2), STATED_SAID(2)], ['child', 'root']], late.r.message);
-  // One id for two rows: the insert is refused whatever is there, and one row is never two.
-  const twice = await lose({ rows: withIds(OWN, OWN), entries: CHILDREN, theirs: foreign([OWN, 'first']) });
-  assertStops(twice.r, 'contoso_entry', FOUND(1, 2, [1]));
 });
 
 test('parents\' ids that could not be read stop the run as any row read does, to be run again; only a 403 says that they are not to be read', LIMIT, async () => {
@@ -1195,19 +1192,63 @@ test('rows that refer to one another, refused as duplicates of rows this account
   assert.deepEqual([r.ok, r.code], [false, 'SAMPLE_DATA_STATE_UNREAD'], r.message);
 });
 
-test('an id that two rows of different parts state, or an answer that names no row or another one, does not show that a later row is there', LIMIT, async () => {
+test('an answer that names no row, or another one, does not show that a later row is there', LIMIT, async () => {
   const HIDDEN = refusal(403, '0x80048306'), SEVERAL = [{ contoso_note: 'root' }, { contoso_note: 'child', ...below('root') }];
-  // An id that two rows of different parts state is one row, so its being there says nothing of the second; and an answer that names no row, or another one, is none.
-  const TWICE = [{ contoso_note: 'root', contoso_logid: OWN }, { contoso_note: 'child', contoso_logid: OWN.toUpperCase(), ...below('root') }];
-  for (const rows of [TWICE, [...TWICE].reverse()]) {
-    const { r, org } = await hiddenFirst(rows, () => HIDDEN);
-    assert.deepEqual([r.ok, r.code, r.inserts.length, notes(org)], [false, 'SAMPLE_DATA_ROWS_NOT_THERE', 1, ['root']], r.message);
-    assert.match(r.message, /State an id for one row only: sampleData\['contoso_log'\] \[0\] and \[1\] state the same one\./);
-  }
   for (const answer of [json(200, {}), json(200, { contoso_logid: OTHER })]) {
     const { r } = await hiddenFirst(SEVERAL, (at) => (at === 1 ? HIDDEN : answer));
     assert.deepEqual([r.ok, r.code, r.inserts.length], [false, 'SAMPLE_DATA_STATE_UNREAD', 1], r.message);
   }
+});
+
+test('two rows of one table that state one id stop a run that would add rows of the table before it writes anything, and no other run', LIMIT, async () => {
+  const TWICE = [{ contoso_note: 'root', contoso_logid: OWN }, { contoso_note: 'child', contoso_logid: OWN.toUpperCase(), ...below('root') }];
+  const named = TWICE.map((row, i) => ({ ...row, contoso_name: `L${i}` }));
+  const WORDS = /State an id for one row only: sampleData\['contoso_log'\] rows \[0\] and \[1\] state the same one \([-0-9a-fA-F]+\), and Dataverse refuses the second\./;
+  for (const [what, rows] of [['without a key', TWICE], ['without a key, the child first', [...TWICE].reverse()], ['with names', named]]) {
+    for (const there of [false, true]) {
+      const org = createLifecycleOrg(), build = maker(org);
+      if (there) await build(spec(null));
+      const r = await build(spec(rows));
+      assert.deepEqual([r.ok, r.code, r.writes], [false, 'SAMPLE_DATA_KEY_REPEATED', []], `${what}, ${there ? 'an empty table' : 'no table yet'}: ${r.message}`);
+      assert.match(r.message, WORDS, what);
+      assert.ok(r.message.endsWith(' Nothing was written.'), r.message);
+    }
+  }
+  const org = createLifecycleOrg(), build = maker(org);
+  assert.equal((await build(spec(null))).ok, true);
+  for (const entry of ['data.add', 'provision-entities']) {
+    for (const rows of [TWICE, named]) {
+      const r = await through(entry, org, spec(rows), () => null);
+      assert.deepEqual([r.ok === true, r.inserts.length, rowsOf(org).length], [false, 0, 0], `${entry}: ${r.message}`);
+      assert.match(`${r.ok} ${r.message} ${r.said}`, WORDS, entry);
+    }
+  }
+  // In an elastic table a row is its id and its partition: two partitions are two rows, which are sent as every version sent them. The service answers the one id for both, which a build does not take for proof of two rows.
+  const elastic = createLifecycleOrg(), other = maker(elastic);
+  await other(spec(null));
+  elastic.metadata.tables.get('contoso_log').TableType = 'Elastic';
+  const parts = [{ contoso_note: 'a', contoso_logid: OWN, partitionid: 'p1' }, { contoso_note: 'b', contoso_logid: OWN, partitionid: 'p2' }];
+  const sent = await other(spec(parts), (req) => (isInsert(req) ? json(200, { Ids: targets(req).map((row) => row.contoso_logid) }) : null));
+  assert.deepEqual([sent.inserts.length, sent.code], [1, 'SAMPLE_DATA_OUTCOME_UNKNOWN'], sent.message);
+  assert.equal((await other(spec(parts.map(({ partitionid: _none, ...row }) => row)))).code, 'SAMPLE_DATA_KEY_REPEATED', 'no partition stated is one partition');
+  // Nothing of the table is to be added: it has rows, and these have no key; or the build loads no sample data.
+  await plain(org, { contoso_note: 'own' });
+  const left = await build(spec(TWICE));
+  assert.deepEqual([left.ok, left.inserts.length, rowsOf(org).length], [true, 0, 1], left.message);
+});
+
+test('after a lost insert into a table that is not Standard the maker is told to wait and look first: a late insert would double the rows', LIMIT, async () => {
+  const org = createLifecycleOrg(), build = maker(org);
+  await build(spec(null));
+  org.metadata.tables.get('contoso_log').TableType = 'Elastic';
+  let held = null;
+  const lost = await build(spec(NO_KEY), (req) => { if (!isInsert(req)) return null; held = req; return RESET; });
+  assert.equal(lost.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN');
+  assert.ok(lost.message.endsWith(' It was not sent again. Do not run the same command again at once: if this insert still arrives, the rows would be there twice. Wait some minutes, then look whether they are in the contoso_log table. '
+    + 'If they are, leave --sample-data out from now on. If they are not, run the same command again.'), lost.message);
+  // Not there, as when it never arrived: the same command adds them.
+  assert.ok(held);
+  assert.deepEqual([(await build(spec(NO_KEY))).ok, notes(org)], [true, ['first', 'second']]);
 });
 
 // The words a server has for a duplicate id in the first insert after a column was added (live-verified), and for others of the kind.

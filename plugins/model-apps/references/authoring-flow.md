@@ -618,7 +618,9 @@ it with realistic, domain-appropriate records — not "Test Record 1". Include:
   not integer codes.
 - Give every row a different primary name (or a different value in a single-column
   alternate key): that is how a re-run finds the row. Rows without one are
-  added only while their table is empty; a later build leaves them out, with a warning.
+  added only while their table is empty; a later build leaves them out, with a warning,
+  or stops where other sample rows still have to be added below them and it cannot tell
+  whose they are.
   Decide this before the first build: rows already added without one are not found by a name
   given to them later, and are all added a second time unless you remove them first.
 

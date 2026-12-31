@@ -53,7 +53,7 @@ const { refusal } = require('../../support/refusal.js');
 const { RETRY } = require('../../transport/retry-policy.js');
 const { SAMPLE_DATA_MATCH_AMBIGUOUS } = require('./sample-key-answers.js');
 const { keyOf, runEnded, goesOn, ok, tableOf, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, toHaveAll, leaveOrEmpty, parentsOf } = require('./sample-row-reads.js');
-const { anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, groupThere, madeTableFacts } = require('./sample-row-ids.js');
+const { anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, groupThere, madeTableFacts, idStatedTwice } = require('./sample-row-ids.js');
 
 const lower = (name) => String(name).toLowerCase();
 
@@ -236,7 +236,7 @@ async function decideRefused(provision, { e, spec, keyless, rowIds, refused, set
   // Another refusal than a duplicate's says nothing of the rows but the first one's. Where a later wave was still to be added, the others are read now: the other build may have added its first wave only, and
   // a table left with that is one every later build leaves alone.
   if (said.anchored && !found && waves.length > 1) found = await rowsThere(provision, { set, column, ids });
-  if (said.unconfirmed && waves.length > 1) await hiddenOrStop(provision, { e, table: keyOf(spec, lower(e.schemaName)) || e.schemaName, set, column, ids, later: waves.slice(1).flat() });
+  if (said.unconfirmed && waves.length > 1) await hiddenOrStop(provision, { e, set, column, ids: waves.slice(1).flat().map((i) => ids[i]) });
   if (!said.anchored || !found) return entry;
   const { missing, shared, all } = groupThere(found, rowIds);
   const saw = whatIsThere(e, keyOf(spec, lower(e.schemaName)) || e.schemaName, { ...found, missing, shared, stated: all });
@@ -247,19 +247,17 @@ async function decideRefused(provision, { e, spec, keyless, rowIds, refused, set
 }
 
 /**
- * The later waves of a table whose first one was refused as a duplicate of rows this account may not read: `later`, the places of their rows, `ids` those of all. The other build may have added its first wave only, so each is asked for by itself, and one that
+ * The later waves of a table whose first one was refused as a duplicate of rows this account may not read: `ids`, theirs. The other build may have added its first wave only, so each is asked for by itself, and one that
  * is not shown to be there stops the build: leaving the rows out would end it green without them. A row that is there and hidden is told from one that is not (live-verified for an account that reads some rows of the table):
  *   403 { "error": { "code": "0x80048306", "message": "... does not have ReadAccess right(s) for record with id ..." } }   and   404 0x80040217
- * A 403 of another code is the table's, whatever the id. An id that two rows state is one row, so it says of neither that it is the one there. A read that fails, or names no row or another one, says nothing, and
+ * A 403 of another code is the table's, whatever the id. A read that fails, or names no row or another one, says nothing, and
  * stops the run to be run again.
  */
-async function hiddenOrStop(provision, { e, table, set, column, ids, later }) {
+async function hiddenOrStop(provision, { e, set, column, ids }) {
   const { mapLimit } = require('../../support/map-limit.js');
   const client = requestClientOf(provision);
-  const twice = later.find((i) => ids[i] !== null && ids.indexOf(ids[i]) !== ids.lastIndexOf(ids[i]));
-  const shown = await mapLimit(later, 8, async (i) => {
-    const id = ids[i];
-    if (id === null || twice !== undefined) return false;
+  const shown = await mapLimit(ids, 8, async (id) => {
+    if (id === null) return false;
     let failure;
     try {
       const row = await client.get(`/${set}(${odataGuid(id)})?$select=${column}`);
@@ -275,8 +273,8 @@ async function hiddenOrStop(provision, { e, table, set, column, ids, later }) {
   });
   const missing = shown.filter((is) => !is).length;
   if (missing) {
-    throw refusal(`Dataverse refused the first sample rows of ${e.schemaName} as duplicates, and this account cannot read the rows that are there. ${missing} of the ${later.length} sample row(s) of ${e.schemaName} that bind to them ${missing === 1 ? 'is' : 'are'} not shown to be there, and this build added none of them. `
-      + `${twice === undefined ? '' : `State an id for one row only: sampleData['${table}'] [${ids.indexOf(ids[twice])}] and [${ids.lastIndexOf(ids[twice])}] state the same one. `}Another build may still be adding them: let it finish, then run the same command again. If it stops here again, run it with an account that reads every row of ${e.schemaName}, or run it without --sample-data.`, { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
+    throw refusal(`Dataverse refused the first sample rows of ${e.schemaName} as duplicates, and this account cannot read the rows that are there. ${missing} of the ${ids.length} sample row(s) of ${e.schemaName} that bind to them ${missing === 1 ? 'is' : 'are'} not shown to be there, and this build added none of them. `
+      + `Another build may still be adding them: let it finish, then run the same command again. If it stops here again, run it with an account that reads every row of ${e.schemaName}, or run it without --sample-data.`, { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
   }
 }
 
@@ -307,7 +305,7 @@ const proofOf = (spec, bindsOf, who) => ({ who, bindsOf, digestOf: sampleGroupDi
 function keylessRerun(spec, e, records, sent) {
   const parents = new Set(parentsOf(records).map((b) => lower(b.entity)).filter((parent) => parent !== lower(e.schemaName)));
   return {
-    total: records.length, known: Boolean(sent) && sent.ofGroup.length > 0 && !sent.ids.includes(null), ownIds: statesOwnIds(e, records),
+    total: records.length, unprotected: !sent, known: Boolean(sent) && sent.ofGroup.length > 0 && !sent.ids.includes(null), ownIds: statesOwnIds(e, records),
     parents: unkeyedSampleTables(spec).filter((t) => parents.has(t.logical)).map((t) => t.e.schemaName),
   };
 }
@@ -407,6 +405,8 @@ function sampleRowsDecider({ spec, provision, seeded = null, made = () => false,
     return read && read !== 'String' ? { ...k, read } : k;
   }) } } : {}), ...(statesOwnIds(t.e, t.records) ? { ownIds: true } : {}) }]));
   const bound = stage === 'run' ? bindingOf(spec, tables) : null;
+  const twice = new Map(spec.entities.map((e) => [lower(e.schemaName), sampleRecordsFor(spec, e)]).map(([logical, rows], i) => [logical, rows.length ? idStatedTwice(spec.entities[i], rows, keyOf(spec, logical)) : null]).filter(([, words]) => words));
+  if (bound) for (const logical of twice.keys()) bound.add(logical); // looked at before the first write, as those are
   const below = new Set(unkeyed.keys());
   for (const e of topoOrderEntities(spec)) if (parentsOf(sampleRecordsFor(spec, e)).some((b) => below.has(lower(b.entity)))) below.add(lower(e.schemaName));
   const keyedBelow = (e) => below.has(lower(e.schemaName)) && !unkeyed.has(lower(e.schemaName));
@@ -416,6 +416,9 @@ function sampleRowsDecider({ spec, provision, seeded = null, made = () => false,
     const refused = refusedThisRun(seeded, e.schemaName); // in an earlier attempt: its rows are not sent again
     if (refused) { decided.set(logical, refused); return refused; }
     if (unkeyed.has(logical) && !(bound && !bound.has(logical))) await decideKeyless(logical, unkeyed.get(logical));
+    if (twice.has(logical) && (!unkeyed.has(logical) || ['add', 'new'].includes((decided.get(logical) || {}).state))) {
+      throw new BuildHalt(`${twice.get(logical)} ${written(stage, e.schemaName)}`, { phase: 'sample-data', code: 'SAMPLE_DATA_KEY_REPEATED', recoverable: false, retry: RETRY.NEVER });
+    }
     await settleChildOfLeftRows({ e, spec, provision, decided, made, prior, stage, held, facts, proof, found: (parent, entry) => { again.add(parent); found(parent, entry); } });
     if (below.has(logical) && !made(logical)) await require('./keyed-sample-rows.js').keepOnce(provision, { e, spec, decided, again, facts, keyless: unkeyed, prior, stage, who: who || (proof && proof.who) });
     return decided.get(logical);
@@ -549,4 +552,4 @@ const readInPartWarning = (e) => `WARNING: ${e.schemaName} reads as empty, but t
 /** What the step's line says after its name when the rows are left out. */
 const leftOutNote = (decision) => (decision.state === 'there' ? (decision.anchored ? 'already there: another build added them' : decision.known ? 'already there: a build of this spec added them' : 'already there, left as they are') : decision.saw ? `not added: ${cameFirst(decision.of)}, and these are not known to be all there` : `left out: the table ${holds(decision)}, and this build cannot tell whether these rows are there`);
 
-module.exports = { runEnded, goesOn, tableOf, lookUpRows, sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, decideUnkeyedSampleRows, sampleRowsDecider, anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, anchorRefusal, rowsThere, decideRefused, identityReader, proofOf, rowsToRemove, unkeyedRowsWarning, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts };
+module.exports = { runEnded, goesOn, tableOf, lookUpRows, sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, decideUnkeyedSampleRows, sampleRowsDecider, anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, anchorRefusal, rowsThere, decideRefused, identityReader, proofOf, rowsToRemove, unkeyedRowsWarning, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts, idStatedTwice };

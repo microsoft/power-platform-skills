@@ -70,6 +70,23 @@ async function sampleRowIds({ logical, records, first, table, who, digestOf }) {
   });
   return { column: table.id, ids, anchor: own[first] === undefined ? first : null, ofGroup };
 }
+/**
+ * What is wrong with rows of one table that state one id for two of them, in words, or null. One of the two is never there, so one is always to be added, and Dataverse refuses that insert: a run that would send it says so before it
+ * writes anything. A run that adds none of the table's rows is not stopped (a table without a key that has rows). A row of an elastic table is its id AND its partition: rows that state one id and other values of
+ * `partitionid` are two rows there (https://learn.microsoft.com/power-apps/developer/data-platform/use-elastic-tables). `table` is the sampleData key as written. The column is `<table>id`, as statesOwnIds reads it.
+ */
+function idStatedTwice(e, records, table) {
+  const places = new Map();
+  for (const [i, row] of records.entries()) {
+    const stated = (column) => (row || {})[Object.keys(row || {}).find((name) => lower(name) === column)];
+    const id = idText(stated(`${lower(e.schemaName)}id`));
+    if (id === null) continue;
+    const one = JSON.stringify([lower(id), String(stated('partitionid') ?? '')]);
+    if (places.has(one)) return `State an id for one row only: sampleData['${table}'] rows [${places.get(one)}] and [${i}] state the same one (${id}), and Dataverse refuses the second.`;
+    places.set(one, i);
+  }
+  return null;
+}
 /** What the ids take of a table this run made, of which nothing was read: the id its create was answered with (`entities`, the data model's; else `claimed()`), and what every table a build makes is. */
 function madeTableFacts(logical, entities, claimed) {
   const own = Object.values(entities).find((t) => t && t.metadataId && t.logicalName === logical);
@@ -85,4 +102,4 @@ function groupThere({ there = null }, { ids, anchor, ofGroup }) {
   return { missing, shared, all: !missing.length && !shared };
 }
 
-module.exports = { madeTableFacts, hashedId, anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, groupThere };
+module.exports = { idStatedTwice, madeTableFacts, hashedId, anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, groupThere };

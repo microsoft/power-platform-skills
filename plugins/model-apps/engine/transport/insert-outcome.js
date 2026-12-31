@@ -139,9 +139,10 @@ function rerunWords(seeded, table, ownIds = false) {
 }
 
 // What the same command does when it is run again after the insert of a table's keyless rows that may have run (unkeyed-sample-rows.js), and when rows have to be removed. `rerun`: `total`, how many
-// rows the spec gives the table; `known`, whether that build can tell by their ids that they are this spec's (ownRowsThere); `parents`, the tables of the keyless rows they bind to.
-function keylessRerunWords(seeded, table, { total, known, parents }) {
+// rows the spec gives the table; `unprotected`, that they went out without ids, so nothing refuses a second copy of them (a table that is not Standard); `known`, whether that build can tell by their ids that they are this spec's (ownRowsThere); `parents`, the tables of the keyless rows they bind to.
+function keylessRerunWords(seeded, table, { total, known, parents, unprotected }) {
   const done = addedElsewhere(seeded, table);
+  if (unprotected) return `Do not run the same command again at once: if this insert still arrives, the rows would be there twice. Wait some minutes, then look whether they are in the ${table} table. If they are, leave --sample-data out from now on. If they are not, run the same command again.`;
   return `Run the same command again first. If the ${table} table is empty then, that build adds its ${total} sample row(s)`
     + `${parents.length ? `, unless it cannot tell whether the sample rows of ${parents.join(', ')} that they bind to are this spec's: then it stops` : ''}. `
     + (known ? `If all ${total} are there, it leaves them as they are, and finds them by the ids they were sent with where rows of another table still have to be added below them. If only some of them are there, or only other rows, it adds none to ${table}`

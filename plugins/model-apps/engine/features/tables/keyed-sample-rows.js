@@ -111,7 +111,7 @@ async function keyedRows(provision, { e, facts, made, who, entitySetFor, sayTher
       for (const [i, id, now] of underIds) {
         const named = keyFold.byFold.get(dashboardNameKey(now));
         if (now.toLowerCase() === keyFold.keys[i]) ids[i] = id; // it came after the lookup
-        else if (byKey.has(id) || (named && named.row !== i)) another = another || [i, now];
+        else if (byKey.has(id) || (named && named.row !== i)) another = another || [i, now, named ? named.value : now];
         else if (!named) { ids[i] = id; renamed.push([i, now]); } // else a key that keyValue takes for its own, and the lookup did not find: which row it is is not known
       }
       const rest = sent.filter((i) => !ids[i]);
@@ -121,11 +121,11 @@ async function keyedRows(provision, { e, facts, made, who, entitySetFor, sayTher
       const more = (list) => (list.length > 10 ? ` and ${list.length - 10} more` : '');
       if (another || (rest.length && !renamed.length)) {
         throw refusal(`Dataverse refused the ${sent.length} sample row(s) this build sent for ${e.schemaName} as duplicates of rows that are there, and added none of them. ${came ? `${came} of them ${came === 1 ? 'is' : 'are'} there now. ` : ''}`
-          + (another ? `The row a build added for '${valueOfRow[another[0]]}' now has the ${column} '${another[1]}', which is another sample row's. The same command again stops here too: give that row its ${column} back, or give the sample row another one in the App Spec. Or run the command without --sample-data.`
+          + (another ? `The row a build added for '${valueOfRow[another[0]]}' now has the ${column} '${another[1]}', which is another sample row's. The same command again stops here too: give that row its ${column} back, or give the sample row '${another[2]}' another ${column} in the App Spec. Or run the command without --sample-data.`
             : `Not found: ${rest.slice(0, 10).map((i) => `'${valueOfRow[i]}'`).join(', ')}${more(rest)}. Run the same command again: it adds the rows that are not there. If it stops here again, this account cannot read a row that is there: run it with an account that reads every row of ${e.schemaName}, or without --sample-data.`), { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
       }
       if (came === sent.length) sayThere(came);
-      if (renamed.length) say(`WARNING: sample row(s) for ${e.schemaName} are there already with another ${column}: ${renamed.slice(0, 10).map(([i, now]) => `'${valueOfRow[i]}' is now '${now}'`).join(', ')}${more(renamed)}. They count as added and were left as they are; sample rows that refer to them are linked to them. To have such a row added again, give the sample row another ${column} in the App Spec.\n`);
+      if (renamed.length) say(`WARNING: sample row(s) for ${e.schemaName} are there already with another ${column}: ${renamed.slice(0, 10).map(([i, now]) => `'${valueOfRow[i]}' is now '${now}'`).join(', ')}${more(renamed)}. They count as added and were left as they are; sample rows that refer to them are linked to them.\n`);
       undone(came);
       const added = rest.length ? (await seed({ ...records, records: rest.map((i) => group.records[i]) }, options, rest)).createdIds[own.table] : [];
       rest.forEach((i, k) => { ids[i] = added[k]; });
