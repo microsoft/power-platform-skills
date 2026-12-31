@@ -642,10 +642,10 @@ test('no item about a part the command line refuses offers the local skill, what
     }
   }
   assert.ok(refused > 20, String(refused));
-  // A table the command line cannot read is no table it builds, and asking is no crash. One the spec does not declare is not judged here.
+  // A table the command line cannot read is no table it builds, and asking is no crash; nor does it build rows of a table the spec does not declare.
   const kinds = { enabledKinds: KINDS.filter((k) => k !== 'sampleData') };
   const rows = (over, name = 'contoso_task') => list({ ...rowsOf([{ contoso_name: 'One' }], over), sampleData: { [name]: [{ contoso_name: 'One' }] } }, kinds).filter((u) => u.id === 'enabledKinds').map(offers);
-  assert.deepEqual([rows({}), rows({ columns: [{ schemaName: 'contoso_code', type: { toString: 1 } }] }), rows({}, 'contoso_other')], [[true], [false], [true]]);
+  assert.deepEqual([rows({}), rows({ columns: [{ schemaName: 'contoso_code', type: { toString: 1 } }] }), rows({}, 'contoso_other')], [[true], [false], [false]]);
   assert.deepEqual(list(whole({ charts: [{ ...CHART, reconcile: 'declared', measure: { toString: 1 } }] }), { enabledKinds: [] }).filter((u) => u.path[0] === 'charts' && offers(u)), []);
   // Chart by chart: a sum of ids is offered for neither kind of chart, a count or no measure for both.
   const chart = (name, over) => ({ ...CHART, name, ...over });
@@ -655,6 +655,39 @@ test('no item about a part the command line refuses offers the local skill, what
   const off = list(s, { enabledKinds: KINDS.filter((k) => k !== 'charts') });
   assert.deepEqual(at(off, 'enabledKinds'), [[0, false], [1, true], [2, true], [3, false], [4, true], [5, true]]);
   assert.deepEqual(at(off, 'charts.declared'), [[0, false], [1, true], [2, true]]);
+});
+
+// Whatever the command line says of a table's rows, its own check or the lint an author runs before it, those rows are none it adds.
+test('sample rows the command line refuses for anything in them are not offered to it, and the other tables of the spec are', async () => {
+  const LEVEL = { schemaName: 'contoso_level', displayName: 'Level', type: 'Choice', options: ['Low', 'High'] };
+  const note = wholeTable({ schemaName: 'contoso_note', displayName: 'Note', columns: [] });
+  const link = { type: 'OneToMany', referenced: 'contoso_note', referencing: 'contoso_task', lookup: { schemaName: 'contoso_NoteId', displayName: 'Note' } };
+  const NOTES = [{ contoso_name: 'First note' }];
+  const specWith = (row, over = {}) => whole({
+    entities: [wholeTable({ columns: [LEVEL], ...over }), note], relationships: [link], sampleData: { contoso_note: NOTES, contoso_task: [row] },
+  });
+  const parent = (entity, match) => ({ contoso_name: 'One', $parent: { entity, match } });
+  const kinds = { enabledKinds: KINDS.filter((k) => k !== 'sampleData') };
+  const offeredFor = (s, id = 'enabledKinds', extra = kinds) => list(s, extra).filter((u) => u.id === id).map((u) => [u.path[1], u.options.some((o) => o.action === 'local')]);
+  for (const [name, row, takes] of [
+    ['a label the column has', { contoso_name: 'One', contoso_level: 'High' }, true],
+    ['a parent row that is there', parent('contoso_note', { contoso_name: 'First note' }), true],
+    ['a label the column does not have', { contoso_name: 'One', contoso_level: 'Hihg' }, false],
+    ['a parent table the spec does not have', parent('contoso_other', { contoso_name: 'First note' }), false],
+    ['a parent row that is not there', parent('contoso_note', { contoso_name: 'Another' }), false],
+    ['a parent table without a relationship', parent('contoso_task', { contoso_name: 'One' }), false],
+    ['a status reason the table does not declare', { contoso_name: 'One', statusReason: 'On hold' }, false],
+    ['a key no table has', { contoso_name: 'One', _seedKey: 'a' }, false],
+  ]) {
+    const s = specWith(row);
+    assert.deepEqual(offeredFor(s), [['contoso_note', true], ['contoso_task', takes]], name);
+    const { result } = await createEngine({}, { profile: 'local', diagnostics: 'full', services: SERVICES }).run({ op: 'spec.lint', input: { spec: s } });
+    assert.equal(result.errors.length === 0, takes, `${name}: ${result.errors}`);
+  }
+  assert.deepEqual(offeredFor({ ...specWith({ contoso_name: 'One' }), sampleData: { contoso_note: NOTES, contoso_gone: NOTES } }), [['contoso_note', true], ['contoso_gone', false]]);
+  // The rule about the rows' key asks the same: rows with no name have none, which is all that is wrong with the first.
+  const unnamed = (row) => offeredFor(specWith(row), 'sampleDataKeyed', {});
+  assert.deepEqual([unnamed({ contoso_level: 'High' }), unnamed({ contoso_level: 'Hihg' })], [[['contoso_task', true]], [['contoso_task', false]]]);
 });
 
 test('past the bound the one item offers only what can be done about every place it stands for', () => {

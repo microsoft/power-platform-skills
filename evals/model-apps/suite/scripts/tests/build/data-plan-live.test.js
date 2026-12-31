@@ -470,7 +470,7 @@ test('a list of columns with an entry that says nothing of its column is no whol
   assert.deepEqual((await plan([column('contoso_extra')])).tables[0].undecided, [{ what: 'values', why: 'value' }]);
   for (const [what, picklists, more] of [
     ['null', [null]], ['a text', ['contoso_extra']], ['a list', [[]]],
-    ['no name', [{ OptionSet: { Options: [option(5, 'Five')] } }]], ['a name that is no text', [column(7)]], ['a blank name', [column('')]],
+    ['no name', [{ OptionSet: { Options: [option(5, 'Five')] } }]], ['a name that is no text', [column(7)]], ['a blank name', [column('')]], ['a name of spaces only', [column('  ')]],
     ['one column twice', [column('contoso_extra', [option(5, 'Five')]), column('Contoso_Extra')]],
     ['one column of two kinds', [column('contoso_extra', [option(5, 'Five')])], { cast: 'State', others: [column('contoso_extra', [option(5, 'Five')])] }],
     ['an option that is null', [column('contoso_extra', [option(5, 'Five'), null])]],
@@ -481,6 +481,44 @@ test('a list of columns with an entry that says nothing of its column is no whol
     const result = await plan(picklists, more);
     assert.deepEqual([result.status, Object.hasOwn(result, 'approval'), result.tables[0].undecided, result.tables[0].rows], ['undecided', false, [{ what: 'values', why: 'partial' }], [{ row: 0, state: 'undecided', why: 'partial' }]], what);
   }
+});
+
+// An approval says what each option it would send is called, so that option needs a label a person can read. One no row uses needs none, unless
+// it could be the very option a row names: a label found on no option may be the one that was not answered.
+test('a label is asked for only of the options the rows are matched against', { timeout: 240000 }, async () => {
+  const env = await world();
+  const label = (...texts) => ({ LocalizedLabels: texts.map((text, i) => ({ Label: text, LanguageCode: 1033 + i })) });
+  const GOLD = { Value: 100000000, Label: label('Gold') };
+  const SILVER = { Value: 100000001, Label: label('Silver') };
+  const RENAMED = { Value: 100000000, Label: label('Gold Tier') };
+  const plan = async (written, Options, column = 'contoso_tier') => planned(await env.plan(specOf({ contoso_project: [{ contoso_name: 'Alpha', [column]: written }] }), {
+    answer: (p) => (/CRM\.\w+AttributeMetadata\?/.test(p) && p.includes("'contoso_project'") ? json(200, { value: p.includes(`CRM.${column === 'contoso_tags' ? 'MultiSelect' : ''}Picklist`) ? [{ LogicalName: column, OptionSet: { Options } }] : [] }) : null),
+  }));
+  const NO_LABEL = [['no label', undefined], ['null', null], ['no list', {}], ['an empty list', { LocalizedLabels: [] }], ['an empty entry', { LocalizedLabels: [null] }],
+    ['blank text', label('  ')], ['text of no language', { LocalizedLabels: [{ Label: 'Gold' }] }], ['no text', { LocalizedLabels: [{ Label: null, LanguageCode: 1033 }] }]];
+  for (const [what, Label] of NO_LABEL) {
+    const unsaid = (Value) => ({ Value, ...(Label === undefined ? {} : { Label }) });
+    for (const written of ['Gold', 100000000]) {
+      const used = await plan(written, [unsaid(100000000), SILVER]);
+      assert.deepEqual([used.status, used.approval, used.tables[0].undecided, used.tables[0].rows], ['undecided', undefined, [{ what: 'values', why: 'partial' }], [{ row: 0, state: 'undecided', why: 'partial' }]], `${what}, of the option ${written} uses`);
+      const unused = await plan(written, [GOLD, unsaid(100000001)]);
+      assert.deepEqual([unused.status, unused.approval && unused.approval.tables[0].options], ['ready', [{ column: 'contoso_tier', value: 100000000, label: 'Gold' }]], `${what}, of an option ${written} does not use`);
+    }
+    // 'Gold' is on no option: the spec's number says which one it was, but the option without a label may be the one that is called so now.
+    assert.deepEqual((await plan('Gold', [RENAMED, unsaid(100000001)])).tables[0].undecided, [{ what: 'values', why: 'partial' }], `${what}, of the option the row may mean`);
+    assert.equal((await plan(100000000, [RENAMED, unsaid(100000001)])).status, 'ready', `${what}: a number means no other option`);
+  }
+  // One that has a label only in the caller's own language has one.
+  assert.deepEqual((await plan('Gold', [{ Value: 100000000, Label: { UserLocalizedLabel: { Label: 'Gold', LanguageCode: 1033 } } }])).approval.tables[0].options, [{ column: 'contoso_tier', value: 100000000, label: 'Gold' }]);
+  const RED = { Value: 100000000, Label: label('Red') };
+  const blue = (Label) => ({ Value: 100000001, Label });
+  assert.equal((await plan('Red', [RED, blue(null)], 'contoso_tags')).status, 'ready');
+  assert.deepEqual((await plan('Red,Blue', [RED, blue(null)], 'contoso_tags')).tables[0].undecided, [{ what: 'values', why: 'partial' }]);
+  // Two rows, and two things that are not known: each row says its own.
+  const two = planned(await env.plan(specOf({ contoso_project: [{ contoso_name: 'Alpha', contoso_tier: 'Gold' }, { contoso_name: 'Beta', contoso_tier: 100000007 }] }), {
+    answer: (p) => (/PicklistAttributeMetadata/.test(p) && p.includes("'contoso_project'") ? json(200, { value: p.includes('CRM.Picklist') ? [{ LogicalName: 'contoso_tier', OptionSet: { Options: [{ Value: 100000000, Label: null }] } }] : [] }) : null),
+  }));
+  assert.deepEqual([two.tables[0].undecided, two.tables[0].rows.map((r) => r.why)], [[{ what: 'values', why: 'partial' }, { what: 'values', why: 'value' }], ['partial', 'value']]);
 });
 
 test('the other lists of columns a plan reads are held to the same: the types of its key columns, and which columns are secured', { timeout: 240000 }, async () => {

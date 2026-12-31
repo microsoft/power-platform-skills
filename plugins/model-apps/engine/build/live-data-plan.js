@@ -58,17 +58,18 @@ const rowsSaid = (body) => Math.max(-1, ...['@odata.count', '@Microsoft.Dynamics
 
 // Whether a list of a table's columns says what each entry is. The readers of it (filter-labels.js, field-security.js) pass over an entry they cannot
 // read, which a build can afford: it asks for the columns it names. Here a column that is not in the list is taken for none, so an entry that names
-// no column may be the very one a row sends a value for. The same goes for a column listed twice, and for an option without its number or label:
+// no column may be the very one a row sends a value for. The same goes for a column listed twice, and for an option without its number:
 //   { "value": [ { "LogicalName": "contoso_tier", "OptionSet": { "Options": [ { "Value": 100000000, "Label": { "LocalizedLabels": [...] } } ] } } ] }
+// An option without a label is a whole entry: whether its label matters depends on the rows (optionsUsed).
 // `kinds`: the columns an option cast listed before, each with that cast's address, since a column is of one kind.
 const COLUMN_LIST = /\/Attributes(?:\/([^?]*))?\?/;
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const saysOption = (option) => isObject(option) && Number.isInteger(option.Value) && isObject(option.Label) && Array.isArray(option.Label.LocalizedLabels);
+const saysOption = (option) => isObject(option) && Number.isInteger(option.Value);
 function namesItsColumns(url, rows, kinds) {
   const [, cast] = COLUMN_LIST.exec(url);
   const seen = new Set();
   return rows.every((row) => {
-    if (!isObject(row) || typeof row.LogicalName !== 'string' || row.LogicalName === '') return false;
+    if (!isObject(row) || typeof row.LogicalName !== 'string' || row.LogicalName.trim() === '') return false;
     const column = lower(row.LogicalName);
     if (seen.has(column)) return false;
     seen.add(column);
@@ -182,7 +183,9 @@ const asInserted = (body) => Object.fromEntries(Object.entries(body).map(([name,
 // Each option value one row would send, held to the live table's options: it has the form its column takes (a number, or a multi-select's
 // comma-separated text), every number is an option there, and a label the author wrote means that number by the build's own judgement of a label
 // against an environment (filter-labels.js judgeLabel). `labels` are the spec's, by column: only one of them is a label, so '100' is one where the
-// spec has an option of that name. Answers the options used, as [{ column, value, label }] with the live label, or null when one does not stand.
+// spec has an option of that name. Answers the options used, as [{ column, value, label }] with the live label, or why one does not stand: 'value', or
+// 'partial' when the answer does not say enough. It does not where the option used has no label (parseOptions keeps only text a person can read), nor
+// where the row's label is not on that option while another option has none: that may be the one called so now.
 function optionsUsed({ spec, e, labels, authored, body, attributes }) {
   const used = [];
   for (const [name, value] of Object.entries(body)) {
@@ -192,20 +195,22 @@ function optionsUsed({ spec, e, labels, authored, body, attributes }) {
     const live = attributes.get(column);
     const declared = (e.columns || []).find((c) => c && typeof c.schemaName === 'string' && lower(c.schemaName) === column);
     if (!live) {
-      if (declared && (declared.type === 'Choice' || declared.type === 'MultiChoice')) return null;
+      if (declared && (declared.type === 'Choice' || declared.type === 'MultiChoice')) return 'value';
       continue;
     }
     const multi = live.kind === 'MultiSelectPicklist';
-    if (typeof value !== (multi ? 'string' : 'number')) return null;
+    if (typeof value !== (multi ? 'string' : 'number')) return 'value';
     if (value === '') continue; // no option
     const parts = (text) => text.split(',').map((part) => part.trim());
     const sent = multi ? parts(value).map((part) => (/^-?\d+$/.test(part) ? Number(part) : NaN)) : [value];
     const written = multi && typeof authored[name] === 'string' ? parts(authored[name]) : [authored[name]];
     for (let i = 0; i < sent.length; i += 1) {
       const option = live.options.find((o) => o.value === sent[i]);
-      if (!option) return null;
+      if (!option) return 'value';
+      if (option.labels.length === 0) return 'partial';
       const isLabel = typeof written[i] === 'string' && labels[column] !== undefined && labels[column][written[i]] !== undefined;
-      if (isLabel && judgeLabel(spec, e, { column: declared }, { attr: column, label: written[i] }, live.options).value !== sent[i]) return null;
+      if (isLabel && judgeLabel(spec, e, { column: declared }, { attr: column, label: written[i] }, live.options).value !== sent[i]) return 'value';
+      if (isLabel && !option.labels.includes(written[i]) && live.options.some((o) => o.labels.length === 0)) return 'partial';
       used.push({ column, value: sent[i], label: option.shown });
     }
   }
@@ -298,14 +303,15 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
     const choices = await readChoiceAttributes(reader, logical, { languageCode: spec.languageCode });
     if (choices.state !== 'ok' || !choices.complete) return answered(notDecided('values', reader.why()));
     const labels = choiceValueMap(e, typed);
-    let stands = true;
+    const doubts = new Set();
     for (const { row } of rows.filter((r) => r.state === 'undecided')) {
       const options = optionsUsed({ spec: typed, e, labels, authored: records[row], body: group.records[row].body, attributes: choices.attributes });
-      if (options === null || miscasedBinds(typed, e, [records[row]]).length) { rows[row].why = 'value'; stands = false; continue; }
+      const doubt = typeof options === 'string' ? options : miscasedBinds(typed, e, [records[row]]).length ? 'value' : null;
+      if (doubt) { rows[row].why = doubt; doubts.add(doubt); continue; }
       rows[row].state = 'missing';
       for (const option of options) used.set(`${option.column}=${option.value}`, option);
     }
-    if (!stands) notDecided('values', 'value');
+    for (const why of doubts) notDecided('values', why);
   }
   return answered(undefined, {
     table: logical, tableId: definition.MetadataId, entitySet: found.set, owner: facts.owner, key: facts.key, options: [...used.values()],
