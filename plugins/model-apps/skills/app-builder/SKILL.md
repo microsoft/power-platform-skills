@@ -867,7 +867,7 @@ could **not decide** (it is in the JSON result's `unverified` list): it is neith
 was and what settles it — the language of the captions, which `--language-code` gives, or captions in a language the environment's
 form read does not carry that the translation export could not settle (the line says why), which only Power Apps can show, or a declared
 form (or its Quick View target) whose managed binding is pending or unusable, which only a build that settles it does — a form of
-the same name never does — never report the run as "everything deployed" while one is listed.
+the same name never does, or which form a table opens with right after a publish, which the same verify run again a moment later settles — never report the run as "everything deployed" while one is listed.
 Declared views that share one name on one table are a case of this: a view no managed binding, `viewId` or stable id
 identifies is checked only as present — its `✓` line ends `present only: a distinct row is available, but view key "<key>"
 is not attributed to a row` — and its content is listed as `⊘`. Tell the user to keep the workspace's settled bindings

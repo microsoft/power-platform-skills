@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { verifySpec } = require('../../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { renderVerification } = require('../../../../../../plugins/model-apps/engine/verify/verify-console.js');
 
 const ENTITY = 'new_workitem';
 const EXISTING_ENTITY = 'account';
@@ -176,11 +177,65 @@ test('declared forms served in the wrong relative order fail and name the invers
   assert.match(served.detail, /'Work Item — Summary' is served before 'My Work — Work Item'/);
 });
 
-test('when the verifying user cannot open the first planned form, served order is environment-skipped', async () => {
-  const result = await verifySpec(specFor(), readFor({ served: [MY_WORK, SUMMARY] }));
+// What one pass reads of the served order: `answers`, one a read, the last one again after that. `order` says when each read was made.
+function servedInTurn(answers) {
+  const read = readFor();
+  const order = [];
+  const noted = (name) => { const fn = read[name]; read[name] = (...args) => { order.push(name); return fn(...args); }; };
+  for (const name of ['findTable', 'queryRecords', 'formTopology', 'formDefaultState', 'sitemapXml']) noted(name);
+  read.servedMainForms = async () => {
+    const answer = answers[Math.min(order.filter((n) => n === 'served').length, answers.length - 1)];
+    order.push('served');
+    if (answer instanceof Error) throw answer;
+    return answer.map((name) => ({ id: IDS[name], name }));
+  };
+  return { read, order, reads: () => order.filter((n) => n === 'served').length };
+}
 
-  assert.strictEqual(checksOf(result, 'form-order-served').length, 0);
-  assert.ok(result.environmentSkipped.some((entry) => entry.startsWith(`form-order-served:${ENTITY}`) && entry.includes(WORK)), JSON.stringify(result.environmentSkipped));
+test('a first form that is not served yet, as just after a publish, is read once more after every other check, and the check is made', async () => {
+  const { read, order, reads } = servedInTurn([[MY_WORK, SUMMARY], [WORK, MY_WORK, SUMMARY]]);
+  const result = await verifySpec(specFor(), read);
+
+  assert.deepStrictEqual(checksOf(result, 'form-order-served').map((c) => [c.present, c.name]), [[true, `${ENTITY} opens with '${WORK}'`]]);
+  assert.strictEqual(result.ok, true, JSON.stringify(result.missing));
+  assert.strictEqual(result.unverified, undefined);
+  assert.strictEqual(reads(), 2);
+  assert.strictEqual(order.at(-1), 'served', 'the second read is the last of the pass');
+});
+
+test('the second read is judged like the first one: another form that opens first fails the check', async () => {
+  const { read } = servedInTurn([[MY_WORK, SUMMARY], [LEGACY, WORK, MY_WORK, SUMMARY]]);
+  const result = await verifySpec(specFor(), read);
+
+  assert.strictEqual(result.ok, false);
+  assert.match(checkOf(result, 'form-order-served').detail, /users without a remembered form open 'Legacy' first/);
+});
+
+for (const [what, second, why] of [
+  ['the form is not served to this user', [MY_WORK, SUMMARY], /was published a moment ago.*run verify again.*security roles/],
+  ['the second read fails', new Error('RetrieveFilteredForms returned HTTP 503'), /RetrieveFilteredForms returned HTTP 503/],
+]) {
+  test(`when the served order still cannot be checked (${what}), the check is named as left out, in the lines and the result of the verify command`, async () => {
+    const { read, reads } = servedInTurn([[MY_WORK, SUMMARY], second]);
+    const report = await verifySpec(specFor(), read);
+    assert.strictEqual(report.ok, true, 'it is neither passed nor failed');
+    assert.strictEqual(checksOf(report, 'form-order-served').length, 0);
+    assert.strictEqual(reads(), 2);
+
+    let printed = '';
+    const { ok, result } = renderVerification({ report, warnings: [] }, (line) => { printed += line(); });
+    assert.strictEqual(ok, true);
+    assert.strictEqual(result.unverified.length, 1);
+    assert.ok(result.unverified[0].startsWith(`form-order-served:${ENTITY} (`) && result.unverified[0].includes(`'${WORK}'`), result.unverified[0]);
+    assert.match(result.unverified[0], why);
+    assert.ok(printed.includes(`1 check could not be verified \u2014 it is neither passed nor failed:\n  \u2298 ${result.unverified[0]}\n`), printed);
+  });
+}
+
+test('a served order that can be checked at once is read once', async () => {
+  const { read, reads } = servedInTurn([[WORK, MY_WORK, SUMMARY]]);
+  await verifySpec(specFor(), read);
+  assert.strictEqual(reads(), 1);
 });
 
 test('servedMainForms read failures fail the served-order check with the error text', async () => {

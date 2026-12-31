@@ -1364,7 +1364,9 @@ the same order, were served with the `isdefault` form *last*.
   for this app; creating an app is exact, but existing members are never removed automatically.
 - **`--verify`** checks the stored order (`form-order`) and the order the platform serves the user
   running verify (`form-order-served`, read with the public `RetrieveFilteredForms` function). When
-  that user may not open the first form, the check is reported as not applicable, not as a pass.
+  that user is not served the first form, verify asks once more at its end, since a form published a
+  moment ago can take a short time to be served. A check that still cannot be made is listed as
+  `unverified`, not as a pass.
 
 ### Explicit layout — tabs, form-columns, sections
 

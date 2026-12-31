@@ -165,6 +165,7 @@ function createVerifySpec(ports) {
     }
     const { checks, environmentSkipped, phaseSkipped, unverified } = ran;
     const add = (kind, name, present, detail) => checks.push({ kind, name, present: !!present, detail: detail || '' });
+    await ctx.checkServedAgain({ add, unverified }); // the form order of a table whose first form was not served yet (form-checks.js)
 
     // JTBD rollup - translates a technical failure into the business impact it caused. Every other
     // check answers "is this artifact deployed?"; this one answers "can this persona still do this
