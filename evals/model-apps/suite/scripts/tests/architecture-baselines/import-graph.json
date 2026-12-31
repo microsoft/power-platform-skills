@@ -396,6 +396,7 @@
       "engine/features/tables/provision-input.js": 0,
       "engine/features/tables/relationship-metadata.js": 0,
       "engine/features/tables/sample-key-answers.js": 0,
+      "engine/features/tables/sample-row-ids.js": 0,
       "engine/features/tables/schema-facts.js": 0,
       "engine/features/tables/schema-feature-contract.js": 0,
       "engine/features/tables/schema-metadata.js": 0,

@@ -227,7 +227,8 @@ test('bound operation routes match the documented binding in the fixture', async
   const CREATED = await createdNow();
   for (const route of [`/roles(${ID})/Microsoft.Dynamics.CRM.AddPrivilegesRole`, '/solutions/Microsoft.Dynamics.CRM.ExportTranslation',
     '/systemforms/Microsoft.Dynamics.CRM.RetrieveFilteredForms()', `/savedqueries(${ID})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`,
-    '/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()', '/contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple']) {
+    '/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()', '/contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple',
+    `/systemusers(${ID})/Microsoft.Dynamics.CRM.RetrieveUserSetOfPrivilegesByNames(PrivilegeNames=@names)?@names=%5B%22prvReadcontoso_project%22%5D`]) {
     assert.equal(routeProblem(route, names, { created: CREATED }), null, route);
   }
   for (const route of [`/systemusers(${ID})/Microsoft.Dynamics.CRM.AddPrivilegesRole`, '/roles/Microsoft.Dynamics.CRM.ReplacePrivilegesRole',
@@ -235,6 +236,7 @@ test('bound operation routes match the documented binding in the fixture', async
     `/systemforms(${ID})/Microsoft.Dynamics.CRM.RetrieveFilteredForms()`, '/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublished()',
     `/roles(${ID})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`, `/contoso_projects(${ID})/Microsoft.Dynamics.CRM.CreateMultiple`,
     `/roles(${ID})/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson`, `/appmodules(${ID})/appmoduleroles_association/Microsoft.Dynamics.CRM.AddPrivilegesRole`,
+    '/systemusers/Microsoft.Dynamics.CRM.RetrieveUserSetOfPrivilegesByNames(PrivilegeNames=@names)', `/roles(${ID})/Microsoft.Dynamics.CRM.RetrieveUserSetOfPrivilegesByNames(PrivilegeNames=@names)`,
     // An empty key addresses no row: `roles()` is the collection.
     '/roles()/Microsoft.Dynamics.CRM.AddPrivilegesRole']) {
     assert.match(String(routeProblem(route, names, { created: CREATED })), /bound operation/, route);

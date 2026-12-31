@@ -430,7 +430,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // A first build in several runs adds grant-first-build.js and its record of tables in engine/state/first-build-tables.js, for a spec that grants;
 // and this user's own account of it, first-build-account.js, over the private records of create-intent-store.js (with private-folder.js, its
 // parts and the system tools it asks, and config-root.js) - no stable-identity module.
-const TODAYS_ROUTE = { modules: 808, sha256: 'f114c4a1b25fe896a4d6123b34686094d66d50717413f59370b5f9d20e82f40e' };
+// The ids sample rows without a key are sent with moved out of unkeyed-sample-rows.js (already on the route) into sample-row-ids.js - no stable-identity module.
+const TODAYS_ROUTE = { modules: 809, sha256: 'cb2927115d194834eb3d6bc883060235c24b49342c04e5fd16e0a167435d4a4d' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

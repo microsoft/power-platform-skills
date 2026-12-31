@@ -12,7 +12,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
 | Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 252 | ~26,800 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 758 | ~192,500 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 759 | ~192,800 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
@@ -118,9 +118,9 @@ else, tracked or new, whatever this doc says.
 | `engine/features/forms/` | 5 | 8 | ~3,700 |
 | `engine/features/pages/` | 5 | 40 | ~16,100 |
 | `engine/features/process-flows/` | 5 | 9 | ~3,600 |
-| `engine/features/security/` | 5 | 4 | ~530 |
+| `engine/features/security/` | 5 | 4 | ~540 |
 | `engine/features/solution/` | 5 | 5 | ~1,400 |
-| `engine/features/tables/` | 5 | 24 | ~8,700 |
+| `engine/features/tables/` | 5 | 25 | ~9,000 |
 | `engine/features/views/` | 5 | 8 | ~1,200 |
 | `engine/features/web-resources/` | 5 | 2 | ~620 |
 | `engine/managed/` | 4 | 54 | ~16,600 |
@@ -150,12 +150,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/host/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1081
+- Modules whose require closure reaches the SDK: 58 of 1082
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 849 of 1081.
+- Modules whose require closure reaches no hard I/O built-in: 850 of 1082.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

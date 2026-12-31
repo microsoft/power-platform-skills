@@ -251,6 +251,38 @@ for (const [name, c] of Object.entries(AGREEMENT)) {
   });
 }
 
+// Rows whose only key is on a column the spec does not declare, and that turns out to be no text one, have no key. The step adds them to an empty table, counts another
+// build's as its own by their ids when that one came first, and else leaves them (features/tables/unkeyed-sample-rows.js). A plan that took any of that for 'missing' or
+// 'present' would promise what only the step's own insert decides. A host never gets that far: it is refused before anything is read. And the plan itself, should a host ever let such
+// rows through, says that they are not decided, whatever is there.
+test('a plan says nothing of rows without a key, whether the step then adds them, finds them all there or leaves them', { timeout: 240000 }, async () => {
+  const numbered = (declared) => (spec) => {
+    spec.entities[0].alternateKeys = [{ schemaName: 'contoso_codekey', displayName: 'Code', columns: ['contoso_code'] }];
+    if (declared) spec.entities[0].columns.push({ schemaName: 'contoso_code', displayName: 'Code', type: 'Integer' });
+  };
+  const env = await world({ built: specOf(undefined, numbered(true)) });
+  const spec = specOf({ contoso_project: [{ contoso_code: 1 }, { contoso_code: 2 }] }, numbered(false));
+  const dataverse = { get: async (url) => { const got = await env.org.request({ method: 'GET', url: `${ORIGIN}/api/data/v9.0${url}`, headers: {} }); return { status: got.statusCode, body: JSON.parse(got.body) }; } };
+  const undecided = async (what) => {
+    const refused = await env.plan(spec);
+    assert.deepEqual([refused.ok, refused.error.code, refused.sent], [false, 'POLICY_REFUSED', []], what);
+    const result = await planSampleData(spec, dataverse);
+    assert.deepEqual([result.status, result.bound, result.tables[0].undecided, states(result).contoso_project], ['undecided', null, [{ what: 'key', why: 'no-key' }], ['undecided', 'undecided']], what);
+  };
+  const codes = () => env.org.find('contoso_projects', () => true).map((d) => d.contoso_code).sort();
+  await undecided('nothing there');
+  // Another build's insert comes first, under the same first id: the step counts its rows as added.
+  const { request } = env.org;
+  let raced = 0;
+  env.org.request = async (req) => { if (req.method === 'POST' && /contoso_projects\/.*CreateMultiple$/.test(req.url) && (raced += 1) === 1) await request(req); return request(req); };
+  const lost = await env.step(spec);
+  env.org.request = request;
+  assert.deepEqual([lost.said, raced, codes()], [null, 1, [1, 2]]);
+  await undecided('every row there');
+  const again = await env.step(spec);
+  assert.deepEqual([again.said, again.inserts, codes()], [null, [], [1, 2]]);
+});
+
 test('the approval holds the live option values and labels the rows use', { timeout: 240000 }, async () => {
   const env = await world();
   const [first] = planned(await env.plan(specOf(ROWS()))).approval.tables;

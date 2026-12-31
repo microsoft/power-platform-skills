@@ -6,12 +6,26 @@
 //
 // A table is asked right before its own insert (provisionSampleData), so that rows another run added meanwhile are seen: two runs of
 // one spec from two workspaces could otherwise both read the table as empty minutes before they add rows. What is left of that race is the
-// moment between this read and the insert: Dataverse has no insert that is refused when a table has rows, so two runs that read it in the
-// same moment still both add them. Only the tables whose rows other sample rows bind to, and keyless rows that bind to such, are asked
+// moment between this read and the insert, and a read that does not show what is there: an insert whose answer was lost may commit after it, and
+// an account may not see every row. The rows' ids (below) cover those. Only the tables whose rows other sample rows bind to, and keyless rows that bind to such, are asked
 // before the run's first write too (sdk-build's preflight, provision-entities before its solution step), because rows to add that bind to
 // rows left out are refused, and that refusal is to leave nothing half made; one of those that read as empty is asked again before its
 // insert. A keyed group that look found there whole is not looked up again: that would cost every unchanged rebuild a request, so rows of
 // it deleted between the two are said to be there, and the next run finds them missing. Nothing is read for a spec whose sample rows all have a key.
+//
+// THE ROWS' IDS. The rows of a keyless group are sent with primary ids every run of the spec works out alike (sampleRowIds). The insert (CreateMultiple) into a Standard
+// table is one transaction, so a second one that holds an id that is there is refused whole. There are two kinds of id:
+//   - the ANCHOR, of the first row sent: from the organization, the table's MetadataId and its name only, so it is the same for every spec, and of two inserts of any two
+//     specs the second is refused. That says only that somebody's rows are in the table;
+//   - every other row's: from those, a digest of the whole group as the spec says it, and the row's place in it. A row under such an id is that row of that group, whatever
+//     was edited in it since, and it says so of the first row too.
+// When the insert was refused as a duplicate, the ids of the table's rows are read once more (rowsThere): if every id of the group is there, and one of the second kind among
+// them, the rows count as present and what binds to them is added; else they are left out as those of any table that has rows, with what was found, and the build stops only at
+// rows still to be added that bind to them. So a group of one row, which has the anchor alone, is never taken for present. Nothing is sent again. A row that states its own id keeps it, which says nothing
+// of who made it: rows that all do count as there after the refusal, but nothing still to be added is bound to them. There are no ids for a table that is not Standard (an insert into an elastic one can partly succeed), or where a fact they are made of could not be read: those rows are added as they were before.
+// After every sample row was deleted, the next build of the spec uses the ids again; a deleted row can then not be restored while the new one is there.
+// See https://learn.microsoft.com/power-apps/developer/data-platform/bulk-operations
+// See https://learn.microsoft.com/power-apps/developer/data-platform/restore-deleted-records#dont-specify-primary-key-values-when-creating-records
 //
 // A table whose read the service refuses (403: the account may not read it) is left out in the same way: it may have rows.
 //
@@ -26,11 +40,14 @@ const { sampleRecordsFor, sampleRowKeyResolved, sampleRowsResolved } = require('
 const { sampleRowKeyAdvice, sampleRowKeyFinding, refusesSampleRows } = require('../../contract/sample-row-key.js');
 const { topoOrderEntities } = require('../../contract/_graph.js');
 const { odataLit, odataFilterLiteral } = require('../../contract/odata.js');
+const { odataGuid } = require('../../contract/odata-guid.js');
 const { requestClientOf, failureChain } = require('../../transport/dataverse-requests.js');
-const { insertedThisRun } = require('../../transport/insert-outcome.js');
+const { insertedThisRun, refusedThisRun, idText } = require('../../transport/insert-outcome.js');
 const { BuildHalt } = require('../../transport/halt.js');
+const { refusal } = require('../../support/refusal.js');
 const { RETRY, retryPolicyFor } = require('../../transport/retry-policy.js');
 const { foldedKeyAnswers, keyFoldOf, SAMPLE_DATA_MATCH_AMBIGUOUS } = require('./sample-key-answers.js');
+const { anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, groupThere } = require('./sample-row-ids.js');
 
 const lower = (name) => String(name).toLowerCase();
 const keyOf = (spec, logical) => Object.keys(spec.sampleData).find((k) => lower(k) === logical); // the sampleData key as the author wrote it
@@ -145,11 +162,14 @@ async function tableOf(client, logical, also = null) {
   const table = await client.get(`/EntityDefinitions(LogicalName='${odataLit(logical)}')?$select=LogicalName,EntitySetName,PrimaryIdAttribute${also === null ? '' : `,${also}`}`);
   if (table && table.status === 404) return null;
   if (!ok(table) || !table.body.EntitySetName || !table.body.PrimaryIdAttribute) return { unread: { status: table && table.status } };
-  return { set: table.body.EntitySetName, id: table.body.PrimaryIdAttribute, ...(also === null ? {} : { definition: table.body }) };
+  // Its MetadataId comes back whatever is asked for: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-metadata-web-api#query-the-entitymetadata-entity-type
+  return { set: table.body.EntitySetName, id: table.body.PrimaryIdAttribute, metadataId: table.body.MetadataId, ...(also === null ? {} : { definition: table.body }) };
 }
-async function rowsOf(provision, logical) {
+// `facts`: with what the rows' ids and readsInPart take of the table too, right before the rows only: the look before the first write can come ahead of the
+// table's create, so it asks for one scalar more and no label.
+async function rowsOf(provision, logical, facts = false) {
   const client = provision && requestClientOf(provision);
-  const table = await tableOf(client, logical);
+  const table = await tableOf(client, logical, facts ? 'MetadataId,TableType,Privileges' : 'TableType');
   if (table === null || table.unread) return table;
   const page = await client.get(`/${table.set}?$select=${table.id}&$count=true`, { headers: { Prefer: 'odata.maxpagesize=1' } });
   if (!ok(page) || !Array.isArray(page.body.value)) return { unread: { status: page && page.status } };
@@ -158,7 +178,150 @@ async function rowsOf(provision, logical) {
   const declared = page.body['@odata.count'];
   const count = Number.isSafeInteger(declared) && declared > seen ? declared : seen;
   if (count === 0 && (more || declared !== 0)) return { count, capped: false, unproven: true };
-  return { count, capped: (more && count === seen) || count >= COUNT_LIMIT };
+  const own = { set: table.set, id: table.id, metadataId: table.metadataId, tableType: table.definition.TableType };
+  return { count, capped: (more && count === seen) || count >= COUNT_LIMIT, own, ...(facts && count === 0 ? { table: { ...own, privileges: table.definition.Privileges } } : {}) };
+}
+
+// ---- The rows that are there when an insert was refused as a duplicate -------------------------------------------------------------------------------------
+const IDS_TO_A_READ = 100; // some 10 KB of address at most: Dataverse takes a request line of 32 KB
+/**
+ * Which rows of a refused insert are in the table as it is now, by their ids alone: `{ there }`, one Boolean a row in their order, or `{ why, failure }` when it cannot be told. The table's ids are
+ * read, not the rows by theirs: it read as empty a moment ago, so what it has now is what one insert added, one page holds 5,000 of them, and 5,000 ids are longer than an address may be.
+ * `among`: the table has had time to get other rows, so the ids are asked for, IDS_TO_A_READ to a request, and none after a part that is not all there.
+ *   GET /contoso_logs?$select=contoso_logid
+ *   GET /contoso_logs?$select=contoso_logid&$filter=contoso_logid eq <id> or contoso_logid eq <id>
+ */
+async function rowsThere(provision, { set, column, ids, among = false }) {
+  const client = requestClientOf(provision);
+  const seen = new Set();
+  const unread = (failure) => ({ failure, why: `the table's rows could not be read again (${whyUnread(failure, 'the answer was not a list of its rows')})` });
+  const read = `/${set}?$select=${column}`;
+  const size = among ? IDS_TO_A_READ : ids.length;
+  const known = (list) => list.every((id) => seen.has(id));
+  try {
+    for (let from = 0; from < ids.length && known(ids.slice(0, from)); from += size) {
+      let page = await client.get(among ? `${read}&$filter=${ids.slice(from, from + size).map((id) => `${column} eq ${odataGuid(id)}`).join(' or ')}` : read);
+      for (;;) {
+        if (!ok(page) || !Array.isArray(page.body.value)) return unread({ status: page && page.status });
+        for (const row of page.body.value) seen.add(lower(idText(row && row[column])));
+        if (known(ids) || !goesOn(page.body)) break;
+        if (!page.body['@odata.nextLink']) return unread({ why: 'the answer was only part of them' });
+        page = await client.getAbsolute(page.body['@odata.nextLink']);
+      }
+    }
+    return { there: ids.map((id) => id !== null && seen.has(id)) };
+  } catch (thrown) {
+    if (runEnded(thrown)) throw thrown;
+    return unread({ thrown, status: thrown && thrown.statusCode });
+  }
+}
+/** Whether an insert's refusal is the one of a row that is there already under the id it was sent with. */
+const refusedAsDuplicate = ({ status, code }) => status === 412 && lower(code) === '0x80040237';
+/** What rowsThere found of rows that another insert came before, when they are not known to be all there, in words. `missing`: the places of those not found; `shared`: the one
+ * found under the id every spec's first row has says nothing of this spec, and any other found beside it states its own id; `stated`: all were found, each by an id the spec states; `table`: the sampleData key as written. */
+function whatIsThere(e, table, { why, there, missing, shared, stated }) {
+  if (why) return `Whether all of them are there now cannot be told: ${why}.`;
+  if (stated) return `${e.schemaName} has a row under each id the spec states for its sample rows, and such ids do not show whose rows they are.`;
+  const found = shared ? `${e.schemaName} has a row under the id that a build gives the first sample row it adds there, whatever the spec, and nothing shows that it is this spec's.${others(there.length - missing.length - 1, there.length - 1)}`
+    : `Read again, this account finds ${there.length - missing.length} of the ${there.length} sample rows in ${e.schemaName}, by the ids a build of this spec gives them.`;
+  return !missing.length ? found : `${found} Not found: sampleData['${table}'] ${missing.slice(0, 10).map((i) => `[${i}]`).join(', ')}${missing.length > 10 ? ` and ${missing.length - 10} more` : ''}.`;
+}
+const others = (n, of) => (n === 0 ? '' : n < of ? ` ${n} of the other ${of} ${n === 1 ? 'is' : 'are'} there, by the ids the spec states for them.` : of === 1 ? ' The other sample row is there, by the id the spec states for it.' : ` The other ${of} sample rows are there, by the ids the spec states for them.`);
+const cameFirst = (e) => `another build added sample rows to ${e.schemaName} first`;
+// Rows without a key are added only to an empty table, so that is the one way to have them all.
+const toHaveAll = (table) => `To have all of them added, ${table} has to be empty first: remove its rows, if nobody needs them, and run the same command again. A row of another table that refers to a removed one loses that link, or keeps it from being removed.`;
+// Why the build stops for them: rows still to be added bind to them, those of table `of`, which may be their own. `table` the one (of the spec) that was left, `saw` what whatIsThere says of it.
+const rowsNotThere = (of, table, saw) => `sample rows of ${of} have to be added, and they bind to sample rows of ${table.schemaName} that this build did not add: ${cameFirst(table)}. ${saw} A build binds rows only to sample rows it knows to be this spec's and all there, so no sample row of ${of} was added. `
+  + `Another build may still be adding them: let it finish, then run the same command again. If that stops here too: ${toHaveAll(table.schemaName)} Or run it without --sample-data to leave the tables as they are.`;
+/**
+ * What becomes of table `e` when its insert was refused (`refused`, insert-outcome.js insertAnswer): its entry of decideUnkeyedSampleRows, 'there' with the rows' ids or 'left'; or null
+ * when the step ends on the refusal as it is. A table of which rows still to be added bind to one that is not known to be there stops: the table itself here, another when its turn
+ * comes (settleChildOfLeftRows). `keyless` is the table's entry of before, `rowIds` the ids its rows were sent with (sampleRowIds) and `waves` their order; `setOf` answers its entity set where that says none.
+ */
+async function decideRefused(provision, { e, spec, keyless, rowIds, refused, setOf, waves }) {
+  if (!answeredRefusal(refused)) return null;
+  const { column, ids } = rowIds;
+  const set = (keyless.table && keyless.table.set) || await setOf().catch((thrown) => { if (runEnded(thrown)) throw thrown; return null; });
+  if (!set) return null;
+  const found = refusedAsDuplicate(refused) ? await rowsThere(provision, { set, column, ids }) : null;
+  // A row under any of the ids says that somebody's rows are there. When the read shows none, the first row's is asked for by itself: its answer tells one this account may not read from one that is not there.
+  // The duplicate can be another row of the group than the first, too, where somebody removed that one: an account shown not to read every row (`inPart`) cannot tell.
+  const said = found && found.there && found.there.some(Boolean) ? { anchored: true }
+    : await anchorRefusal(provision, { setOf: () => set, anchor: { column, id: ids[waves[0][0]] }, refused }) || (found && ids.length > 1 && keyless.inPart ? { unconfirmed: true } : null);
+  if (!said) return null;
+  const entry = { state: 'left', ...said, ...(keyless.problem ? { problem: keyless.problem } : {}) };
+  if (!said.anchored || !found) return entry;
+  const { missing, shared, all } = groupThere(found, rowIds);
+  const saw = whatIsThere(e, keyOf(spec, lower(e.schemaName)) || e.schemaName, { ...found, missing, shared, stated: all });
+  // Rows that all state their id are there by ids that show nothing of whose they are: they count, and no row still to be added is bound to them (settleChildOfLeftRows).
+  if (all) return { ...entry, state: 'there', ids, ...(rowIds.anchor === null && !rowIds.ofGroup.length ? { stated: true, saw, of: e } : {}) };
+  if (missing.length ? missing.some((i) => !waves[0].includes(i)) : waves.length > 1) throw refusal(rowsNotThere(e.schemaName, e, saw), { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
+  return { ...entry, saw, of: e };
+}
+
+/**
+ * The ids of the rows of a table that has rows, in the group's order, when each of them is there under the id a build of this spec gives it: an insert whose answer was lost, or an earlier build's.
+ * Null when not: at least one id has to be of this group alone (sampleRowIds `ofGroup`), since one the spec states, or every spec's first row has, says nothing of who made the row; and null when this account may
+ * not read them (403). Any other read that fails stops the run, to be run again. `proof`: `{ who, digestOf, bindsOf }` (proofOf); `below`: the table whose rows are still to be added.
+ */
+async function ownRowsThere(provision, { spec, logical, table, proof, below, stage }) {
+  const e = spec.entities.find((x) => lower(x.schemaName) === logical);
+  if (proof.digestOf(logical) === null) return null;
+  const records = sampleRowsResolved(e, sampleRecordsFor(spec, e), spec).map((row) => ({ body: { ...row } }));
+  const first = proof.bindsOf(e).findIndex((binds) => !binds.some((b) => b.parentEntity === logical)); // of the first wave (selfReferenceWaves); none in a circle
+  // Known before anything is asked: whether a row but the first is to have an id of this group.
+  const states = ({ body }) => Object.keys(body).some((k) => lower(k) === lower(table.id));
+  if (first < 0 || table.tableType !== 'Standard' || !idText(table.metadataId) || !records.some((row, i) => i !== first && !states(row))) return null;
+  const failed = (failure) => { if (failure.status === 403) return null; throw unread(keyOf(spec, logical) || e.schemaName, failure, stage, 'parents', below); };
+  const { unread: unnamed } = await proof.who();
+  if (unnamed) return failed(unnamed);
+  const rowIds = await sampleRowIds({ logical, records, first, table, who: proof.who, digestOf: proof.digestOf });
+  if (!rowIds || rowIds.ids.includes(null)) return null;
+  const read = await rowsThere(provision, { set: table.set, column: rowIds.column, ids: rowIds.ids, among: true });
+  return read.failure ? failed(read.failure) : groupThere(read, rowIds).all ? rowIds.ids : null;
+}
+/** What ownRowsThere needs of a run: `bindsOf(e)` each row's binds in `spec` (entity-provision.js sampleBinds), `who` an identityReader. */
+const proofOf = (spec, bindsOf, who) => ({ who, bindsOf, digestOf: sampleGroupDigests(spec, bindsOf) });
+/** Whether an insert was answered with a refusal: not one after which it may have run (408, 425, a 5xx, or an earlier send that was not answered), nor the service's limits (429). */
+const answeredRefusal = (refused) => Boolean(refused) && refused.earlierAmbiguous === false && refused.status >= 400 && refused.status < 500 && ![408, 425, 429].includes(refused.status);
+/**
+ * What an insert the service refused (`refused`, insert-outcome.js insertAnswer) says of the table by its first row's id, or null when the step ends on the refusal as it is:
+ *   { anchored }    - somebody's rows are there: a row was read back under the id. Only a row says so, never the code: a duplicate's (412 0x80040237) can
+ *                     be another rule's or a plug-in's, and the loser of two inserts sent at once may be told another one;
+ *   { unconfirmed } - refused as a duplicate, and this account may not read a row under that id (403), which says nothing of whether one is there.
+ *   GET /contoso_logs(<anchor>)?$select=contoso_logid
+ */
+async function anchorRefusal(provision, { setOf, anchor, refused }) {
+  if (!answeredRefusal(refused) || !anchor.id) return null;
+  try {
+    const row = await requestClientOf(provision).get(`/${await setOf()}(${anchor.id})?$select=${anchor.column}`);
+    if (ok(row)) return lower(row.body[anchor.column]) === anchor.id ? { anchored: true } : null;
+    return row && row.status === 403 && refusedAsDuplicate(refused) ? { unconfirmed: true } : null;
+  } catch (thrown) {
+    if (runEnded(thrown)) throw thrown;
+    return null; // the step then stops on the insert's own refusal
+  }
+}
+/** A reader of who runs this and where, WhoAmI's answer: `known`'s (the build's sign-in check asked already, or a reader like this one, whose failed answer is taken too), else one read of its own; `unread`, why that read was no answer, beside what it said, when neither names the organization. */
+function identityReader(provision, known) {
+  const ask = async () => {
+    try { const who = known && await known(); if (who && (idText(who.OrganizationId) || who.unread)) return who; } catch (thrown) { if (runEnded(thrown)) throw thrown; } // the check has no answer to give: it is read here
+    try { const res = await requestClientOf(provision).get('/WhoAmI()'); return ok(res) && idText(res.body.OrganizationId) ? res.body : { ...(ok(res) ? res.body : {}), unread: ok(res) ? { why: 'WhoAmI names no organization' } : { status: res && res.status } }; } catch (thrown) { if (runEnded(thrown)) throw thrown; return { unread: { thrown, status: thrown && thrown.statusCode } }; }
+  };
+  let asked = null;
+  return () => (asked = asked || ask());
+}
+// Whether this account is shown not to read every row of a table that reads as empty. Only a whole answer shows it: one that cannot be read says nothing.
+async function readsInPart(provision, { privileges }, who) {
+  const read = Array.isArray(privileges) ? privileges.find((p) => p && p.PrivilegeType === 'Read' && p.Name && p.PrivilegeId) : null;
+  const user = read && idText((await who()).UserId);
+  if (!user) return false;
+  const { userPrivilegesPath, fullReadPrivileges } = require('../security/role-privileges.js');
+  try {
+    const res = await requestClientOf(provision).get(`/${userPrivilegesPath(user, [read.Name])}`);
+    const full = ok(res) && !goesOn(res.body) ? fullReadPrivileges(res.body) : null;
+    return full !== null && !full.has(lower(read.PrivilegeId));
+  } catch (thrown) { if (runEnded(thrown)) throw thrown; return false; }
 }
 
 // The ids of a keyed group's rows, in their order, when every one is in its table already: null when one is not (or there is no table).
@@ -203,7 +366,7 @@ async function lookUpRows(client, table, keyFold) {
 
 const written = (stage, table) => (stage === 'run' ? 'Nothing was written.' : `No sample row of ${table} was written.`);
 // What a table left as it is holds, after its name: `already has 3 rows`.
-const holds = ({ count, capped, unproven, refused }) => (refused ? 'may already have rows (this account is not allowed to read it, HTTP 403)' : unproven ? 'may already have rows (its answer does not show that it is empty)' : `already has ${count}${capped ? ' or more' : ''} row${count === 1 && !capped ? '' : 's'}`);
+const holds = ({ count, capped, unproven, refused, anchored, unconfirmed }) => (anchored ? 'already has sample rows another build added' : unconfirmed ? 'may already have rows (Dataverse refused these as duplicates, and this account cannot read the table\'s rows to confirm it)' : refused ? 'may already have rows (this account is not allowed to read it, HTTP 403)' : unproven ? 'may already have rows (its answer does not show that it is empty)' : `already has ${count}${capped ? ' or more' : ''} row${count === 1 && !capped ? '' : 's'}`);
 
 // Why a read was no answer, in words, and the stop it is.
 const whyUnread = ({ thrown, status, why }, otherwise) => (thrown ? (thrown && thrown.message) || String(thrown) : why || (status >= 200 && status < 300 ? otherwise : `HTTP ${status}`));
@@ -218,12 +381,13 @@ function typeUnread(table, columns, name, failure, stage) {
   return unreadHalt(`could not read whether ${columns.join(' or ')} of ${table} is a text column (${why}). An alternate key is on it, so the sample rows are found by it if it is: found by their ${name} instead, a row that was renamed could be taken for another one. ${written(stage, table)} Run the command again once the environment answers, or declare ${columns.join(' and ')} among ${table}'s columns, with its type.`, failure, why);
 }
 
-// `what` 'rows': a keyed group bound to rows left out, whose own rows could not be looked up.
-function unread(table, failure, stage, what) {
+// `what` 'rows': a keyed group bound to rows left out, whose own rows could not be looked up; 'parents': rows that `below`'s, still to be added, bind to.
+function unread(table, failure, stage, what, below = table) {
   const why = whyUnread(failure, 'the answer was not a list of its rows');
   const read = what === 'rows' ? `the sample rows of ${table} are already there (${why}). They bind to rows without a key, so they can only be left as they are, and not added.`
+    : what === 'parents' ? `the sample rows of ${table} are the ones this spec's other rows bind to (${why}).`
     : `${table} already has rows (${why}). Its sample rows have no key, so adding them could add them a second time.`;
-  return unreadHalt(`could not read whether ${read} ${written(stage, table)} `
+  return unreadHalt(`could not read whether ${read} ${written(stage, below)} `
     + 'Run the command again once the environment answers, or run it without --sample-data.', failure, why);
 }
 
@@ -232,10 +396,13 @@ function unread(table, failure, stage, what) {
  * and for a keyed group that binds to rows left out. The look before the first write answers only for the tables it asks (the head of this
  * file); the others are decided before their own insert.
  *   { state: 'new' }                  - there is no such table yet: this run makes it, and provisionSampleData asks that it did;
- *   { state: 'add' }                  - made by this run, or read as empty;
+ *   { state: 'add', table, inPart }   - made by this run, or read as empty: `table` is then what the read said of it, `inPart` that this account does not read every row;
  *   { state: 'left', count, capped }  - it has rows, so these are left out (`unproven`: its answer did not show that it is empty;
- *                                       `refused`: the account may not read it);
- *   { state: 'there', ids, column }   - a keyed group bound to rows left out, whose every row is there already: left as it is.
+ *                                       `refused`: the account may not read it; `anchored`, `unconfirmed`: its insert was refused, anchorRefusal, and
+ *                                       `saw`: what one more read of it then showed, whatIsThere);
+ *   { state: 'there', ids, column }   - a keyed group bound to rows left out, whose every row is there already: left as it is;
+ *   { state: 'there', ids, anchored } - another build's insert came first, and every row is there (rowsThere), `stated` when only by ids the spec states, so that nothing still to be added is bound to them;
+ *   { state: 'there', ids, known }    - it has rows, and rows still to be added bind to these, which are all there by their ids (ownRowsThere).
  * `problem` on one of the first three is that of rows a key other than their names tells apart (contract/sample-row-key.js), for the warning.
  * @param {object} call - `spec`; `provision` the reads; `seeded` the keyless inserts an earlier attempt of this invocation proved (their
  *   rows are there and their ids known, so the table is not asked about); `made(logical)` whether this run made the table; `prior` the
@@ -245,7 +412,8 @@ async function decideUnkeyedSampleRows(call) {
   const tables = sampleKeyTables(call.spec);
   const keyTypes = await sampleKeyTypes({ ...call, tables });
   const spec = withSampleKeyTypes(call.spec, keyTypes, { tables, stage: call.stage || 'rows' });
-  const { decided, decide } = sampleRowsDecider({ ...call, spec, keyTypes });
+  const proof = call.bindsOf ? proofOf(call.spec, call.bindsOf, identityReader(call.provision, call.whoAmI)) : null;
+  const { decided, decide } = sampleRowsDecider({ ...call, spec, keyTypes, proof });
   for (const e of topoOrderEntities(spec)) await decide(e);
   // For the run's own sample-data step, which is handed this Map as `prior`: it does not read a type again.
   if (keyTypes.types.size || keyTypes.unread.size) decided.keyTypes = keyTypes;
@@ -253,8 +421,9 @@ async function decideUnkeyedSampleRows(call) {
 }
 
 /** The same, one table at a time and parents first: `decide(e)` answers the table's entry, or undefined for one that has none, when its turn comes. */
-function sampleRowsDecider({ spec, provision, seeded = null, made = () => false, prior = null, stage = 'rows', keyTypes = null }) {
+function sampleRowsDecider({ spec, provision, seeded = null, made = () => false, prior = null, stage = 'rows', keyTypes = null, who = null, proof = null, found = () => {} }) {
   const decided = new Map();
+  const held = new Map(); // the tables this look read rows in -> what it read of the table itself
   const tables = unkeyedSampleTables(spec);
   const unkeyed = new Map(tables.map((t) => [t.logical, t.table]));
   // Rows that a key other than their names tells apart carry their problem to the warning, with the type read of each undeclared key column that is no text one.
@@ -266,21 +435,28 @@ function sampleRowsDecider({ spec, provision, seeded = null, made = () => false,
   const decide = async (e) => {
     const logical = lower(e.schemaName);
     if (insertedThisRun(seeded, e.schemaName)) return undefined;
+    const refused = refusedThisRun(seeded, e.schemaName); // in an earlier attempt: its rows are not sent again
+    if (refused) { decided.set(logical, refused); return refused; }
     if (unkeyed.has(logical) && !(bound && !bound.has(logical))) await decideKeyless(logical, unkeyed.get(logical));
-    await settleChildOfLeftRows({ e, spec, provision, decided, made, prior, stage });
+    await settleChildOfLeftRows({ e, spec, provision, decided, made, prior, stage, held, proof, found });
     return decided.get(logical);
   };
   const decideKeyless = async (logical, table) => {
     const before = prior ? prior.get(logical) : undefined;
     const why = named.get(logical);
     if (made(logical)) { decided.set(logical, { state: 'add', ...why }); return; }
-    if (before && before.state === 'left') { decided.set(logical, before); return; }
+    if (before && (before.state === 'left' || before.known)) { decided.set(logical, before); return; }
     let rows;
-    try { rows = await rowsOf(provision, logical); } catch (thrown) { rows = { unread: { thrown, status: thrown && thrown.statusCode } }; }
+    try { rows = await rowsOf(provision, logical, who !== null); } catch (thrown) { rows = { unread: { thrown, status: thrown && thrown.statusCode } }; }
     if (rows && rows.unread && rows.unread.status === 403) { decided.set(logical, { state: 'left', count: 0, capped: false, refused: true, ...why }); return; }
     if (rows === null && stage === 'rows') throw unread(table, { status: 404 }, stage);
     if (rows && rows.unread) throw unread(table, rows.unread, stage);
-    decided.set(logical, { ...(rows === null ? { state: 'new' } : rows.count === 0 && !rows.unproven ? { state: 'add' } : { state: 'left', ...rows }), ...why });
+    const { table: read, own, ...count } = rows || {};
+    if (count.count) held.set(logical, own);
+    const add = () => ({ state: 'add', ...(read ? { table: read } : {}) });
+    const entry = { ...(rows === null ? { state: 'new' } : rows.count === 0 && !rows.unproven ? add() : { state: 'left', ...count }), ...why };
+    if (entry.table && await readsInPart(provision, entry.table, who)) entry.inPart = true;
+    decided.set(logical, entry);
   };
   return { decided, decide };
 }
@@ -301,13 +477,13 @@ function bindingOf(spec, tables) {
 
 // What becomes of a group that binds to rows left out, once its parents are decided: left out itself, left as it is when every row of it is
 // there, or refused.
-async function settleChildOfLeftRows({ e, spec, provision, decided, made, prior, stage }) {
-  const left = (logical) => (decided.get(logical) || {}).state === 'left';
+async function settleChildOfLeftRows({ e, spec, provision, decided, made, prior, stage, held, proof, found }) {
+  const left = (logical) => { const d = decided.get(logical) || {}; return d.state === 'left' || d.stated === true; };
   const logical = lower(e.schemaName);
   if (left(logical)) return;
   const records = sampleRecordsFor(spec, e);
-  const bind = parentsOf(records).find((b) => left(lower(b.entity)));
-  if (!bind) return;
+  const leftParent = () => parentsOf(records).find((b) => left(lower(b.entity)));
+  if (!leftParent()) return;
   const before = prior ? prior.get(logical) : undefined;
   if (before && before.state === 'there') { decided.set(logical, before); return; }
   const { column } = sampleRowKeyResolved(e, records, spec);
@@ -321,7 +497,17 @@ async function settleChildOfLeftRows({ e, spec, provision, decided, made, prior,
     if (there && there.unread) throw unread(table, there.unread, stage, 'rows');
     if (there) { decided.set(logical, { state: 'there', ids: there.ids, column }); return; }
   }
+  // Rows of this table are still to be added: the parents' ids are read, once a table and only now.
+  for (const parent of new Set(parentsOf(records).map((b) => lower(b.entity)))) {
+    const table = left(parent) && proof && held.get(parent);
+    const ids = table ? await ownRowsThere(provision, { spec, logical: parent, table, proof, below: e.schemaName, stage }) : null;
+    if (ids) { decided.set(parent, { state: 'there', ids, known: true }); found(parent, decided.get(parent)); }
+  }
+  const bind = leftParent();
+  if (!bind) return;
   const parent = spec.entities.find((p) => lower(p.schemaName) === lower(bind.entity));
+  const raced = parentsOf(records).map((b) => decided.get(lower(b.entity))).find((d) => d && d.saw);
+  if (raced) throw new BuildHalt(rowsNotThere(e.schemaName, raced.of, raced.saw), { phase: 'sample-data', code: 'SAMPLE_DATA_ROWS_NOT_THERE', recoverable: false, retry: RETRY.NEVER });
   throw new BuildHalt(`sample rows of ${e.schemaName} have to be added, and they bind to sample rows of ${parent.schemaName} that are not added: ${parent.schemaName} `
     + `${holds(decided.get(lower(bind.entity)))} and its sample rows have no key, so nothing says which row is the parent. ${written(stage, e.schemaName)} For ${parent.schemaName}: `
     + `${sampleRowKeyAdvice(parent, decided.get(lower(bind.entity)).problem)} Or run the command without --sample-data.`,
@@ -333,14 +519,15 @@ async function settleChildOfLeftRows({ e, spec, provision, decided, made, prior,
  * order in which they can be removed, a table before those its rows bind to. None when the same command finishes the build. Such a run adds the rows of `table` and of the tables after it, and
  * of each table emptied for it. Every table without a key that those bind to must be emptied first, or its rows are left as they are and nothing says which one is the parent
  * (settleChildOfLeftRows). And so must every table whose rows bind to an emptied one: they would be found, and stay without their parent. `decided`: what was decided of the tables before it.
+ * Rows another build added just before this one, all there, are there as this run's own are.
  */
 function rowsToRemove({ spec, table, written, decided }) {
   const tables = topoOrderEntities(spec).map((e) => ({ name: e.schemaName, logical: lower(e.schemaName), records: sampleRecordsFor(spec, e) })).filter((t) => t.records.length)
     .map((t) => ({ ...t, parents: parentsOf(t.records).map((b) => lower(b.entity)) }));
   const at = tables.findIndex((t) => t.logical === table);
   const keyless = new Set(unkeyedSampleTables(spec).map((t) => t.logical));
-  const byThisRun = (t) => !['left', 'there'].includes(((decided && decided.get(t.logical)) || {}).state);
-  const there = tables.filter((t, i) => (i < at || (i === at && written > 0)) && byThisRun(t));
+  const added = (t) => { const was = (decided && decided.get(t.logical)) || {}; return !['left', 'there'].includes(was.state) || (was.state === 'there' && was.anchored === true); };
+  const there = tables.filter((t, i) => (i < at || (i === at && written > 0)) && added(t));
   const gone = new Set(written > 0 && keyless.has(table) ? [table] : []);
   for (let before = -1; before !== gone.size;) {
     before = gone.size;
@@ -354,15 +541,23 @@ function rowsToRemove({ spec, table, written, decided }) {
 
 /** The warning for a table whose keyless rows are added (`state` 'add') or left out ('left'), or whose rows are all there ('there'), one line. */
 function unkeyedRowsWarning(e, rows, decision) {
+  if (decision.stated) return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were found by the ids the spec states: rows under them were added just before this build got to them, so they count as added and this build added none. Their values were not compared.\n`;
+  if (decision.anchored && decision.state === 'there') {
+    return `WARNING: another build added the ${rows} sample row(s) for ${e.schemaName} just before this one. All of them are there, so they count as added and this build did not add them again.\n`;
+  }
+  if (decision.known) return `WARNING: the ${rows} sample row(s) for ${e.schemaName} are there already, each under the id a build of this spec gives it, so they count as added. They were left as they are.\n`;
   if (decision.state === 'there') {
     return `WARNING: the ${rows} sample row(s) for ${e.schemaName} are already there (found by ${decision.column}) and were left as they are: they bind to sample rows without a key, which this build cannot match.\n`;
   }
+  if (decision.saw) return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were not added: ${cameFirst(e)}. ${decision.saw} The table was left as it is. ${toHaveAll(e.schemaName)}\n`;
   if (decision.state === 'left') {
     return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were not added: the table ${holds(decision)}, and sample rows without a key cannot be matched to them. ${sampleRowKeyAdvice(e, decision.problem)}\n`;
   }
   return `WARNING: the ${rows} sample row(s) for ${e.schemaName} have no key, so a later build cannot match them. ${sampleRowKeyAdvice(e, decision.problem)}\n`;
 }
+/** The second one, for a table that reads as empty to an account that does not read every row of it (`inPart`): its rows are added all the same. */
+const readInPartWarning = (e) => `WARNING: ${e.schemaName} reads as empty, but this account may not read every row of it, so its sample rows may already be there and be added a second time. Check the table with an account that reads every row.\n`;
 /** What the step's line says after its name when the rows are left out. */
-const leftOutNote = (decision) => (decision.state === 'there' ? 'already there, left as they are' : `not added: the table ${holds(decision)} and these rows have no key`);
+const leftOutNote = (decision) => (decision.state === 'there' ? (decision.anchored ? 'already there: another build added them' : decision.known ? 'already there: a build of this spec added them' : 'already there, left as they are') : decision.saw ? `not added: ${cameFirst(decision.of)}, and these are not known to be all there` : `not added: the table ${holds(decision)} and these rows have no key`);
 
-module.exports = { runEnded, goesOn, tableOf, lookUpRows, sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, decideUnkeyedSampleRows, sampleRowsDecider, rowsToRemove, unkeyedRowsWarning, leftOutNote };
+module.exports = { runEnded, goesOn, tableOf, lookUpRows, sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, decideUnkeyedSampleRows, sampleRowsDecider, anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, anchorRefusal, rowsThere, decideRefused, identityReader, proofOf, rowsToRemove, unkeyedRowsWarning, readInPartWarning, leftOutNote };
