@@ -23,6 +23,13 @@ const { renderForms } = lazyFunctions(() => require('../features/forms/preview.j
 const { renderDoc, safeAppAccess, SAFE_WORDS } = require('./shared/doc-view.js');
 
 const VIEWS = Object.freeze(['app', 'form', 'doc']);
+// Which option goes with which view, as data: admit() below judges by it, and the schema a host reads is made from it (operations/registry.js
+// inputRules).
+const INPUT_RULES = Object.freeze([
+  Object.freeze({ input: 'entity', by: 'view', is: 'form' }),
+  Object.freeze({ input: 'envUrl', by: 'view', is: 'doc' }),
+  Object.freeze({ input: 'envLabel', by: 'view', is: 'doc', without: 'envUrl' }),
+]);
 
 module.exports = {
   id: 'spec.render',
@@ -61,11 +68,12 @@ module.exports = {
   // An option that does not apply to the chosen view, or a label beside the environment that labels the document, is a misshapen request, decided from the snapshot alone, before any port,
   // binding, redactor or token is read (create-with-profile.js admit). The refusal keeps the wording the command line has always
   // printed under full diagnostics; under safe ones it is the finding. At most one is reported, the first, as before.
+  inputRules: INPUT_RULES,
   admit(input) {
-    if (input.view !== 'form' && input.entity !== undefined) return { message: `'entity' applies to the form view only`, findings: [{ code: 'not-applicable', path: ['entity'] }] };
-    if (input.view !== 'doc' && input.envUrl !== undefined) return { message: `'envUrl' applies to the doc view only`, findings: [{ code: 'not-applicable', path: ['envUrl'] }] };
-    if (input.envLabel !== undefined && (input.view !== 'doc' || input.envUrl !== undefined)) return { message: `'envLabel' applies to the doc view only, and not beside 'envUrl'`, findings: [{ code: 'not-applicable', path: ['envLabel'] }] };
-    return [];
+    const broken = INPUT_RULES.find(({ input: name, by, is, without }) => input[name] !== undefined && (input[by] !== is || (without !== undefined && input[without] !== undefined)));
+    if (!broken) return [];
+    const { input: name, by, is, without } = broken;
+    return { message: `'${name}' applies to the ${is} ${by} only${without === undefined ? '' : `, and not beside '${without}'`}`, findings: [{ code: 'not-applicable', path: [name] }] };
   },
   // `input` is the engine's frozen snapshot. The migration, the validator and the renderers only read a spec, so a view drawn from
   // the spec alone reads it as it is: a second copy of a large spec would only double what the run holds. A doc view with an

@@ -41,6 +41,9 @@
 //   hostedInputs             - optional: the names of the input properties only a hosted engine takes: the command line's is neither
 //                              described with them nor given them, and refuses one as the unknown property it is there
 //                              (bindings.js inputOf). Each one the input declares and does not require.
+//   inputRules               - optional, for an operation whose `admit` refuses inputs that do not go together: those rules as data,
+//                              rows of { input, by, is, without? } - `input` is taken only where the input `by` is `is`, and not beside
+//                              `without`. A host builds its own check from them (.github/hosting-package/engine-schema.js).
 // Order is the catalogue order. The list itself is generated (./index.js) from one declaration file per operation,
 // engine/operations/catalog/<id>.json, so registering an operation edits only that operation's own files.
 //
@@ -123,7 +126,7 @@ function inputPropertyProblem(property) {
 
 // THE SINGLE READ. The engine goes by a record of the descriptor, not by the descriptor: each member it uses read ONCE into a local, in
 // this order - `id` (the lookup key, never a read: findChecked compared `op.id` with it, once), `input` and `run` as the descriptor
-// HOLDS them (own data, never an accessor's answer or an inherited member), `result`, `hostedResult`, `hostedInputDescriptions`, `admit`, `capabilities`,
+// HOLDS them (own data, never an accessor's answer or an inherited member), `result`, `hostedResult`, `hostedInputDescriptions`, `inputRules`, `admit`, `capabilities`,
 // `conditionalCapabilities`, `services`, `conditionalServices`, `uses`, `tokens`, `calls`, `conditionalCalls`, `legacy`, `admitTokens`, `native`,
 // `views`, `publishes`, `variants`, `features`, `summary` - and frozen. The check below, describe() and every run read only the
 // record, so what was checked is what is described and run. `mutates` and `refusal` are not in it: admission reads them once, at its
@@ -192,6 +195,8 @@ function readDescriptor(op, id) {
   const hostedResult = schemaCopy(member(op, 'hostedResult'));
   const hostedInputDescriptions = schemaCopy(member(op, 'hostedInputDescriptions'));
   const hostedInputs = list(member(op, 'hostedInputs'), 'hostedInputs', name);
+  const optional = (value, at) => (value === undefined ? undefined : name(value, at));
+  const inputRules = rows(member(op, 'inputRules'), 'inputRules', { input: name, by: name, is: name, without: optional }, true);
   const admit = member(op, 'admit');
   if (admit !== undefined) code(admit, 'admit');
   const capabilities = list(member(op, 'capabilities'), 'capabilities', name, false);
@@ -217,7 +222,7 @@ function readDescriptor(op, id) {
   // `'run'` is quoted, as in the property read above: the engine-crossings ratchet allows the name `run` in engine/operations/ only
   // as an operation's own method, so the registry names it as a string (architecture.js scanOperationModule, form 3).
   return Object.freeze({
-    id, input, 'run': work, result, hostedResult, hostedInputDescriptions, hostedInputs, admit, capabilities, conditionalCapabilities, services, conditionalServices, uses, tokens, calls, conditionalCalls, legacy,
+    id, input, 'run': work, result, hostedResult, hostedInputDescriptions, hostedInputs, inputRules, admit, capabilities, conditionalCapabilities, services, conditionalServices, uses, tokens, calls, conditionalCalls, legacy,
     admitTokens, native, views, publishes, variants, features, summary,
   });
 }
@@ -293,6 +298,9 @@ function checkDescriptor(descriptor, id = descriptor.id) {
   }
   if (op.hostedInputs !== undefined && !(Array.isArray(op.hostedInputs) && op.hostedInputs.every((name) => Object.prototype.hasOwnProperty.call(properties, name) && !input.required.includes(name)))) {
     throw new TypeError(`operation '${op.id}': hostedInputs must list input properties it declares and does not require`);
+  }
+  if (op.inputRules !== undefined && !op.inputRules.every((rule) => [rule.input, rule.by, ...(rule.without === undefined ? [] : [rule.without])].every((name) => Object.prototype.hasOwnProperty.call(properties, name)))) {
+    throw new TypeError(`operation '${op.id}': inputRules must name input properties it declares`);
   }
   if (op.admitTokens !== undefined && !(Array.isArray(op.admitTokens) && op.admitTokens.every((t) => typeof t === 'string'))) {
     throw new TypeError(`operation '${op.id}': admitTokens must list the names its own admission may quote`);

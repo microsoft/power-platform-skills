@@ -78,7 +78,8 @@ const { createMemoryStoragePort } = require('./transport/memory-storage-port.js'
 const { SESSION_CLOSED } = require('./transport/read-only-session.js');
 // The run views, the selection and every capability a native refusal may name, as data an engine reads when it is built.
 const { RUN_VIEWS, SELECTION, NATIVE_CAPABILITY_NAMES } = require('./support/capability-names.js');
-const INVOCATION_KEYS = Object.freeze(['ports', 'target', 'deadlineMs', 'maxResponseBytes', 'app', 'reading', 'recordLimits', 'recordFolder', 'managed']);
+const HOSTED_KEYS = Object.freeze(['ports', 'target', 'deadlineMs', 'maxResponseBytes', 'app']); // what a hosting host hands; the rest is a local one's
+const INVOCATION_KEYS = Object.freeze([...HOSTED_KEYS, 'reading', 'recordLimits', 'recordFolder', 'managed']);
 // How long the session root waits, per wait, for work to drain once a run is closed or cancelled.
 const DRAIN_MS = 30000;
 
@@ -129,6 +130,13 @@ function nativeRun(id, hosted = false) {
   if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(NATIVE_RUNS, id)) throw new TypeError(`no native run for operation ${JSON.stringify(id)}`);
   return NATIVE_RUNS[id];
 }
+
+/**
+ * What a hosting host is told of a native operation's row (NATIVE_RUNS), for the schema it reads (.github/hosting-package/engine-schema.js):
+ * how the operation takes its input, whether its scratch storage is the host's or the engine's own, whether it is bound to an app, and the
+ * members of its invocation.
+ */
+const hostedRun = (id) => { const { input, scratch, selection } = nativeRun(id); return Object.freeze({ input, scratch, selection, invocation: HOSTED_KEYS }); };
 
 // A row's selection rule over the invocation's `app` (`given`, read once as own data) and the operation's `input`: { selection }
 // (null for a run that takes none), { refusal } for a missing capability, or { invalid } (read/app-selection.js selectionByRule).
@@ -572,4 +580,4 @@ function publishOnCancel(publication, cancel, binding, stopIfCancelled, faultOf)
   });
 }
 
-module.exports = { NATIVE_CAPABILITY_NAMES, admitNative, openNative, selectionRefusal, withPublication, ownedSuccess, faultFailure };
+module.exports = { NATIVE_CAPABILITY_NAMES, hostedRun, admitNative, openNative, selectionRefusal, withPublication, ownedSuccess, faultFailure };
