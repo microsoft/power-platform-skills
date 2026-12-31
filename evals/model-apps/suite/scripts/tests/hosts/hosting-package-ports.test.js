@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { PLUGIN_ROOT, REPO_ROOT } = require('../helpers/plugin-root.js');
-const { problems } = require('../helpers/json-schema-check.js');
+const { problems } = require('../../../../../../.github/hosting-package/schema-check.js');
 
 const engine = (file) => require(path.join(PLUGIN_ROOT, 'engine', ...file.split('/')));
 const { engineSchema } = require(path.join(REPO_ROOT, '.github', 'hosting-package', 'engine-schema.js'));

@@ -479,3 +479,59 @@ jobs:
                   name: release-differences
                   path: ${{ runner.temp }}/release-check/
                   if-no-files-found: ignore
+
+    # The package a service takes over (.github/hosting-package/README.md) is built from the commit alone, on two systems, and is the same: the
+    # manifest names every file by its hash, so one hash compares them all. The files are kept to be looked at. Nothing is published.
+    test-model-apps-hosting-package:
+        name: test-model-apps-hosting-package (${{ matrix.os }})
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 10
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest, windows-latest]
+        outputs:
+            ubuntu-latest: ${{ steps.build.outputs.ubuntu-latest }}
+            windows-latest: ${{ steps.build.outputs.windows-latest }}
+        env:
+            POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: setup-node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 22
+
+            - name: build
+              id: build
+              shell: bash
+              run: |
+                  node .github/hosting-package/build.js --commit "$(git rev-parse HEAD)" --out hosting-package
+                  node .github/hosting-package/build.js --check hosting-package
+                  echo "${{ matrix.os }}=$(node -p "require('crypto').createHash('sha256').update(require('fs').readFileSync('hosting-package/manifest.json')).digest('hex')")" >> "$GITHUB_OUTPUT"
+
+            - name: keep-package
+              if: matrix.os == 'ubuntu-latest'
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: hosting-package
+                  path: hosting-package/
+                  retention-days: 14
+
+    test-model-apps-hosting-package-same:
+        name: test-model-apps-hosting-package-same
+        needs: test-model-apps-hosting-package
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        env:
+            POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"
+            LINUX: ${{ needs.test-model-apps-hosting-package.outputs.ubuntu-latest }}
+            WINDOWS: ${{ needs.test-model-apps-hosting-package.outputs.windows-latest }}
+        steps:
+            - name: compare
+              shell: bash
+              run: |
+                  echo "Linux $LINUX, Windows $WINDOWS"
+                  [ -n "$LINUX" ] && [ "$LINUX" = "$WINDOWS" ]

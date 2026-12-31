@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1357 stamped files.
+1358 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -23,7 +23,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | features | 120 | 5 | 2 | 10 | 0 | 137 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 100 | 3 | 0 | 10 | 0 | 113 |
-| hosts | 135 | 4 | 19 | 9 | 0 | 167 |
+| hosts | 136 | 4 | 19 | 9 | 0 | 168 |
 | support | 51 | 4 | 8 | 1 | 0 | 64 |
 | teardown | 35 | 7 | 5 | 2 | 0 | 49 |
 
@@ -1345,6 +1345,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/hosts/collection-answers.test.js`
     - `scripts/tests/hosts/engine-auth-isolation.test.js`
     - `scripts/tests/hosts/engine-route-parts.test.js`
+    - `scripts/tests/hosts/hosting-package-build.test.js`
     - `scripts/tests/hosts/output-token-real-bundle.test.js`
     - `scripts/tests/hosts/promotion-package-memory.test.js`
     - `scripts/tests/hosts/query-completeness.test.js`

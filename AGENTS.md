@@ -140,7 +140,8 @@ explains; `model-apps-script-tests` runs its short form on every change.
 is meant, and move on after a release.
 
 **What a service that hosts the model-apps engine builds against** is in [`.github/hosting-package`](.github/hosting-package/README.md):
-the engine's wire as a JSON Schema, generated from the engine, and shared hashing examples. The model-apps suite fails when they are out of date.
+the engine's wire as a JSON Schema, generated from the engine, shared hashing examples, the cases a host must pass, and the build of the package a service pins by its commit.
+No workflow publishes that package. The model-apps suite fails when a generated file is out of date.
 
 **A test suite with no workflow silently never runs.** When you add tests to a plugin, add or extend
 that plugin's own path-filtered workflow in the same PR; do not widen another plugin's filter to

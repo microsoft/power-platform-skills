@@ -8,6 +8,7 @@
   "cases": [
     {
       "id": "C01",
+      "kind": "engine",
       "appliesTo": [
         "package"
       ],
@@ -29,6 +30,7 @@
     },
     {
       "id": "C06",
+      "kind": "engine",
       "appliesTo": [
         "package"
       ],
@@ -50,6 +52,7 @@
     },
     {
       "id": "C08",
+      "kind": "engine",
       "appliesTo": [
         "package"
       ],
@@ -64,6 +67,7 @@
     },
     {
       "id": "C13",
+      "kind": "engine",
       "appliesTo": [
         "spec.validate",
         "spec.lint",
@@ -85,6 +89,7 @@
     },
     {
       "id": "C14",
+      "kind": "engine",
       "appliesTo": [
         "spec.validate",
         "spec.lint",
@@ -101,6 +106,7 @@
     },
     {
       "id": "C15",
+      "kind": "engine",
       "appliesTo": [
         "spec.render"
       ],
@@ -114,6 +120,7 @@
     },
     {
       "id": "C17",
+      "kind": "engine",
       "appliesTo": [
         "app.plan"
       ],
@@ -122,6 +129,7 @@
     },
     {
       "id": "C18",
+      "kind": "engine",
       "appliesTo": [
         "app.plan",
         "app.extend.plan",
@@ -143,6 +151,7 @@
     },
     {
       "id": "C20",
+      "kind": "engine",
       "appliesTo": [
         "app.build",
         "app.teardown",
@@ -159,6 +168,7 @@
     },
     {
       "id": "C29",
+      "kind": "engine",
       "appliesTo": [
         "app.build",
         "app.teardown",
@@ -169,6 +179,7 @@
     },
     {
       "id": "C31",
+      "kind": "engine",
       "appliesTo": [
         "app.build",
         "app.teardown",
@@ -179,6 +190,7 @@
     },
     {
       "id": "C33",
+      "kind": "engine",
       "appliesTo": [
         "app.build",
         "app.teardown",
@@ -189,6 +201,7 @@
     },
     {
       "id": "C36",
+      "kind": "engine",
       "appliesTo": [
         "app.build"
       ],
@@ -197,6 +210,7 @@
     },
     {
       "id": "C40",
+      "kind": "engine",
       "appliesTo": [
         "app.verify",
         "app.teardown.plan"
@@ -206,6 +220,7 @@
     },
     {
       "id": "C45",
+      "kind": "engine",
       "appliesTo": [
         "app.teardown.plan"
       ],
@@ -214,6 +229,7 @@
     },
     {
       "id": "C47",
+      "kind": "engine",
       "appliesTo": [
         "data.plan",
         "data.add"
@@ -228,6 +244,7 @@
     },
     {
       "id": "C50",
+      "kind": "engine",
       "appliesTo": [
         "app.read"
       ],
@@ -236,6 +253,7 @@
     },
     {
       "id": "C51",
+      "kind": "engine",
       "appliesTo": [
         "app.read"
       ],

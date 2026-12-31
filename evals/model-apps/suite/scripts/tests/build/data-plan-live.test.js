@@ -34,7 +34,7 @@ const { composePorts } = require('../../../engine/tests/helpers/native-run-ports
 const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.js');
 const { admitNative, openNative } = require('../../../../../../plugins/model-apps/engine/native-views.js');
 const { takeUrl, contractParse } = require('../../../../../../plugins/model-apps/engine/ports/url.js');
-const { problems } = require('../helpers/json-schema-check.js');
+const { problems } = require('../../../../../../.github/hosting-package/schema-check.js');
 const WIRE = require('../../../../../../.github/hosting-package/engine-schema.json');
 
 const CORE = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs');

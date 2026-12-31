@@ -6,6 +6,10 @@ build and check its own side. Nothing here is part of the installed plugin.
 
 | File | What it is |
 |---|---|
+| `build.js` | Builds the package of one commit, and checks a package |
+| `assemble.js`, `manifest.js` | What `build.js` runs: the files, and the manifest that names each by its hash |
+| `manifest-schema.json` | The form of the manifest, as the hosting contract has it |
+| `schema-check.js` | The small JSON Schema checker used here and by the tests |
 | `engine-schema.json` | JSON Schema (2020-12) of every request a hosted engine takes, every answer, every error, and the ports each call needs. Generated, never edited |
 | `engine-schema.js` | Makes it from the engine's own descriptors: `--write` rewrites it, `--check` says whether it is current |
 | `port-shapes.js` | The shape of each port, for `engine-schema.js` |
@@ -13,6 +17,26 @@ build and check its own side. Nothing here is part of the installed plugin.
 | `cases.json` | The cases of the hosting contract that are shown in this repository: by what, and what is still missing |
 | `portable-cases.json` | Cases as data: a request, the replies of an environment, the exact answer, the exact requests |
 | `portable-runner.js` | Runs one of them in the realm of the engine, also in the script engine of a service |
+
+## Take a package over
+
+```
+node .github/hosting-package/build.js --commit <40 characters> --out <new folder>
+```
+
+builds the package of that commit and prints its release name and the hash of `manifest.json`. The same commit gives the same bytes on every
+system. No workflow publishes a package. CI builds one on Linux and on Windows, fails when they differ, and keeps the files for some days.
+
+A service takes the files in by a pull request of its own:
+
+1. Choose a commit of `main` and write it down.
+2. Build the package of that commit. An artifact of CI may be used instead only when its manifest has the hash your own build printed: a hash
+   inside an archive proves nothing about the archive.
+3. Commit the files, and beside them the commit, the release name and the manifest's hash.
+4. When it loads them, check the manifest against that hash, each file against the manifest, and what `packageProblems` in `manifest.js` checks,
+   before any of the code runs.
+
+The way back is the package that was pinned before.
 
 ## Read the schema
 
