@@ -163,9 +163,9 @@ Match by `SchemaName === <relationship name from architect>`. Capture:
 
 Cache the lookup per parent table — re-querying for each association adds significant latency.
 
-### File/Image columns (the "Images (0/1)" tree in maker portal Image 5)
+### File/Image columns
 
-File and Image columns participate in offline sync as relationships from the parent table to the image attribute. Discover via:
+Do **not** create `mobileofflineprofileitemassociation` rows for Image or File columns — Dataverse's `/mobileofflineprofileitemassociations` endpoint rejects attribute pseudo-relationships. Instead, include each screen-referenced Image and File column's logical name in the table's `selectedcolumns` (see §5); the Mobile Offline runtime downloads and caches image/file attachments automatically from the published profile. To inspect Image/File attributes when checking column names, query:
 
 ```bash
 cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1; }
@@ -173,8 +173,6 @@ node "${PLUGIN_ROOT}/scripts/dataverse-request.js" <envUrl> GET \
   "EntityDefinitions(LogicalName='<table>')/Attributes?\$filter=AttributeType eq 'Image' or AttributeType eq 'File'&\$select=MetadataId,LogicalName,SchemaName,AttributeType" \
   --tenant-id "<tenantId>"
 ```
-
-Each result is added as an association exactly like a relationship — `MetadataId` → `relationshipid`, `SchemaName` → `name` / `relationshipdisplayname`.
 
 ### Listing existing associations on a profile (idempotency / edit-mode)
 

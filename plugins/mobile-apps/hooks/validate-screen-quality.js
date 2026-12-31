@@ -29,6 +29,39 @@
 
 const fs = require('fs');
 const path = require('path');
+const { inspectTamaguiSupport } = require('../scripts/inspect-tamagui-support');
+
+/** Walks up from `filePath` to find the owning app's `package.json` and detects Tamagui major family ('v2' | 'v3' | null). */
+function detectTamaguiFamily(filePath) {
+  if (typeof filePath !== 'string' || !filePath) return null;
+  let dir = path.dirname(path.resolve(filePath));
+  for (let depth = 0; depth < 10; depth += 1) {
+    const pkgPath = path.join(dir, 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      try {
+        const result = inspectTamaguiSupport(dir);
+        if (result && (result.family === 'v2' || result.family === 'v3')) {
+          return result.family;
+        }
+        // Fallback when package.json declares tamagui without node_modules installed (e.g. unit fixtures).
+        // Parse only the major version token so a minor version like `3.2.0` or `^3.2.0` never matches `2.`.
+        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+        const decl = { ...pkg.dependencies, ...pkg.devDependencies };
+        const ver = String(decl.tamagui || decl['@tamagui/core'] || '').trim();
+        const majorMatch = ver.match(/^(?:[\^~>=<\s]*)(\d+)(?:\.|$)/);
+        if (majorMatch?.[1] === '2') return 'v2';
+        if (majorMatch?.[1] === '3') return 'v3';
+      } catch {
+        return null;
+      }
+      return null;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
 
 // ─── File-scope filtering ────────────────────────────────────────────────────
 
@@ -424,6 +457,15 @@ function findScannerOverlayProblems(content) {
 
 // ─── Rule 6: Icon-only controls need labels + roles ─────────────────────────
 
+function isIconOnlyButton(content, button) {
+  const { tag } = button;
+  if (/^<Button\./.test(tag)) return false;
+  const body = isSelfClosing(tag) ? '' : jsxBody(content, button);
+  return body !== null && (body.trim() === ''
+    ? /\bicon=/.test(tag)
+    : /^\s*<Ionicons\b[^<]*\/>\s*$/.test(body));
+}
+
 function findA11yControlProblems(content) {
   const violations = [];
 
@@ -439,10 +481,7 @@ function findA11yControlProblems(content) {
   for (const button of findJsxOpeningTags(content, new Set(['Button']))) {
     const { tag } = button;
     if (/^<Button\./.test(tag)) continue;
-    const body = isSelfClosing(tag) ? '' : jsxBody(content, button);
-    const iconOnly = body !== null && (body.trim() === ''
-      ? /\bicon=/.test(tag)
-      : /^\s*<Ionicons\b[^<]*\/>\s*$/.test(body));
+    const iconOnly = isIconOnlyButton(content, button);
     if (iconOnly && !/\b(?:aria-label|accessibilityLabel)=/.test(tag)) {
       violations.push({
         rule: 'icon-only-control-missing-label',
@@ -534,12 +573,12 @@ function findStatusVisualProblems(content) {
   return violations;
 }
 
-// ─── Rule 8: Single-filter & dark-mode disabled button guards ────────────────
+// ─── Rule 9: Single-filter & dark-mode disabled button guards ────────────────
 
 function findCraftConsistencyProblems(content) {
   const violations = [];
 
-  // 8a. Competing list filters: rendering an interactive filter MetricPill (`onPress` / `selected`)
+  // 9a. Competing list filters: rendering an interactive filter MetricPill (`onPress` / `selected`)
   // alongside a SegmentedControl on the same screen stacks redundant filter chrome. Read-only
   // dashboard summary MetricPills without interactive filter props are allowed.
   const hasInteractiveMetricPill = findJsxOpeningTags(content, ['MetricPill']).some(
@@ -553,7 +592,7 @@ function findCraftConsistencyProblems(content) {
     });
   }
 
-  // 8b. Translucent opacity on a disabled primary accentBase Button still looks active in dark mode.
+  // 9b. Translucent opacity on a disabled primary accentBase Button still looks active in dark mode.
   for (const { tag } of findJsxOpeningTags(content, ['Button'])) {
     if (
       /\bbg=["']\$?accentBase["']/.test(tag)
@@ -570,13 +609,179 @@ function findCraftConsistencyProblems(content) {
   return violations;
 }
 
+// ─── Rule 8: Mobile Dynamic Type & text-scaling guards ───────────────────────
+
+function skipBalancedBraces(str, openIdx) {
+  let depth = 0;
+  let i = openIdx;
+  while (i < str.length) {
+    const ch = str[i];
+    if (ch === '"' || ch === "'" || ch === '`') {
+      const q = ch;
+      i += 1;
+      while (i < str.length && str[i] !== q) {
+        if (str[i] === '\\') i += 1;
+        i += 1;
+      }
+    } else if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return i + 1;
+    }
+    i += 1;
+  }
+  return i;
+}
+
+/**
+ * Extracts only the opening JSX tag's own top-level attributes (`{ name, raw }`) at brace depth 0,
+ * ignoring attributes inside nested JSX prop values such as `icon={<Logo width={20} height={20} />}`.
+ */
+function topLevelJsxProps(tag) {
+  const props = [];
+  let i = tag.search(/[\s/>]/);
+  if (i < 0) return props;
+  while (i < tag.length) {
+    while (i < tag.length && /\s/.test(tag[i])) i += 1;
+    if (i >= tag.length || tag[i] === '>' || (tag[i] === '/' && tag[i + 1] === '>')) break;
+    if (tag[i] === '{') {
+      i = skipBalancedBraces(tag, i);
+      continue;
+    }
+    const nameStart = i;
+    while (i < tag.length && /[A-Za-z0-9_$-]/.test(tag[i])) i += 1;
+    const name = tag.slice(nameStart, i);
+    if (!name) {
+      i += 1;
+      continue;
+    }
+    while (i < tag.length && /\s/.test(tag[i])) i += 1;
+    if (tag[i] !== '=') {
+      props.push({ name, raw: '' });
+      continue;
+    }
+    i += 1;
+    while (i < tag.length && /\s/.test(tag[i])) i += 1;
+    const valStart = i;
+    if (tag[i] === '"' || tag[i] === "'") {
+      const q = tag[i++];
+      while (i < tag.length && tag[i] !== q) {
+        if (tag[i] === '\\') i += 1;
+        i += 1;
+      }
+      i += 1;
+    } else if (tag[i] === '{') {
+      i = skipBalancedBraces(tag, i);
+    } else {
+      while (i < tag.length && !/[\s/>]/.test(tag[i])) i += 1;
+    }
+    props.push({ name, raw: tag.slice(valStart, i) });
+  }
+  return props;
+}
+
+function isFixedHeightPropValue(raw) {
+  return /^\{\s*\d+(?:\.\d+)?\s*\}$/.test(raw)
+    || /^["']\$?\d+(?:\.\d+)?(?:px)?["']$/.test(raw)
+    || /^\{\s*['"]\$?\d+(?:\.\d+)?(?:px)?['"]\s*\}$/.test(raw);
+}
+
+/**
+ * True only for the published starter template's untouched `app/login.tsx` sign-in button
+ * (`height="5"`), which cannot be changed until `@microsoft/power-apps-native-template`
+ * releases a template update using `minH="5" py="3"`. Remove once the published template updates.
+ */
+function isPublishedStarterLoginButton(filePath, content, tag, rawHeight) {
+  if (typeof filePath !== 'string' || !/\/app\/login\.tsx$/i.test(filePath.replace(/\\/g, '/'))) {
+    return false;
+  }
+  return rawHeight === '"5"'
+    && /<LoginFooter\b/.test(content)
+    && /powerConfig\.appDisplayName/.test(content)
+    && /\bonPress=\{signIn\}/.test(tag);
+}
+
+function findDynamicTypeProblems(content, { tamaguiFamily = null, filePath = '' } = {}) {
+  const violations = [];
+
+  // 8a. Fixed `height` / `h` (numeric `height={40}` or token/pixel string `height="5"` / `h="44px"`)
+  // on text-bearing controls pins the vertical box (even when paired with `minH` or `px={0}`) and
+  // clips enlarged Dynamic Type / Android font text. Inspect only the control's own top-level props
+  // (never nested JSX props like `icon={<Logo height={20} />}`), and exempt icon-only buttons.
+  for (const el of findJsxOpeningTags(content, ['Button', 'Input', 'MetricPill', 'SegmentedControl', 'FilterChipRow'])) {
+    const { name, tag } = el;
+    const heightProp = topLevelJsxProps(tag).find(
+      (p) => (p.name === 'height' || p.name === 'h') && isFixedHeightPropValue(p.raw),
+    );
+    if (!heightProp) continue;
+    if (name === 'Button' && isIconOnlyButton(content, el)) continue;
+    if (name === 'Button' && isPublishedStarterLoginButton(filePath, content, tag, heightProp.raw)) continue;
+    violations.push({
+      rule: 'fixed-height-text-control',
+      match: tag.slice(0, 180),
+      fix: 'Remove fixed `height={...}` / `h={...}` (including token strings like `height="5"`) and use `minH={...}` plus vertical padding (`py`) so the control grows vertically under iOS Dynamic Type and Android font scaling without clipping text.',
+    });
+  }
+
+  // 8b. Tight explicit pixel lineHeight (`lineHeight / fontSize < 1.2`) clips ascenders, descenders,
+  // Android `includeFontPadding`, custom serif fonts, and non-Latin fallback glyphs.
+  const textTags = ['Text', 'Paragraph', 'Heading', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'];
+  // Only enforce the v3 bare-numeric lineHeight multiplier rule on Tamagui v3 apps (never on
+  // Tamagui v2 apps, which legitimately pass numeric pixel lineHeight such as `lineHeight={34}`).
+  const importsTamaguiTailwind = /from\s+['"]@tamagui\/tailwind['"]/.test(content);
+  const importsTamagui = /from\s+['"]tamagui['"]/.test(content);
+  const isTamaguiV3Text = importsTamaguiTailwind || (importsTamagui && tamaguiFamily !== 'v2');
+  for (const { tag } of findJsxOpeningTags(content, textTags)) {
+    const props = topLevelJsxProps(tag);
+    const fsProp = props.find((p) => p.name === 'fontSize');
+    const lhProp = props.find((p) => p.name === 'lineHeight');
+    const styleProp = props.find((p) => p.name === 'style');
+
+    const fsMatch = fsProp?.raw.match(/^\{\s*(\d+(?:\.\d+)?)\s*\}$/);
+    const lhPxMatch = lhProp?.raw.match(/^(?:"(\d+(?:\.\d+)?)px"|'(\d+(?:\.\d+)?)px'|\{\s*['"](\d+(?:\.\d+)?)px['"]\s*\})$/);
+    if (fsMatch && lhPxMatch) {
+      const sz = Number(fsMatch[1]);
+      const lh = Number(lhPxMatch[1] || lhPxMatch[2] || lhPxMatch[3]);
+      if (sz > 0 && lh / sz < 1.2) {
+        violations.push({
+          rule: 'tight-pixel-line-height',
+          match: tag.slice(0, 180),
+          fix: `Increase lineHeight to at least ${Math.ceil(sz * 1.25)}px (or omit lineHeight on single-line text) so glyphs never clip across iOS, Android, custom fonts, and non-Latin scripts.`,
+        });
+      }
+    }
+
+    // 8c. Bare numeric lineHeight >= 4 on Tamagui v3 text multiplies fontSize (e.g. 20 * 14 = 280px)
+    // in both direct JSX props (`lineHeight={24}`) and inline style (`style={{ lineHeight: 24 }}`).
+    if (isTamaguiV3Text) {
+      const barePropMatch = lhProp?.raw.match(/^\{\s*(\d+(?:\.\d+)?)\s*\}$/);
+      const bareStyleMatch = styleProp?.raw.match(/\blineHeight\s*:\s*(\d+(?:\.\d+)?)\b/);
+      const numericVal = barePropMatch
+        ? Number(barePropMatch[1])
+        : bareStyleMatch
+          ? Number(bareStyleMatch[1])
+          : null;
+      if (numericVal !== null && numericVal >= 4) {
+        violations.push({
+          rule: 'bare-numeric-line-height',
+          match: tag.slice(0, 180),
+          fix: `Tamagui v3 multiplies bare numeric lineHeight (${numericVal} x fontSize) in both props and inline style. Use an explicit pixel string like "${numericVal}px" (paired >= 1.25x fontSize) or omit lineHeight on single-line text.`,
+        });
+      }
+    }
+  }
+
+  return violations;
+}
+
 // ─── Rule 5: No raw grays — soft warning, fold into raw-hex catch ────────────
 // Already handled by findRawHex (any #color is caught). Specific gray warning
 // would just duplicate. Skip as a separate rule.
 
 // ─── Aggregate ───────────────────────────────────────────────────────────────
 
-function findAllViolations(content) {
+function findAllViolations(content, options = {}) {
   return [
     ...findVagueTokens(content),
     ...findUnsupportedButtonThemes(content),
@@ -588,6 +793,7 @@ function findAllViolations(content) {
     ...findA11yControlProblems(content),
     ...findStatusVisualProblems(content),
     ...findCraftConsistencyProblems(content),
+    ...findDynamicTypeProblems(content, options),
   ];
 }
 
@@ -627,6 +833,9 @@ function buildBlockMessage(filePath, violations) {
     'custom-pressable-missing-role': 'Custom tappable stacks missing accessibility roles',
     'nested-touch-targets': 'Nested touch targets can intercept parent taps',
     'dynamic-type-disabled': 'Dynamic type disabled on readable text',
+    'fixed-height-text-control': 'Fixed numeric height without minH on text-bearing control (clips under Dynamic Type)',
+    'tight-pixel-line-height': 'Tight explicit pixel lineHeight (< 1.2x fontSize) clips ascenders/descenders',
+    'bare-numeric-line-height': 'Bare numeric lineHeight >= 4 on Tamagui v3 text multiplies fontSize',
     'dominant-red-detail-header': 'Over-dominant failure/error header treatment',
     'competing-list-filters': 'Stacked MetricPill + SegmentedControl creates competing list filters',
     'translucent-disabled-primary-cta': 'Translucent opacity on disabled accentBase CTA looks enabled in dark mode',
@@ -701,7 +910,7 @@ function runReportMode() {
     } catch {
       continue;
     }
-    for (const violation of findAllViolations(content)) {
+    for (const violation of findAllViolations(content, { tamaguiFamily: detectTamaguiFamily(filePath), filePath })) {
       issues.push({
         validator: 'validate-screen-quality',
         file: path.relative(process.cwd(), filePath) || filePath,
@@ -747,7 +956,7 @@ process.stdin.on('end', () => {
   const content = extractContent(toolName, toolInput);
   if (!content) process.exit(0);
 
-  const violations = findAllViolations(content);
+  const violations = findAllViolations(content, { tamaguiFamily: detectTamaguiFamily(filePath), filePath });
   if (violations.length === 0) process.exit(0);
 
   process.stderr.write(buildBlockMessage(filePath, violations) + '\n');

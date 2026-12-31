@@ -118,6 +118,7 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
   const media = src.slice(src.indexOf('export function MediaCard'), src.indexOf('// ─── Hero'));
   assert.match(media, /justify="space-between"/);
   assert.match(media, /height:\s*imageHeight/, 'MediaCard Image must use explicit pixel height so 2-column web grids never collapse to 0px');
+  assert.match(src, /accessibilityState:\s*\{\s*selected\s*\}/, 'native selectedState must expose accessibilityState.selected');
   assert.match(media, /accessibilityLabel=\{title\}/, 'MediaCard Image must pass accessibilityLabel for expo-image web alt');
 
   const search = src.slice(src.indexOf('export function SearchField'), src.indexOf('// ─── ScreenHeader'));
@@ -581,6 +582,214 @@ export default function Ok() {
     assert.equal(okReport.status, 0);
     const okRules = new Set(JSON.parse(okReport.stdout).issues.map((i) => i.rule));
     assert.equal(okRules.has('competing-list-filters'), false, 'read-only MetricPill + SegmentedControl must not be falsely blocked');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('mobile Dynamic Type components omit single-line lineHeight, apply dynamicTypeRamp & chrome caps, and scaffold caps tab labels', () => {
+  const src = read('shared/samples/v3/src/components/index.tsx');
+  assert.match(src, /dynamicTypeRamp="largeTitle"/, 'ScreenHeader large title must apply Apple largeTitle curve on iOS');
+  assert.match(src, /dynamicTypeRamp="headline"/, 'compact/modal/sheet headers must apply headline curve');
+  assert.match(src, /dynamicTypeRamp="title2"/, 'SectionHeader must apply title2 curve');
+  assert.match(src, /dynamicTypeRamp="body"/, 'ConfirmDialog description must apply uncapped body curve');
+  assert.match(src, /dynamicTypeRamp="caption1"/, 'StatusPill/MetricPill/SegmentedControl must apply caption1 curve');
+  assert.match(src, /maxFontSizeMultiplier=\{1\.5\}/, 'compact chrome must cap extreme AX5 expansion');
+
+  // Single-line ModalHeader title omits fixed lineHeight so OS font metrics size naturally.
+  const modalHeader = src.slice(src.indexOf('export function ModalHeader'), src.indexOf('// ─── FormField'));
+  assert.doesNotMatch(modalHeader, /lineHeight=/, 'single-line ModalHeader title must omit fixed lineHeight');
+
+  // Extended FloatingActionButton uses minH instead of rigid height so enlarged text never clips.
+  const fab = src.slice(src.indexOf('export function FloatingActionButton'), src.indexOf('// ─── FilterChipRow'));
+  assert.match(fab, /height=\{extended \? undefined : 56\}[\s\S]*minH=\{56\}/);
+
+  // AvatarInitials caps initials inside its fixed circular frame so AX5 never slices "RK".
+  const avatar = src.slice(src.indexOf('export function AvatarInitials'), src.indexOf('// ─── Badge'));
+  assert.match(avatar, /maxFontSizeMultiplier=\{1\.15\}/);
+
+  // Scaffolded bottom tab bar caps label scaling at 1.35x while preserving tabBarLabelStyle.
+  const scaffold = read('scripts/scaffold-preview-screens.js');
+  assert.match(scaffold, /tabBarLabel:[\s\S]*maxFontSizeMultiplier=\{1\.35\}/);
+});
+
+test('validate-screen-quality catches fixed-height text controls, tight pixel lineHeight, and bare numeric Tamagui lineHeight without false positives', () => {
+  const { spawnSync } = require('node:child_process');
+  const os = require('node:os');
+  const validator = path.join(pluginRoot, 'hooks', 'validate-screen-quality.js');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dynamic-type-'));
+  try {
+    const appDir = path.join(tmp, 'app', '(app)');
+    const compDir = path.join(tmp, 'src', 'components');
+    fs.mkdirSync(appDir, { recursive: true });
+    fs.mkdirSync(compDir, { recursive: true });
+
+    const badFile = path.join(appDir, 'bad.tsx');
+    fs.writeFileSync(badFile, `
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Button, Input, Text } from 'tamagui';
+export default function Bad() {
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.surface0.val }}>
+      <Button height={40}>Submit</Button>
+      <Button height="5">Token clipped</Button>
+      <Button height={40} minH={40}>Still clipped</Button>
+      <Button height={40} px={0}>Also clipped</Button>
+      <Input h={44} placeholder="Search" />
+      <Text fontSize={32} lineHeight="34px">Tight</Text>
+      <Text fontSize={16} lineHeight={24}>Explodes</Text>
+      <Text fontSize={16} style={{ lineHeight: 24 }}>Style explodes</Text>
+    </SafeAreaView>
+  );
+}
+`);
+    const badReport = spawnSync(process.execPath, [validator, '--report', badFile], { encoding: 'utf8' });
+    assert.equal(badReport.status, 0);
+    const badIssues = JSON.parse(badReport.stdout).issues;
+    const badRules = new Set(badIssues.map((i) => i.rule));
+    assert.equal(
+      badIssues.filter((i) => i.rule === 'fixed-height-text-control').length,
+      5,
+      'must catch numeric height, token height="5", height+minH, height+px={0} text Buttons, and fixed-h Input',
+    );
+    assert.ok(badRules.has('tight-pixel-line-height'), 'must catch explicit pixel lineHeight < 1.2x fontSize');
+    assert.equal(
+      badIssues.filter((i) => i.rule === 'bare-numeric-line-height').length,
+      2,
+      'must catch both JSX prop lineHeight={24} and inline style={{ lineHeight: 24 }} on Tamagui v3 text',
+    );
+
+    // Valid patterns: icon-only Buttons (prop or Ionicons child), nested JSX icon height inside growable Button, minH controls, paired >= 1.25x pixel lineHeight.
+    const okFile = path.join(appDir, 'ok.tsx');
+    fs.writeFileSync(okFile, `
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text as RNText } from 'react-native';
+import { Button, Input, Text } from 'tamagui';
+export default function Ok() {
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.surface0.val }}>
+      <Button width={44} height={44} px={0} aria-label="Close" icon={<Icon />} />
+      <Button width={44} height={44} px={0} rounded={22} aria-label="Dismiss"><Ionicons name="close" size={20} /></Button>
+      <Button minH={44} py="2.5" icon={<Logo width={20} height={20} />}>Save</Button>
+      <Button minH={44} py="2.5">Submit</Button>
+      <Input minH={44} placeholder="Search" />
+      <Text fontSize={32} lineHeight="40px">Paired</Text>
+    </SafeAreaView>
+  );
+}
+`);
+    const okReport = spawnSync(process.execPath, [validator, '--report', okFile], { encoding: 'utf8' });
+    assert.equal(okReport.status, 0);
+    const okRules = new Set(JSON.parse(okReport.stdout).issues.map((i) => i.rule));
+    assert.equal(okRules.has('fixed-height-text-control'), false, 'icon-only Buttons, nested icon height prop, and minH controls must not be flagged');
+    assert.equal(okRules.has('tight-pixel-line-height'), false, 'paired >= 1.25x pixel lineHeight must not be flagged');
+    assert.equal(okRules.has('bare-numeric-line-height'), false);
+
+    // Manifest-only v3.2.0 app (no node_modules) must classify as v3 (not v2 from `.2.` minor version) and still catch bare numeric lineHeight.
+    const v32Root = path.join(tmp, 'v32-manifest-only');
+    const v32AppDir = path.join(v32Root, 'app', '(app)');
+    fs.mkdirSync(v32AppDir, { recursive: true });
+    fs.writeFileSync(path.join(v32Root, 'package.json'), JSON.stringify({ name: 'v32-app', dependencies: { tamagui: '^3.2.0' } }));
+    const v32Screen = path.join(v32AppDir, 'screen.tsx');
+    fs.writeFileSync(v32Screen, `
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text } from 'tamagui';
+export default function V32() {
+  return <SafeAreaView style={{ flex: 1 }}><Text fontSize={16} lineHeight={24}>Boom</Text></SafeAreaView>;
+}
+`);
+    const v32Report = spawnSync(process.execPath, [validator, '--report', v32Screen], { encoding: 'utf8' });
+    assert.equal(v32Report.status, 0);
+    assert.ok(
+      JSON.parse(v32Report.stdout).issues.some((i) => i.rule === 'bare-numeric-line-height'),
+      'manifest-only tamagui@^3.2.0 must classify as v3, not v2',
+    );
+
+    // Published starter app/login.tsx sign-in button (`height="5"`) stays exempt until template updates.
+    const starterLogin = path.join(tmp, 'app', 'login.tsx');
+    fs.writeFileSync(starterLogin, `
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Button, YStack } from 'tamagui';
+import { LoginFooter } from '@microsoft/power-apps-native-host';
+export default function LoginScreen() {
+  const appName = powerConfig.appDisplayName || 'Power Apps Standalone';
+  return (
+    <SafeAreaView style={{ flex: 1 }}>
+      <YStack>
+        <Button size="lg" height="5" onPress={signIn}>Sign in with Microsoft</Button>
+        <LoginFooter />
+      </YStack>
+    </SafeAreaView>
+  );
+}
+`);
+    const loginReport = spawnSync(process.execPath, [validator, '--report', starterLogin], { encoding: 'utf8' });
+    assert.equal(loginReport.status, 0);
+    assert.equal(
+      JSON.parse(loginReport.stdout).issues.some((i) => i.rule === 'fixed-height-text-control'),
+      false,
+      'untouched published starter app/login.tsx sign-in button must not break published-template validation',
+    );
+
+    // Tamagui v2 app legitimately uses numeric pixel lineHeight (e.g. `fontSize={28} lineHeight={34}`) in both report and write modes.
+    const v2Root = path.join(tmp, 'v2-app');
+    const v2AppDir = path.join(v2Root, 'app', '(app)');
+    const v2TamaguiDir = path.join(v2Root, 'node_modules', 'tamagui');
+    fs.mkdirSync(v2AppDir, { recursive: true });
+    fs.mkdirSync(v2TamaguiDir, { recursive: true });
+    fs.writeFileSync(path.join(v2Root, 'package.json'), JSON.stringify({ name: 'v2-app', dependencies: { tamagui: '2.0.0' } }));
+    fs.writeFileSync(path.join(v2TamaguiDir, 'package.json'), JSON.stringify({ name: 'tamagui', version: '2.0.0' }));
+    const v2Screen = path.join(v2AppDir, 'legacy.tsx');
+    const v2Content = `
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text } from 'tamagui';
+export default function LegacyV2() {
+  return (
+    <SafeAreaView style={{ flex: 1 }}>
+      <Text fontSize={28} lineHeight={34}>Legacy v2 heading</Text>
+    </SafeAreaView>
+  );
+}
+`;
+    fs.writeFileSync(v2Screen, v2Content);
+    const v2Report = spawnSync(process.execPath, [validator, '--report', v2Screen], { encoding: 'utf8' });
+    assert.equal(v2Report.status, 0);
+    const v2Rules = new Set(JSON.parse(v2Report.stdout).issues.map((i) => i.rule));
+    assert.equal(v2Rules.has('bare-numeric-line-height'), false, 'Tamagui v2 app must allow numeric pixel lineHeight in --report mode');
+
+    const v2Hook = spawnSync(process.execPath, [validator], {
+      input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: v2Screen, content: v2Content } }),
+      encoding: 'utf8',
+    });
+    assert.equal(v2Hook.status, 0, 'Tamagui v2 app must allow numeric pixel lineHeight in write-validation mode');
+
+    // Raw react-native Text without Tamagui imports allows numeric pixel lineHeight.
+    const rawRnFile = path.join(appDir, 'raw-rn.tsx');
+    fs.writeFileSync(rawRnFile, `
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text } from 'react-native';
+export default function RawRn() {
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff' }}>
+      <Text lineHeight={22}>Native RN text</Text>
+    </SafeAreaView>
+  );
+}
+`);
+    const rawReport = spawnSync(process.execPath, [validator, '--report', rawRnFile], { encoding: 'utf8' });
+    assert.equal(rawReport.status, 0);
+    const rawRules = new Set(JSON.parse(rawReport.stdout).issues.map((i) => i.rule));
+    assert.equal(rawRules.has('bare-numeric-line-height'), false, 'raw RN Text must not trigger Tamagui bare-numeric-line-height');
+
+    // Copy bundled v3 components into a watched src/components/ path so isWatchedFile() actually scans it.
+    const copiedV3 = path.join(compDir, 'index.tsx');
+    fs.copyFileSync(path.join(pluginRoot, 'shared', 'samples', 'v3', 'src', 'components', 'index.tsx'), copiedV3);
+    const v3Report = spawnSync(process.execPath, [validator, '--report', copiedV3], { encoding: 'utf8' });
+    assert.equal(v3Report.status, 0);
+    const v3Rules = new Set(JSON.parse(v3Report.stdout).issues.map((i) => i.rule));
+    assert.equal(v3Rules.has('fixed-height-text-control'), false, 'bundled v3 components must pass fixed-height-text-control');
+    assert.equal(v3Rules.has('tight-pixel-line-height'), false, 'bundled v3 components must pass tight-pixel-line-height');
+    assert.equal(v3Rules.has('bare-numeric-line-height'), false, 'bundled v3 components must pass bare-numeric-line-height');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

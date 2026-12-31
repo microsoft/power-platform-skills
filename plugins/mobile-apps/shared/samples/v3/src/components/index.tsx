@@ -53,8 +53,12 @@ import { gradients, shadows, type GradientName } from '@/tokens';
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
 // React Native has no `aria-pressed`, and browsers reject `aria-selected` on a button.
+// Emit both `aria-selected` and `accessibilityState={{ selected }}` on native so VoiceOver,
+// TalkBack, and static accessibility checks all detect selected segments and chips.
 const selectedState = (selected: boolean) =>
-  Platform.OS === 'web' ? { 'aria-pressed': selected } : { 'aria-selected': selected };
+  Platform.OS === 'web'
+    ? { 'aria-pressed': selected }
+    : { 'aria-selected': selected, accessibilityState: { selected } };
 
 // Tracks whether a child (such as `SelectSheet`) is already mounted inside a `BottomSheet` Modal,
 // preventing nested React Native `<Modal>` stacks that silently freeze on iOS UIKit.
@@ -157,7 +161,9 @@ export function StatusPill({
       items="center"
       aria-label={`Status: ${label ?? s.label}`}
     >
-      <Text fontSize="1" fontWeight="600" color={s.text}>{label ?? s.label}</Text>
+      <Text fontSize="1" fontWeight="600" color={s.text} dynamicTypeRamp="caption1" maxFontSizeMultiplier={1.5}>
+        {label ?? s.label}
+      </Text>
     </XStack>
   );
 }
@@ -271,11 +277,19 @@ export function MetricPill({
         fontSize="3"
         fontWeight="700"
         color={selected ? 'accentOnAccent' : 'text0'}
+        dynamicTypeRamp="caption1"
+        maxFontSizeMultiplier={1.5}
         style={{ fontVariant: ['tabular-nums'] }}
       >
         {String(count)}
       </Text>
-      <Text fontSize="3" fontWeight="500" color={selected ? 'accentOnAccent' : 'text1'}>
+      <Text
+        fontSize="3"
+        fontWeight="500"
+        color={selected ? 'accentOnAccent' : 'text1'}
+        dynamicTypeRamp="caption1"
+        maxFontSizeMultiplier={1.5}
+      >
         {label}
       </Text>
     </XStack>
@@ -542,13 +556,13 @@ export function Hero({
               <Ionicons name={iconName} size={22} color={variant === 'card' ? theme.accentDeep.val : 'white'} />
             </YStack>
           )}
-          <YStack gap="1" flex={1}>
+          <YStack gap="1" flex={1} minW={0}>
             {eyebrow && (
-              <Text fontSize="1" fontWeight="700" color={fg} text="left" numberOfLines={2}>
+              <Text fontSize="1" fontWeight="700" color={fg} text="left" numberOfLines={2} dynamicTypeRamp="caption1">
                 {eyebrow.toUpperCase()}
               </Text>
             )}
-            <Text fontFamily="heading" fontSize="6" fontWeight="700" color={fg} text="left" numberOfLines={3}>
+            <Text fontFamily="heading" fontSize="6" fontWeight="700" color={fg} text="left" numberOfLines={3} dynamicTypeRamp="title3">
               {title}
             </Text>
           </YStack>
@@ -557,7 +571,9 @@ export function Hero({
           <Button
             size="sm"
             minH={44}
+            maxW="100%"
             px="3.5"
+            py="2"
             rounded="10"
             bg={variant === 'card' ? 'surface1' : 'transparent'}
             borderColor={variant === 'card' ? 'surface1' : 'rgba(255,255,255,0.7)'}
@@ -567,11 +583,11 @@ export function Hero({
             scale="press:0.97"
             onPress={action.onPress}
           >
-            <XStack items="center" gap="1.5">
+            <XStack items="center" gap="1.5" maxW="100%">
               {action.iconName && (
                 <Ionicons name={action.iconName} size={16} color={variant === 'card' ? theme.accentDeep.val : 'white'} />
               )}
-              <Button.Text fontWeight="600" color={variant === 'card' ? 'accentDeep' : 'white'}>
+              <Button.Text fontWeight="600" color={variant === 'card' ? 'accentDeep' : 'white'} shrink={1} numberOfLines={2}>
                 {action.label}
               </Button.Text>
             </XStack>
@@ -612,8 +628,10 @@ export function SectionHeader({
   action?: { label: string; onPress: () => void };
 }) {
   return (
-    <XStack items="center" justify="space-between" mb="2">
-      <Text fontFamily="heading" fontSize="5" fontWeight="600" color="text0">{title}</Text>
+    <XStack items="center" justify="space-between" gap="2" flexWrap="wrap" mb="2">
+      <Text fontFamily="heading" fontSize="5" fontWeight="600" color="text0" shrink={1} dynamicTypeRamp="title2">
+        {title}
+      </Text>
       {action && (
         <Button size="sm" minH={44} px="2" variant="quiet" onPress={action.onPress}>
           <Text fontSize="3" fontWeight="600" color="accentDeep">{action.label}</Text>
@@ -666,7 +684,10 @@ export function AvatarInitials({
             onError={() => setFailedUri(imageUri)}
           />
         ) : (
-          <Text fontSize={fontSize} fontWeight="600" color="text0">{initials}</Text>
+          // Cap initials inside the fixed circular avatar so AX5 never slices "RK" against overflow="hidden".
+          <Text fontSize={fontSize} fontWeight="600" color="text0" maxFontSizeMultiplier={1.15}>
+            {initials}
+          </Text>
         )}
       </YStack>
       {statusDot && (
@@ -978,8 +999,10 @@ export function FloatingActionButton({
       r={20}
       b={includeSafeArea ? insets.bottom + 16 : 16}
       width={extended ? undefined : 56}
-      height={56}
+      height={extended ? undefined : 56}
+      minH={56}
       px={extended ? '4' : 0}
+      py={extended ? '2.5' : 0}
       rounded="10"
       bg="accentBase"
       {...shadows.lg}
@@ -1184,15 +1207,17 @@ export function ScreenHeader({
           ) : null}
           <YStack flex={1} minW={0} items={isAndroid || !onBack ? 'flex-start' : 'center'} gap="0.5">
             <XStack items="center" gap="2" maxW="100%">
+              {/* Omit lineHeight on single-line titles so CoreText / StaticLayout size naturally across fonts & scripts. */}
               <Text
                 fontFamily="heading"
                 fontSize={isAndroid ? 20 : 17}
-                lineHeight={isAndroid ? '26px' : '22px'}
                 fontWeight={isAndroid ? '600' : '700'}
                 letterSpacing={isAndroid ? -0.3 : -0.2}
                 color="text0"
                 shrink={1}
                 numberOfLines={1}
+                dynamicTypeRamp="headline"
+                maxFontSizeMultiplier={1.5}
                 text={isAndroid || !onBack ? 'left' : 'center'}
               >
                 {title}
@@ -1205,6 +1230,8 @@ export function ScreenHeader({
                 color="text1"
                 fontWeight="500"
                 numberOfLines={1}
+                dynamicTypeRamp="caption1"
+                maxFontSizeMultiplier={1.5}
                 text={isAndroid || !onBack ? 'left' : 'center'}
               >
                 {subtitle}
@@ -1235,7 +1262,17 @@ export function ScreenHeader({
         </YStack>
         <YStack flex={1} minW={0} gap="0.5" items="flex-start">
           {eyebrow ? (
-            <Text fontSize={11} fontWeight="700" color="text1" letterSpacing={0.6} maxW="100%" numberOfLines={1} text="left">
+            <Text
+              fontSize={11}
+              fontWeight="700"
+              color="text1"
+              letterSpacing={0.6}
+              maxW="100%"
+              numberOfLines={1}
+              dynamicTypeRamp="caption1"
+              maxFontSizeMultiplier={1.5}
+              text="left"
+            >
               {eyebrow.toUpperCase()}
             </Text>
           ) : null}
@@ -1244,12 +1281,13 @@ export function ScreenHeader({
             <Text
               fontFamily="heading"
               fontSize={16}
-              lineHeight="21px"
               fontWeight="700"
               letterSpacing={-0.2}
               color="text0"
               shrink={1}
               numberOfLines={1}
+              dynamicTypeRamp="headline"
+              maxFontSizeMultiplier={1.5}
               text="left"
             >
               {title}
@@ -1259,7 +1297,16 @@ export function ScreenHeader({
             ) : null}
           </XStack>
           {subtitle ? (
-            <Text fontSize={12} color="text1" fontWeight="500" maxW="100%" numberOfLines={1} text="left">
+            <Text
+              fontSize={12}
+              color="text1"
+              fontWeight="500"
+              maxW="100%"
+              numberOfLines={1}
+              dynamicTypeRamp="caption1"
+              maxFontSizeMultiplier={1.5}
+              text="left"
+            >
               {subtitle}
             </Text>
           ) : null}
@@ -1326,21 +1373,22 @@ export function ScreenHeader({
             </Text>
           ) : null}
           <XStack items="center" gap="2" flexWrap="wrap">
-            {/* Explicit line height prevents wrapped multi-line titles from colliding on web. */}
+            {/* Paired pixel line height (>= 1.25x) prevents multi-line title collisions while dynamicTypeRamp applies Apple's gentler largeTitle curve on iOS. */}
             <Text
               fontFamily="heading"
               fontSize={isAndroid ? 28 : 32}
-              lineHeight={isAndroid ? '34px' : '38px'}
+              lineHeight={isAndroid ? '36px' : '40px'}
               fontWeight="700"
               letterSpacing={-0.6}
               color="text0"
+              dynamicTypeRamp="largeTitle"
             >
               {title}
             </Text>
             {status}
           </XStack>
           {subtitle ? (
-            <Text fontSize={13} color="text1" fontWeight="500">{subtitle}</Text>
+            <Text fontSize={13} color="text1" fontWeight="500" dynamicTypeRamp="subheadline">{subtitle}</Text>
           ) : null}
         </YStack>
         {rightAction}
@@ -1402,10 +1450,11 @@ export function ModalHeader({
       <Text
         fontFamily="heading"
         fontSize={isAndroid ? 19 : 17}
-        lineHeight="24px"
         fontWeight="700"
         color="text0"
         numberOfLines={1}
+        dynamicTypeRamp="headline"
+        maxFontSizeMultiplier={1.5}
         flex={1}
         text={isAndroid ? 'left' : 'center'}
       >
@@ -1773,8 +1822,8 @@ export function ConfirmDialog({
           borderWidth={1}
           borderColor="surface3"
         >
-          <AlertDialog.Title fontSize="6" lineHeight="24px" fontWeight="700" color="text0">{title}</AlertDialog.Title>
-          <AlertDialog.Description fontSize="4" lineHeight="22px" color="text1">{message}</AlertDialog.Description>
+          <AlertDialog.Title fontSize="6" lineHeight="25px" fontWeight="700" color="text0" dynamicTypeRamp="title3">{title}</AlertDialog.Title>
+          <AlertDialog.Description fontSize="4" lineHeight="23px" color="text1" dynamicTypeRamp="body">{message}</AlertDialog.Description>
           <XStack gap="2" mt="2">
             <AlertDialog.Cancel asChild>
               <Button flex={1} minH={44} variant="outlined" borderColor="surface3" disabled={loading}>
@@ -1998,7 +2047,15 @@ export function BottomSheet({
       </YStack>
       <XStack px="4" py="2.5" items="center" justify="space-between" gap="3" borderBottomWidth={1} borderBottomColor="surface3">
         <YStack flex={1} gap="0.5" minW={0}>
-          <Text fontFamily="heading" fontSize="5" lineHeight="22px" fontWeight="700" color="text0" numberOfLines={1}>
+          <Text
+            fontFamily="heading"
+            fontSize="5"
+            fontWeight="700"
+            color="text0"
+            numberOfLines={1}
+            dynamicTypeRamp="headline"
+            maxFontSizeMultiplier={1.5}
+          >
             {title}
           </Text>
           {subtitle && (
@@ -2281,6 +2338,7 @@ export function SegmentedControl({
             flex={1}
             minH={44}
             px="2.5"
+            py="1.5"
             rounded="3"
             items="center"
             justify="center"
@@ -2298,6 +2356,8 @@ export function SegmentedControl({
               fontWeight={selected ? '700' : '500'}
               color={selected ? 'text0' : 'text1'}
               numberOfLines={1}
+              dynamicTypeRamp="caption1"
+              maxFontSizeMultiplier={1.5}
             >
               {text}
             </Text>
@@ -3364,17 +3424,28 @@ export function SelectionBar({
         </Text>
         {visibleActions.map((act, idx) => {
           const isPrimary = !act.destructive && idx === visibleActions.length - 1;
-          const bg = act.destructive ? 'statusOverdueBg' : isPrimary ? 'accentBase' : 'accentSoft';
-          const fg = act.destructive ? 'statusOverdue' : isPrimary ? 'accentOnAccent' : 'text0';
+          const bg = act.disabled
+            ? 'surface2'
+            : act.destructive
+              ? 'statusOverdueBg'
+              : isPrimary
+                ? 'accentBase'
+                : 'accentSoft';
+          const fg = act.disabled
+            ? 'text2'
+            : act.destructive
+              ? 'statusOverdue'
+              : isPrimary
+                ? 'accentOnAccent'
+                : 'text0';
           return (
             <Button
               key={act.label}
               minH={44}
               px="3"
-              rounded="3"
+              rounded="full"
               bg={bg}
               disabled={act.disabled}
-              opacity={act.disabled ? 0.5 : 1}
               transition="quicker"
               scale="press:0.97"
               onPress={() => { triggerHaptic('light'); act.onPress(); }}

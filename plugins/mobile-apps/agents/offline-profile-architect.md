@@ -263,7 +263,7 @@ This **inverts** the child-side `.datamodel-manifest.json` `lookups[]` walk. The
    - `<table>_organization` — system-managed, never include
    - `<table>_businessunit` — only if Step 4 set `recordsownedbymybusinessunit=true` on a related Organization-scope item
 
-4. **For file/image columns** (the "Images (0/1)" tree in maker portal): query Attributes filter for `AttributeType eq 'Image' or AttributeType eq 'File'`, cross-check `Grep` for the column logical name in `src/(app)/**/*.tsx`. Include only if a screen uploads/displays it. (Note: the image is its own pseudo-relationship; treat as a special 1:N from the parent table to the image entity.)
+4. **Do NOT create `mobileofflineprofileitemassociation` rows for Image or File columns.** Dataverse's `/mobileofflineprofileitemassociations` API rejects pseudo-relationships for Image/File columns. Instead, include each screen-referenced Image and File column logical name in the table's `selectedcolumns` (Step 6): the Mobile Offline runtime downloads and caches image/file attachments automatically once the table and those columns are in the published profile. Never tell the maker that photos or PDFs cannot sync offline simply because media pseudo-associations are omitted.
 
 ### Output per table — list associations BY parent
 
@@ -323,7 +323,7 @@ The `\\b<col>\\b` word-boundary match avoids false positives on substring (e.g.,
 **Edge cases:**
 
 - **`Set C` empty (no screens reference any columns)** — likely an early scaffold where screens haven't been written yet, OR a fixture project. Fall back to **A ∪ B ∪ all of manifest's `columns[]`** (include everything the manifest knows about). Flag this in `DONE_WITH_CONCERNS: Set C empty — column selection may be over-broad`.
-- **Manifest has Image / File columns** — include them in the column list. The image bytes do NOT actually sync without an offline-enabled relationship (see Step 5 v0.1 limitation), but the column metadata still needs to be in `selectedcolumns` so the runtime knows the column exists.
+- **Manifest has Image / File columns** — include them in `selectedcolumns` whenever a screen displays or uploads them. The Mobile Offline runtime downloads and caches image/file attachments automatically from the published profile without needing a separate `mobileofflineprofileitemassociation` row (do not POST pseudo-associations for Image/File columns and do not warn the maker that media won't sync offline).
 - **Manifest has Picklist columns** — include the picklist column itself (e.g. `chnl_status`). The option labels come from a separate metadata cache, not from `selectedcolumns`.
 - **Lookup columns** — include the lookup attribute (e.g. `chnl_storeid`), NOT the formatted-value pseudo-column (`_chnl_storeid_value`). The latter is OData-derived at read time.
 
@@ -385,7 +385,7 @@ Write `<working_dir>/_offline_section.md` in the approved app root. Structure:
 | Profile item | Relationship (SchemaName) | Target | Why |
 |---|---|---|---|
 | cr123_note | cr123_note_visit | cr123_visit | NoteDetailScreen displays parent visit |
-| cr123_note | cr123_note_image | (file column) | /add-native camera uploads to this column |
+| cr123_order | cr123_order_cr123_orderline | cr123_orderline | child table is Related-only; parent association downloads its rows |
 
 For each row in this table, `/setup-offline-profile` Step 7a issues a single POST to `mobileofflineprofileitemassociations` per [shared/references/dataverse-offline-api.md §6](../shared/references/dataverse-offline-api.md). Architect output is consumed verbatim — `Relationship (SchemaName)` becomes both `name` and `relationshipdisplayname` in the POST body, and the MetadataId GUID is looked up from `EntityDefinitions/{ManyToOne|OneToMany}Relationships` at POST time.
 

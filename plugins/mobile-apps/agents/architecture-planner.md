@@ -528,7 +528,7 @@ contract and foreground snapshot exited `0`. Never show the data model gate whil
 Extend, or Adapt decision is backed only by missing or `core` detail. Architecture
 gate acceptance does not satisfy this data-model precondition.
 
-For `required` mode, call `EnterPlanMode` and present:
+For `required` mode, call `EnterPlanMode` and present the complete data model — **and promote any unresolved domain questions or `DONE_WITH_CONCERNS` trade-offs from `data-model-architect` or `screen-planner` (such as multi-persona permissions, Business Unit / Team vs. choice-column region scoping, or implied parent write-backs like updating due dates on completion) into explicit numbered choices with a recommended default right in the gate prompt.** Never bury decision-changing concerns as silent footnotes and assume defaults without asking the maker.
 
 ```
 ## Data model gate

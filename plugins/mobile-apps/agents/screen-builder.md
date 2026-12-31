@@ -58,8 +58,12 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   Tailwind `<Text>` inside `<Pressable>`, pair `truncate` with `numberOfLines={1}`
   (with `min-w-0` on `flex-1` parents) for single-line text, add `justify-between`
   to custom cards inside `ScrollRow`, keep phone rows to 2–3 horizontal columns,
-  use WAI-ARIA props on Tamagui v3 elements, and use explicit `"px"` /
-  `leading-[Npx]` line heights. Inside bottom `<Tabs>`
+  use WAI-ARIA props on Tamagui v3 elements; use `minH` + `py` (never fixed
+  `height`) on text-bearing controls, omit `lineHeight` on single-line titles,
+  keep paired pixel `"px"` / `leading-[Npx]` (`>= 1.25×` `fontSize`, never bare
+  numbers `>= 4`) on multi-line Tamagui text, and apply iOS `dynamicTypeRamp`
+  plus chrome-only `maxFontSizeMultiplier` (`1.35` tabs / `1.5` compact headers
+  & badges, leaving body/lists/forms uncapped). Inside bottom `<Tabs>`
   navigators, use `<SafeAreaView edges={['top']}>` (never `edges={['top', 'bottom']}`
   — the tab bar already absorbs the home-indicator inset) and keep
   `BottomActionBar` compact (only pass `includeSafeArea` on non-tab screens
@@ -204,6 +208,11 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   ```
   With no native header, use offset `0`; older hosts use their installed header-height API. Do not add the status-bar inset again.
 - **Form submit success → `router.back()` by default.** For ordinary create/edit forms, call the mutation, return early with an inline error when `!result.ok`, then `router.back()` (legacy mode: `await Service.create(payload); router.back();`). The parent list refreshes on its own: data hooks invalidate their entity's queries (legacy mode: its `useFocusEffect` or React Query invalidation). Do not push/replace after a normal Save.
+- **Summary counts MUST match the list beneath them.** Derive every visible count badge (`MetricPill`, segmented tab counts, Profile totals, header counters) from the exact same data hook/filter predicates as the list it summarizes — never rely on unchecked `@odata.count` (which returns empty/0 in the native offline runtime) and never hardcode `0`.
+- **Atomic conditional sub-record capture.** When a selection or status change requires a child record (for example, rejecting an approval requiring a reason, or marking an item `Fail` requiring an issue with photo and note), either expand the sub-form **inline** on selection or commit both records together — never persist an orphan status change if capture fails or is cancelled, leaving the record half-saved.
+- **Offline-safe submission & file uploads.** On offline-capable apps, never block a record submission or completion on an online-only file/PDF/receipt upload after already saving the record status. Commit the record first and surface queued upload state honestly (e.g., `"Saved · uploads when online"`) when `uploadPending` is true.
+- **User identity & navigation hygiene.** Display `account?.name || account?.username` (preferring human display name over raw `admin@...onmicrosoft.com` UPNs on Profile, headers, and approval/sign-off stamps, e.g. `"Signed by you · HH:mm"` when capturing signatures); never hardcode a fake role or region subtitle on Profile. Preserve the real navigation stack (`router.push` from Detail → child screen/flow → `router.back()` returns to Detail, not jumping back to Home). Build `aria-label` / `accessibilityLabel` from `[...parts].filter(Boolean).join(', ')` so optional empty prefixes never produce stray leading commas.
+- **Unambiguous disabled buttons in light & dark mode.** Never style a disabled primary CTA using translucent `opacity` over a bright brand fill (it still looks active in dark mode); switch disabled solid buttons to neutral `bg="surface2"` with `color="text2"`.
 - **Submit idempotency is mandatory.** Every async save handler must be duplicate-safe. Required pattern: `if (isSubmitting) return; setIsSubmitting(true); try { ... } finally { setIsSubmitting(false); }` (or the mutation hook's `saving` flag, or React Query `isPending` in legacy mode, wired to disabled UI). Primary submit CTA must disable while busy and label-swap (`Save` → `Saving…`). Errors must keep the user on the same screen with values preserved; only successful save may exit or navigate.
 - **Post-save exit contract.** On successful save, default to `router.back()` (safe exit). Use `router.replace(...)` only for explicit redirect flows in the spec (auth and create-then-continue). If there is no back history (`!router.canGoBack()`), fall back to the parent route declared in Navigation Contracts using `router.navigate(...)`.
 - **Dates: serialize as UTC ISO, format with `Intl.DateTimeFormat`.**

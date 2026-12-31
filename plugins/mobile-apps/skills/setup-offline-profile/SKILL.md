@@ -256,7 +256,7 @@ PER-TABLE CONFIG
 
   ▸ cr123_note (Organization rows, User's rows)
       Sync     : every 10 min
-      Columns  : 12 (cr123_title, cr123_body, cr123_visitid, …, modifiedon, createdon)
+      Columns  : 12 (cr123_title, cr123_body, cr123_image, cr123_visitid, …, modifiedon, createdon)
 
   ▸ cr123_visit (Related rows only)
       Sync     : every 10 min
@@ -268,7 +268,6 @@ PER-TABLE CONFIG
 
 RELATIONSHIPS (will be POSTed as mobileofflineprofileitemassociation rows)
   cr123_note   → cr123_note_visit   (links to cr123_visit)
-  cr123_note   → cr123_note_image   (includes image bytes)
 ══════════════════════════════════════════════════════════════════════
 ```
 
