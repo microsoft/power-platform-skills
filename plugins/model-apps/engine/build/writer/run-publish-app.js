@@ -405,7 +405,8 @@ function setupPublishAndApp(run) {
         noteAppCreated(opts.createdTables, 'live');
         return pushed;
       } catch (error) {
-        const { nameTakenHalt, withoutRemovalAdvice } = require('../../features/app/unfinished-app.js');
+        const { nameTakenHalt, withoutRemovalAdvice, keptInDoubt } = require('../../features/app/unfinished-app.js');
+        if (require('../../transport/governed-answer.js').lostDeadlock(error)) throw keptInDoubt(error);
         throw causeChain(error).some((e) => e && e.statusCode === 400) ? await nameTakenHalt(provision, def.uniqueName, withoutRemovalAdvice(error)) : withoutRemovalAdvice(error);
       }
     },
@@ -419,10 +420,9 @@ function setupPublishAndApp(run) {
       unfinished = await require('../../features/app/unfinished-app.js').finishUnfinishedApp(provision, def.uniqueName, unsent, {
         // The first is set by the guard for an app it met as one that exists (build/apply-preflight.js); the flag alone stands where the guard could not read it.
         judged, spec, approved: opts.authorizedSitemapRemovals instanceof Set || opts.allowDestructive === true,
-        push: async (view, appId) => {
-          await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()) });
-          requireSuccessfulPush(await pushNew(view, appId, def.name), `app ${def.name}`, opts.warn);
-        },
+        tablesFirst: () => publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()) }),
+        push: async (view, appId) => requireSuccessfulPush(await pushNew(view, appId, def.name), `app ${def.name}`, opts.warn),
+        publish: (appId) => tablePublication.app(`app ${def.name}`, (tap) => provision.publishArtifact('app', appId, undefined, tap)),
       });
       if (!unfinished) return null;
       noteAppCreated(opts.createdTables, 'live');

@@ -392,7 +392,8 @@ for (const [what, meanwhile] of [
 test('an app taken over whose publish is refused outright is not advised to be deleted', async () => {
   const { w, id } = await stoppedAt(publishesApp, 'killed before');
   const second = await w.run(undefined, { ...UNATTENDED, stop: { when: publishesApp, how: async () => ({ statusCode: 400, headers: {}, body: JSON.stringify({ error: { code: '0x80040216', message: 'refused' } }) }) } });
-  assert.match(second.halt.message, / The app was kept as it is\. Once the cause is cleared, run the same command again: it finishes that app\./);
+  // The first publish got no answer, and a refusal of this one says nothing of it.
+  assert.match(second.halt.message, /The app may already be live, whole or in part, so it was kept\. Once the cause is cleared, run the same command again: it goes on with that app\./);
   assert.doesNotMatch(second.halt.message, /deleteRecord|remove it in the maker portal/);
   finished(await w.run(undefined, UNATTENDED), w, id);
 });
@@ -421,11 +422,15 @@ for (const [change, edit] of Object.entries(edits)) {
   });
 }
 
+// Between the two comparisons of a run that has only the app's publish left.
+const publishesTables = (r) => r.xml !== undefined && !publishesApp(r);
 test('an unfinished app a maker published as it was, before the next run or as it finishes the app, is finished unasked', async () => {
   for (const during of [false, true]) {
     const { w, id } = await stoppedAt(publishesApp, 'killed before');
     if (!during) await publish(w, id);
-    finished(await w.run(undefined, { ...UNATTENDED, ...(during ? { stop: { when: creates('AddAppComponents'), first: () => publish(w, id) } } : {}) }), w, id);
+    let met = !during;
+    finished(await w.run(undefined, { ...UNATTENDED, ...(during ? { stop: { when: publishesTables, first: async () => { met = true; await publish(w, id); } } } : {}) }), w, id);
+    assert.ok(met);
   }
 });
 
@@ -532,10 +537,10 @@ test('the record of a create leaves out a role the service refused, keeps one th
 test('an app finished from its draft whose publish answer is lost again is finished by the next run', async () => {
   for (const stopped of [creates('AddAppComponents'), publishesApp]) {
     const { w, id } = await stoppedAt(stopped, 'killed before');
-    await formMadeSince(w); // the second run's push adds it to the app
+    await formMadeSince(w); // the second run's push adds it to the app; a run that has only the publish left adds nothing
     const second = await w.run(undefined, { ...UNATTENDED, stop: { when: publishesApp, how: 'lost' } });
     assert.equal(second.halt.code, 'publish-owed', second.halt.message);
-    assert.ok(membersOf(w, id).some((c) => c.data.objectid === FORM_SINCE));
+    assert.equal(membersOf(w, id).some((c) => c.data.objectid === FORM_SINCE), stopped !== publishesApp);
     // The setting is there from the first run where that got so far, and is not sent again: it is noted all the same.
     assert.deepEqual(JSON.parse(fs.readFileSync(sentFile(w, id), 'utf8')).settings.map(([, value]) => value), ['2']);
     finished(await w.run(undefined, UNATTENDED), w, id);
@@ -835,11 +840,11 @@ test('an app edited between the guard\u2019s read and its taking over is left al
 // What lands after that comparison. Off (not compared again before the publish, before the navigation's first write; that write not bound to what was
 // read): it goes live, or is written over, with nobody asked.
 const afterThePublish = () => { let live = false; return (r) => { if (live && r.method !== 'GET') return true; live = live || publishesApp(r); return false; }; };
-for (const [when, at] of [['as its components are added', () => creates('AddAppComponents')], ['after its publish', afterThePublish], ['as its navigation is written', () => (r) => r.method === 'PATCH' && r.where.startsWith('/sitemaps(')]]) {
+for (const [when, at, from = publishesApp] of [['as its components are added', () => creates('AddAppComponents'), creates('AddAppComponents')], ['as its tables are published', () => publishesTables], ['after its publish', afterThePublish], ['as its navigation is written', () => (r) => r.method === 'PATCH' && r.where.startsWith('/sitemaps(')]]) {
   for (const [change, edit] of Object.entries(edits)) {
     if (when === 'as its navigation is written' && change !== 'its navigation was changed') continue; // no write of the app's own row is left to meet it
     test(`an app being finished, when ${change} ${when}, stops there with that kept, and the next run asks`, async () => {
-      const { w, id } = await stoppedAt(publishesApp, 'killed before');
+      const { w, id } = await stoppedAt(from, 'killed before');
       const [map] = mapsOf(w);
       let as;
       const state = () => JSON.stringify([w.env.org.rowsOf('appmodules').get(id).data, map.data].map(({ name, description, sitemapxml }) => [name, description, sitemapxml]));
@@ -848,7 +853,7 @@ for (const [when, at] of [['as its components are added', () => creates('AddAppC
       for (const text of [/ That was kept\. Run the same command again: it is then an app that exists, which a run without prompts updates only with --allow-destructive\. /, NEEDS_ACCESS]) assert.match(refusedBy(second).message, text);
       assert.equal(state(), as);
       if (when === 'after its publish') assert.deepEqual([w.apps(), second.sent.filter((r) => r.method === 'PATCH' && /^\/(appmodules|sitemaps)\(/.test(r.where)).length], [[[id, true]], 1], 'the edit is the only write to either row');
-      if (when === 'as its components are added') assert.equal(second.sent.filter(publishesApp).length, 0, 'the build does not make it live');
+      if (/components|tables/.test(when)) assert.equal(second.sent.filter(publishesApp).length, 0, 'the build does not make it live');
       assert.equal(refusedBy(await w.run(undefined, UNATTENDED)).code, 'refused');
       finished(await w.run(undefined, { ...UNATTENDED, allowDestructive: true }), w, id);
     });
@@ -1023,7 +1028,7 @@ test('an unfinished app linked to a navigation that is not there is not advised 
 });
 
 // Off (taken for a change an approval covers): the other app's navigation is written over and published.
-for (const [what, stop] of [['before the run', null], ['as the app is being finished', { when: creates('AddAppComponents') }]]) {
+for (const [what, stop] of [['before the run', null], ['as the app is being finished', { when: publishesTables }]]) {
   test(`a navigation another app uses as well, since ${what}, stops the build whatever is approved, and that app is named`, async () => {
     const { w, id } = await stoppedAt(publishesApp, 'killed before');
     const [map] = mapsOf(w);

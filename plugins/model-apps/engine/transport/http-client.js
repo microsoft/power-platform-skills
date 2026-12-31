@@ -915,7 +915,7 @@ function createHttpClient(orgUrl, deps, options) {
     // 6 attempts with capped jittered backoff rides out a per-entity customization lock that
     // can stay held for ~20s while a prior metadata op or publish settles.
     const maxAttempts = 6;
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    for (let attempt = 0, lostDeadlock = false; /* an earlier send of this publish lost a SQL deadlock, which rolls back one statement and not all a publish does */ attempt < maxAttempts; attempt++) {
       const last = attempt === maxAttempts - 1;
       let bearer = null; if (!hostSigned) try { bearer = ensureToken(); } catch (e) { if (attempt === 0 && publishOnce && !ctl.rawBody && !ctl.bytes && typeof url === 'string' && !earlierSendAmbiguous(keysOfSend())) firstTokenFailed(options, e); throw e; } // a governed publish's first credential: never sent (send-hooks.js)
       if (bearer !== null && bearer.length >= MIN_SCRUBBED_TOKEN_LENGTH) tokensSent.add(bearer);
@@ -967,8 +967,8 @@ function createHttpClient(orgUrl, deps, options) {
       if (noted) await noted;
       // Read before this answer is recorded: what matters to a caller is whether an EARLIER send was ambiguous.
       const sendKey = keysOfSend();
-      const history = { sends: attempt + 1, earlierAmbiguous: earlierSendAmbiguous(sendKey) }, classed = publishOnce && !res.error && !(res.statusCode >= 200 && res.statusCode < 300) ? answerClass(options, res, history, now) : null;
-      if (isWrite && (classed ? classed === 'lock' || classed === 'unknown' : isAmbiguousAnswer(res))) rememberAmbiguousSend(sendKey);
+      const history = { sends: attempt + 1, earlierAmbiguous: earlierSendAmbiguous(sendKey), ...(lostDeadlock ? { earlierDeadlock: true } : {}) }, classed = publishOnce && !res.error && !(res.statusCode >= 200 && res.statusCode < 300) ? answerClass(options, res, history, now) : null;
+      if (isWrite && (classed ? classed === 'lock' || classed === 'unknown' : isAmbiguousAnswer(res) && !(publishOnce && isSqlDeadlockVictim(res)))) rememberAmbiguousSend(sendKey); // a publish's deadlock is not a send in doubt: `earlierDeadlock` says so
       if (res.error) {
         if (conditional) {
           throw markWriteAnswerLost(transportError(res, `Request failed: ${scrubText(res.error)} \u2014 this conditional ${method_} was not re-sent, because it may still commit and a re-send could only be refused as a false version conflict`), res);
@@ -1054,7 +1054,7 @@ function createHttpClient(orgUrl, deps, options) {
         || (publishOnce && (classed ? classed === 'victim' : isSqlDeadlockVictim(res)))
         || (conditionalDeleteBatch && isBatchDeadlockVictim(res) && require('./grouped-answer.js').answersRequest(res, bodyOut)));
       if (deadlocked && attempt < DEADLOCK_RESENDS) {
-        await sleep(1000 * 2 ** attempt);
+        lostDeadlock = publishOnce; await sleep(1000 * 2 ** attempt);
         continue;
       }
       return deliver(res, history, classed ? dueOf(res, now) : res);
