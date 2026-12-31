@@ -146,6 +146,7 @@ Enter a registration number, or type next, previous, or paste:
 
 Trim free-form answers and match commands case-insensitively:
 - A displayed global registration number selects that registration.
+- A pasted valid client ID GUID (directly in the free-form reply) is verified and wired immediately via the pasted-ID path below, without asking again.
 - `next` and `previous` move one page without rerunning discovery.
 - `paste` asks for a client ID and follows the pasted-ID path below.
 - The `Create a new registration in Power Apps Wrap` choice opens the Wrap
@@ -177,15 +178,21 @@ permission status used in the listing. For `✗ Missing required permissions`, s
 another registration, or continue anyway. For an unavailable check, show
 `Permission status not verified`. Preserve any warning in the summary.
 
-For `Create a new registration`, print:
+For `Create a new registration`, keep the flow to **one guided step** rather than multiple back-and-forth questions:
 
-```text
-https://make.powerapps.com/environments/<environment-id>/wraps#create-app-registration
-```
+1. Immediately open the environment-specific Power Apps Wrap creation URL in the user's default browser using the bundled helper (or print it cleanly if opening fails):
 
-Tell the user to create it there and use Wrap's one-click repair for flagged
-permissions. Some repairs require an Azure tenant admin. Then rerun Step 3 so the
-new registration can be selected and checked.
+   ```bash
+   node "${PLUGIN_ROOT}/scripts/open-wrap-url.js" --env-id "<environment-id>" --create-registration
+   ```
+
+   Always also print the URL verbatim so the user can copy it if needed:
+
+   ```text
+   https://make.powerapps.com/environments/<environment-id>/wraps#create-app-registration
+   ```
+
+2. In **one** follow-up `AskUserQuestion`, tell the user to create the registration there (using Wrap's one-click repair for any flagged permissions; some repairs require an Azure tenant admin) and let them either **paste the new client ID GUID directly**, choose `Rediscover registrations`, or choose `Skip for now`. If they paste a GUID, run the pasted-GUID verification below immediately without an extra question.
 
 For a pasted GUID, rerun the checker with:
 

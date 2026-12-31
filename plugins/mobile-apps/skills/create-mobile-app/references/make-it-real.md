@@ -361,13 +361,17 @@ node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --i
 Only `#rrggbb` literals render as swatches; any other value is shown as text rather than
 becoming an arbitrary CSS value.
 
-### Step 9.3 — Bring every screen to the full checklist
+### Step 9.3 — Targeted quality pass (only screens that actually need work)
 
-The preview's screens were built for speed by `preview-screen-builder`, from the graph alone.
-Now that the specs (Step 9.0) and the design system (Step 9.2) exist, `screen-builder` brings each one to its full Hard Rules and Quality checklist, in place, keeping the layout and behaviour the user approved.
-This runs on every path, `--no-design` included.
+The preview's screens were built for speed by `preview-screen-builder`. Rather than blindly rebuilding every already-clean screen from scratch (which doubles agent turns and risks parallel file collisions), first run `validate-screen-quality.js` / `validate-mobile-files.js` **and perform a quick read-only full-checklist audit** against `agents/screen-builder.md`'s Hard Rules & Quality checklist (including form dirty-back confirmation / draft restoration, accessibility, and loading/empty/error parity). Select **only** the screens that actually need a pass:
+- screens with preview-gate feedback or changed specs from Step 9.0,
+- screens affected by new design-system tokens, typography, or `## Negatives` rules from Step 9.2 (when `/design-system` changed the direction or added custom tokens),
+- screens missing any required full-checklist behavior found by the read-only audit (such as dirty-back / draft protection on forms), or
+- screens with validator findings or `DONE_WITH_CONCERNS` items.
 
-Spawn one `mobile-app:screen-builder` per built screen, in one message, in the background (`run_in_background: true` in Claude Code, `mode: "background"` in GitHub Copilot CLI), at most 5 at once. Exclude a Home the maker chose to keep or whose replacement approval went stale:
+Skip screens that pass both validation and the read-only full-checklist audit with no preview-gate or design-system delta (log them as `✓ <screen> — already meets quality bar, skipped rebuild`). This runs on every path, `--no-design` included.
+
+For each selected screen, spawn one `mobile-app:screen-builder`, in one message, in the background (`run_in_background: true` in Claude Code, `mode: "background"` in GitHub Copilot CLI), at most 5 at once. Each builder MUST modify **only its own `target_file`** (never sibling routes or shared layouts). Exclude a Home the maker chose to keep or whose replacement approval went stale:
 
 ```
 Spawn agent: mobile-app:screen-builder

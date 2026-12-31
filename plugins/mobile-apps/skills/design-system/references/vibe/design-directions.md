@@ -43,9 +43,21 @@ To keep apps in the same direction bucket from sharing an identical accent colou
 
 Leave `primaryColor` empty only when the direction's own default primary already fits best.
 
+## App-Type Layout Modes (All on One Design System)
+
+Every direction above shares one consistent design system (the **7 Cross-Screen Consistency Rules** in `mobile-design-philosophy.md`: one `@/utils` date formatter, red strictly for overdue/fail/destructive, one brand accent light+dark, 4 radius tokens `full`/`12`/`16`/`24`, native 4–5 tab navigation with action triggers outside tabs, one icon per concept, bottom primary CTAs with `Save & exit`). Pick the layout mode that fits **this app's type and primary verb** (never stamp one layout across different app types; user/Figma requests always win):
+
+| Mode | App type / primary verb | Layout signature |
+|---|---|---|
+| **`browse-catalog`** | Storefronts, menus, directories, inventory/product catalogs, media discovery (people choose by picture or search) | `ScreenHeader variant="search"` (with optional inline scan/filter) + category chips + **2-column `MediaCard` grid** (`imageHeight={120}`) or visual `ScrollRow` → `BottomSheet` or full-bleed photo Detail. No status-count `MetricPill` rows. |
+| **`day-plan`** | Scheduled work, field service, deliveries, clinics, shifts, or action queues (people work through stops/jobs) | `ScreenHeader variant="context"` + working progress summary (`N of M done`) + one `Up next` spotlight hero card (photo thumbnail, urgency, primary CTA) + compact 2-line thumbnail rows with chevrons + full-bleed photo Detail hero + 2×2 quick facts + inline failure sub-forms + Completion confirmation screen with `Start next`. |
+| **`focus-field`** *(ergonomic mode)* | Gloves, bright sunlight, one-handed or low-signal outdoor work (standalone or switchable **Field mode** toggle inside `day-plan`) | Same brand accent in light and dark, **64pt+ minimum touch targets**, large neutral decision tiles in the thumb zone (none pre-selected), one primary decision per screen. |
+| **`dense-list`** | High-volume triage, approvals, tickets, CRM, finance, supervisors, or chronological history | Scrolling `ScreenHeader variant="large"` + embedded-count `SegmentedControl` (one filter control per list) + dense inset grouped 2-line rows (~8–9 items/screen with 44pt thumbnails/avatars & chevrons) + swipe actions with visible button equivalents + matching timeline history. |
+| **`editorial-hub`** | Personal tracking, learning, wellness, hospitality/concierge, events, or curated feeds | Scrolling `ScreenHeader variant="large"` (optional `eyebrow`) + generous whitespace + curated `<Hero>` or visual story/timeline cards + quiet pill CTAs. |
+
 ## Three cards
 
-What the style picker shows. The recommended look comes first, then the two that differ from it most while still suiting the same people:
+What the style picker shows. The recommended look comes first, then the two that differ from it most while still suiting the same people — paired with the app-type layout mode above (and, where helpful, alternative ergonomic modes such as `focus-field` or `dense-list`) when comparing options on real sample data:
 
 | Recommended | Beside it |
 |---|---|

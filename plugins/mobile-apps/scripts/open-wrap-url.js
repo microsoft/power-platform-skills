@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 
 /**
- * Open the Power Apps Wrap page for an app.
+ * Open the Power Apps Wrap page for an app, or the Wrap app-registration creation page.
  *
  * Usage:
  *   node scripts/open-wrap-url.js --app-id <appId> --env-id <environmentId> [--env <Prod|Test>] [--dry-run]
+ *   node scripts/open-wrap-url.js --env-id <environmentId> --create-registration [--env <Prod|Test>] [--dry-run]
  */
 
 const os = require('os');
@@ -21,6 +22,7 @@ function parseArgs(argv) {
     envId: '',
     env: 'Prod',
     dryRun: false,
+    createRegistration: false,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -44,9 +46,14 @@ function parseArgs(argv) {
       out.dryRun = true;
       continue;
     }
+    if (a === '--create-registration') {
+      out.createRegistration = true;
+      continue;
+    }
     if (a === '-h' || a === '--help') {
       process.stdout.write(
         'Usage: node scripts/open-wrap-url.js --app-id <appId> --env-id <environmentId> [--env <Prod|Test>] [--dry-run]\n'
+        + '       node scripts/open-wrap-url.js --env-id <environmentId> --create-registration [--env <Prod|Test>] [--dry-run]\n'
       );
       process.exit(0);
     }
@@ -76,6 +83,11 @@ function looksLikeEnvironmentId(value) {
 function buildWrapUrl(envId, appId, env) {
   const host = env === 'Prod' ? 'make.powerapps.com' : 'make.test.powerapps.com';
   return `https://${host}/environments/${encodeURIComponent(envId)}/wrap?mobileAppId=${encodeURIComponent(appId)}`;
+}
+
+function buildCreateRegistrationUrl(envId, env) {
+  const host = env === 'Prod' ? 'make.powerapps.com' : 'make.test.powerapps.com';
+  return `https://${host}/environments/${encodeURIComponent(envId)}/wraps#create-app-registration`;
 }
 
 function commandExists(command) {
@@ -128,9 +140,9 @@ function openInBrowser(url) {
 }
 
 function main() {
-  const { appId, envId, env, dryRun } = parseArgs(process.argv.slice(2));
+  const { appId, envId, env, dryRun, createRegistration } = parseArgs(process.argv.slice(2));
 
-  if (!appId) {
+  if (!createRegistration && !appId) {
     fail('Missing required --app-id <appId>');
   }
 
@@ -142,7 +154,7 @@ function main() {
     fail(`Environment ID does not look valid: ${envId}. Use the environment GUID, or Default-<tenant GUID> for a default environment.`);
   }
 
-  if (!looksLikeGuid(appId)) {
+  if (!createRegistration && !looksLikeGuid(appId)) {
     process.stderr.write(
       `Warning: app ID does not look like a GUID (${appId}). Continuing because some tenants use non-GUID aliases.\n`
     );
@@ -152,7 +164,9 @@ function main() {
     fail(`Invalid --env value: ${env}. Use exactly Prod or Test.`);
   }
 
-  const url = buildWrapUrl(envId, appId, env);
+  const url = createRegistration
+    ? buildCreateRegistrationUrl(envId, env)
+    : buildWrapUrl(envId, appId, env);
 
   process.stdout.write(`${url}\n`);
 

@@ -186,13 +186,11 @@ Print the result, for example: `→ Prompt richness: 2/4 - adding a feature pick
 | Header | Question | Options |
 |---|---|---|
 | `name` | App display name | The name derived from the description (recommended); free text for another |
-| `environment` | Power Platform environment | With `ENV=<id>`: `Use <id>` (recommended) or another environment ID as free text. With no ID: free text, the ID from the maker portal URL segment `/environments/<ID>/` (not a Dataverse URL or tenant ID) |
+| `environment` | Power Platform environment | With `ENV=<id>`: `Use <displayName> (<id>)` when name is known (else `Use <id>`, recommended), or another ID as free text so wrong environments are caught before `pa app init`. Without an ID: the complete `/environments/<ID>/` segment (including `Default-` when present; not a Dataverse URL or bare tenant ID) |
 | `look` | Overall look | Professional (recommended) · Minimal · Playful · Matches existing brand |
 | `features` | Only when the score is 2 or less: which features to build | Multi-select, built per [`references/requirements-discovery.md`](references/requirements-discovery.md) |
 
-Every app targets iOS and Android; never ask which.
-The app slug is derived from the name (kebab-case ASCII) and recorded with the brief; never ask for it.
-Design choices wait for `/design-system`; ask none here.
+Every app targets iOS and Android; never ask which. Derive the kebab-case slug without asking; design waits for `/design-system`.
 
 If the description asks for Application Insights, telemetry, analytics, or monitoring of the app itself, note it for a `/setup-app-insights` run after creation: it is host configuration, never a connector, table, or screen.
 Custom event names the user gives belong in the brief, so screens can emit them through `getCustomEventsLogger()`.

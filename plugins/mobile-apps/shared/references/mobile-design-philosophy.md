@@ -9,11 +9,23 @@ Colour and size names here are the app's own theme names. Write them bare in a v
 
 Every screen should feel like a top iOS App Store (Apple HIG) and Android Google Play (Material 3) app — generous whitespace, clean alignment, borderless native headers, and clear hierarchy. These defaults apply to every generated app unless the user explicitly asks for a different layout or style. Screenshot your screen next to a flagship native app — if it looks busier, boxed-in, or more cramped, fix it.
 
+### Seven Universal Cross-Screen Consistency Rules
+
+Every generated screen in any mobile app — whether a storefront, catalog, CRM, approval tool, personal tracker, or field workflow — must obey these seven universal rules so no two screens contradict each other:
+
+1. **One shared date & time formatter:** Whenever an app displays dates or times, check `src/utils/index.ts` and use the shared `@/utils` helpers exported by the project consistently across all screens — on newly prepared apps, use `formatDueDate` (`Today`, `Tomorrow`, `2 days overdue`, or `29 Jun` beyond 7 days) and `formatShortTime` (`15:52`) alongside `formatDate` / `formatRelative`; on older existing apps (e.g. `/edit-app`) where `formatDueDate` / `formatShortTime` are not yet exported, use the app's existing exported `@/utils` date/time helpers (`formatDate`, `formatDateTime`, `formatRelative`) consistently rather than importing missing symbols (or have the orchestrator add the helper once outside parallel builder waves). Never mix `6d`, `6 d`, `4 days open`, and `29 June 2026` in the same app. Only show clock times when records carry real scheduled times; otherwise show priority/rank order.
+2. **Red has one meaning only:** Reserve `statusOverdue` / red strictly for **error, overdue, failed, critical, or destructive** states. Never use red for the current step, active selection, neutral metadata (such as `"Unassigned"`), or decorative markers — active selection always uses the brand accent.
+3. **One brand accent across light & dark:** Dark mode uses a lighter/richer tint of the same brand hue (`accentBase` / `accentDeep`), never an unrelated accent colour that makes dark mode feel like a different app.
+4. **Four radius tokens only:** Capsule (`rounded-full` / `rounded="full"`) for buttons and pills, `12px` (`rounded-xl` / `rounded={12}`) for photos/thumbnails, `16px` (`rounded-2xl` / `rounded={16}`) for cards, and `24px` (`rounded-[24px]` / `rounded={24}`) for bottom sheets and modal dialogs. Avoid mixing arbitrary radii (`9`, `10`, `14`, `18`, `20`, `22`, `26`).
+5. **One native navigation model:** Keep 4–5 destination tabs, keep action triggers (such as Scan, Quick Add, or Compose) as quick actions (header / floating action / primary CTA) rather than pretending they are tab destinations, never use a hamburger menu on iOS, and hide the tab bar on pushed detail/flow screens.
+6. **One icon per concept:** Use the exact same Ionicons glyph everywhere a concept appears across screens (e.g. Search, Filter, Add, Share, Bookmark/Cart, Directions, Scan, Alerts).
+7. **Primary CTA in the bottom thumb zone + safe exits:** Keep primary actions in the bottom `BottomActionBar` on pushed detail and action screens. When a screen has multi-step or long editable input, use a consistent labelled exit/draft action (such as `Save & exit`, never an unlabelled `X` that silently discards work); place a clear warning under irreversible submits (such as placing an order, final approval, or sign-off); and keep choice/rating controls neutral until tapped (never pre-select an answer).
+
 ---
 
 ## 1. Visual Hierarchy
 
-Every screen has **at most one solid primary CTA (`accentBase`)** and one primary piece of information. Per-row actions and secondary controls use `variant="outlined"`, `variant="quiet"`, or tonal `accentSoft` pills so primary actions never compete with each other on the same viewport; gated actions stay visually disabled until prerequisites are met.
+Every screen has **at most one solid primary CTA (`accentBase`)** and one primary piece of information. Per-row actions and secondary controls use `variant="outlined"`, `variant="quiet"`, or tonal `accentSoft` pills so primary actions never compete with each other on the same viewport; gated actions stay clearly disabled (`bg="surface2"` + `color="text2"`, never translucent `opacity` over a bright fill) until prerequisites are met.
 
 | Role | Tamagui | Size |
 |---|---|---|
@@ -91,9 +103,14 @@ Use the theme's spacing steps, whose real sizes are in [tamagui-versioned-author
 
 Design Home for **this app's actual first job** — never stamp `[Title + Subtitle + MetricPill Strip + 1-Col Card Stack]` across different apps. User-requested layouts always take precedence; otherwise default to the native mobile opening that fits the prompt's primary verb:
 
-- **Browse / search visual items:** `ScreenHeader variant="search"` (with optional inline scan/filter `searchTrailingAction`) + compact category chips + **2-column visual `MediaCard` grid** (`FlatList numColumns={2}`, `columnWrapperStyle={{ gap: 12 }}`, `imageHeight={120}`) or horizontal `ScrollRow` visual shelf. Skip status-count `MetricPill` rows on browse/catalog screens.
-- **Triage / act on a live queue or active site/workspace:** `ScreenHeader variant="context"` (or `"large"`) + compact status filters only when records carry filterable statuses + scannable priority rows or a focused next-up card.
-- **Schedule / editorial / personal hub / general workspace:** Scrolling `ScreenHeader variant="large"` (optional `eyebrow` above title) + day-strip/timeline, typographic summary, or an optional inset `<Hero>` when it genuinely earns its height.
+- **Browse / search visual items (`browse-catalog`):** `ScreenHeader variant="search"` (with optional inline scan/filter `searchTrailingAction`) + compact category chips + **2-column visual `MediaCard` grid** (`FlatList numColumns={2}`, `columnWrapperStyle={{ gap: 12 }}`, `imageHeight={120}`) or horizontal `ScrollRow` visual shelf. Skip status-count `MetricPill` rows on browse/catalog screens.
+- **Scheduled work / live queue (`day-plan`):** For apps where people work through a day's stops, jobs, shifts, or visits: `ScreenHeader variant="context"` (quiet context + sync pill when relevant) + concise working progress summary (`N of M done`) + **one `Up next` spotlight hero card** (thumbnail photo, urgency, primary CTA) + **compact 2-line rows** with 44pt photo thumbnails (or avatars/numbers) and trailing `›` chevrons so 6–9 items fit scannably instead of 4 bulky identical cards.
+- **High-volume triage, approvals, CRM, or tickets (`dense-list`):** Scrolling `ScreenHeader variant="large"` + one embedded-count `SegmentedControl` + dense inset grouped 2-line rows (~8–9 items/screen with 44pt avatars/thumbnails & trailing chevrons) + optional swipe actions with visible button equivalents.
+- **Schedule / editorial / personal hub / concierge (`editorial-hub`):** Scrolling `ScreenHeader variant="large"` (optional `eyebrow` above title) + generous whitespace + curated `<Hero>`, day-strip, or visual story/timeline cards.
+- **Universal list & detail craft (all app types):**
+  - **One filter control per list:** Embed counts directly inside `SegmentedControl` (e.g. `Open (8) | Pending (3) | Closed`) instead of stacking a `MetricPill` count row, a `SegmentedControl`, and a redundant section count heading above the same list.
+  - **Media-first Detail screens (when an entity has imagery):** Lead Detail with a full-bleed photo hero (with a strong gradient scrim under overlaid translucent `<` Back / action controls so text and icons stay readable in direct sunlight) followed by a concise summary/facts block tailored to the domain (e.g. price & specs for a product, 2×2 quick facts for an asset/record, key details for an event). Never render a giant empty grey box with a tiny line icon as a detail hero.
+  - **Progressive disclosure & completion moments (when an app has multi-step workflows):** Collapse completed checklist steps to 1-line check rows and expand conditional sub-forms (such as rejection reason, defect photo, or exception note) **inline** instead of modal ping-pong. After an irreversible submission or final sign-off, show a focused confirmation state confirming what was saved (and queued upload status if offline), with the app's natural next action (`Done`, `View receipt`, or `Start next` for sequential queues).
 - **Show real content in the first viewport.** Never bury Home behind welcome filler, boilerplate status boxes, pinned multi-layer header chrome, or tall 2×2 / 3-column KPI number grids that push actual items below the fold.
 - **Keep chrome quiet and honest.** Show the primary action once (never repeated in the header, banner, and every row), use the app's own domain words, keep a single `px-4` (18px) left gutter (`ScrollRow` for horizontal rows), and give every section its own next-step empty state.
 
@@ -156,7 +173,7 @@ Design Home for **this app's actual first job** — never stamp `[Title + Subtit
 
 **Error:** Inline, not modal: `ErrorState`, or `statusOverdue` text beside a field, with a named retry. Auth errors → redirect to login.
 
-**Offline/interruption:** Global connectivity banner for no connection. Form submit failures keep the user's input in place and offer retry. Long-running workflows should be resumable after app backgrounding or navigation away.
+**Offline/interruption:** When the approved plan includes an app-owned custom connectivity/status feature (see [connectivity-intent-ownership.md](connectivity-intent-ownership.md)), mount `OfflineBanner` once in the shared signed-in shell (`app/(app)/_layout.tsx`) so **every** screen — including detail, form, and workflow screens, not only Home — shows live connectivity and queued-upload state. For ordinary Mobile Offline Profile apps without an approved custom connectivity feature, let the native Host render offline/sync status instead of adding a duplicate app banner. Form submit failures keep the user's input in place and offer retry. Long-running workflows should be resumable after app backgrounding or navigation away.
 
 ---
 

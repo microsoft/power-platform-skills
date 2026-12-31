@@ -573,6 +573,42 @@ function findStatusVisualProblems(content) {
   return violations;
 }
 
+// ─── Rule 9: Single-filter & dark-mode disabled button guards ────────────────
+
+function findCraftConsistencyProblems(content) {
+  const violations = [];
+
+  // 9a. Competing list filters: rendering an interactive filter MetricPill (`onPress` / `selected`)
+  // alongside a SegmentedControl on the same screen stacks redundant filter chrome. Read-only
+  // dashboard summary MetricPills without interactive filter props are allowed.
+  const hasInteractiveMetricPill = findJsxOpeningTags(content, ['MetricPill']).some(
+    ({ tag }) => /\b(?:onPress|selected)\s*=/.test(tag),
+  );
+  if (hasInteractiveMetricPill && /<SegmentedControl\b/.test(content)) {
+    violations.push({
+      rule: 'competing-list-filters',
+      match: 'interactive <MetricPill ... /> alongside <SegmentedControl ... />',
+      fix: 'Use one filter control per list: embed counts inside SegmentedControl options (`count`) instead of stacking interactive filter MetricPills above a SegmentedControl.',
+    });
+  }
+
+  // 9b. Translucent opacity on a disabled primary accentBase Button still looks active in dark mode.
+  for (const { tag } of findJsxOpeningTags(content, ['Button'])) {
+    if (
+      /\bbg=["']\$?accentBase["']/.test(tag)
+      && /\bopacity=\{\s*[^}]*disabled[^}]*\}/i.test(tag)
+    ) {
+      violations.push({
+        rule: 'translucent-disabled-primary-cta',
+        match: tag.slice(0, 180),
+        fix: 'Use neutral disabled tokens (`bg={disabled ? "surface2" : "accentBase"}` and `color={disabled ? "text2" : "accentOnAccent"}`) instead of translucent opacity over accentBase so disabled CTAs look clearly inactive in dark mode.',
+      });
+    }
+  }
+
+  return violations;
+}
+
 // ─── Rule 8: Mobile Dynamic Type & text-scaling guards ───────────────────────
 
 function skipBalancedBraces(str, openIdx) {
@@ -756,6 +792,7 @@ function findAllViolations(content, options = {}) {
     ...findScannerOverlayProblems(content),
     ...findA11yControlProblems(content),
     ...findStatusVisualProblems(content),
+    ...findCraftConsistencyProblems(content),
     ...findDynamicTypeProblems(content, options),
   ];
 }
@@ -800,6 +837,8 @@ function buildBlockMessage(filePath, violations) {
     'tight-pixel-line-height': 'Tight explicit pixel lineHeight (< 1.2x fontSize) clips ascenders/descenders',
     'bare-numeric-line-height': 'Bare numeric lineHeight >= 4 on Tamagui v3 text multiplies fontSize',
     'dominant-red-detail-header': 'Over-dominant failure/error header treatment',
+    'competing-list-filters': 'Stacked MetricPill + SegmentedControl creates competing list filters',
+    'translucent-disabled-primary-cta': 'Translucent opacity on disabled accentBase CTA looks enabled in dark mode',
   };
 
   for (const ruleName of Object.keys(byRule)) {

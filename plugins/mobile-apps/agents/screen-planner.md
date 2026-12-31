@@ -320,6 +320,15 @@ Write a **Shared Conventions** subsection into `_screens_section.md` (immediatel
 - Per-entity overrides (only if justified):
   - `<Entity>` → `<hero-type>` (reason: …)
 
+**Cross-screen consistency lock (universal UX rules — obeyed by every screen spec)**
+- Date/time formatter (when the app shows dates/times): use `@/utils` helpers actually exported by `src/utils/index.ts` (`formatDueDate` / `formatShortTime` when exported on new apps, or the existing `@/utils` `formatDate` / `formatRelative` helpers on older apps edited via `/edit-app`; never invent clock times for unscheduled records)
+- Red semantics: `statusOverdue` strictly for error, overdue, failed, critical, or destructive actions — never current step, selection, or neutral metadata
+- Radii: Capsule (`full`) controls/pills, `12` photos/thumbnails, `16` cards, `24` sheets/modals
+- Navigation: 4–5 destination tabs (`home.tsx` always registered in Tabs when present so Expo Router never emits a missing `home` tab warning); action triggers (such as Scan, Add, or New) live as header/floating/hero actions, never as a tab destination
+- Icon map (one Ionicons glyph per concept across all screens): `<concept>: <icon-name>` (e.g. `search: search-outline`, `add: add-outline`, `share: share-outline`, `scan: qr-code-outline`, `directions: navigate-outline`)
+- Filter discipline: one filter control per list (embed counts inside `SegmentedControl`; never stack `MetricPill` counts above a `SegmentedControl`)
+- Primary actions & safe exits: bottom primary CTA on pushed detail/flow screens; when the app includes multi-step editable workflows or irreversible submits, specify a consistent labelled draft/exit action (e.g. `Save & exit`), a clear irreversible warning, and a completion confirmation with the next logical action (`Done`, `View order`, or `Start next` for queues)
+
 **Field order (Detail + Form, per entity)**
 - `<Entity>`: `[fieldA, fieldB, fieldC, …]` — same order in Detail display and Form inputs
 

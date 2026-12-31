@@ -97,17 +97,15 @@ Prompt gives `working_dir`, `screen_name`, `route`, `target_file` (absolute), `s
   `<Button bg="accentBase" minH={44}><Button.Text color="accentOnAccent">Mark complete</Button.Text></Button>`,
   and give search/form `Input`s `minH={44}`.
   Raw React Native elements take colors from `useThemeTokens()` (`@microsoft/power-apps-native-host`) or `useTheme()` (`tamagui`, which also exposes `status*` and `surface3`).
-- Prevent v3/Tailwind regressions: put `text-left` on `<Text>` inside `<Pressable>`;
-  put `flex-1 min-w-0` only on direct children of a `flex-row` (use `w-full` inside
-  a column `<Pressable>` so cards don't collapse on web); pair `truncate` with
-  `numberOfLines={1}` for single-line text; give custom cards inside `ScrollRow`
-  `justify-between` so bottom buttons align; keep phone rows to 2–3 horizontal
-  columns; use WAI-ARIA (`aria-label`, `role`, `aria-live`); and use `"px"` /
+- Prevent v3/Tailwind regressions: `text-left` on `<Text>` inside `<Pressable>`;
+  `flex-1 min-w-0` only on `flex-row` children (`w-full` inside column `<Pressable>`);
+  pair `truncate` + `numberOfLines={1}`; `justify-between` on `ScrollRow` cards;
+  2–3 columns max; WAI-ARIA (`aria-label`, `role`, `aria-live`); `"px"` /
   `leading-[20px]` for pixel `lineHeight` (bare numbers multiply on v3).
-- Build only sections your row's `layout` names. Match Home to its first job via `ScreenHeader` variants (`large`, `context`, `search`; single-row `compact` + `onBack` on details — never double-stack headers); user requests win.
-  Photo catalogs (`image` fields) default to a 2-col `MediaCard` grid (`numColumns={2}`, `imageHeight={120}`) opening a `BottomSheet`; non-photo rows stay text- or `AvatarInitials`-first.
-  Max 1 solid `accentBase` CTA/screen (other/row actions `outlined`/`quiet`, gated CTAs `disabled` + reason); max 1–2 pills/card, no nested cards or repeated `"Open … >"` links, concise 1-line Settings rows.
-  Follow `brand/tokens.ts` (`tracking-tight`, `tabular-nums`, `shadows.sm`, press feedback); `ScrollRow` (`itemWidth` for cards), one `MetricPill` row, max 2 `StatTile`/row.
+- Build only `layout` sections. Match Home to its app type via `ScreenHeader` (`large`/`context`/`search`; single-row `compact` + `onBack` on details).
+  Obey universal UX rules: shared `@/utils` dates, red = error/overdue/destructive only, 4 radii (`full`/`12`/`16`/`24`), 1 icon/concept, action triggers (Scan/Add) off tabs, 1 filter/list (counts inside `SegmentedControl`), neutral disabled buttons (`surface2`/`text2`), row chevrons, photo scrims, bottom CTAs + safe exits on editable flows.
+  Photo catalogs default to 2-col `MediaCard` grid (`numColumns={2}`, `imageHeight={120}`) → `BottomSheet`; non-photo rows stay text/avatar-first.
+  Max 1 solid `accentBase` CTA/screen; max 1–2 pills/card, no nested cards, 1-line Settings rows, `brand/tokens.ts` (`tracking-tight`, `tabular-nums`, `shadows.sm`), max 2 `StatTile`/row.
 - Icons are `Ionicons` from `@expo/vector-icons`.
 - Paint each safe-area edge once: `SafeAreaView edges={['top']}` (`backgroundColor: theme.surface0.val`) + compact `BottomActionBar` on visible tab roots; use `BottomActionBar includeSafeArea` (or `edges={['top', 'bottom']}`) on Stack and pushed tab-child routes (tab bar hidden).
 - Left-align content (centre only empty states). Give icon-only controls `aria-label`, pressable views `role="button"` + `tabIndex={0}`, every touch target >= 44pt, and `relative` on parents of `absolute` children.
