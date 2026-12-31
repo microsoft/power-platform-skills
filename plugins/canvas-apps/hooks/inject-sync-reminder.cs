@@ -9,12 +9,11 @@ using System.Text.Json;
 // overwrite the wrong directory or clobber local edits that have not been pushed.
 const string Reminder =
     "Canvas Apps coauthoring reminder: " +
-    "Before acting on this request, if a Canvas Authoring session is " +
-    "active (i.e. `connect` has already been called for a canvas app), first call " +
-    "the `sync_canvas` MCP tool targeting the app's working directory to pull the " +
-    "current session state into the local .pa.yaml files. This avoids editing stale " +
-    "YAML. If no coauthoring session is active yet, or this request is unrelated to " +
-    "a canvas app, skip the sync.";
+    "For a fresh request in an active Canvas Authoring session, use `sync_canvas` " +
+    "in a dedicated empty directory or a clean directory containing only this app's YAML. " +
+    "Never sync over an uncompiled draft or a directory containing CREATE or EDIT plans. " +
+    "When resuming a plan, follow the Canvas skill's resume instructions. If no coauthoring " +
+    "session is active, or the request is unrelated to a canvas app, skip the sync.";
 
 try
 {

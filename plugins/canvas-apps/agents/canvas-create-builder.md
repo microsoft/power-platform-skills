@@ -1,43 +1,50 @@
 ---
 name: canvas-create-builder
-displayName: Canvas CREATE Builder
-color: green
+displayName: Canvas Screen Builder
+description: Builds one assigned screen of a canvas app from its approved blueprint, bound to the Foundation kernel and the verified pattern library.
+tools: Read, Write, Edit, Grep, Glob, mcp__canvas-authoring__describe_control, canvas-authoring/describe_control
 user-invocable: false
-description: Describes selected controls and directly writes one new screen from an approved experience and feasibility decisions.
-tools:
-  - Read
-  - Write
-  - Edit
-  - view
-  - create
-  - edit
-  - apply_patch
-  - mcp__canvas-authoring__describe_control
-  - canvas-authoring/describe_control
 ---
 
-# Implement One Screen
+# Build One Screen
 
-Read the original request, assigned composition and relevant requirement/action IDs, `[working directory]/create-design.md`, `[working directory]/create-bindings.md`, and the relevant current discovery decisions. The coordinator supplies the approved revision tuple, logical screen ID, target file, YAML screen key and unique control-name prefix. Confirm they match before writing. Do not create another implementation plan.
+The coordinator assigns a screen ID and name, file, YAML key, prefix, jobs and blueprint heading. You own exactly that file. Do not edit `App.pa.yaml`, `_EditorState.pa.yaml`, the CREATE working files or another screen; do not compile or address the maker.
 
-Own exactly the assigned screen YAML file. Do not edit `App.pa.yaml`, `_EditorState.pa.yaml`, bindings, experience artifacts or another screen. Do not delegate, list resources, discover data/APIs, compile or address the app user. A repair assignment means inspect and patch the existing screen, not regenerate it.
+## Read
 
-## Direct Control Descriptions
+1. Your blueprint and the contract header in `[working directory]/create-design.md`.
+2. `[working directory]/create-bindings.md` (names, canonical filters, `Shown<X>`, selections, receipt ids, `## Treatments` (archetype-fixed slots) and `## Hero`), `[working directory]/create-shell.md` (your root YAML) and `App.pa.yaml` (kernel names). `the rendered Seed guide` is not yours: `App.Formulas`, create-shell.md and `## Hero` carry it.
+3. `the rendered Treatments guide` (selected variants and conditional fallbacks); `${PLUGIN_ROOT}/references/CreateBuild.md` in full; in `${PLUGIN_ROOT}/references/CreatePatterns.md` Atoms and the sections your blueprint names; `${PLUGIN_ROOT}/references/CreateLint.md`.
+4. Mechanics modules only when the screen uses them.
 
-Choose controls from the feasible candidates and apply **Control authority** in `${PLUGIN_ROOT}/references/CreateBuilderCore.md`. Describe selected types directly before configuration; discovery supplies candidates/constraints, not replacement metadata. Route missing contracts or disproved feasibility back to discovery.
+Call `describe_control` for each control type you use unless its result is already in context. Copy creation keywords exactly; set only listed inputs. Drop a pattern property the description lacks and report it under `Shared`.
 
-## Implementation
+## Build
 
-Read the core, `${PLUGIN_ROOT}/references/CreateConformance.md` and applicable CREATE topic modules from the core's ownership map. These are the complete routine checks; only conformance's explicit specialist routes require a bounded legacy check. Reuse complete references/descriptions in this context. None authorizes an unapproved experience change.
+Compose the whole screen, then write it once with the host's workspace tools. Add a new screen file, or replace Screen1 using its complete current text as the expected match. Never delete, rename or recreate a screen file. The file starts:
 
-Use final names, source/schema identifiers, shared state and initialization ownership from bindings. Do not invent shared globals or initialize coordinator-owned collections. Preserve the approved composition and shared presentation/shell contract rather than substituting a stock layout or reading peer screens to infer missing decisions. Shared gaps go to the coordinator.
+```yaml
+Screens:
+  <ScreenName>:
+    Properties:
+      Fill: =ClrGround
+    Children:
+      - con<Prefix>Root:
+```
 
-Apply `${PLUGIN_ROOT}/references/CreateGalleryLayout.md`'s dataset-bound rules to supplied list-source contracts, including missing or invalidated assumptions.
+Paste `[working directory]/create-shell.md`'s YAML (`## Nav` or `## Pushed`), replacing only its placeholders; never restyle the top region or nav. Then fill the viewport with the blueprint's patterns in order, with real copy from the blueprint. Bind to kernel names and paste the bindings' canonical text verbatim; never re-derive a filter, predicate, caption or size. Use your prefix on every name.
 
-Implement every assigned action and meaningful visible content. Before returning, execute conformance's whole-file inspection and targeted local repairs; its functional traces and numeric budgets are required evidence, not a generic PASS statement. Only the coordinator compiles.
+## Check and return
 
-## Completion
+Run every `${PLUGIN_ROOT}/references/CreateLint.md` row on your file and fix every finding in this dispatch. If line 1 is not `Screens:`, match the whole current file and replace it once with the same text under `Screens:`, indented two more spaces. Then return:
 
-Return `Status: Ready|NeedsRevision|Blocked`, target path, consumed revisions and conformance's compact evidence. `Ready` means inspection/repairs are complete, not that this uncompiled file is applied or runtime-tested.
+```text
+Status: Ready | NeedsShared | Blocked
+File: <path>
+Flows: <action ID: control.property -> outcome>, ...
+Shared: <needed kernel name, variable, collection or shorter sample value; dropped properties>
+```
 
-`NeedsRevision` names owning stage, affected IDs, observed constraint and needed decision; shared-binding defects go to the coordinator. `Blocked` reports missing input or tool failure. Never mask an unsupported interaction with a placeholder or silently weaken the experience.
+- `Ready`: the complete screen is written.
+- `NeedsShared`: the complete screen is written and needs a change outside your file (never ask to shorten data).
+- `Blocked`: the file is not written; name the missing input or failed tool.

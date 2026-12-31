@@ -1,6 +1,6 @@
 # CREATE Mutations and Persistence
 
-Use only approved sources/capabilities, including disclosed mocks approved at the normal CREATE approval step. Mock collection writes are local behavior, not backend integration. This module owns initialization/restoration, lifecycle identity, mutation guards and visible outcomes; use `${PLUGIN_ROOT}/references/CreateConformance.md` for inspection and repair.
+Use only approved sources/capabilities, including disclosed mocks approved at the normal CREATE approval step. Mock collection writes are local behavior, not backend integration. This module owns initialization/restoration, lifecycle identity, mutation guards and visible outcomes.
 
 ## Initialization and restoration
 
@@ -36,13 +36,13 @@ Feedback asserting current inclusion/eligibility must track canonical membership
 
 ## Persistence failure
 
-For optimistic local Collect/Remove followed by SaveData, restore captured local state on save failure or expose an explicit approved unsaved state. Do not report "not added" with the row still included, or "still included" after removal. Persisted state may be uncertain; do not claim it is known. A failed restore must not unconditionally set availability true. Recovery retries the real operation without erasing user data.
+For optimistic local Collect/Remove followed by SaveData, keep the in-memory change and expose an explicit "not saved on this device" state on save failure; never a partial rollback. Do not report "not added" with the row still included, or "still included" after removal. Persisted state may be uncertain; do not claim it is known. A failed restore must not unconditionally set availability true. Recovery retries the real operation without erasing user data.
 
 ## Edit, confirmation and continuation
 
 Requested edit needs a visible entry, complete prepopulation of the chosen record, stable-ID save and preservation of untouched values. Cancel leaves canonical data unchanged and clears only appropriate pending/edit state. Shared create/edit forms intentionally reset their mode and inputs after success.
 
-Confirmation captures and identifies its pending target; changing selection or leaving the flow must not later apply it to another record. For platform dialogs, read only **Platform confirmation with Confirm** in `${PLUGIN_ROOT}/references/PowerFxGuide.md`. Confirm is a behavior function, not a control; do not build an overlay merely to obtain a dialog. Discovery chooses a feasible platform dialog, custom overlay, adjacent inline replacement or dedicated step; conformance checks placement and focus.
+Confirmation captures and identifies its pending target; changing selection or leaving the flow must not later apply it to another record. For platform dialogs, read only **Platform confirmation with Confirm** in `${PLUGIN_ROOT}/references/PowerFxGuide.md`. Confirm is a behavior function, not a control; do not build an overlay merely to obtain a dialog. Choose a feasible platform dialog, custom overlay, adjacent inline replacement or dedicated step. Check placement and focus.
 
 When successful create feeds a later edit/delete/relationship/transition, carry its returned stable ID into that reachable continuation. Clear continuation ID/mode after downstream success or non-mutating cancellation; failed operations may retain context for retry. Do not impose continuation machinery on create-only flows.
 

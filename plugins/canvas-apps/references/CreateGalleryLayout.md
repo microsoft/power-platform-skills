@@ -26,9 +26,7 @@ Use the same deliberate local breakpoint source for template size and row reflow
 
 ## Bound information and actions
 
-- Apply conformance's required-field/action contract to every row. Budget expanded confirmation/receipt states as well as the collapsed row.
+- Include every required field and action in each row. Budget expanded confirmation/receipt states as well as the collapsed row.
 - A row event consumes that row's stable identity, not a different Gallery.Selected record. Apply `${PLUGIN_ROOT}/references/CreateMutations.md` when it writes data.
 - Provide a contextual AccessibleLabel and `TabIndex: =0` for an interactive Gallery. Use the core's labels/targets rules for descendants.
 - Keep empty/unavailable overlays consistent with Items and operation state; they must not cover populated rows.
-
-Use `${PLUGIN_ROOT}/references/CreateConformance.md` for inspection and evidence, including viewport/ancestor and template budgets.
