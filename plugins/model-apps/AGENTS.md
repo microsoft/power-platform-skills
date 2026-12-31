@@ -385,8 +385,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   new. Only declared forms are written, order-only through `setFormSecurityRoles` so roles
   survive; a table ordered by hand (`securityRoles.order`) is left alone; the step is best-effort (✗ and
   a warning, never a halt). Verify checks the stored order (`form-order`) and what the public
-  `RetrieveFilteredForms` serves the user running it (`form-order-served`; a first form not served yet is asked about once more
-  at the end of the pass, two requests a table, and is listed `unverified` when that does not settle it). On `build --apply`, the destructive preflight writes `.maker-workspace/destructive-approval.json`
+  `RetrieveFilteredForms` serves the user running it (`form-order-served`; a first form not served is asked about once more
+  at the end of the pass, two more reads a table, on every verify by a user the form is hidden from, and is listed `unverified` when that does not settle it). On `build --apply`, the destructive preflight writes `.maker-workspace/destructive-approval.json`
   when it refuses form-field or sitemap removals, and also when an approved destructive run starts so
   retries and later failures stay bound to that gate-time list — an empty list included, when the run
   includes the removal phases. A later `--allow-destructive` run may

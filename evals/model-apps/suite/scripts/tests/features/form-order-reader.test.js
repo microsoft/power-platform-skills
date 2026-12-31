@@ -1,6 +1,9 @@
 'use strict'; // @test area=features layer=root kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const { readerFor } = require('../../../../../../plugins/model-apps/scripts/verify-model-app.js');
 
 const USER = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
@@ -62,6 +65,18 @@ test('WhoAmI is memoized across servedMainForms calls for two entities', async (
 
   assert.strictEqual(calls.filter((c) => c.type === 'get' && c.url === '/WhoAmI').length, 1);
   assert.strictEqual(calls.filter((c) => c.type === 'get' && c.url !== '/WhoAmI').length, 2);
+});
+
+test('asking again about a form that is not served costs two reads a table, as the guides say', async () => {
+  const { sdk, calls } = sdkFor();
+  const reader = readerFor(sdk, 'new_workitems', {});
+  await reader.servedMainForms('new_workitem');
+  const before = calls.length;
+  await reader.servedMainForms('new_workitem');
+  assert.deepStrictEqual(calls.slice(before).map((c) => c.type), ['get', 'queryRecords']);
+  const text = (...at) => fs.readFileSync(path.join(PLUGIN_ROOT, ...at), 'utf8').replace(/\s+/g, ' ');
+  assert.match(text('references', 'app-spec-schema.md'), /two more reads a table, on every verify by a user the form is hidden from/);
+  assert.match(text('AGENTS.md'), /two more reads a table, on every verify by a user the form is hidden from/);
 });
 
 test('a served id with no systemform name row falls back to the normalized id', async () => {
