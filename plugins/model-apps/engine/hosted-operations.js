@@ -12,4 +12,10 @@ module.exports = Object.freeze({
       require('./build/live-data-plan.js');
     },
   }),
+  'app.list': Object.freeze({
+    descriptor: () => require('./operations/app-list-hosted.js'),
+    implementation: () => {
+      require('./read/saved-app.js');
+    },
+  }),
 });

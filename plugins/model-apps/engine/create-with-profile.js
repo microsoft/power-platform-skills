@@ -193,7 +193,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
   // How runs are read (redaction.js openReading), the SDK's host maker (transport/sdk-host.js; index.js only) and the stock build CLI plan grant (scripts/host/engine-node-core.js; read only with that host's own
   // reading, under the local profile, as an own data function asked once per app.plan admission). `internal` is a trusted internal composition interface, not a caller's: the repository's import and call-site checks keep its producers to engine/index.js (a fixed EMBEDDING) and the Node host; it is not authenticated at run time.
   const embedding = !(internal && typeof internal.redaction === 'function');
-  const sdkHost = internal && typeof internal.sdkHost === 'function' ? internal.sdkHost : null; const planReads = internal && typeof internal.planReads === 'function' ? internal.planReads : null; const findings = profile.name !== 'local' && internal && typeof internal.findings === 'function' ? internal.findings : null; // what a finding says and where it is (contract/finding-rules.js)
+  const sdkHost = internal && typeof internal.sdkHost === 'function' ? internal.sdkHost : null; const hostedReads = internal && typeof internal.hostedReads === 'function' ? internal.hostedReads : null; const findings = profile.name !== 'local' && internal && typeof internal.findings === 'function' ? internal.findings : null; // what a finding says and where it is (contract/finding-rules.js)
   const planGrant = !embedding && profile.name === 'local' ? Object.getOwnPropertyDescriptor(internal, 'stockBuildCliPlan')?.value : undefined; const stockBuildCliPlan = typeof planGrant === 'function';
   const redaction = embedding ? openReading : internal.redaction;
   // An embedding host's redactor is the one its ports hold NOW: admission touches no port, and a host that changes its policy makes a new engine. It must be without effects: its calls are not contact ("What a failure says it changed").
@@ -495,7 +495,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
     if (native) {
       touch();
       try {
-        const opened = openNative({ op, native, input: admitted.input, scope, parseUrl: services.facts.parseUrl, warn, sdkHost, planReads });
+        const opened = openNative({ op, native, input: admitted.input, scope, parseUrl: services.facts.parseUrl, warn, sdkHost, hostedReads });
         nativePorts = opened.ports;
         tokens = opened.tokens;
         evidence.published = opened.published;

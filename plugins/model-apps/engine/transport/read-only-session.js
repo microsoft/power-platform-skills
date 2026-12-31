@@ -81,7 +81,7 @@ const APPROVED_SURFACES = Object.freeze([READ_MODEL_APP_SURFACE, THEMED_READ_SUR
 // The surface each read-only operation's root session hands out; a theme capture's child scope is THEMED_READ_SURFACE's.
 const OPERATION_SURFACES = Object.freeze(Object.assign(Object.create(null), {
   'app.read': READ_MODEL_APP_SURFACE,
-  'app.teardown.plan': TEARDOWN_PLAN_SURFACE, 'data.plan': DATA_PLAN_SURFACE,
+  'app.teardown.plan': TEARDOWN_PLAN_SURFACE, 'data.plan': DATA_PLAN_SURFACE, 'app.list': DATA_PLAN_SURFACE,
 }));
 
 // What each member of the surfaces is called with, in order: `text` a string, required; `options` absent (undefined) or a plain

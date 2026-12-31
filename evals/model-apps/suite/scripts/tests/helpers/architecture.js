@@ -769,7 +769,7 @@ const ENGINE_GRAPH_RULES = Object.freeze({
   },
   // Root files: the facade. No folder requires one (a require into the root is upward).
   'index.js': { root: true, requires: '*', why: 'the composition root (admission, the envelope, the safe projection): it may require every folder and root file' },
-  'hosted-operations.js': { root: true, requires: ['operations', 'contract', 'build'], why: 'the generated list of the operations a hosted engine runs from a file of their own: each one\'s descriptor and what its run needs, named by the facade alone' },
+  'hosted-operations.js': { root: true, requires: ['operations', 'contract', 'build', 'read'], why: 'the generated list of the operations a hosted engine runs from a file of their own: each one\'s descriptor and what its run needs, named by the facade alone' },
   'render-catalog.js': { root: true, requires: ['index.js'], why: 'renders the operation catalog from the facade and requires nothing else' },
   'create-with-profile.js': {
     root: true,

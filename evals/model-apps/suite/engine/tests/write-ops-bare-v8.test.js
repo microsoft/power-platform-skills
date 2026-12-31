@@ -29,7 +29,7 @@ const GOLDEN = path.join(__dirname, '..', '..', 'scripts', 'tests', 'golden');
 // The registered hosting profile has these cells 'later' or 'off' (engine/tests/hosted-scope.test.js); the engine here opens them
 // (helpers/registered-engine.js hostingOn), so the hosted path a later change enables stays proved: safe diagnostics, the same ports.
 const REGISTERED = registeredEngine({
-  hostingOn: ['solution.provision', 'app.list', 'ai.preflight', 'page.sharedCheck', 'table.lookupMetadata', 'connector.describe', 'connection.list'],
+  hostingOn: ['solution.provision', 'ai.preflight', 'page.sharedCheck', 'table.lookupMetadata', 'connector.describe', 'connection.list'],
 });
 const { engineDir } = REGISTERED;
 test.after(disposeSdkRealm);
@@ -40,7 +40,7 @@ test.after(disposeSdkRealm);
 // and the engine run under the hosting profile with safe diagnostics. Only text crosses the bridge. Each backoff wait the client asks
 // for is recorded (and elapses at once), with a fixed draw for its jitter, so the waits can be set beside the command line's.
 function compose(engineApi, compat, http, parseUrl, outer) {
-  const { sdk, storage, org, token, hostSend, hostUrl } = outer;
+  const { sdk, storage, org, token, hostSend, hostUrl, profile } = outer;
   const url = { parse: (text, base) => JSON.parse(hostUrl(String(text), base === undefined ? undefined : String(base))) };
   const waits = [];
   const client = http.createHttpClient(org, {
@@ -62,7 +62,7 @@ function compose(engineApi, compat, http, parseUrl, outer) {
     apiUrl: (p) => maker.dataverse.apiUrl(p),
     getAiReadiness: (options) => maker.getAiReadiness(options),
   };
-  const engine = engineApi.createEngine({ environment }, { profile: 'hosting', capabilities: ['environment'], diagnostics: 'safe' });
+  const engine = engineApi.createEngine({ environment }, { profile, capabilities: ['environment'], diagnostics: 'safe' });
   return {
     run: (op, inputText) => engine.run({ op, input: JSON.parse(inputText) }).then((answer) => JSON.stringify(answer)),
     // The workspace the SDK keeps what it read in, made before a run as the command line makes it: local, no request.
@@ -72,7 +72,8 @@ function compose(engineApi, compat, http, parseUrl, outer) {
   };
 }
 
-function host(token) {
+// `profile`: hosting; or local for app.list, whose command line form runs under no other (a hosted engine's is app-list-hosted.test.js's).
+function host(token, profile = 'hosting') {
   const realms = engineRealm({ root: engineDir, more: { http: 'transport/http-client.js' } });
   const { sdk, realm: sdkSide, scheduler } = sdkRealm();
   const sdkMark = sdkSide.events.length;
@@ -92,7 +93,7 @@ function host(token) {
   // The engine's own objects are handed over as they are (through the bridge they would come back as the host's, and the engine
   // would refuse a request made of them as not plain data); only the SDK realm's and the host's go through the bridge.
   const driver = made(realms.engineApi, realms.compat, realms.http, realms.parseUrl,
-    realms.bridge.toInner({ sdk, storage: memoryStorage(storageTrail), org: ORG, token, hostSend, hostUrl }));
+    realms.bridge.toInner({ sdk, storage: memoryStorage(storageTrail), org: ORG, token, hostSend, hostUrl, profile }));
   // Nothing the run leaves may outlive it: no timer, no unmet or unexpected request, no workspace touch, nothing the engine realm
   // trapped, nothing outside the SDK core touched in its realm and no new global there (strict-sdk-realms.js settleThenJudge).
   // `expectedStorage`: the workspace touches the host's own setup made before the operation ran (driver.init), if any.
@@ -158,7 +159,7 @@ test('solution.provision in a bare V8 host refuses an invalid name before any re
 });
 
 test('app.list in a bare V8 host sends the requests the command line sends (fake/list)', async () => {
-  const { api, driver, judge } = host('test-token');
+  const { api, driver, judge } = host('test-token', 'local');
   api.expect({
     method: 'GET', path: `${API}/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate`,
     reply: { status: 200, body: { value: [
@@ -202,7 +203,7 @@ async function nodeWaits(status) {
 for (const status of [429, 500]) {
   test(`app.list in a bare V8 host resends a refused read as the command line does, and waits as long (fake/list-refused-${status})`, async () => {
     const pinned = golden('apps', `fake/list-refused-${status}`);
-    const { api, driver, judge } = host('test-token');
+    const { api, driver, judge } = host('test-token', 'local');
     for (let i = 0; i < pinned.length; i += 1) {
       api.expect({ method: 'GET', path: LIST_URL.slice(ORG.length), reply: { status, body: { error: { message: REFUSED[status] } } } });
     }

@@ -19,6 +19,7 @@ can be enabled.
 | `app.build` | under `local` yes; under `hosting` **no — policy only** | on | later | under `local`, the engine over the host's files and environment ports (the command line's `scripts/build-model-app.js --apply`); under `hosting`, nothing: a call is refused `OPERATION_NOT_CALLABLE` |
 | `data.plan` | yes | on | on | under `local`, the engine, from the spec alone; under `hosting`, the engine, reading the environment over the host's invocation ports ("The sample-data plan", below) |
 | `data.add` | yes | on | off | the engine, over the host's per-call ports |
+| `app.list` | yes | on | later | under `local`, the engine, listing every app over the host's `environment` port; under `hosting`, built to find one app over the host's invocation ports, and refused by its cell ("Finding an app", below) |
 
 The callable names are the operations in `engine/operations/registry.js`. The policy-only names are
 `POLICY_ONLY_OPERATIONS` in `engine/contract/request-policy.js` (none today), plus, per profile, the registered
@@ -35,7 +36,7 @@ name is in both lists, or in neither. For a policy-only name, a profile's cell d
   `{ operation, profile, cell }`. A name the policy does not know is still `UNKNOWN_OPERATION`.
 
 So a hosted engine today validates, lints and renders a spec, and plans its sample data; nothing else. Every other hosting cell is
-`later` or `off`, the general Web API request (`dataverse.request`) and the reads included. The read-only
+`later` or `off`, the general Web API request (`dataverse.request`) and the other reads included. The read-only
 Web API request (`dataverse.read`: one GET, sent once, of a target the model-app download reads, never a
 `$batch`, under the bound environment) is `later`, and the two App Spec facets that put a maker's code into the
 app, web resources a browser can run as code (`webResources.script`: every type but a style sheet or a raster
@@ -198,6 +199,35 @@ expiry, and plans again before it writes: a row added in between is then `presen
 An option renamed in the environment still stands when nothing there says its number is another option's, as in a view filter
 (`engine/features/tables/filter-labels.js`); `approval` then has its live label for the maker to see. The plan does not check
 that every other column a row fills exists, nor that the account may create rows.
+
+## Finding an app
+
+Built and proved, and closed: its cell is `later` until the contract between the engine and its hosts has it.
+
+A hosted `app.list` finds the one app a person means: `{ app }` is its id, its unique name or its display name. It is another operation
+than the command line's of that name, which lists every app and is unchanged (`hostedModule`, as for the sample-data plan above). A list
+of every app is not offered here yet: a call without `app` is refused.
+
+- **It is bound to no app.** Every other native operation runs for the app the host opened it for. This one is how a host learns which app
+  that is, so its invocation carries no `app`, and one that does is refused. What it finds is an answer, not a permission.
+- **Reads only, and only that reference.** `engine/transport/app-find-reads.js` admits the lookups of the reference it was given, in both
+  layers, and whether the app found is published. Two to four GETs, and at most 20 pages of a lookup.
+- **The saved layer first**, so that an app its maker never published is found. An id is only an id. Any other reference is a unique name
+  first, and a display name only when a whole answer has no app of that unique name. The published layer is asked the same only after
+  every saved answer was whole and had no such app.
+- **It never chooses.** Names are compared as Dataverse compares them (letter case, most accents and trailing spaces aside). A pending
+  edit makes the platform answer one app with both of its layers; that is one app.
+
+| `status` | What it means | With it |
+|---|---|---|
+| `found` | one app, from a whole answer | `matchedBy`; `app` with `id`, `name`, `uniqueName`, `published` and `unpublishedChanges`. One of the last two that could not be read is left out |
+| `none` | every answer was whole, and none has it | |
+| `ambiguous` | two or more apps have that name | `matchedBy`, `count`, up to 50 `candidates`, and `complete`: false when there may be more. Two apps stay two, whatever a later page would have said |
+| `undecided` | an answer was not whole, so neither one app nor none is proven | `why`: `forbidden`, `failed`, `partial`, `limit` (too many pages), or `changed` (the app was deleted during the search) |
+
+`engine/tests/app-list-hosted.test.js` holds each of these. `isEmptyShell` (`engine/read/saved-app.js`) is for the download of such an app,
+which is not offered here yet: the spec of an app just created, with no table and no navigation, is taken for good only when the
+validator finds nothing else wrong with it.
 
 ## Ports are inert declarations
 

@@ -517,7 +517,7 @@ const isOperationFile = (m) => /^engine\/operations\/(?:shared\/)?[^/]+\.js$/.te
 
 test('creating the engine and --describe evaluate no module of an operation\'s run-body closure, read from the operation sources', async () => {
   const operations = operationFiles().map(runRoots);
-  assert.equal(operations.length, 39, `${operations.length} operation files were read`);
+  assert.equal(operations.length, 40, `${operations.length} operation files were read`);
   for (const { file, roots } of operations) assert.ok(roots.length, `${file}: no module of its run body was found, so the reading of its source is broken`);
   // The run-body closure of each operation: every plugin module a fresh process evaluates when it requires the operation's run
   // roots, nothing subtracted.
@@ -804,8 +804,9 @@ test('the public preflight answers true for a descriptor that loaded and passed 
   const shipped = preflight({ IDS: JSON.stringify(['app.list', ...UNREGISTERED]) });
   assert.deepEqual(shipped.before, [], 'the entry loaded an operation\'s file');
   assert.deepEqual(shipped.asks, [
-    { id: 'app.list', answer: 'true', loaded: ['engine/operations/app-list.js'] },
-    ...UNREGISTERED.map((id) => ({ id, answer: 'undefined', loaded: ['engine/operations/app-list.js'] })),
+    // A hosted engine runs app.list from a file of its own, and the preflight checks both (engine/index.js checkedOperation).
+    { id: 'app.list', answer: 'true', loaded: ['engine/operations/app-list-hosted.js', 'engine/operations/app-list.js'] },
+    ...UNREGISTERED.map((id) => ({ id, answer: 'undefined', loaded: ['engine/operations/app-list-hosted.js', 'engine/operations/app-list.js'] })),
   ]);
   // An evaluation throw: the very error the module threw, and no operation's file loaded.
   const evaluation = preflight({ KIND: 'evaluation', IDS: JSON.stringify(['app.list', 'no.such.operation']) });

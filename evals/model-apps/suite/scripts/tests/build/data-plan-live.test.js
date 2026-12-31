@@ -27,8 +27,10 @@ const { decideRequest } = require('../../../../../../plugins/model-apps/engine/c
 const { planSampleData, MAX_READS } = require('../../../../../../plugins/model-apps/engine/build/live-data-plan.js');
 const { createReadPolicy } = require('../../../../../../plugins/model-apps/engine/transport/read-policy.js');
 const { createDataPlanReads } = require('../../../../../../plugins/model-apps/engine/transport/data-plan-reads.js');
+const hostedReads = require('../../../../../../plugins/model-apps/engine/transport/hosted-reads.js');
 const { SERVICES } = require('../../../engine/tests/helpers/node-url-facts.js');
 const { hostingWith } = require('../../../engine/tests/helpers/registered-engine.js');
+const { composePorts } = require('../../../engine/tests/helpers/native-run-ports.js');
 const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.js');
 const { admitNative, openNative } = require('../../../../../../plugins/model-apps/engine/native-views.js');
 const { takeUrl, contractParse } = require('../../../../../../plugins/model-apps/engine/ports/url.js');
@@ -75,48 +77,6 @@ const ROWS = () => ({
 });
 const pathOf = (url) => decodeURIComponent(url.slice(url.indexOf('/api/data/')).replace(/^\/api\/data\/v9\.\d/, ''));
 
-// The ports of one hosted run, written to run in either realm: `sendOut(callText)` answers `{ status, headers, body: [bytes] }` as text.
-// `signed`: the host signs each read itself, for one issuance, and the run is handed no token.
-function composePorts(E, sdkCore, sendOut, signed) {
-  'use strict';
-  let next = 1;
-  const listeners = [];
-  const state = { cancelled: false };
-  const freeze = Object.freeze;
-  const org = 'https://contoso.crm.dynamics.com';
-  const issued = { issuanceId: 'issuance-1', generation: 'generation-1', tenant: 'tenant-placeholder', subject: 'subject-placeholder', audience: org };
-  const ports = {
-    cancel: freeze({
-      isCancelled: () => state.cancelled,
-      subscribe: (fn) => { listeners.push(fn); return () => { const at = listeners.indexOf(fn); if (at >= 0) listeners.splice(at, 1); }; },
-    }),
-    clock: freeze({ now: () => 1000, sleep: () => Promise.resolve({ kind: 'elapsed' }) }),
-    entropy: freeze({
-      uuid: () => `00000000-0000-4000-8000-${String(next++).padStart(12, '0')}`,
-      bytes: (n) => { const out = new Uint8Array(n); for (let i = 0; i < n; i += 1) out[i] = (next++ * 37) % 256; return out; },
-    }),
-    url: E.createEngineUrl(),
-    sdk: freeze({ core: sdkCore, attestation: freeze({ sha256: '0'.repeat(64), byteLength: 1 }) }),
-    http: freeze({
-      audiences: freeze(['dataverse']), idleTimeout: false,
-      ...(signed ? { credentials: 'host', issuance: { ...issued, organisation: org } }
-        : { credentials: 'engine', tokens: freeze({ identity: () => 'maker', read: () => ({ token: 'plan-token-0123456789abcdef', expiresOn: 9000000, identity: 'maker' }) }) }),
-      send: (call) => sendOut(JSON.stringify({ method: call.method, url: call.url, body: call.body === undefined || call.body === null ? null : 'a body' })).then((text) => {
-        const answer = JSON.parse(text);
-        return { kind: 'reply', status: answer.status, headers: answer.headers, body: Uint8Array.from(answer.body), ...(signed ? { attestation: { ...issued } } : {}) };
-      }),
-    }),
-  };
-  return {
-    cancel() { state.cancelled = true; for (const fn of [...listeners]) fn(); },
-    run(inputText, app, hooksText) {
-      const engine = E.createEngine({ profile: 'hosting', url: E.createEngineUrl(), pluginVersion: '99.0.0' });
-      const invocation = { ports, target: org, deadlineMs: 10000000, maxResponseBytes: 4000000, app: { uniqueName: app } };
-      return engine.run({ op: 'data.plan', input: JSON.parse(inputText) }, { ...JSON.parse(hooksText), invocation }).then((answer) => JSON.stringify(answer));
-    },
-  };
-}
-
 const json = (status, body) => ({ statusCode: status, body: JSON.stringify(body) });
 // An environment with the app of `built`, and the plans and builds a test makes of it.
 async function world({ built = specOf(), before = () => {} } = {}) {
@@ -155,7 +115,7 @@ async function world({ built = specOf(), before = () => {} } = {}) {
       const got = answer(asked) || await org.request({ method: call.method, url: call.url, headers: {} });
       return JSON.stringify({ status: got.statusCode, headers: { 'content-type': ['application/json'] }, body: [...Buffer.from(got.body || '')] });
     }));
-    return { ...JSON.parse(await composed.run(JSON.stringify({ spec }), app, JSON.stringify(hooks))), sent };
+    return { ...JSON.parse(await composed.run('data.plan', JSON.stringify({ spec }), app, JSON.stringify(hooks))), sent };
   }
   return { org, step, plan };
 }
@@ -909,7 +869,7 @@ test('the read policy of the plan admits its own reads and no other: rows only o
   assert.ok(!admits(lookup, { method: 'POST' }) && !admits(lookup, { at: `${ORIGIN}/api/data/v9.2/` }));
   assert.ok(admits(definition, { headers: { Consistency: 'Strong' } }) && !admits(definition, { headers: { 'MSCRM.IncludeUnpublished': 'true' } }));
   assert.throws(() => createReadPolicy({ origin: ORIGIN, operation: 'data.plan', makeError, profile: 'local' }), /no read session under the local profile/);
-  assert.throws(() => createReadPolicy({ origin: ORIGIN, operation: 'data.plan', makeError }), /needs the reads of the tables it plans/);
+  assert.throws(() => createReadPolicy({ origin: ORIGIN, operation: 'data.plan', makeError }), /needs the reads made for its run/);
   assert.throws(() => createReadPolicy({ origin: ORIGIN, operation: 'app.read', makeError, reads: createDataPlanReads([]) }), /takes no reads of its own/);
 });
 
@@ -922,9 +882,11 @@ test('a session of the plan may read the tables the spec has rows for, and none 
   const given = [];
   openNative({
     op, native, input, scope: { note() {} }, parseUrl: contractParse(takeUrl(host.ports.url).port), warn: () => {},
-    planReads: () => ({ createDataPlanReads: (tables) => { given.push(tables); return createDataPlanReads(tables); } }),
+    hostedReads: () => ({ ...hostedReads, 'data.plan': (admitted) => { const reads = hostedReads['data.plan'](admitted); given.push(reads); return reads; } }),
   });
-  assert.deepEqual(given, [['contoso_task']]);
+  const definitionOf = (name) => given[0].refusal('/api/data/v9.0/', `EntityDefinitions(LogicalName='${name}')`, '$select=LogicalName');
+  assert.deepEqual([given.length, definitionOf('contoso_task')], [1, null]);
+  assert.match(definitionOf('contoso_project'), /is not a read the sample-data plan sends/);
   // And the plan asks nothing about the other one.
   const env = await world({ built: null });
   const answer = await env.plan(input.spec);
@@ -993,7 +955,7 @@ test('the command line\'s data.plan is the spec-only one: its input, its answer,
   assert.match(got.live, /^invalid input for 'data\.plan': .*live/);
   assert.deepEqual([got.calls, got.input, got.native], [['sampleRows'], ['spec', 'dataModelInRun'], false]);
   assert.ok(got.loaded.includes('engine/operations/data-plan.js'));
-  for (const file of ['engine/hosted-operations.js', 'engine/operations/data-plan-live.js', 'engine/build/live-data-plan.js', 'engine/transport/data-plan-reads.js', 'engine/native-views.js', 'engine/transport/read-policy.js']) assert.ok(!got.loaded.includes(file), `${file} is not loaded`);
+  for (const file of ['engine/hosted-operations.js', 'engine/operations/data-plan-live.js', 'engine/build/live-data-plan.js', 'engine/transport/data-plan-reads.js', 'engine/transport/hosted-reads.js', 'engine/native-views.js', 'engine/transport/read-policy.js']) assert.ok(!got.loaded.includes(file), `${file} is not loaded`);
   // A hosted engine describes the live one, under the same name.
   const hosted = nodeEngine.createEngine({ profile: 'hosting', url: SERVICES.url, pluginVersion: '99.0.0' }).describe().operations.find((o) => o.id === 'data.plan');
   assert.deepEqual([Object.keys(hosted.input.properties), hosted.native, hosted.mutates], [['spec'], true, false]);
