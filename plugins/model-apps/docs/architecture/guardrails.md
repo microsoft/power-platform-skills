@@ -1254,6 +1254,8 @@ The rule holds by construction, through one run guard (`engine/teardown/run-guar
   it. Once any kind is guarded, the evidence clean-up is moved after the last step.
 - **Listings are validated to the leaf.** A listing whose envelope or any member is not a whole row (`{}`, `null`,
   `kept: [{}]`) is unresolved. "Undeletable" and foreign come only from a signal positively identified for that operation.
+  One failed listing says that nothing is there: Dataverse does not know the step's table (`0x80041102`), and a read of the table's
+  definition is answered 404 by the platform. An earlier run deleted the table, and its views and charts with it.
 - **One id, one attempt.** A run-wide id map is consulted by every handler. A second resolution of an id is "already
   handled".
 - **Only an acknowledged delete consumes evidence.** Pending-create evidence is consumed only by a delete this run sent

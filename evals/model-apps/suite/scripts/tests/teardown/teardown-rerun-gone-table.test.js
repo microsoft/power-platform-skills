@@ -1,0 +1,112 @@
+'use strict'; // @test area=teardown layer=root kind=behaviour
+// REAL-BUNDLE tests of a teardown run again after one that stopped part way: a business rule's delete was refused, so the rule's own table was kept,
+// and another table of the app was deleted. Dataverse filters views and charts by their table's type code, so for a table it no longer has it answers
+// those reads 400 `0x80041102`, not an empty list, and the run stopped there every time. Such an answer now counts as "nothing there" when a read of
+// the table itself says that it is gone, and only then: the same answer is given for a while for a table that was made a moment ago.
+const test = require('node:test');
+const assert = require('node:assert');
+const { createFakeDataverse } = require('../helpers/fake-dataverse.js');
+const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { runTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+
+const ENV = 'https://contoso.crm.dynamics.com';
+const ORG = `${ENV}/api/data/v9.0`;
+const RULE_ID = '6f3c1b2a-0000-4000-8000-00000000a001';
+const SPEC = {
+  entities: [{ schemaName: 'new_Order', columns: [] }, { schemaName: 'new_Item', columns: [] }],
+  businessRules: [{ name: 'Lock closed orders', entity: 'new_Order' }],
+  views: [{ name: 'Open items', entity: 'new_Item' }, { name: 'All items', entity: 'new_Item' }],
+  charts: [{ name: 'Items by name', entity: 'new_Item' }],
+};
+const odata = (status, code, message) => ({ status, headers: {}, body: { error: { code, message } } });
+const notInCache = (table) => odata(400, '0x80041102', `The entity with a name = '${table}' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 9495075 and timestamp 9495075`);
+const LOST = odata(500, '0x80040251', 'There is no active transaction. This error is usually caused by custom plug-ins that ignore errors from service calls and continue processing.');
+
+// `tableRead`: what the read of one table by its name answers for a table that is gone, instead of the platform's 404.
+async function world({ tableRead } = {}) {
+  const fake = createFakeDataverse({ entities: { new_order: { attributes: { new_name: 'String' } }, new_item: { attributes: { new_name: 'String' } } } });
+  const state = { tables: new Set(['new_order', 'new_item']), rule: true, ruleDeletes: [LOST], sent: [] };
+  const answer = (method, url) => {
+    const at = decodeURIComponent(url.replace(/\+/g, ' ')).replace(/^.*\/api\/data\/v[\d.]+/, '');
+    state.sent.push(`${method} ${at}`);
+    const named = /^\/EntityDefinitions\(LogicalName='(new_\w+)'\)/.exec(at);
+    if (named && method === 'DELETE') return state.tables.delete(named[1]) ? { status: 204, headers: {}, body: {} } : odata(404, '0x80060888', `Could not find an entity with name ${named[1]}`);
+    if (named && !state.tables.has(named[1])) return tableRead ? tableRead() : odata(404, '0x80060888', `Could not find an entity with name ${named[1]}`);
+    if (method === 'GET' && at.startsWith('/EntityDefinitions?')) {
+      return { status: 200, headers: {}, body: { value: [...state.tables, 'account'].map((t) => ({ LogicalName: t, SchemaName: t, EntitySetName: `${t}s`, IsCustomEntity: t !== 'account' })) } };
+    }
+    const typed = /(?:returnedtypecode|primaryentitytypecode|objecttypecode|primaryentity) eq '(new_\w+)'/.exec(at);
+    if (typed && !state.tables.has(typed[1])) return notInCache(typed[1]);
+    if (at.startsWith('/workflows')) {
+      if (method === 'GET') return { status: 200, headers: {}, body: { value: state.rule && /name eq 'Lock closed orders'/.test(at) ? [{ workflowid: RULE_ID, statecode: 0, type: 1 }] : [] } };
+      const refused = state.ruleDeletes.shift();
+      if (refused) return refused;
+      state.rule = false;
+      return { status: 204, headers: {}, body: {} };
+    }
+    return null;
+  };
+  const httpClient = { ...fake.httpClient };
+  for (const verb of ['get', 'delete']) httpClient[verb] = async (url, options) => answer(verb.toUpperCase(), url) || fake.httpClient[verb](url, options);
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('teardown-rerun-')), instanceUrl: ENV, httpClient });
+  await sdk.initWorkspace();
+  const fetchxml = '<fetch><entity name="new_item"><attribute name="new_name"/></entity></fetch>';
+  for (const { name } of SPEC.views) {
+    await fake.httpClient.post(`${ORG}/savedqueries`, { name, returnedtypecode: 'new_item', querytype: 0, fetchxml,
+      layoutxml: '<grid name="resultset" object="1" jump="new_name" select="1" icon="1" preview="1"><row name="result" id="new_itemid"><cell name="new_name" width="100"/></row></grid>' });
+  }
+  await fake.httpClient.post(`${ORG}/savedqueryvisualizations`, { name: 'Items by name', primaryentitytypecode: 'new_item',
+    datadescription: '<datadefinition><fetchcollection><fetch><entity name="new_item"><attribute name="new_name" groupby="true" alias="g"/><attribute name="new_itemid" aggregate="count" alias="c"/></entity></fetch></fetchcollection><categorycollection><category><measurecollection><measure alias="c"/></measurecollection></category></categorycollection></datadefinition>',
+    presentationdescription: '<Chart><Series><Series ChartType="Column"/></Series></Chart>' });
+  const run = async () => {
+    const events = [];
+    const from = state.sent.length;
+    const result = await runTeardown(SPEC, { apply: true }, { sdk, emit: (e) => events.push(e) });
+    return { result, sent: state.sent.slice(from), lines: events.filter((e) => e.status !== 'start').map((e) => `${e.status} ${e.label}`) };
+  };
+  return { state, run };
+}
+
+// The teardown's own read; the SDK's table delete makes one of its own, of another shape.
+const tableReads = (sent) => sent.filter((s) => s === "GET /EntityDefinitions(LogicalName='new_item')?$select=LogicalName");
+
+test('REAL BUNDLE: a teardown that kept the table of a failed rule and deleted another one is finished by the next run', async () => {
+  const { state, run } = await world();
+  const first = await run();
+  assert.strictEqual(first.result.ok, false);
+  assert.deepStrictEqual([...state.tables], ['new_order'], 'the table of the rule is kept; the other one is gone');
+  assert.deepStrictEqual(tableReads(first.sent), [], 'nothing more is read while every table is there');
+
+  const again = await run();
+  assert.deepStrictEqual(again.result.errors, []);
+  assert.strictEqual(again.result.ok, true);
+  assert.deepStrictEqual([[...state.tables], state.rule], [[], false], 'the rule and its table are gone too');
+  assert.deepStrictEqual(again.lines, [
+    'ok business rule "Lock closed orders" (new_order) (1 deleted)',
+    'skip chart "Items by name" (new_Item) (not found)',
+    'skip view "Open items" (new_Item) (not found)',
+    'skip view "All items" (new_Item) (not found)',
+    'skip table new_Item (not found)',
+    'ok table new_Order (1 deleted)',
+  ]);
+  assert.strictEqual(tableReads(again.sent).length, 1, 'one read of the table that is gone, whatever hung on it');
+});
+
+for (const [what, tableRead] of [
+  ['the table is there', () => ({ status: 200, headers: {}, body: { LogicalName: 'new_item' } })],
+  ['the read is denied', () => odata(403, '0x80040220', 'Principal user is missing prvReadEntity privilege')],
+  ['the service is not available', () => odata(503, '0x80072321', 'Service Unavailable')],
+  ['a proxy answers 404 with a page of its own', () => ({ status: 404, headers: {}, body: '<html><body>Not found</body></html>' })],
+  ['the read fails', () => { throw new Error('socket hang up'); }],
+]) {
+  test(`REAL BUNDLE: a table whose views cannot be read still stops the run when nothing proves it gone: ${what}`, async () => {
+    const { state, run } = await world({ tableRead });
+    await run();
+    const again = await run();
+    assert.strictEqual(again.result.ok, false);
+    assert.deepStrictEqual(again.result.survivors, [{ step: 'chart "Items by name" (new_Item)', id: null, outcome: 'unresolved', cause: 'resolve-unproven' }]);
+    assert.match(again.result.errors.at(-1).message, /was not found in the MetadataCache/, 'the answer that stopped it is still said');
+    assert.deepStrictEqual([...state.tables], ['new_order'], 'no table is deleted after the stop');
+  });
+}

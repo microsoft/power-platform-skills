@@ -95,7 +95,7 @@ const { errMsg } = require('../support/err-msg.js');
 const { createPageOwnershipRecords } = require('../state/page-ownership-records.js');
 const { takePorts } = require('../support/required-ports.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../features/app/app-sitemap-dangling.js');
-const { guardedHandlers } = require('./guarded.js');
+const { guardedHandlers, tableProvenGone } = require('./guarded.js');
 const { restoreStockMainForm } = require('./stock-main-form.js');
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
@@ -1382,6 +1382,7 @@ function createTeardownApply(ports) {
     const deferredForms = [];
     // The tables this run deleted, or found already gone: lower-cased logical names.
     const tablesGone = new Set();
+    const provenGone = new Map(); // of a table whose guarded find failed: whether a read then proved it gone, by logical name (tableProvenGone)
     const settleDeferredForms = async () => {
       let cleared = false;
       for (const d of deferredForms.splice(0)) {
@@ -1447,8 +1448,8 @@ function createTeardownApply(ports) {
           // created (partial build) or is already gone, Dataverse answers 400 "entity ... not found
           // in the MetadataCache". There is nothing to delete - treat it as an empty resolution. A resolver
           // marks an error `failClosed` when not being able to look is itself the failure (the dashboard
-          // ownership read): its message may quote a "not found", but it must never read as nothing there. Nor a guarded step's failed find (resolveUnprovenError).
-          if (handler.guarded === true || (resolveErr && resolveErr.stopsTeardown === true)) throw guard.raise(resolveUnprovenError(step, resolveErr)); // a role inventory that cannot be read whole stops the run on either route (settleRoleRows)
+          // ownership read): its message may quote a "not found", but it must never read as nothing there. Nor a guarded step's failed find (resolveUnprovenError), unless its table is proven gone (tableProvenGone).
+          if (handler.guarded === true ? (await guard.effect('read', () => tableProvenGone(sdk, step.target.entity, resolveErr, provenGone))) !== true : resolveErr && resolveErr.stopsTeardown === true) throw guard.raise(resolveUnprovenError(step, resolveErr)); // a role inventory that cannot be read whole stops the run on either route (settleRoleRows)
           if (isNotFound(resolveErr) && !resolveErr.failClosed) { resolved = []; } else { throw resolveErr; }
         }
         if (handler.guarded === true && guardedListing(resolved) === null) throw guard.raise(resolveUnprovenError(step, resolved && typeof resolved === 'object' && resolved.readError ? new Error(String(resolved.readError)) : null)); // `{}`, null, `kept: [{}]`: no listing, never "nothing there"

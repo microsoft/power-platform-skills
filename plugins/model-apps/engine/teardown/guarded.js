@@ -4,6 +4,8 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 // their kinds' own (host/sdk-teardown.js KIND_HANDLERS, teardownHandlers). The runner calls each only through its run guard, as it calls
 // every handler. Made with host/sdk-teardown.js's own "not found" test, handed in, so this module requires nothing of it.
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { serviceCodeOf } = require('../transport/retry-policy.js');
+const { odataLit } = require('../contract/odata.js');
 const { FOREIGN_BAR_REASON } = require('../features/commands/bar-scope.js');
 const { FORM_GUID_RE } = require('../contract/app-spec.js');
 const { errMsg } = require('../support/err-msg.js');
@@ -151,4 +153,24 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
   };
 }
 
-module.exports = { guardedHandlers };
+// Whether `err`, a guarded step's failed find, only says that the step's table is gone. Views and charts are found by their table's type code, which
+// Dataverse cannot resolve for a table it does not have, so it answers the find of one with
+//   HTTP 400 { "error": { "code": "0x80041102", "message": "The entity with a name = 'contoso_item' with namemapping = 'Logical' was not found in the MetadataCache..." } }
+// and not with an empty list. Nothing of such a table is left to delete, and a teardown that stopped after it deleted the table could never be finished if
+// that stopped it. But the same answer is given for a while for a table made a moment ago, so it is believed only when the table's own definition is
+// answered "not found" by the platform itself:
+//   GET /EntityDefinitions(LogicalName='contoso_item')?$select=LogicalName  ->  404 { "error": { "code": "0x...", "message": "..." } }
+// A table that is there, a refusal, a gateway's own 404 page and a read that fails prove nothing. `known` keeps each table's answer for the run, so
+// the views and charts of one table cost one read, and a run that finds every table there none.
+async function tableProvenGone(sdk, table, err, known) {
+  if (!table || serviceCodeOf(err) !== '0x80041102' || !errMsg(err).toLowerCase().includes(`'${table}' with namemapping`)) return false;
+  if (!known.has(table)) {
+    const client = sdk && requestClientOf(sdk);
+    const res = client ? await client.get(`/EntityDefinitions(LogicalName='${odataLit(table)}')?$select=LogicalName`).catch(() => null) : null;
+    const code = res && res.status === 404 && res.body && res.body.error ? res.body.error.code : null;
+    known.set(table, /^0x[0-9a-f]{8}$/i.test(String(code)));
+  }
+  return known.get(table);
+}
+
+module.exports = { guardedHandlers, tableProvenGone };
