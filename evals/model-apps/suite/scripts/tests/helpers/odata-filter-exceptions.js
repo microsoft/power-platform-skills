@@ -158,9 +158,9 @@ module.exports = {
     ["URL","name eq ","spelled(reference)"],
   ] },
   "engine/transport/teardown-inventory-reads.js": { why: "One table of fixed lists makes every filter: a name goes quoted with its quotes doubled, an id through odataGuid, and the whole filter is encoded.", sites: [
-    ["SDK","componenttype eq ","type"],
+    ["SDK","componenttype eq ","TYPE.sitemap"],
     ["SDK"," eq ","literal(value,ids)"],
-    ["URL","","encodeURIComponent(filterOf(list,values,unit))"],
+    ["URL","","encodeURIComponent(filterOf(list,values,one))"],
     ["URL","","encodeURIComponent(ROLE_USEodataGuid(id)))"],
   ] },
   "engine/verify/dashboard-checks.js": { why: "The ID column is selected from the fixed dashboard records map.", sites: [

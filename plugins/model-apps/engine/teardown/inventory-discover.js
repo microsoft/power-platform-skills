@@ -1,19 +1,24 @@
 'use strict';
 // The reads a hosted engine's teardown preview decides from (inventory.js), all made before it decides: `discoverInventory` answers its `facts`.
-// Every read is a plain GET of transport/teardown-inventory-reads.js. A read that is refused, fails, is cut off or malformed is a fact too, never an
-// empty list; only a cancellation ends the reading.
+// Every read is a plain GET of transport/teardown-inventory-reads.js, held to one check of whether it is whole (features/tables/list-pages.js). One that
+// is refused, fails, is cut off, malformed or contradicts itself is a fact too, never an empty list, and is kept in `facts.gaps`, where no later
+// decision takes it away. Only a cancellation ends the reading.
 //
-// What another app uses is read as pages of one list, whatever the number of apps. What still needs a component is one request for each component
-// that would be removed, by far the most of them, so those are read last, only for what is still to be removed by then, and a few at a time.
+// What other apps hold is asked for by the ids found here, so its cost follows the app and not the environment. What still needs a component is one
+// request for each component that would be removed, by far the most of them, so those are read last, only for what is still to be removed by then,
+// a few at a time, and not at all when they are more than the preview may send.
 
 const { pagesOf, rowOf } = require('../features/tables/list-pages.js');
-const { listPath, roleUsePath, choicePath, dependentsPath, CALLER_PATH, TYPE, summaryName, modelName, GUID } = require('../transport/teardown-inventory-reads.js');
-const { decideInventory, solutionRefusal, recordsOf } = require('./inventory.js');
+const { listPath, roleUsePath, choicePath, lookupPath, dependentsPath, rowIsWhole, CALLER_PATH, FLOW, summaryName, modelName, GUID } = require('../transport/teardown-inventory-reads.js');
+const { dashboardNameKey } = require('../contract/app-spec.js');
+const { decideInventory, solutionRefusal, appRefusal } = require('./inventory.js');
 
+// Logical requests: one the transport sends again after a throttled or lost answer is not counted twice.
 const MAX_REQUESTS = 1000;
-const NAMES_A_REQUEST = 20; // so that a URL stays well below what the service takes
+const NAMES_A_REQUEST = 20; // so that a URL stays well below what the service takes; a name may have a hundred characters and more, an id has 36
+const IDS_A_REQUEST = 50;
 const AT_A_TIME = 4;
-const NONE = Object.freeze({ rows: Object.freeze([]), complete: true, why: null });
+const UNKNOWN = Object.freeze({ rows: Object.freeze([]), complete: false, why: 'partial' });
 const low = (value) => (typeof value === 'string' ? value.toLowerCase() : '');
 const unique = (values) => [...new Set(values.filter((value) => typeof value === 'string' && value !== ''))];
 
@@ -25,114 +30,127 @@ async function inTurns(values, work) {
   const failed = lanes.find((one) => one.status === 'rejected');
   if (failed) throw failed.reason;
 }
+const batches = (values, size) => Array.from({ length: Math.ceil(values.length / size) }, (_, at) => values.slice(at * size, (at + 1) * size));
 
 /**
  * @param {ReadonlyArray<object>} plan the steps (plan.js planTeardown)
  * @param {object} spec the migrated spec, with its app and solution
  * @param {object} dataverse the read session's client
- * @param {{ solutionId: string, covers: ReadonlyArray<string> }} options the solution the host named; TABLE_ANSWER_COVERS (inventory-coverage.js)
- * @returns {Promise<{ refusal: object } | { facts: object, decided: object }>} `refusal`: solutionRefusal's, and then only the solution was read;
- *   `decided`: decideInventory's, over all of it
+ * @param {{ solutionId: string, appId: string, covers: ReadonlyArray<string> }} options the solution and app the host named; TABLE_ANSWER_COVERS (inventory-coverage.js)
+ * @returns {Promise<{ refusal: object } | { facts: object, decided: object }>} `refusal`: solutionRefusal's or appRefusal's, and then nothing more was
+ *   read; `decided`: decideInventory's, over all of it
  */
-async function discoverInventory(plan, spec, dataverse, { solutionId, covers }) {
-  const budget = { left: MAX_REQUESTS };
+async function discoverInventory(plan, spec, dataverse, { solutionId, appId, covers }) {
+  const budget = { left: MAX_REQUESTS, maximum: MAX_REQUESTS };
+  const gaps = [];
+  // Each read passes here: what was not read whole is a gap from then on.
+  const told = (name, read) => { if (read.why) gaps.push({ read: name, why: read.why, ...(read.limit ? { limit: read.limit } : {}) }); return read; };
+  const how = (name) => ({ budget, whole: (row) => rowIsWhole(name, row) });
+  const pages = async (name, path) => told(name, await pagesOf(dataverse, path, how(name)));
+  const row = async (name, path) => told(name, await rowOf(dataverse, path, how(name)));
   // One list over any number of values: whole only when every request of it was.
-  const list = async (name, values, unit) => {
+  const list = async (name, values, one) => {
+    const ids = values.every((value) => GUID.test(value));
     const all = { rows: [], complete: true, why: null };
-    const asked = unique(values);
-    for (let at = 0; at < asked.length && all.complete; at += NAMES_A_REQUEST) {
-      const read = await pagesOf(dataverse, listPath(name, asked.slice(at, at + NAMES_A_REQUEST), unit), budget);
-      all.rows.push(...read.rows);
-      Object.assign(all, { complete: read.complete, why: read.why });
-    }
+    const answers = [];
+    await inTurns(batches(unique(values), ids ? IDS_A_REQUEST : NAMES_A_REQUEST), async (some) => { if (!answers.some((read) => read.why)) answers.push(await pages(name, listPath(name, some, one))); });
+    for (const read of answers) { all.rows.push(...read.rows); if (read.why) Object.assign(all, { complete: false, why: read.why }); }
     return all;
   };
-  const whole = (name) => pagesOf(dataverse, listPath(name), budget);
+  const both = (first, second) => ({ rows: [...first.rows, ...second.rows], complete: first.complete && second.complete, why: first.why || second.why });
   const targets = (kind) => plan.filter((step) => step.kind === kind).map((step) => step.target);
   const named = (kind, member = 'name') => targets(kind).map((target) => target[member]);
 
-  const facts = { solution: await list('solution', named('solution', 'uniqueName')) };
-  const refusal = solutionRefusal(spec, facts, solutionId);
-  if (refusal) return { refusal };
+  // --- the solution and the app, each by the id the host named
+  const facts = { gaps, solution: await list('solution', named('solution', 'uniqueName')) };
+  let refusal = solutionRefusal(spec, facts, solutionId);
+  if (refusal) return { refusal: { ...refusal, gaps } };
+  const app = named('app', 'uniqueName');
+  facts.appSaved = await list('appSaved', app, appId);
+  facts.appPublished = await list('appPublished', app, appId);
+  refusal = appRefusal(facts, { appId, uniqueName: app[0] });
+  if (refusal) return { refusal: { ...refusal, gaps } };
   facts.components = await list('components', [solutionId]);
 
-  // --- the app, what apps hold, the navigation
-  const app = named('app', 'uniqueName');
-  facts.appSaved = await list('appSaved', app);
-  facts.appPublished = await list('appPublished', app);
-  facts.usage = await whole('usage');
-  const layers = new Set([...facts.appSaved.rows, ...facts.appPublished.rows].map((row) => low(row && row.appmoduleidunique)).filter(Boolean));
-  const maps = facts.usage.rows.filter((row) => row && row.componenttype === TYPE.sitemap && layers.has(low(row._appmoduleidunique_value)) && GUID.test(row.objectid)).map((row) => low(row.objectid));
-  // An app that names no navigation among its components may still have one, of its own name.
-  facts.sitemaps = maps.length
+  // --- the app's navigation: what each of its layers names, then those rows; one of its own name only when no layer names any
+  facts.links = await list('links', [...facts.appSaved.rows, ...facts.appPublished.rows].map((one) => low(one.appmoduleidunique)));
+  const maps = facts.links.rows.map((one) => low(one.objectid));
+  facts.sitemaps = maps.length || !facts.links.complete
     ? { saved: await list('sitemapSaved', maps), published: await list('sitemapPublished', maps) }
     : { saved: await list('sitemapNamedSaved', app), published: await list('sitemapNamedPublished', app) };
 
-  // --- the tables, and what is on those that are there
+  // --- the tables, the processes on them, and the tables in which process flows keep their rows; then what is on all of these
   const own = targets('table').filter((target) => target.existing !== true).map((target) => target.logical);
   const onTables = ['form', 'view', 'chart', 'businessRules', 'businessProcessFlows'].flatMap((kind) => named(kind, 'entity'));
-  facts.tables = await list('tables', [...named('table', 'logical'), ...onTables]);
-  const there = new Set(facts.tables.rows.map((row) => low(row && row.LogicalName)));
+  const tables = await list('tables', [...named('table', 'logical'), ...onTables]);
+  const there = new Set(tables.rows.map((one) => low(one.LogicalName)));
   const looked = unique([...own, ...onTables]).filter((table) => there.has(table));
-  for (const name of ['forms', 'views', 'charts', 'workflows']) facts[name] = await list(name, looked);
-  facts.buttons = await list('buttons', own.filter((table) => there.has(table)));
+  const workflows = await list('workflows', looked);
+  const flowNames = new Set(targets('businessProcessFlows').map((target) => dashboardNameKey(target.name)));
+  const backing = unique(workflows.rows.filter((one) => one.category === FLOW && one.type === 1 && flowNames.has(dashboardNameKey(one.name))).map((one) => low(one.uniquename))).filter((table) => !there.has(table));
+  facts.tables = both(tables, await list('tables', backing));
+  facts.workflows = both(workflows, await list('workflows', backing));
+  for (const name of ['forms', 'views', 'charts']) facts[name] = await list(name, [...looked, ...backing]);
+  facts.buttons = await list('buttons', [...own.filter((table) => there.has(table)), ...backing]);
   const summaries = named('aiSummary', 'entityLogicalName').filter((table) => there.has(table));
   facts.summaries = await list('summaries', summaries.map(summaryName));
   facts.models = await list('models', summaries.map(modelName));
-  // A process flow's rows are in a table named by the flow.
-  const flows = targets('businessProcessFlows').length ? facts.workflows.rows.filter((row) => row && row.category === 4 && row.type === 1).map((row) => low(row.uniquename)) : [];
-  const backing = await list('tables', flows.filter((table) => !there.has(table)));
-  facts.tables = { rows: [...facts.tables.rows, ...backing.rows], complete: facts.tables.complete && backing.complete, why: facts.tables.why || backing.why };
 
   // --- the rest by name
-  facts.relationships = await list('relationships', targets('relationship').filter((target) => target.existing !== true).map((target) => target.schemaName));
+  facts.relationships = await list('relationships', named('relationship', 'schemaName'));
+  // The lookup column of one that is on a table which stays is removed from it, so it is asked about like anything else.
+  facts.lookups = new Map();
+  await inTurns(facts.relationships.rows.filter((one) => one.ReferencingAttribute && !own.includes(low(one.ReferencingEntity))), async (one) => {
+    const read = await row('lookup', lookupPath(low(one.ReferencingEntity), low(one.ReferencingAttribute)));
+    facts.lookups.set(low(one.MetadataId), read);
+  });
   facts.webResources = await list('webResources', named('webResource'));
   facts.dashboards = await list('dashboards', named('dashboard'));
   facts.pinned = await list('pinned', [...named('dashboard', 'dashboardId'), ...named('form', 'formId')].map((id) => low(id).replace(/[{}]/g, '')).filter((id) => GUID.test(id)));
   facts.choices = new Map();
-  for (const target of targets('globalChoice')) if (target.existing !== true) facts.choices.set(target.name, await rowOf(dataverse, choicePath(target.name), budget));
+  await inTurns(targets('globalChoice').filter((target) => target.existing !== true), async ({ name }) => { facts.choices.set(name, await row('choice', choicePath(name))); });
   await discoverRoles();
 
-  // --- what still needs each thing that would be removed
+  // --- which apps hold what would be removed, or changed; then what still needs it
+  const { uses } = decideInventory(plan, spec, facts, { covers });
+  facts.usage = { ...(await list('usage', uses)), asked: new Set(uses) };
   const { asks } = decideInventory(plan, spec, facts, { covers });
-  const dependents = new Map();
-  await inTurns(asks, async ({ id, type }) => {
-    const read = await rowOf(dataverse, dependentsPath(id, type), budget);
-    // One page answers it. A link would say that there are more, and an answer that is no list says nothing.
-    const whole = !read.why && read.row !== null && Array.isArray(read.row.value) && read.row['@odata.nextLink'] === undefined;
-    dependents.set(id, { rows: whole ? read.row.value : [], complete: whole, why: whole ? null : read.why || 'partial' });
-  });
-  facts.dependents = dependents;
+  facts.dependents = new Map();
+  if (asks.length > budget.left) told('dependents', { why: 'limit', limit: { kind: 'requests', maximum: MAX_REQUESTS, observed: MAX_REQUESTS - budget.left + asks.length } });
+  else await inTurns(asks, async ({ id, type }) => { facts.dependents.set(id, await pages('dependents', dependentsPath(id, type))); });
 
-  // The names of the other apps, only of those that hold something found here. One that cannot be read is an app without a name.
   const decided = decideInventory(plan, spec, facts, { covers });
+  // The names of the other apps, only of those that hold something found here. They decide nothing, so one that cannot be read is no gap: it is an
+  // app without a name.
   const others = unique(decided.items.flatMap((item) => [...item.usedBy])).filter((id) => GUID.test(id));
   facts.layerNames = new Map();
   for (const name of ['layersPublished', 'layersSaved']) {
-    for (const row of (await list(name, others)).rows) if (row && GUID.test(row.appmoduleidunique) && GUID.test(row.appmoduleid)) facts.layerNames.set(low(row.appmoduleidunique), { id: low(row.appmoduleid), name: typeof row.name === 'string' ? row.name : undefined });
+    for (const some of batches(others, IDS_A_REQUEST)) {
+      for (const one of (await pagesOf(dataverse, listPath(name, some), how(name))).rows) facts.layerNames.set(low(one.appmoduleidunique), { id: low(one.appmoduleid), name: one.name });
+    }
   }
   return { facts, decided };
 
-  // Roles by name in the business unit of their persona, or the root one; then, for each that carries the marker, the apps it is linked to.
+  // Roles by name in the business unit of their persona, or the root one; then the apps each is linked to, in both layers.
   async function discoverRoles() {
     const roles = targets('role');
     facts.roles = new Map();
     facts.roleUse = new Map();
     if (roles.length === 0) return;
-    facts.caller = await rowOf(dataverse, CALLER_PATH, budget);
-    for (const unit of new Set(roles.map((target) => low(target.businessUnitId)))) {
+    facts.caller = await row('caller', CALLER_PATH);
+    for (const unit of new Set(roles.map((target) => low(target.businessUnitId).replace(/[{}]/g, '')))) {
       let id = GUID.test(unit) ? unit : null;
-      let failed = { ...NONE, complete: false, why: 'partial' };
+      let read = UNKNOWN;
       if (unit === '') {
-        const root = await whole('rootUnit');
-        const units = recordsOf(root, 'businessunitid');
-        if (root.complete && units.complete && units.byId.size === 1) [id] = units.byId.keys(); else failed = { ...failed, why: units.why || 'partial' };
+        const root = await pages('rootUnit', listPath('rootUnit'));
+        if (root.complete && root.rows.length === 1) id = low(root.rows[0].businessunitid);
+        else read = root.why ? { ...UNKNOWN, why: root.why } : told('rootUnit', { ...UNKNOWN, why: 'ambiguous' });
       }
-      const read = id === null ? failed : await list('roles', roles.filter((target) => low(target.businessUnitId) === unit).map((target) => target.name), id);
+      if (id !== null) read = await list('roles', roles.filter((target) => low(target.businessUnitId).replace(/[{}]/g, '') === unit).map((target) => target.name), id);
       facts.roles.set(unit, read);
-      for (const role of unique(read.rows.map((row) => low(row && row.roleid))).filter((one) => GUID.test(one))) {
-        facts.roleUse.set(role, { saved: await pagesOf(dataverse, roleUsePath('saved', role), budget), published: await pagesOf(dataverse, roleUsePath('published', role), budget) });
-      }
+      await inTurns(unique(read.rows.map((one) => low(one.roleid))), async (role) => {
+        facts.roleUse.set(role, { saved: await pages('roleUse', roleUsePath('saved', role)), published: await pages('roleUse', roleUsePath('published', role)) });
+      });
     }
   }
 }

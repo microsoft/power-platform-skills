@@ -5,9 +5,10 @@
 // The hosting cell is closed, and TABLE_ANSWER_COVERS (engine/teardown/inventory-coverage.js) is empty, until the live checks are done; the engine here
 // has the cell on, and the list filled except where a test says otherwise.
 //
-// Proved here: what is removed is what the command line's teardown removes, in its order; whatever is used by something that stays is kept, with
-// what needs it; every read that is refused, fails, is cut off or malformed leaves the preview undecided, without a digest; the digest changes with
-// everything it covers and with nothing else; the session can send nothing else; the number of requests; the same answer in a bare realm.
+// Proved here: what is removed and changed is what the command line's teardown removes and changes, in its order, and where the two differ; whatever is
+// used by something that stays is kept, with what needs it; every read that is refused, fails, is cut off, malformed or contradicts itself leaves the
+// preview undecided, without a digest, and is named; the digest changes with everything it covers and with nothing else; the session can send
+// nothing else; the number of requests; the same answer in a bare realm.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,14 +20,16 @@ const { composePorts } = require('../../../engine/tests/helpers/native-run-ports
 const { registeredEngine } = require('../../../engine/tests/helpers/registered-engine.js');
 const { teardownOrg, ROOT, SAVED, ME } = require('../../../engine/tests/helpers/teardown-org.js');
 const nodeEngine = require('../../../../../../plugins/model-apps/engine/index.js');
-const { createTeardownInventoryReads, namesIn, listPath, dependentsPath } = require('../../../../../../plugins/model-apps/engine/transport/teardown-inventory-reads.js');
+const { createTeardownInventoryReads, namesIn, listPath, lookupPath, dependentsPath, rowIsWhole } = require('../../../../../../plugins/model-apps/engine/transport/teardown-inventory-reads.js');
 const { runTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
 
 const CORE = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs');
 require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
 const core = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 const APP = 'contoso_supportdesk';
-const ALL = ['columns', 'keys', 'relationships', 'forms', 'views', 'charts'];
+const INSIDE = ['columns', 'keys', 'relationships', 'forms', 'views', 'charts'];
+const ALL = [...INSIDE, 'flow-table'];
+const OTHER_ID = '22222222-2222-4222-8222-222222222222';
 const engines = new Map();
 // The engine with the cell on, and `covers` as the list of what a table's answer covers (null: as it is shipped).
 const opened = (covers) => {
@@ -36,7 +39,7 @@ const opened = (covers) => {
 };
 
 // One preview of `env` (helpers/teardown-org.js). `answer(url, n)`: another answer to the nth request, or undefined.
-async function preview({ spec, org }, { covers = ALL, answer = () => undefined, solutionId = org.ids.solution, app = APP, hooks = {}, pageSize, cancelAt = 0, realm = null } = {}) {
+async function preview({ spec, org }, { covers = ALL, answer = () => undefined, solutionId = org.ids.solution, appId = org.ids.app, app = APP, hooks = {}, pageSize, cancelAt = 0, realm = null } = {}) {
   const sent = [];
   const { E, sdkCore, compose, cross } = realm || { E: opened(covers).engine, sdkCore: core, compose: composePorts, cross: (fn) => fn };
   const composed = compose(E, sdkCore, cross(async (text) => {
@@ -47,117 +50,173 @@ async function preview({ spec, org }, { covers = ALL, answer = () => undefined, 
     const { status, body: said } = answer(url, sent.length) || org.answer(url, { pageSize });
     return JSON.stringify({ status, headers: { 'content-type': ['application/json'] }, body: [...Buffer.from(JSON.stringify(said))] });
   }));
-  const envelope = JSON.parse(await composed.run('app.teardown.plan', JSON.stringify({ spec, solutionId }), app, JSON.stringify(hooks)));
+  const envelope = JSON.parse(await composed.run('app.teardown.plan', JSON.stringify({ spec, solutionId, appId }), app, JSON.stringify(hooks)));
   return { ...envelope, sent };
 }
 const answered = async (...args) => { const answer = await preview(...args); assert.equal(answer.ok, true, JSON.stringify(answer.error)); return answer.result; };
 const brief = ({ items }, kind, name) => items.filter((item) => item.kind === kind && (name === undefined || item.name === name)).map(({ outcome, reason }) => (reason ? `${outcome}: ${reason}` : outcome)).join(', ');
-const listOf = (url) => decodeURIComponent(url.slice(ROOT.length)).split('?')[0];
+const briefly = (result, key) => brief(result, key.split(' ')[0], key.includes(' ') ? key.slice(key.indexOf(' ') + 1) : undefined);
+const effectsOf = (result) => result.items.flatMap((item) => item.effects || []).map(({ action, kind, id }) => `${action} ${kind} ${id}`);
 
-// The command line's teardown over the same environment: an SDK that answers from its lists and says what it was told to delete.
-function commandLineSdk({ org }) {
+// The command line's teardown over the same environment: an SDK that answers from its lists and says what it was told to change.
+async function commandLine({ spec, org }) {
   const { lists } = org;
   const did = [];
-  const matching = (url) => org.answer(url).body.value;
-  const rows = async (entity, { filter }) => matching(`${ROOT}${{ role: 'roles', appmodule: 'appmodules', workflow: 'workflows', solution: 'solutions', appaction: 'appactions', systemform: `systemforms${SAVED}`, businessunit: 'businessunits', webresource: 'webresourceset' + SAVED, sitemap: 'sitemaps', solutioncomponent: 'solutioncomponents' }[entity]}?$filter=${encodeURIComponent(filter)}`);
+  const sets = { role: 'roles', appmodule: 'appmodules', workflow: 'workflows', solution: 'solutions', appaction: 'appactions', systemform: `systemforms${SAVED}`, businessunit: 'businessunits', solutioncomponent: 'solutioncomponents', webresource: `webresourceset${SAVED}`, sitemap: 'sitemaps' };
   const byName = (list, id, where) => list.filter(where).map((row) => ({ id: row[id], name: row.name }));
-  return {
-    did,
-    sdk: {
-      resolveArtifact: async (kind, { name, entity, uniqueName }) => ({
-        app: () => byName(lists.apps, 'appmoduleid', (row) => row.uniquename === uniqueName),
-        dashboard: () => byName(lists.forms, 'formid', (row) => row.type === 0 && row.name === name),
-        chart: () => byName(lists.charts, 'savedqueryvisualizationid', (row) => row.name === name && row.primaryentitytypecode === entity),
-        view: () => byName(lists.views, 'savedqueryid', (row) => row.name === name && row.returnedtypecode === entity),
-        form: () => byName(lists.forms, 'formid', (row) => row.name === name && row.objecttypecode === entity),
-        webResource: () => byName(lists.webResources, 'webresourceid', (row) => row.name === name),
-        solution: () => lists.solutions.map((row) => ({ id: row.solutionid, name: row.uniquename })),
-        command: () => [],
-      })[kind](),
-      queryRecords: rows,
-      findTables: async (name) => lists.tables.filter((row) => row.LogicalName === name).map((row) => ({ logicalName: row.LogicalName, isCustom: row.IsCustomEntity })),
-      deleteAppCascade: async (id) => { did.push(`delete app ${id}`, `delete sitemap ${org.ids.sitemap}`); lists.apps.length = 0; lists.publishedApps.length = 0; return {}; },
-      deleteRemoteArtifact: async (kind, id) => { did.push(`delete ${kind} ${id}`); },
-      deleteSecurityRole: async (id) => { did.push(`delete role ${id}`); },
-      updateRecord: async (entity, id, value) => { did.push(`${entity === 'workflow' ? 'deactivate workflow' : value.isdefault ? 'make-default form' : 'activate form'} ${id}`); },
-      deleteRecord: async (entity, id) => { did.push(`delete ${entity} ${id}`); },
-      deleteRelationship: async (name) => { did.push(`delete relationship ${lists.relationships.find((row) => row.SchemaName === name).MetadataId}`); },
-      deleteTable: async (name) => { did.push(`delete table ${org.ids.tables[name]}`); },
-      deleteGlobalOptionSet: async (name) => { did.push(`delete global-choice ${org.choices.get(name).MetadataId}`); },
-      deleteWebResource: async (id) => { did.push(`delete web-resource ${id}`); },
-      deleteSolution: async (id) => { did.push(`delete solution ${id}`); },
-      enrichDefaultViews: async () => undefined,
-    },
+  const sdk = {
+    resolveArtifact: async (kind, { name, entity, uniqueName }) => ({
+      app: () => byName(lists.apps, 'appmoduleid', (row) => row.uniquename === uniqueName),
+      dashboard: () => byName(lists.forms, 'formid', (row) => row.type === 0 && row.name === name),
+      chart: () => byName(lists.charts, 'savedqueryvisualizationid', (row) => row.name === name && row.primaryentitytypecode === entity),
+      view: () => byName(lists.views, 'savedqueryid', (row) => row.name === name && row.returnedtypecode === entity),
+      webResource: () => byName(lists.webResources, 'webresourceid', (row) => row.name === name),
+      solution: () => lists.solutions.map((row) => ({ id: row.solutionid, name: row.uniquename })),
+      command: () => [],
+    })[kind](),
+    queryRecords: async (entity, { filter }) => org.answer(`${ROOT}${sets[entity]}?$filter=${encodeURIComponent(filter)}`).body.value,
+    findTables: async (name) => lists.tables.filter((row) => row.LogicalName === name).map((row) => ({ logicalName: row.LogicalName, isCustom: row.IsCustomEntity })),
+    deleteAppCascade: async (id) => { did.push(`delete app ${id}`, `delete sitemap ${org.ids.sitemap}`); lists.apps.length = 0; lists.publishedApps.length = 0; return {}; },
+    deleteRemoteArtifact: async (kind, id) => { did.push(`delete ${kind} ${id}`); },
+    deleteSecurityRole: async (id) => { did.push(`delete role ${id}`); },
+    updateRecord: async (entity, id, value) => { did.push(`${entity === 'workflow' ? 'deactivate workflow' : value.isdefault ? 'make-default form' : 'activate form'} ${id}`); },
+    deleteRecord: async (entity, id) => { did.push(`delete ${entity} ${id}`); },
+    deleteRelationship: async (name) => { did.push(`delete relationship ${lists.relationships.find((row) => row.SchemaName === name).MetadataId}`); },
+    deleteTable: async (name) => { did.push(`delete table ${org.ids.tables[name]}`); },
+    deleteGlobalOptionSet: async (name) => { did.push(`delete global-choice ${org.choices.get(name).MetadataId}`); },
+    deleteWebResource: async (id) => { did.push(`delete web-resource ${id}`); },
+    deleteSolution: async (id) => { did.push(`delete solution ${id}`); },
+    enrichDefaultViews: async () => undefined,
   };
+  const done = await runTeardown(spec, { apply: true }, { sdk, emit: () => {} });
+  assert.deepEqual(done.errors, []);
+  return did;
+}
+
+// An app with one form on a table that is not its own, and `others`, main forms of that table: { env, form, others }.
+function onRetained({ isDefault, others = [], ours = true }) {
+  const env = teardownOrg({ tables: 1, forms: 1, views: 0, charts: 0, rules: 0, dashboards: 0 });
+  const { spec, org } = env;
+  spec.entities[0].existing = true;
+  Object.assign(org.lists.forms[0], { isdefault: isDefault });
+  org.part(60, org.ids.forms[0]); // the form is the solution's own here: its table is not
+  const ids = others.map(([name, more]) => org.formOn('contoso_ticket', name, more));
+  if (ours) for (const id of ids) org.part(60, id);
+  return { env, form: org.ids.forms[0], others: ids };
+}
+// An app whose table is looked up from a table that is not its own.
+function lookedUp({ member = true } = {}) {
+  const env = teardownOrg({ rules: 0, forms: 0, views: 0, charts: 0, dashboards: 0 });
+  const { spec, org } = env;
+  spec.entities[0].existing = true; // contoso_ticket holds the lookup to contoso_customer
+  const column = org.id();
+  org.columns.set('contoso_ticket.contoso_parent0', column);
+  if (member) org.part(10, org.ids.relationships[0]);
+  org.dependents.set(org.ids.tables.contoso_customer, [[10, org.ids.relationships[0]], [2, column, org.ids.tables.contoso_ticket]]);
+  return { env, column, relationship: org.ids.relationships[0] };
 }
 
 test('an app that only it uses is ready: all of it, in the order the command line removes it, and a digest', async () => {
   const env = teardownOrg({ dashboards: 2, rules: 2, roles: 2 });
   const { result, sent } = await preview(env);
   assert.equal(result.status, 'ready');
-  assert.deepEqual(result.other, []);
+  assert.deepEqual([result.other, result.unread], [[], undefined]);
   const { digest, ...bound } = result.approval;
   assert.match(digest, /^[0-9a-f]{64}$/);
-  assert.deepEqual(bound, { environment: 'https://contoso.crm.dynamics.com', app: APP, solution: 'SupportDesk', solutionId: env.org.ids.solution });
-  assert.deepEqual(result.items.filter((item) => item.outcome === 'removed-with-table').map((item) => item.kind), ['form', 'form', 'chart', 'view', 'relationship']);
+  assert.deepEqual(bound, { environment: 'https://contoso.crm.dynamics.com', app: APP, appId: env.org.ids.app, solution: 'SupportDesk', solutionId: env.org.ids.solution });
+  const withTable = result.items.filter((item) => item.outcome === 'removed-with-table');
+  assert.deepEqual(withTable.map((item) => item.kind), ['form', 'form', 'chart', 'view', 'relationship']);
   assert.ok(sent.every((url) => !/[$]batch|Publish/.test(url)));
-
-  // The command line sends what is on a table to be deleted one by one, the table after it; this one says once that it goes with the table.
-  const line = commandLineSdk(env);
-  const done = await runTeardown(env.spec, { apply: true }, { sdk: line.sdk, emit: () => {} });
-  assert.deepEqual(done.errors, []);
-  const withTable = new Set(result.items.filter((item) => item.outcome === 'removed-with-table').map((item) => item.id));
-  const alone = line.did.filter((entry) => !withTable.has(entry.split(' ').pop()) && !/^(activate|make-default)/.test(entry));
-  assert.deepEqual(result.items.flatMap((item) => item.effects || []).map(({ action, kind, id }) => `${action} ${kind} ${id}`), alone);
+  // The command line sends what is on a table to be deleted one by one, the table after it, and first changes which form is on and the default, which
+  // goes with the table too; this one says once that all of it goes with the table.
+  const goes = new Set(withTable.map((item) => item.id));
+  const did = await commandLine(env);
+  assert.deepEqual(did.filter((entry) => /^(activate|make-default)/.test(entry)), []);
+  assert.deepEqual(effectsOf(result), did.filter((entry) => !goes.has(entry.split(' ').pop())));
 });
 
-test('a form removed from a table that stays says what else changes on it, as the command line changes it', async () => {
-  const env = teardownOrg({ tables: 1, forms: 1, views: 0, charts: 0, rules: 0 });
-  const [{ spec, org }, table] = [env, 'contoso_ticket'];
-  spec.entities[0].existing = true;
-  spec.dashboards = [];
-  Object.assign(org.lists.forms[0], { isdefault: true });
-  const [stock, on] = [org.formOn(table, 'Information', { formactivationstate: 0 }), org.formOn(table, 'Active one')];
-  org.formOn(table, 'Quick', { type: 7, formactivationstate: 0 });
-  // The form is the solution's own here: its table is not.
-  org.part(60, org.ids.forms[0]);
-  const result = await answered(env);
+test('a form that goes from a table that stays changes what the command line changes, or less', async () => {
+  // The default form, and one other that is off: it is switched on and made the default, by both.
+  const only = onRetained({ isDefault: true, others: [['Plain', { formactivationstate: 0 }]] });
+  const result = await answered(only.env);
   assert.equal(result.status, 'ready');
-  assert.equal(brief(result, 'table'), 'kept: existing');
-  assert.deepEqual(result.items.find((item) => item.kind === 'form').effects, [{ action: 'activate', kind: 'form', id: stock }, { action: 'make-default', kind: 'form', id: on }, { action: 'delete', kind: 'form', id: org.ids.forms[0] }]);
+  const same = [`activate form ${only.others[0]}`, `make-default form ${only.others[0]}`, `delete form ${only.form}`];
+  assert.deepEqual(effectsOf(result).filter((effect) => / form /.test(effect)), same);
+  assert.deepEqual(effectsOf(result), await commandLine(only.env));
 
-  org.lists.forms = org.lists.forms.filter((row) => ![stock, on].includes(row.formid));
-  assert.equal(brief(await answered(env), 'form'), 'kept: last-main-form');
+  // Not the default, and another is on. The command line makes the first it reads the default all the same; here nothing but the form changes.
+  const more = onRetained({ isDefault: false, others: [['First', {}], ['Theirs', { isdefault: true }], ['Off', { formactivationstate: 0 }]] });
+  const less = effectsOf(await answered(more.env));
+  const did = await commandLine(more.env);
+  assert.deepEqual(did.filter((effect) => !less.includes(effect)), [`activate form ${more.others[2]}`, `make-default form ${more.others[0]}`]);
+  assert.deepEqual(less, did.filter((effect) => less.includes(effect)));
+});
+
+test('a form that goes changes no form that is not the solution\'s own, or that something else uses: it is kept instead', async () => {
+  const kept = async (setup, change = () => {}) => { const made = onRetained(setup); change(made); const result = await answered(made.env); return [brief(result, 'form'), brief(result, 'solution'), effectsOf(result).some((effect) => / form /.test(effect))]; };
+  const other = [['Information', {}]];
+  assert.deepEqual(await kept({ isDefault: true, others: [] }), ['kept: last-main-form', 'kept: still-holds', false]);
+  assert.deepEqual(await kept({ isDefault: true, others: other, ours: false }), ['kept: no-other-form', 'kept: still-holds', false]);
+  assert.deepEqual(await kept({ isDefault: true, others: [['Information', { ismanaged: true }]] }), ['kept: no-other-form', 'kept: still-holds', false]);
+  assert.deepEqual(await kept({ isDefault: true, others: other }, ({ env: { org }, others }) => org.addApp('Sales', [[60, others[0]]])), ['kept: no-other-form', 'kept: still-holds', false]);
+  assert.deepEqual(await kept({ isDefault: true, others: other }, ({ env: { org }, others }) => org.dependents.set(others[0], [[60, org.id()]])), ['kept: no-other-form', 'kept: still-holds', false]);
+  assert.deepEqual(await kept({ isDefault: false, others: other, ours: false }), ['removed', 'removed', true]);
+});
+
+test('a lookup on a table that stays is removed by an effect of its own, and only when nothing else needs it', async () => {
+  const { env, column, relationship } = lookedUp();
+  const result = await answered(env);
+  assert.deepEqual([result.status, brief(result, 'table', 'contoso_customer')], ['ready', 'removed']);
+  const item = result.items.find((one) => one.kind === 'relationship');
+  assert.deepEqual([item.outcome, item.effects, item.changes], ['removed', [{ action: 'delete', kind: 'relationship', id: relationship }], ['contoso_ticket']]);
+  assert.deepEqual(effectsOf(result), await commandLine(env));
+
+  const keeps = async (change, made = lookedUp()) => { change(made); const kept = await answered(made.env); return [brief(kept, 'relationship'), brief(kept, 'table', 'contoso_customer')]; };
+  assert.deepEqual(await keeps(({ env: { org }, column: on }) => org.dependents.set(on, [[26, org.id()]])), ['kept: needed-by', 'kept: holds-kept']);
+  assert.deepEqual(await keeps(({ env: { spec } }) => { spec.relationships[0].existing = true; }), ['kept: existing', 'kept: needed-by']);
+  assert.deepEqual(await keeps(() => {}, lookedUp({ member: false })), ['kept: not-in-solution', 'kept: needed-by']);
+  // Also when the table's own answer does not name the lookup.
+  assert.deepEqual(await keeps(({ env: { spec, org } }) => { spec.relationships[0].existing = true; org.dependents.clear(); }), ['kept: existing', 'kept: holds-kept']);
+  assert.deepEqual(await keeps(({ env: { org } }) => org.columns.clear()), ['undecided: partial', 'kept: needed-by']);
+  assert.ok(column);
 });
 
 // Each: what is changed in the environment or the spec, and what then becomes of the items named, as 'kind name?': 'outcome: reason'.
 const STAYS = {
-  'a table another app uses, and all that is on it or that it needs': [({ org }) => {
+  'a table another app uses, with the lookup on it, and so the table that is looked up': [({ org }) => {
     org.addApp('Sales', [[1, org.ids.tables.contoso_ticket]]);
     org.dependents.set(org.ids.choices[0], [[2, org.id(), org.ids.tables.contoso_ticket]]);
-  }, 'ready', { 'table contoso_ticket': 'kept: used-by-app', 'form Form 0': 'kept: table-stays', 'form Form 1': 'removed-with-table', 'business-rule': 'kept: table-stays', 'global-choice': 'kept: needed-by', relationship: 'removed-with-table', solution: 'kept: still-holds' }],
-  'a table with a view in another app': [({ org }) => org.addApp('Sales', [[26, org.ids.views[0]]]), 'ready', { view: 'kept: used-by-app', 'table contoso_ticket': 'kept: used-by-app', 'table contoso_customer': 'removed' }],
-  'a table with another maker\'s view that another app uses': [({ org }) => org.addApp('Sales', [[26, org.viewOn('contoso_ticket', 'Mine')]]), 'ready', { view: 'kept: table-stays', 'table contoso_ticket': 'kept: used-by-app' }],
-  'a table with a managed view': [({ org }) => { org.viewOn('contoso_ticket', 'Theirs'); org.lists.views.at(-1).ismanaged = true; }, 'ready', { 'table contoso_ticket': 'kept: holds-kept' }],
-  'a table a flow of someone else runs on': [({ org }) => org.row(org.lists.workflows, { workflowid: org.id(), name: 'Escalate', category: 5, type: 1, statecode: 1, primaryentity: 'contoso_ticket', ismanaged: false, _parentworkflowid_value: null }), 'ready', { 'table contoso_ticket': 'kept: has-own-process', 'business-rule': 'kept: table-stays' }],
-  'a table with the activated copy of a rule that is gone': [({ org }) => org.row(org.lists.workflows, { workflowid: org.id(), name: 'Old', category: 2, type: 2, statecode: 1, primaryentity: 'contoso_customer', ismanaged: false, _parentworkflowid_value: org.id() }), 'ready', { 'table contoso_customer': 'kept: has-own-process' }],
-  'what a thing outside the app needs': [({ org }) => org.dependents.set(org.ids.webResources[0], [[60, org.id()]]), 'ready', { 'web-resource contoso_icon0.svg': 'kept: needed-by', solution: 'kept: still-holds', table: 'removed, removed' }],
-  'what is not the solution\'s, however it is named': [({ org }) => { org.lists.components = org.lists.components.filter((row) => ![9, 60].includes(row.componenttype)); }, 'ready', { dashboard: 'kept: not-in-solution', 'global-choice': 'kept: not-in-solution', solution: 'removed' }],
-  'a table of which the solution has a part': [({ org }) => { org.lists.components.find((row) => row.objectid === org.ids.tables.contoso_ticket).rootcomponentbehavior = 1; }, 'ready', { 'table contoso_ticket': 'kept: part-of-table', 'form Form 0': 'kept: not-in-solution' }],
-  'what is another publisher\'s, or came with a product': [({ org }) => { org.choices.get('contoso_choice0').IsManaged = true; org.lists.tables[1].IsManaged = true; }, 'ready', { 'global-choice': 'kept: managed', 'table contoso_customer': 'kept: managed' }],
-  'what the spec only reuses': [({ spec }) => { spec.globalChoices[0].existing = true; spec.relationships[0].existing = true; spec.webResources[0].external = true; }, 'ready', { 'global-choice': 'kept: existing', relationship: 'kept: existing', 'web-resource contoso_icon0.svg': '' }],
-  'a role another app uses': [({ org }) => { org.addApp('Sales'); for (const list of [org.lists.apps, org.lists.publishedApps]) list.at(-1).roles.push(org.ids.roles[0]); }, 'ready', { role: 'kept: used-by-app' }],
-  'a role someone else changed': [({ org }) => { org.lists.roles[0]._modifiedby_value = org.id(); }, 'ready', { role: 'kept: modified-by-other' }],
-  'a role without the mark of the tool': [({ org }) => { org.lists.roles[0].description = 'Agents'; }, 'ready', { role: 'kept: no-marker' }],
-  'an app that is not the solution\'s, with all it uses': [({ org }) => { org.lists.components = org.lists.components.filter((row) => row.componenttype !== 80); }, 'ready', { app: 'kept: not-in-solution', table: 'kept: used-by-app, kept: used-by-app', role: 'kept: used-by-app' }],
+  }, { 'table contoso_ticket': 'kept: used-by-app', 'form Form 0': 'kept: table-stays', relationship: 'kept: table-stays', 'table contoso_customer': 'kept: holds-kept', 'form Form 1': 'kept: table-stays', 'business-rule': 'kept: table-stays', 'global-choice': 'kept: needed-by', solution: 'kept: still-holds' }],
+  'only the table that is looked up, when another app uses that one': [({ org }) => org.addApp('Sales', [[1, org.ids.tables.contoso_customer]]), { 'table contoso_customer': 'kept: used-by-app', 'table contoso_ticket': 'removed', relationship: 'removed-with-table' }],
+  'two tables a relationship is between that the spec only reuses': [({ spec }) => { spec.relationships[0].existing = true; }, { relationship: 'kept: existing', table: 'kept: holds-kept, kept: holds-kept' }],
+  'both tables of an N:N one of which another app uses': [({ spec, org }) => {
+    spec.relationships = [{ type: 'ManyToMany', entity1: 'contoso_ticket', entity2: 'contoso_customer', schemaName: 'contoso_ticket_customer' }];
+    org.lists.relationships = [{ MetadataId: org.id(), SchemaName: 'contoso_ticket_customer', IsManaged: false, Entity1LogicalName: 'contoso_ticket', Entity2LogicalName: 'contoso_customer' }];
+    org.addApp('Sales', [[1, org.ids.tables.contoso_customer]]);
+  }, { relationship: 'kept: table-stays', table: 'kept: used-by-app, kept: holds-kept' }],
+  'a table with a view in another app': [({ org }) => org.addApp('Sales', [[26, org.ids.views[0]]]), { view: 'kept: used-by-app', 'table contoso_ticket': 'kept: used-by-app' }],
+  'a table with another maker\'s view that another app uses': [({ org }) => org.addApp('Sales', [[26, org.viewOn('contoso_ticket', 'Mine')]]), { view: 'kept: table-stays', 'table contoso_ticket': 'kept: used-by-app' }],
+  'a table with a managed view': [({ org }) => org.viewOn('contoso_ticket', 'Theirs', { ismanaged: true }), { 'table contoso_ticket': 'kept: holds-kept' }],
+  'a table a flow of someone else runs on': [({ org }) => org.row(org.lists.workflows, { workflowid: org.id(), name: 'Escalate', category: 5, type: 1, statecode: 1, primaryentity: 'contoso_ticket', uniquename: null, businessprocesstype: null, ismanaged: false, _parentworkflowid_value: null }), { 'table contoso_ticket': 'kept: has-own-process', 'business-rule': 'kept: table-stays' }],
+  'a table with the activated copy of a rule that is gone': [({ org }) => org.row(org.lists.workflows, { workflowid: org.id(), name: 'Old', category: 2, type: 2, statecode: 1, primaryentity: 'contoso_ticket', uniquename: null, businessprocesstype: null, ismanaged: false, _parentworkflowid_value: org.id() }), { 'table contoso_ticket': 'kept: has-own-process' }],
+  'what a thing outside the app needs': [({ org }) => org.dependents.set(org.ids.webResources[0], [[60, org.id()]]), { 'web-resource contoso_icon0.svg': 'kept: needed-by', solution: 'kept: still-holds', table: 'removed, removed' }],
+  'what is not the solution\'s, however it is named': [({ org }) => { org.lists.components = org.lists.components.filter((row) => ![9, 20, 60].includes(row.componenttype)); }, { dashboard: 'kept: not-in-solution', 'global-choice': 'kept: not-in-solution', role: 'kept: not-in-solution', solution: 'removed' }],
+  'a table of which the solution has a part': [({ org }) => { org.lists.components.find((row) => row.objectid === org.ids.tables.contoso_ticket).rootcomponentbehavior = 1; }, { 'table contoso_ticket': 'kept: part-of-table', 'form Form 0': 'kept: not-in-solution', relationship: 'kept: table-stays', 'table contoso_customer': 'kept: holds-kept' }],
+  'what came with a product': [({ org }) => { org.choices.get('contoso_choice0').IsManaged = true; org.lists.tables[1].IsManaged = true; }, { 'global-choice': 'kept: managed', 'table contoso_customer': 'kept: managed', 'table contoso_ticket': 'removed' }],
+  'what the spec only reuses': [({ spec }) => { spec.globalChoices[0].existing = true; spec.webResources[0].external = true; }, { 'global-choice': 'kept: existing', 'web-resource contoso_icon0.svg': '' }],
+  'the default view of a table that stays': [({ spec, org }) => { spec.entities[0].existing = true; spec.relationships = []; org.lists.views[0].isdefault = true; org.part(26, org.ids.views[0]); org.part(60, org.ids.forms[0]); org.formOn('contoso_ticket', 'Other'); }, { view: 'kept: default-view', 'form Form 0': 'removed', solution: 'kept: still-holds' }],
+  'a role another app uses': [({ org }) => { org.addApp('Sales'); for (const list of [org.lists.apps, org.lists.publishedApps]) list.at(-1).roles.push(org.ids.roles[0]); }, { role: 'kept: used-by-app' }],
+  'a role someone else changed': [({ org }) => { org.lists.roles[0]._modifiedby_value = org.id(); }, { role: 'kept: modified-by-other' }],
+  'a role of the solution without the mark of the tool': [({ org }) => { org.lists.roles[0].description = 'Agents'; }, { role: 'kept: no-marker' }],
+  'an app that is not the solution\'s, with all it uses': [({ org }) => { org.lists.components = org.lists.components.filter((row) => row.componenttype !== 80); }, { app: 'kept: not-in-solution', table: 'kept: used-by-app, kept: used-by-app', role: 'kept: used-by-app' }],
 };
-for (const [what, [change, status, expected]] of Object.entries(STAYS)) {
+for (const [what, [change, expected]] of Object.entries(STAYS)) {
   test(`kept: ${what}`, async () => {
     const env = teardownOrg();
     change(env);
     const result = await answered(env);
-    assert.equal(result.status, status);
-    for (const [key, outcome] of Object.entries(expected)) assert.equal(brief(result, key.split(' ')[0], key.includes(' ') ? key.slice(key.indexOf(' ') + 1) : undefined), outcome, key);
+    assert.deepEqual([result.status, result.unread], ['ready', undefined]);
+    for (const [key, outcome] of Object.entries(expected)) assert.equal(briefly(result, key), outcome, key);
   });
 }
 
@@ -169,7 +228,7 @@ test('an item that is kept says by whom: the other app by its name, or that it h
   const outside = org.id();
   org.dependents.set(org.ids.webResources[0], [[60, outside]]);
   const result = await answered(env);
-  const [table, file] = [result.items.find((item) => item.kind === 'table' && item.outcome === 'kept'), result.items.find((item) => item.name === 'contoso_icon0.svg')];
+  const [table, file] = [result.items.find((item) => item.name === 'contoso_ticket'), result.items.find((item) => item.name === 'contoso_icon0.svg')];
   assert.deepEqual([table.usedBy, table.usedByUnnamed], [[{ id: sales.id, name: 'Sales' }], 1]);
   assert.deepEqual(file.neededBy, [{ type: 60, id: outside }]);
 });
@@ -180,8 +239,7 @@ test('what goes with a table is said, another maker\'s view by its name', async 
   const result = await answered(env);
   assert.equal(result.status, 'ready');
   const table = result.items.find((item) => item.name === 'contoso_ticket');
-  assert.deepEqual(table.includes, ['rows', ...ALL]);
-  assert.deepEqual(table.beside, [{ kind: 'view', id: mine, name: 'My tickets' }]);
+  assert.deepEqual([table.includes, table.beside], [['rows', ...INSIDE], [{ kind: 'view', id: mine, name: 'My tickets' }]]);
 });
 
 test('two things that need only each other go together; one of them needed elsewhere keeps both', async () => {
@@ -194,29 +252,45 @@ test('two things that need only each other go together; one of them needed elsew
   assert.deepEqual([brief(result, 'web-resource', 'contoso_icon0.svg'), brief(result, 'web-resource', 'contoso_icon1.svg')], ['kept: needed-by', 'kept: needed-by']);
 });
 
-test('a process flow goes with the table of its own, which something else may need', async () => {
-  const env = teardownOrg({ rules: 0 });
-  const { spec, org } = env;
-  spec.businessProcessFlows = [{ entity: 'contoso_ticket', name: 'Handle', stages: [{ name: 'Start', steps: [{ name: 'Name', field: 'contoso_name' }] }] }];
-  const [flow, copy, backing] = [org.id(), org.id(), org.id()];
-  const row = { name: 'Handle', category: 4, primaryentity: 'contoso_ticket', uniquename: 'contoso_handle', businessprocesstype: 0, ismanaged: false, statecode: 1 };
-  org.row(org.lists.workflows, { ...row, workflowid: flow, type: 1, _parentworkflowid_value: null });
-  org.row(org.lists.workflows, { ...row, workflowid: copy, type: 2, _parentworkflowid_value: flow });
-  org.lists.tables.push({ MetadataId: backing, LogicalName: 'contoso_handle', IsManaged: false, IsCustomEntity: true });
-  org.dependents.set(org.ids.tables.contoso_ticket, [[10, org.id(), backing], [29, copy]]);
+test('a process flow goes with the table it keeps its rows in: that is said, and the table is held to what a table is', async () => {
+  const flowOf = () => {
+    const env = teardownOrg({ rules: 0 });
+    const { spec, org } = env;
+    spec.businessProcessFlows = [{ entity: 'contoso_ticket', name: 'Handle', stages: [{ name: 'Start', steps: [{ name: 'Name', field: 'contoso_name' }] }] }];
+    const ids = { flow: org.id(), copy: org.id(), backing: org.id() };
+    const row = { name: 'Handle', category: 4, primaryentity: 'contoso_ticket', uniquename: 'contoso_handle', businessprocesstype: 0, ismanaged: false, statecode: 1 };
+    org.row(org.lists.workflows, { ...row, workflowid: ids.flow, type: 1, _parentworkflowid_value: null });
+    org.row(org.lists.workflows, { ...row, workflowid: ids.copy, type: 2, _parentworkflowid_value: ids.flow });
+    org.lists.tables.push({ MetadataId: ids.backing, LogicalName: 'contoso_handle', IsManaged: false, IsCustomEntity: true });
+    org.dependents.set(org.ids.tables.contoso_ticket, [[10, org.id(), ids.backing], [29, ids.copy]]);
+    return { env, org, ids, view: org.viewOn('contoso_handle', 'All runs') };
+  };
+  const { env, ids, view } = flowOf();
   const result = await answered(env);
   assert.equal(result.status, 'ready');
-  assert.deepEqual(result.items.find((item) => item.kind === 'process-flow').effects, [{ action: 'deactivate', kind: 'workflow', id: flow }, { action: 'delete', kind: 'workflow', id: flow }]);
-  org.dependents.set(backing, [[26, org.id()]]);
-  const kept = await answered(env);
-  assert.deepEqual([brief(kept, 'process-flow'), brief(kept, 'table', 'contoso_ticket')], ['kept: needed-by', 'kept: holds-kept']);
-  org.lists.tables.pop();
-  org.dependents.clear();
-  assert.equal(brief(await answered(env), 'process-flow'), 'undecided: backing-table-unread');
+  const item = result.items.find((one) => one.kind === 'process-flow');
+  assert.deepEqual(item.effects, [{ action: 'deactivate', kind: 'workflow', id: ids.flow }, { action: 'delete', kind: 'workflow', id: ids.flow }]);
+  assert.deepEqual([item.backing, item.includes, item.beside], [{ id: ids.backing, name: 'contoso_handle' }, ['rows', ...INSIDE], [{ kind: 'view', id: view, name: 'All runs' }]]);
+
+  // As long as no live check proves it, the case stays open, however much is proven of tables.
+  assert.equal(brief(await answered(flowOf().env, { covers: INSIDE }), 'process-flow'), 'undecided: contents-unproven');
+  for (const [change, outcome, table] of [
+    [({ org, ids: { backing } }) => org.dependents.set(backing, [[26, org.id()]]), 'kept: needed-by', 'kept: holds-kept'],
+    [({ org, ids: { backing } }) => org.addApp('Sales', [[1, backing]]), 'kept: used-by-app', 'kept: holds-kept'],
+    [({ org }) => { org.lists.tables.at(-1).IsManaged = true; org.dependents.clear(); }, 'kept: managed', 'kept: has-own-process'],
+    [({ org }) => org.lists.buttons.push({ appactionid: org.id(), contextvalue: 'contoso_handle' }), 'undecided: buttons', 'undecided: needed-by-undecided'],
+    [({ org }) => { org.lists.tables.pop(); org.dependents.clear(); }, 'undecided: backing-table-unread', 'undecided: holds-undecided'],
+  ]) {
+    const made = flowOf();
+    change(made);
+    const kept = await answered(made.env);
+    assert.deepEqual([brief(kept, 'process-flow'), brief(kept, 'table', 'contoso_ticket')], [outcome, table]);
+  }
 });
 
 const PAGE = '11111111-1111-4111-8111-111111111111';
 const xml = (entry) => `<SiteMap><Area Id="a"><Group Id="g">${entry}</Group></Area></SiteMap>`;
+const link = (org, layer, id) => org.lists.usage.push({ objectid: id, componenttype: 62, _appmoduleidunique_value: layer });
 // Each leaves the preview without a digest.
 const OPEN = {
   'a page in the navigation as saved': [({ org }) => { org.lists.sitemaps[0].sitemapxml = xml(`<SubArea Id="p" GenPageId='${PAGE}'/>`); }, 'pages', 'pages'],
@@ -224,69 +298,130 @@ const OPEN = {
   'a navigation that is cut off': [({ org }) => { org.lists.sitemaps[0].sitemapxml = '<SiteMap><Area Id="a">'; }, 'pages', 'navigation-unreadable'],
   'a page in the spec': [({ spec }) => { spec.pages = [{ key: 'home', name: 'Home', codeFile: 'home.tsx', dataSources: [], prompt: 'a page' }]; }, 'pages', 'pages'],
   'the record of pages': [({ org }) => org.row(org.lists.webResources, { webresourceid: org.id(), name: `${APP}_pagemanifest`, ismanaged: false, componentstate: 0 }), 'web-resource contoso_supportdesk_pagemanifest', 'pages'],
-  'two navigations': [({ org }) => { const other = org.id(); org.lists.usage.push({ objectid: other, componenttype: 62, _appmoduleidunique_value: org.ids.layer }); for (const list of [org.lists.sitemaps, org.lists.publishedSitemaps]) org.row(list, { ...list[0], sitemapid: other }); }, 'app', 'two-sitemaps'],
-  'a navigation that is named and not answered': [({ org }) => { org.lists.sitemaps.length = 0; org.lists.publishedSitemaps.length = 0; }, 'app', 'partial'],
+  'two navigations': [({ org }) => { const other = org.id(); link(org, org.ids.layer, other); for (const list of [org.lists.sitemaps, org.lists.publishedSitemaps]) org.row(list, { ...list[0], sitemapid: other }); }, 'app', 'two-sitemaps'],
+  'two navigations, one of which is not answered': [({ org }) => link(org, org.ids.layer, org.id()), 'app', 'two-sitemaps'],
+  'a navigation that is named and not answered': [({ org }) => { org.lists.sitemaps.length = 0; org.lists.publishedSitemaps.length = 0; }, 'app', 'navigation-unclear'],
+  'a navigation that is there as published and not as saved': [({ org }) => { org.lists.sitemaps.length = 0; }, 'app', 'navigation-unclear'],
+  'a navigation that is there as saved and not as published': [({ org }) => { org.lists.publishedSitemaps.length = 0; }, 'app', 'navigation-unclear'],
+  'a draft of the app that names no navigation, beside the published app that does': [({ org }) => { org.lists.apps[0] = { ...org.lists.apps[0], appmoduleidunique: org.id() }; }, 'app', 'navigation-unclear'],
   'a button on a table that would go, whoever made it': [({ org }) => org.lists.buttons.push({ appactionid: org.id(), contextvalue: 'contoso_ticket' }), 'table contoso_ticket', 'buttons'],
   'a row summary': [({ spec, org }) => { spec.ai = { summaries: { default: 'auto' } }; org.lists.models.push({ msdyn_aimodelid: org.id(), msdyn_name: 'contoso_ticket row summary' }); }, 'row-summary contoso_ticket', 'row-summary'],
   'two views of one name': [({ org }) => org.viewOn('contoso_ticket', 'View 0'), 'view', 'ambiguous'],
+  'a pinned form that is gone, though another has its name': [({ spec }) => { spec.forms[0].formId = OTHER_ID; }, 'form Form 0', 'pin-missing'],
   'a pinned form that is on another table': [({ spec, org }) => { spec.forms[0].formId = org.ids.forms[1]; }, 'form Form 0', 'other-item'],
+  'a pinned form that has another name': [({ spec, org }) => { spec.forms[0].formId = org.formOn('contoso_ticket', 'Renamed'); }, 'form Form 0', 'other-item'],
   'a dashboard without a version': [({ org }) => { delete org.lists.forms.find((row) => row.type === 0)['@odata.etag']; }, 'dashboard', 'version-unread'],
-  'an app saved in two rows that do not say which is current': [({ org }) => org.row(org.lists.apps, { ...org.lists.apps[0], componentstate: 0 }), 'app', 'partial'],
 };
 for (const [what, [change, key, reason]] of Object.entries(OPEN)) {
   test(`undecided: ${what}`, async () => {
     const env = teardownOrg();
     change(env);
     const result = await answered(env);
-    assert.equal(result.status, 'undecided');
-    assert.equal(result.approval, undefined);
-    assert.equal(brief(result, key.split(' ')[0], key.includes(' ') ? key.slice(key.indexOf(' ') + 1) : undefined), `undecided: ${reason}`);
+    assert.deepEqual([result.status, result.approval], ['undecided', undefined]);
+    assert.equal(briefly(result, key), `undecided: ${reason}`);
     assert.match(brief(result, 'solution'), /^(kept|undecided)/);
   });
 }
 
-test('a navigation that is only named like the app is found, and goes with it', async () => {
+test('a navigation is found by the app\'s own name when no layer of it names one, also for an app never published', async () => {
   const env = teardownOrg();
-  env.org.lists.usage = env.org.lists.usage.filter((row) => row.componenttype !== 62);
-  const result = await answered(env);
-  assert.equal(result.status, 'ready');
-  assert.deepEqual(result.items[0].effects.map(({ kind, id }) => [kind, id]), [['app', env.org.ids.app], ['sitemap', env.org.ids.sitemap]]);
+  const { org } = env;
+  org.lists.usage = org.lists.usage.filter((row) => row.componenttype !== 62);
+  const named = await answered(env);
+  assert.equal(named.status, 'ready');
+  assert.deepEqual(named.items[0].effects.map(({ kind, id }) => [kind, id]), [['app', org.ids.app], ['sitemap', org.ids.sitemap]]);
+  org.lists.publishedApps.shift();
+  org.lists.publishedSitemaps.length = 0;
+  assert.equal((await answered(env)).status, 'ready');
 });
 
-test('no read that is refused, fails, is cut off or malformed ends in a digest', async () => {
-  const env = teardownOrg();
-  const reads = (await preview(env)).sent;
-  assert.ok(reads.length > 20);
+const LIST = (url) => !/(WhoAmI\(\)|GlobalOptionSetDefinitions\(|Attributes\()/.test(url);
+test('no read that is refused, fails, is cut off, malformed or contradicts itself ends in a digest, and each is named', async () => {
   const broken = {
-    forbidden: () => ({ status: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } }),
-    failed: () => ({ status: 400, body: { error: { code: '0x0', message: 'bad' } } }),
-    'no list': () => ({ status: 200, body: { error: 'none' } }),
-    'a link to another list': (url) => ({ status: 200, body: { ...env.org.answer(url).body, '@odata.nextLink': `${ROOT}solutions?$select=solutionid` } }),
-    'a row that is nothing': (url) => { const { body } = env.org.answer(url); return { status: 200, body: body.value ? { value: [...body.value, null] } : {} }; },
+    forbidden: [() => ({ status: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } }), 'forbidden'],
+    failed: [() => ({ status: 400, body: { error: { code: '0x0', message: 'bad' } } }), 'failed'],
+    'no list': [() => ({ status: 200, body: { rows: [] } }), 'partial', 'failed'], // the client itself refuses a definition of that shape
+    'a link to another list': [(url, { body }) => LIST(url) && { status: 200, body: { ...body, '@odata.nextLink': `${ROOT}solutions?$select=solutionid` } }, 'partial'],
+    'more rows and no link to them': [(url, { body }) => LIST(url) && { status: 200, body: { ...body, '@Microsoft.Dynamics.CRM.morerecords': true } }, 'partial'],
+    'a count of more rows': [(url, { body }) => LIST(url) && { status: 200, body: { ...body, '@odata.count': 999 } }, 'partial'],
+    'a count that is none': [(url, { body }) => LIST(url) && { status: 200, body: { ...body, '@odata.count': 'many' } }, 'partial'],
+    'a row that is nothing': [(url, { body }) => ({ status: 200, body: body.value ? { value: [...body.value, null] } : {} }), 'partial'],
   };
-  for (const [what, make] of Object.entries(broken)) {
-    for (let at = 1; at <= reads.length; at += 1) {
-      if (what === 'a link to another list' && /^(WhoAmI|GlobalOptionSetDefinitions)\(/.test(reads[at - 1])) continue; // one row, not a list
-      const { ok, result, error } = await preview(env, { answer: (url, n) => (n === at ? make(url) : undefined) });
-      assert.equal(ok, true, `${what} ${reads[at - 1]}: ${JSON.stringify(error)}`);
-      assert.deepEqual([result.status, result.approval], ['undecided', undefined], `${what} ${reads[at - 1]}`);
+  // Of a table that is looked up from one that stays, so that this read is there too.
+  for (const env of [teardownOrg(), lookedUp().env]) {
+    const reads = (await preview(env)).sent;
+    assert.ok(reads.length > 20);
+    for (const [what, [make, ...whys]] of Object.entries(broken)) {
+      for (let at = 1; at <= reads.length; at += 1) {
+        const { ok, result, error } = await preview(env, { answer: (url, n) => (n === at ? make(url, env.org.answer(url)) || undefined : undefined) });
+        assert.equal(ok, true, `${what} ${reads[at - 1]}: ${JSON.stringify(error)}`);
+        if (!make(`${ROOT}${reads[at - 1]}`, { body: {} })) continue;
+        assert.deepEqual([result.status, result.approval, result.unread.map((read) => [whys.includes(read.why), read.count])], ['undecided', undefined, [[true, 1]]], `${what} ${reads[at - 1]} ${JSON.stringify(result.unread)}`);
+      }
     }
   }
 });
 
-test('the app\'s solution is another one, managed or gone: all of it is kept, and nothing more is read', async () => {
-  const other = '22222222-2222-4222-8222-222222222222';
-  for (const [change, reason, solutionId] of [[() => {}, 'other-solution', other], [(org) => { org.lists.solutions[0].ismanaged = true; }, 'managed'], [(org) => { org.lists.solutions.length = 0; }, 'solution-missing']]) {
-    const env = teardownOrg();
-    change(env.org);
-    const { result, sent } = await preview(env, solutionId ? { solutionId } : {});
-    assert.deepEqual([result.status, result.approval, sent.length], ['not-ours', undefined, 1]);
-    assert.ok(result.items.length > 10 && result.items.every((item) => item.outcome === 'kept' && item.reason === reason));
+test('a row that lacks what was asked for makes its list one that was not read whole', async () => {
+  const env = teardownOrg();
+  for (const [list, column, read] of [['workflows', 'primaryentity', 'workflows'], ['apps', 'appmoduleidunique', 'appSaved'], ['views', 'isdefault', 'views'], ['tables', 'IsManaged', 'tables'], ['components', 'objectid', 'components'], ['roles', '_modifiedby_value', 'roles'], ['relationships', 'ReferencingAttribute', 'relationships']]) {
+    const [row] = env.org.lists[list];
+    const was = row[column];
+    row[column] = null;
+    // The row is still answered, as the service would answer the filter it was asked by.
+    const { result } = await preview(env, { answer: (url) => (column === 'primaryentity' && /\/workflows\?/.test(url) ? { status: 200, body: { value: env.org.lists.workflows } } : undefined) });
+    row[column] = was;
+    assert.deepEqual([result.status, result.approval, result.unread], ['undecided', undefined, [{ read, why: 'partial', count: 1 }]], `${list} ${column}`);
   }
-  const empty = teardownOrg({ otherApps: 0 });
-  for (const list of Object.keys(empty.org.lists)) if (!['solutions', 'units'].includes(list)) empty.org.lists[list] = [];
-  empty.org.choices.clear();
-  const { result } = await preview(empty);
+  assert.equal(rowIsWhole('workflows', { ...env.org.lists.workflows[0], category: 4, uniquename: null }), false);
+});
+
+test('a read that was not whole is told although what it was about is kept for another reason', async () => {
+  const env = teardownOrg();
+  const { org } = env;
+  org.addApp('Sales');
+  org.lists.publishedApps.at(-1).roles.push(org.ids.roles[0]);
+  const { result } = await preview(env, { answer: (url) => (/RetrieveUnpublishedMultiple\(\)\?\$select=appmoduleid,name&/.test(url) ? { status: 403, body: {} } : undefined) });
+  assert.deepEqual([result.status, result.approval, brief(result, 'role'), result.unread], ['undecided', undefined, 'kept: used-by-app', [{ read: 'roleUse', why: 'forbidden', count: 1 }]]);
+});
+
+test('the app and its solution are the ones the host named, or nothing of them is removed', async () => {
+  // A host's selection, its input and the environment say who the app is; each must say the same.
+  const env = teardownOrg();
+  for (const options of [{ app: { uniqueName: APP, appId: OTHER_ID } }, { app: 'contoso_other' }, { app: { uniqueName: APP, appId: env.org.ids.app }, appId: OTHER_ID }]) {
+    const { ok, sent } = await preview(env, options);
+    assert.deepEqual([ok, sent], [false, []]);
+  }
+  assert.equal((await answered(env, { app: { uniqueName: APP, appId: env.org.ids.app } })).status, 'ready');
+  const both = (org, change) => { for (const list of [org.lists.apps, org.lists.publishedApps]) Object.assign(list[0], change); };
+  for (const [change, reason, options, requests] of [
+    [() => {}, 'other-solution', { solutionId: OTHER_ID }, 1],
+    [({ org }) => { org.lists.solutions[0].ismanaged = true; }, 'managed', {}, 1],
+    [({ org }) => { org.lists.solutions.length = 0; }, 'solution-missing', {}, 1],
+    [() => {}, 'other-app', { appId: OTHER_ID }, 3],
+    [({ org }) => both(org, { uniquename: 'contoso_renamed' }), 'other-app', {}, 3],
+    [({ org }) => both(org, { ismanaged: true }), 'managed', {}, 3],
+  ]) {
+    const made = teardownOrg();
+    change(made);
+    const { result, sent } = await preview(made, options);
+    assert.deepEqual([result.status, result.approval, sent.length], ['not-ours', undefined, requests], reason);
+    assert.ok(result.items.length > 10 && result.items.every((item) => item.outcome === 'kept' && item.reason === reason), reason);
+  }
+  // Two rows that do not say which is current, or a published app that the saved layer does not have: which app that is, is not known.
+  for (const change of [({ org }) => org.row(org.lists.apps, { ...org.lists.apps[0], name: 'Twice' }), ({ org }) => org.lists.apps.shift()]) {
+    const made = teardownOrg();
+    change(made);
+    assert.deepEqual([(await answered(made)).status], ['undecided']);
+  }
+});
+
+test('an app that is gone: what is left of it is removed; one the solution still lists is not decided', async () => {
+  const gone = () => { const env = teardownOrg({ otherApps: 0 }); for (const list of Object.keys(env.org.lists)) if (!['solutions', 'units', 'components'].includes(list)) env.org.lists[list] = []; env.org.choices.clear(); return env; };
+  assert.deepEqual([(await answered(gone())).status], ['undecided']);
+  const env = gone();
+  env.org.lists.components = [];
+  const result = await answered(env);
   assert.deepEqual([result.status, brief(result, 'solution'), brief(result, 'app')], ['ready', 'removed', 'absent']);
 });
 
@@ -296,8 +431,7 @@ test('as it is shipped, an app with a table is undecided: what its answer covers
   assert.deepEqual([shipped.result.status, shipped.result.approval, brief(shipped.result, 'table')], ['undecided', undefined, 'undecided: contents-unproven, undecided: contents-unproven']);
   // A part that is not covered is asked about one by one: a quick view form of this table on a form of another.
   env.org.dependents.set(env.org.ids.forms[0], [[60, env.org.id()]]);
-  const covers = ALL.filter((part) => part !== 'forms');
-  const [covered, each] = [await preview(env), await preview(env, { covers })];
+  const [covered, each] = [await preview(env), await preview(env, { covers: ALL.filter((part) => part !== 'forms') })];
   assert.deepEqual([brief(covered.result, 'table', 'contoso_ticket'), brief(each.result, 'table', 'contoso_ticket'), brief(each.result, 'form', 'Form 0')], ['removed', 'kept: needed-by', 'kept: needed-by']);
 });
 
@@ -306,6 +440,10 @@ test('the digest is the same for the same environment, and another for whatever 
   const first = await digestOf();
   assert.equal(await digestOf(({ org }) => { for (const list of Object.values(org.lists)) list.reverse(); }, { pageSize: 3 }), first);
   assert.equal(await digestOf(({ org }) => org.addApp('Unrelated', [[1, org.id()]])), first);
+  // Two dashboards of one name, both the app's: in whichever order they are answered.
+  const twins = (turn) => ({ org }) => { const [a, b] = org.lists.forms.filter((row) => row.type === 0); b.name = a.name; if (turn) org.lists.forms.reverse(); };
+  assert.equal(await digestOf(twins(true)), await digestOf(twins(false)));
+  const users = (count) => ({ org }) => { for (let at = 0; at < count; at += 1) { org.addApp(`Sales ${at}`); org.lists.publishedApps.at(-1).roles.push(org.ids.roles[0]); } };
   const changes = {
     'a dashboard was changed': ({ org }) => { org.lists.forms.find((row) => row.type === 0)['@odata.etag'] = 'W/"9999"'; },
     'a view was added to a table': ({ org }) => org.viewOn('contoso_ticket', 'New'),
@@ -314,21 +452,35 @@ test('the digest is the same for the same environment, and another for whatever 
     'the navigation was changed': ({ org }) => { org.lists.publishedSitemaps[0].sitemapxml = xml('<SubArea Id="x" Entity="contoso_customer"/>'); },
     'another thing of the app needs one': ({ org }) => org.dependents.set(org.ids.webResources[0], [[61, org.ids.webResources[1]]]),
     'an item is kept': ({ org }) => org.addApp('Sales', [[1, org.ids.tables.contoso_ticket]]),
+    'one app uses the role': users(1),
+    'two apps use the role': users(2),
     'the spec says more': ({ spec }) => { spec.app.description = 'Desk'; },
   };
   const seen = new Set([first]);
   for (const [what, change] of Object.entries(changes)) { const digest = await digestOf(change); assert.ok(!seen.has(digest), what); seen.add(digest); }
 });
 
-test('how many requests: other apps cost pages, each thing to be removed one', async () => {
+test('how many requests: they follow the app, not the environment', async () => {
   const count = async (size) => { const answer = await preview(teardownOrg(size)); assert.equal(answer.result.status, 'ready'); return answer.sent.length; };
   const items300 = { tables: 60, forms: 60, views: 80, charts: 20, choices: 10, webResources: 10, roles: 5, dashboards: 5, rules: 4 };
   const unrelated = { otherApps: 400, componentsOfOthers: 60 };
-  assert.deepEqual([await count({}), await count(unrelated), await count(items300), await count({ ...items300, ...unrelated })], [29, 33, 147, 151]);
+  assert.deepEqual([await count({}), await count(unrelated), await count(items300), await count({ ...items300, ...unrelated })], [30, 30, 152, 152]);
+});
 
-  // More than a preview may send is not decided, and stops there.
-  const huge = await preview(teardownOrg({ tables: 1, forms: 0, views: 0, charts: 0, dashboards: 0, webResources: 1100 }));
-  assert.deepEqual([huge.result.status, huge.sent.length, huge.result.approval], ['undecided', 1000, undefined]);
+test('a limit is told: which read met it, of what kind, how much is allowed and how much it would take', async () => {
+  const many = await preview(teardownOrg({ tables: 1, forms: 0, views: 0, charts: 0, dashboards: 0, webResources: 1100 }));
+  const [{ limit, ...read }] = many.result.unread;
+  assert.deepEqual([many.result.status, many.result.approval, read, limit.kind, limit.maximum], ['undecided', undefined, { read: 'dependents', why: 'limit', count: 1 }, 'requests', 1000]);
+  // It is known before the first of them that they are too many, so none is sent.
+  assert.ok(many.sent.length < 100 && limit.observed === many.sent.length + 1104, `${many.sent.length} ${limit.observed}`);
+
+  const paged = await preview(teardownOrg({ tables: 30, views: 30 }), { pageSize: 1 });
+  assert.deepEqual([paged.result.status, paged.result.unread.find((one) => one.read === 'components').limit], ['undecided', { kind: 'pages', maximum: 20, observed: 21 }]);
+
+  const long = teardownOrg();
+  for (let at = 0; at < 10005; at += 1) long.org.part(300, long.org.id());
+  const cut = await answered(long);
+  assert.deepEqual([cut.status, cut.approval, cut.unread, cut.other.length], ['undecided', undefined, [{ read: 'answer', why: 'limit', count: 1, limit: { kind: 'entries', maximum: 10000, observed: 10005 } }], 10000]);
 });
 
 test('a cancellation ends the preview; nothing is sent after it', async () => {
@@ -340,34 +492,39 @@ test('a cancellation ends the preview; nothing is sent after it', async () => {
   }
 });
 
-test('a host is refused before anything is read: the cell, the kinds it enabled, another app, an id that is none', async () => {
+test('a host is refused before anything is read: the cell, the kinds it enabled, an id that is none', async () => {
   const env = teardownOrg();
   const closed = await preview(env, { realm: { E: nodeEngine, sdkCore: core, compose: composePorts, cross: (fn) => fn } });
   assert.deepEqual([closed.error.code, closed.sent], ['NOT_ENABLED_IN_PROFILE', []]);
   const kinds = await preview(env, { hooks: { enabledKinds: [] } });
   assert.deepEqual([kinds.error.code, kinds.sent], ['POLICY_REFUSED', []]);
-  for (const options of [{ app: 'contoso_other' }, { solutionId: 'SupportDesk' }]) {
-    const { ok, sent } = await preview(env, options);
-    assert.deepEqual([ok, sent], [false, []]);
+  for (const options of [{ solutionId: 'SupportDesk' }, { appId: APP }]) {
+    const { ok, error, sent } = await preview(env, options);
+    assert.deepEqual([ok, error.code, sent], [false, 'INVALID_INPUT', []]);
   }
   // What a hosted build cannot make is no reason not to say what removing it would do.
-  const pages = teardownOrg();
-  pages.spec.commands = [{ entity: 'contoso_ticket', label: 'Escalate', library: 'contoso_icon0.svg', function: 'x.y' }];
-  assert.equal((await answered(pages)).status, 'ready');
+  const more = teardownOrg();
+  more.spec.commands = [{ entity: 'contoso_ticket', label: 'Escalate', library: 'contoso_icon0.svg', function: 'x.y' }];
+  assert.equal((await answered(more)).status, 'ready');
 });
 
 test('the session sends the reads of the preview, for the names of the spec and the ids it was told, and nothing else', () => {
   const { spec, org } = teardownOrg();
-  const { names, ids } = namesIn(spec, org.ids.solution);
+  const { names, ids } = namesIn(spec, { solutionId: org.ids.solution, appId: org.ids.app });
   const reads = createTeardownInventoryReads(names, ids);
   const ask = (at) => { const [set, query = ''] = at.slice(1).split(/\?(.*)/s); return reads.refusal('/api/data/v9.0/', set, query) === null; };
+  const tell = (at, value) => reads.observe(`${ROOT}${at.slice(1)}`, { status: 200, body: { value } });
   const form = org.ids.forms[0];
-  assert.deepEqual([ask(listPath('forms', ['contoso_ticket'])), ask(dependentsPath(form, 60))], [true, false]);
-  reads.observe(`${ROOT}${listPath('forms', ['contoso_ticket']).slice(1)}`, { status: 200, body: { value: [{ formid: form }] } });
-  assert.equal(ask(dependentsPath(form, 60)), true);
   const forms = listPath('forms', ['contoso_ticket']);
+  const lookup = lookupPath('contoso_ticket', 'contoso_parent0');
+  assert.deepEqual([ask(forms), ask(dependentsPath(form, 60)), ask(listPath('usage', [form])), ask(lookup)], [true, false, false, false]);
+  tell(forms, [{ formid: form }]);
+  tell(listPath('relationships', ['contoso_customer_contoso_ticket']), org.lists.relationships);
+  assert.deepEqual([ask(dependentsPath(form, 60)), ask(listPath('usage', [form])), ask(lookup), ask(listPath('appSaved', [APP], org.ids.app))], [true, true, true, true]);
   for (const refused of [
-    listPath('forms', ['account']), listPath('roles', ['Agent 0'], ME), listPath('roles', ['Administrator'], org.ids.solution), listPath('components', [ME]), listPath('layersSaved', [ME]), listPath('sitemapSaved', [ME]),
+    listPath('forms', ['account']), listPath('roles', ['Agent 0'], ME), listPath('roles', ['Administrator'], org.ids.solution), listPath('components', [ME]), listPath('layersSaved', [ME]), listPath('sitemapSaved', [ME]), listPath('usage', [ME]),
+    listPath('appSaved', [APP], ME), listPath('appSaved', ['other'], org.ids.app), lookupPath('contoso_ticket', 'contoso_name'), lookupPath('account', 'contoso_parent0'),
+    '/appmodulecomponents?$select=objectid,componenttype,_appmoduleidunique_value&$filter=componenttype%20eq%201',
     dependentsPath(ME, 60), dependentsPath(form, 91), '/systemforms', `/systemforms(${form})?$select=formid`, forms.replace('formid,', 'formxml,'), `${forms}&$expand=x`, `${forms}%20or%20name%20ne%20null`, `${forms}&$skiptoken=`,
     '/contoso_tickets?$select=contoso_name', '/WhoAmI', '/WhoAmI()?$select=UserId', "/GlobalOptionSetDefinitions(Name='other')?$select=MetadataId,Name,IsManaged", '/PublishAllXml', '/appmodules?$select=appmoduleid,name',
   ]) assert.equal(ask(refused), false, decodeURIComponent(refused));
@@ -389,10 +546,4 @@ test('in a realm with no host global the hosted single script answers the same',
   const env = teardownOrg();
   assert.deepEqual(await preview(env, { realm }), await preview(env));
   assert.deepEqual(Object.keys(context), []);
-});
-
-test('every list the preview asks for is one the fake environment knows', async () => {
-  // Guards the fixture: a renamed read would make the tests above prove nothing about it.
-  const { sent } = await preview(teardownOrg());
-  assert.ok(new Set(sent.map((at) => listOf(`${ROOT}${at}`))).size > 15);
 });

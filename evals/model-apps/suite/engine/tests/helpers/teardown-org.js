@@ -46,7 +46,7 @@ function teardownOrg(size = {}) {
   const { tables = 2, forms = 2, views = 1, charts = 1, choices = 1, webResources = 1, roles = 1, dashboards = 1, rules = 1, otherApps = 1, componentsOfOthers = 3 } = size;
   let next = 100;
   const id = () => { next += 1; return `00000000-0000-4000-8000-${String(next).padStart(12, '0')}`; };
-  const org = { lists: Object.fromEntries(Object.values(LISTS).map((name) => [name, []])), choices: new Map(), dependents: new Map(), ids: {}, root: ROOT };
+  const org = { lists: Object.fromEntries(Object.values(LISTS).map((name) => [name, []])), choices: new Map(), columns: new Map(), dependents: new Map(), ids: {}, root: ROOT };
   const { lists, ids } = org;
   let stamp = 0;
   const row = (list, value) => { stamp += 1; const made = { '@odata.etag': `W/"${stamp}"`, ...value }; list.push(made); return made; };
@@ -57,7 +57,7 @@ function teardownOrg(size = {}) {
   ids.solution = id();
   row(lists.solutions, { solutionid: ids.solution, uniquename: 'SupportDesk', ismanaged: false });
   Object.assign(ids, { app: id(), layer: id(), sitemap: id() });
-  const app = { appmoduleid: ids.app, appmoduleidunique: ids.layer, name: 'Support desk', uniquename: 'contoso_supportdesk', componentstate: 0, roles: [] };
+  const app = { appmoduleid: ids.app, appmoduleidunique: ids.layer, name: 'Support desk', uniquename: 'contoso_supportdesk', ismanaged: false, componentstate: 0, roles: [] };
   row(lists.apps, app);
   row(lists.publishedApps, app);
   part(80, ids.app);
@@ -81,7 +81,7 @@ function teardownOrg(size = {}) {
   };
   const child = (list, part_, type, idColumn, table, value) => { const made = id(); row(list, { [idColumn]: made, [table]: undefined, ismanaged: false, componentstate: 0, ...value }); uses(ids.layer, type, made); return made; };
   const formOn = (table, name, more = {}) => child(lists.forms, 'form', 60, 'formid', 'objecttypecode', { name, objecttypecode: table, type: 2, formactivationstate: 1, isdefault: false, ...more });
-  const viewOn = (table, name) => child(lists.views, 'view', 26, 'savedqueryid', 'returnedtypecode', { name, returnedtypecode: table });
+  const viewOn = (table, name, more = {}) => child(lists.views, 'view', 26, 'savedqueryid', 'returnedtypecode', { name, returnedtypecode: table, isdefault: false, ...more });
   org.formOn = formOn;
   org.viewOn = viewOn;
   ids.forms = times(forms, (at) => { const name = `Form ${at}`; spec.forms.push({ entity: onTable(at), name, formType: 'Main' }); return formOn(onTable(at), name); });
@@ -96,7 +96,7 @@ function teardownOrg(size = {}) {
     const { relationshipSchemaName } = require('../../../../../../plugins/model-apps/engine/contract/app-spec.js');
     ids.relationships = spec.relationships.map((relationship) => {
       const made = id();
-      lists.relationships.push({ MetadataId: made, SchemaName: relationshipSchemaName(relationship, 'contoso'), IsManaged: false, ReferencedEntity: relationship.referenced, ReferencingEntity: relationship.referencing });
+      lists.relationships.push({ MetadataId: made, SchemaName: relationshipSchemaName(relationship, 'contoso'), IsManaged: false, ReferencedEntity: relationship.referenced, ReferencingEntity: relationship.referencing, ReferencingAttribute: relationship.lookupSchemaName.toLowerCase() });
       return made;
     });
   }
@@ -130,7 +130,7 @@ function teardownOrg(size = {}) {
   // The rest of the environment: other apps, each with its own components.
   org.addApp = (name, components = []) => {
     const [other, layer] = [id(), id()];
-    const value = { appmoduleid: other, appmoduleidunique: layer, name, uniquename: `contoso_${name.toLowerCase().replace(/\W/g, '')}`, componentstate: 0, roles: [] };
+    const value = { appmoduleid: other, appmoduleidunique: layer, name, uniquename: `contoso_${name.toLowerCase().replace(/\W/g, '')}`, ismanaged: false, componentstate: 0, roles: [] };
     row(lists.apps, value);
     row(lists.publishedApps, value);
     for (const [type, objectid] of components) uses(layer, type, objectid);
@@ -145,6 +145,8 @@ function teardownOrg(size = {}) {
   org.answer = (url, { pageSize = 5000 } = {}) => {
     const at = url.slice(ROOT.length);
     const [path, query = ''] = at.split(/\?(.*)/s);
+    const lookup = /^EntityDefinitions\(LogicalName='(\w+)'\)\/Attributes\(LogicalName='(\w+)'\)$/.exec(path);
+    if (lookup) return org.columns.has(`${lookup[1]}.${lookup[2]}`) ? { status: 200, body: { MetadataId: org.columns.get(`${lookup[1]}.${lookup[2]}`), LogicalName: lookup[2] } } : { status: 404, body: { error: { code: '0x0', message: 'not found' } } };
     if (path === 'WhoAmI()') return { status: 200, body: { UserId: ME } };
     const dependents = /^RetrieveDependenciesForDelete\(ObjectId=([^,]+),/.exec(path);
     if (dependents) return { status: 200, body: { value: (org.dependents.get(dependents[1]) || []).map(([type, objectid, parent = null]) => ({ dependentcomponentobjectid: objectid, dependentcomponenttype: type, dependentcomponentparentid: parent })) } };

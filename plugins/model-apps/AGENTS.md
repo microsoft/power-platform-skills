@@ -4628,9 +4628,9 @@ engine/                        ← the engine: the modules that run without Node
   operations/app-list-hosted.js ← `app.list` on a hosted engine: finds ONE app by id, unique name or display name, drafts included, and is bound to no app beforehand (`native-views.js` `selection: 'none'`). The command line's `app-list.js` lists every app and is unchanged (`docs/architecture/hosted-operations.md`, "Finding an app"; `engine/tests/app-list-hosted.test.js`)
   read/saved-app.js            ← that search (`findSavedApp`): saved layer first, a pager that answers `{ rows, complete, why }`, two apps never one, an answer that is not whole never "none"; and `isEmptyShell`, for a download of an app just created
   transport/app-find-reads.js  ← the reads that search may send, for its one reference, and the paths it sends
-  features/tables/list-pages.js ← the pages of one list, for reads that prove something: `{ rows, complete, why }`, never a shorter list for a whole one
+  features/tables/list-pages.js ← the pages of one list, for reads that prove something: `{ rows, complete, why, limit? }`. The ONE check of whether an answer is whole (required columns, count, "there are more", links, limits)
   operations/app-teardown-plan-hosted.js ← `app.teardown.plan` on a hosted engine: what removing one app would remove and keep, with reasons, and a digest to approve. Its cell is off until the live checks are done (`docs/architecture/hosted-operations.md`, "The teardown preview"; `scripts/tests/teardown/teardown-plan-hosted.test.js`). The command line runs `app-teardown-plan.js` and never loads this
-  teardown/inventory-discover.js ← its reads, all made before it decides, bounded, the dependents a few at a time
+  teardown/inventory-discover.js ← its reads, all made before it decides, bounded, the dependents a few at a time; one that was not whole is in `facts.gaps`, where no later decision takes it away
   teardown/inventory.js        ← its ONE decision, pure: what is the app's, what is used by something that stays, to a fixed point; also for the removal that will replay it
   teardown/inventory-coverage.js ← which contents of a table the platform's answer about the TABLE was proven, live, to speak for. Empty: add a part only with that proof
   transport/teardown-inventory-reads.js ← the reads it may send, and the paths it sends, from one table

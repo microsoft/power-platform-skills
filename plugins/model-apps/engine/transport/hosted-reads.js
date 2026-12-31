@@ -10,7 +10,7 @@ module.exports = Object.freeze({
   ),
   'app.teardown.plan': (input) => {
     const { createTeardownInventoryReads, namesIn } = require('./teardown-inventory-reads.js');
-    const { names, ids } = namesIn(require('../contract/app-spec.js').migrateAppSpec(input.spec), input.solutionId);
+    const { names, ids } = namesIn(require('../contract/app-spec.js').migrateAppSpec(input.spec), input);
     return createTeardownInventoryReads(names, ids);
   },
   'app.list': (input) => require('./app-find-reads.js').createAppFindReads(input.app),

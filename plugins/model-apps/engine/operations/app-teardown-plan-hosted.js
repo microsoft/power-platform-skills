@@ -8,11 +8,12 @@
 // (teardown/inventory-discover.js), decided once (teardown/inventory.js), and both the answer and the digest are made from that one decision.
 // Generative pages, command buttons and row summaries are not removed by it yet; an app that has one is 'undecided'.
 //
-// Statuses: 'ready', with the digest; 'nothing', none of it is there; 'undecided', something was not read whole, is ambiguous or is of a kind this
-// preview does not remove yet - then there is no digest, so nothing to approve; 'not-ours', the spec's solution is not the one the host named, so
-// all of it stays. What the digest covers is in `approvalOf`: a host binds its own receipt to it, and previews again before it removes anything.
+// Statuses: 'ready', with the digest; 'nothing', none of it is there; 'undecided', something was not read whole (`unread` says which reads), is
+// ambiguous, or is of a kind this preview does not remove yet - then there is no digest, so nothing to approve; 'not-ours', the app or its solution
+// is not the one the host named, so all of it stays. There is no digest either for an answer longer than a caller is handed whole (result-schema.js
+// MAX_LIST). What the digest covers is in `digestOf`: a host binds its own receipt to it, and previews again before it removes anything.
 
-const { R } = require('../contract/result-schema.js');
+const { R, MAX_LIST } = require('../contract/result-schema.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { canonicalJson, normalizeGuid } = lazyFunctions(() => require('../contract/canonical.js'));
@@ -30,20 +31,26 @@ const KINDS = Object.freeze(['app', 'pages', 'dashboard', 'buttons', 'business-r
 const OUTCOMES = Object.freeze({ remove: 'removed', goes: 'removed-with-table', absent: 'absent', keep: 'kept', undecided: 'undecided' });
 const REASONS = Object.freeze([
   // kept
-  'other-solution', 'solution-missing', 'built-in-solution', 'managed', 'existing', 'not-custom', 'other-publisher', 'not-in-solution', 'part-of-table',
-  'used-by-app', 'needed-by', 'has-own-process', 'holds-kept', 'table-stays', 'last-main-form', 'still-holds', 'no-marker', 'created-by-other', 'modified-by-other',
+  'other-solution', 'other-app', 'solution-missing', 'built-in-solution', 'managed', 'existing', 'not-custom', 'other-publisher', 'not-in-solution', 'part-of-table',
+  'used-by-app', 'needed-by', 'has-own-process', 'holds-kept', 'table-stays', 'default-view', 'last-main-form', 'no-other-form', 'still-holds', 'no-marker', 'created-by-other', 'modified-by-other',
   // undecided: a read, then what the reads say, then what this preview does not remove yet
   'forbidden', 'failed', 'partial', 'limit', 'app-use-unread', 'dependents-unread', 'version-unread', 'ownership-unread', 'backing-table-unread',
-  'ambiguous', 'other-item', 'two-sitemaps', 'navigation-unreadable', 'needed-by-undecided', 'table-undecided', 'holds-undecided',
+  'ambiguous', 'other-item', 'pin-missing', 'two-sitemaps', 'navigation-unclear', 'navigation-unreadable', 'needed-by-undecided', 'table-undecided', 'holds-undecided',
   'contents-unproven', 'pages', 'buttons', 'row-summary',
 ]);
 const CONTENTS = Object.freeze(['rows', 'columns', 'keys', 'relationships', 'forms', 'views', 'charts']);
+// The reads that may be missing, as transport/teardown-inventory-reads.js names them, and the answer itself.
+const READS = Object.freeze([
+  'solution', 'appSaved', 'appPublished', 'components', 'links', 'sitemapSaved', 'sitemapPublished', 'sitemapNamedSaved', 'sitemapNamedPublished', 'tables', 'workflows', 'forms', 'views',
+  'charts', 'buttons', 'summaries', 'models', 'relationships', 'lookup', 'webResources', 'dashboards', 'pinned', 'choice', 'caller', 'rootUnit', 'roles', 'roleUse', 'usage', 'dependents', 'answer',
+]);
 
-// The answer for one item. What goes with a table and the spec does not name is listed by name: a view of another maker's is removed too.
+// The answer for one item. What goes with a table and the spec does not name is listed by name: a view of another maker's is removed too. A process
+// flow takes the table it keeps its rows in with it (`backing`), which is said the same way.
 function describe(item, { facts, named }) {
-  const apps = [...item.usedBy].map((layer) => facts.layerNames.get(layer));
+  const apps = [...item.usedBy].sort().map((layer) => facts.layerNames.get(layer));
   const byId = new Map(apps.filter(Boolean).map((app) => [app.id, app]));
-  const beside = item.things.filter((thing) => thing.child && !named.has(thing.id)).map(({ id, child }) => ({ kind: child.kind, id, ...(typeof child.name === 'string' ? { name: child.name } : {}) }));
+  const beside = item.things.filter((thing) => thing.child && !named.has(thing.id)).map(({ id, child }) => ({ kind: child.kind, id, name: child.name }));
   const removed = item.state === 'remove';
   return {
     kind: item.kind,
@@ -53,30 +60,56 @@ function describe(item, { facts, named }) {
     outcome: OUTCOMES[item.state],
     ...(item.reason ? { reason: item.reason } : {}),
     ...(removed ? { effects: item.effects.map(({ action, kind, id }) => ({ action, kind, id })) } : {}),
-    ...(removed && item.kind === 'table' ? { includes: [...CONTENTS], beside } : {}),
-    ...(byId.size ? { usedBy: [...byId.values()].map(({ id, name }) => ({ id, ...(name === undefined ? {} : { name }) })) } : {}),
+    ...(item.backing ? { backing: { ...item.backing } } : {}),
+    ...(removed && item.tables.length ? { includes: [...CONTENTS], beside } : {}),
+    ...(removed && item.changes ? { changes: [...item.changes] } : {}),
+    ...(byId.size ? { usedBy: [...byId.values()] } : {}),
     ...(apps.includes(undefined) ? { usedByUnnamed: apps.filter((app) => app === undefined).length } : {}),
-    ...(item.neededBy.size ? { neededBy: [...item.neededBy.values()] } : {}),
+    ...(item.neededBy.size ? { neededBy: [...item.neededBy.values()].sort((a, b) => (a.id < b.id ? -1 : 1)) } : {}),
   };
 }
 
+// The reads that were not whole: each failure of a read once, with how many of its requests met it.
+function unreadOf(gaps) {
+  const said = new Map();
+  for (const { read, why, limit } of gaps) {
+    const key = [read, why, limit ? limit.kind : ''].join('|');
+    const one = said.get(key) || { read, why, count: 0, ...(limit ? { limit: { ...limit } } : {}) };
+    one.count += 1;
+    if (limit) one.limit.observed = Math.max(one.limit.observed, limit.observed);
+    said.set(key, one);
+  }
+  return [...said.values()];
+}
+// An answer with a list that a caller would be handed cut (result-schema.js assemble), as the gap that is.
+function cutOff(answer) {
+  const longest = (value) => {
+    if (value === null || typeof value !== 'object') return 0;
+    return Object.values(value).reduce((most, one) => Math.max(most, longest(one)), Array.isArray(value) ? value.length : 0);
+  };
+  const observed = longest(answer);
+  return observed > MAX_LIST ? [{ read: 'answer', why: 'limit', limit: { kind: 'entries', maximum: MAX_LIST, observed } }] : [];
+}
+
 // What the digest covers. Sets are sorted, so that the order the service answers in changes nothing; effects keep theirs.
-function approvalOf({ op, spec, facts, decided, environment, version, solutionId }) {
-  const item = (one) => ({ kind: one.kind, name: one.name, table: one.table, id: one.id, outcome: OUTCOMES[one.state], reason: one.reason || undefined, version: one.version || undefined, also: [...one.also].sort(), ends: one.ends, evidence: decided.evidenceOf(one) });
-  const manifest = {
+function digestOf({ op, spec, facts, decided, environment, version, solutionId, appId }) {
+  const item = (one) => ({
+    kind: one.kind, name: one.name, table: one.table, id: one.id, outcome: OUTCOMES[one.state], reason: one.reason || undefined, version: one.version || undefined,
+    also: [...one.also].sort(), backing: one.backing, changes: one.changes, evidence: decided.evidenceOf(one),
+  });
+  return sha256Hex(canonicalJson({
     digest: DIGEST_VERSION,
     operation: op,
     engine: version,
     environment,
     spec: sha256Hex(canonicalJson(spec)),
-    app: { uniqueName: appUniqueName(spec), layers: decided.layers },
+    app: { uniqueName: appUniqueName(spec), id: appId, layers: decided.layers },
     solution: solutionId,
-    navigation: [facts.sitemaps.saved, facts.sitemaps.published].map((read) => read.rows.map((row) => [row.sitemapid.toLowerCase(), sha256Hex(String(row.sitemapxml))]).sort()),
+    navigation: [facts.sitemaps.saved, facts.sitemaps.published].map((read) => read.rows.map((row) => [row.sitemapid.toLowerCase(), sha256Hex(row.sitemapxml)].join('|')).sort()),
     effects: decided.items.filter((one) => one.state === 'remove').flatMap((one) => one.effects),
     items: decided.items.map(item).map(canonicalJson).sort(),
     other: decided.other,
-  };
-  return sha256Hex(canonicalJson(manifest));
+  }));
 }
 
 module.exports = {
@@ -94,10 +127,11 @@ module.exports = {
   features: 'spec',
   input: {
     type: 'object',
-    required: ['spec', 'solutionId'],
+    required: ['spec', 'solutionId', 'appId'],
     properties: {
       spec: { type: 'object', description: 'the App Spec of the app' },
       solutionId: { type: 'string', description: 'the id of the solution the app was built in, from the host\'s own record of it' },
+      appId: { type: 'string', description: 'the id of the app, from the same record' },
     },
   },
   async run({ input, ports, facts, warn, failure, CODES, copy }) {
@@ -106,16 +140,18 @@ module.exports = {
     if (!validation.ok) return failure(CODES.SPEC_INVALID, 'the App Spec is not valid for a teardown', { details: { errors: validation.errors } });
     const wrong = (field, message) => failure(CODES.INVALID_INPUT, message, { details: { field }, safe: { findings: [{ code: 'invalid', path: [field] }] } });
     if (!spec.app || !spec.solution) return wrong('spec', 'the App Spec names no app or no solution, so there is nothing to preview');
-    const solutionId = normalizeGuid(input.solutionId);
+    const [solutionId, appId] = [normalizeGuid(input.solutionId), normalizeGuid(input.appId)];
     if (solutionId === '') return wrong('solutionId', 'solutionId is not an id');
+    if (appId === '') return wrong('appId', 'appId is not an id');
     for (const note of [...configurationTeardownNotes(spec), ...fieldSecurityTeardownNotes(spec)]) warn(note);
 
     const app = appUniqueName(spec);
     const plan = planTeardown(spec);
     const nothing = (message) => failure(CODES.OPERATION_FAILED, message, { outcome: 'nothing' });
     const outcome = await ports.session.read(async (sessions, themes, bindApp, origin) => {
-      if (!bindApp({ uniqueName: app })) return { other: nothing(`app '${app}' is not the app the host opened this preview for, so nothing was read`) };
-      return { origin, ...(await discoverInventory(plan, spec, sessions.app.dataverse, { solutionId, covers: coverage.covers() })) };
+      // Both of the app's identities: the reads then hold the environment's app to the same two (teardown/inventory.js appRefusal).
+      if (!bindApp({ uniqueName: app, appId })) return { other: nothing(`app '${app}' is not the app the host opened this preview for, so nothing was read`) };
+      return { origin, ...(await discoverInventory(plan, spec, sessions.app.dataverse, { solutionId, appId, covers: coverage.covers() })) };
     });
     for (const owner of outcome.retained) owner.release();
     if (outcome.status !== 'ok' || outcome.leaks.length || outcome.retained.length || outcome.quarantined.length) {
@@ -126,21 +162,24 @@ module.exports = {
     if (other) return other;
     if (refusal) {
       const state = refusal.status === 'undecided' ? OUTCOMES.undecided : OUTCOMES.keep;
-      return copy.owned({ status: refusal.status, items: plan.map((step) => ({ kind: kindOf(step), name: nameOf(step), ...(tableOf(step) ? { table: tableOf(step) } : {}), outcome: state, reason: refusal.why })), other: [] });
+      const items = plan.map((step) => ({ kind: kindOf(step), name: nameOf(step), ...(tableOf(step) ? { table: tableOf(step) } : {}), outcome: state, reason: refusal.why }));
+      return copy.owned({ status: refusal.status, items, other: [], ...(refusal.gaps.length ? { unread: unreadOf(refusal.gaps) } : {}) });
     }
     const named = new Set(decided.items.map((item) => item.id).filter(Boolean));
+    const told = { items: decided.items.map((item) => describe(item, { facts: read, named })), other: decided.other };
+    const gaps = [...decided.gaps, ...cutOff(told)];
     const states = new Set(decided.items.map((item) => item.state));
-    const status = states.has('undecided') ? 'undecided' : states.has('remove') ? 'ready' : 'nothing';
-    const digest = status === 'ready' ? approvalOf({ op: 'app.teardown.plan', spec, facts: read, decided, environment: origin, version: facts.pluginVersion, solutionId }) : null;
+    const status = gaps.length || states.has('undecided') ? 'undecided' : states.has('remove') ? 'ready' : 'nothing';
+    const digest = status === 'ready' ? digestOf({ op: 'app.teardown.plan', spec, facts: read, decided, environment: origin, version: facts.pluginVersion, solutionId, appId }) : null;
     return copy.owned({
       status,
-      items: decided.items.map((item) => describe(item, { facts: read, named })),
-      other: decided.other,
-      ...(digest ? { approval: { digest, environment: origin, app, solution: spec.solution.uniqueName, solutionId } } : {}),
+      ...told,
+      ...(gaps.length ? { unread: unreadOf(gaps) } : {}),
+      ...(digest ? { approval: { digest, environment: origin, app, appId, solution: spec.solution.uniqueName, solutionId } } : {}),
     });
   },
-  // The answer (result-schema.js). The names are the spec's own, except those of `beside` and `usedBy`, which are the environment's, as the ids are: the
-  // caller asked what is there. A failed read is a reason of the closed list, never its text.
+  // The answer (result-schema.js). The names are the spec's own, except those of `beside`, `backing` and `usedBy`, which are the environment's, as the
+  // ids are: the caller asked what is there. A failed read is a reason of the closed list, never its text.
   result: R.object({
     status: R.engine(['ready', 'nothing', 'undecided', 'not-ours']),
     items: R.list(R.object({
@@ -151,13 +190,21 @@ module.exports = {
       outcome: R.engine(Object.values(OUTCOMES)),
       reason: R.engine(REASONS),
       effects: R.list(R.object({ action: R.engine(['deactivate', 'activate', 'make-default', 'delete']), kind: R.engine(['app', 'sitemap', 'dashboard', 'workflow', 'form', 'role', 'chart', 'view', 'relationship', 'table', 'web-resource', 'global-choice', 'solution']), id: R.requested })),
+      backing: R.object({ id: R.requested, name: R.requested }),
       includes: R.list(R.engine(CONTENTS)),
       beside: R.list(R.object({ kind: R.engine(['form', 'view', 'chart']), id: R.requested, name: R.requested })),
+      changes: R.list(R.authored),
       usedBy: R.list(R.object({ id: R.requested, name: R.requested })),
       usedByUnnamed: R.count,
       neededBy: R.list(R.object({ type: R.count, id: R.requested })),
     })),
     other: R.list(R.object({ type: R.count, id: R.requested })),
-    approval: R.object({ digest: R.requested, environment: R.requested, app: R.authored, solution: R.authored, solutionId: R.requested }),
+    unread: R.list(R.object({
+      read: R.engine(READS),
+      why: R.engine(['forbidden', 'failed', 'partial', 'limit', 'ambiguous']),
+      count: R.count,
+      limit: R.object({ kind: R.engine(['requests', 'pages', 'entries']), maximum: R.count, observed: R.count }),
+    })),
+    approval: R.object({ digest: R.requested, environment: R.requested, app: R.authored, appId: R.requested, solution: R.authored, solutionId: R.requested }),
   }),
 };

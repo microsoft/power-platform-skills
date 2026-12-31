@@ -151,6 +151,14 @@ test('an answer that is not whole is undecided, never none or one; two apps it a
   assert.deepEqual([paged.status, paged.complete], ['ambiguous', true]);
 });
 
+test('one app is not found by an answer that counts two, or says there are more', async () => {
+  const one = [row(1, 'Sales', 'contoso_a', 1)];
+  for (const [claim, status] of [[{ '@odata.count': 1 }, 'found'], [{ '@odata.count': 2 }, 'undecided'], [{ '@odata.count': 0 }, 'undecided'], [{ '@odata.count': null }, 'undecided'], [{ '@Microsoft.Dynamics.CRM.morerecords': true }, 'undecided']]) {
+    const { result } = await find('Sales', { answer: (asked) => ({ status: 200, body: asked.by === 'name' && asked.layer === 'saved' ? { ...claim, value: one } : { value: [] } }) });
+    assert.equal(result.status, status, JSON.stringify(claim));
+  }
+});
+
 test('the published layer is asked after a whole saved answer without the app, by the same rules; an unread published state is not told', async () => {
   const only = { published: [row(1, 'Sales', 'contoso_sales')] };
   assert.deepEqual(await found('contoso_sales', only), { status: 'found', matchedBy: 'uniqueName', app: app(1, 'Sales', 'contoso_sales', { published: true }) });

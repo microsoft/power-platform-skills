@@ -61,7 +61,7 @@ test('hosting refuses the preview by its profile cell, before the invocation is 
   const records = reader();
   let looked = 0;
   const hooks = { get invocation() { looked += 1; return invocationOf(host, { records: records.port }); } };
-  const answer = await engineOver(host, 'hosting').run({ op: plan.id, input: { spec: SPEC, solutionId: '00000000-0000-4000-8000-000000000001' } }, hooks);
+  const answer = await engineOver(host, 'hosting').run({ op: plan.id, input: { spec: SPEC, solutionId: '00000000-0000-4000-8000-000000000001', appId: '00000000-0000-4000-8000-000000000002' } }, hooks);
   assert.equal(answer.ok, false);
   assert.equal(answer.error.code, CODES.NOT_ENABLED_IN_PROFILE);
   assert.equal(looked, 0);

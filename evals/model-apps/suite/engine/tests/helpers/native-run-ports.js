@@ -3,7 +3,8 @@
 // (scripts/tests/build/data-plan-live.test.js, engine/tests/app-list-hosted.test.js).
 //
 // The ports of one hosted run, written to run in either realm: `sendOut(callText)` answers `{ status, headers, body: [bytes] }` as text.
-// `signed`: the host signs each read itself, for one issuance, and the run is handed no token. `app`: the app the host opened the run for, null for none.
+// `signed`: the host signs each read itself, for one issuance, and the run is handed no token. `app`: the app the host opened the run for, by its unique name or as
+// { uniqueName, appId }; null for none.
 function composePorts(E, sdkCore, sendOut, signed) {
   'use strict';
   let next = 1;
@@ -38,7 +39,7 @@ function composePorts(E, sdkCore, sendOut, signed) {
     cancel() { state.cancelled = true; for (const fn of [...listeners]) fn(); },
     run(op, inputText, app, hooksText) {
       const engine = E.createEngine({ profile: 'hosting', url: E.createEngineUrl(), pluginVersion: '99.0.0' });
-      const invocation = { ports, target: org, deadlineMs: 10000000, maxResponseBytes: 4000000, ...(app === null ? {} : { app: { uniqueName: app } }) };
+      const invocation = { ports, target: org, deadlineMs: 10000000, maxResponseBytes: 4000000, ...(app === null ? {} : { app: typeof app === 'string' ? { uniqueName: app } : app }) };
       return engine.run({ op, input: JSON.parse(inputText) }, { ...JSON.parse(hooksText), invocation }).then((answer) => JSON.stringify(answer));
     },
   };
