@@ -39,6 +39,21 @@ function urlWithoutQuery(url) {
 const FILTER_OPS = new Set(['eq', 'ne', 'gt', 'ge', 'lt', 'le', 'has', 'in']);
 const FILTER_JOINS = new Set(['and', 'or', 'not']);
 const SCHEME = /\bhttps?:\/\//gi;
+// A request can also be repeated WITHOUT its host - a gateway's page, a service's own words - in any spelling of its path:
+//   The requested URL /api/data/v9.2/savedqueries?$select=savedqueryid&$filter=name%20eq%20%27Open%20Projects%27 was blocked
+//   Bad request: "savedqueries?$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'&$top=2"
+// Nothing marks where such an address begins, so only its `?` is looked for, and it opens a query in two cases only: an OData system query option follows it
+// (https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_SystemQueryOptions), which no prose holds, or the path of the
+// Web API stands before it (`/api/data/v9.2/contoso_projects?fetchXml=...`). Any other `?` is a sentence's.
+const OPTION = String.raw`(?:\$|%24)(?:select|filter|expand|orderby|top|skip|count|search|format|compute|index|schemaversion|skiptoken|deltatoken|apply)=`;
+const HOSTLESS = new RegExp(String.raw`\?(?:${OPTION}|[^\s"'<>\x60\\?#=&]{1,64}=)`, 'gi');
+const OPTION_FIRST = new RegExp(`^\\?${OPTION}`, 'i');
+const API_PATH = /\/api\/data\/v[0-9.]+\/[^\s"<>\x60\\?#]*$/i;
+// The look back from a `?` for the Web API's path goes no further than this, so the time grows with the text.
+const PATH_REACH = 512;
+// A stop of the tool's own can name the read a maker repeats by hand (`GET /EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName,RequiredLevel`):
+// a query made of nothing but options that name columns or count rows holds no value of a maker's, so it stays there. In a service's own words it goes as any other.
+const NAMES_ONLY = /^\?(?:(?:\$|%24)(?:select|orderby|top|count)=[A-Za-z0-9_,. -]*(?:&|$))+$/i;
 // White space is Unicode's (what `\s` matches in a regular expression, and the next-line control U+0085): a no-break space after `?v=1` ends the URL as a space does, so the next word stays.
 // https://tc39.es/ecma262/#sec-white-space and #sec-line-terminators
 const isWhite = (unit) => (unit === 0x20 || (unit >= 0x09 && unit <= 0x0d) || unit === 0x85 || unit === 0xa0 || unit === 0x1680 || (unit >= 0x2000 && unit <= 0x200a)
@@ -139,19 +154,15 @@ function isParameterFragment(text, at, end) {
   return text.slice(at + 1, end).includes('=');
 }
 
-/**
- * `text` with the query string of every http(s) URL in it taken out - the fragment and everything after the URL kept: the backstop for the text of an ERROR the tool
- * did not compose (see above). The very string when no URL in it has a query, and anything that is not a text as it is.
- *   HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.2/appmodules?$select=name: not found   -> HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.2/appmodules: not found
- * @template T
- * @param {T} text
- * @returns {T}
- */
-function withoutQueryStrings(text) {
-  if (typeof text !== 'string' || !text.includes('://')) return text;
+// White space stands inside other options too: `$orderby=name desc&$filter=name eq 'x'`, `$select=name, city&$top=2`, `$expand=owner($filter=name eq 'x')`. There it is the
+// query's when another system query option follows on the line, `&$filter=` - no prose holds one - with no `?`, quote or bracket of markup before it.
+const NEXT_OPTION = new RegExp(String.raw`[\n\r"<>\x60\\?]|&(?:amp;)?${OPTION}`, 'gi');
+// An option of a `$expand`, which its brackets hold: `($filter=...;$orderby=...)`.
+const NESTED = /[(;](?:\$|%24)([a-z]{1,16})$/i;
+
+// The reader of one text: answers where the query that begins with the `?` at `query` ends (see above), a sentence's punctuation after it included.
+function queryEndOf(text) {
   const n = text.length;
-  let out = '';
-  let kept = 0;
   // Where a literal's search last failed, and the end of that line: a later `'` before it fails too, without a second search (the scan stays linear).
   let failedFrom = -1;
   let failedLineEnd = -1;
@@ -173,6 +184,111 @@ function withoutQueryStrings(text) {
     failedLineEnd = n;
     return -1;
   };
+  // The `&` of the next option after `at`, or -1. What one search found answers every place it passed (the scan stays linear).
+  let searched = [-1, -1, -1];
+  const optionAfter = (at) => {
+    if (at < searched[0] || at >= searched[1]) {
+      NEXT_OPTION.lastIndex = at;
+      const found = NEXT_OPTION.exec(text);
+      searched = [at, found === null ? n : found.index, found !== null && found[0][0] === '&' ? found.index : -1];
+    }
+    return searched[2];
+  };
+  return (query) => {
+    let end = query + 1;
+    let param = end;
+    let inFilter = false;
+    let inOrder = false;
+    let named = false;
+    let depth = 0;
+    while (end < n) {
+      const unit = text.charCodeAt(end);
+      if (unit === 0x26) {
+        param = end + 1;
+        inFilter = false;
+        inOrder = false;
+        named = false;
+        depth = 0;
+        end += 1;
+        continue;
+      }
+      if (unit === 0x3d && !named) {
+        named = true;
+        const name = text.slice(param, end).toLowerCase().replace(/^amp;/, ''); // `&amp;$filter=`: the address as a page of HTML spells it
+        inFilter = name === '$filter' || name === '%24filter' || name === 'filter';
+        inOrder = name === '$orderby' || name === '%24orderby';
+        end += 1;
+        continue;
+      }
+      if (unit === 0x3d) {
+        const nested = NESTED.exec(text.slice(Math.max(param, end - 24), end));
+        if (nested !== null) { inFilter = nested[1].toLowerCase() === 'filter'; inOrder = nested[1].toLowerCase() === 'orderby'; }
+      }
+      if (unit === 0x28) depth += 1;
+      if (unit === 0x29) depth -= 1;
+      if (unit === 0x27) {
+        if (!inFilter || !opensLiteral(text, end)) break;
+        const close = closeOf(end);
+        if (close === -1) break;
+        end = close + 1;
+        continue;
+      }
+      if (unit === 0x20 || unit === 0x09) {
+        // `contains(name, 'x')`: the blank after a comma inside a call is the call's.
+        let next = inFilter ? (depth > 0 && text.charCodeAt(end - 1) === 0x2c ? end + 1 : filterGoesOn(text, end)) : -1;
+        if (inOrder && /^(?:asc|desc)$/.test(wordAt(text, end + 1))) next = end + 1;
+        if (next === -1) next = optionAfter(end);
+        if (next === -1) break;
+        end = next;
+        continue;
+      }
+      if (endsQuery(unit)) break;
+      end += 1;
+    }
+    return end;
+  };
+}
+
+// The queries of the requests `text` repeats without a host (HOSTLESS). The URLs in it have lost theirs already.
+function withoutHostlessQueries(text, serviceWords) {
+  if (!text.includes('?')) return text;
+  const queryEnd = queryEndOf(text);
+  let out = '';
+  let kept = 0;
+  HOSTLESS.lastIndex = 0;
+  for (let match = HOSTLESS.exec(text); match !== null; match = HOSTLESS.exec(text)) {
+    const query = match.index;
+    HOSTLESS.lastIndex = query + 1;
+    if (!OPTION_FIRST.test(match[0]) && !API_PATH.test(text.slice(Math.max(kept, query - PATH_REACH), query))) continue;
+    const end = trimTail(text, query + 1, queryEnd(query));
+    if (!serviceWords && NAMES_ONLY.test(text.slice(query, end))) { HOSTLESS.lastIndex = Math.max(end, query + 1); continue; }
+    out += text.slice(kept, query);
+    kept = end;
+    HOSTLESS.lastIndex = Math.max(end, query + 1);
+  }
+  return kept === 0 ? text : out + text.slice(kept);
+}
+
+/**
+ * `text` with the query string of every http(s) URL in it taken out, and of a Dataverse request repeated without its host - the fragment and everything after the URL kept:
+ * the backstop for the text of an ERROR the tool did not compose (see above). The very string when nothing in it has a query, and anything that is not a text as it is.
+ *   HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.2/appmodules?$select=name: not found   -> HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.2/appmodules: not found
+ * @template T
+ * @param {T} text
+ * @param {boolean} [serviceWords] whether `text` is what a service answered and nothing the tool composed (NAMES_ONLY)
+ * @returns {T}
+ */
+function withoutQueryStrings(text, serviceWords = false) {
+  if (typeof text !== 'string') return text;
+  return withoutHostlessQueries(text.includes('://') ? withoutUrlQueries(text) : text, serviceWords);
+}
+
+// The queries of the http(s) URLs in `text`.
+function withoutUrlQueries(text) {
+  const n = text.length;
+  const queryEnd = queryEndOf(text);
+  let out = '';
+  let kept = 0;
   SCHEME.lastIndex = 0;
   for (let match = SCHEME.exec(text); match !== null; match = SCHEME.exec(text)) {
     let at = match.index + match[0].length;
@@ -191,42 +307,7 @@ function withoutQueryStrings(text) {
       continue;
     }
     const query = at;
-    let end = at + 1;
-    let param = end;
-    let inFilter = false;
-    let named = false;
-    while (end < n) {
-      const unit = text.charCodeAt(end);
-      if (unit === 0x26) {
-        param = end + 1;
-        inFilter = false;
-        named = false;
-        end += 1;
-        continue;
-      }
-      if (unit === 0x3d && !named) {
-        named = true;
-        const name = text.slice(param, end).toLowerCase();
-        inFilter = name === '$filter' || name === '%24filter' || name === 'filter';
-        end += 1;
-        continue;
-      }
-      if (unit === 0x27) {
-        if (!inFilter || !opensLiteral(text, end)) break;
-        const close = closeOf(end);
-        if (close === -1) break;
-        end = close + 1;
-        continue;
-      }
-      if ((unit === 0x20 || unit === 0x09) && inFilter) {
-        const next = filterGoesOn(text, end);
-        if (next === -1) break;
-        end = next;
-        continue;
-      }
-      if (endsQuery(unit)) break;
-      end += 1;
-    }
+    let end = queryEnd(query);
     if (end < n && text.charCodeAt(end) === 0x23) {
       // A fragment follows the query: the query goes whole, and the fragment with it when it carries parameters.
       const fragmentEnd = fragmentEndAt(text, end);
@@ -265,7 +346,7 @@ function requestErrorText(error) {
     const sent = lead(error.url);
     if (message.startsWith(sent)) {
       const rest = message.slice(sent.length);
-      const after = withoutQueryStrings(rest);
+      const after = withoutQueryStrings(rest, true);
       const shown = lead(urlWithoutQuery(error.url));
       return shown === sent && after === rest ? message : shown + after;
     }
