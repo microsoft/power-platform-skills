@@ -78,7 +78,7 @@ jobs:
             matrix:
                 part: >-
                     ${{ fromJSON(needs.baseline.outputs.full != 'true' && '["controls all"]' ||
-                    '["cross 1/6", "cross 2/6", "cross 3/6", "cross 4/6", "cross 5/6", "cross 6/6", "surface 1/2", "surface 2/2", "pcf 1/1", "controls all"]') }}
+                    '["cross 1/6", "cross 2/6", "cross 3/6", "cross 4/6", "cross 5/6", "cross 6/6", "surface 1/2", "surface 2/2", "pcf 1/1", "rows 1/1", "controls all"]') }}
         steps:
             # The files as the repository holds them: with Windows line ends, a file is not the one the reviewed differences were recorded with.
             - name: line ends
@@ -159,7 +159,7 @@ jobs:
                   SELF_CHECK: ${{ inputs.self-check && '--self-check' || '' }}
               run: |
                   $mode = @($env:SELF_CHECK | Where-Object { $_ })
-                  node "$env:TOOL/merge.js" --head $env:HEAD --parts parts --expect "cross=6,surface=2,pcf=1" @mode | Tee-Object verdict.txt
+                  node "$env:TOOL/merge.js" --head $env:HEAD --parts parts --expect "cross=6,surface=2,pcf=1,rows=1" @mode | Tee-Object verdict.txt
                   $code = $LASTEXITCODE
                   @('```', (Get-Content verdict.txt -Raw), '```') >> $env:GITHUB_STEP_SUMMARY
                   Copy-Item "$env:COMPARISON_ROOT/out" judged -Recurse -ErrorAction Continue
@@ -177,4 +177,5 @@ jobs:
                       judged/*-merged/*.txt
                       judged/*-merged/judged.log
                       judged/cross-*-merged/cells/*.json
+                      judged/rows-*-merged/rows/*.json
                   retention-days: 7

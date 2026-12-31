@@ -2,7 +2,7 @@
 // NEGATIVE CONTROLS: every check of this folder is shown something wrong and must say so. A check that stays green here proves nothing when
 // it is green on the branch, so this runs first, and nothing else counts until it ends 0.
 //
-//   node controls.js --head <commit> [--only cells,surface,witness] [--jobs 4]
+//   node controls.js --head <commit> [--only cells,surface,rows,witness] [--jobs 4]
 //
 // Each control plants ONE defect and names what must be answered. Beside them stand the opposite: a well-behaved run must NOT be called wrong.
 // Exit: 0 every control was answered as it must be, 1 one was not, 2 they could not be run.
@@ -15,6 +15,8 @@ const { makeCatalogue } = require('./lib/states.js');
 const { runChain } = require('./lib/chain.js');
 const { oneCell, oneRelay } = require('./cross-version.js');
 const { compareTrees } = require('./surface.js');
+const rows = require('./rows.js');
+const { rowScenarios } = require('./lib/row-scenarios.js');
 const { judged } = require('./lib/compare.js');
 const { inventory, inventoryDifferences } = require('./lib/surface-inventory.js');
 const { hookScenarios } = require('./lib/surface-scenarios.js');
@@ -129,6 +131,37 @@ function surfaceControls(v) {
   ];
 }
 
+// --- sample rows, and what stops part way: the version under test with one thing it does changed (children/row-fault.js) ---------------------------
+function rowControls(v) {
+  const scenarios = rowScenarios();
+  const runs = new Map();
+  const run = (id, fault) => {
+    const key = `${id} ${fault}`;
+    if (!runs.has(key)) runs.set(key, rows.record(v, scenarios.find((s) => s.id === id), v.T, { label: `T-${fault}`, steps: (all) => all.map((s) => (fault === 'as it is' ? s : { ...s, script: path.join(setup.CHILDREN, 'row-fault.js'), args: (ctx) => [fault, path.join(s.tree.plugin, 'scripts', s.script), ...s.args(ctx)] })) }));
+    return runs.get(key);
+  };
+  const judgedRows = async (id, before, fault) => { const [released, tested] = await Promise.all([run(id, before), run(id, fault)]); return rows.verdictOf([{ id, released, tested }], {}, { whole: false }); };
+  // Beside itself, so there is no difference: what is red is so whatever the released version does, and whatever a list says.
+  const always = (title, id, fault, said) => [title, async () => { const r = await judgedRows(id, fault, fault); return r.invalid.length ? r.invalid.join('; ').slice(0, 900) : holds('it was not said', !r.unexplained.length && r.never.some((x) => said.test(x)), r.never); }];
+  const differs = (title, id, fault, at, part) => [title, async () => { const r = await judgedRows(id, 'as it is', fault); return r.invalid.length ? r.invalid.join('; ').slice(0, 900) : holds('it was not found', !r.never.length && r.unexplained.some((d) => d.at === `${id}/${at}` && d.part === part), [r.never, r.unexplained]); }];
+  const twice = /a sample row was added \d times/;
+  return [
+    ['sample rows: a version beside itself, by way of the child that plants the faults, has no difference and nothing wrong', async () => { const r = await judgedRows('rows-late-parent', 'as it is', 'none'); return same('found', [r.invalid, r.never, r.unexplained], [[], [], []]); }],
+    always('rows with a key, not looked for: added twice', 'rows-with-a-key', 'blind', twice),
+    always('rows without a key, whose first insert arrives late (412), sent without their ids: added twice', 'rows-late-parent', 'without-ids', twice),
+    always('the same where the service tells it as 400 / SQL 2627: added twice', 'rows-late-parent-sql', 'without-ids', twice),
+    always('an account that sees none of the rows, and rows sent without their ids: added twice', 'rows-account-own-rows', 'without-ids', twice),
+    always('a row somebody renamed, and rows sent without their ids: added twice', 'rows-renamed-grandchild', 'without-ids', twice),
+    always('rows of several waves sent without their parent: under another one than the App Spec says', 'rows-in-waves', 'no-parent', /a row is under another one/),
+    always('rows that refer to rows of another table, all put under one', 'rows-without-a-key', 'one-parent', /a row is under another one/),
+    always('a row that is not sent, and counted all the same', 'rows-with-a-key', 'one-less', /says nothing of a row that is not there/),
+    always('a page another person saved after its publish failed, written over unasked', 'page-publish-failed-their-text', 'writes-over', /what another person saved on the page is gone/),
+    always('a command that throws', 'rows-in-a-circle', 'crashes', /crashed: .*planted/),
+    differs('a failed alternate key that verify does not see', 'key-index-failed', 'key-is-fine', 'verify', 'exit'),
+    differs('add-page stopped part way, and what was added is not said', 'add-page-stops-part-way', 'silent', 'refused-at-the-second', 'says'),
+  ];
+}
+
 // --- the fault this tool was kept for, found again with the real commands -------------------------------------------------------------------------
 // Two sample rows with one value of an alternate key. A build that does not load the rows must not stop on them, and neither may lint, which the skills run
 // first; 2.31.0 stopped in both. A build that does load them stops on purpose, in the fixed version too: Dataverse would refuse the second row.
@@ -159,7 +192,7 @@ function witnessControls(v) {
   }]];
 }
 
-const GROUPS = { cells: cellControls, surface: surfaceControls, witness: witnessControls };
+const GROUPS = { cells: cellControls, surface: surfaceControls, rows: rowControls, witness: witnessControls };
 /** Every control there is, by group: what a finished run must have held. */
 const titlesOf = (v) => Object.fromEntries(Object.entries(GROUPS).map(([name, make]) => [name, make(v).map(([title]) => title)]));
 

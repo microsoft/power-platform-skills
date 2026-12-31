@@ -181,6 +181,8 @@ async function startService(org, certificate, hooks = {}) {
         const type = String(req.headers['content-type'] || '');
         const request = { url: `${ENVIRONMENT}${req.url}`, method: req.method, headers: req.headers, body: body && /json|text|multipart|http/i.test(type) ? body.toString('utf8') : body };
         const answer = (hooks.answer && await hooks.answer(request, org)) || await org.request(request);
+        // `{ reset: true }`: the connection is closed without an answer, as where one was lost on its way.
+        if (answer.reset) { seen.answered = null; req.socket.destroy(); return; }
         const out = answer.body === undefined || answer.body === null ? '' : typeof answer.body === 'string' || Buffer.isBuffer(answer.body) ? answer.body : JSON.stringify(answer.body);
         seen.answered = answer.statusCode;
         res.writeHead(answer.statusCode, answer.headers || {}).end(out);

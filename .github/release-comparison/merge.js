@@ -1,12 +1,12 @@
 'use strict';
 // Puts the parts of a run that was made on several machines together, judges them as one run, and says the verdict.
 //
-//   node merge.js --head <commit> --parts <folder> --expect cross=6,surface=2,pcf=1 [--self-check]
+//   node merge.js --head <commit> --parts <folder> --expect cross=6,surface=2,pcf=1,rows=1 [--self-check]
 //
 // Each folder under --parts is what one part left (shard.json beside its cells or recordings), and one holds controls.json. NOTHING IS MADE UP FOR:
 // a part that is not there, that is there twice, or that ran another version, another tool or another Node than the rest, or as
-// the built-in Administrator, stops the run (exit 2), and so does a cell or a recording that no part holds, or that is another one than its file says (cross-version.js and surface.js
-// --complete). The judgement is theirs, unchanged. The App Specs are judged here (spec-check.js), with the same two checkouts.
+// the built-in Administrator, stops the run (exit 2), and so does a cell or a recording that no part holds, or that is another one than its file says (--complete of
+// cross-version.js, surface.js and rows.js). The judgement is theirs, unchanged. The App Specs are judged here (spec-check.js), with the same two checkouts.
 //
 // A release is never compared with itself: plugins that are those of the released version are refused, but with --self-check, which takes nothing else and whose
 // result says that it is no verdict on a release.
@@ -24,6 +24,7 @@ const judge = require('./lib/judge.js');
 const { titlesOf } = require('./controls.js');
 const { tasksOf } = require('./cross-version.js');
 const { makeCatalogue } = require('./lib/states.js');
+const rowsCheck = require('./rows.js');
 const { specCheck, gapsOf } = require('./spec-check.js');
 const { judged, differencesOf } = require('./lib/compare.js');
 const { reviewed, rowsFor, windowsEntries } = require('./lib/lists.js');
@@ -32,12 +33,15 @@ const LONGEST_MS = 15 * 60 * 1000;
 
 const cellsOf = (cells) => Object.fromEntries(cells.map((c) => [c.cell, judge.told(c)]));
 
-/** The verdict of three finished runs (their folders), the controls and the App Specs. */
-function verdictOf({ cross, surface, pcf, controls }, specs, expected, mode) {
+/** The verdict of four finished runs (their folders), the controls and the App Specs. */
+function verdictOf({ cross, surface, pcf, rows, controls }, specs, expected, mode) {
   const cells = setup.readJson(path.join(cross, 'summary.json'));
   const of = (dir) => seenOf(setup.readJson(path.join(dir, 'surface.json')));
-  return { mode, versions: cells.versions, expected, specs, controls: setup.readJson(path.join(controls, 'controls.json')).outcomes, cells: cellsOf(cells.cells), cellProblems: cells.problems, surface: of(surface), pcf: of(pcf) };
+  return { mode, versions: cells.versions, expected, specs, controls: setup.readJson(path.join(controls, 'controls.json')).outcomes, cells: cellsOf(cells.cells), cellProblems: cells.problems, surface: of(surface), pcf: of(pcf), rows: rowsSeen(setup.readJson(path.join(rows, 'rows.json'))) };
 }
+
+/** The verdict of the scenarios with sample rows. */
+const rowsSeen = (r) => ({ scenarios: r.scenarios.length, reviewed: r.explained, red: [...r.invalid, ...rowsCheck.redsOf(r)] });
 
 /** The verdict of one plugin's surface run. */
 function seenOf(s) {
@@ -69,6 +73,9 @@ function redsOf({ expected, cells = {}, cellProblems = [], controls = {}, specs,
     if (!(s.scenarios >= expected[which] / 2 + 1 && expected[which] > 0)) reds.push(`${which}: ${s.scenarios} scenarios and inventories of ${expected[which]} recordings`);
     reds.push(...s.unexplained.map((x) => `${which} not reviewed: ${x}`), ...s.other.map((x) => `${which}: ${x}`));
   }
+  const rows = { scenarios: 0, red: [], ...plugins.rows };
+  if (!(rows.scenarios * 2 === expected.rows && expected.rows > 0)) reds.push(`rows: ${rows.scenarios} scenarios of ${expected.rows} runs`);
+  reds.push(...rows.red.map((x) => `rows: ${x}`));
   return reds;
 }
 
@@ -84,6 +91,7 @@ function report(v) {
   }
   say(`SPECS ${v.specs.count} (${v.specs.digest}) by ${Object.keys(v.specs.judged).length} judges: ${v.specs.red.length} groups refused now, ${v.specs.explained} explained, crashes both versions have: ${Object.entries(v.specs.crashesInBoth).map(([name, n]) => `${name} ${n}`).join(', ') || 'none'}`);
   for (const which of ['surface', 'pcf']) say(`${which.toUpperCase()} ${v[which].scenarios} recorded scenarios and inventories: ${v[which].reviewed} differences reviewed, ${v[which].unexplained.length} not, ${v[which].other.length} other`);
+  say(`ROWS ${v.rows.scenarios} scenarios with sample rows, or that stop part way: ${v.rows.reviewed} differences reviewed, ${v.rows.red.length} red`);
   for (const r of reds.slice(0, 80)) say(`RED ${r.slice(0, 400)}`);
   if (reds.length > 80) say(`... ${reds.length - 80} more`);
   say(`\n${reds.length ? `${reds.length} red` : 'Nothing red.'}${v.mode === 'release' ? '' : ' SELF-CHECK of the released version beside itself: this is no verdict on a release.'}`);
@@ -150,21 +158,21 @@ async function main(argv) {
   if (wrong.length) { for (const w of wrong) say(`NOT COMPLETE ${w}`); return 2; }
 
   const folder = (kind) => path.join(setup.OUT, `${kind}-${v.T.commit.slice(0, 9)}-merged`);
-  for (const [kind, script, more, result] of [['cross', 'cross-version.js', [], 'summary.json'], ['surface', 'surface.js', ['--plugin', 'model-apps'], 'surface.json'], ['pcf', 'surface.js', ['--plugin', 'pcf'], 'surface.json']]) {
+  for (const [kind, script, more, result] of [['cross', 'cross-version.js', [], 'summary.json'], ['surface', 'surface.js', ['--plugin', 'model-apps'], 'surface.json'], ['pcf', 'surface.js', ['--plugin', 'pcf'], 'surface.json'], ['rows', 'rows.js', [], 'rows.json']]) {
     assemble(parts.filter((p) => p.kind === kind), folder(kind));
     judgeRun(folder(kind), path.join(__dirname, script), [...more, '--head', v.T.commit, '--complete', '--resume', folder(kind)], result);
   }
   const recordings = (kind) => parts.find((p) => p.kind === kind).total;
-  const wanted = { cells: tasksOf(v, makeCatalogue(v)).map((t) => t.cell), controls: titlesOf(v), surface: recordings('surface'), pcf: recordings('pcf') };
+  const wanted = { cells: tasksOf(v, makeCatalogue(v)).map((t) => t.cell), controls: titlesOf(v), surface: recordings('surface'), pcf: recordings('pcf'), rows: recordings('rows') };
   fs.mkdirSync(folder('specs'), { recursive: true });
   const specs = await specCheck({ base: v.P.plugin, head: v.T.plugin, out: folder('specs'), say: () => {} });
-  const verdict = verdictOf({ cross: folder('cross'), surface: folder('surface'), pcf: folder('pcf'), controls: controls[0] }, specs, wanted, mode);
+  const verdict = verdictOf({ cross: folder('cross'), surface: folder('surface'), pcf: folder('pcf'), rows: folder('rows'), controls: controls[0] }, specs, wanted, mode);
   setup.writeJson(path.join(setup.OUT, 'verdict.json'), verdict);
   return report(verdict);
 }
 
 /** `lists`: what the run is held to, those of this checkout unless a test gives its own. */
-async function rejudge(dir, { versions = setup.versions, lists = { cells: reviewed('cells').entries, specs: reviewed('specs'), windows: windowsEntries() } } = {}) {
+async function rejudge(dir, { versions = setup.versions, lists = { cells: reviewed('cells').entries, specs: reviewed('specs'), windows: windowsEntries(), rows: reviewed('rows') } } = {}) {
   const verdict = setup.readJson(path.join(dir, 'verdict.json'));
   const v = versions({ head: verdict.versions.T.commit });
   if (v.P.commit !== verdict.versions.P.commit) throw new setup.Unusable(`${dir} compares with ${verdict.versions.P.commit}, which is not the released version of this checkout`);
@@ -189,6 +197,9 @@ async function rejudge(dir, { versions = setup.versions, lists = { cells: review
     fs.writeFileSync(path.join(of(which), 'rows-again.txt'), rowsFor(found.unexplained));
     verdict[which] = seenOf({ ...s, listProblems, verdict: found });
   }
+  const { run } = rowsCheck.recordedIn(of('rows'));
+  const { scenarios } = setup.readJson(path.join(of('rows'), 'rows.json'));
+  verdict.rows = rowsSeen({ scenarios, ...rowsCheck.verdictOf(scenarios.map(run), lists.rows) });
   setup.writeJson(path.join(dir, 'verdict-again.json'), verdict);
   return report(verdict);
 }

@@ -7,7 +7,7 @@ const path = require('node:path');
 const { TOOL, readJson } = require('./lib/lists.js');
 const { gitIn, releasedOn } = require('./baseline.js');
 
-const EMPTY = { 'windows.json': { reasons: {}, rows: [] }, 'linux.json': { supersedes: [], reasons: {}, rows: [] }, 'specs.json': { reasons: {}, rows: [] }, 'cells.json': { entries: [] } };
+const EMPTY = { 'windows.json': { reasons: {}, rows: [] }, 'linux.json': { supersedes: [], reasons: {}, rows: [] }, 'specs.json': { reasons: {}, rows: [] }, 'cells.json': { entries: [] }, 'rows.json': { reasons: {}, rows: [] } };
 
 function nextRelease({ released, before }, dir = TOOL) {
   const file = path.join(dir, 'released.json');
