@@ -98,7 +98,7 @@ function deploymentEngine() {
     if (arguments.length < 2) return createEngine(ports);
     if (!options || options.profile !== 'hosting') return createEngine(ports, options);
     const { profile, ...rest } = options;
-    return createEngineWithProfile(ports, open, rest, { earlyCheck: () => require(path.join(ENGINE, 'contract', 'unsupported-items.js')) }); // as the public entry hands it
+    return createEngineWithProfile(ports, open, rest, { earlyCheck: () => require(path.join(ENGINE, 'contract', 'unsupported-items.js')), findings: () => require(path.join(ENGINE, 'contract', 'finding-rules.js')) }); // as the public entry hands them
   };
 }
 

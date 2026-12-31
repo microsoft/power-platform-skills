@@ -96,18 +96,23 @@ function size(v, unread) {
  *   operations: ReadonlyArray<{ id: string, input: object }> | { ids: readonly string[], find: (id: string) => { id: string, input: object } },
  *   planOptions?: readonly string[] }} context
  */
-function createSafeProjector({ profile, capabilities, services, operations, tokens: generated }) {
+function createSafeProjector({ profile, capabilities, services, operations, tokens: generated, findings = null }) {
   // The mark of the projection running now (`marking`): an embedding run's `unread` while its error or result is projected, else
   // none. A projection runs to its end without awaiting, so one is never interleaved with another; one nested in it (host code a
   // trap runs) puts the outer mark back as it ends.
+  // `told`: what a hosted run's gates said of their findings while they made them (contract/finding-trace.js), held in the same way.
   let unread;
-  const marking = (given, body) => {
+  let told = null;
+  const marking = (given, body, trace = null) => {
     const before = unread;
+    const toldBefore = told;
     unread = typeof given === 'function' ? given : undefined;
+    told = findings ? trace : null;
     try {
       return body();
     } finally {
       unread = before;
+      told = toldBefore;
     }
   };
   const data = (value, key) => ownData(value, key, unread);
@@ -160,13 +165,22 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
     if (!match || !TOP_LEVEL_KEYS.includes(match[1])) return [];
     return match[2] === undefined ? [match[1]] : [match[1], Number(match[2])];
   }
-  const specFinding = (raw) => ({ code: 'SPEC_ERROR', path: specPath(raw) });
+  // On a hosted engine a finding also says, in fixed words, what is wrong and what to do (contract/finding-rules.js): { code, rule?, path, related?, message }.
+  // Its text is only looked up, never quoted. The place is the one the gate named; what the text starts with is used where it says more of that same place.
+  function worded(text, severity, finding) {
+    if (!told || typeof text !== 'string') return finding;
+    const { rule, path: named, related, message } = findings().explain(told, text, severity);
+    const deeper = rule === undefined && named.every((key, i) => finding.path[i] === key);
+    return { code: finding.code, ...(rule ? { rule } : {}), path: named.length === 0 || deeper ? finding.path : named, ...(related ? { related } : {}), message };
+  }
+  const specFinding = (raw) => worded(raw, 'ERROR', { code: 'SPEC_ERROR', path: specPath(raw) });
   // A lint report's lines say which gate found them: "schema: entities[0] ..." (the validator) or "lint: ..." (the guardrails).
   const SOURCE = /^(schema|lint): /;
   function textFinding(raw, severity) {
     const match = typeof raw === 'string' ? SOURCE.exec(raw) : null;
     const source = match && match[1] === 'lint' ? 'LINT' : 'SPEC';
-    return { code: `${source}_${severity}`, path: specPath(match ? raw.slice(match[0].length) : raw) };
+    const said = match ? raw.slice(match[0].length) : raw;
+    return worded(said, severity, { code: `${source}_${severity}`, path: specPath(said) });
   }
   // A schema's findings field (result-schema.js): the validator's or the lint report's lines by the gate that found them, or a
   // verification's errors, each { code, path } - bounded, and counted from the array's own length.
@@ -297,8 +311,8 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
    * A new error for `error`, which the engine returned for a run of `opId` (a registered id, or null), with the outcome the run decided
    * (`decided`, create-with-profile.js conclude) when it gives one. Never throws. `mark`, an embedding run's, is told a read of `raw` that threw.
    */
-  function error(raw, opId, decided, mark) {
-    return marking(mark, () => rebuildError(raw, opId, decided));
+  function error(raw, opId, decided, mark, trace) {
+    return marking(mark, () => rebuildError(raw, opId, decided), trace);
   }
   function rebuildError(raw, opId, decided) {
     let code = data(raw, 'code');
@@ -337,14 +351,14 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
    * `options.schema` is the schema the run was admitted with (it wins over any lookup); `options.unread`, an embedding run's mark, is
    * told an observation of `value` that threw (result-schema.js, ownData).
    */
-  function result(opId, value, { schema: admitted, unread: mark } = {}) {
+  function result(opId, value, { schema: admitted, unread: mark, trace } = {}) {
     // The engine hands the schema the run was admitted with, and the run's mark, by name; a caller that hands no schema gets the one
     // the projector holds for that operation (a list's, taken when the projector was made) or, over a lookup, the descriptor's own.
     // That lookup is outside the mark: a descriptor that fails to load is the engine's defect, not an unread observation of `value`.
     const op = admitted === undefined && !listed ? descriptorOf(opId) : null;
     const schema = admitted !== undefined ? admitted : listed ? resultOf.get(opId) : (op ? op.result : undefined);
     if (!schema) throw new Error(`operation '${opId}' declares no result schema`);
-    const assembled = marking(mark, () => assemble(schema, value, { findings: findingsOf, unread: mark }));
+    const assembled = marking(mark, () => assemble(schema, value, { findings: findingsOf, unread: mark }), trace);
     return assembled === undefined ? null : assembled;
   }
 

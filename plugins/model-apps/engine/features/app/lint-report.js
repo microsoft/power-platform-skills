@@ -49,7 +49,7 @@ function lintReport(rawSpec, opts, { facts, appSourceFileErrors } = {}) {
   // masking the real, already-known schema errors. The crash is REPORTED, not swallowed, so a genuine lint defect still surfaces.
   let lint = { ok: true, errors: [], warnings: [] };
   try {
-    lint = lintAppSpec(spec) || lint;
+    lint = lintAppSpec(spec, facts) || lint;
   } catch (err) {
     lint = { ok: false, errors: [`lint could not run on this spec: ${err.message}`], warnings: [] };
   }

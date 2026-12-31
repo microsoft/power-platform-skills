@@ -4535,7 +4535,9 @@ engine/                        ← the engine: the modules that run without Node
   contract/form-subgrid-placement.js ← pure: where a form's sub-grid sections go (`tab`/`column`/`after`/`before`) — resolving a placement against the declared layout, the order of a column's sections and grids, finding a grid's section in either tree shape (shared by the spec gate, build, verify and the wireframe)
   contract/form-order.js       ← the Main Form Set order: which Main form a table opens with, and which forms the build orders (shared by the spec gate, build and verify)
   contract/form-container-match.js ← how an authored tab/section is matched to a deployed one, and the moves that put them in the layout's order (shared by build and verify)
-  contract/spec-shape.js       ← shared structural normalization for both authoring gates
+  contract/spec-shape.js       ← shared structural normalization for both authoring gates; and `tag` / `each`, by which a gate names the rule and the place of a message where it makes it (nothing without a hosted run's trace)
+  contract/finding-trace.js    ← hosted only: keeps those for one run, as paths of the format's own words, indexes and key positions
+  contract/finding-rules.js    ← hosted only: the fixed words of each rule, what is wrong and what to do (`docs/architecture/hosted-operations.md`, "What a finding says"); name the rule of every new message there
   contract/surface-resolver.js ← pure: resolve personas[].jobs[].surfaces[] to the spec artifacts that satisfy them
                                 (also the oracle for `roleGrants[]`, which is additive rather than converged)
   contract/odata.js            ← OData literal escaping helpers; raw URL filters use `odataFilterLiteral`, preserving existing spaces and doubled quotes where request spelling is pinned

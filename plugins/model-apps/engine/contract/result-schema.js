@@ -29,7 +29,7 @@
 //   { type: 'any', text: 'diagnostic', project: 'code', code }          the code in place of a value that is there
 //   { type: 'any', text: 'diagnostic', project: 'presence' }            true in place of a value that is there
 //   { type: 'list', text: 'diagnostic', project: 'count' }              the array's length in place of the array
-//   { type: 'list', text: 'diagnostic', project: 'findings', source }   { findings, count, truncated }; source 'SPEC' or 'VERIFY'
+//   { type: 'list', text: 'diagnostic', project: 'findings', source }   { findings, count, truncated }; source 'SPEC' or 'VERIFY' (safe-envelope.js worded: what each says)
 //   { type: 'json', text: 'requested' }                                  a copy of the plain JSON value, bounded
 //   { type: 'list', items: <descriptor>, max? }                         each entry by `items`, at most `max` (default MAX_LIST)
 //   { type: 'object', fields: { name: <descriptor> } }

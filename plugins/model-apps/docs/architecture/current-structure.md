@@ -12,7 +12,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
 | Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 252 | ~26,800 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 762 | ~193,800 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 764 | ~194,200 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
@@ -102,7 +102,7 @@ else, tracked or new, whatever this doc says.
 
 | Folder | Tier | Modules | Lines |
 |---|---:|---:|---:|
-| `(root files: the facade)` | top | 15 | ~3,400 |
+| `(root files: the facade)` | top | 15 | ~3,500 |
 | `engine/operations/` | 7 | 44 | ~5,000 |
 | `engine/build/` | 6 | 99 | ~25,200 |
 | `engine/data/` | 6 | 7 | ~2,300 |
@@ -129,7 +129,7 @@ else, tracked or new, whatever this doc says.
 | `engine/transport/` | 2 | 46 | ~12,200 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
-| `engine/contract/` | 0 | 100 | ~19,000 |
+| `engine/contract/` | 0 | 102 | ~19,400 |
 | `engine/ports/` | 0 | 30 | ~5,400 |
 | `engine/support/` | 0 | 48 | ~5,900 |
 | `engine/pages/` | side | 2 | ~70 |
@@ -150,12 +150,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/host/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1085
+- Modules whose require closure reaches the SDK: 58 of 1087
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 853 of 1085.
+- Modules whose require closure reaches no hard I/O built-in: 855 of 1087.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

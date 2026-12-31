@@ -168,6 +168,8 @@
       "engine/contract/entities-provision-ports.js": 0,
       "engine/contract/feature-flags.js": 0,
       "engine/contract/field-security-notes.js": 0,
+      "engine/contract/finding-rules.js": 0,
+      "engine/contract/finding-trace.js": 0,
       "engine/contract/form-container-match.js": 0,
       "engine/contract/form-layout-reconcile.js": 0,
       "engine/contract/form-occupancy.js": 0,

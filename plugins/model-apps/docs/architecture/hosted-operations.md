@@ -92,6 +92,31 @@ has one more field, `unsupported`: everything in the spec that a build would be 
 `spec.render` also takes `envLabel` on a hosted engine (doc view only, never beside `envUrl`): the environment
 to name in the design document, in the words `envUrl` gives it. It is text: no port, token or service is read for it.
 
+## What a finding says
+
+The validator's and the lint's messages quote the App Spec, so a hosted engine never hands them out. Each finding of `errors` and
+`warnings` (`spec.validate`, `spec.lint`, `app.plan`), and of a `SPEC_INVALID` or `PLAN_REFUSED` error, says in fixed words what the
+command line says in its own:
+
+```json
+{ "code": "SPEC_ERROR", "rule": "view.table-unknown", "path": ["views", 1, "entity"],
+  "message": "The view is of a table that entities[] does not declare. Name a declared table's schemaName as it is written there, or add the table." }
+```
+
+| | |
+|---|---|
+| `rule` | a stable id of the rule. Left out where the rule is not named yet: `message` is then a general one, and `path` the entry that was checked |
+| `path` | where to correct the spec. It has only the format's own words, indexes, and, for a key that is the maker's own (a table under `sampleData`, a column in a row, a language), that key's position, counted from 0. It ends where the place is not known for certain |
+| `related` | other places the finding is about, such as the table in `entities` whose rows these are |
+| `message` | what is wrong, and what to do. It never holds a name or a value, of the spec or the environment: a host that wants to show one looks it up at `path` |
+
+- **The rule and the place are named where the message is made** (`engine/contract/spec-shape.js` `tag` and `each`), not read out of it, so two
+  equal messages about two views are two findings. A run hands the gates a trace in its `facts` (`engine/contract/finding-trace.js`); the
+  command line hands none, and gets the same messages as before.
+- **The words are `engine/contract/finding-rules.js`.** A new message names its rule there. `engine/tests/finding-text.test.js` holds the
+  gates to that, with the messages that do not yet in `engine/tests/findings-untagged.json`, and holds every place to its message over the corpus.
+- A text no gate of the run made (a build's own refusal, a file check's) has the general message. A verification's findings have a code only.
+
 ## The sample-data plan
 
 A hosted `data.plan` answers what adding the spec's sample rows would do in the environment now, by the sample-data step ALONE, as

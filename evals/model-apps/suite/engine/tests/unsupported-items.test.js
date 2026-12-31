@@ -108,6 +108,8 @@ const list = (s, { profile = HOSTING, ...extra } = {}) => unsupportedIn(profile,
 const hosted = () => createEngine({}, { profile: 'hosting', services: SERVICES });
 const AUTHORS = [['spec.validate', {}], ['spec.lint', {}], ['spec.render', { view: 'app' }], ['spec.render', { view: 'form' }], ['spec.render', { view: 'doc' }]];
 const rolloutOn = Object.fromEntries(SPEC_FEATURES.filter((f) => f.rollout).map((f) => [f.rollout, true]));
+// The verdict of an answer: what is found and by which gate, without the place and the words only a hosted engine gives them (finding-text.test.js).
+const verdict = ({ errors, warnings, ...rest }) => ({ ...rest, ...Object.fromEntries(Object.entries({ errors, warnings }).filter(([, list]) => list).map(([name, list]) => [name, { ...list, findings: list.findings.map((f) => f.code) }])) });
 const has = (items, id, path) => items.find((u) => u.id === id && JSON.stringify(u.path) === JSON.stringify(path));
 // A profile that has everything on and every rule off but the one cell under test: what a new feature or rule is until a host decides it.
 const only = (section, id, cell) => {
@@ -278,7 +280,7 @@ test('a spec with several unsupported things lists them all at once, each named,
   assert.equal(JSON.stringify(s), before, 'nothing is taken out of the spec');
   const local = await createEngine({}, { profile: 'local', services: SERVICES }).run({ op: 'spec.validate', input: { spec: s } });
   const { unsupported, ...rest } = answer.result;
-  assert.deepEqual(rest, local.result, 'the verdict, the errors and the warnings are what they are without the list');
+  assert.deepEqual(verdict(rest), verdict(local.result), 'the verdict, the errors and the warnings are what they are without the list');
 });
 
 test('a spec the profile builds whole has an empty list and no new finding', async () => {
@@ -288,7 +290,7 @@ test('a spec the profile builds whole has an empty list and no new finding', asy
     assert.equal(answer.ok, true, JSON.stringify(answer.error));
     const { unsupported, ...rest } = answer.result;
     assert.deepEqual(unsupported, []);
-    assert.deepEqual(rest, (await createEngine({}, { profile: 'local', services: SERVICES }).run({ op, input: { spec: supported, ...input } })).result, op);
+    assert.deepEqual(verdict(rest), verdict((await createEngine({}, { profile: 'local', services: SERVICES }).run({ op, input: { spec: supported, ...input } })).result), op);
   }
 });
 
