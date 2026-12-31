@@ -1,9 +1,10 @@
 ---
 name: add-connector
 description: Adds any Power Platform connector to a Power Apps code app. Generic fallback for connectors not covered by a specific skill.
-user-invocable: true
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash, LSP, TaskCreate, TaskUpdate, TaskList, TaskGet, AskUserQuestion, Skill
-model: sonnet
+metadata:
+  user-invocable: "true"
+  model: "sonnet"
 ---
 
 **📋 Shared Instructions: [shared-instructions.md](../../shared/shared-instructions.md)** - Cross-cutting concerns.

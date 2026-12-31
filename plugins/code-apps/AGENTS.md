@@ -158,7 +158,7 @@ attribution on Windows and Linux with local CLI stubs. These tests never transmi
 
 - Preserve the plugin name `code-apps-preview` and both legacy manifests.
 - Keep root `plugin.json` metadata equal to the legacy metadata, except for its required `$schema`.
-- Keep all 15 skills in one shared set. Preserve their existing tool declarations, model preferences, and invocation settings.
+- Keep all 15 skills in one shared set. Keep `SKILL.md` frontmatter limited to Agent Skills fields. Preserve tool declarations in `allowed-tools` and model preferences, invocation settings, and hints as quoted string values under `metadata`; do not add unsupported top-level fields such as `user-invocable`, `model`, or `argument-hint`.
 - Use document-relative links in skills, agents, and shared instructions. Do not depend on `${PLUGIN_ROOT}` expansion in Markdown.
 - Keep the native Copilot architect equal to the legacy architect, except for relative resource paths.
 - The repository's `.agents/plugins/marketplace.json` exposes Code Apps only. Do not add unadapted sibling plugins.

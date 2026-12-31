@@ -78,7 +78,7 @@ If a client lacks a question or plan tool, ask in the conversation and wait.
 An unavailable tool never removes a confirmation or approval requirement.
 Translate shell syntax when necessary. Do not remove command arguments or safety checks.
 Preserve each skill's existing tool declarations, model preferences, and invocation settings.
-The active client determines which client-specific metadata fields it supports.
+Client-specific settings live as string values in the standard `metadata` mapping; the active client determines which ones it interprets.
 
 ---
 

@@ -60,8 +60,7 @@ The portable manifest alone does not establish client runtime support.
 | Native Copilot architect | [com.github.copilot/agents/code-app-architect.agent.md](./com.github.copilot/agents/code-app-architect.agent.md) | Copilot-specific agent discovery |
 | Empty hook configurations | [com.github.copilot/hooks/hooks.json](./com.github.copilot/hooks/hooks.json) | Preserve discovery paths without intercepting tools |
 
-Skills retain their existing tool declarations, model preferences, and invocation settings.
-Client-specific metadata support varies. These settings do not establish strict Agent Skills conformance.
+Skills keep their tool declarations in `allowed-tools` and their client-specific model preferences, invocation settings, and hints as quoted string values in the standard `metadata` mapping. This keeps every `SKILL.md` frontmatter compatible with portable Agent Plugins clients that enforce the Agent Skills specification. Client support for these metadata values varies.
 Resource links resolve relative to each document, so they do not require client-specific variable expansion.
 The architect agent is client-specific, not a portable Agent Plugins component.
 The package registers no tool hooks. It does not include MCP servers.
