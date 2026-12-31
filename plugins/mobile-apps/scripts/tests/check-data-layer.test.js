@@ -155,7 +155,7 @@ test('the wired barcode scanner view is the one native import a screen may make'
   assert.equal(classifyImport(resolveSpecifier('@/native/barcodeScannerHelpers', 'app/x.tsx')), 'imports-native');
 });
 
-test('only the signed-in layout may import the notification session wrappers', () => {
+test('only host layouts may import the notification session wrappers', () => {
   const root = project({
     ...BASE,
     'src/hooks/data/inspections.ts': WIRED_ENTITY,
@@ -167,14 +167,19 @@ test('only the signed-in layout may import the notification session wrappers', (
     'app/_layout.tsx': [
       "import { schemaMap } from '../src/generated/connectorSchemas';",
       "import { usePushNotifications } from '../src/native/pushNotifications';",
+      "import { useScheduledNotificationSession } from '../src/native/scheduledNotifications';",
     ].join('\n'),
-    'app/(app)/inspections/index.tsx': "import { useScheduledNotifications } from '@/native/scheduledNotifications';",
+    'app/(app)/inspections/index.tsx': [
+      "import { useScheduledNotifications } from '@/native/scheduledNotifications';",
+      "import { usePushNotifications } from '@/native/pushNotifications';",
+    ].join('\n'),
   });
   const found = checkDataLayer(root).violations.map((violation) => `${violation.file}:${violation.line}:${violation.rule}`);
   assert.deepEqual(found.sort(), [
     'app/(app)/_layout.tsx:3:imports-native',
     'app/(app)/inspections/index.tsx:1:imports-native',
-    'app/_layout.tsx:2:imports-native',
+    'app/(app)/inspections/index.tsx:2:imports-native',
+    'app/_layout.tsx:3:imports-native',
   ].sort());
 });
 

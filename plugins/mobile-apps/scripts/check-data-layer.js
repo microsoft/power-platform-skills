@@ -69,16 +69,18 @@ const ALLOWED_GENERATED = /(^|\/)generated\/connectorSchemas$/;
 // `penInput` stay behind `device.ts`.
 const ALLOWED_NATIVE_VIEWS = /^src\/native\/barcodeScanner$/;
 
-// The signed-in layout mounts the two app-wide notification sessions that `/add-native` adds: push
-// registration, and the scheduled-notifications session that clears every group on sign-out. They
-// last as long as the signed-in session, so they are host wiring, not a screen's data or device
-// access, and no device action can stand in for them. Only that layout may import them; a screen
-// that owns scheduled notifications gets its hook from `@/hooks/data` (preview-data-layer.md,
-// "Device actions"), so these imports still fail anywhere else.
-const ALLOWED_NATIVE_SESSIONS = {
-  importer: 'app/(app)/_layout.tsx',
-  target: /^src\/native\/(pushNotifications|scheduledNotifications)$/,
-};
+// Host layouts mount the two app-wide notification sessions that `/add-native` adds:
+// - `pushNotifications` mounts in `app/_layout.tsx` (inside `<PowerAppsProvider>` outside protected
+//   `(app)` routes) so offline sign-out unsubscribes and FCM token deletions still have a mounted
+//   owner on signed-out restarts and resumes (and `app/(app)/_layout.tsx` remains allowed for legacy
+//   installations).
+// - `scheduledNotifications` mounts in `app/(app)/_layout.tsx` so sign-out clears scheduled groups.
+// They are host wiring, not a screen's data or device access; screens and components still may not
+// import either wrapper directly.
+const ALLOWED_NATIVE_SESSION_IMPORTS = [
+  { importer: 'app/_layout.tsx', target: /^src\/native\/pushNotifications$/ },
+  { importer: 'app/(app)/_layout.tsx', target: /^src\/native\/(pushNotifications|scheduledNotifications)$/ },
+];
 
 function toPosix(relativePath) {
   return relativePath.split(path.sep).join('/');
@@ -144,7 +146,7 @@ function classifyImport(target, importer) {
   }
   if (/^src\/native(\/|$)/.test(target)) {
     const allowed = ALLOWED_NATIVE_VIEWS.test(target)
-      || (importer === ALLOWED_NATIVE_SESSIONS.importer && ALLOWED_NATIVE_SESSIONS.target.test(target));
+      || ALLOWED_NATIVE_SESSION_IMPORTS.some((rule) => importer === rule.importer && rule.target.test(target));
     return allowed ? null : 'imports-native';
   }
   if (/^src\/hooks\/data\/fixtures(\/|$)/.test(target)) return 'imports-fixtures';

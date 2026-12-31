@@ -12,7 +12,7 @@ The orchestrator, `screen-planner`, `screen-builder`, `data-model-architect`, an
 
 Screens and shared components import data and device behaviour from `@/hooks/data` only.
 The data layer is the one place that imports generated services (`@/generated/...`), native wrappers (`@/native/...`), and fixtures.
-The signed-in layout `app/(app)/_layout.tsx` is host wiring, not a screen: it mounts the app-wide notification sessions `/add-native` adds, so it may import `src/native/pushNotifications.ts` and `src/native/scheduledNotifications.ts`, which screens and components still may not.
+The host layouts (`app/_layout.tsx` for `src/native/pushNotifications.ts` inside `<PowerAppsProvider>` so signed-out resumes still drain pending cleanups, and `app/(app)/_layout.tsx` for `src/native/scheduledNotifications.ts` or legacy push mounts) are host wiring, not screens: they may import those notification session wrappers, which screens and components still may not.
 [`scripts/check-data-layer.js`](../../scripts/check-data-layer.js) enforces this and reports what is still on sample data:
 
 ```bash
