@@ -6,17 +6,18 @@
 // An id is only an id. Any other word is a unique name first; only when a whole answer has no app of that name is it a display name, which is
 // not unique. The search never chooses: two apps are 'ambiguous', with what tells them apart, and an answer that is not whole never proves
 // that there is one app or none - it is 'undecided', unless it already shows two. A pending edit makes the platform answer one app with both of
-// its layers, so rows are counted by app, not one by one.
+// its layers, so rows are counted by app, not one by one - and one app has one unique name, in every layer, and one current row. An answer that
+// says otherwise does not say which app it is about, so nothing is found by it.
 //
 // The published layer is asked the same questions only once every answer of the saved one was whole and had no such app. It can so add an app the
 // saved layer did not show, and never settle what the saved layer left open.
 
-const { dashboardNameKey } = require('../contract/app-spec.js');
 const { navigationHolds, NO_TABLE_FINDING } = require('../contract/app-navigation.js');
 const { describeApp, deletedBetweenReads } = require('../features/app/app-list.js');
+const { currentLayerRows } = require('../managed/app-components.js');
 const { goesOn, runEnded } = require('../features/tables/sample-row-reads.js');
 const { nextPageOf } = require('../transport/data-plan-reads.js');
-const { lookupsOf, lookupPath, publishedPath, GUID } = require('../transport/app-find-reads.js');
+const { lookupsOf, lookupPath, publishedPath, answersLookup } = require('../transport/app-find-reads.js');
 
 const MAX_PAGES = 20;
 const MAX_CANDIDATES = 50; // shown of an ambiguous name; `count` is of all that were read
@@ -60,13 +61,9 @@ async function rowsOf(dataverse, path) {
   }
 }
 
-// Whether a row is what was asked for. The service compares names by its collation (letter case, most accents and trailing spaces aside), which
-// the fold follows. A row the service answered and the fold does not know is not left out in silence: it could be the second app of that name.
-const carries = {
-  id: (row, reference) => lower(row.appmoduleid) === lower(reference),
-  uniqueName: (row, reference) => typeof row.uniquename === 'string' && dashboardNameKey(row.uniquename) === dashboardNameKey(reference),
-  displayName: (row, reference) => typeof row.name === 'string' && dashboardNameKey(row.name) === dashboardNameKey(reference),
-};
+// Whether the rows of one app say who it is: a unique name, the same in every layer (it never changes), a name, and which row is the current one.
+const identified = (rows) => rows.every((row) => typeof row.name === 'string' && typeof row.uniquename === 'string' && row.uniquename.trim() !== '' && lower(row.uniquename) === lower(rows[0].uniquename))
+  && currentLayerRows(rows).length === 1;
 
 // Whether the app has a published row: true, false, or null when that could not be read. It is told beside the app and decides nothing.
 async function publishedOf(dataverse, id) {
@@ -82,30 +79,34 @@ async function publishedOf(dataverse, id) {
   return rows.length > 0;
 }
 
-// One lookup in one layer: 'ambiguous', 'undecided', one app as { id, rows }, or null for a whole answer without one.
+// One lookup in one layer: 'ambiguous', 'undecided', one app as { id, rows }, or null for a whole answer without one. A row the service answered
+// that is not what was asked for is not left out in silence: it could be the second app of that name.
 async function lookUp(dataverse, layer, by, reference) {
   const read = await rowsOf(dataverse, lookupPath(layer, by, reference));
   const apps = new Map();
   let known = true;
   for (const row of read.rows) {
-    const id = row === null || typeof row !== 'object' ? '' : lower(row.appmoduleid);
-    if (!GUID.test(id) || !carries[by](row, reference)) known = false;
-    else apps.set(id, [...(apps.get(id) || []), row]);
+    if (!answersLookup(row, by, reference)) { known = false; continue; }
+    const id = lower(row.appmoduleid);
+    apps.set(id, [...(apps.get(id) || []), row]);
   }
+  if (![...apps.values()].every(identified)) known = false;
   const complete = read.complete && known;
   if (apps.size > 1) return { status: 'ambiguous', matchedBy: by, count: apps.size, complete, candidates: [...apps].slice(0, MAX_CANDIDATES).map(([id, rows]) => namesOf(id, rows)) };
   if (!complete) return { status: 'undecided', why: read.why || 'partial' };
   const [found] = apps;
   return found ? { id: found[0], rows: found[1] } : null;
 }
-const namesOf = (id, rows) => { const { name, uniqueName } = describeApp(id, rows, new Set()); return { id, name, uniqueName }; };
+// Beside an id, the names that tell two apps apart; one that was not answered is left out (an app that is 'found' has both).
+const namesOf = (id, rows) => { const { name, uniqueName } = describeApp(id, rows, new Set()); return { id, name, ...(uniqueName ? { uniqueName } : {}) }; };
 
 /**
  * The app `reference` names, over a read session's Dataverse client. One of:
  *   { status: 'found', matchedBy, app: { id, name, uniqueName, published?, unpublishedChanges? } }   a state that could not be read is not there
  *   { status: 'none' }                                       every answer was whole, and none has it
- *   { status: 'ambiguous', matchedBy, count, complete, candidates: [{ id, name, uniqueName }] }
- *   { status: 'undecided', why }                             forbidden, failed, partial, limit (rowsOf), or
+ *   { status: 'ambiguous', matchedBy, count, complete, candidates: [{ id, name, uniqueName? }] }
+ *   { status: 'undecided', why }                             forbidden, failed, partial, limit (rowsOf; partial also for
+ *                                                            an app whose rows do not say who it is), or
  *                                                            changed: the app was deleted between the search and the read of its published row
  */
 async function findSavedApp(dataverse, reference) {

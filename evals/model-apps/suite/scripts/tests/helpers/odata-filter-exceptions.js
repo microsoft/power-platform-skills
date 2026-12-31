@@ -153,6 +153,10 @@ module.exports = {
   "engine/teardown/guarded.js": { why: "The ID column comes from the fixed teardown route.", sites: [
     ["URL","","idField"],
   ] },
+  "engine/transport/app-find-reads.js": { why: "A display name is sent as it is spelled: quotes doubled and all of it encoded, without the trim of odataFilterLiteral.", sites: [
+    ["URL","uniquename eq ","spelled(reference)"],
+    ["URL","name eq ","spelled(reference)"],
+  ] },
   "engine/verify/dashboard-checks.js": { why: "The ID column is selected from the fixed dashboard records map.", sites: [
     ["SDK","","idColumn"],
   ] },

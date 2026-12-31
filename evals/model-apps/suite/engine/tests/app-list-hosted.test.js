@@ -83,10 +83,31 @@ test('one app answered in both of its layers is one app, by its saved name; two 
 });
 
 test('a name reaches the service as it is, whatever its characters mean in a URL', async () => {
-  for (const name of ["R&D #1 +50%", "O'Brien", 'Ventes été', '売上', 'a%26b', '$filter=x', 'A/B?c=d']) {
+  for (const name of [' Sales', 'Sales\u00a0', 'A\\B', "R&D #1 +50%", "O'Brien", 'Ventes été', '売上', 'a%26b', '$filter=x', 'A/B?c=d']) {
     const answer = await found(name, { saved: [row(1, name, 'contoso_a', 1)] });
     assert.deepEqual([answer.status, answer.app && answer.app.name], ['found', name], name);
   }
+});
+
+test('an app whose rows do not say who it is, or say it in two ways, is not found', async () => {
+  const sales = row(1, 'Sales', 'contoso_a', 1);
+  for (const [label, reference, rows] of [
+    ['no unique name', 'Sales', [{ ...sales, uniquename: undefined }]],
+    ['a blank unique name', 'Sales', [{ ...sales, uniquename: ' ' }]],
+    ['only an id', id(1), [{ appmoduleid: id(1) }]],
+    ['no display name', 'contoso_a', [{ ...sales, name: null }]],
+    ['two unique names in two layers', 'Sales', [row(1, 'Sales', 'contoso_a', 0), row(1, 'Sales', 'contoso_b', 1)]],
+    ['two current rows', 'Sales', [sales, sales]],
+    ['no current row of two', 'Sales', [row(1, 'Sales', 'contoso_a', 0), row(1, 'Sales', 'contoso_a', 0)]],
+  ]) {
+    for (const layer of ['saved', 'published']) {
+      const answer = await found(reference, { answer: (asked) => (asked.layer === layer && (asked.by !== 'uniquename' || reference !== 'Sales') ? page(rows) : undefined) });
+      assert.deepEqual(answer, { status: 'undecided', why: 'partial' }, `${label}, ${layer}`);
+    }
+  }
+  // Two apps are two, also when one of them does not say its unique name; the list is then not a whole one.
+  const two = await found('Sales', { answer: (asked) => (asked.layer === 'saved' && asked.by === 'name' ? page([sales, { ...row(2, 'Sales', ''), uniquename: null }]) : undefined) });
+  assert.deepEqual(two, { status: 'ambiguous', matchedBy: 'displayName', count: 2, complete: false, candidates: [app(1, 'Sales', 'contoso_a'), { id: id(2), name: 'Sales' }] });
 });
 
 test('names are compared as the service compares them, and a row it answered under another name leaves the search undecided', async () => {
@@ -160,15 +181,28 @@ test('no app is chosen beforehand: one that is handed is refused, as is a call w
 
 test('the session can ask for the apps the reference names, and for nothing else', () => {
   const reads = createAppFindReads("O'Brien");
+  const PUBLISHED_ROW = `appmodules?$select=appmoduleid&$filter=appmoduleid eq ${id(1)}`;
   const at = (target, root = '/api/data/v9.0/') => { const [where, query = ''] = target.split('?'); return reads.refusal(root, where, query) === null; };
   const columns = '$select=appmoduleid,name,uniquename,componentstate';
   const lookup = `${SAVED}?${columns}&$filter=${encodeURIComponent("name eq 'O''Brien'")}`;
-  for (const target of [lookup, `${lookup}&$skiptoken=%3Ccookie%3E`, lookup.replace('appmodules', 'AppModules'), lookup.replace('name%20eq', 'uniquename%20eq'), lookup.replace(`/${SAVED.split('/')[1]}`, ''), `appmodules?$select=appmoduleid&$filter=appmoduleid eq ${id(1)}`]) assert.ok(at(target), target);
+  for (const target of [lookup, `${lookup}&$skiptoken=%3Ccookie%3E`, lookup.replace('appmodules', 'AppModules'), lookup.replace('name%20eq', 'uniquename%20eq'), lookup.replace(`/${SAVED.split('/')[1]}`, '')]) assert.ok(at(target), target);
   for (const target of [
     SAVED, 'appmodules', `${SAVED}?${columns}`, lookup.replace('Brien', 'Neil'), lookup.replace('componentstate', 'description'), `${lookup}&$top=5`, `${lookup}&$expand=roles`, `${lookup}&$skiptoken=`,
     `${lookup}%20or%20name%20ne%20null`, `appmodules(${id(1)})?$select=name`, `${SAVED}/$count`, 'appmodules?$select=appmoduleid&$filter=statecode eq 0', 'solutions?$select=solutionid', 'WhoAmI', '$batch',
   ]) assert.ok(!at(target), target);
   assert.ok(!at(lookup, '/api/data/v9.2/'));
+  // Whether an app is published may be asked only of one a saved lookup of this session answered under that name.
+  const told = (target, body, status = 200) => reads.observe(`${ROOT}/${target}`, { status, body });
+  const brien = { appmoduleid: id(1), name: "O'Brien", uniquename: 'contoso_a', componentstate: 0 };
+  assert.ok(!at(PUBLISHED_ROW), 'before any answer');
+  told(lookup, { value: [brien] }, 403);
+  told(lookup, { value: [{ ...brien, name: 'Another' }, null] });
+  told(lookup.replace(`/${SAVED.split('/')[1]}`, ''), { value: [brien] });
+  told('solutions?$select=solutionid', { value: [brien] });
+  assert.ok(!at(PUBLISHED_ROW), 'none of these is a saved lookup that answered it');
+  told(lookup, { value: [brien] });
+  assert.ok(at(PUBLISHED_ROW));
+  for (const target of [PUBLISHED_ROW.replace(id(1), id(2)), `${PUBLISHED_ROW} or appmoduleid eq ${id(2)}`, PUBLISHED_ROW.replace('=appmoduleid&', '=name&'), `${PUBLISHED_ROW}&$skiptoken=1`]) assert.ok(!at(target), target);
 });
 
 test('in a realm with no host global the hosted single script finds the same apps', async () => {

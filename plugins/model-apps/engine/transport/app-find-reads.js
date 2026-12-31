@@ -6,13 +6,14 @@
 //   appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=...&$filter=uniquename eq '<reference>'     and its next pages
 //   the same with `name eq '<reference>'`, or `appmoduleid eq <id>` for a reference that is an id
 //   appmodules?$select=...&$filter=...                                   the same lookups in the published layer
-//   appmodules?$select=appmoduleid&$filter=appmoduleid eq <id>           whether the app found is published
+//   appmodules?$select=appmoduleid&$filter=appmoduleid eq <id>           whether an app is published that a saved lookup above has answered
 //
 // The reference is the caller's one word for an app, so nothing else of the environment's apps can be asked for through this session: no list of
 // them, no other column, no row by key. The filters are made here, once, for the search and for the rule it is held to.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublishedmultiple
 
-const { odataFilterLiteral } = require('../contract/odata.js');
+const { odataLit } = require('../contract/odata.js');
+const { dashboardNameKey } = require('../contract/app-spec.js');
 const { odataGuid } = require('../contract/odata-guid.js');
 const { optionsOf, HOSTED_READ_ROOT } = require('./data-plan-reads.js');
 
@@ -21,14 +22,24 @@ const SET = 'appmodules';
 const SAVED_LAYER = 'Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()';
 const COLUMNS = 'appmoduleid,name,uniquename,componentstate';
 const ID_COLUMN = 'appmoduleid';
-const ID_FILTER = /^appmoduleid eq [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// What each lookup asks, as it is sent: the reference is encoded by the one helper for a name in a URL (contract/odata.js).
+// What each lookup asks, as it is sent. The reference goes as it is spelled, and is compared as it is spelled: in a display name a space before the
+// first letter counts, and contract/odata.js odataFilterLiteral, which is for names that hold none, would take it off.
+const spelled = (reference) => `'${encodeURIComponent(odataLit(reference))}'`;
 const FILTERS = Object.freeze({
   id: (reference) => `$filter=appmoduleid eq ${odataGuid(reference)}`,
-  uniqueName: (reference) => `$filter=uniquename eq ${odataFilterLiteral(reference)}`,
-  displayName: (reference) => `$filter=name eq ${odataFilterLiteral(reference)}`,
+  uniqueName: (reference) => `$filter=uniquename eq ${spelled(reference)}`,
+  displayName: (reference) => `$filter=name eq ${spelled(reference)}`,
 });
+// Whether a row is what was asked for. The service compares names by its collation (letter case, most accents and trailing spaces aside), which
+// the fold follows.
+const CARRIES = Object.freeze({
+  id: (row, reference) => String(row.appmoduleid).toLowerCase() === reference.toLowerCase(),
+  uniqueName: (row, reference) => typeof row.uniquename === 'string' && dashboardNameKey(row.uniquename) === dashboardNameKey(reference),
+  displayName: (row, reference) => typeof row.name === 'string' && dashboardNameKey(row.name) === dashboardNameKey(reference),
+});
+/** Whether `row` names an app, by its id, and is one the lookup asked for. */
+const answersLookup = (row, by, reference) => row !== null && typeof row === 'object' && typeof row.appmoduleid === 'string' && GUID.test(row.appmoduleid) && CARRIES[by](row, reference);
 /** The lookups of a reference, in order: an id is only an id; any other is a unique name first, then a display name. */
 const lookupsOf = (reference) => (GUID.test(reference) ? ['id'] : ['uniqueName', 'displayName']);
 /** A lookup's first page in a layer: 'saved', which holds every app, or 'published'. */
@@ -41,25 +52,36 @@ const publishedPath = (id) => `/${SET}?$select=${ID_COLUMN}&${FILTERS.id(id)}`;
  */
 function createAppFindReads(reference) {
   if (typeof reference !== 'string') throw new TypeError('createAppFindReads: reference is the text the app is looked for by');
-  let filters = new Set();
+  const lookups = new Map(); // a lookup's filter, decoded -> what it looks for
+  const answered = new Set(); // the ids a saved lookup of this session answered: the only apps whose published row may be asked for
   try {
-    filters = new Set(lookupsOf(reference).map((by) => optionsOf(FILTERS[by](reference)).get('$filter')));
+    for (const by of lookupsOf(reference)) lookups.set(optionsOf(FILTERS[by](reference)).get('$filter'), by);
   } catch { /* text no URL can carry (half of a surrogate pair): nothing is admitted, and the operation refuses it (app-list-hosted.js) */ }
+  // The read a path and query ask for: { layer: 'saved' | 'published', by } of a lookup, { id } of a published row, or null.
+  const readOf = (path, query) => {
+    const options = optionsOf(query);
+    const [set, layer, ...beyond] = path.split('/');
+    if (options === null || set.toLowerCase() !== SET || beyond.length > 0 || (layer !== undefined && layer !== SAVED_LAYER)) return null;
+    const names = [...options.keys()].sort().join();
+    const by = lookups.get(options.get('$filter'));
+    if (options.get('$select') === COLUMNS && by !== undefined && (names === '$filter,$select' || (names === '$filter,$select,$skiptoken' && options.get('$skiptoken') !== ''))) return { layer: layer === undefined ? 'published' : 'saved', by };
+    const id = layer === undefined && names === '$filter,$select' && options.get('$select') === ID_COLUMN ? /^appmoduleid eq (.*)$/.exec(options.get('$filter')) : null;
+    return id ? { id: id[1].toLowerCase() } : null;
+  };
   return Object.freeze({
     entitySets: Object.freeze([SET]), // a next page's link may name it in another case (continuation-chain.js)
-    observe() { /* nothing it is told widens what it may read */ },
+    observe(url, answer) {
+      const at = url.indexOf(HOSTED_READ_ROOT);
+      const [path, query = ''] = at < 0 ? [''] : url.slice(at + HOSTED_READ_ROOT.length).split(/\?(.*)/s);
+      const read = readOf(path, query);
+      const rows = read && read.layer === 'saved' && answer && answer.status === 200 && answer.body ? answer.body.value : null;
+      if (Array.isArray(rows)) for (const row of rows) if (answersLookup(row, read.by, reference)) answered.add(row.appmoduleid.toLowerCase());
+    },
     refusal(root, path, query) {
-      const options = root === HOSTED_READ_ROOT ? optionsOf(query) : null;
-      const [set, layer, ...beyond] = path.split('/');
-      if (options !== null && set.toLowerCase() === SET && beyond.length === 0 && (layer === undefined || layer === SAVED_LAYER)) {
-        const names = [...options.keys()].sort().join();
-        if (options.get('$select') === COLUMNS && filters.has(options.get('$filter'))
-          && (names === '$filter,$select' || (names === '$filter,$select,$skiptoken' && options.get('$skiptoken') !== ''))) return null;
-        if (layer === undefined && names === '$filter,$select' && options.get('$select') === ID_COLUMN && ID_FILTER.test(options.get('$filter'))) return null;
-      }
-      return `'${path}' is not a read the search for an app sends`;
+      const read = root === HOSTED_READ_ROOT ? readOf(path, query) : null;
+      return read !== null && (read.by !== undefined || answered.has(read.id)) ? null : `'${path}' is not a read the search for an app sends`;
     },
   });
 }
 
-module.exports = { createAppFindReads, lookupsOf, lookupPath, publishedPath, GUID };
+module.exports = { createAppFindReads, lookupsOf, lookupPath, publishedPath, answersLookup };

@@ -211,12 +211,13 @@ of every app is not offered here yet: a call without `app` is refused.
 - **It is bound to no app.** Every other native operation runs for the app the host opened it for. This one is how a host learns which app
   that is, so its invocation carries no `app`, and one that does is refused. What it finds is an answer, not a permission.
 - **Reads only, and only that reference.** `engine/transport/app-find-reads.js` admits the lookups of the reference it was given, in both
-  layers, and whether the app found is published. Two to four GETs, and at most 20 pages of a lookup.
+  layers, and whether an app that a saved lookup answered is published. Two to four GETs, and at most 20 pages of a lookup.
 - **The saved layer first**, so that an app its maker never published is found. An id is only an id. Any other reference is a unique name
   first, and a display name only when a whole answer has no app of that unique name. The published layer is asked the same only after
   every saved answer was whole and had no such app.
 - **It never chooses.** Names are compared as Dataverse compares them (letter case, most accents and trailing spaces aside). A pending
-  edit makes the platform answer one app with both of its layers; that is one app.
+  edit makes the platform answer one app with both of its layers; that is one app. Rows that do not say who an app is - no unique name,
+  two of them, no one current row - find nothing.
 
 | `status` | What it means | With it |
 |---|---|---|

@@ -18,29 +18,31 @@ const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
 const { RULES, specOf } = require('./helpers/verify-warning-specs.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
-const engine = () => createEngine({ files: {}, environment: memoryVerifyEnvironment() }, { profile: 'local', capabilities: [...CAPABILITIES], services: SERVICES, diagnostics: 'full' });
+const engineOver = (environment) => createEngine({ files: {}, environment }, { profile: 'local', capabilities: [...CAPABILITIES], services: SERVICES, diagnostics: 'full' });
 
 async function answers(spec) {
   const built = validateAppSpec(migrateAppSpec(structuredClone(spec)), { profile: 'deploy' }, { pluginVersion: '99.0.0', parseUrl: SERVICES.url.parse });
   const said = [];
-  const verified = await engine().run({ op: 'app.verify', input: { spec, env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } }, { onWarning: (text) => said.push(String(text)) });
-  const invalid = !verified.ok && verified.error.code === 'SPEC_INVALID' ? verified.error.details.errors : [];
-  return { build: { errors: built.errors, warnings: built.warnings }, verify: { errors: invalid, warnings: said } };
+  let compared = 0;
+  const environment = memoryVerifyEnvironment({ verifySpec: async () => { compared += 1; return { ok: true, checks: [], missing: [] }; } });
+  const verified = await engineOver(environment).run({ op: 'app.verify', input: { spec, env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } }, { onWarning: (text) => said.push(String(text)) });
+  // Verified, by the comparison with the environment: any other end of the run, for whatever reason, is no admission.
+  assert.deepEqual([verified.ok, compared], [true, 1], JSON.stringify(verified.error));
+  return { build: built, warnings: said };
 }
 const has = (list, says) => (list || []).some((text) => says.test(String(text)));
 const disposition = ({ errors, warnings }, says) => (has(errors, says) ? 'error' : has(warnings, says) ? 'warning' : 'accepted');
 
 test('the spec the others start from breaks no rule', async () => {
-  const { build, verify } = await answers(specOf());
-  assert.deepEqual([build.errors, build.warnings, verify.errors], [[], [], []]);
+  const { build } = await answers(specOf());
+  assert.deepEqual([build.errors, build.warnings], [[], []]);
 });
 
 for (const { rule, name, says, change, before } of RULES) {
   test(`${rule}: ${name}: refused for a build, a warning for a verification`, async () => {
-    const { build, verify } = await answers(specOf({ change }));
-    assert.deepEqual([disposition(build, says), disposition(verify, says)], ['error', 'warning']);
+    const { build, warnings } = await answers(specOf({ change }));
+    assert.deepEqual([disposition(build, says), disposition({ errors: [], warnings }, says)], ['error', 'warning']);
     assert.equal(build.errors.length, 1, 'the spec breaks this rule only');
-    assert.deepEqual(verify.errors, [], 'and the verification goes on');
     // Release 2.20.2 reached the deployment too, so nothing it verified is lost.
     assert.ok(['accepted', 'warning'].includes(before.verify), `2.20.2: ${before.verify}`);
   });
