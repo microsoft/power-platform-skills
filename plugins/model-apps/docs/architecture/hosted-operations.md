@@ -6,6 +6,10 @@ name* the policy knows (`engine/contract/request-policy.js` `REQUEST_OPERATIONS`
 an operation the engine runs. This page says which ones are, and what a host must supply before the others
 can be enabled.
 
+The exact requests, answers, errors and ports of what a host can call are a JSON Schema generated from the engine:
+`.github/hosting-package/engine-schema.json` in this repository. A safe answer's lists are whole and the fields it says are always there are
+there, or the run has no answer (`engine/contract/result-schema.js`).
+
 ## Callable, and policy only
 
 | Name | Callable through the engine | `local` | `hosting` | Who runs it today |

@@ -34,6 +34,8 @@ const { composePorts } = require('../../../engine/tests/helpers/native-run-ports
 const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.js');
 const { admitNative, openNative } = require('../../../../../../plugins/model-apps/engine/native-views.js');
 const { takeUrl, contractParse } = require('../../../../../../plugins/model-apps/engine/ports/url.js');
+const { problems } = require('../helpers/json-schema-check.js');
+const WIRE = require('../../../../../../.github/hosting-package/engine-schema.json');
 
 const CORE = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs');
 require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
@@ -78,6 +80,7 @@ const ROWS = () => ({
 const pathOf = (url) => decodeURIComponent(url.slice(url.indexOf('/api/data/')).replace(/^\/api\/data\/v9\.\d/, ''));
 
 const json = (status, body) => ({ statusCode: status, body: JSON.stringify(body) });
+const answered = new Set(); // the statuses the plans of this file had
 // An environment with the app of `built`, and the plans and builds a test makes of it.
 async function world({ built = specOf(), before = () => {} } = {}) {
   const org = createLifecycleOrg();
@@ -115,7 +118,11 @@ async function world({ built = specOf(), before = () => {} } = {}) {
       const got = answer(asked) || await org.request({ method: call.method, url: call.url, headers: {} });
       return JSON.stringify({ status: got.statusCode, headers: { 'content-type': ['application/json'] }, body: [...Buffer.from(got.body || '')] });
     }));
-    return { ...JSON.parse(await composed.run('data.plan', JSON.stringify({ spec }), app, JSON.stringify(hooks))), sent };
+    const plan = JSON.parse(await composed.run('data.plan', JSON.stringify({ spec }), app, JSON.stringify(hooks)));
+    // Every answer of this file is one a host reads by the wire schema: the module's, the host-signed one and the hosted script's own.
+    assert.deepEqual(problems(WIRE.$defs['answer.data.plan'], plan, WIRE), []);
+    if (plan.ok) answered.add(plan.result.status);
+    return { ...plan, sent };
   }
   return { org, step, plan };
 }
@@ -959,4 +966,8 @@ test('the command line\'s data.plan is the spec-only one: its input, its answer,
   // A hosted engine describes the live one, under the same name.
   const hosted = nodeEngine.createEngine({ profile: 'hosting', url: SERVICES.url, pluginVersion: '99.0.0' }).describe().operations.find((o) => o.id === 'data.plan');
   assert.deepEqual([Object.keys(hosted.input.properties), hosted.native, hosted.mutates], [['spec'], true, false]);
+});
+
+test('the plans above had every status there is, so each was held to the wire schema', () => {
+  assert.deepEqual([...answered].sort(), ['nothing', 'ready', 'stops', 'undecided']);
 });

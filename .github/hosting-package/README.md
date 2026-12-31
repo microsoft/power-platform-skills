@@ -1,0 +1,46 @@
+# What a host builds against
+
+The model-apps engine runs in a service as well as on a maker's machine (`plugins/model-apps/docs/architecture/hosted-operations.md`). A
+service is not always written in JavaScript, and it takes a release instead of this source. This folder holds what such a host needs to
+build and check its own side. Nothing here is part of the installed plugin.
+
+| File | What it is |
+|---|---|
+| `engine-schema.json` | JSON Schema (2020-12) of every request a hosted engine takes, every answer, every error, and the ports each call needs. Generated, never edited |
+| `engine-schema.js` | Makes it from the engine's own descriptors: `--write` rewrites it, `--check` says whether it is current |
+| `port-shapes.js` | The shape of each port, for `engine-schema.js` |
+
+## Read the schema
+
+- `request.<operation>`, `result.<operation>` and `answer.<operation>` are under `$defs`; `answer.refused` is the answer to a name the engine
+  does not run; `error.<CODE>` is one error with its details.
+- **A result field that is not `required` and absent is not known.** Never read it as false, zero or empty. A field that is `required`, or that
+  goes with a value of another one (`if`, `then`, `else`), is always there: the engine gives no answer without it.
+- **A list is whole.** The engine never shortens one. A list over its bound, or with an entry it can not state, gives a failure instead.
+  Only findings are cut, and they say so (`count`, `truncated`).
+- Decide by `code` and `details`, never by a `message`.
+- A request is `op` and `input`, nothing beside them. The engine itself passes over another member; a host has no reason to send one.
+- `x-operations` says what a call is handed beside its request: `services` once for the engine, `invocation` and its `ports` with each call.
+  `later` are ports needed only when the named condition holds.
+- `invocation.<operation>` and `port.<name>` say how to write them. A function is `x-method`: what it takes, what it answers, and whether it
+  answers a promise. `port.http` has two forms: the engine signs with `tokens`, or the host signs reads for its `issuance`.
+- What a shape can not say is in the comments of `plugins/model-apps/engine/ports/`: read `http.js` before you write a `send`.
+
+## When the engine changes
+
+A change that moves the wire fails `scripts/tests/hosts/hosting-package-schema.test.js` in `evals/model-apps/suite`. The generated file says what
+its sources say; that the engine does the same is what the tests run it for: every sample-data plan of the suite, every error code, and each port
+changed one member at a time. Run
+
+```
+node .github/hosting-package/engine-schema.js --write
+```
+
+and read the difference as a host would, requests and answers apart:
+
+- A new optional member of a request is an addition: an older host need not send it.
+- A new member of an answer is not. Every object here is closed, so a host that checks answers by its older copy refuses it.
+- A new required member, a member or a value that went away, a new value in a closed list, a narrower input or another meaning needs a look at
+  every host that is out there.
+
+Say in the pull request which it is.

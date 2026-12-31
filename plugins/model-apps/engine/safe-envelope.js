@@ -404,4 +404,7 @@ function fallbackWithPublication(opId, published) {
   return envelope;
 }
 
-module.exports = { createSafeProjector, fallbackEnvelope, fallbackWithPublication, ownData, MAX_FINDINGS, MAX_TEXT, DROPPED_WARNINGS, WITHHELD_WARNINGS };
+// The closed lists an answer draws from, for the schema a host reads (.github/hosting-package/engine-schema.js): read there, never used here.
+const WIRE_LISTS = Object.freeze({ findingCodes: Object.freeze([...FINDING_CODES]), outcomes: OUTCOMES, positioned: POSITIONED });
+
+module.exports = { createSafeProjector, fallbackEnvelope, fallbackWithPublication, ownData, MAX_FINDINGS, MAX_TEXT, MAX_PATH, DROPPED_WARNINGS, WITHHELD_WARNINGS, WIRE_LISTS };

@@ -42,7 +42,7 @@ const git = (root, args) => {
 
 // What the suite can reach: the plugin, its evals, the shared sources it bundles, the telemetry region router it copies from power-pages,
 // and the root files tests read. Every path the workflow runs on is one of them (run-tests-select.test.js).
-const IN_REACH = /^(?:plugins\/model-apps|plugins\/pcf|plugins\/power-pages\/scripts\/lib\/telemetry\/region|evals\/model-apps|evals\/pcf|shared|scripts|\.github\/workflows|\.github\/release-comparison|\.claude-plugin|\.plugin)\/|^[^/]+$/;
+const IN_REACH = /^(?:plugins\/model-apps|plugins\/pcf|plugins\/power-pages\/scripts\/lib\/telemetry\/region|evals\/model-apps|evals\/pcf|shared|scripts|\.github\/workflows|\.github\/release-comparison|\.github\/hosting-package|\.claude-plugin|\.plugin)\/|^[^/]+$/;
 
 // What the checkout at `root` holds and what of it differs from the merge base of HEAD and `ref`:
 //   { base, files, changed }  `files` every tracked or untracked file and every deleted one, `changed` those that differ
