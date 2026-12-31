@@ -1673,6 +1673,10 @@ columns** — the column is still created and still readable/writable through th
 placed. An explicit layout still honours a BigInt you list by name (you may be pairing it with a
 custom control), but the spec validator emits a warning.
 
+**A `File` column cannot go on a Quick Create form**: Dataverse refuses to save the form. The `auto` layout of a
+`QuickCreate` form leaves `File` columns out; do not list one in an explicit layout of such a form. Users add the file
+on the Main form once the row is saved.
+
 ## pages[] (optional — generative pages / genux)  [schemaVersion 2]
 ```jsonc
 [ { "key": "overview", "name": "Overview", "purpose": "KPI overview + recent orders",

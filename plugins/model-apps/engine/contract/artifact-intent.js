@@ -430,6 +430,9 @@ function compileFormIntent(spec, formSpec, opts) {
         // to be on a form in the first place (ADO 6651696). The column is still created and still
         // reachable through the API - only the form placement is withheld.
         if (NON_FORM_RENDERABLE_TYPES.has(c.type)) continue;
+        // Dataverse refuses to save a Quick Create form that holds a File column (400 0x80040203, live), and the build stopped there with a form
+        // nobody had laid out. Its answer for an Image column was not measured, so that one is still placed; so is a File an explicit layout lists.
+        if (formType === 'QuickCreate' && c.type === 'File') continue;
         cells.push(autoCell(c.schemaName.toLowerCase(), { isRequired: c.required === true }));
       }
       // Parent lookups live on relationships[], not columns[]. Surface them so the parent
