@@ -58,9 +58,25 @@ import { Button, Text, YStack } from 'tamagui';
 - A numeric Tamagui line height is a ratio in v3 — **including inside
   `style={{ lineHeight: 20 }}` on Tamagui `Text`/`Paragraph`** (passing `20`
   multiplies `20 × fontSize = 280px` per line on Android and iOS, pushing
-  controls off-screen). Always use explicit `px` strings (`lineHeight="20px"`,
-  `style={{ lineHeight: "20px" }}`, or Tailwind `leading-[20px]`) on Tamagui
-  text elements. Only raw React Native `Text` uses numeric pixel `lineHeight`.
+  controls off-screen). React Native already scales paired pixel `lineHeight`
+  with `fontScale` (`allowFontScaling={true}`):
+  - **Single-line text (`numberOfLines={1}`):** omit `lineHeight` so iOS
+    CoreText and Android StaticLayout derive exact height from the active font
+    and script metrics (handles custom serifs, Android `includeFontPadding`,
+    and non-Latin fallbacks without clipping).
+  - **Multi-line text:** rely on the theme's paired pixel scale (`fontSize="4"`)
+    or pass an explicit paired pixel string `>= 1.25×` `fontSize` (e.g.,
+    `lineHeight="24px"` for `16px`, `leading-[24px]`); never manually multiply
+    by `PixelRatio.getFontScale()`. Only raw React Native `Text` uses numeric
+    pixel `lineHeight`.
+  - **Containers & scaling:** use `minH={...}` + vertical padding (`py`), never
+    fixed `height={...}` / `h={...}` around scalable text; use iOS
+    `dynamicTypeRamp` (`largeTitle`, `title2`, `headline`, `body`, `caption1`)
+    for native non-linear scaling (ignored safely on Android); cap
+    `maxFontSizeMultiplier` **only** on compact fixed chrome (`1.35` bottom tab
+    labels, `1.5` compact nav headers & status/count pills) while keeping body,
+    lists, and forms uncapped; give Android `TextInput` `minH={44}` + `py` and
+    `textAlignVertical="center"` (single-line) or `"top"` (multiline).
 - `PowerAppsProvider` owns the Tamagui, portal and toast infrastructure. Do not
   add a second provider or app-level toast root. Likewise, `TamaguiProvider`
   from `'tamagui'` already mounts `PortalProvider` — never nest a second

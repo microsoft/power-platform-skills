@@ -326,6 +326,17 @@ function outerLayout(base, navigation, entries, known = null) {
           fontWeight: '600',
           ...(Platform.OS === 'web' ? { lineHeight: 13 } : null),
         },
+        // Cap bottom tab label growth at 1.35x (Apple HIG / Material 3 chrome cap) so AX5
+        // keeps navigation chrome usable while screen body, lists, and forms scale uncapped.
+        tabBarLabel: ({ color, children }) => (
+          <Text
+            maxFontSizeMultiplier={1.35}
+            numberOfLines={1}
+            style={{ color, fontSize: 11, fontWeight: '600', ...(Platform.OS === 'web' ? { lineHeight: 13 } : null) }}
+          >
+            {children}
+          </Text>
+        ),
         sceneStyle: { backgroundColor: theme.surface0 },`
     : `        // A drawer is reachable only from the header's menu button, so the header stays on.
         headerShown: true,
@@ -352,7 +363,7 @@ ${screens}
     ? "import { Redirect, Tabs, useSegments } from 'expo-router';"
     : "import { Redirect } from 'expo-router';\nimport { Drawer } from 'expo-router/drawer';");
   out = out.replace(/import \{ useAuth \} from '@microsoft\/power-apps-native-host';/,
-    "import { Ionicons } from '@expo/vector-icons';\nimport { useAuth, useThemeTokens } from '@microsoft/power-apps-native-host';\nimport { Platform } from 'react-native';");
+    "import { Ionicons } from '@expo/vector-icons';\nimport { useAuth, useThemeTokens } from '@microsoft/power-apps-native-host';\nimport { Platform, Text } from 'react-native';");
   // Hooks run before the early return of the auth guard, as the rules of hooks require.
   out = out.replace(
     /(const \{[^}]*\} = useAuth\(\);\n)/,
@@ -360,7 +371,7 @@ ${screens}
       ? "$1  const segments = useSegments() as readonly string[];\n  const hideTabBar = segments.length > 2 && segments[2] !== 'index';\n  const theme = useThemeTokens();\n"
       : '$1  const theme = useThemeTokens();\n',
   );
-  if (!isTabs) out = out.replace("import { Platform } from 'react-native';\n", '');
+  if (!isTabs) out = out.replace("import { Platform, Text } from 'react-native';\n", '');
   if (!/useThemeTokens\(\)/.test(out) || !out.includes(`<${navigator}`)) return null;
   // Embed the exact original Stack return statement inside the stamped generated file itself so
   // switching back to Stack (or rerunning Tabs/Drawer) restores the app's published template
@@ -464,7 +475,7 @@ function restoreStarterOuterLayout(generated) {
     .replace(/import \{ Redirect, Tabs(?:, useSegments)? \} from 'expo-router';/, "import { Redirect, Stack } from 'expo-router';")
     .replace(/import \{ Redirect \} from 'expo-router';\nimport \{ Drawer \} from 'expo-router\/drawer';/, "import { Redirect, Stack } from 'expo-router';")
     .replace(
-      /import \{ Ionicons \} from '@expo\/vector-icons';\nimport \{ useAuth, useThemeTokens \} from '@microsoft\/power-apps-native-host';\n(?:import \{ Platform \} from 'react-native';\n)?/,
+      /import \{ Ionicons \} from '@expo\/vector-icons';\nimport \{ useAuth, useThemeTokens \} from '@microsoft\/power-apps-native-host';\n(?:import \{ Platform(?:, Text)? \} from 'react-native';\n)?/,
       "import { useAuth } from '@microsoft/power-apps-native-host';\n",
     )
     .replace(/  const segments = useSegments\(\) as readonly string\[\];\n  const hideTabBar = segments\.length > 2 && segments\[2\] !== 'index';\n/, '')
