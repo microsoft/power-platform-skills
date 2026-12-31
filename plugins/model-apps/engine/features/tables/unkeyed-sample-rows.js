@@ -238,7 +238,7 @@ async function decideRefused(provision, { e, spec, keyless, rowIds, refused, set
   // Another refusal than a duplicate's says nothing of the rows but the first one's. Where a later wave was still to be added, the others are read now: the other build may have added its first wave only, and
   // a table left with that is one every later build leaves alone.
   if (said.anchored && !found && waves.length > 1) found = await rowsThere(provision, { set, column, ids });
-  if (said.unconfirmed && waves.length > 1) await hiddenOrStop(provision, { e, set, column, ids: waves.slice(1).flat().map((i) => ids[i]) });
+  if (said.unconfirmed && waves.length > 1) await hiddenOrStop(provision, { e, table: keyOf(spec, lower(e.schemaName)) || e.schemaName, set, column, ids, later: waves.slice(1).flat() });
   if (!said.anchored || !found) return entry;
   const { missing, shared, all } = groupThere(found, rowIds);
   const saw = whatIsThere(e, keyOf(spec, lower(e.schemaName)) || e.schemaName, { ...found, missing, shared, stated: all });
@@ -249,21 +249,24 @@ async function decideRefused(provision, { e, spec, keyless, rowIds, refused, set
 }
 
 /**
- * The later waves of a table whose first one was refused as a duplicate of rows this account may not read: `ids`, theirs. The other build may have added its first wave only, so each is asked for by itself, and one that
+ * The later waves of a table whose first one was refused as a duplicate of rows this account may not read: `later`, the places of their rows, `ids` those of all. The other build may have added its first wave only, so each is asked for by itself, and one that
  * is not shown to be there stops the build: leaving the rows out would end it green without them. A row that is there and hidden is told from one that is not (live-verified for an account that reads some rows of the table):
  *   403 { "error": { "code": "0x80048306", "message": "... does not have ReadAccess right(s) for record with id ..." } }   and   404 0x80040217
- * A 403 of another code is the table's, whatever the id. A read that fails says nothing, and stops the run to be run again.
+ * A 403 of another code is the table's, whatever the id. An id that two rows state is one row, so it says of neither that it is the one there. A read that fails, or names no row or another one, says nothing, and
+ * stops the run to be run again.
  */
-async function hiddenOrStop(provision, { e, set, column, ids }) {
+async function hiddenOrStop(provision, { e, table, set, column, ids, later }) {
   const { mapLimit } = require('../../support/map-limit.js');
   const { answerFailure } = require('../../transport/dataverse-requests.js');
   const client = requestClientOf(provision);
-  const shown = await mapLimit(ids, 8, async (id) => {
-    if (id === null) return false;
+  const twice = later.find((i) => ids[i] !== null && ids.indexOf(ids[i]) !== ids.lastIndexOf(ids[i]));
+  const shown = await mapLimit(later, 8, async (i) => {
+    const id = ids[i];
+    if (id === null || twice !== undefined) return false;
     let failure;
     try {
       const row = await client.get(`/${set}(${odataGuid(id)})?$select=${column}`);
-      if (ok(row) || (row && row.status === 403 && lower((answerFailure(row) || {}).code) === '0x80048306')) return true;
+      if ((ok(row) && lower(row.body[column]) === id) || (row && row.status === 403 && lower((answerFailure(row) || {}).code) === '0x80048306')) return true;
       if (row && [403, 404].includes(row.status)) return false;
       failure = { status: row && row.status };
     } catch (thrown) {
@@ -275,8 +278,8 @@ async function hiddenOrStop(provision, { e, set, column, ids }) {
   });
   const missing = shown.filter((is) => !is).length;
   if (missing) {
-    throw refusal(`Dataverse refused the first sample rows of ${e.schemaName} as duplicates, and this account cannot read the rows that are there. ${missing} of the ${ids.length} sample row(s) of ${e.schemaName} that bind to them ${missing === 1 ? 'is' : 'are'} not shown to be there, and this build added none of them. `
-      + `Another build may still be adding them: let it finish, then run the same command again. If it stops here again, run it with an account that reads every row of ${e.schemaName}, or run it without --sample-data.`, { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
+    throw refusal(`Dataverse refused the first sample rows of ${e.schemaName} as duplicates, and this account cannot read the rows that are there. ${missing} of the ${later.length} sample row(s) of ${e.schemaName} that bind to them ${missing === 1 ? 'is' : 'are'} not shown to be there, and this build added none of them. `
+      + `${twice === undefined ? '' : `State an id for one row only: sampleData['${table}'] [${ids.indexOf(ids[twice])}] and [${ids.lastIndexOf(ids[twice])}] state the same one. `}Another build may still be adding them: let it finish, then run the same command again. If it stops here again, run it with an account that reads every row of ${e.schemaName}, or run it without --sample-data.`, { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
   }
 }
 

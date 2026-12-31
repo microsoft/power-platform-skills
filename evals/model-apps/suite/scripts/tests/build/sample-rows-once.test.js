@@ -1098,6 +1098,17 @@ test('rows that refer to one another, refused as duplicates of rows this account
     if (ends === null) assert.deepEqual(r.said, [NO_KEY_SAID(rows.length), UNSURE_SAID(rows.length)], what);
     if (ends === 'SAMPLE_DATA_ROWS_NOT_THERE') assert.match(r.message, /this account cannot read the rows that are there\. 1 of the 1 sample row\(s\) of contoso_log that bind to them is not shown to be there, and this build added none of them\. Another build may still be adding them: let it finish, then run the same command again\./, what);
   }
+  // An id that two rows of different parts state is one row, so its being there says nothing of the second; and an answer that names no row, or another one, is none.
+  const TWICE = [{ contoso_note: 'root', contoso_logid: OWN }, { contoso_note: 'child', contoso_logid: OWN.toUpperCase(), ...below('root') }];
+  for (const rows of [TWICE, [...TWICE].reverse()]) {
+    const { r, org } = await hiddenFirst(rows, () => HIDDEN);
+    assert.deepEqual([r.ok, r.code, r.inserts.length, notes(org)], [false, 'SAMPLE_DATA_ROWS_NOT_THERE', 1, ['root']], r.message);
+    assert.match(r.message, /State an id for one row only: sampleData\['contoso_log'\] \[0\] and \[1\] state the same one\./);
+  }
+  for (const answer of [json(200, {}), json(200, { contoso_logid: OTHER })]) {
+    const { r } = await hiddenFirst(SEVERAL, (at) => (at === 1 ? HIDDEN : answer));
+    assert.deepEqual([r.ok, r.code, r.inserts.length], [false, 'SAMPLE_DATA_STATE_UNREAD', 1], r.message);
+  }
   // A read that fails is no answer: the run stops to be run again.
   const org = createLifecycleOrg(), one = maker(org);
   await one(spec(null));
@@ -1105,6 +1116,18 @@ test('rows that refer to one another, refused as duplicates of rows this account
   const r = await one(spec(SEVERAL), async (req) => { if (isInsert(req)) return refusal(412, '0x80040237'); if (isAnchorRead(req)) return (at += 1) === 1 ? HIDDEN : refusal(400, '0x80040216'); return unseen(req); });
   assert.deepEqual([r.ok, r.code], [false, 'SAMPLE_DATA_STATE_UNREAD'], r.message);
 });
+
+// A build whose first part another build's insert came before, to an account that is shown none of the rows; `read(at)` answers its reads by id, `at` from 1.
+async function hiddenFirst(rows, read) {
+  const org = createLifecycleOrg(), one = maker(org);
+  await one(spec(null));
+  let raced = false, at = 0;
+  const r = await one(spec(rows), async (req) => {
+    if (isInsert(req)) { if (!raced) { raced = true; await org.request(req); } return null; }
+    return isAnchorRead(req) ? read(at += 1) : unseen(req);
+  });
+  return { r, org };
+}
 
 test('a refusal is another build\'s rows only when the anchor\'s row is there: any other ends as it did, after one insert', LIMIT, async () => {
   const cases = [
