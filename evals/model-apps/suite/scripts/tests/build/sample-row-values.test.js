@@ -176,6 +176,23 @@ test('a number written as text says what is wrong with it for its column, and ne
   }
 });
 
+// Dataverse takes a comma in a floating point column and drops it (live: "1,000" is stored as 1000, "1,5" as 15), so a wrong value can be stored without a
+// word. Such a spec builds today, so it is said and not refused.
+test('text with a comma in a floating point column is said with the number it may be read as, and still built', () => {
+  const said = (row, type = 'Double', options = {}) => {
+    const { errors, warnings } = validateAppSpec(specOf(named([{ contoso_effort: 3 }, ...[].concat(row)]), { type }), { profile: 'deploy', ...options });
+    assert.deepEqual(errors, []);
+    return warnings;
+  };
+  const warning = (value, read, also = '') => `sampleData['contoso_task'][1]: contoso_effort is a floating point number column (Double), and '${value}' has a comma. Dataverse takes it without a word, and it may be read as ${read}. Write a number without quotes.${also}`;
+  assert.deepEqual(said({ contoso_effort: '1,5' }), [warning('1,5', 15)]);
+  assert.deepEqual(said({ contoso_effort: '1,5' }, 'Double', { sampleDataNotLoaded: true }), [warning('1,5', 15)], 'also where the rows are not loaded');
+  assert.deepEqual(said([{ contoso_effort: '-1,234.5' }, { contoso_effort: '2,5' }]), [warning('-1,234.5', -1234.5, ' The same goes for row 2.')]);
+  assert.deepEqual(said([{ contoso_effort: '1.5' }, { contoso_effort: 1.5 }, { contoso_note: '1,5' }]), []);
+  const refused = validateAppSpec(specOf(named([{ contoso_effort: '1,5' }])), { profile: 'deploy' });
+  assert.deepEqual([refused.errors.length, refused.warnings], [1, []], 'a whole number column refuses it');
+});
+
 // What was not measured is not refused: a spec that may build today goes on being sent.
 test('a value Dataverse takes, or that was not measured, is accepted everywhere and sent unchanged', async () => {
   const numbers = [0, 7.5, -3, null, false, { a: 1 }];

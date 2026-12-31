@@ -126,6 +126,23 @@ function checksOf(spec, entity) {
   return checks;
 }
 
+// Text with a comma that a Double column takes: Dataverse drops the comma, a decimal one too, and stores what is left (live, for one number format of the
+// signed-in user: '1,000' as 1000, '1,5' as 15). A build that sends it succeeds, so it is a warning.
+function commaFindings(spec, entity, rows, table) {
+  const floating = new Map([...declaredOf(spec, entity)].filter(([, column]) => oneType(column) === 'Double'));
+  const found = new Map();
+  if (floating.size) listOf(rows).forEach((row, i) => {
+    for (const [key, value] of Object.entries(isRecord(row) ? row : {})) {
+      const column = floating.get(lower(key));
+      if (!column || typeof value !== 'string' || !value.includes(',') || column.check(column.spellings)(value, key)) continue;
+      if (!found.has(column)) found.set(column, { i, key, value, others: [] });
+      else if (found.get(column).i !== i) found.get(column).others.push(i);
+    }
+  });
+  return [...found.values()].map(({ i, key, value, others }) => `sampleData['${table}'][${i}]: ${key} is ${NUMBER_COLUMNS.Double} (Double), and '${value}' has a comma. `
+    + `Dataverse takes it without a word, and it may be read as ${Number(value.replaceAll(',', ''))}. Write a number without quotes.${alsoIn(others)}`);
+}
+
 const BIND = '@odata.bind';
 /**
  * The binds a table's rows write themselves whose name is, but for the case of its letters, that of a lookup or Customer column the spec places on the table: [{ row, name, right }], one a name,
@@ -201,6 +218,7 @@ function reportSampleRowValues({ spec, entity, table, rows, errors, warnings, re
   for (const { row, name, right } of miscasedBinds(spec, entity, rows)) {
     warnings.push(`sampleData['${table}'][${row}]: '${name}${BIND}' is not how the App Spec writes that column. Dataverse tells these names apart by case, and refuses a row with one it does not have. Write ${right.map((r) => `'${r}${BIND}'`).join(' or ')}, unless the column was made in the other case before.`);
   }
+  warnings.push(...commaFindings(spec, entity, rows, table));
   // Said here, and refused by a run that has to add the row.
   const inactive = inactiveStatusRows(spec, entity, rows);
   if (inactive.length) warnings.push(inactiveStatusFinding(table, rows, inactive));
