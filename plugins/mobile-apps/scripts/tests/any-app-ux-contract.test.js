@@ -118,6 +118,7 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
   const media = src.slice(src.indexOf('export function MediaCard'), src.indexOf('// ─── Hero'));
   assert.match(media, /justify="space-between"/);
   assert.match(media, /height:\s*imageHeight/, 'MediaCard Image must use explicit pixel height so 2-column web grids never collapse to 0px');
+  assert.match(src, /accessibilityState:\s*\{\s*selected\s*\}/, 'native selectedState must expose accessibilityState.selected');
   assert.match(media, /accessibilityLabel=\{title\}/, 'MediaCard Image must pass accessibilityLabel for expo-image web alt');
 
   const search = src.slice(src.indexOf('export function SearchField'), src.indexOf('// ─── ScreenHeader'));

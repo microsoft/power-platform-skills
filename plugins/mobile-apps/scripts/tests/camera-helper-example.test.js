@@ -112,6 +112,33 @@ for (const [operation, publicPermission, permissionApi, launchApi] of [
   });
 }
 
+test('takePhoto falls back to photo library when camera hardware is unavailable on simulator or iPad', async () => {
+  const calls = [];
+  const warnings = [];
+  const fns = cameraFunctions({
+    requestCameraPermissionsAsync: async () => ({ status: 'granted' }),
+    launchCameraAsync: async () => {
+      calls.push('camera');
+      throw new Error('Camera not available on simulator');
+    },
+    launchImageLibraryAsync: async (options) => {
+      calls.push('library');
+      assert.equal(options.quality, 0.7);
+      return { canceled: false, assets: [{ uri: 'file:///from-library.jpg', width: 640, height: 480 }] };
+    },
+  }, warnings);
+
+  const fallbackResult = await fns.takePhoto({ quality: 0.7 });
+  assert.equal(fallbackResult.ok, true);
+  assert.equal(fallbackResult.uri, 'file:///from-library.jpg');
+  assert.deepEqual(calls, ['camera', 'library']);
+
+  // Callers that explicitly opt out of library fallback still receive the camera error.
+  const optedOut = await fns.takePhoto({ fallbackToLibrary: false });
+  assert.equal(optedOut.ok, false);
+  assert.equal(optedOut.reason, 'error');
+});
+
 const packageCheck = /node - '<approved-artifact-keys-json>' <<'NODE'\n([\s\S]*?)\nNODE/.exec(camera)?.[1];
 assert.ok(packageCheck, 'Expected artifact-scoped package prerequisite script');
 

@@ -586,7 +586,12 @@ Before writing, scan the requirements for artifact signals and encode the storag
 | View/open PDF | Model a durable HTTPS URL when the app has one; native PDF viewer 0.2.9+ also supports local `file://` URIs. `content://`, `blob:`, and `http://` remain unsupported. |
 | Track location, background GPS, follow route, breadcrumb, field-worker location | Do not model an app-owned Dataverse table for the control. Record only the prerequisite: the geolocation control's Dataverse target table must already exist before the control is used. Default entity set is `msdyn_locationrecords` with the `msdyn_*` field map; for a custom table, every column named in the wrapper's `fieldMap` must exist. If the table or mapped columns are missing, block `geolocation` until the geolocation-control table provisioning/setup mechanism has created them; do not model File/Image columns for this control. |
 
-Never model retained PDF bytes as long text/base64. File columns store PDF content. Signature PNGs may use Image columns when the generated service supports image payloads; otherwise use File columns or child Evidence rows.
+Never model retained PDF bytes as long text/base64. File columns store PDF content. Signature PNGs may use Image columns when the generated service supports image payloads; otherwise use File columns or child Evidence rows. Always set `CanStoreFullImage: true` (default) on every Image column used for photos, evidence, or detail imagery so Dataverse stores full-resolution images instead of 144 px thumbnails.
+
+**Implied workflow write-backs, roles, and scoping (mandatory checks before writing `_dm_section.md`):**
+- **Implied parent write-backs:** whenever a workflow completes or updates a child record (e.g., order fulfillment, expense approval, booking check-in, service visit, audit, or delivery), check whether the parent record carries schedule/status/summary fields (`status`, `lastUpdatedOn`, `nextDueOn`, `lastServicedOn`) that drive an open/active queue. Never mark that parent table read-only if completing the workflow implies updating the parent — include the write-back fields and mutation in the data model (or propose the choice explicitly under `### Open Decisions for Gate`).
+- **Multi-persona roles:** whenever requirements name two or more personas (e.g., requester vs. approver, staff vs. manager, customer vs. concierge, technician vs. supervisor), model explicit role/permission handling (such as a Dataverse security role, team membership, or role field) for privileged actions instead of leaving privileged actions open to everyone or hardcoding a static role string on Profile.
+- **Organizational / regional scoping:** whenever requirements scope records by region, store, territory, branch, or department, do not silently settle for a single flat Choice column visible to every user without flagging the security tradeoff — propose Dataverse Business Units / Teams vs. user-profile filtering under `### Open Decisions for Gate` so the maker decides explicitly at the Data Model gate.
 
 Write the section to a file in the working directory named `_dm_section.md` (the planner reads and embeds it). Use this exact structure:
 
@@ -696,8 +701,12 @@ each row to one short line.
     `### Cross-entity Reads` row. `external-projection-required` maps to
     `Defer` with that blocker.
   - A field the model cannot hold maps to `Defer` with the reason.
-- **Query rows.** One per named Query, naming the server-side approach, such
-  as `count: true` on a filter or one bounded `getAll` with `select`,
+- **Query rows.** One per named Query, naming the native-safe data approach:
+  for count/summary queries, specify a paginated minimal-column `getAll`
+  (`select` primary key + only the grouping/filter columns, generous
+  `maxPageSize` such as `500`, following `skipToken`) instead of `@odata.count`
+  / `count: true` (which is unreliable in generated services and the native
+  offline SQLite runtime); for list queries, specify `getAll` with `select`,
   `filter`, and `orderBy`. A query never counts a capped page.
 - Device actions are not mapped here; `## Native Capabilities` covers them.
 
@@ -719,7 +728,7 @@ plus the `Site` entity it references:
 | `Inspection.siteName` | formatted-lookup on `_cr123_siteid_value` | Cross-entity Reads: Site name |
 | `Inspection.notes` | `cr123_inspection.cr123_notes` (memo) | |
 | `Inspection.photo` | `cr123_inspection.cr123_photo` (image) | |
-| `Inspection.stats(today)` | `count: true` on `cr123_inspection` | open: `cr123_status ne 100000002`; overdue: open and `cr123_scheduledfor lt <today>` |
+| `Inspection.stats(today)` | paginated minimal-column `getAll` on `cr123_inspection` (`select` id, status, scheduledfor; follow `skipToken`) | open: `cr123_status ne 100000002`; overdue: open and `cr123_scheduledfor lt <today>` (same predicates as the list) |
 | `Site` | `dataverse cr123_site` | Create, Tier 0 |
 | `Site.name` | `cr123_site.cr123_name` | primary name |
 ```

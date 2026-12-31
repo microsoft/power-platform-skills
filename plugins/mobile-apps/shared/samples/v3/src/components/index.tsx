@@ -53,8 +53,12 @@ import { gradients, shadows, type GradientName } from '@/tokens';
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
 // React Native has no `aria-pressed`, and browsers reject `aria-selected` on a button.
+// Emit both `aria-selected` and `accessibilityState={{ selected }}` on native so VoiceOver,
+// TalkBack, and static accessibility checks all detect selected segments and chips.
 const selectedState = (selected: boolean) =>
-  Platform.OS === 'web' ? { 'aria-pressed': selected } : { 'aria-selected': selected };
+  Platform.OS === 'web'
+    ? { 'aria-pressed': selected }
+    : { 'aria-selected': selected, accessibilityState: { selected } };
 
 // Tracks whether a child (such as `SelectSheet`) is already mounted inside a `BottomSheet` Modal,
 // preventing nested React Native `<Modal>` stacks that silently freeze on iOS UIKit.
@@ -3364,17 +3368,28 @@ export function SelectionBar({
         </Text>
         {visibleActions.map((act, idx) => {
           const isPrimary = !act.destructive && idx === visibleActions.length - 1;
-          const bg = act.destructive ? 'statusOverdueBg' : isPrimary ? 'accentBase' : 'accentSoft';
-          const fg = act.destructive ? 'statusOverdue' : isPrimary ? 'accentOnAccent' : 'text0';
+          const bg = act.disabled
+            ? 'surface2'
+            : act.destructive
+              ? 'statusOverdueBg'
+              : isPrimary
+                ? 'accentBase'
+                : 'accentSoft';
+          const fg = act.disabled
+            ? 'text2'
+            : act.destructive
+              ? 'statusOverdue'
+              : isPrimary
+                ? 'accentOnAccent'
+                : 'text0';
           return (
             <Button
               key={act.label}
               minH={44}
               px="3"
-              rounded="3"
+              rounded="full"
               bg={bg}
               disabled={act.disabled}
-              opacity={act.disabled ? 0.5 : 1}
               transition="quicker"
               scale="press:0.97"
               onPress={() => { triggerHaptic('light'); act.onPress(); }}

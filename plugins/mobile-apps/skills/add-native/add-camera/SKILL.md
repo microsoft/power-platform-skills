@@ -223,10 +223,14 @@ export async function requestMediaLibraryPermission(): Promise<boolean> {
 /**
  * Launch the device camera and capture a photo.
  * Missing APIs return 'unsupported'; rejected native calls return 'error'.
+ * When camera hardware is unavailable (for example on iOS Simulator or camera-less iPads) and
+ * `fallbackToLibrary` is not explicitly `false`, falls back cleanly to `pickImage` instead of
+ * crashing or losing the user's in-progress form.
  */
 export async function takePhoto(options?: {
   quality?: number;
   allowsEditing?: boolean;
+  fallbackToLibrary?: boolean;
 }): Promise<PhotoResult> {
   try {
     if (typeof ImagePicker.launchCameraAsync !== 'function') {
@@ -254,7 +258,15 @@ export async function takePhoto(options?: {
       fileSize: asset.fileSize ?? undefined,
     };
   } catch (error) {
-    return { ok: false, reason: 'error', message: error instanceof Error ? error.message : 'Camera capture failed.' };
+    const message = error instanceof Error ? error.message : 'Camera capture failed.';
+    if (
+      options?.fallbackToLibrary !== false
+      && /camera.*not\s+available|simulator|source\s*type|no\s+camera|unavailable/i.test(message)
+      && typeof ImagePicker.launchImageLibraryAsync === 'function'
+    ) {
+      return pickImage(options);
+    }
+    return { ok: false, reason: 'error', message };
   }
 }
 

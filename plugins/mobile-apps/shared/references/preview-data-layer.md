@@ -278,8 +278,9 @@ For each entity module:
 1. Replace the `DATA SOURCE START - preview` block with an adapter that implements the same `InspectionSource` type, and change the marker to the real binding: `dataverse <table logical name>`, `connector <connector API name>`, or `local` for data that intentionally stays on the device.
 2. Map records both ways in the adapter (`toInspection(record)`, `toRecord(draft)`), using exactly the column, choice, and lookup names from the mapping and the generated model.
 3. Call `unwrapResult(result)` on every service result, so a failed call throws and the screen's existing error UI shows it.
-4. Implement named queries with server-side support where it exists, such as `count: true` for dashboard totals, rather than counting a capped page.
-5. Remove the fixture import, and delete fixture files nothing imports.
+4. **Never rely on `@odata.count` / `count: true` for visible totals.** Generated Dataverse services (`Service.getAll`) and the Mobile Offline local SQLite runtime do not reliably populate `@odata.count`, so reading `(result as any).count ?? 0` renders `0` badges even when lists are full. Implement named count/stats queries by fetching matching rows with a minimal `select` (primary key plus only the status/date/severity columns needed for grouping, with a generous `maxPageSize`, e.g. `500`, following `skipToken` when present) and counting `unwrapResult(result).length` or grouping in JS using the **exact same filter predicates** as the list beneath them so badges never contradict the visible rows.
+5. **Keep offline record completion atomic — never fail a status write on an online-only file/PDF upload.** When a workflow completes/signs off a record and uploads a generated PDF or evidence photo through an online-only file endpoint: commit the record fields and local file URI first (persisting any pending upload metadata locally), attempt the file upload in a best-effort step, and if offline or the upload fails, return the saved entity marked with `uploadPending: true` (`{ ...saved, uploadPending: true }` — do **not** double-wrap in `{ ok: true, value }`, because `useSourceMutation` adds that envelope) and retry pending uploads automatically when connectivity returns.
+6. Remove the fixture import, and delete fixture files nothing imports.
 
 ```ts
 // DATA SOURCE START - dataverse cr123_inspection
