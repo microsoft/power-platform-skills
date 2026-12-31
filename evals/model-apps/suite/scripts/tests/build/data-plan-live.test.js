@@ -306,15 +306,20 @@ for (const [name, { label = 'In Review', change, differs = [] }] of Object.entri
     assert.deepEqual(env.org.find('contoso_projects', (d) => d.contoso_name === 'Beta').map((d) => [d.statuscode, d.statecode]), [[100000000, 0]]);
   });
 }
-test('a reason that is there under another state is planned as inactive, and a label in any language names it', { timeout: 240000 }, async () => {
+test('a row to add with a reason of the inactive state stops the plan, and says which reason it is; one that is there is left', { timeout: 240000 }, async () => {
   const env = await world();
   const there = reasonsThere(ACTIVE, { value: 2, state: 1, labels: ['Inactive', 'Inactif'] }, { value: 7, state: 1, labels: ['In Review', 'En revue'] });
+  const inactive = (label) => ({ reason: label, label: 'In Review', value: 7, state: 1, differs: label === 'In Review' ? [{ what: 'state', spec: 0 }] : [] });
   for (const label of ['In Review', 'En revue']) {
-    const { status, approval } = planned(await env.plan(reasonAt(label), { answer: there }));
-    assert.equal(status, 'ready', label);
-    assert.deepEqual(approval.tables[0].statusReasons, [{ reason: label, label: 'In Review', value: 7, state: 1, differs: label === 'In Review' ? [{ what: 'state', spec: 0 }] : [] }]);
-    assert.deepEqual([approval.tables[0].rows[1].send.statuscode, approval.tables[0].rows[1].send.statecode], [7, 1]);
+    const { status, tables: [first], approval } = planned(await env.plan(reasonAt(label), { answer: there }));
+    assert.deepEqual([status, first.stops, first.undecided, first.statusReasons, approval], ['stops', ['status-inactive'], [], [inactive(label)], undefined], label);
   }
+  // Written as its number, it is the same option.
+  const number = planned(await env.plan(specOf({ contoso_project: [{ contoso_name: 'Alpha', statuscode: 7 }] }), { answer: there }));
+  assert.deepEqual([number.status, number.tables[0].stops], ['stops', ['status-inactive']]);
+  const built = await world({ built: specOf({ contoso_project: [{ contoso_name: 'Beta' }] }) });
+  const left = planned(await built.plan(reasonAt('In Review'), { answer: there }));
+  assert.deepEqual([left.status, left.tables[0].stops, left.approval.tables[0].rows.map((r) => r.state)], ['ready', [], ['missing', 'present']]);
 });
 test('a reason is not decided where the answer does not say which option it is, and stops the plan only where a whole answer has none', { timeout: 240000 }, async () => {
   const env = await world();
@@ -345,7 +350,7 @@ test('a reason is not decided where the answer does not say which option it is, 
   assert.deepEqual([cased.status, cased.tables[0].statusReasons.map((r) => r.value)], ['ready', [7]]);
   // A spec that sets no state has said none.
   const unsaid = planned(await env.plan(reasonAt('In Review', declaring({ label: 'In Review' })), { answer: reasonsThere(ACTIVE, { ...review, state: 1 }) }));
-  assert.deepEqual([unsaid.status, unsaid.tables[0].statusReasons], ['ready', [{ reason: 'In Review', label: 'In Review', value: 7, state: 1, differs: [] }]]);
+  assert.deepEqual(unsaid.tables[0].statusReasons, [{ reason: 'In Review', label: 'In Review', value: 7, state: 1, differs: [] }]);
   // An unlabelled option matters only to a row that could mean it.
   assert.equal(planned(await env.plan(reasonAt('In Review'), { answer: reasonsThere(review, { value: 8, state: 0 }) })).status, 'ready');
   // A row that is there already is left as it is, but the step needs its reason too.
@@ -365,16 +370,67 @@ test('a status reason that changes after the approval gives another approval whe
   }
   assert.equal(await approval({ ...review, labels: ['Reviewing'] }), undefined);
 });
-test('a key over the status is decided only where the spec has the reason as the table does', { timeout: 240000 }, async () => {
-  const env = await world({ built: specOf(undefined, (s) => { s.entities[0].alternateKeys = [{ schemaName: 'contoso_statuskey', displayName: 'Status', columns: ['contoso_name', 'statuscode'] }]; }) });
-  const keyed = (label, reason = { label: 'In Review', state: 'Active' }) => reasonAt(label, (s) => {
-    declaring(reason)(s);
-    s.entities[0].alternateKeys = [{ schemaName: 'contoso_statuskey', displayName: 'Status', columns: ['contoso_name', 'statuscode'] }];
-  });
-  const status = async (...given) => { const { tables, status: said } = planned(await env.plan(keyed(...given))); return [said, tables[0].undecided]; };
-  assert.deepEqual(await status('In Review'), ['ready', []]);
-  assert.deepEqual(await status('in review'), ['undecided', [{ what: 'values', why: 'value' }]]);
-  assert.deepEqual(await status('In Review', { label: 'In Review', state: 'Inactive' }), ['undecided', [{ what: 'values', why: 'value' }]]);
+test('a reason is one option for every part of the plan: two records of one number, a state the table does not have, and labels in part are no answer', { timeout: 240000 }, async () => {
+  const env = await world();
+  const review = { value: 7, state: 0, labels: ['In Review'] };
+  const raw = (...options) => (asked) => (STATUS_READ.test(asked) ? json(200, { value: [{ LogicalName: 'statuscode', OptionSet: { Options: options } }] }) : null);
+  const option = (Value, LocalizedLabels, more = {}) => ({ Value, State: 0, Label: { LocalizedLabels }, ...more });
+  const named = { Label: 'In Review', LanguageCode: 1033 };
+  for (const [name, label, answer, why] of [
+    ['one number with two labels and states', 'In Review', reasonsThere({ value: 7, state: 1, labels: ['Closed'] }, review), 'partial'],
+    ['one number twice, the same', 'In Review', reasonsThere(review, review), 'partial'],
+    ['a state the table does not have', 'In Review', reasonsThere(ACTIVE, { ...review, state: 99 }), 'partial'],
+    ['no states', 'In Review', (asked) => (/'contoso_project'.*StateAttributeMetadata/.test(asked) ? json(200, { value: [] }) : null), 'partial'],
+    ['another case, and an option without a label', 'in review', reasonsThere(review, { value: 8, state: 0 }), 'partial'],
+    ['another case, and an option with a label that is not text', 'in review', raw(option(7, [named]), option(8, [{ Label: 'Checking', LanguageCode: 1033 }, { Label: null, LanguageCode: 1036 }])), 'partial'],
+    ['another case, and an option with the user\'s label alone', 'in review', raw(option(7, [named]), option(8, [], { Label: { LocalizedLabels: [], UserLocalizedLabel: { Label: 'Checking', LanguageCode: 1033 } } })), 'partial'],
+    ['no such label, and an option without one', 'Escalated', reasonsThere(review, { value: 8, state: 0 }), 'partial'],
+    ['options that go on', 'In Review', (asked) => (STATUS_READ.test(asked) ? json(200, { value: [{ LogicalName: 'statuscode', OptionSet: { Options: [option(7, [named])], 'Options@odata.nextLink': `${ORIGIN}/next` } }] }) : null), 'partial'],
+    ['an option set that goes on', 'In Review', (asked) => (STATUS_READ.test(asked) ? json(200, { value: [{ LogicalName: 'statuscode', 'OptionSet@odata.nextLink': `${ORIGIN}/next`, OptionSet: { Options: [option(7, [named])] } }] }) : null), 'partial'],
+    ['fewer options than there are', 'In Review', (asked) => (STATUS_READ.test(asked) ? json(200, { value: [{ LogicalName: 'statuscode', OptionSet: { Options: [option(7, [named])], 'Options@odata.count': 2 } }] }) : null), 'partial'],
+    ['labels that go on', 'In Review', raw(option(7, [named], { Label: { LocalizedLabels: [named], 'LocalizedLabels@odata.nextLink': `${ORIGIN}/next` } })), 'partial'],
+  ]) {
+    const { status, tables: [first], approval } = planned(await env.plan(reasonAt(label, declaring()), { answer }));
+    assert.deepEqual([status, first.undecided, first.stops, first.statusReasons, approval], ['undecided', [{ what: 'values', why }], [], undefined, undefined], name);
+  }
+  // The very label is the reason, whatever another option is called.
+  const exact = planned(await env.plan(reasonAt('In Review', declaring()), { answer: reasonsThere(review, { value: 8, state: 0 }) })).approval.tables[0];
+  assert.deepEqual([exact.statusReasons.map((r) => [r.label, r.value, r.state]), exact.options, exact.rows[1].send.statuscode], [[['In Review', 7, 0]], [{ column: 'statuscode', value: 7, label: 'In Review' }], 7]);
+});
+// A key over the status is judged by the status each row would have, whatever the spec calls it: Dataverse compares the numbers.
+test('rows that are one under a key over the status, once each has its live status, stop the plan; what is not known of one is not decided', { timeout: 240000 }, async () => {
+  const keyed = (...columns) => (s) => {
+    s.entities[0].alternateKeys = [{ schemaName: 'contoso_statuskey', displayName: 'Status', columns: ['contoso_code', ...columns] }];
+    s.entities[0].columns.push({ schemaName: 'contoso_code', displayName: 'Code', type: 'Text', maxLength: 20 });
+  };
+  const env = await world({ built: specOf(undefined, keyed('statuscode')) });
+  const live = reasonsThere(ACTIVE, { value: 7, state: 0, labels: ['In Review', 'En revue'] }, { value: 8, state: 0, labels: ['Checked'] });
+  const ask = async (rows, { columns = ['statuscode'], reasons = [], at = env } = {}) => {
+    const spec = specOf({ contoso_project: rows.map(([code, statusReason], i) => ({ contoso_name: `Row ${i}`, contoso_code: code, ...(statusReason ? { statusReason } : {}) })) }, (s) => { declaring(...reasons)(s); keyed(...columns)(s); });
+    const { status, tables: [first], approval } = planned(await at.plan(spec, { answer: live }));
+    assert.equal(approval !== undefined, status === 'ready');
+    return [status, first.stops, first.rows.map((r) => r.why || r.state)];
+  };
+  const REFUSED = ['stops', ['rows-refused'], ['missing', 'missing']];
+  const READY = ['ready', [], ['missing', 'missing']];
+  const UNSURE = ['undecided', [], ['value', 'value']];
+  for (const [name, rows, wanted, options] of [
+    ['one option in two languages', [['Q', 'In Review'], ['Q', 'En revue']], REFUSED],
+    ['the same, with the state in the key', [['Q', 'In Review'], ['Q', 'En revue']], REFUSED, { columns: ['statuscode', 'statecode'] }],
+    ['two options', [['Q', 'In Review'], ['Q', 'Checked']], READY],
+    ['two options of one state, and only the state in the key', [['Q', 'In Review'], ['Q', 'Checked']], REFUSED, { columns: ['statecode'] }],
+    ['two codes', [['Q', 'In Review'], ['R', 'En revue']], READY],
+    ['codes a text column may take for one', [['Q', 'In Review'], ['q', 'En revue']], UNSURE],
+    ['no status in both', [['Q'], ['Q']], REFUSED],
+    ['no status in one: the table\'s own may be the other\'s', [['Q', 'Checked'], ['Q']], UNSURE],
+    // What the spec declares of the reason says nothing of the key.
+    ['declared under another state', [['Q', 'In Review'], ['R', 'In Review']], READY, { reasons: [{ label: 'In Review', state: 'Inactive' }] }],
+    ['declared under another case', [['Q', 'in review'], ['R', 'in review']], READY, { reasons: [{ label: 'In Review', state: 'Active' }] }],
+  ]) assert.deepEqual(await ask(rows, options), wanted, name);
+  // A row that is there has the status it has by now, which the plan does not read.
+  const built = await world({ built: specOf({ contoso_project: [{ contoso_name: 'Row 0', contoso_code: 'Q' }] }, keyed('statuscode')) });
+  assert.deepEqual(await ask([['Q', 'Checked'], ['Q', 'In Review']], { at: built }), ['undecided', [], ['present', 'value']]);
+  assert.deepEqual(await ask([['Q', 'Checked'], ['R', 'In Review']], { at: built }), ['ready', [], ['present', 'missing']]);
 });
 
 // Rows whose only key is on a column the spec does not declare, and that turns out to be no text one, have no key. The step adds them to an empty table, counts another

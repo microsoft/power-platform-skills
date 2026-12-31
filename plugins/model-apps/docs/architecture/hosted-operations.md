@@ -154,13 +154,16 @@ lookup and its option values stand. What would stop the step is in the table's `
 |---|---|
 | `table-missing` | the table is not there |
 | `column-not-secured` | a column the spec secures is there, and not secured |
-| `rows-refused` | two rows are one under the key, two rows state one id and it is needed for both (one that is there under another id does not need it), their parents go in a circle, or a row refers to a row of a table the step comes to later (two tables that refer to each other), which has no id yet |
+| `rows-refused` | two rows are one under the key, two rows state one id and it is needed for both (one that is there under another id does not need it), their parents go in a circle, or a row refers to a row of a table the step comes to later (two tables that refer to each other), which has no id yet. Or two rows are one under an alternate key over `statuscode` or `statecode` once each has the number the live table gives its reason, so Dataverse would refuse the second: two labels of one option are one |
 | `status-reason` | a row has a `statusReason` that no option of the live table is called: a build of the spec makes it first. It stops the table even when every row is there |
+| `status-inactive` | a row to add would start inactive, which Dataverse refuses for a new row (400 `0x80048408`), with the state sent or without: use a reason of the active state, and set the other one afterwards |
 
 A `statusReason` the live table has is planned at its LIVE value and state, whatever the spec says of it, and listed in the table's `statusReasons`
 (and in `approval`): `{ reason, label, value, state, differs }`. `differs` names the value or the state the spec's author wrote where it is another one,
-with that number (`{ what, spec }`): **show it before the approval**, a state above all, since the row is then active or inactive. A value or state the
-spec leaves out is no difference. Two options of that name, or one whose state was not answered, are `undecided`. The step reads no reason itself, so a
+with that number (`{ what, spec }`): **show it before the approval**. A value or state the
+spec leaves out is no difference. Each reason is resolved once, and the rows, the options, the keys and what is shown all use that one answer. It is `undecided` for two
+options of that name, one number listed twice, a state the table does not have, or labels answered in part where the row's is on no option in its very
+letters. So is a row that may be one with another under a key over the status, where the status of one is not known. The step reads no reason itself, so a
 host that adds the rows hands it these, after planning again: another value, state or label is another approval.
 
 What is not decided is in its `undecided`, as `{ what, why }`:
@@ -177,7 +180,7 @@ What is not decided is in its `undecided`, as `{ what, why }`:
 | `why` | |
 |---|---|
 | `forbidden`, `failed` | the read was answered 401 or 403; or failed in another way |
-| `partial` | the answer was not the whole one, or not one the step could match. A next-page link that is not the same lookup, or was followed before, is one: it is not followed. So is a list with fewer rows than it says there are, and a row whose id is all zeros, at which the step would stop. So is a list of columns with an entry that names no column, a column listed twice, or an option without its number or label: the column a row sends a value for may be that one |
+| `partial` | the answer was not the whole one, or not one the step could match. A next-page link that is not the same lookup, or was followed before, is one: it is not followed. So is a list with fewer rows than it says there are, and a row whose id is all zeros, at which the step would stop. So is a list of columns with an entry that names no column, a column listed twice, or an option without its number or label, or options that go on: the column a row sends a value for may be that one |
 | `limit` | it would take more reads than a plan makes |
 | `ambiguous` | two rows there could be the one sample row: the step stops at it too |
 | `value` | an option value the live table does not have, or has under another option's label, or that is not of the live column's kind (one number for a choice, a list for a multi-select); or a bind the row writes in another case than the spec writes its lookup |

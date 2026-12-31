@@ -79,7 +79,7 @@ module.exports = {
       exists: R.boolean,
       owner: R.engine(OWNERS),
       key: R.authored,
-      stops: R.list(R.engine(['table-missing', 'rows-refused', 'column-not-secured', 'status-reason'])),
+      stops: R.list(R.engine(['table-missing', 'rows-refused', 'column-not-secured', 'status-reason', 'status-inactive'])),
       statusReasons: STATUS_REASONS,
       undecided: R.list(R.object({ what: R.engine(['table', 'owner', 'key', 'columns', 'rows', 'values']), why: R.engine(REASONS) })),
       rows: R.list(R.object({ row: R.count, state: R.engine(ROW_STATES), why: R.engine(REASONS) })),

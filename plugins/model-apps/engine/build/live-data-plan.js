@@ -15,7 +15,7 @@
 // reader (readerOf), which knows a whole answer from a part, so no function above has to be trusted to notice.
 
 const { choiceValueMap, sampleRecordsFor, dashboardNameKey } = require('../contract/app-spec.js');
-const { statusReasonTargets } = require('../contract/sample-row-key.js');
+const { filledKeyValue, statusReasonTargets } = require('../contract/sample-row-key.js');
 const { miscasedBinds } = require('../contract/sample-row-values.js');
 const { odataFilterLiteral } = require('../contract/odata.js');
 const { odataGuid } = require('../contract/odata-guid.js');
@@ -39,10 +39,13 @@ const { seededSecuredTables } = require('./writer/field-security-steps.js');
 //   refused    the step refuses this table's rows (below), so none of them was looked up
 // What the step would stop at, known for certain:
 //   table-missing       no such table                       column-not-secured  a column the spec secures is not secured
-//   rows-refused        rows it refuses: two that are one under a text key, two that need one id, parents in a circle, a parent in a table it seeds later
+//   rows-refused        rows it refuses: two that are one under a text key, two that need one id, parents in a circle, a parent in a table it seeds later. Or rows Dataverse would
+//                       refuse for it: two that are one under a key over the status, once each is at the value the live table gives it (effectiveKeys)
 //   status-reason       a row with a status reason the live table does not have: a build of the spec makes it, never the step, which stops at the
 //                       table even when every row is there. One the table has is planned at its live value and state (liveReasons); the step reads
 //                       none itself, so who runs it for an approval hands it those (dataModel.statusReasonValues), which the rows to send hold
+//   status-inactive     a row to add would start in another state than 0, the active one, and a row cannot be made so: Dataverse answers 400 0x80048408, "2 is
+//                       not a valid status code for state code ...Active", with the state sent as well or without it (live-verified on a table of a build)
 
 // The reads a plan makes, so that a spec of many tables, or a key thousands of rows share, ends: a table takes about a dozen, and each page
 // after the first of a lookup is one more. A table over either bound is not decided.
@@ -61,11 +64,21 @@ const rowsSaid = (body) => Math.max(-1, ...['@odata.count', '@Microsoft.Dynamics
 // read, which a build can afford: it asks for the columns it names. Here a column that is not in the list is taken for none, so an entry that names
 // no column may be the very one a row sends a value for. The same goes for a column listed twice, and for an option without its number:
 //   { "value": [ { "LogicalName": "contoso_tier", "OptionSet": { "Options": [ { "Value": 100000000, "Label": { "LocalizedLabels": [...] } } ] } } ] }
-// An option without a label is a whole entry: whether its label matters depends on the rows (optionsUsed).
-// `kinds`: the columns an option cast listed before, each with that cast's address, since a column is of one kind.
+// Nor may two options of a column have one number: which of them a row would get, and in which state, is then nobody's to say. The same goes for a list inside
+// an entry that goes on, or holds fewer than it says, as an expanded one does: { "OptionSet": { "Options": [ ... ], "Options@odata.nextLink": "https://..." } }
+// An option without a label is a whole entry: whether its label matters depends on the rows (optionsUsed, liveReasons), so `kinds` keeps which options those are.
+// `kinds`: the columns an option cast listed before, each as { cast, unlabelled }: that cast's address, since a column is of one kind, and the numbers of its
+// options whose labels were not all answered as text in a language.
 const COLUMN_LIST = /\/Attributes(?:\/([^?]*))?\?/;
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const saysOption = (option) => isObject(option) && Number.isInteger(option.Value);
+const inPart = (object) => isObject(object) && Object.entries(object).some(([name, value]) => (/@odata\.nextLink$/.test(name) && value !== null)
+  || (/@Microsoft\.Dynamics\.CRM\.morerecords$/.test(name) && value === true)
+  || (/@odata\.count$/.test(name) && Array.isArray(object[name.slice(0, -'@odata.count'.length)]) && Number(value) > object[name.slice(0, -'@odata.count'.length)].length));
+const saysOptions = ({ OptionSet: set }) => isObject(set) && Array.isArray(set.Options) && set.Options.every(saysOption) && !set.Options.some((o) => inPart(o) || inPart(o.Label))
+  && new Set(set.Options.map((o) => o.Value)).size === set.Options.length;
+const saysLabel = (label) => isObject(label) && typeof label.Label === 'string' && label.Label.trim() !== '' && Number.isInteger(label.LanguageCode);
+const labelsWhole = ({ Label: label }) => isObject(label) && Array.isArray(label.LocalizedLabels) && label.LocalizedLabels.length > 0 && label.LocalizedLabels.every(saysLabel);
 function namesItsColumns(url, rows, kinds) {
   const [, cast] = COLUMN_LIST.exec(url);
   const seen = new Set();
@@ -75,14 +88,16 @@ function namesItsColumns(url, rows, kinds) {
     if (seen.has(column)) return false;
     seen.add(column);
     if (cast === undefined) return true;
-    if (kinds.has(column) && kinds.get(column) !== cast) return false;
-    kinds.set(column, cast);
-    return !isObject(row.OptionSet) || !Array.isArray(row.OptionSet.Options) || row.OptionSet.Options.every(saysOption);
+    if (kinds.has(column) && kinds.get(column).cast !== cast) return false;
+    if (inPart(row) || inPart(row.OptionSet) || !saysOptions(row)) return false;
+    kinds.set(column, { cast, unlabelled: new Set(row.OptionSet.Options.filter((o) => !labelsWhole(o)).map((o) => o.Value)) });
+    return true;
   });
 }
 
 /**
- * One table's reads over the session's Dataverse client: `get`, each answer whole or no answer; `pages(fits)`, the client a paged
+ * One table's reads over the session's Dataverse client: `get`, each answer whole or no answer; `unlabelled(column)`, of a choice column it read, the
+ * numbers of the options whose labels it does not know in full; `pages(fits)`, the client a paged
  * lookup follows links through, each row held to `fits`; and `why()`, the first reason a read since the last asking could not be used
  * ('partial' when each was answered whole, and still did not say what was asked).
  * An answer that is not whole is thrown, because the functions that read through it take a 2xx for the answer.
@@ -120,6 +135,7 @@ function readerOf(dataverse, budget) {
   return {
     get: (url, options) => asked(() => dataverse.get(url, options), (body) => !goesOn(body)
       && !(Array.isArray(body.value) && (rowsSaid(body) > body.value.length || (COLUMN_LIST.test(url) && !namesItsColumns(url, body.value, kinds))))),
+    unlabelled: (column) => (kinds.get(column) || { unlabelled: new Set() }).unlabelled,
     pages(fits) {
       const chain = dataverse.chain();
       let first;
@@ -181,59 +197,93 @@ async function solutionOf(spec, reader) {
 // Web API takes (vendor/cds-maker-sdk.core.cjs, the bulk create's rows).
 const asInserted = (body) => Object.fromEntries(Object.entries(body).map(([name, value]) => [name, Array.isArray(value) && value.every((v) => typeof v === 'number') ? value.join(',') : value]));
 
-// The status reasons a table's rows name, as the live table has them, from the one read of its choice columns (planTable): { values, unknown, doubts,
-// found }. Any language's label of an option names it: exactly, else but for its case, as lint takes a row's label.
-//   values    what buildSeedGroup takes: each label as the rows write it -> { value, stateCode }. A label in `unknown` or `doubts` has no number: the
-//             rows can still be built and looked up, and nothing is approved
-//   unknown   labels no option has: a build makes the reason first
-//   doubts    label -> 'partial' (the answer does not say: an option without a label, or this one's state), 'ambiguous' (two options are called so), or
-//             'value' (below)
-//   found     what a person is shown and approves: [{ reason, label, value, state, differs }]. The LIVE option is used, whatever the spec says of it, since
-//             a build leaves a reason that is there as it is; `differs` says where the spec's author wrote another value or state. What a build gives a
-//             reason whose value or state is left out (statusReasonTargets) is nobody's word, and no difference.
+// The status reasons a table's rows name, EACH RESOLVED ONCE: Map(the label as the rows write it -> its resolution), from the one read of the table's choice
+// columns (planTable). Whatever asks for a reason afterwards - the rows as they are sent, the options approved, the keys they have, what a person is shown -
+// takes it from here, so no two of them can mean another option. A resolution is one of
+//   { reason, label, value, state, differs }   what a person is shown and approves. The LIVE option is used, whatever the spec says of it, since a build leaves a
+//                                              reason that is there as it is; `differs` says where the spec's author wrote another value or state. What a build gives
+//                                              a reason whose value or state is left out (statusReasonTargets) is nobody's word, and no difference
+//   { doubt }     'partial': the answer does not say which option it is (one that may be called so has no whole label), or not its state, or a state the
+//                 table does not have; 'ambiguous': two options are called so
+//   { unknown }   no option is called so: a build makes the reason first
+// Any language's label of an option names it: exactly; else but for its case, as lint takes a row's label, and that only where every option's labels are known,
+// since the one that is not could be the very one.
 const STATUS_COLUMNS = ['statuscode', 'statecode'];
-function liveReasons(e, labels, live) {
-  const answer = { values: Object.create(null), unknown: [], doubts: new Map(), found: [] };
+function liveReasons(e, labels, { live, states, unlabelled }) {
   const targets = statusReasonTargets(e);
-  // The step compares a key over the status by the reasons the spec declares, by their very label and declared state (contract/sample-row-key.js
-  // wholeKeyRepeat), so two rows that are one there under the live option would pass it. Such a key is decided only where the two agree.
-  const keyed = (e.alternateKeys || []).some((key) => (key.columns || []).some((column) => STATUS_COLUMNS.includes(lower(column))));
-  for (const label of labels) {
-    answer.values[label] = { value: null, stateCode: null };
+  const resolve = (label) => {
     const called = (same) => live.filter((option) => option.labels.some(same));
     const exact = called((l) => l === label);
+    if (!exact.length && unlabelled.size) return { doubt: 'partial' };
     const hits = exact.length ? exact : called((l) => lower(l) === lower(label));
+    if (!hits.length) return { unknown: true };
+    if (hits.length > 1) return { doubt: 'ambiguous' };
     const [option] = hits;
+    if (!Number.isInteger(option.state) || !states.has(option.state)) return { doubt: 'partial' };
     // The later of two declared under one label, as a build records them.
-    const declared = targets.filter(({ statusReason }) => statusReason.label === label).pop();
-    const target = declared || targets.find(({ statusReason }) => lower(statusReason.label) === lower(label));
-    if (!option && live.every((o) => o.labels.length)) { answer.unknown.push(label); continue; }
-    const doubt = !option || !Number.isInteger(option.state) ? 'partial'
-      : hits.some((o) => o.value !== option.value) ? 'ambiguous'
-        : keyed && (!declared || declared.stateCode !== option.state) ? 'value' : null;
-    if (doubt) { answer.doubts.set(label, doubt); continue; }
-    answer.values[label] = { value: option.value, stateCode: option.state };
+    const target = targets.filter(({ statusReason }) => statusReason.label === label).pop() || targets.find(({ statusReason }) => lower(statusReason.label) === lower(label));
     const differs = !target ? [] : [
       ...(typeof target.statusReason.value === 'number' && target.value !== option.value ? [{ what: 'value', spec: target.value }] : []),
       ...(target.statusReason.state !== undefined && target.stateCode !== option.state ? [{ what: 'state', spec: target.stateCode }] : []),
     ];
-    answer.found.push({ reason: label, label: option.shown, value: option.value, state: option.state, differs });
+    return { reason: label, label: option.shown, value: option.value, state: option.state, differs };
+  };
+  return new Map([...labels].map((label) => [label, Object.freeze(resolve(label))]));
+}
+
+// The rows a table's keys over the status would make one, each row at the status it is really given: { twice, unsure }, as rows of the plan. The step compares such
+// a key by the reasons the spec declares (contract/sample-row-key.js wholeKeyRepeat), by their very label, so it passes two labels of ONE live option - 'In Review' and
+// 'En revue' - and Dataverse refuses the second row. `items`: { row, body, binds, status, added } each. `status` is { statuscode, statecode }, or null where it is not
+// known: a row that is there already has the status it has now, which nobody read, and one that is sent without a status gets the table's own, which is one and the
+// same for every such row. Only the very same values are one for certain; text that differs as a text column's comparison may pass over is `unsure`.
+const OWN_STATUS = Object.freeze({ statuscode: 'the table\'s own', statecode: 'the table\'s own' });
+function effectiveKeys(e, items) {
+  const found = { twice: false, unsure: new Set() };
+  for (const key of e.alternateKeys || []) {
+    const columns = (key.columns || []).map(lower);
+    if (!columns.some((column) => STATUS_COLUMNS.includes(column))) continue;
+    const others = columns.filter((column) => !STATUS_COLUMNS.includes(column));
+    const alike = new Map(); // the rows of one value in each other column, as far as text goes
+    for (const item of items) {
+      const sent = new Map(Object.entries(item.body).map(([name, value]) => [lower(name), value]));
+      const values = others.map((column) => {
+        const bind = item.binds.find((b) => lower(b.navProperty) === column);
+        if (bind) return ['parent', bind.parentEntity, bind.parentIndex];
+        const at = sent.get(`${column}@odata.bind`);
+        return at === undefined ? sent.get(column) : ['row', lower(at)];
+      });
+      if (!values.every((value) => Array.isArray(value) || filledKeyValue(value))) continue; // Dataverse holds no row with an empty key column to the key
+      const loose = JSON.stringify(values.map((value) => (Array.isArray(value) ? value : dashboardNameKey(String(value)))));
+      const of = { ...item, very: JSON.stringify(values), at: item.status && JSON.stringify(columns.filter((c) => STATUS_COLUMNS.includes(c)).map((c) => item.status[c])) };
+      for (const other of alike.get(loose) || []) {
+        if (!of.added && !other.added) continue;
+        const known = of.at !== null && other.at !== null;
+        if (known && of.at !== other.at && (of.status === OWN_STATUS) === (other.status === OWN_STATUS)) continue;
+        if (known && of.at === other.at && of.very === other.very) found.twice = true;
+        else for (const { row, added } of [of, other]) if (added) found.unsure.add(row);
+      }
+      alike.set(loose, [...(alike.get(loose) || []), of]);
+    }
   }
-  return answer;
+  return found;
 }
 
 // Each option value one row would send, held to the live table's options: it has the form its column takes (a number, or a multi-select's
 // comma-separated text), every number is an option there, and a label the author wrote means that number by the build's own judgement of a label
-// against an environment (filter-labels.js judgeLabel). `labels` are the spec's, by column: only one of them is a label, so '100' is one where the
+// against an environment (filter-labels.js judgeLabel). A status reason is the option it was resolved to, and is not looked up again. `labels` are the spec's, by column: only one of them is a label, so '100' is one where the
 // spec has an option of that name. Answers the options used, as [{ column, value, label }] with the live label, or why one does not stand: 'value', or
 // 'partial' when the answer does not say enough. It does not where the option used has no label (parseOptions keeps only text a person can read), nor
-// where the row's label is not on that option while another option has none: that may be the one called so now.
-function optionsUsed({ spec, e, labels, authored, body, attributes }) {
+// where the row's label is not on that option while the labels of one are not all known: that may be the one called so now.
+function optionsUsed({ spec, e, labels, authored, body, attributes, unlabelled, reason }) {
   const used = [];
   for (const [name, value] of Object.entries(body)) {
     const column = lower(name);
-    // The state of a status reason goes with it (liveReasons), so the reason alone is what a person approves.
-    if (value === null || value === undefined || (authored.statusReason && column === 'statecode')) continue;
+    if (value === null || value === undefined) continue;
+    // The state of a status reason goes with it, so the reason alone is what a person approves.
+    if (reason && STATUS_COLUMNS.includes(column)) {
+      if (column === 'statuscode') used.push({ column, value: reason.value, label: reason.label });
+      continue;
+    }
     const live = attributes.get(column);
     const declared = (e.columns || []).find((c) => c && typeof c.schemaName === 'string' && lower(c.schemaName) === column);
     if (!live) {
@@ -249,10 +299,10 @@ function optionsUsed({ spec, e, labels, authored, body, attributes }) {
     for (let i = 0; i < sent.length; i += 1) {
       const option = live.options.find((o) => o.value === sent[i]);
       if (!option) return 'value';
-      if (option.labels.length === 0) return 'partial';
+      if (option.labels.length === 0 || (live.kind === 'Status' && !Number.isInteger(option.state))) return 'partial';
       const isLabel = typeof written[i] === 'string' && labels[column] !== undefined && labels[column][written[i]] !== undefined;
       if (isLabel && judgeLabel(spec, e, { column: declared }, { attr: column, label: written[i] }, live.options).value !== sent[i]) return 'value';
-      if (isLabel && !option.labels.includes(written[i]) && live.options.some((o) => o.labels.length === 0)) return 'partial';
+      if (isLabel && !option.labels.includes(written[i]) && unlabelled(column).size) return 'partial';
       used.push({ column, value: sent[i], label: option.shown });
     }
   }
@@ -307,7 +357,8 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   const choicesOf = () => (choices = choices || readChoiceAttributes(reader, logical, { languageCode: spec.languageCode })
     .then((read) => ({ attributes: read.attributes || new Map(), why: read.state === 'ok' && read.complete ? null : reader.why() })));
   const named = new Set(records.filter((record) => record.statusReason).map((record) => String(record.statusReason)));
-  let reasons = { values: Object.create(null), unknown: [], doubts: new Map(), found: [] };
+  let reasons = new Map(); // liveReasons
+  const reasonOf = (record) => (record.statusReason ? reasons.get(String(record.statusReason)) : null);
   if (named.size) await choicesOf(); // here, not below: a run that ended is no refused row
   try {
     typed = withSampleKeyTypes(spec, keyTypes, { tables: [tableRows] });
@@ -316,17 +367,21 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
       const { attributes, why } = await choicesOf();
       // Every table has a status with at least one option, so an answer without one is no whole answer, and says of no reason that it is not there.
       const status = attributes.get('statuscode');
+      const state = attributes.get('statecode');
       const live = status && status.kind === 'Status' ? status.options : [];
-      if (live.length) reasons = liveReasons(e, named, live);
-      else {
-        notDecided('values', why || 'partial');
-        for (const label of named) reasons.values[label] = { value: null, stateCode: null };
-      }
-      for (const doubt of reasons.doubts.values()) notDecided('values', doubt);
-      if (reasons.unknown.length) facts.stops.push('status-reason');
-      if (reasons.found.length) facts.statusReasons = reasons.found;
+      const states = new Set(state && state.kind === 'State' ? state.options.map((o) => o.value) : []);
+      if (why || !live.length || !states.size) {
+        reasons = new Map([...named].map((label) => [label, { doubt: why || 'partial' }]));
+      } else reasons = liveReasons(e, named, { live, states, unlabelled: reader.unlabelled('statuscode') });
+      const resolved = [...reasons.values()];
+      for (const { doubt } of resolved) if (doubt) notDecided('values', doubt);
+      if (resolved.some((r) => r.unknown)) facts.stops.push('status-reason');
+      const there = resolved.filter((r) => r.differs);
+      if (there.length) facts.statusReasons = there;
     }
-    group = buildSeedGroup({ spec: typed, e, records: sampleRecordsFor(typed, e), statusReasonValues: { [logical]: reasons.values } });
+    // A label without an option has no number: the rows can still be built and looked up, and nothing is approved.
+    const statusValues = Object.assign(Object.create(null), Object.fromEntries([...reasons].map(([label, r]) => [label, { value: r.differs ? r.value : null, stateCode: r.differs ? r.state : null }])));
+    group = buildSeedGroup({ spec: typed, e, records: sampleRecordsFor(typed, e), statusReasonValues: { [logical]: statusValues } });
     selfReferenceWaves(logical, group.records, String);
     // The SDK makes the binds of the whole group before it looks a row up, so one to a table that comes later stops the step even when both rows are there:
     // "Cannot resolve bind '...': parent '...'[0] has no created id" (vendor/cds-maker-sdk.core.cjs, seedRecordGraph). Two tables that refer to each other are taken as the spec lists them.
@@ -368,12 +423,26 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
     const labels = choiceValueMap(e, typed);
     const doubts = new Set();
     for (const { row } of rows.filter((r) => r.state === 'undecided')) {
-      const options = optionsUsed({ spec: typed, e, labels, authored: records[row], body: group.records[row].body, attributes });
-      const doubt = reasons.doubts.get(String(records[row].statusReason)) || (typeof options === 'string' ? options : miscasedBinds(typed, e, [records[row]]).length ? 'value' : null);
+      const reason = reasonOf(records[row]);
+      const options = optionsUsed({ spec: typed, e, labels, authored: records[row], body: group.records[row].body, attributes, unlabelled: reader.unlabelled, reason });
+      const doubt = (reason && reason.doubt) || (typeof options === 'string' ? options : miscasedBinds(typed, e, [records[row]]).length ? 'value' : null);
       if (doubt) { rows[row].why = doubt; doubts.add(doubt); continue; }
       rows[row].state = 'missing';
       for (const option of options) used.set(`${option.column}=${option.value}`, option);
     }
+    // The status each row has once it is there. One it writes as a number itself has the state the table gives that number.
+    const status = attributes.get('statuscode');
+    const stateOf = (value) => ((status ? status.options : []).find((o) => o.value === value) || {}).state;
+    const items = rows.map(({ row, state }) => {
+      const { body, binds } = group.records[row];
+      const added = state === 'missing';
+      const known = body.statuscode === undefined || body.statuscode === null ? OWN_STATUS : { statuscode: body.statuscode, statecode: stateOf(body.statuscode) };
+      return { row, body, binds, added, status: added && known.statuscode !== null ? known : null };
+    });
+    if (items.some((item) => item.status && item.status !== OWN_STATUS && item.status.statecode !== 0)) facts.stops.push('status-inactive');
+    const { twice, unsure } = effectiveKeys(e, items);
+    if (twice) facts.stops.push('rows-refused');
+    for (const row of unsure) { rows[row].state = 'undecided'; rows[row].why = 'value'; doubts.add('value'); }
     for (const why of doubts) notDecided('values', why);
   }
   return answered(undefined, {
