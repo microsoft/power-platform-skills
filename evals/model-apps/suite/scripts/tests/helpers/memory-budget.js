@@ -247,7 +247,7 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
   return new Promise((resolve, reject) => {
     // fd 3 is a pipe the child, and every process it starts, holds open until it exits (memory-budget-preload.js): `close` waits
     // for all of them, not for the child alone, so the run's folder is read and removed only once nothing still writes in it.
-    const child = spawn(process.execPath, [...flags, path.join(plugin, 'scripts', script), ...args], { cwd: run, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [...flags, path.resolve(plugin, 'scripts', script), ...args], { cwd: run, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
     // Abort only this ChildProcess, not a PID that might have been reused. Keep
     // the lifetime pipe open until close so cancellation cannot race cleanup.
     const cancel = () => child.kill('SIGKILL');

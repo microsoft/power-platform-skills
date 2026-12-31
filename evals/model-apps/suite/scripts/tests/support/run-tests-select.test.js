@@ -382,10 +382,12 @@ test('a change on every path the workflow runs on picks the test that path is th
   const COPIES = inTests('architecture/pcf-copies.test.js');
   const TELEMETRY = inTests('architecture/telemetry-lib-copy.test.js');
   const RUNNER = inTests('support/run-tests.test.js');
+  const RELEASE = inTests('support/release-check.test.js');
   // A folder of the filter: a file in it its test names or compares, and that test. A single file is a copy pcf shares, but for the last two.
   const FOLDERS = {
     'plugins/model-apps/**': [`${PLUG}/scripts/lib/telemetry/lib/events.js`, TELEMETRY],
     'evals/model-apps/**': [`${SUITE_DIR}/scripts/run-tests.js`, RUNNER],
+    '.github/release-comparison/**': ['.github/release-comparison/spec-check.js', RELEASE],
     'shared/telemetry/**': ['shared/telemetry/lib/events.js', TELEMETRY],
     'shared/skills/**': ['shared/skills/telemetry/telemetry-workflow.md', TELEMETRY],
     'plugins/power-pages/scripts/lib/telemetry/region/**': ['plugins/power-pages/scripts/lib/telemetry/region/region-resolver.js', TELEMETRY],
@@ -395,7 +397,7 @@ test('a change on every path the workflow runs on picks the test that path is th
   const rows = paths.map((name) => [name, ...guardOf(name)]);
   const missing = rows.filter(([, file]) => !fs.existsSync(path.join(repo, file)) || !IN_REACH.test(file)).map(([name]) => name);
   assert.deepEqual(missing, [], 'each path is there, and within what the selector reads');
-  const tests = [COPIES, TELEMETRY, RUNNER];
+  const tests = [COPIES, TELEMETRY, RUNNER, RELEASE];
   const text = new Map();
   const read = (file) => { if (!text.has(file)) text.set(file, fs.readFileSync(path.join(repo, file), 'utf8')); return text.get(file); };
   const files = [...new Set([...tests, ...rows.map(([, file]) => file)])];

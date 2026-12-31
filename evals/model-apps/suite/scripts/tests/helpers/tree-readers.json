@@ -1024,6 +1024,7 @@
     "scripts/tests/support/promotion-plan-golden.test.js": "",
     "scripts/tests/support/record-ungated-sdk-trace.test.js": "",
     "scripts/tests/support/recording-compare.test.js": "",
+    "scripts/tests/support/release-check.test.js": "evals suite",
     "scripts/tests/support/remove-tree.test.js": "",
     "scripts/tests/support/replay-retried-rename.test.js": "",
     "scripts/tests/support/replay-trace-comparisons.test.js": "suite",

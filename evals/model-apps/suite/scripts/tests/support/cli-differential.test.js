@@ -1609,6 +1609,7 @@ test('a program fault names a start that is not synchronous too — by a pattern
     // The recorder: ONE process wrote the tape, and each start is on it — the thread's numbered apart from the process's — with how it ended.
     const events = fs.readFileSync(tape, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
     assert.equal(events.filter((event) => event.e === 'start').length, 1, 'a thread is not a second process');
+    assert.equal(events.filter((event) => event.e === 'clock').length, 1, 'a thread moves no time: a later command reads the same clock with and without it');
     const starts = events.filter((event) => event.e === 'spawn');
     assert.deepEqual(starts.map((event) => String(event.n)).sort(), ['1', '2', ...starts.map((event) => String(event.n)).filter((n) => /^t\d+\.[12]$/.test(n))].sort());
     assert.equal(starts.filter((event) => /^t\d+\.[12]$/.test(String(event.n))).length, 2, 'the thread\'s two starts');
