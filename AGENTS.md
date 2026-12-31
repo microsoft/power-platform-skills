@@ -40,7 +40,7 @@ change, not just the ones you add.
 
 **CI enforcement (partial).** `node scripts/validate-no-real-environments.js` (wired into the
 `validate-repository-metadata` workflow) fails the build when a real Dataverse host, tenant, or
-previously-removed identifier appears under `plugins/model-apps/**`, `evals/model-apps/**`, `plugins/pcf/**`, or `evals/pcf/**`. It
+previously-removed identifier appears under `plugins/model-apps/**`, `evals/model-apps/**`, `plugins/pcf/**`, `evals/pcf/**`, or `.github/hosting-package/**`. It
 matches on *shape* — `org<8 hex>` is what Dataverse auto-generates, so it is rejected even though it
 starts with the otherwise-allowed word `org` — rather than only re-catching known strings. Run it
 locally after touching eval fixtures or any file that quotes an environment URL.

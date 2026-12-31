@@ -44,7 +44,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 
 const SCAN_PATHS = ['plugins/model-apps',
   'plugins/pcf', 'evals/model-apps',
-  'evals/pcf'];
+  'evals/pcf', '.github/hosting-package'];
 
 // Subdomain roots that are unambiguously fictional. Microsoft documentation uses
 // Contoso/Fabrikam as its standard sample organizations, so they read as obviously
