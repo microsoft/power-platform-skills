@@ -2214,7 +2214,7 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   insert that looked lost arrives late, Dataverse takes one run's rows and refuses the other's. That run then reads the ids in the table: when
   every one of its rows is there, they count as added, whatever was edited in them since (when the spec states all of their ids itself they count too, but no row still to be added is bound to them, since such ids do not show whose rows they are: the run stops, and running it again after the other one is right), child rows bind to them and the run goes on; when
   not (another spec's rows, some since deleted, a table with a single sample row, whose id does not say which spec it is from, or the table could not be read again),
-  it leaves its rows out with a warning that says what it found and goes on. It stops only when sample rows it still has to add bind to those rows (`SAMPLE_DATA_ROWS_NOT_THERE`).
+  it leaves its rows out with a warning that says what it found and goes on. It stops only when sample rows it still has to add bind to those rows (`SAMPLE_DATA_ROWS_NOT_THERE`), rows of the same table included when it cannot show that they are there.
   This needs both runs to use this version or a later one, and a standard table (not an activity, elastic or virtual one) whose first row does not state an id of its own;
   otherwise run one build at a time. An account that may not read every row of a table that looks empty gets one more warning, since
   the rows may be there already. If you delete all of these rows and build again, they are added again under the same ids, and a deleted row

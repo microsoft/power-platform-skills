@@ -1069,6 +1069,43 @@ test('rows that refer to one another, refused for another reason while another b
   }
 });
 
+test('rows that refer to one another, refused as duplicates of rows this account cannot read: the build ends well only when every later part is shown to be there', LIMIT, async () => {
+  const ONE = NO_KEY, SEVERAL = [{ contoso_note: 'root' }, { contoso_note: 'child', ...below('root') }];
+  const HIDDEN = refusal(403, '0x80048306'), MISSING = refusal(404, '0x80040217'), NO_RIGHT = refusal(403, '0x80040220');
+  // [what, rows, what the other build has added, the insert's refusal when it is no duplicate's, the read of a row that is hidden and of one that is not there, the outcome, reads by id]
+  for (const [what, rows, theirs, answer, hidden, absent, ends, reads] of [
+    ['one part', ONE, 'first part', null, HIDDEN, MISSING, null, 1],
+    ['its first part only', SEVERAL, 'first part', null, HIDDEN, MISSING, 'SAMPLE_DATA_ROWS_NOT_THERE', 2],
+    ['all of it', SEVERAL, 'all', null, HIDDEN, MISSING, null, 2],
+    ['a 403 that says nothing of the row', SEVERAL, 'all', null, NO_RIGHT, NO_RIGHT, 'SAMPLE_DATA_ROWS_NOT_THERE', 2],
+    ['a duplicate of something else', SEVERAL, 'nothing', refusal(412, '0x80040237'), HIDDEN, NO_RIGHT, 'SAMPLE_DATA_ROWS_NOT_THERE', 2],
+    ['another refusal', SEVERAL, 'first part', refusal(400, '0x80073002'), HIDDEN, MISSING, 'CONNECTION_ERROR', 1],
+    ['another refusal, one part', ONE, 'first part', refusal(400, '0x80073002'), HIDDEN, MISSING, 'CONNECTION_ERROR', 1],
+  ]) {
+    const org = createLifecycleOrg();
+    const [one, two] = [maker(org), maker(org)];
+    await one(spec(null));
+    let raced = false;
+    const r = await one(spec(rows), async (req) => {
+      if (isInsert(req)) {
+        if (!raced) { raced = true; if (theirs === 'all') assert.equal((await two(spec(rows))).ok, true); else if (theirs !== 'nothing') await org.request(req); }
+        return answer;
+      }
+      if (isAnchorRead(req)) return (await org.request(req)).statusCode === 200 ? hidden : absent;
+      return unseen(req);
+    });
+    assert.deepEqual([r.ok, r.code, r.inserts.length, r.gets.filter((g) => g.startsWith('/contoso_logs(')).length], [ends === null, ends, 1, reads], `${what}: ${r.message}`);
+    if (ends === null) assert.deepEqual(r.said, [NO_KEY_SAID(rows.length), UNSURE_SAID(rows.length)], what);
+    if (ends === 'SAMPLE_DATA_ROWS_NOT_THERE') assert.match(r.message, /this account cannot read the rows that are there\. 1 of the 1 sample row\(s\) of contoso_log that bind to them is not shown to be there, and this build added none of them\. Another build may still be adding them: let it finish, then run the same command again\./, what);
+  }
+  // A read that fails is no answer: the run stops to be run again.
+  const org = createLifecycleOrg(), one = maker(org);
+  await one(spec(null));
+  let at = 0;
+  const r = await one(spec(SEVERAL), async (req) => { if (isInsert(req)) return refusal(412, '0x80040237'); if (isAnchorRead(req)) return (at += 1) === 1 ? HIDDEN : refusal(400, '0x80040216'); return unseen(req); });
+  assert.deepEqual([r.ok, r.code], [false, 'SAMPLE_DATA_STATE_UNREAD'], r.message);
+});
+
 test('a refusal is another build\'s rows only when the anchor\'s row is there: any other ends as it did, after one insert', LIMIT, async () => {
   const cases = [
     ['a value the table refuses', refusal(400, '0x80044331'), false],
