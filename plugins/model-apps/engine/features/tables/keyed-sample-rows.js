@@ -8,11 +8,10 @@ const { odataGuid } = require('../../contract/odata-guid.js');
 const { idText } = require('../../transport/insert-outcome.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { RETRY } = require('../../transport/retry-policy.js');
-const { sampleRowKeyAdvice } = require('../../contract/sample-row-key.js');
 const { refusal } = require('../../support/refusal.js');
 const { keyFoldOf, SAMPLE_DATA_MATCH_AMBIGUOUS } = require('./sample-key-answers.js');
 const { hashedId } = require('./sample-row-ids.js');
-const { runEnded, goesOn, ok, whyUnread, unreadHalt, answeredRefusal, refusedAsDuplicate, toldBySql, tableOf, ownFacts, keyOf, parentsOf, presentIds, written, unread, lookUpRows } = require('./sample-row-reads.js');
+const { runEnded, goesOn, ok, whyUnread, unreadHalt, answeredRefusal, refusedAsDuplicate, toldBySql, leaveOrEmpty, tableOf, ownFacts, keyOf, parentsOf, presentIds, written, unread, lookUpRows } = require('./sample-row-reads.js');
 
 const lower = (name) => String(name).toLowerCase();
 const IDS_TO_A_READ = 100; // some 10 KB of address at most: Dataverse takes a request line of 32 KB
@@ -169,7 +168,7 @@ async function keepOnce(provision, { e, spec, decided, again, facts, keyless, pr
   }
   const parent = byName([...above].find((name) => keyless.has(name)));
   throw new BuildHalt(`sample rows of ${e.schemaName} have to be added, below sample rows of ${byName(source).schemaName} that an earlier or another build added. That build may have sent the rows of ${e.schemaName} too, and ${e.schemaName} is not a standard table, `
-    + `so if they still arrive each row would be there twice. ${written(stage, e.schemaName)} For ${parent.schemaName}: ${sampleRowKeyAdvice(parent, was(lower(parent.schemaName)).problem)} Or run the command without --sample-data.`,
+    + `so if they still arrive each row would be there twice. ${written(stage, e.schemaName)} If that build is still running, let it finish, then run the same command again. ${leaveOrEmpty(parent, was(lower(parent.schemaName)).problem)}`,
   { phase: 'sample-data', code: 'SAMPLE_DATA_PARENT_NOT_ADDED', recoverable: false, retry: RETRY.NEVER });
 }
 

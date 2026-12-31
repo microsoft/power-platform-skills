@@ -2220,7 +2220,8 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   the rows may be there already. If you delete all of these rows and build again, they are added again under the same ids, and a deleted row
   [cannot be restored](https://learn.microsoft.com/power-apps/developer/data-platform/restore-deleted-records#dont-specify-primary-key-values-when-creating-records) while the new one is there. A table that **already has rows**, whose answer does not show that it is empty, or that
   the signed-in account may not read, is left as it is: its keyless rows are not added, a warning
-  names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. When rows of another table are still to be added
+  names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. If the rows that are there are these sample rows, nothing has to be done.
+  **Do not only give them names or a key in the App Spec:** the rows that are there do not have it, so none is found and all are added a second time. Remove the rows that are there first. When rows of another table are still to be added
   below them, the run first reads whether they are this spec's own by the ids it gave them - an earlier run's whose answer was lost, for one - and, when all are, adds the rows below them.
   An id that the spec states itself does not show that, so a table whose rows all state their own id, or all but the first, is not looked at so, nor is one with a single row or one that is not standard.
   Rows with a key that are added below keyless ones also get ids, made of the key's value, so that a lost insert that arrives late does not add them twice. If you rename such a row, it is still that row for a later run: it is

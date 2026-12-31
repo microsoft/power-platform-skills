@@ -2,6 +2,7 @@
 // What the two parts of the sample rows without a key, and below them, share (unkeyed-sample-rows.js, keyed-sample-rows.js): the reads of a table and of its rows by their key, what an answer that
 // does not say is, in words, and which refusal of an insert is a duplicate's. It decides nothing of what is added.
 const { sampleRowsResolved } = require('../../contract/app-spec.js');
+const { sampleRowKeyToDeclare } = require('../../contract/sample-row-key.js');
 const { odataLit } = require('../../contract/odata.js');
 const { requestClientOf, failureChain, answerFailure } = require('../../transport/dataverse-requests.js');
 const { BuildHalt } = require('../../transport/halt.js');
@@ -110,6 +111,11 @@ const isHiddenRow = (row) => Boolean(row) && row.status === 403 && lower((answer
 /** Whether an insert was answered with a refusal: not one after which it may have run (408, 425, a 5xx, or an earlier send that was not answered), nor the service's limits (429). */
 const answeredRefusal = (refused) => Boolean(refused) && refused.earlierAmbiguous === false && refused.status >= 400 && refused.status < 500 && ![408, 425, 429].includes(refused.status);
 
+// Rows without a key are added only to an empty table, so that is the one way to have them all.
+const toHaveAll = (table) => `To have all of them added, ${table} has to be empty first: remove its rows, if nobody needs them, and run the same command again. A row of another table that refers to a removed one loses that link, or keeps it from being removed.`;
+// What a stop at rows that are there, or may be, says after what it found: first what adds nothing, then how to have all of them. It names no key they do not have: with one, all of them would be added again.
+const leaveOrEmpty = (e, problem) => `Run it without --sample-data to leave the tables as they are. ${[sampleRowKeyToDeclare(e, problem), toHaveAll(e.schemaName)].filter(Boolean).join(' ')}`;
+
 const parentsOf = (records) => records.flatMap((row) => [].concat((row && row.$parent) || [], (row && row.$parents) || [])).filter((b) => b && b.entity);
 
-module.exports = { keyOf, runEnded, goesOn, ok, tableOf, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, parentsOf };
+module.exports = { keyOf, runEnded, goesOn, ok, tableOf, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, toHaveAll, leaveOrEmpty, parentsOf };

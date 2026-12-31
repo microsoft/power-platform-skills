@@ -501,16 +501,20 @@ const FOLD_WORDS = 'Dataverse\'s default collation ignores case and accents, and
 
 // How to give a table's sample rows a key: said wherever rows are found to have none. `problem`, when given, is the rows' own (sampleRowKeyOf):
 // a key on a column the spec does not declare that tells the rows apart needs only the declaration - unless its real type (`apart[].read`,
-// features/tables/unkeyed-sample-rows.js) says that would not make it a key.
-function sampleRowKeyAdvice(entity, problem) {
-  const name = entity && entity.primaryAttribute && entity.primaryAttribute.schemaName;
-  const apart = (problem && problem.apart) || [];
-  const orName = name ? ` Or give every row a unique ${String(name).toLowerCase()}.` : '';
-  const declare = apart.filter((k) => k.type === 'unknown' && !k.read).map((k) => k.column);
-  if (declare.length) return `Declare ${declare.join(' or ')} among ${entity.schemaName}'s columns, with its type: a text column's key finds the rows.${orName}`;
-  const read = apart.filter((k) => k.read).map((k) => `${k.column} tells the rows apart, but it is not a text column (${k.read}), so no row can be found by it. `).join('');
-  return `${read}${name ? `Give every row a unique ${String(name).toLowerCase()}, or declare` : 'Declare'} a single-column alternate key on a text column and give every row a unique value in it.`;
+// features/tables/unkeyed-sample-rows.js) says that would not make it a key. Rows a build added without a name or key are not found by one the spec gives them later: all of them would be added again beside those, without a word. So the advice never stands without the words for that, `there`:
+// for a table that has rows, or may have, those come first. `ownIds`: the rows state their own ids, so their second insert is refused instead. A key those rows fill already, which only has to be declared, finds them.
+function sampleRowKeyAdvice(entity, problem, { there = false, ownIds = false } = {}) {
+  const name = entity && entity.primaryAttribute && String(entity.primaryAttribute.schemaName || '').toLowerCase();
+  const or = ownIds ? 'the next build stops at them' : 'all of them are added a second time';
+  const [ahead, after] = there ? [`first remove the rows that are in the table, if nobody needs them (while they are there, ${or}); then `, ''] : ['', ` Sample rows that are already in the table are not found by it: remove those first, or ${or}.`];
+  const declare = sampleRowKeyToDeclare(entity, problem);
+  if (declare) return `${declare}${name ? ` Or ${ahead}give every row a unique ${name}.${after}` : ''}`;
+  const read = ((problem && problem.apart) || []).filter((k) => k.read).map((k) => `${k.column} tells the rows apart, but it is not a text column (${k.read}), so no row can be found by it. `).join('');
+  const words = `${ahead}${name ? `give every row a unique ${name}, or declare` : 'declare'} a single-column alternate key on a text column and give every row a unique value in it.`;
+  return `${read}${words.charAt(0).toUpperCase()}${words.slice(1)}${after}`;
 }
+/** The part of it that adds nothing to a table that has the rows: '' when no key they fill already only has to be declared. */
+const sampleRowKeyToDeclare = (entity, problem) => ((problem && problem.apart) || []).filter((k) => k.type === 'unknown' && !k.read).map((k) => k.column).join(' or ').replace(/^.+$/, (columns) => `Declare ${columns} among ${entity.schemaName}'s columns, with its type: a text column's key finds the rows.`);
 
 // Whether every row states its own primary id, for the words said of rows with no key: a build does not find rows by it, but it is one. The column is `<table>id`, as Dataverse names it but in an
 // activity (`activityid`), whose rows are then said to have no key.
@@ -564,7 +568,7 @@ function sampleRowKeyFinding(table, entity, problem, authored) {
     const unusable = problem.unusableKey ? ' A multi-column alternate key, or one on a lookup or non-text column, cannot be used to find a sample row.' : '';
     const undeclared = (problem.undeclaredKeys || []).map((col) => ` The spec does not declare ${col}, so the type of its alternate key is not known and it cannot be `
       + `used to find a sample row: declare ${col} among ${table}'s columns, with its type.`).join('');
-    return `${at}: ${missing}, and ${table} has no single-column text alternate key that every row fills, so a later build ${Array.isArray(authored) && statesOwnIds(entity, authored) ? 'does not look for this row, nor for the id it states' : 'cannot match this row'}: a build adds these rows only while the table is empty.${miscased}${unusable}${undeclared} ${sampleRowKeyAdvice(entity)}`;
+    return `${at}: ${missing}, and ${table} has no single-column text alternate key that every row fills, so a later build ${Array.isArray(authored) && statesOwnIds(entity, authored) ? 'does not look for this row, nor for the id it states' : 'cannot match this row'}: a build adds these rows only while the table is empty.${miscased}${unusable}${undeclared} ${sampleRowKeyAdvice(entity, undefined, { ownIds: Array.isArray(authored) && statesOwnIds(entity, authored) })}`;
   }
   if (problem.kind === 'mixed-types') {
     return `${at}: ${problem.column} value ${q(problem.value)} is a ${typeof problem.value}, but row ${problem.otherRow} gives a ${typeof problem.otherValue} (${q(problem.otherValue)}). `
@@ -593,4 +597,4 @@ function apartFinding(at, table, entity, problem, q) {
   return `${at}: ${pair}, so a later build cannot find ${table}'s sample rows by ${name || 'a name'}.${wrote}${keys} ${added} ${sampleRowKeyAdvice(entity, problem)}`;
 }
 
-module.exports = { NOT_LOADED, sentKeyValue, textKeyColumns, sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, reportSampleRowKey, refusesSampleRows, sampleKeyAsk, sampleRowKeyAdvice, sampleRowKeyFinding, statesOwnIds, FOLD_WORDS };
+module.exports = { NOT_LOADED, sentKeyValue, textKeyColumns, sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, reportSampleRowKey, refusesSampleRows, sampleKeyAsk, sampleRowKeyAdvice, sampleRowKeyToDeclare, sampleRowKeyFinding, statesOwnIds, FOLD_WORDS };

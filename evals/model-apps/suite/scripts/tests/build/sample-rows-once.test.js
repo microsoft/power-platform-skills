@@ -673,6 +673,34 @@ test('a renamed sample row that has another sample row\'s name now, or that this
   }
 });
 
+test('where sample rows without a key are in the table, or may be, no message leads to a second copy: it says what adds nothing first, and a key only after the rows are removed', LIMIT, async () => {
+  const CHILD = { contoso_name: 'C1', ...below('first') }, KEY = /unique contoso_name|alternate key/;
+  // A build of an earlier version that ended after the parents: they have no ids a later one knows.
+  const org = createLifecycleOrg(), build = maker(org), s = spec(NO_KEY, { entries: [CHILD] });
+  await build(spec(null));
+  for (const row of NO_KEY) await plain(org, row);
+  const stop = await build(s);
+  assert.equal(stop.code, 'SAMPLE_DATA_PARENT_NOT_ADDED');
+  assert.doesNotMatch(stop.message, KEY);
+  assert.ok(stop.message.endsWith(` Nothing was written. Run it without --sample-data to leave the tables as they are. ${TO_HAVE_ALL}`), stop.message);
+  // The same rows with nothing below them are left out, and that warning gives a key only with the words for the rows that are there.
+  const left = await build(spec(NO_KEY));
+  assert.equal(left.ok, true, left.message);
+  assert.ok(left.told.endsWith(' If they are, nothing has to be done. To have later builds find them: First remove the rows that are in the table, if nobody needs them (while they are there, all of them are added a second time); then give every row a unique contoso_name, '
+    + 'or declare a single-column alternate key on a text column and give every row a unique value in it.\n'), left.told);
+  // What the stop says to do: one copy of each row, and the child.
+  for (const row of rowsOf(org)) await org.request({ method: 'DELETE', url: `${org.origin}/api/data/v9.2/contoso_logs(${row.contoso_logid})`, headers: {} });
+  const done = await build(s);
+  assert.deepEqual([done.ok, notes(org), org.find('contoso_entrys', () => true).length], [true, ['first', 'second'], 1], done.message);
+  // Rows this account is not shown: another build, or an account that is shown them, comes before all that.
+  const hidden = createLifecycleOrg(), other = maker(hidden);
+  await other(spec(null));
+  const unsure = await other(s, async (req) => { if (isInsert(req)) { await hidden.request(req); return null; } return unseen(req); });
+  assert.equal(unsure.code, 'SAMPLE_DATA_PARENT_NOT_ADDED', unsure.message);
+  assert.doesNotMatch(unsure.message, KEY);
+  assert.match(unsure.message, /If another build is adding them, let it finish, then run the same command again\. This account may not read every row of contoso_log: run the build with one that may, and it can tell whether they are there\. Run it without --sample-data to leave the tables as they are\. To have all of them added,/);
+});
+
 test('rows of a table that is not Standard are never sent a second time below parents known by any other way: a table beside it, one between, a refused insert, an earlier attempt', LIMIT, async () => {
   const inFree = insertInto('contoso_frees'), free = (org) => org.find('contoso_frees', () => true).length;
   const world = async (s) => {
