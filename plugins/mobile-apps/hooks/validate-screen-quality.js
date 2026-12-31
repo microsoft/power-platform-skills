@@ -44,11 +44,13 @@ function detectTamaguiFamily(filePath) {
           return result.family;
         }
         // Fallback when package.json declares tamagui without node_modules installed (e.g. unit fixtures).
+        // Parse only the major version token so a minor version like `3.2.0` or `^3.2.0` never matches `2.`.
         const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
         const decl = { ...pkg.dependencies, ...pkg.devDependencies };
-        const ver = String(decl.tamagui || decl['@tamagui/core'] || '');
-        if (/(?:^|[^\d])2\./.test(ver)) return 'v2';
-        if (/(?:^|[^\d])3\./.test(ver)) return 'v3';
+        const ver = String(decl.tamagui || decl['@tamagui/core'] || '').trim();
+        const majorMatch = ver.match(/^(?:[\^~>=<\s]*)(\d+)(?:\.|$)/);
+        if (majorMatch?.[1] === '2') return 'v2';
+        if (majorMatch?.[1] === '3') return 'v3';
       } catch {
         return null;
       }
@@ -573,20 +575,112 @@ function findStatusVisualProblems(content) {
 
 // ─── Rule 8: Mobile Dynamic Type & text-scaling guards ───────────────────────
 
-function findDynamicTypeProblems(content, { tamaguiFamily = null } = {}) {
+function skipBalancedBraces(str, openIdx) {
+  let depth = 0;
+  let i = openIdx;
+  while (i < str.length) {
+    const ch = str[i];
+    if (ch === '"' || ch === "'" || ch === '`') {
+      const q = ch;
+      i += 1;
+      while (i < str.length && str[i] !== q) {
+        if (str[i] === '\\') i += 1;
+        i += 1;
+      }
+    } else if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return i + 1;
+    }
+    i += 1;
+  }
+  return i;
+}
+
+/**
+ * Extracts only the opening JSX tag's own top-level attributes (`{ name, raw }`) at brace depth 0,
+ * ignoring attributes inside nested JSX prop values such as `icon={<Logo width={20} height={20} />}`.
+ */
+function topLevelJsxProps(tag) {
+  const props = [];
+  let i = tag.search(/[\s/>]/);
+  if (i < 0) return props;
+  while (i < tag.length) {
+    while (i < tag.length && /\s/.test(tag[i])) i += 1;
+    if (i >= tag.length || tag[i] === '>' || (tag[i] === '/' && tag[i + 1] === '>')) break;
+    if (tag[i] === '{') {
+      i = skipBalancedBraces(tag, i);
+      continue;
+    }
+    const nameStart = i;
+    while (i < tag.length && /[A-Za-z0-9_$-]/.test(tag[i])) i += 1;
+    const name = tag.slice(nameStart, i);
+    if (!name) {
+      i += 1;
+      continue;
+    }
+    while (i < tag.length && /\s/.test(tag[i])) i += 1;
+    if (tag[i] !== '=') {
+      props.push({ name, raw: '' });
+      continue;
+    }
+    i += 1;
+    while (i < tag.length && /\s/.test(tag[i])) i += 1;
+    const valStart = i;
+    if (tag[i] === '"' || tag[i] === "'") {
+      const q = tag[i++];
+      while (i < tag.length && tag[i] !== q) {
+        if (tag[i] === '\\') i += 1;
+        i += 1;
+      }
+      i += 1;
+    } else if (tag[i] === '{') {
+      i = skipBalancedBraces(tag, i);
+    } else {
+      while (i < tag.length && !/[\s/>]/.test(tag[i])) i += 1;
+    }
+    props.push({ name, raw: tag.slice(valStart, i) });
+  }
+  return props;
+}
+
+function isFixedHeightPropValue(raw) {
+  return /^\{\s*\d+(?:\.\d+)?\s*\}$/.test(raw)
+    || /^["']\$?\d+(?:\.\d+)?(?:px)?["']$/.test(raw)
+    || /^\{\s*['"]\$?\d+(?:\.\d+)?(?:px)?['"]\s*\}$/.test(raw);
+}
+
+/**
+ * True only for the published starter template's untouched `app/login.tsx` sign-in button
+ * (`height="5"`), which cannot be changed until `@microsoft/power-apps-native-template`
+ * releases a template update using `minH="5" py="3"`. Remove once the published template updates.
+ */
+function isPublishedStarterLoginButton(filePath, content, tag, rawHeight) {
+  if (typeof filePath !== 'string' || !/\/app\/login\.tsx$/i.test(filePath.replace(/\\/g, '/'))) {
+    return false;
+  }
+  return rawHeight === '"5"'
+    && /<LoginFooter\b/.test(content)
+    && /powerConfig\.appDisplayName/.test(content)
+    && /\bonPress=\{signIn\}/.test(tag);
+}
+
+function findDynamicTypeProblems(content, { tamaguiFamily = null, filePath = '' } = {}) {
   const violations = [];
 
   // 8a. Fixed `height` / `h` (numeric `height={40}` or token/pixel string `height="5"` / `h="44px"`)
   // on text-bearing controls pins the vertical box (even when paired with `minH` or `px={0}`) and
-  // clips enlarged Dynamic Type / Android font text. Allow only `auto` or percentage values and
-  // icon-only buttons classified by the shared body-aware `isIconOnlyButton` helper.
+  // clips enlarged Dynamic Type / Android font text. Inspect only the control's own top-level props
+  // (never nested JSX props like `icon={<Logo height={20} />}`), and exempt icon-only buttons.
   for (const el of findJsxOpeningTags(content, ['Button', 'Input', 'MetricPill', 'SegmentedControl', 'FilterChipRow'])) {
     const { name, tag } = el;
-    const hasFixedHeight = /\b(?:height|h)=\{\s*\d+(?:\.\d+)?\s*\}/.test(tag)
-      || /\b(?:height|h)=["'](?!auto["']|\d+(?:\.\d+)?%["'])\$?\d+(?:\.\d+)?(?:px)?["']/.test(tag)
-      || /\b(?:height|h)=\{\s*['"](?!auto['"]|\d+(?:\.\d+)?%['"])\$?\d+(?:\.\d+)?(?:px)?['"]\s*\}/.test(tag);
-    if (!hasFixedHeight) continue;
+    const heightProp = topLevelJsxProps(tag).find(
+      (p) => (p.name === 'height' || p.name === 'h') && isFixedHeightPropValue(p.raw),
+    );
+    if (!heightProp) continue;
     if (name === 'Button' && isIconOnlyButton(content, el)) continue;
+    if (name === 'Button' && isPublishedStarterLoginButton(filePath, content, tag, heightProp.raw)) continue;
     violations.push({
       rule: 'fixed-height-text-control',
       match: tag.slice(0, 180),
@@ -603,8 +697,13 @@ function findDynamicTypeProblems(content, { tamaguiFamily = null } = {}) {
   const importsTamagui = /from\s+['"]tamagui['"]/.test(content);
   const isTamaguiV3Text = importsTamaguiTailwind || (importsTamagui && tamaguiFamily !== 'v2');
   for (const { tag } of findJsxOpeningTags(content, textTags)) {
-    const fsMatch = tag.match(/\bfontSize=\{\s*(\d+(?:\.\d+)?)\s*\}/);
-    const lhPxMatch = tag.match(/\blineHeight=(?:"(\d+(?:\.\d+)?)px"|'(\d+(?:\.\d+)?)px'|\{\s*['"](\d+(?:\.\d+)?)px['"]\s*\})/);
+    const props = topLevelJsxProps(tag);
+    const fsProp = props.find((p) => p.name === 'fontSize');
+    const lhProp = props.find((p) => p.name === 'lineHeight');
+    const styleProp = props.find((p) => p.name === 'style');
+
+    const fsMatch = fsProp?.raw.match(/^\{\s*(\d+(?:\.\d+)?)\s*\}$/);
+    const lhPxMatch = lhProp?.raw.match(/^(?:"(\d+(?:\.\d+)?)px"|'(\d+(?:\.\d+)?)px'|\{\s*['"](\d+(?:\.\d+)?)px['"]\s*\})$/);
     if (fsMatch && lhPxMatch) {
       const sz = Number(fsMatch[1]);
       const lh = Number(lhPxMatch[1] || lhPxMatch[2] || lhPxMatch[3]);
@@ -617,14 +716,21 @@ function findDynamicTypeProblems(content, { tamaguiFamily = null } = {}) {
       }
     }
 
-    // 8c. Bare numeric lineHeight >= 4 on Tamagui v3 text multiplies fontSize (e.g. 20 * 14 = 280px).
+    // 8c. Bare numeric lineHeight >= 4 on Tamagui v3 text multiplies fontSize (e.g. 20 * 14 = 280px)
+    // in both direct JSX props (`lineHeight={24}`) and inline style (`style={{ lineHeight: 24 }}`).
     if (isTamaguiV3Text) {
-      const bareLhMatch = tag.match(/\blineHeight=\{\s*(\d+(?:\.\d+)?)\s*\}/);
-      if (bareLhMatch && Number(bareLhMatch[1]) >= 4) {
+      const barePropMatch = lhProp?.raw.match(/^\{\s*(\d+(?:\.\d+)?)\s*\}$/);
+      const bareStyleMatch = styleProp?.raw.match(/\blineHeight\s*:\s*(\d+(?:\.\d+)?)\b/);
+      const numericVal = barePropMatch
+        ? Number(barePropMatch[1])
+        : bareStyleMatch
+          ? Number(bareStyleMatch[1])
+          : null;
+      if (numericVal !== null && numericVal >= 4) {
         violations.push({
           rule: 'bare-numeric-line-height',
           match: tag.slice(0, 180),
-          fix: `Tamagui v3 multiplies bare numeric lineHeight (${bareLhMatch[1]} x fontSize). Use an explicit pixel string like lineHeight="${bareLhMatch[1]}px" (paired >= 1.25x fontSize) or omit lineHeight on single-line text.`,
+          fix: `Tamagui v3 multiplies bare numeric lineHeight (${numericVal} x fontSize) in both props and inline style. Use an explicit pixel string like "${numericVal}px" (paired >= 1.25x fontSize) or omit lineHeight on single-line text.`,
         });
       }
     }
@@ -765,7 +871,7 @@ function runReportMode() {
     } catch {
       continue;
     }
-    for (const violation of findAllViolations(content, { tamaguiFamily: detectTamaguiFamily(filePath) })) {
+    for (const violation of findAllViolations(content, { tamaguiFamily: detectTamaguiFamily(filePath), filePath })) {
       issues.push({
         validator: 'validate-screen-quality',
         file: path.relative(process.cwd(), filePath) || filePath,
@@ -811,7 +917,7 @@ process.stdin.on('end', () => {
   const content = extractContent(toolName, toolInput);
   if (!content) process.exit(0);
 
-  const violations = findAllViolations(content, { tamaguiFamily: detectTamaguiFamily(filePath) });
+  const violations = findAllViolations(content, { tamaguiFamily: detectTamaguiFamily(filePath), filePath });
   if (violations.length === 0) process.exit(0);
 
   process.stderr.write(buildBlockMessage(filePath, violations) + '\n');

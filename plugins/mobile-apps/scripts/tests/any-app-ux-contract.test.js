@@ -587,6 +587,7 @@ export default function Bad() {
       <Input h={44} placeholder="Search" />
       <Text fontSize={32} lineHeight="34px">Tight</Text>
       <Text fontSize={16} lineHeight={24}>Explodes</Text>
+      <Text fontSize={16} style={{ lineHeight: 24 }}>Style explodes</Text>
     </SafeAreaView>
   );
 }
@@ -601,9 +602,13 @@ export default function Bad() {
       'must catch numeric height, token height="5", height+minH, height+px={0} text Buttons, and fixed-h Input',
     );
     assert.ok(badRules.has('tight-pixel-line-height'), 'must catch explicit pixel lineHeight < 1.2x fontSize');
-    assert.ok(badRules.has('bare-numeric-line-height'), 'must catch bare numeric lineHeight >= 4 on Tamagui v3 text');
+    assert.equal(
+      badIssues.filter((i) => i.rule === 'bare-numeric-line-height').length,
+      2,
+      'must catch both JSX prop lineHeight={24} and inline style={{ lineHeight: 24 }} on Tamagui v3 text',
+    );
 
-    // Valid patterns: icon-only Buttons (both `icon=` prop and `<Ionicons />` child), minH controls, paired >= 1.25x pixel lineHeight.
+    // Valid patterns: icon-only Buttons (prop or Ionicons child), nested JSX icon height inside growable Button, minH controls, paired >= 1.25x pixel lineHeight.
     const okFile = path.join(appDir, 'ok.tsx');
     fs.writeFileSync(okFile, `
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -614,6 +619,7 @@ export default function Ok() {
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.surface0.val }}>
       <Button width={44} height={44} px={0} aria-label="Close" icon={<Icon />} />
       <Button width={44} height={44} px={0} rounded={22} aria-label="Dismiss"><Ionicons name="close" size={20} /></Button>
+      <Button minH={44} py="2.5" icon={<Logo width={20} height={20} />}>Save</Button>
       <Button minH={44} py="2.5">Submit</Button>
       <Input minH={44} placeholder="Search" />
       <Text fontSize={32} lineHeight="40px">Paired</Text>
@@ -624,9 +630,55 @@ export default function Ok() {
     const okReport = spawnSync(process.execPath, [validator, '--report', okFile], { encoding: 'utf8' });
     assert.equal(okReport.status, 0);
     const okRules = new Set(JSON.parse(okReport.stdout).issues.map((i) => i.rule));
-    assert.equal(okRules.has('fixed-height-text-control'), false, 'icon-only Buttons (prop or Ionicons child) and minH controls must not be flagged');
+    assert.equal(okRules.has('fixed-height-text-control'), false, 'icon-only Buttons, nested icon height prop, and minH controls must not be flagged');
     assert.equal(okRules.has('tight-pixel-line-height'), false, 'paired >= 1.25x pixel lineHeight must not be flagged');
     assert.equal(okRules.has('bare-numeric-line-height'), false);
+
+    // Manifest-only v3.2.0 app (no node_modules) must classify as v3 (not v2 from `.2.` minor version) and still catch bare numeric lineHeight.
+    const v32Root = path.join(tmp, 'v32-manifest-only');
+    const v32AppDir = path.join(v32Root, 'app', '(app)');
+    fs.mkdirSync(v32AppDir, { recursive: true });
+    fs.writeFileSync(path.join(v32Root, 'package.json'), JSON.stringify({ name: 'v32-app', dependencies: { tamagui: '^3.2.0' } }));
+    const v32Screen = path.join(v32AppDir, 'screen.tsx');
+    fs.writeFileSync(v32Screen, `
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text } from 'tamagui';
+export default function V32() {
+  return <SafeAreaView style={{ flex: 1 }}><Text fontSize={16} lineHeight={24}>Boom</Text></SafeAreaView>;
+}
+`);
+    const v32Report = spawnSync(process.execPath, [validator, '--report', v32Screen], { encoding: 'utf8' });
+    assert.equal(v32Report.status, 0);
+    assert.ok(
+      JSON.parse(v32Report.stdout).issues.some((i) => i.rule === 'bare-numeric-line-height'),
+      'manifest-only tamagui@^3.2.0 must classify as v3, not v2',
+    );
+
+    // Published starter app/login.tsx sign-in button (`height="5"`) stays exempt until template updates.
+    const starterLogin = path.join(tmp, 'app', 'login.tsx');
+    fs.writeFileSync(starterLogin, `
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Button, YStack } from 'tamagui';
+import { LoginFooter } from '@microsoft/power-apps-native-host';
+export default function LoginScreen() {
+  const appName = powerConfig.appDisplayName || 'Power Apps Standalone';
+  return (
+    <SafeAreaView style={{ flex: 1 }}>
+      <YStack>
+        <Button size="lg" height="5" onPress={signIn}>Sign in with Microsoft</Button>
+        <LoginFooter />
+      </YStack>
+    </SafeAreaView>
+  );
+}
+`);
+    const loginReport = spawnSync(process.execPath, [validator, '--report', starterLogin], { encoding: 'utf8' });
+    assert.equal(loginReport.status, 0);
+    assert.equal(
+      JSON.parse(loginReport.stdout).issues.some((i) => i.rule === 'fixed-height-text-control'),
+      false,
+      'untouched published starter app/login.tsx sign-in button must not break published-template validation',
+    );
 
     // Tamagui v2 app legitimately uses numeric pixel lineHeight (e.g. `fontSize={28} lineHeight={34}`) in both report and write modes.
     const v2Root = path.join(tmp, 'v2-app');
