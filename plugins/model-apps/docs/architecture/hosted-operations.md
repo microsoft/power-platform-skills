@@ -256,7 +256,7 @@ tooling too) and proven to be used by nothing that stays. What stays protects wh
 |---|---|---|
 | `ready` | all of it was read and decided, and there is something to remove | yes |
 | `nothing` | nothing is there to remove | no |
-| `undecided` | something was not read whole (`unread`), is ambiguous, or is of a kind this preview does not remove yet: a generative page, a command button on a table that would go, a row summary, a process flow | no |
+| `undecided` | something was not read whole (`unread`), is ambiguous, or is of a kind this preview does not remove yet: a generative page, a command button on a table that would go, a row summary, a process flow, a lookup on a table that stays | no |
 | `not-ours` | the app or the solution is not the one the host named | no |
 
 Each of `items` has `kind`, `name`, `outcome` (`removed`, `removed-with-table`, `absent`, `kept`, `undecided`) and, for the last two, a `reason`:
@@ -279,9 +279,12 @@ solution, whoever made it, so being in the solution, on a table of the app, or n
 else's is kept: a managed one, or one that another solution holds too (`in-other-solution`, and `alsoIn` names them). `backing` names the
 table that would go with the flow: it holds where every record stands in it.
 
-**A change to something that stays is an effect of its own**, held to the same rules: the lookup a relationship put on another table (`changes` names
-the table), and the form that is switched on or made the default in place of those that go,
-one for each table and once. The command line does more there: it switches on
+**A lookup on a table that stays is not decided either**, for the same reason: the solution also holds a lookup a maker added by hand, and removing one
+takes its column, with every row's value, off a table that stays. The table it looks up stays undecided with it. One
+that is managed, reused by the spec or not in the solution is kept. A lookup between two tables that both go goes with them.
+
+**A change to something that stays is an effect of its own**, held to the same rules: the form that is switched on or made the default in place of
+those that go, one for each table and once. The command line does more there: it switches on
 every other main form of the table and makes the first the default, whoever's they are.
 
 **The digest covers** the engine's version, the spec, the environment, the app with its layers and navigation, the solution, every effect in its order

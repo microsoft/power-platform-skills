@@ -184,13 +184,13 @@ test('the main forms that go from one table have one successor, switched on once
   assert.deepEqual([brief(await answered(twoGo([]).env), 'form')], ['kept: last-main-form, removed']);
 });
 
-test('a lookup on a table that stays is removed by an effect of its own, and only when nothing else needs it', async () => {
+test('a lookup on a table that stays is not decided, though the solution holds it: that does not show who made it', async () => {
   const { env, column, relationship } = lookedUp();
   const result = await answered(env);
-  assert.deepEqual([result.status, brief(result, 'table', 'contoso_customer')], ['ready', 'removed']);
+  assert.deepEqual([result.status, result.approval, brief(result, 'table', 'contoso_customer')], ['undecided', undefined, 'undecided: needed-by-undecided']);
   const item = result.items.find((one) => one.kind === 'relationship');
-  assert.deepEqual([item.outcome, item.effects, item.changes], ['removed', [{ action: 'delete', kind: 'relationship', id: relationship }], ['contoso_ticket']]);
-  assert.deepEqual(effectsOf(result), await commandLine(env));
+  assert.deepEqual([item.outcome, item.reason, item.id], ['undecided', 'origin-unproven', relationship]);
+  assert.ok(!effectsOf(result).some((effect) => effect.includes(relationship)));
 
   const keeps = async (change, made = lookedUp()) => { change(made); const kept = await answered(made.env); return [brief(kept, 'relationship'), brief(kept, 'table', 'contoso_customer')]; };
   assert.deepEqual(await keeps(({ env: { org }, column: on }) => org.dependents.set(on, [[26, org.id()]])), ['kept: needed-by', 'kept: holds-kept']);

@@ -324,8 +324,9 @@ function decideInventory(plan, spec, facts, { covers }) {
     return undefined;
   };
   // A relationship is where its column is: 1:N has a lookup on the REFERENCING table, N:N belongs to both. It goes with those tables only when all of
-  // them go. Where one stays, removing it takes a column off a table that stays, so it is removed by an effect of its own, or not at all - and one
-  // that is not removed keeps every table whose removal would remove it, at either end (`ends`).
+  // them go. Where one stays, removing it takes a column off a table that stays, with what every row holds in it. That it is in the app's solution does
+  // not show that a build made it - a maker's own lookup between the same tables is there too - so, as for a process flow, it is not decided until
+  // something proves who made it. One that is not removed keeps every table whose removal would remove it, at either end (`ends`).
   const findRelationship = (step) => {
     const read = records('relationships', 'MetadataId');
     const hits = [...read.byId].filter(([, row]) => low(row.SchemaName) === low(step.target.schemaName));
@@ -352,6 +353,7 @@ function decideInventory(plan, spec, facts, { covers }) {
     });
     if (column) item.things.push({ type: TYPE.column, id: column, ask: true });
     if (owners.some((table) => table && table.state === 'undecided' && !table.ours)) raise(item, 'undecided', 'table-undecided');
+    raise(item, 'undecided', 'origin-unproven');
     item.changes = on.filter((logical) => goingTable(logical).length === 0);
     item.watches = owners.filter((table) => table && table.ours);
     return item;
