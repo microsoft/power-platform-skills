@@ -242,10 +242,14 @@ function alike(a, b, aside = null) {
 const told = (c) => [c.result, c.verdict, c.reviewed ? 'reviewed' : c.sameInProduction ? 'same in production' : '', c.stopped || null];
 // A cell the version under test has a part in: as the reader, as the writer, or as a leg of a relay or a round trip.
 const involved = (cell) => /^(?:(?:relay|trip) )?\S*T/.test(cell);
+/** The results of a cell that was measured (judgeCell). `INVALID` is the one of a cell that was not, and anything else is none this tool gives. */
+const MEASURED = Object.freeze(['WORKS', 'REFUSES', 'FAILS']);
+const measured = (result) => MEASURED.includes(result);
 /** Why a cell is red, or null. The one rule for the full verdict (merge.js) and for a run of some cells by itself (cross-version.js). */
 function redOf(cell, [result, verdict, why, stopped]) {
   // Without a result nothing was measured, whatever else is said of it.
   if (!result) return 'not there';
+  if (!measured(result) && result !== 'INVALID') return `its result is none this tool gives: ${JSON.stringify(result)}`;
   if (result === 'INVALID' || stopped) return stopped ? `${stopped.toUpperCase()}, no refusal` : result;
   return involved(cell) && verdict !== 'ok' && !why ? `${result === 'REFUSES' ? 'refuses cleanly' : result}, and not in the released version` : null;
 }
@@ -277,4 +281,4 @@ function applyReviewed(cells, entries, ran, { whole = false } = {}) {
   return { cells: judged, problems, red: judged.filter((c) => c.verdict !== 'ok' && !c.reviewed) };
 }
 
-module.exports = { judgeCell, outcome, besideControl, besideProduction, saysOf, alike, crashed, told, redOf, applyReviewed, folderChanges, census, refusalOf, withoutIds };
+module.exports = { measured, judgeCell, outcome, besideControl, besideProduction, saysOf, alike, crashed, told, redOf, applyReviewed, folderChanges, census, refusalOf, withoutIds };

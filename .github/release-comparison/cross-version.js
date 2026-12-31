@@ -112,7 +112,7 @@ function tasksOf(v, catalogue) {
 
 /** The exit code of judged cells, by the rule of the full verdict: 2 where a cell could not be measured, 1 where one is red or the reviewed list is wrong. */
 function codeOf(cells, problems) {
-  if (cells.some((c) => !c.result || c.result === 'INVALID')) return 2;
+  if (cells.some((c) => !judge.measured(c.result))) return 2;
   return problems.length || cells.some((c) => judge.redOf(c.cell, judge.told(c))) ? 1 : 0;
 }
 

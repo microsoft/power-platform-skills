@@ -313,7 +313,7 @@ test('the parts of a run are put together and judged only when they are one whol
   for (const [title, cells, code] of [
     ['the same failure in both versions', [released, mine], 0], ['one of this version alone', [released, { ...mine, sameInProduction: false }], 1], ['a refusal of this version alone', [{ ...mine, result: 'REFUSES', verdict: 'GAP', sameInProduction: false }], 1], ['a reviewed one', [{ ...mine, result: 'REFUSES', verdict: 'GAP', sameInProduction: false, reviewed: 'why' }], 0],
     ['a crash of both', [released, { ...mine, stopped: 'crashed' }], 1], ['a hang of the released version', [{ ...released, stopped: 'timed out' }], 1], ['one that could not be measured', [{ ...released, result: 'INVALID', verdict: 'INVALID' }, mine], 2],
-    ...[null, undefined, ''].map((result) => [`one whose result is ${JSON.stringify(result)}, whatever else it says`, [released, { ...mine, result, verdict: 'ok', sameInProduction: false }], 2]), ['such a one of the released version', [{ ...released, result: null, verdict: 'ok' }, mine], 2],
+    ...[null, undefined, '', '  ', 'works', 'OK', {}, ['WORKS'], true].map((result) => [`one whose result is ${JSON.stringify(result)}, whatever else it says`, [released, { ...mine, result, verdict: 'ok', sameInProduction: false }], 2]), ['such a one of the released version', [{ ...released, result: null, verdict: 'ok' }, mine], 2],
   ]) {
     const full = redsOf({ expected: { cells: cells.map((c) => c.cell), controls: {} }, cells: Object.fromEntries(cells.map((c) => [c.cell, judge.told(c)])) }).filter((line) => line.startsWith('cell '));
     assert.deepEqual([codeOf(cells, []), full.length > 0], [code, code > 0], title);
