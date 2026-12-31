@@ -40,6 +40,7 @@ const { CELLS, REASONS, RULES } = require('../helpers/app-create-inventory-rules
 
 const PRELOAD = path.join(SORTED_TESTS_DIR, 'helpers', 'app-rerun-preload.js');
 const { markWriteOnce } = require(path.join(H.PLUGIN_ROOT, 'engine', 'transport', 'push-result.js'));
+const { errMsg } = require(path.join(H.PLUGIN_ROOT, 'engine', 'support', 'err-msg.js'));
 const { checkBeforeClearing } = require(path.join(H.PLUGIN_ROOT, 'scripts', 'host', 'create-intent-store.js'));
 
 const PUBLISH = { method: 'POST', path: '^/PublishXml$' };
@@ -567,6 +568,8 @@ async function cliReplay(p, { faults = [], onePlace = false } = {}) {
     try {
       exp = C.expectFirst(p.exp, m.steps, p.base, c.first, { cell: p.cell, i: m.i, baseSteps: p.steps, manifest: c.record[0].manifest, file });
     } catch (e) { return { mutated, act: effects, exp: null, d: [`no real outcome is stated: ${e.message}`] }; }
+    // The fake org names a request it does not answer by its path and query; the command line prints an error's text without the query (engine/support/err-msg.js).
+    if (exp.result && typeof exp.result.error === 'string') exp.result.error = errMsg(exp.result.error);
     return { mutated, act: effects, exp, d: C.differences(exp, effects) };
   }
   const mm = H.cloneMachine(c.after);

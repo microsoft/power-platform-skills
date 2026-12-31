@@ -307,6 +307,28 @@ test('a member whose NAME is a credential\'s — the exact names the grammar rea
   assert.equal(binding.composedJson(value, (v, replacer) => JSON.stringify(v, replacer, 2)), JSON.stringify(result, null, 2));
 });
 
+// A gateway's page or the service's own words repeat the request without its host, in any spelling of the address.
+test('a Dataverse request repeated without its host carries no query string either, and a question that is no address stays', () => {
+  const cases = [
+    ['The requested URL /api/data/v9.2/savedqueries?$select=savedqueryid&$filter=name%20eq%20%27Open%20Projects%27&$top=2 was blocked', 'The requested URL /api/data/v9.2/savedqueries was blocked'],
+    ['Refused "savedqueries?$filter=returnedtypecode eq \'contoso_project\' and name eq \'Open: it\'\'s mine\'&$top=2" for you', 'Refused "savedqueries" for you'],
+    ['<p>systemforms?%24select=formid&amp;$filter=name eq \'Project Card\'&amp;$top=2</p>', '<p>systemforms</p>'],
+    ['GET /api/data/v9.2/contoso_projects?fetchXml=%3Cfetch%3E%3C/fetch%3E: too long.', 'GET /api/data/v9.2/contoso_projects: too long.'],
+    ['HTTP 403 from https://contoso.example/api/data/v9.0/roles?$select=name: refused (roles?$select=name&$filter=name eq \'Kitchen\'), see roles?$search=Kitchen.', 'HTTP 403 from https://contoso.example/api/data/v9.0/roles: refused (roles), see roles.'],
+    // White space inside an option before the filter, or inside the filter itself.
+    ["Refused: contacts?$select=name&$orderby=name desc&$filter=name eq 'Open Projects' for you", 'Refused: contacts for you'],
+    ["Refused: contacts?$select=name, city&amp;$filter=name eq 'Open Projects'", 'Refused: contacts'],
+    ["Refused: contacts?$filter=contains(name, 'Open Projects') and not (city eq 'Oslo')", 'Refused: contacts'],
+    ["Refused: contacts?$expand=owner($select=name;$filter=name eq 'Open Projects';$orderby=name desc)&$top=2. Try later.", 'Refused: contacts. Try later.'],
+    ['HTTP 400 from https://contoso.example/api/data/v9.0/contacts?$orderby=name desc, city&$filter=name eq \'Open Projects\': refused', 'HTTP 400 from https://contoso.example/api/data/v9.0/contacts: refused'],
+    ["Refused: contacts?$orderby=name desc and then roles?$filter=name eq 'Kitchen'.", 'Refused: contacts?$orderby=name desc and then roles.'],
+  ];
+  for (const [text, shown] of cases) assert.equal(rule.withoutQueryStrings(text), shown);
+  for (const text of ['Did it work? Set mode=1.', 'a column named $select=x', 'ready ? a=1 : b=2', 'open /home?tab=views', 'Is it a?b=c', 'why? $filter=1', 'what?', '/api/data/v9.2/roles?', 'GET /EntityDefinitions(LogicalName=\'contoso_ticket\')/Attributes?$select=LogicalName,RequiredLevel answered HTTP 500']) assert.equal(rule.withoutQueryStrings(text), text, text);
+  const url = 'https://contoso.example/api/data/v9.0/roles?$select=name';
+  assert.equal(rule.requestErrorText(Object.assign(new Error(`HTTP 403 from ${url}: refused roles?$select=name`), { url, statusCode: 403 })), 'HTTP 403 from https://contoso.example/api/data/v9.0/roles: refused roles', 'a service\'s own words keep none');
+});
+
 test('a URL the tool holds is quoted in a diagnostic without its query, its fragment kept', () => {
   assert.equal(rule.urlWithoutQuery('https://contoso.crm.dynamics.com/api/data/v9.2/appmodules?$select=name'), 'https://contoso.crm.dynamics.com/api/data/v9.2/appmodules');
   assert.equal(rule.urlWithoutQuery('https://contoso.example/a?b=c#section'), 'https://contoso.example/a#section');

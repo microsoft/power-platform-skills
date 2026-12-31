@@ -386,6 +386,24 @@ test('REAL PROCESS: a service that refuses every request in words that hold a cr
   for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) if (entry.isFile()) assert.ok(!/hunter2|Sample9/.test(fs.readFileSync(path.join(entry.parentPath || entry.path, entry.name), 'utf8')), entry.name);
 });
 
+test('REAL PROCESS: a live build plan whose reads are refused in words that repeat the request says the status, the address and the reason on both streams, and nothing of the query', () => {
+  const dir = makeTempDir('plan-refused-');
+  const text = (value) => ({ 1033: value });
+  fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify({
+    schemaVersion: 2, solution: { uniqueName: 'ContosoPlan', publisherPrefix: 'contoso', displayName: 'Contoso Plan' }, app: { name: 'Quarterly Layoffs', uniqueName: 'contoso_quarterlylayoffs' },
+    entities: [{ schemaName: 'contoso_project', displayName: text('Project'), pluralName: text('Projects'), primaryAttribute: { schemaName: 'contoso_name', displayName: text('Name') }, columns: [] }],
+    appShell: { areas: [{ label: 'Work', groups: [{ label: 'Work', subAreas: [{ entity: 'contoso_project', title: 'Projects' }] }] }] },
+  }));
+  const refused = 'Principal lacks a privilege for';
+  for (const repeated of ["/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20%27contoso_quarterlylayoffs%27", '"appmodules?$filter=uniquename eq \'contoso_quarterlylayoffs\'&$top=1"', 'https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename eq \'contoso_quarterlylayoffs\'']) {
+    const run = spawnSync(process.execPath, ['--require', path.join(SORTED_TESTS_DIR, 'helpers', 'fake-refusal-preload.js'), path.join(SCRIPTS, 'build-model-app.js'), '--env', 'https://contoso.crm.dynamics.com', '--spec', '@app-spec.json', '--workspace', 'workspace'], { cwd: dir, encoding: 'utf8', timeout: 120000, env: { ...ENV, FAKE_REFUSAL: `${refused} ${repeated} here` } });
+    for (const [name, printed] of [['stdout', run.stdout], ['stderr', run.stderr]]) {
+      assert.ok(/HTTP 403 from https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/appmodules: Principal lacks a privilege for \S*appmodules\S* here/.test(printed), `${name} keeps the reason: ${printed.slice(-800)}`);
+      assert.doesNotMatch(printed, /\$select|\$filter|\$top|uniquename(?: |%20)eq/, name);
+    }
+  }
+});
+
 test('REAL PROCESS: stdout keeps what a maker asked for - an answer of a request, byte for byte - and stderr takes out what an error it prints itself assigns to a credential\'s name', () => {
   const answered = { value: [{ name: REFUSAL, reason: REFUSAL, error: 'client_secret=hunter2' }] };
   const ran = (source) => spawnSync(process.execPath, ['--require', path.join(SORTED_TESTS_DIR, 'helpers', 'fake-refusal-preload.js'), path.join(SCRIPTS, 'dataverse-request.js'), 'https://contoso.crm.dynamics.com', 'GET', source], { encoding: 'utf8', env: { ...ENV, FAKE_REFUSAL: REFUSAL, FAKE_REFUSAL_ROUTES: JSON.stringify([{ match: 'accounts', body: answered }]) } });
