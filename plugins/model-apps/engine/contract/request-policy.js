@@ -78,6 +78,8 @@ const RULE_CODES = Object.freeze({
 });
 const RULES = Object.freeze(Object.keys(RULE_CODES));
 // The per-call check of the kinds a server enabled: not a profile rule, but its refusals are listed with the rules'.
+// The operations that ask what removing an app would do (decideRequest).
+const REMOVAL_PREVIEW = Object.freeze(['app.teardown.plan']);
 const KINDS_RULE = 'enabledKinds';
 const KIND_CODE = 'HOSTED_KIND_NOT_ENABLED';
 
@@ -479,8 +481,10 @@ function decideRequest(profile, request) {
   }
   if (NO_SPEC.includes(operation) || AUTHORING_ONLY.includes(operation)) return allowed();
 
-  const { malformed, refusals, notices } = judgeSpec(profile, request);
+  const { malformed, refusals: judged, notices } = judgeSpec(profile, request);
   if (malformed) return refused([malformed]);
+  // What a hosted build cannot make yet, an app may still have; only the shape of its spec and the kinds the server enabled are held against removing it.
+  const refusals = REMOVAL_PREVIEW.includes(operation) && refusesPart(profile) ? judged.filter(({ code }) => code === KIND_CODE) : judged;
   return refusals.length ? refused(refusals, notices) : allowed(notices);
 }
 

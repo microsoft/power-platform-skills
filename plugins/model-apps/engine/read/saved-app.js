@@ -16,50 +16,11 @@ const { navigationHolds, NO_TABLE_FINDING } = require('../contract/app-navigatio
 const { describeApp, deletedBetweenReads } = require('../features/app/app-list.js');
 const { currentLayerRows } = require('../managed/app-components.js');
 const { goesOn, runEnded } = require('../features/tables/sample-row-reads.js');
-const { nextPageOf } = require('../transport/data-plan-reads.js');
+const { pagesOf, MAX_PAGES } = require('../features/tables/list-pages.js');
 const { lookupsOf, lookupPath, publishedPath, answersLookup } = require('../transport/app-find-reads.js');
 
-const MAX_PAGES = 20;
 const MAX_CANDIDATES = 50; // shown of an ambiguous name; `count` is of all that were read
 const lower = (value) => (typeof value === 'string' ? value.toLowerCase() : '');
-const whyOf = (status) => (status === 401 || status === 403 ? 'forbidden' : status >= 200 && status < 300 ? 'partial' : 'failed');
-
-// The rows of one lookup, page after page: { rows, complete, why }. `complete` only when its last page was read; else `why` says what stopped it,
-// and `rows` are those read till then, which may already show two apps:
-//   forbidden, failed   a page was refused (401, 403), or failed in another way
-//   partial             a page is no list, or its link is not the next page of this lookup (data-plan-reads.js nextPageOf), goes round, or is one
-//                       the session would refuse - which is not followed, since following it would end the run
-//   limit               there are more pages than a search reads
-async function rowsOf(dataverse, path) {
-  const chain = dataverse.chain();
-  const first = chain.apiUrl(path);
-  const followed = new Set();
-  const rows = [];
-  const stopped = (why) => ({ rows, complete: false, why });
-  try {
-    let link;
-    for (let page = 1; ; page += 1) {
-      let answer;
-      try {
-        answer = page === 1 ? await chain.get(path) : await chain.getAbsolute(link);
-      } catch (thrown) {
-        if (runEnded(thrown)) throw thrown; // a cancellation says nothing about the app
-        return stopped(whyOf(thrown && thrown.statusCode));
-      }
-      const body = answer && answer.status === 200 ? answer.body : null;
-      if (!body || !Array.isArray(body.value)) return stopped(whyOf(answer && answer.status));
-      rows.push(...body.value);
-      link = body['@odata.nextLink'];
-      if (link === undefined) return goesOn(body) ? stopped('partial') : { rows, complete: true, why: null };
-      const next = nextPageOf(first, link);
-      if (next === null || followed.has(next) || chain.refusalOf(link) !== null) return stopped('partial');
-      if (page === MAX_PAGES) return stopped('limit');
-      followed.add(next);
-    }
-  } finally {
-    chain.release();
-  }
-}
 
 // Whether the rows of one app say who it is: a unique name, the same in every layer (it never changes), a name, and which row is the current one.
 const identified = (rows) => rows.every((row) => typeof row.name === 'string' && typeof row.uniquename === 'string' && row.uniquename.trim() !== '' && lower(row.uniquename) === lower(rows[0].uniquename))
@@ -82,7 +43,7 @@ async function publishedOf(dataverse, id) {
 // One lookup in one layer: 'ambiguous', 'undecided', one app as { id, rows }, or null for a whole answer without one. A row the service answered
 // that is not what was asked for is not left out in silence: it could be the second app of that name.
 async function lookUp(dataverse, layer, by, reference) {
-  const read = await rowsOf(dataverse, lookupPath(layer, by, reference));
+  const read = await pagesOf(dataverse, lookupPath(layer, by, reference));
   const apps = new Map();
   let known = true;
   for (const row of read.rows) {
@@ -105,7 +66,7 @@ const namesOf = (id, rows) => { const { name, uniqueName } = describeApp(id, row
  *   { status: 'found', matchedBy, app: { id, name, uniqueName, published?, unpublishedChanges? } }   a state that could not be read is not there
  *   { status: 'none' }                                       every answer was whole, and none has it
  *   { status: 'ambiguous', matchedBy, count, complete, candidates: [{ id, name, uniqueName? }] }
- *   { status: 'undecided', why }                             forbidden, failed, partial, limit (rowsOf; partial also for
+ *   { status: 'undecided', why }                             forbidden, failed, partial, limit (pagesOf; partial also for
  *                                                            an app whose rows do not say who it is), or
  *                                                            changed: the app was deleted between the search and the read of its published row
  */

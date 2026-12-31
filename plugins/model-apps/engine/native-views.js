@@ -97,7 +97,8 @@ function deepFreeze(value) {
 // comes from its input. app.list looks for an app, so it takes none, and a host that hands one is refused: it is handed a read session
 // alone, whose `bindApp` binds nothing, and never a publication.
 // `ownReads`: its session is held to reads made for the one run (transport/hosted-reads.js), not to a list of the operation's.
-// `data.plan` and `app.list` are a hosted engine's only (operations/catalog `hostedModule`): the command line's are no native runs.
+// `data.plan` and `app.list` are a hosted engine's only (operations/catalog `hostedModule`): the command line's are no native runs. Both forms of
+// `app.teardown.plan` are native, so its hosted one, which reads no page-ownership record, has a row of its own (HOSTED_TEARDOWN_PLAN).
 const NATIVE_RUNS = deepFreeze(Object.assign(Object.create(null), {
   'app.read': {
     input: 'folder', scratch: 'host', records: false, selection: 'invocation',
@@ -120,8 +121,11 @@ const NATIVE_RUNS = deepFreeze(Object.assign(Object.create(null), {
     theme: () => false, ownReads: true,
   },
 }));
-// The row of a native operation: an own member only, so nothing inherited or unlisted is ever a row.
-function nativeRun(id) {
+const HOSTED_TEARDOWN_PLAN = deepFreeze({ input: 'inline', scratch: 'memory', records: false, session: 'once', origin: true, selection: 'invocation', views: ['session.read'], theme: () => false, ownReads: true });
+// The row of a native operation: an own member only, so nothing inherited or unlisted is ever a row. `hosted`: a hosted engine's
+// run, of an operation's hosted form when it has one. The two rows of app.teardown.plan are admitted alike (admitNative).
+function nativeRun(id, hosted = false) {
+  if (id === 'app.teardown.plan' && hosted) return HOSTED_TEARDOWN_PLAN;
   if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(NATIVE_RUNS, id)) throw new TypeError(`no native run for operation ${JSON.stringify(id)}`);
   return NATIVE_RUNS[id];
 }
@@ -177,7 +181,7 @@ function admitNative(op, invocation, profile, input) {
  */
 function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null, hostedReads = null }) {
   const { invocation, composed, facts, selection } = native;
-  const row = nativeRun(op.id);
+  const row = nativeRun(op.id, hostedReads !== null && facts.profile !== 'local');
   if (native.operation !== op.id) throw new TypeError(`openNative: the composition was admitted for ${native.operation}, not ${op.id}`);
   // Without a selection there is no binding to hand the reads or a publication: opened only for a row that takes none (NATIVE_RUNS), else refused.
   if (selection === null && row.selection !== 'none') throw new TypeError(`openNative: ${op.id} takes no selection, and a native run without one cannot be opened yet`);

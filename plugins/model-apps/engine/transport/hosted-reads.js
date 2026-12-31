@@ -8,5 +8,10 @@ module.exports = Object.freeze({
   'data.plan': (input) => require('./data-plan-reads.js').createDataPlanReads(
     Object.entries(input.spec.sampleData || {}).filter(([, rows]) => Array.isArray(rows) && rows.length > 0).map(([name]) => name.toLowerCase()),
   ),
+  'app.teardown.plan': (input) => {
+    const { createTeardownInventoryReads, namesIn } = require('./teardown-inventory-reads.js');
+    const { names, ids } = namesIn(require('../contract/app-spec.js').migrateAppSpec(input.spec), input.solutionId);
+    return createTeardownInventoryReads(names, ids);
+  },
   'app.list': (input) => require('./app-find-reads.js').createAppFindReads(input.app),
 });

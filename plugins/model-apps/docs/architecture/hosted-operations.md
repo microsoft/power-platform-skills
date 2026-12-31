@@ -14,7 +14,7 @@ can be enabled.
 | `app.plan` | yes | on | later | the engine, over the host's `files` port (and its `environment` port for a live plan); under `hosting`, refused by its cell |
 | `app.verify` | yes | on | later | the engine, over the host's `environment` and `files` ports; under `hosting`, refused by its cell |
 | `app.read` | yes | on | later | the engine, over the host's per-call ports; under `hosting`, refused by its cell |
-| `app.teardown.plan` | yes | on | off | the engine, over the host's per-call ports |
+| `app.teardown.plan` | yes | on | off | under `local`, the engine, over the host's per-call ports; under `hosting`, built and off ("The teardown preview", below) |
 | `app.teardown` | yes | on | off | the engine, over the host's environment and journal ports (the command line's `scripts/teardown-model-app.js --apply`) |
 | `app.build` | under `local` yes; under `hosting` **no — policy only** | on | later | under `local`, the engine over the host's files and environment ports (the command line's `scripts/build-model-app.js --apply`); under `hosting`, nothing: a call is refused `OPERATION_NOT_CALLABLE` |
 | `data.plan` | yes | on | on | under `local`, the engine, from the spec alone; under `hosting`, the engine, reading the environment over the host's invocation ports ("The sample-data plan", below) |
@@ -229,6 +229,55 @@ of every app is not offered here yet: a call without `app` is refused.
 `engine/tests/app-list-hosted.test.js` holds each of these. `isEmptyShell` (`engine/read/saved-app.js`) is for the download of such an app,
 which is not offered here yet: the spec of an app just created, with no table and no navigation, is taken for good only when the
 validator finds nothing else wrong with it.
+
+## The teardown preview
+
+A hosted `app.teardown.plan` answers what removing one app would remove now, what it would keep and why, and gives a digest that a person's
+approval can be bound to. The command line's, of the same name, lists the steps and lets the platform refuse what is still in use when they
+run; it is unchanged (`hostedModule`, as for the sample-data plan above).
+
+**Its hosting cell is off.** What the platform's answer about a table says of the things inside it was not checked in a live environment yet.
+`TABLE_ANSWER_COVERS` (`engine/teardown/inventory-coverage.js`) lists what was, and is empty; until it is filled, a table of the app is undecided.
+
+- **Input:** `{ spec, solutionId }`. `solutionId` is the solution the app was built in, from the host's own record. When the environment's
+  solution of that name is another one, managed or gone, all is kept, and nothing more is read. What a hosted build cannot make yet is no
+  reason to refuse a preview: only the shape of the spec and `enabledKinds` are.
+- **Reads only.** `engine/transport/teardown-inventory-reads.js` admits lists by the names of the spec, by ids the session was told of, and
+  one list of the whole environment, ids only: which app holds which table, view, form, chart, process or navigation.
+- **Read once, decided once.** `engine/teardown/inventory-discover.js` reads everything, `engine/teardown/inventory.js` decides without a read, and
+  the answer and the digest are both made from that decision.
+
+An item is `removed` only when it is proven to be the app's (the solution holds it, nobody else's product, and a role carries the mark of this
+tooling) and proven to be used by nothing that stays. What stays protects what it needs, and that again, until nothing changes.
+
+| `status` | What it means | `approval` |
+|---|---|---|
+| `ready` | all of it was read and decided, and there is something to remove | yes |
+| `nothing` | nothing is there to remove | no |
+| `undecided` | something was not read whole, is ambiguous, or is of a kind this preview does not remove yet: a generative page, a command button on a table that would go, a row summary | no |
+| `not-ours` | the solution is not the one the host named | no |
+
+Each of `items` has `kind`, `name`, `outcome` (`removed`, `removed-with-table`, `absent`, `kept`, `undecided`) and, for the last two, a `reason`:
+
+| `reason` of a kept item | |
+|---|---|
+| `used-by-app`, `needed-by` | another app holds it (`usedBy`), or something that stays still needs it (`neededBy`) |
+| `holds-kept`, `has-own-process` | a table with something in it that must stay; or that a rule or flow runs on which is not the app's |
+| `table-stays`, `still-holds` | it is on a table that stays; the solution still holds something of the app that stays |
+| `not-in-solution`, `part-of-table`, `other-publisher`, `managed`, `not-custom`, `existing` | it is not the app's |
+| `no-marker`, `created-by-other`, `modified-by-other` | a role this tooling did not make, or that someone else changed |
+| `last-main-form` | a table keeps one main form |
+
+**One approval covers a table and everything in it:** its rows, columns, keys, relationships, forms, views and charts. `includes` says so, and
+`beside` lists the forms, views and charts the spec does not name, another maker's among them. A business rule or a process flow is an item of
+its own, with its own `effects`. What the solution holds beside the app is in `other` and is not removed.
+
+**The digest covers** the engine's version, the spec, the environment, the app with its layers and navigation, the solution, every effect in its order
+with the version of the row, and what each decision rests on. The host adds who approved, until when, and for one use, and previews again before
+anything is removed: another digest is another decision.
+
+A preview costs one request for each thing that would be removed, and about thirty beside them; other apps cost pages, not requests. It makes at
+most 1000. `scripts/tests/teardown/teardown-plan-hosted.test.js` holds each of these, the numbers, and the order of removal to the command line's.
 
 ## Ports are inert declarations
 

@@ -2,6 +2,7 @@
   "id": "app.teardown.plan",
   "order": 80,
   "module": "app-teardown-plan.js",
+  "hostedModule": "app-teardown-plan-hosted.js",
   "policyOnly": false,
   "variants": [],
   "local": {
@@ -13,7 +14,7 @@
   "reasons": {
     "local": {},
     "hosting": {
-      "app.teardown.plan": "[later] a teardown preview reads the page-ownership records a build keeps in its workspace, which a hosted engine does not have yet"
+      "app.teardown.plan": "[later] the hosted preview is built, and stays off until what the platform's answer about a table covers of its contents was checked in a live environment"
     }
   }
 }

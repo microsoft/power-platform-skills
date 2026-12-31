@@ -188,7 +188,8 @@ const MANAGED_READS = Object.freeze({
   targets: MANAGED_READ_TARGETS,
   refusal: (root, path, query, headers, signed) => pathRefusal(path, MANAGED_READ_TARGETS) || queryRefusal(query) || headersRefusal(headers, signed, READ_HEADERS),
 });
-// The hosted sample-data plan's (build/live-data-plan.js) and the hosted search for an app's (read/saved-app.js). Their reads are judged by what is
+// The hosted sample-data plan's (build/live-data-plan.js), the hosted search for an app's (read/saved-app.js) and the hosted teardown preview's
+// (teardown/inventory-discover.js). Their reads are judged by what is
 // made for each run (hosted-reads.js, native-views.js), so there is no list of targets here, nor of entity sets.
 const DATA_PLAN_TARGETS = Object.freeze({ entitySets: Object.freeze([]) });
 const DATA_PLAN_HEADERS = Object.freeze(READ_HEADERS.filter((name) => name !== 'mscrm.includeunpublished'));
@@ -203,6 +204,10 @@ const DATA_PLAN_SURFACE = Object.freeze({
 // have passed (the method, the body, the origin, the characters, a Web API root): `targets` its list (the entity sets of which a
 // continuation folds the case: continuation-chain.js), `refusal(root, path, query, headers, signed)` why the rest is not a read of
 // them. app.read's list is above; app.teardown.plan's, with its query and header rules, is teardown-read-shapes.js's.
+const OWN_READS = Object.freeze({
+  targets: DATA_PLAN_TARGETS, ownReads: true,
+  refusal: (root, path, query, headers, signed, reads) => reads.refusal(root, path, query) || headersRefusal(headers, signed, DATA_PLAN_HEADERS),
+});
 const OPERATION_READS = Object.freeze({
   'app.read': Object.freeze({
     targets: APP_READ_TARGETS,
@@ -216,11 +221,11 @@ const OPERATION_READS = Object.freeze({
       return teardownReadOf(path, query).refusal || headersRefusal(headers, signed, TEARDOWN_PLAN_HEADERS);
     },
   }),
-  ...Object.fromEntries(['data.plan', 'app.list'].map((operation) => [operation, Object.freeze({
-    targets: DATA_PLAN_TARGETS, ownReads: true,
-    refusal: (root, path, query, headers, signed, reads) => reads.refusal(root, path, query) || headersRefusal(headers, signed, DATA_PLAN_HEADERS),
-  })])),
+  'data.plan': OWN_READS,
+  'app.list': OWN_READS,
 });
+// The teardown preview has two forms: the command line's, held to the list above, and a hosted engine's, held to the reads made for its run.
+const readsOf = (operation, reads) => (operation === 'app.teardown.plan' && reads !== null ? OWN_READS : OPERATION_READS[operation]);
 const OPERATIONS = Object.freeze(Object.keys(OPERATION_READS));
 const READ_TARGETS = Object.freeze(Object.fromEntries(OPERATIONS.map((operation) => [operation, OPERATION_READS[operation].targets])));
 
@@ -235,13 +240,14 @@ const READ_TARGETS = Object.freeze(Object.fromEntries(OPERATIONS.map((operation)
 //     whose reads retried a reset read too (answer-evidence.js mayResendSafeRead): this policy admits only bodyless GETs, so a
 //     repeat cannot apply anything.
 // A HOSTING host stands for no older command: app.read draws its waits from the run's budget, the engine's own rule; the preview
-// keeps the command line's waits wherever it runs, its plan being the same plan. data.plan and app.list read through a session on a hosted
-// engine only, so they have the one rule: a reset read is tried again, and its waits come out of the run's budget.
+// keeps the command line's waits wherever it runs, its plan being the same plan. data.plan, app.list and the hosted teardown preview read
+// through a session on a hosted engine only, so they have the one rule: a reset read is tried again, and its waits come out of the run's budget.
+const OWN_READS_SETTINGS = Object.freeze({ resendSafeReads: true, throttleBudget: true });
 const SESSION_SETTINGS = Object.freeze({
   'app.read': freezeAll({ local: { resendSafeReads: false, throttleBudget: false }, hosting: { resendSafeReads: false, throttleBudget: true } }),
   'app.teardown.plan': freezeAll({ local: { resendSafeReads: true, throttleBudget: false }, hosting: { resendSafeReads: true, throttleBudget: false } }),
-  'data.plan': freezeAll({ hosting: { resendSafeReads: true, throttleBudget: true } }),
-  'app.list': freezeAll({ hosting: { resendSafeReads: true, throttleBudget: true } }),
+  'data.plan': freezeAll({ hosting: OWN_READS_SETTINGS }),
+  'app.list': freezeAll({ hosting: OWN_READS_SETTINGS }),
 });
 
 // Why the metadata path is not a listed metadata read, or null.
@@ -436,7 +442,7 @@ function readShapeRefusal(request, { origin, signed, operation, managed = false,
   const question = target.indexOf('?');
   const path = question < 0 ? target : target.slice(0, question);
   const query = question < 0 ? '' : target.slice(question + 1);
-  return (managed ? MANAGED_READS : OPERATION_READS[operation]).refusal(root[0], path, query, headers, signed, reads);
+  return (managed ? MANAGED_READS : readsOf(operation, reads)).refusal(root[0], path, query, headers, signed, reads);
 }
 
 /**
@@ -462,7 +468,7 @@ function createReadPolicy({ origin, operation, makeError, profile = 'hosting', m
     throw new TypeError('createReadPolicy: only a local app.read reads for a managed restore');
   }
   const hostSigned = hostSigning(signing, profile);
-  if ((OPERATION_READS[operation].ownReads === true) !== (reads !== null)) throw new TypeError(`createReadPolicy: ${operation} ${reads === null ? 'needs the reads made for its run' : 'takes no reads of its own'}`);
+  if ((readsOf(operation, reads).ownReads === true) !== (reads !== null)) throw new TypeError(`createReadPolicy: ${operation} ${reads === null ? 'needs the reads made for its run' : 'takes no reads of its own'}`);
   const pinned = { origin, operation, managed, reads };
   const refuse = (why) => {
     const error = makeError(WRITE_REFUSED, `This operation only reads: a request was refused before it was sent (${why}).`);
@@ -472,7 +478,7 @@ function createReadPolicy({ origin, operation, makeError, profile = 'hosting', m
     const why = readShapeRefusal(request, { ...pinned, signed });
     if (why !== null) refuse(why);
   };
-  const { resendSafeReads, throttleBudget } = SESSION_SETTINGS[operation][profile];
+  const { resendSafeReads, throttleBudget } = reads ? OWN_READS_SETTINGS : SESSION_SETTINGS[operation][profile];
   // `linkRefusal(url)`: why a GET of `url` would be refused here, or null - the URL rules admitCall applies, as a pure answer that
   // throws and records nothing. A pager asks it before it follows a response-controlled `@odata.nextLink` (managed/later-pages.js),
   // so a link this session would refuse ends that read as incomplete instead of faulting the session; the sends are judged as before.
