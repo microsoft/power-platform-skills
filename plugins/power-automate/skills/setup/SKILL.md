@@ -29,8 +29,8 @@ Run silently:
 node --version 2>&1
 ```
 
-- **If it works** (prints something like `v18.x.x` or higher): Tell them "Node.js is installed" and move on.
-- **If it fails or version is below 18**: Tell them they need Node.js 18 or newer. Ask what operating system they're on, then give them the simplest install instructions:
+- **If it works** (prints `v20.x.x` or higher): Tell them "Node.js is installed" and move on. If they're on a corporate network that uses a proxy, recommend Node.js 24 LTS - older versions can't send these requests through a proxy (see "Corporate network or proxy" below).
+- **If it fails or version is below 20**: Tell them they need Node.js 20 or newer (24 LTS recommended). Ask what operating system they're on, then give them the simplest install instructions:
   - **Windows**: "Go to https://nodejs.org, download the LTS version, and run the installer. Click Next through everything."
   - **Mac**: "Open Terminal and run: `brew install node`" (or direct them to nodejs.org)
   - After they've installed it, re-check with `node --version`.
@@ -221,7 +221,43 @@ Verify everything works end-to-end by listing the user's environments:
 - **If it fails**: Check the error. Common issues:
   - Auth error → go back to Step 3
   - Tools not found → go back to Step 4
-  - Network error → ask if they're behind a corporate proxy/VPN
+  - Network error → run the `doctor` tool and read its **network** check, then follow "Corporate network or proxy" below
+
+## Corporate network or proxy
+
+Node.js does not use the Windows or macOS proxy settings or a proxy
+auto-configuration (PAC) script, so requests can fail on networks where the
+browser works. Errors that name a proxy (`PROXY_407`, `PROXY_403`), a
+certificate (`UNABLE_TO_GET_ISSUER_CERT_LOCALLY`, `SELF_SIGNED_CERT_IN_CHAIN`)
+or `REQUEST_CANCELLED` point here. Walk the user through it one step at a time:
+
+1. **Get the proxy address.** On Windows: Settings → Network & internet →
+   Proxy shows the address and port. If it only shows a setup script address,
+   ask IT for the proxy host and port.
+2. **Install Node.js 24 LTS** from https://nodejs.org (22.21+ also works).
+   Older versions ignore the proxy settings below.
+3. **Set the variables** as user environment variables (Windows: search
+   "Edit environment variables for your account" → New), using their proxy:
+   - `HTTPS_PROXY` = `http://proxy.contoso.com:8080`
+   - `NO_PROXY` = `localhost,127.0.0.1`
+   - `NODE_USE_ENV_PROXY` = `1`
+   - If the error mentions a certificate: `NODE_USE_SYSTEM_CA` = `1` (Node
+     24.6+ or 22.19+) to trust the company certificates Windows already
+     trusts, or `NODE_EXTRA_CA_CERTS` = the path of a `.pem` file IT provides.
+4. **Fully quit and reopen** the agent app (and any terminal) so it picks up
+   the new variables, then run `doctor` again. The **network** check reports
+   what the plugin itself sees. If the variables are set but not shown there,
+   the agent app isn't passing them to the plugin - add them to the MCP
+   server's `env` setting in the app's configuration.
+
+Known limits - say these plainly rather than retrying:
+- `PROXY_407` means the proxy wants sign-in. Node can only send a username
+  and password written into the proxy URL. Proxies that sign in with the
+  Windows account (Kerberos or NTLM) need a local authenticating proxy helper
+  approved by IT, or an exception for the Power Platform hosts.
+- `PROXY_403` means the proxy blocks the host. IT needs to allow the
+  endpoints listed at
+  https://learn.microsoft.com/power-automate/ip-address-configuration.
 
 ## Tone Guidelines
 
