@@ -55,10 +55,10 @@ const { createPublicationBarrier, describeWithheld } = lazyFunctions(() => requi
 const { commandStateAuthorizationKeys } = unlessOffline(() => require('./host/command-state-contract.js'));
 const { workspaceBindingError, probeWorkspaceBindingError } = require('./host/workspace-binding.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./host/dataverse-auth.js');
-const { openJournal } = lazyFunctions(() => require('./host/build-journal.js'));
+const { openJournal, [PREPARE]: loadJournal } = lazyFunctions(() => require('./host/build-journal.js'));
 const { assertSafeOutputDir, writeFileSafe, assertBuildWorkspace } = require('./host/safe-fs.js');
 const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./host/content-hash.js'));
-const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild } = lazyFunctions(() => require('./host/deployed-baseline.js'));
+const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild, [PREPARE]: loadBaseline } = lazyFunctions(() => require('./host/deployed-baseline.js'));
 const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./host/changed-only-flow.js')); const protectedConfigurationFull = () => require('./host/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL;
 const applySnapshotStore = require('./host/apply-snapshot-store.js');
 // Unattended-mode detection lives in one module so /app-builder and /genpage cannot drift apart
@@ -94,7 +94,7 @@ const bare = (fn) => (...args) => fn(...args);
 // The dry run's half of this command (engine/build/plan-run.js and plan-body.js) and the Node ports it reads this machine through.
 const { planPortsOver, legacyCopiesCheck, planModuleLoader } = require('./host/build-plan-ports.js');
 // The apply's half: its Node ports and the dry run's Node supplies (host/build-apply-ports.js).
-const { nodePlanOver, applyHostOver, applyPortsOver, approvalFilesOver } = unlessOffline(() => require('./host/build-apply-ports.js'));
+const { nodePlanOver, applyHostOver, applyPortsOver, approvalFilesOver, signInBesideLoading } = unlessOffline(() => require('./host/build-apply-ports.js'));
 const { runPlanCommand } = lazyFunctions(() => require('../engine/build/plan-run.js'));
 const { planBody } = lazyFunctions(() => require('../engine/build/plan-body.js'));
 const { publicationRiskApproval } = lazyFunctions(() => require('./host/managed-bindings.js'));
@@ -196,19 +196,19 @@ const applyCaptures = () => ({
 
 // The body of an apply (engine/build/apply-body.js), made over this entry's host the first time an apply runs.
 const APPLY_HOST = offline ? NOT_LOADED : applyHostOver(applyCaptures, NODE_PLAN, OPENER_PORTS);
-const { buildModelAppHeld } = lazyFunctions(() => require('../engine/build/apply-body.js').createApplyBody(APPLY_HOST));
+const { buildModelAppHeld, [PREPARE]: loadApplyBody } = lazyFunctions(() => require('../engine/build/apply-body.js').createApplyBody(APPLY_HOST));
 
 // The ports of an apply (engine/contract/app-apply-ports.js) over the make of the host runBuildCommand chose: progress goes to this
 // process's stderr, read here - `process` is this entry's own binding, which a host that loads the entry may give it - the stream and
 // its writer at each write, before the line is made; the build and its preflight read are this entry's own functions, handed on as
 // they are.
-const { runApplyCommand } = lazyFunctions(() => require('../engine/build/apply-run.js'));
+const { runApplyCommand } = lazyFunctions(() => require('../engine/build/apply-run.js')); /* what every apply loads after its sign-in check: main()'s own loads it while the Azure CLI answers (host/build-apply-ports.js signInBesideLoading). The write root, its parts and its gate are not among them: only the engine host's make loads those (build-route-edges.test.js) */ const LOADED_BESIDE_SIGN_IN = Object.freeze([() => entryRequire('./host/workspace-configuration-memory.js'), () => entryRequire('./host/maker-sdk.js'), loadBaseline, () => require('./host/configuration-create-bindings.js'), () => require('./host/configuration-protected.js'), () => require('./host/build-root-bases.js'), () => require('./host/build-protected-hookup.js'), () => require('./host/build-root-leases.js'), loadJournal, loadApplyBody]);
 const progressReport = (line) => {
   const stream = process.stderr;
   const write = stream.write;
   return Reflect.apply(write, stream, [line()]);
 };
-const applyPortsOf = (make, commandLine) => applyPortsOver(commandLine === null ? applyCaptures : () => ({ ...applyCaptures(), createEngineEntry: (binding) => commandLineEngineEntry(commandLine, binding) }), progressReport, make); /* `commandLine` is main()'s token for the apply main() makes and null for every other: with it the apply's engine entry is the command line's own (host/sdk-build.js commandLineEngineEntry), opened with the admission binding the apply hands it; without it the captures are this entry's own, whose apply opener (openApplyEntry) takes that binding too */
+const applyPortsOf = (make, commandLine) => applyPortsOver(commandLine === null ? applyCaptures : () => signingIn.over({ ...applyCaptures(), createEngineEntry: (binding) => commandLineEngineEntry(commandLine, binding) }), progressReport, make); /* `commandLine` is main()'s token for the apply main() makes and null for every other: with it the apply's engine entry is the command line's own (host/sdk-build.js commandLineEngineEntry), opened with the admission binding the apply hands it; without it the captures are this entry's own, whose apply opener (openApplyEntry) takes that binding too */
 
 function list(v) {
   return typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
@@ -279,7 +279,7 @@ async function main() {
   const commandLine = flags.apply === true && require.main === module ? require('./host/command-line-build.js').ownBuildEntry(module) : null; /* Mint only for an apply, before the first await while the main module is loading. */ const planEntry = flags.apply !== true && require.main === module ? ownPlanEntry(module, argv, planFiles) : null; /* a dry run's own token, minted then too, with the builder of its files ports: the engine runStockBuildCliPlanInternal composes over them alone validates as the stock command line, and the ordinary offline plan's spec is read and parsed by host/engine-node-core.js readOwnedPlanSpec, so the engine can take that parse as it is */ const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
   const owned = planEntry && readOwnedPlanSpec(planEntry); const spec = migrateAppSpec(owned ? owned.value : readJsonArg('@' + specPath));
   const workspaceDir = flags.workspace || path.join(path.dirname(specPath), '.maker-workspace');
-  const nameless = require('../engine/contract/app-unique-name.js').missingAppParts(spec).length > 0; if (nameless && flags.apply === true) return emitResult(false, { ok: false, errors: validateForBuild(spec, {}).errors }); /* before the lease and the records, which are kept under the app's name; a dry run is answered by its plan */ const decided = await (offline || require('./host/dashboard-decision-command.js')).recordDashboardDecision(argv, { apply: flags.apply === true, workspaceDir, env, appUniqueName: nameless ? undefined : (offline || { appUniqueName }).appUniqueName(spec), solutionUniqueName: spec?.solution?.uniqueName, warn: (m) => process.stderr.write(`\u26a0 ${m}\n`) }); if (decided) return emitResult(decided.ok, decided.ok ? { ok: true, message: decided.message } : new Error(`\u2717 ${decided.message}`)); // a dashboard key: record it, then stop
+  const nameless = require('../engine/contract/app-unique-name.js').missingAppParts(spec).length > 0; if (nameless && flags.apply === true) return emitResult(false, { ok: false, errors: validateForBuild(spec, {}).errors }); /* before the lease and the records, which are kept under the app's name; a dry run is answered by its plan */ const decided = await (offline || require('./host/dashboard-decision-command.js')).recordDashboardDecision(argv, { apply: flags.apply === true, workspaceDir, env, appUniqueName: nameless ? undefined : (offline || require('../engine/contract/app-unique-name.js')).appUniqueName(spec), solutionUniqueName: spec?.solution?.uniqueName, warn: (m) => process.stderr.write(`\u26a0 ${m}\n`) }); if (decided) return emitResult(decided.ok, decided.ok ? { ok: true, message: decided.message } : new Error(`\u2717 ${decided.message}`)); // a dashboard key: record it, then stop
   const authorization = authorizationKeys(argv, spec);
   if (authorization.error) {
     makeWritesBlocking(process.stdout, process.stderr);
@@ -344,7 +344,7 @@ async function main() {
     process.stderr.write(`\u26a0 --language-code ${languageCode} has no effect for the selected phases (${phases.join('\u00b7')}) \u2014 none of them create labels (${LANGUAGE_CONSUMING_PHASES.join(', ')} do).\n`);
   }
   // Nothing is left to refuse here, and a dashboard decision has ended the command above: a plan makes a throwaway workspace, so Windows is
-  // asked who the user is while the rest loads (host/windows-folder-acl.js). An apply signs in first, and starts nothing before that.
+  // asked who the user is while the rest loads (host/windows-folder-acl.js). An apply asks beside its sign-in, under its lease (host/build-apply-ports.js signInBesideLoading), and starts nothing before that.
   if (require.main === module && flags.apply !== true) require('./host/temp-workspace.js').askUserEarly();
   const opts = {
     apply: flags.apply === true,
@@ -400,7 +400,7 @@ async function main() {
   // A dry run is the engine's `app.plan` (engine/build/plan-run.js), over this machine's ports (host/build-plan-ports.js) and the plan host; an apply is runBuildCommand, on the engine's build host (engine/build/host-select.js). A dry run hands back its plan's promise rather than awaiting it here, so this frame, and the spec it holds, is let go once the engine has its own copy (host/engine-node-core.js).
   if (!opts.apply) { const planThroughEngine = planRunnerOf(planEntry); return planThroughEngine(command, opts).then(finishBuild); }
   const runBuildCommand = commandRunnerOf(commandLine); /* the apply main() makes itself, and only it, runs with the command line's token; the exported runBuildCommand never does */
-  return finishBuild(await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`\u26a0 ${m}\n`) }, (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally })));
+  return finishBuild(await withAppBuildLease({ workspaceDir, appUniqueName: require('../engine/contract/app-unique-name.js').appUniqueName(spec) /* the function the writer hands on (host/sdk-build.js), taken where it is made: the writer then loads while the Azure CLI answers */, warn: (m) => process.stderr.write(`\u26a0 ${m}\n`) }, async (buildLease) => { if (commandLine !== null) signingIn = signInBesideLoading(require('./host/node/engine-node-tokens.js').signInAhead(env), () => require('./host/temp-workspace.js').askUserEarly(), LOADED_BESIDE_SIGN_IN); try { return await runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally }); } finally { if (signingIn !== null) await signingIn.end(); } }));
 }
 
 // The end of main(), for an apply and a dry run alike: skill_completed for an apply (completionRun), then the result.
@@ -412,7 +412,7 @@ async function finishBuild(outcome) {
 }
 
 // The apply this process is running, for skill_completed telemetry; null for a dry run or before an apply starts.
-let completionRun = null;
+let completionRun = null; let signingIn = null; /* the sign-in of the apply main() makes, begun under its lease (host/build-apply-ports.js signInBesideLoading): set before that apply runs, read by its ports alone; null for a main() that is not the command line itself */
 
 // A dry run through the engine (`app.plan`). The engine checks the request - its shape, the capabilities, the local profile and the
 // rollout flags of every App Spec feature the spec uses - and then runs the plan (engine/build/plan-run.js) over the files ports planFiles builds: the answer, and everything printed on the way, is what the command line's dry run printed before. With main()'s token,

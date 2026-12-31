@@ -103,6 +103,50 @@ function heldToOneAccount({ read, accounts }) {
   return { getToken, accountChanged: () => changed };
 }
 
+/**
+ * The sign-in of the apply the command line makes itself, begun as its run begins, so that the Azure CLI answers while the run loads. The CLI
+ * takes from a fifth of a second to several, and the apply used to load most of its modules before it asked, stand idle for the answer, and
+ * load a quarter of them only then.
+ *
+ * Called under the build lease (scripts/build-model-app.js), after everything the command line refuses by itself: a refused command and a second
+ * apply start no CLI. It starts the run's first token read (node/engine-node-tokens.js signInAhead) and asks Windows who the user is
+ * (temp-workspace.js askUserEarly: the throwaway workspace needs the answer). `over` wraps two of the run's bindings: the sign-in check loads what
+ * the run loads after it and then waits for the CLI, so nothing is sent before the token is there; the check and the run's reader (`signIn`, held to
+ * one account by applyPortsOver) take that answer once, a failed one too, so it is said in the same words after one start; every later read is
+ * the reader's own. `end` is for a run that is over, however it ended: a run that stopped before its check gives the CLI up and waits until it
+ * has gone, so that nothing it started outlives the command.
+ * An apply made by an importer or an operation has none of this: its caller decides when a token is read.
+ * @param {{ begin: () => void, getToken: Function, settled: () => Promise<void>, end: () => void } | null} ahead signInAhead's answer: null when
+ *   there is nothing to start (no environment to ask for, or a token this process holds), and then every binding is the run's own
+ * @param {() => void} askUserEarly handed in, as `ahead` is, so that this module still reaches no process, file or socket
+ * @param {(() => unknown)[]} loads what the run loads after the check whatever it finds. One that cannot be loaded is left alone here: the
+ *   run loads it again where it always did, and says why it cannot
+ */
+function signInBesideLoading(ahead, askUserEarly, loads) {
+  if (ahead === null) return { over: (bindings) => bindings, end: async () => {} };
+  ahead.begin();
+  // From here the CLI is this run's to end, and only `end` below does it: nothing may throw before the caller holds it. The question is a head
+  // start and no more; what it could not ask, or could not load, the run meets itself, and says so.
+  try { askUserEarly(); } catch { /* as with `loads` below */ }
+  return {
+    over: ({ signIn, preflightAuth, ...bindings }) => ({
+      ...bindings,
+      signIn: () => ({ ...signIn(), read: (origin, options) => ahead.getToken(origin, options) }),
+      preflightAuth: async (...args) => {
+        for (const load of loads) {
+          try { load(); } catch { /* the run meets it, and says so */ }
+        }
+        await ahead.settled();
+        return preflightAuth(...args);
+      },
+    }),
+    end: () => {
+      ahead.end();
+      return ahead.settled();
+    },
+  };
+}
+
 const FILES_CALLS = Object.freeze([
   'acknowledgeQuarantines', 'assertConfigurationCreatesClear', 'assertLegacyConfigurationCopiesClean', 'confinedReader', 'openJournal', 'readBaseline',
   'baselineForBuild', 'persistAppliedBaseline', 'protectedConfigurationFull',
@@ -222,4 +266,4 @@ function approvalFilesOver({ fs, path, sha256, assertSafeOutputDir, writeFileSaf
   return Object.freeze({ readApprovalRecord, approvalFingerprint, writeApprovalRecord, deleteApprovalRecord });
 }
 
-module.exports = { NODE_URL, nodePlanOver, applyHostOver, applyPortsOver, approvalFilesOver, heldToOneAccount };
+module.exports = { NODE_URL, nodePlanOver, applyHostOver, applyPortsOver, approvalFilesOver, heldToOneAccount, signInBesideLoading };
