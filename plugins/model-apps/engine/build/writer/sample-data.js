@@ -24,9 +24,9 @@ async function checkUnkeyedSampleRows({ spec, provision, sampleData, has, opts }
 
 // A row to add with a status reason of the Inactive state, which Dataverse refuses, stops the build here too, before anything is written. A run without the
 // data-model phase has no value for a declared reason and stops on the row by itself (entity-provision.js buildSeedGroup), with nothing written.
-async function checkInactiveSampleRows({ spec, provision, sampleData, has }) {
+async function checkInactiveSampleRows({ spec, provision, sampleData, has, opts }) {
   if (!has('sample-data') || !sampleData || !has('data-model') || !(spec.entities || []).some((e) => (e.statusReasons || []).some((r) => r && r.state === 'Inactive'))) return;
-  await require('../../features/tables/inactive-sample-rows.js').refuseInactiveSampleRows({ spec, provision });
+  await require('../../features/tables/inactive-sample-rows.js').refuseInactiveSampleRows({ spec, provision, made: (logical) => opts.createdTables instanceof Set && opts.createdTables.has(logical) });
 }
 
 // The sample-data phase.

@@ -34,8 +34,10 @@ const SHIPPED = { contoso_name: 'B', statusReason: 'Shipped' };
 const FINDING = "sampleData['contoso_order'][1]: the status reason 'Shipped' is one of the Inactive state, and Dataverse refuses to add a row in that state.";
 
 const isInsert = (line) => line.includes('CreateMultiple');
-const TABLE_READ = "GET /EntityDefinitions(LogicalName='contoso_order')?$select=LogicalName,EntitySetName,PrimaryIdAttribute";
-const ownReads = (sent) => sent.filter((l) => l === TABLE_READ || l === `${TABLE_READ},TableType` || /^GET \/contoso_orders\?/.test(l));
+// The table is asked for as the list of tables filtered to its name, and then its views: only the two answers together prove that it is not there.
+const TABLE_READ = "GET /EntityDefinitions?$select=LogicalName,EntitySetName,PrimaryIdAttribute,TableType&$filter=LogicalName eq 'contoso_order'";
+const VIEWS_READ = "GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_order'&$top=1";
+const ownReads = (sent) => sent.filter((l) => l === TABLE_READ || l === VIEWS_READ || /^GET \/contoso_orders\?/.test(l));
 
 // One environment over a run of builds. It refuses an inactive row as Dataverse does (live).
 function environment() {
@@ -48,10 +50,12 @@ function environment() {
     if (/CreateMultiple$/.test(u.pathname) && JSON.parse(req.body).Targets.some((row) => row.statecode === 1)) {
       return { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80048408', message: '100000001 is not a valid status code for state code contoso_orderState.Active on contoso_order.' } }) };
     }
-    const answer = intercept(req) || await org.request(req);
-    // The shared fake words a missing table in its own way; this is Dataverse's (live).
-    const read = req.method === 'GET' && answer.statusCode === 404 && /^\/api\/data\/v9\.\d\/EntityDefinitions\(LogicalName='(\w+)'\)$/.exec(decodeURIComponent(u.pathname));
-    return read && /0x80040217/.test(answer.body) ? { statusCode: 404, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80060888', message: `EntityMetadata With Id = LogicalName='${read[1]}' does not exist.` } }) } : answer;  };
+    // The shared fake answers the views of a table it does not have with an empty list; Dataverse refuses that list (live).
+    if (sent.at(-1) === VIEWS_READ && !JSON.parse((await org.request({ ...req, url: `${org.origin}/api/data/v9.0/EntityDefinitions?$select=LogicalName&$filter=${encodeURIComponent("LogicalName eq 'contoso_order'")}` })).body).value.length) {
+      return { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80041102', message: "The entity with a name = 'contoso_order' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 1 and timestamp 1" } }) };
+    }
+    return intercept(req) || org.request(req);
+  };
   const harness = createLifecycleHarness({ ...org, request }, makeTempDir('inactive-rows-'));
   const outcome = async (run, answer = () => null) => {
     sent = [];
@@ -79,12 +83,12 @@ const refusedBeforeAnyWrite = (r, words = FINDING) => {
   assert.ok(r.said && r.said.includes(words) && r.said.includes('Nothing was written.'), r.said);
 };
 
-test('a first build with a row of an inactive status reason stops before its first write, after one read', TIMEOUT, async () => {
+test('a first build with a row of an inactive status reason stops before its first write, after two reads', TIMEOUT, async () => {
   const env = environment();
   const r = await env.build(spec([ACTIVE, SHIPPED, { ...SHIPPED, contoso_name: 'C' }]));
   refusedBeforeAnyWrite(r);
   assert.match(r.said, /Give it an Active status reason or none, and deactivate the row in the app after the build\. The same goes for row 2\./);
-  assert.deepEqual(ownReads(r.sent), [TABLE_READ + ',TableType']);
+  assert.deepEqual(ownReads(r.sent), [TABLE_READ, VIEWS_READ]);
   assert.equal(r.thrown.code, 'SAMPLE_DATA_INACTIVE_STATUS');
   // The way forward: the same spec with an active reason.
   const active = await env.build(spec([ACTIVE, { ...SHIPPED, statusReason: 'In Review' }]));
@@ -130,25 +134,38 @@ test('what cannot be read stops nothing: the build goes on as it did', TIMEOUT, 
   }
 });
 
-// Only Dataverse's own word that there is no such table says that the run makes it. A proxy's page, or the same code for another reason, says nothing.
-const page404 = { statusCode: 404, headers: { 'content-type': 'text/html' }, body: '<html><body>Not found</body></html>' };
-const segment404 = { statusCode: 404, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80060888', message: "Resource not found for the segment 'EntityDefinitions'." } }) };
-test('a 404 that does not say that the table is not there stops nothing, with a key and without one', TIMEOUT, async () => {
-  for (const [what, rows, first] of [['with a key', [ACTIVE, SHIPPED], { contoso_name: 'B' }], ['without a key', [{ contoso_note: 'x', statusReason: 'Shipped' }], { contoso_note: 'x' }]]) {
-    const env = environment();
-    assert.equal((await env.build(spec())).ok, true);
-    if (what === 'with a key') await env.add({ contoso_name: 'A' });
-    await env.add(first);
-    for (const answer of [page404, segment404]) {
-      let asked = 0;
-      const r = await env.build(spec(rows), {}, (req) => (/EntityDefinitions\(LogicalName='contoso_order'\)\?\$select=LogicalName,EntitySetName,PrimaryIdAttribute/.test(decodeURIComponent(req.url)) && !asked ? (asked += 1, answer) : null));
-      assert.equal(asked, 1, what);
-      assert.equal(r.ok, true, `${what}: ${r.said}`);
-      assert.deepEqual(r.sent.filter(isInsert), []);
-    }
-  }
+const { refuseInactiveSampleRows } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'inactive-sample-rows.js'));
+// Two answers together prove a table absent: a whole, empty list of tables filtered to its name, and the refusal of the list of its views. Nothing is
+// decided by the words of an answer.
+test('only the two answers of a missing table together stop the run, and not for a table this run made', async () => {
+  const NONE = { status: 200, body: { value: [] } };
+  const UNKNOWN = { status: 400, body: { error: { code: '0x80041102', message: 'La entidad no se ha encontrado.' } } };
+  const VIEWS = "/savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_order'&$top=1";
+  const look = async (tables, views, options = {}) => {
+    const asked = [];
+    const get = async (at) => { asked.push(at); const answer = at === VIEWS ? views : tables; if (answer instanceof Error) throw answer; return answer; };
+    const stopped = await refuseInactiveSampleRows({ spec: spec([ACTIVE, SHIPPED]), provision: { dataverse: { get } }, ...options }).then(() => false, (e) => e.code);
+    return [stopped, asked.length];
+  };
+  assert.deepEqual(await look(NONE, UNKNOWN), ['SAMPLE_DATA_INACTIVE_STATUS', 2]);
+  assert.deepEqual(await look(NONE, UNKNOWN, { made: (name) => name === 'contoso_order' }), [false, 1]);
+  for (const views of [NONE, { status: 404, body: '<html>' }, { status: 400, body: { error: { code: '0x80060888' } } }, { status: 403, body: {} }, undefined, new Error('socket hang up')]) assert.deepEqual(await look(NONE, views), [false, 2], JSON.stringify(views));
+  for (const tables of [
+    { status: 404, body: '<html><body>Not found</body></html>' }, { status: 404, body: { error: { code: '0x80060888', message: "EntityMetadata With Id = LogicalName='contoso_order' does not exist." } } },
+    { status: 200, body: { value: [], '@odata.nextLink': 'https://contoso.crm.dynamics.com/x' } }, { status: 200, body: { value: [], '@Microsoft.Dynamics.CRM.morerecords': true } },
+    { status: 200, body: {} }, { status: 204 }, { status: 403, body: {} }, undefined, new Error('socket hang up'),
+  ]) assert.deepEqual(await look(tables, UNKNOWN), [false, 1], JSON.stringify(tables));
 });
 
+test('a 404 of the table from a gateway stops no build whose rows are there', TIMEOUT, async () => {
+  const env = environment();
+  assert.equal((await env.build(spec())).ok, true);
+  await env.add({ contoso_name: 'A' });
+  await env.add({ contoso_name: 'B' });
+  let asked = 0;
+  const r = await env.build(spec([ACTIVE, SHIPPED]), {}, (req) => (decodeURIComponent(req.url).endsWith(TABLE_READ.slice(4)) && !asked ? (asked += 1, { statusCode: 404, headers: { 'content-type': 'text/html' }, body: '<html><body>Not found</body></html>' }) : null));
+  assert.deepEqual([asked, r.ok, r.sent.filter(isInsert)], [1, true, []], r.said);
+});
 test('a table whose rows are read only in part is not taken for an empty one: its rows without a key are left out, as before', TIMEOUT, async () => {
   const env = environment();
   assert.equal((await env.build(spec())).ok, true);
