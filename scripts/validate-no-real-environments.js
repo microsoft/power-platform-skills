@@ -127,16 +127,30 @@ function isPlaceholder(subdomain) {
   return value.length <= MAX_GENERIC_LENGTH;
 }
 
-function listTrackedFiles() {
-  // `git ls-files` rather than a directory walk so the guard sees exactly what is
-  // committed — untracked scratch files are the author's business, not the public
-  // repository's.
-  const out = execFileSync('git', ['ls-files', '-z', '--', ...SCAN_PATHS], {
-    cwd: REPO_ROOT,
-    encoding: 'utf8',
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  return out.split('\0').filter(Boolean);
+function listCandidateFiles() {
+  // Fast pre-filter in git's index traversal (C implementation) so Node only opens
+  // files that contain one of the marker substrings this guard scans for anyway.
+  // This keeps behavior identical to the old in-process `includes` gate while
+  // avoiding full-content reads of every tracked file in SCAN_PATHS.
+  try {
+    const out = execFileSync(
+      'git',
+      ['grep', '-z', '-I', '-l', '-i', '-e', 'dynamics.com', '-e', 'onmicrosoft.com', '-e', '@', '--', ...SCAN_PATHS],
+      {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+        maxBuffer: 32 * 1024 * 1024,
+      },
+    );
+    return out.split('\0').filter(Boolean);
+  } catch (error) {
+    // `git grep` exits 1 when no files match; that's a clean "nothing to scan"
+    // result, not a validator failure.
+    if (error && typeof error === 'object' && error.status === 1) {
+      return [];
+    }
+    throw error;
+  }
 }
 
 function scanText(content) {
@@ -172,24 +186,13 @@ function scanText(content) {
 function main() {
   const violations = [];
 
-  for (const relPath of listTrackedFiles()) {
+  for (const relPath of listCandidateFiles()) {
     const absPath = path.join(REPO_ROOT, relPath);
     let content;
     try {
       content = fs.readFileSync(absPath, 'utf8');
     } catch {
       // Unreadable or binary content cannot carry a readable identifier.
-      continue;
-    }
-    // A cheap pre-filter: most files contain none of these markers, and skipping them avoids running
-    // the regexes over the whole plugin tree. `@` covers the e-mail rule — broad, but the files that
-    // contain no `@` at all are exactly the ones with nothing to find.
-    const lower = content.toLowerCase();
-    if (
-      !lower.includes('dynamics.com') &&
-      !lower.includes('onmicrosoft.com') &&
-      !lower.includes('@')
-    ) {
       continue;
     }
 
