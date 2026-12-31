@@ -240,6 +240,36 @@ test('a record whose open descriptor has no link, before or after the read, is r
   assert.deepEqual(await port.list('page-ownership.'), { unreadable: 'unsafe' }, 'a listing that met it refuses whole, never content');
 });
 
+// On Windows, Node can answer dev 0 from lstat (by path) and the volume serial from fstat (by descriptor) for the same file, so
+// the two devs are never compared: the file id alone says whether the open file is the one the name held.
+test('a record is read where lstat reports dev 0 and fstat the volume serial, and another file behind the descriptor is still refused', async (t) => {
+  const root = fresh();
+  fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(path.join(root, NAME), '{"kind":"page-ownership"}\n');
+  const altered = (st, change) => Object.assign(Object.create(Object.getPrototypeOf(st)), st, change);
+  for (const method of ['lstatSync', 'statSync']) {
+    const real = fs[method];
+    t.mock.method(fs, method, function noDevice(target, ...rest) {
+      const st = real.call(this, target, ...rest);
+      return st && altered(st, { dev: typeof st.dev === 'bigint' ? 0n : 0 });
+    });
+  }
+  const realStat = fs.fstatSync;
+  let otherFile = false;
+  t.mock.method(fs, 'fstatSync', function volumeSerial(fd, ...rest) {
+    const st = realStat.call(this, fd, ...rest);
+    return typeof st.dev === 'bigint' ? altered(st, { dev: 1234n, ino: otherFile ? st.ino + 1n : st.ino }) : st;
+  });
+  const { port } = createNodeRecordReader({ root, clock });
+  assert.equal(Buffer.from((await port.read(NAME)).bytes).toString('utf8'), '{"kind":"page-ownership"}\n');
+  const listed = await port.list('page-ownership.');
+  assert.equal(listed.complete, true);
+  assert.deepEqual(listed.entries.map(({ name, problem }) => [name, problem]), [[NAME, undefined]]);
+
+  otherFile = true;
+  assert.deepEqual(await port.read(NAME), { unreadable: 'unsafe' }, 'another file id is another file');
+});
+
 test('arguments are checked even while the folder is missing', async () => {
   const { port } = createNodeRecordReader({ root: fresh(), clock });
   await assert.rejects(port.read(''), TypeError);
