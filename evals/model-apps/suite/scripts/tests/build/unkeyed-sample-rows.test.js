@@ -8,6 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { withStderrLines } = require('../helpers/stderr-lines.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
 
@@ -53,10 +54,7 @@ function environment(options = {}) {
     sent = [];
     intercept = answer;
     const lines = [];
-    const write = process.stderr.write;
-    process.stderr.write = (text) => { lines.push(String(text)); return true; };
-    let out;
-    try { out = await harness.build(s, { verify: false, sleep: async () => {}, ...options }); } catch (thrown) { out = { thrown }; } finally { process.stderr.write = write; }
+    const out = await withStderrLines(lines, () => harness.build(s, { verify: false, sleep: async () => {}, ...options })).catch((thrown) => ({ thrown }));
     return { ...out, sent, said: lines.filter((l) => l.startsWith('WARNING: the ')), writes: sent.filter((l) => !l.startsWith('GET ')) };
   };
   return { org, build, rows: (set) => org.find(set, () => true) };
@@ -769,9 +767,7 @@ test('provision-entities adds rows with no key to a table it makes, leaves them 
     };
     const deps = { sdk: await make({ solutionUniqueName: solution.uniqueName }), provision: await make({}) };
     const said = [];
-    const write = process.stderr.write;
-    process.stderr.write = (text) => { said.push(String(text)); return true; };
-    try { return { result: await provisionEntities(input, { apply: true, sampleData: true }, deps), sent, said }; } catch (thrown) { return { thrown, sent, said }; } finally { process.stderr.write = write; }
+    return withStderrLines(said, () => provisionEntities(input, { apply: true, sampleData: true }, deps)).then((result) => ({ result, sent, said }), (thrown) => ({ thrown, sent, said }));
   };
   const first = await run();
   assert.equal(first.result && first.result.ok, true, String(first.thrown));

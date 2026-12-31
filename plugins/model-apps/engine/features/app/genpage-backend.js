@@ -1017,8 +1017,8 @@ function createGenpageBackend(host) {
           // The page's conversation holds this very turn: the create was applied, so a field that differs is someone's change since, which is not put back (finishing-page.js).
           // The compiled output is held to what the caller recorded. A page this attempt itself made is never met here: the SDK's answer to a send it cannot account for is final.
           const applied = turnReq && turnReq.held && turnHeldIn(page.conversation, turn);
-          if (applied || compiledSent) {
-            const own = turnReq.request.specBindings ? { connectorBindings: page.connectorBindings, actionBindings: page.actionBindings } : {};
+          if (applied || compiledSent) { // the second without a turn too: only a turn that was applied has binding lists of its own to merge
+            const own = applied && turnReq.request.specBindings ? { connectorBindings: page.connectorBindings, actionBindings: page.actionBindings } : {};
             const wanted = applied ? { ...fields, ...own, ...Object.fromEntries(edits.map((e) => [e.key, e.value])) } : page;
             finishingPage().changedSinceSent({ sent: { ...finishingPage().contentMarks(wanted, sha256Of), runtime: compiledSent || null } }, page, id, sha256Of);
           }

@@ -228,13 +228,16 @@ async function decideRefused(provision, { e, spec, keyless, rowIds, refused, set
   const { column, ids } = rowIds;
   const set = (keyless.table && keyless.table.set) || await setOf().catch((thrown) => { if (runEnded(thrown)) throw thrown; return null; });
   if (!set) return null;
-  const found = refusedAsDuplicate(refused) ? await rowsThere(provision, { set, column, ids }) : null;
+  let found = refusedAsDuplicate(refused) ? await rowsThere(provision, { set, column, ids }) : null;
   // A row under any of the ids says that somebody's rows are there. When the read shows none, the first row's is asked for by itself: its answer tells one this account may not read from one that is not there.
   // The duplicate can be another row of the group than the first, too, where somebody removed that one: an account shown not to read every row (`inPart`) cannot tell.
   const said = found && found.there && found.there.some(Boolean) ? { anchored: true }
     : await anchorRefusal(provision, { setOf: () => set, anchor: { column, id: ids[waves[0][0]] }, refused }) || (found && ids.length > 1 && keyless.inPart ? { unconfirmed: true } : null);
   if (!said) return null;
   const entry = { state: 'left', ...said, ...(keyless.problem ? { problem: keyless.problem } : {}), ...(keyless.ownIds ? { ownIds: true } : {}) };
+  // Another refusal than a duplicate's says nothing of the rows but the first one's. Where a later wave was still to be added, the others are read now: the other build may have added its first wave only, and
+  // a table left with that is one every later build leaves alone.
+  if (said.anchored && !found && waves.length > 1) found = await rowsThere(provision, { set, column, ids });
   if (!said.anchored || !found) return entry;
   const { missing, shared, all } = groupThere(found, rowIds);
   const saw = whatIsThere(e, keyOf(spec, lower(e.schemaName)) || e.schemaName, { ...found, missing, shared, stated: all });

@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { withStderrLines } = require('../helpers/stderr-lines.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
 
@@ -61,10 +62,7 @@ function maker(org, observer) {
     on = answer;
     sent.length = 0;
     const lines = [];
-    const write = process.stderr.write;
-    process.stderr.write = (text) => { lines.push(String(text)); return true; };
-    let out;
-    try { out = await harness.build(s, { verify: false, sleep: async () => {} }); } catch (thrown) { out = { thrown }; } finally { process.stderr.write = write; }
+    const out = await withStderrLines(lines, () => harness.build(s, { verify: false, sleep: async () => {} })).catch((thrown) => ({ thrown }));
     const stop = out.thrown || (out.result && (out.result.errors || [])[0]) || null;
     return {
       ok: Boolean(out.result && out.result.ok), code: (stop && (stop.code || (stop.cause && stop.cause.code))) || null, message: String((stop && (stop.message || stop.error)) || ''), log: out.log || [],
@@ -125,6 +123,22 @@ function assertLeftOut(r, n) {
   assert.ok(r.log.some((l) => l.includes(LEFT_STEP(n))), r.log.join('\n'));
 }
 const anchorOf = (r) => r.inserts[0][0].contoso_logid;
+
+test('two builds at once each get their own warnings, whichever ends first, and standard error is as it was afterwards', LIMIT, async () => {
+  const before = process.stderr.write;
+  const [first, second] = [createLifecycleOrg(), createLifecycleOrg()];
+  let endFirst, startSecond;
+  const [firstEnded, secondIn] = [new Promise((resolve) => { endFirst = resolve; }), new Promise((resolve) => { startSecond = resolve; })];
+  let other = null;
+  const one = await maker(first)(spec(NO_KEY), async (req) => {
+    if (isInsert(req)) { other = maker(second)(spec([...NO_KEY, NO_KEY[0]]), async (r) => { if (r.method === 'GET') { startSecond(); await firstEnded; } return null; }); await secondIn; }
+    return null;
+  });
+  endFirst();
+  const two = await other;
+  assert.deepEqual([one.said, two.said], [[NO_KEY_SAID(2)], [NO_KEY_SAID(3)]]);
+  assert.equal(process.stderr.write, before);
+});
 
 test('the anchor is one value for one table of one organization: the text it is the hash of is a contract between versions', () => {
   const facts = { organizationId: '0f8fad5b-d9cb-469f-a165-70867728950e', metadataId: '7c9e6679-7425-40de-944b-e07fc1f90ae7', table: 'contoso_log' };
@@ -947,10 +961,8 @@ async function through(entry, org, s, on) {
   const http = createAzHttpClient(org.origin, { getToken: () => 'rows-once-token-0123456789', sleep: async () => {}, request: async (req) => { sent.push(req); return (await on(req)) || org.request(req); } });
   const make = async (extra) => { const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('rows-once-')), instanceUrl: org.origin, httpClient: http, ...extra }); await sdk.initWorkspace(); return sdk; };
   const [sdk, provision] = [await make({ solutionUniqueName: s.solution.uniqueName }), await make({})];
-  const write = process.stderr.write;
-  process.stderr.write = (text) => { lines.push(String(text)); return true; };
   let ok, stop = null;
-  try {
+  await withStderrLines(lines, async () => {
     if (entry === 'provision-entities') {
       const { solution, entities, relationships, sampleData } = s;
       ok = (await provisionEntities({ solution, entities, relationships, sampleData }, { apply: true, sampleData: true }, { sdk, provision })).ok;
@@ -962,7 +974,7 @@ async function through(entry, org, s, on) {
       ok = answer.ok || JSON.stringify(answer.error);
       stop = answer.ok ? null : { code: (answer.error.cause || answer.error).code, message: answer.error.message };
     }
-  } catch (thrown) { stop = thrown; } finally { process.stderr.write = write; }
+  }).catch((thrown) => { stop = thrown; });
   return { ok, code: stop && stop.code, message: String((stop && stop.message) || ''), inserts: sent.filter(isInsert).map(targets), gets: sent.filter((r) => r.method === 'GET').map(pathOf), said: lines.join('') };
 }
 test('data.add and provision-entities count the rows of a build that came first as the build does, and bind child rows to them', LIMIT, async () => {
@@ -1038,6 +1050,24 @@ test('rows that refer to one another: the first wave alone carries the anchor, a
   assert.deepEqual([cut.ok, cut.code, cut.inserts.length, notes(alone), cut.said, cut.gets.some((g) => g.startsWith('/contoso_logs('))], [false, 'SAMPLE_DATA_OUTCOME_UNKNOWN', 2, ['root'], [NO_KEY_SAID(2)], false]);
 });
 
+
+test('rows that refer to one another, refused for another reason while another build\'s first part is there: the later parts are looked for, not taken for done', LIMIT, async () => {
+  const s = spec([{ contoso_note: 'root' }, { contoso_note: 'child', ...below('root') }]);
+  for (const [what, whole] of [['the other build has added its first part only', false], ['the other build has added all of them', true]]) {
+    const org = createLifecycleOrg(), attempts = [];
+    const [one, two] = [maker(org, { attempt: (ms) => attempts.push(ms) }), maker(org)];
+    await one(spec(null));
+    let raced = false;
+    const r = await one(s, async (req) => {
+      if (!isInsert(req)) return null;
+      if (!raced) { raced = true; if (whole) assert.equal((await two(s)).ok, true); else await org.request(req); }
+      return refusal(400, '0x80073002'); // a race's loser was seen to be told another code than a duplicate's
+    });
+    assert.deepEqual([r.inserts.length, attempts.length], [1, 0], what);
+    if (whole) assert.deepEqual([r.ok, r.said, r.records.contoso_log.length, notes(org)], [true, [NO_KEY_SAID(2), THERE_SAID(2)], 2, ['child', 'root']], r.message);
+    else assertStops(r, 'contoso_log', `${SHARED} ${notFound([1])}`);
+  }
+});
 
 test('a refusal is another build\'s rows only when the anchor\'s row is there: any other ends as it did, after one insert', LIMIT, async () => {
   const cases = [
