@@ -23,7 +23,7 @@
     "acorn": "8.15.0",
     "axe-core": "4.13.0",
     "mermaid": "12.3.0",
-    "parse5": "8.1.0",
+    "parse5": "8.1.1",
     "playwright": "1.58.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
