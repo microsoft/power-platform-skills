@@ -9,6 +9,7 @@ build and check its own side. Nothing here is part of the installed plugin.
 | `engine-schema.json` | JSON Schema (2020-12) of every request a hosted engine takes, every answer, every error, and the ports each call needs. Generated, never edited |
 | `engine-schema.js` | Makes it from the engine's own descriptors: `--write` rewrites it, `--check` says whether it is current |
 | `port-shapes.js` | The shape of each port, for `engine-schema.js` |
+| `hash-examples.json` | Values with their canonical text and SHA-256, and values that must be refused, for a digest that two languages compute |
 
 ## Read the schema
 
@@ -25,6 +26,11 @@ build and check its own side. Nothing here is part of the installed plugin.
 - `invocation.<operation>` and `port.<name>` say how to write them. A function is `x-method`: what it takes, what it answers, and whether it
   answers a promise. `port.http` has two forms: the engine signs with `tokens`, or the host signs reads for its `issuance`.
 - What a shape can not say is in the comments of `plugins/model-apps/engine/ports/`: read `http.js` before you write a `send`.
+
+## Read the hashing examples
+
+Everything in `accept` gives that text and that digest. Everything in `refuse` is refused before anything is hashed, by the `rules` at the top.
+This engine makes no digest yet, so its side of `refuse` has **not run**. A test here only holds each example to the fault it names.
 
 ## When the engine changes
 

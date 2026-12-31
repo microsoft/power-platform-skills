@@ -1,0 +1,165 @@
+{
+  "about": "Shared examples for every digest of a hosted plan: digest = lower-case hex SHA-256 of the UTF-8 bytes of the canonical JSON (RFC 8785), without a byte order mark and without a line break at the end. `json` is the text as it is read, and `canonical` what is hashed. Everything in `refuse` is refused before anything is hashed.",
+  "rules": [
+    "The text is one JSON value and nothing else. A byte order mark before it is refused.",
+    "No object, at any depth, names a member twice. Names are compared after their escapes are read.",
+    "Text and member names hold no half of a surrogate pair.",
+    "Numbers are IEEE 754 doubles between -(2^53 - 1) and 2^53 - 1. RFC 8785 takes larger ones; a digest here does not, because one of the two sides would keep a whole number the other rounds. A decimal is read as the nearest double.",
+    "A number that is not zero as written and reads as zero is refused."
+  ],
+  "accept": [
+    {
+      "name": "an empty object",
+      "json": "{}",
+      "canonical": "{}",
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "name": "white space and member order do not count",
+      "json": " { \"b\" : 1 ,\n\t\"a\" : [ 3, 1, 2 ] } ",
+      "canonical": "{\"a\":[3,1,2],\"b\":1}",
+      "sha256": "c35614dff4239c844f2aba7b99dcf76087221bf13f20fa1fefbe4a4173a7ad12"
+    },
+    {
+      "name": "the order of a list counts",
+      "json": "{\"a\":[1,2,3]}",
+      "canonical": "{\"a\":[1,2,3]}",
+      "sha256": "730bc329ebcd24c6c9663ca4bb0e199a090dbf9d9d1058651d8560236abb1095"
+    },
+    {
+      "name": "a member that is null is not a member that is absent",
+      "json": "{\"a\":null}",
+      "canonical": "{\"a\":null}",
+      "sha256": "d091f9c83c091f79652fe8786375b3fe4ce0861a56f5bfbafedbe431877ff0e8"
+    },
+    {
+      "name": "true, false and nesting",
+      "json": "{\"z\":{\"y\":true,\"x\":[{\"b\":false,\"a\":[]}]}}",
+      "canonical": "{\"z\":{\"x\":[{\"a\":[],\"b\":false}],\"y\":true}}",
+      "sha256": "a3e0e61dd09d5fc3f54e75fae2b5a972e8f5025d1f734fded3165e07b67f5953"
+    },
+    {
+      "name": "names are ordered by UTF-16 code units (RFC 8785, 3.2.3)",
+      "json": "{\"\\u20ac\":\"Euro Sign\",\"\\r\":\"Carriage Return\",\"\\ufb33\":\"Hebrew Letter Dalet With Dagesh\",\"1\":\"One\",\"\\ud83d\\ude00\":\"Emoji: Grinning Face\",\"\\u0080\":\"Control\",\"\\u00f6\":\"Latin Small Letter O With Diaeresis\"}",
+      "canonical": "{\"\\r\":\"Carriage Return\",\"1\":\"One\",\"\u0080\":\"Control\",\"\u00f6\":\"Latin Small Letter O With Diaeresis\",\"\u20ac\":\"Euro Sign\",\"\ud83d\ude00\":\"Emoji: Grinning Face\",\"\ufb33\":\"Hebrew Letter Dalet With Dagesh\"}",
+      "sha256": "5e321556d22018a9656991a9e94f77ec175fa193e52a2429d312f8419ec8b08c"
+    },
+    {
+      "name": "names are ordered without regard to a language: capitals before small letters, A before a",
+      "json": "{\"b\":1,\"B\":2,\"a\":3,\"A\":4,\"_\":5}",
+      "canonical": "{\"A\":4,\"B\":2,\"_\":5,\"a\":3,\"b\":1}",
+      "sha256": "9a4dcba5aa3e7a8e92715298366fafc7f4ea8e3e08b304200817106dbc066299"
+    },
+    {
+      "name": "only what must be escaped is: quote, backslash, control characters",
+      "json": "{\"s\":\"\\u0022 \\u005c \\u002f \\u0008\\u0009\\u000a\\u000c\\u000d\\u000f\\u001f\"}",
+      "canonical": "{\"s\":\"\\\" \\\\ / \\b\\t\\n\\f\\r\\u000f\\u001f\"}",
+      "sha256": "ca9b9357bebeeac635fcbf2f9fb5ffc4f9c545048e51f6d69fa5013118754c5b"
+    },
+    {
+      "name": "characters some writers escape stay as they are: < > & + ' and U+007F, U+2028",
+      "json": "{\"s\":\"\\u003cb\\u003e \\u0026 \\u002b \\u0027 \\u007f \\u2028\"}",
+      "canonical": "{\"s\":\"<b> & + ' \u007f \u2028\"}",
+      "sha256": "7cd4808a21dc1d9272e665e7ce1e7de00c9a7ea4541feb4e70c3c9684f861ed1"
+    },
+    {
+      "name": "letters outside ASCII are not normalized: one letter, and the same letter in two parts",
+      "json": "{\"one\":\"\\u00e9\",\"two\":\"e\\u0301\"}",
+      "canonical": "{\"one\":\"\u00e9\",\"two\":\"e\u0301\"}",
+      "sha256": "e764a016f0a7e53cae82a743ef186b3c116d5c35db5311d4fada08fdd60c117a"
+    },
+    {
+      "name": "numbers are written as ECMAScript writes them",
+      "json": "[1.0,-0,4.50,2e-3,0.000001,1e-7,0.1,123456789012345]",
+      "canonical": "[1,0,4.5,0.002,0.000001,1e-7,0.1,123456789012345]",
+      "sha256": "9d4b53026cde91da529df34320bb26b4d99e661530b9f11840a5fad1a6185549"
+    },
+    {
+      "name": "the largest whole numbers both sides keep exactly",
+      "json": "[9007199254740991,-9007199254740991]",
+      "canonical": "[9007199254740991,-9007199254740991]",
+      "sha256": "84bad60c1793654a7cdca854230af90af531ecc8f7656e2c7b2bd91890017b37"
+    },
+    {
+      "name": "a number is not its text",
+      "json": "{\"a\":1,\"b\":\"1\"}",
+      "canonical": "{\"a\":1,\"b\":\"1\"}",
+      "sha256": "7a9158dd5da715db589805376a90ec60d0dea050ba44a0dc495f147051ab284e"
+    },
+    {
+      "name": "names that look like whole numbers are ordered as text, not by value",
+      "json": "{\"2\":\"b\",\"10\":\"a\",\"1\":\"c\"}",
+      "canonical": "{\"1\":\"c\",\"10\":\"a\",\"2\":\"b\"}",
+      "sha256": "d388910ec5cf84bc7cc522b20042057db536b6cd28badf6cc85b5799064b0c32"
+    },
+    {
+      "name": "a decimal is written with the fewest digits that read back as the same double",
+      "json": "[0.30000000000000004,0.1000000000000000055511151231257827,4.35,100.0e-2]",
+      "canonical": "[0.30000000000000004,0.1,4.35,1]",
+      "sha256": "e0ae49f01e3950e5295388c86ceea341ad4823c15f0f56f03e950f2a121d5125"
+    },
+    {
+      "name": "the smallest number that is not zero",
+      "json": "[5e-324]",
+      "canonical": "[5e-324]",
+      "sha256": "36ae31cf02ccda095c0e10f6eb921c5c76dc4a045971112fdffbb8bf72329e47"
+    }
+  ],
+  "refuse": [
+    {
+      "name": "a member name twice",
+      "why": "duplicate",
+      "json": "{\"a\":1,\"a\":1}"
+    },
+    {
+      "name": "a member name twice, once written with an escape",
+      "why": "duplicate",
+      "json": "{\"a\":1,\"\\u0061\":2}"
+    },
+    {
+      "name": "a number that is no finite one",
+      "why": "range",
+      "json": "{\"a\":1e400}"
+    },
+    {
+      "name": "text after the value",
+      "why": "syntax",
+      "json": "{} {}"
+    },
+    {
+      "name": "a byte order mark before the value",
+      "why": "mark",
+      "json": "\ufeff{}"
+    },
+    {
+      "name": "half of a surrogate pair in a text",
+      "why": "surrogate",
+      "json": "{\"a\":\"\\ud800\"}"
+    },
+    {
+      "name": "half of a surrogate pair in a member name",
+      "why": "surrogate",
+      "json": "{\"\\udc00\":1}"
+    },
+    {
+      "name": "a whole number past 2^53 - 1: a reader that keeps doubles changes it",
+      "why": "range",
+      "json": "{\"a\":9007199254740993}"
+    },
+    {
+      "name": "a member name twice in an inner object, once written with an escape",
+      "why": "duplicate",
+      "json": "{\"o\":[{\"a\":1,\"\\u0061\":2}]}"
+    },
+    {
+      "name": "a number past 2^53 - 1 that a double holds exactly",
+      "why": "range",
+      "json": "{\"a\":1e20}"
+    },
+    {
+      "name": "a number that reads as zero and is not",
+      "why": "range",
+      "json": "{\"a\":1e-400}"
+    }
+  ]
+}
