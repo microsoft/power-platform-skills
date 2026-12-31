@@ -6207,7 +6207,8 @@ a file the workspace trusts, the SDK seam, a host port):
 that repo's SDK package. This plugin
 ships **self-contained bundles** in `scripts/vendor/` (NOT the SDK source). The runtime the plugin loads is the SDK's
 core (`cds-maker-sdk.core.cjs`, through `scripts/host/sdk-bundle.js`), with its Node adapters
-(`cds-maker-sdk.node.cjs`), declarations (`cds-maker-sdk.d.ts`) and `cds-maker-sdk.provenance.json`. The retired
+(`cds-maker-sdk.node.cjs`), declarations (`cds-maker-sdk.d.ts`), third-party notices (`cds-maker-sdk.notices.txt`) and
+`cds-maker-sdk.provenance.json`. The retired
 single-file bundle is no longer vendored (a test fixture keeps the request trail it sent), and its name `cds-maker-sdk.cjs` is
 not reused. One SDK is vendored, so no file name, banner or build flag carries a version (`sdk-version-label-sweep.test.js`: one
 matcher over every tracked path name and every tracked file's raw bytes, in any extension and binary ones too, with nothing parsed
@@ -6234,7 +6235,10 @@ Before the build tool (`scripts/_vendor-build/build.js`) runs, a maintainer need
 - **To build from sources** (`--from-src`, which `--commit` needs; the committed files were built this way):
   a folder `<deps-dir>` with a plain `npm install` of the SDK's third-party packages, given as `--deps <deps-dir>`. The
   build resolves them from `<deps-dir>/node_modules` and records each version from `<deps-dir>/package-lock.json`. The
-  committed `cds-maker-sdk.provenance.json` lists the versions it used under `thirdPartyPackages`.
+  committed `cds-maker-sdk.provenance.json` lists the versions in that folder under `thirdPartyPackages`. What of them is in
+  the bundle is `bundledPackages`, read from the bundler's own list of inputs; the license text of each is in
+  `cds-maker-sdk.notices.txt`. A bundled package with no license text, or under a license that `_vendor-build/notices.js` does
+  not list as read, refuses the build.
 - **To build from the checkout's `lib/` instead** (no `--from-src`): the SDK built and tested first, from
   the SDK package's folder in the checkout, with `npm run build`, `npm test` and `npm run lint` (Node 20). A `lib/` older than
   the newest `.ts` under `src/` is refused (exit 3).
@@ -6277,9 +6281,9 @@ Before the build tool (`scripts/_vendor-build/build.js`) runs, a maintainer need
 The next uptake is one command, then the same command with `--check`, both from the repository root:
 
 ```bash
-# Re-vendor at an SDK commit. This rewrites the three SDK files in scripts/vendor/ and cds-maker-sdk.provenance.json,
+# Re-vendor at an SDK commit. This rewrites the three SDK files in scripts/vendor/, their notices and cds-maker-sdk.provenance.json,
 # evals/model-apps/sdk/cds-maker-sdk.codes.json, the engine's pin of the safe codes (engine/sdk-safe-codes.json) and
-# pcf's copies of the core and its provenance (plugins/pcf/scripts/vendor/). The shipped builds are read from their commits;
+# pcf's copies of the core, its notices and its provenance (plugins/pcf/scripts/vendor/). The shipped builds are read from their commits;
 # keep --adapter-private-copy (a module's file name) for as long as the build asks for it, and repeat the flag for each module.
 node plugins/model-apps/scripts/_vendor-build/build.js --sdk <sdk-checkout> \
   --from-src --deps <deps-dir> --commit <sha> \

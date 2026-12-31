@@ -128,6 +128,7 @@ test('cds-maker-sdk.provenance.json records the commit and the hash of every ven
     'cds-maker-sdk.core.cjs': record(CORE),
     'cds-maker-sdk.node.cjs': record(NODE),
     'cds-maker-sdk.d.ts': record(DTS),
+    'cds-maker-sdk.notices.txt': record(path.join(VENDOR, 'cds-maker-sdk.notices.txt')),
   });
   assert.deepEqual(fs.readdirSync(VENDOR).filter((name) => /^cds-maker-sdk\.v\d/.test(name)), [], 'no versioned SDK file is vendored');
 });

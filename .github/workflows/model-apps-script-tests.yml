@@ -78,6 +78,7 @@ on:
             - "plugins/pcf/scripts/check-auth.js"
             - "plugins/pcf/scripts/resolve-interaction-mode.js"
             - "plugins/pcf/scripts/vendor/cds-maker-sdk.core.cjs"
+            - "plugins/pcf/scripts/vendor/cds-maker-sdk.notices.txt"
             - "plugins/pcf/scripts/vendor/cds-maker-sdk.provenance.json"
             - "plugins/pcf/scripts/vendor/.gitattributes"
             - "plugins/pcf/scripts/tests/helpers/capability-ledger.js"

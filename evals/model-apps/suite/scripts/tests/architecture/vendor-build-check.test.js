@@ -17,7 +17,7 @@ const { makeTempDir } = require('../helpers/temp-dirs');
 const BUILD_DIR = path.join(PLUGIN_ROOT, 'scripts', '_vendor-build');
 const { resolveCommit, materialise, materialiseSdk } = require('../../../../../../plugins/model-apps/scripts/_vendor-build/sdk-at-commit.js');
 const {
-  checkDifferences, committedState, bodyRecord, codeListText, pinText, CORE_FILE, NODE_FILE, CODES_TABLE, VENDOR, PCF_VENDOR, PCF_COPIES, PIN_FILE,
+  checkDifferences, committedState, bodyRecord, codeListText, pinText, CORE_FILE, NODE_FILE, NOTICES_FILE, CODES_TABLE, VENDOR, PCF_VENDOR, PCF_COPIES, PIN_FILE,
 } = require('../../../../../../plugins/model-apps/scripts/_vendor-build/build-sdk.js');
 const { codeTableDifferences } = require('../../../../../../plugins/model-apps/scripts/_vendor-build/sdk-codes.js');
 const { readSdkTsconfig } = require('../../../../../../plugins/model-apps/scripts/_vendor-build/build-dts.js');
@@ -143,7 +143,7 @@ function reproduced() {
   const pin = { A_CODE: { message: 'First.' } };
   const provenance = { commit: 'aaa', builtAt: '2026-01-01T00:00:00.000Z', esbuildVersion: '0.1.0', files, identityAliases: [] };
   const bodies = { [CORE_FILE]: rec('b1', 8), [NODE_FILE]: rec('b2', 18), 'x.d.ts': rec('3', 30) };
-  const pcf = { [CORE_FILE]: rec('1', 10), 'cds-maker-sdk.provenance.json': rec('p', 5) };
+  const pcf = { [CORE_FILE]: rec('1', 10), [NOTICES_FILE]: rec('n', 7), 'cds-maker-sdk.provenance.json': rec('p', 5) };
   return {
     recorded: clone({ provenance, bodies, codesText: codeListText('aaa', codes), onDisk: files, pcf, pinText: pinText(pin) }),
     built: clone({ provenance: { ...provenance, builtAt: '2026-02-02T00:00:00.000Z' }, bodies, codes: { sdkCommit: 'aaa', codes }, pcf, pin }),
@@ -447,6 +447,8 @@ test('a check of the real committed artifacts names each one altered: a vendored
     ['the verdict of an alias', prov, json((p) => { p.identityAliases[0].compileEquivalent = !p.identityAliases[0].compileEquivalent; })],
     ['the aliases, removed', prov, json((p) => { delete p.identityAliases; })],
     ['the compile evidence', prov, json((p) => { p.compilerEvidence.coreSha256 = '0'.repeat(64); })],
+    ['the PCF notices copy, missing', path.join(dirs.pcfVendor, NOTICES_FILE), () => null],
+    ['the bundled packages', prov, json((p) => { p.bundledPackages = {}; })],
     ['the third-party packages', prov, json((p) => { p.thirdPartyPackages = {}; })],
     ['the pin, one row', dirs.pinFile, json((p) => { const k = Object.keys(p)[0]; p[k].message = `${p[k].message} `; })],
     ['the pin, null', dirs.pinFile, () => 'null\n'],

@@ -81,6 +81,7 @@ its source, so a change here is copied there in the same change.
 - `scripts/resolve-interaction-mode.js`
 - `scripts/vendor/.gitattributes`
 - `scripts/vendor/cds-maker-sdk.core.cjs`
+- `scripts/vendor/cds-maker-sdk.notices.txt`
 - `scripts/vendor/cds-maker-sdk.provenance.json`
 
 ## Every file under scripts/
