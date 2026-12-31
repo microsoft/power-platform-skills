@@ -23,12 +23,14 @@ const { migrateAppSpec, validateAppSpec } = lazyFunctions(() => require('../cont
 const { planSampleData } = lazyFunctions(() => require('../build/live-data-plan.js'));
 
 const ROW_STATES = Object.freeze(['present', 'missing', 'undecided']);
+const DECIDED = Object.freeze(['present', 'missing']); // what an approval's row can be
 const OWNERS = Object.freeze(['app', 'other']);
 // A status reason the rows name, as the live table has it. `differs`: the value or state the spec's author wrote for it, where that is another one.
+// A table leaves the list out where its rows name none that is decided; of one that is not, `undecided` or `stops` says so.
 const STATUS_REASONS = R.list(R.object({
-  reason: R.authored, label: R.requested, value: R.requested, state: R.requested,
-  differs: R.list(R.object({ what: R.engine(['value', 'state']), spec: R.scalar })),
-}));
+  reason: R.authored, label: R.text, value: R.scalar, state: R.count,
+  differs: R.list(R.object({ what: R.engine(['value', 'state']), spec: R.scalar }, { always: ['what', 'spec'] })),
+}, { always: ['reason', 'label', 'value', 'state', 'differs'] }));
 const REASONS = Object.freeze(['forbidden', 'failed', 'partial', 'limit', 'ambiguous', 'no-key', 'value', 'refused', 'no-bulk']);
 
 module.exports = {
@@ -72,39 +74,40 @@ module.exports = {
   },
   // The answer (result-schema.js). Names, row numbers and values of the spec are the caller's own; what the environment said is the ids,
   // the entity set and the option labels in `approval`, which the caller asked for. A failed read is a reason of the closed list, never its text.
+  // A person approves by this answer, so it says what is always there: a plan that lost a part, or an approval beside another status, is no answer.
   result: R.object({
     status: R.engine(['ready', 'nothing', 'stops', 'undecided']),
     tables: R.list(R.object({
       table: R.authored,
-      exists: R.boolean,
+      exists: R.boolean, // this, `owner` and `key` are left out while they are not known; `undecided` or `stops` then says why
       owner: R.engine(OWNERS),
       key: R.authored,
       stops: R.list(R.engine(['table-missing', 'rows-refused', 'column-not-secured', 'status-reason', 'bulk-not-supported', 'status-inactive'])),
       statusReasons: STATUS_REASONS,
-      undecided: R.list(R.object({ what: R.engine(['table', 'owner', 'key', 'columns', 'rows', 'values']), why: R.engine(REASONS) })),
-      rows: R.list(R.object({ row: R.count, state: R.engine(ROW_STATES), why: R.engine(REASONS) })),
-    })),
+      undecided: R.list(R.object({ what: R.engine(['table', 'owner', 'key', 'columns', 'rows', 'values']), why: R.engine(REASONS) }, { always: ['what', 'why'] })),
+      rows: R.list(R.object({ row: R.count, state: R.engine(ROW_STATES), why: R.engine(REASONS) }, { always: ['row', 'state'], only: { by: 'state', of: { undecided: ['why'] } } })),
+    }, { always: ['table', 'stops', 'undecided', 'rows'] })),
     approval: R.object({
-      environment: R.requested,
+      environment: R.text,
       app: R.authored,
       solution: R.authored,
       tables: R.list(R.object({
         table: R.authored,
-        tableId: R.requested,
-        entitySet: R.requested,
+        tableId: R.guid,
+        entitySet: R.text,
         owner: R.engine(OWNERS),
         key: R.authored,
-        options: R.list(R.object({ column: R.authored, value: R.scalar, label: R.requested })), // a value may be negative
+        options: R.list(R.object({ column: R.authored, value: R.scalar, label: R.text }, { always: ['column', 'value', 'label'] })), // a value may be negative
         statusReasons: STATUS_REASONS,
         rows: R.list(R.object({
           row: R.count,
-          state: R.engine(ROW_STATES),
+          state: R.engine(DECIDED),
           key: R.authored,
-          id: R.requested,
-          send: R.requested,
-          parents: R.list(R.object({ lookup: R.authored, table: R.authored, row: R.count })),
-        })),
-      })),
-    }),
-  }),
+          id: R.guid,
+          send: R.record,
+          parents: R.list(R.object({ lookup: R.authored, table: R.authored, row: R.count }, { always: ['lookup', 'table', 'row'] })),
+        }, { always: ['row', 'state', 'key'], only: { by: 'state', of: { present: ['id'], missing: ['send', 'parents'] } } })),
+      }, { always: ['table', 'tableId', 'entitySet', 'owner', 'key', 'options', 'rows'] })),
+    }, { always: ['environment', 'app', 'solution', 'tables'] }),
+  }, { always: ['status', 'tables'], only: { by: 'status', of: { ready: ['approval'] } } }),
 };

@@ -32,8 +32,8 @@ const UNSUPPORTED_RESULT = R.list(R.object({
   item: R.authored,
   count: R.count,
   message: R.authored,
-  options: R.list(R.object({ action: R.engine(['remove', 'change', 'local']), text: R.authored })),
-}));
+  options: R.list(R.object({ action: R.engine(['remove', 'change', 'local']), text: R.authored }, { always: ['action', 'text'] })),
+}, { always: ['code', 'kind', 'id', 'path', 'count', 'message', 'options'] })); // `item` where the spec names the entry
 
 const FEATURES = new Map(SPEC_FEATURES.map((f) => [f.key, f]));
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);

@@ -55,5 +55,5 @@ module.exports = {
     schemaVersion: R.scalar,
     errors: R.findings('SPEC', 'ERROR'),
     warnings: R.findings('SPEC', 'WARNING'),
-  }),
+  }, { always: ['ok', 'errors', 'warnings'] }), // a profile or version the caller gave in another form than text or a number is not echoed
 };

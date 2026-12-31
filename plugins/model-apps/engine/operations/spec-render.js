@@ -138,7 +138,7 @@ module.exports = {
     text: R.authored,
     markdown: R.authored,
     gaps: R.list(R.authored),
-  }),
+  }, { always: ['view'], only: { by: 'view', of: { app: ['text'], form: ['text'], doc: ['markdown', 'gaps'] } } }),
   VIEWS,
   safeAppAccess,
   renderDoc,

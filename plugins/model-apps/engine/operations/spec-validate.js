@@ -46,6 +46,6 @@ module.exports = {
     profile: R.engine(VALIDATION_PROFILES),
     errors: R.findings('SPEC', 'ERROR'),
     warnings: R.findings('SPEC', 'WARNING'),
-  }),
+  }, { always: ['ok', 'profile', 'errors', 'warnings'] }),
   VALIDATION_PROFILES,
 };
