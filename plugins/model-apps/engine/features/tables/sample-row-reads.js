@@ -3,7 +3,7 @@
 // does not say is, in words, and which refusal of an insert is a duplicate's. It decides nothing of what is added.
 const { sampleRowsResolved } = require('../../contract/app-spec.js');
 const { sampleRowKeyToDeclare } = require('../../contract/sample-row-key.js');
-const { odataLit } = require('../../contract/odata.js');
+const { odataLit, odataFilterLiteral } = require('../../contract/odata.js');
 const { requestClientOf, failureChain, answerFailure } = require('../../transport/dataverse-requests.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { RETRY, retryPolicyFor } = require('../../transport/retry-policy.js');
@@ -29,6 +29,19 @@ async function tableOf(client, logical, also = null) {
   if (!ok(table) || !table.body.EntitySetName || !table.body.PrimaryIdAttribute) return { unread: { status: table && table.status } };
   // Its MetadataId comes back whatever is asked for: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-metadata-web-api#query-the-entitymetadata-entity-type
   return { set: table.body.EntitySetName, id: table.body.PrimaryIdAttribute, metadataId: table.body.MetadataId, ...(also === null ? {} : { definition: table.body }) };
+}
+
+// Whether a table is there, by the list of tables filtered to its name (lower case), and by nothing else: a table Dataverse does not have is 200 with no row (live),
+//   GET /EntityDefinitions?$select=LogicalName&$filter=LogicalName eq 'contoso_item'   ->   { "value": [] }
+// and only that whole, empty list is the proof that it is not there. A 404 of its definition is none: a gateway gives one too, and which of them is the platform's word
+// for a missing table only its message says, in the environment's base language. `select` takes names of plain values only, never a label (entity-provision.js findExistingTable).
+const tableListPath = (logical, select = 'LogicalName') => `/EntityDefinitions?$select=${select}&$filter=LogicalName eq ${odataFilterLiteral(logical)}`;
+// { absent: true }, { row } of the table, or {} for an answer that says neither.
+function listedTable(answer, logical) {
+  if (!ok(answer) || answer.status !== 200 || !Array.isArray(answer.body.value) || goesOn(answer.body)) return {};
+  const [row, ...more] = answer.body.value;
+  if (row === undefined) return { absent: true };
+  return !more.length && row && lower(row.LogicalName) === logical ? { row } : {};
 }
 
 const ownFacts = (table) => ({ set: table.set, id: table.id, metadataId: table.metadataId, tableType: table.definition.TableType });
@@ -118,4 +131,4 @@ const leaveOrEmpty = (e, problem, hidden = false) => `Run it without --sample-da
 
 const parentsOf = (records) => records.flatMap((row) => [].concat((row && row.$parent) || [], (row && row.$parents) || [])).filter((b) => b && b.entity);
 
-module.exports = { keyOf, runEnded, goesOn, ok, tableOf, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, toHaveAll, leaveOrEmpty, parentsOf };
+module.exports = { keyOf, runEnded, goesOn, ok, tableOf, tableListPath, listedTable, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, toHaveAll, leaveOrEmpty, parentsOf };

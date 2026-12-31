@@ -95,7 +95,7 @@ const { errMsg } = require('../support/err-msg.js');
 const { createPageOwnershipRecords } = require('../state/page-ownership-records.js');
 const { takePorts } = require('../support/required-ports.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../features/app/app-sitemap-dangling.js');
-const { guardedHandlers, tableProvenGone, stillGone, foundAfterAll } = require('./guarded.js');
+const { guardedHandlers, tableProvenGone, goneTables, stillGone, foundAfterAll } = require('./guarded.js');
 const { restoreStockMainForm } = require('./stock-main-form.js');
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
@@ -987,7 +987,7 @@ function createTeardownApply(ports) {
         // resolveArtifact returned every match and del() deleted each). resolveExistingFormId returns the ONE
         // intended form (null if absent -> nothing to delete; throws on a residual (entity,type,name) collision
         // -> teardown halts fail-closed rather than delete an arbitrary form).
-        const id = await resolveExistingFormId(sdk, { entityLogicalName: target.entity, name: target.name, formType: target.formType, formId: target.formId });
+        const id = await resolveExistingFormId(sdk, { entityLogicalName: target.entity, name: target.name, formType: target.formType, formId: target.formId }, { tableNotInCache: 'fail' }); // the runner's to prove (tableProvenGone)
         return id ? [{ id, name: target.name, entity: target.entity, isMain: target.isMain }] : [];
       },
       async del(sdk, item) {
@@ -1087,7 +1087,7 @@ function createTeardownApply(ports) {
             recordDeferredResetPublish(ctx, item.id, partial);
             // Best-effort exactly as before: a reset failure is swallowed, because the relationship
             // delete that follows is what reports the actionable leftover.
-            return { noView: isNotFound(err) && !partial };
+            return { noView: (isNotFound(err) || serviceCodeOf(err) === '0x80041102') && !partial };
           }
         }
         return undefined;
@@ -1382,7 +1382,7 @@ function createTeardownApply(ports) {
     const deferredForms = [];
     // The tables this run deleted, or found already gone: lower-cased logical names.
     const tablesGone = new Set();
-    const provenGone = new Map(); // of a table whose guarded find failed: whether a read then proved it gone, by logical name (tableProvenGone)
+    const provenGone = goneTables(plan, spec); // of a table whose find failed: whether a read then proved it gone, by logical name (tableProvenGone)
     const settleDeferredForms = async () => {
       let cleared = false;
       for (const d of deferredForms.splice(0)) {
@@ -1444,13 +1444,13 @@ function createTeardownApply(ports) {
           if (prepared && prepared.error) throw prepared.error;
           resolved = prepared ? prepared.resolved : stillGone(step, await guard.effect('read', () => handler.resolve(sdk, step.target)), provenGone);
         } catch (resolveErr) {
-          // Resolving forms/charts/views filters by an entity's typecode; if that entity was never
-          // created (partial build) or is already gone, Dataverse answers 400 "entity ... not found
-          // in the MetadataCache". There is nothing to delete - treat it as an empty resolution. A resolver
-          // marks an error `failClosed` when not being able to look is itself the failure (the dashboard
-          // ownership read): its message may quote a "not found", but it must never read as nothing there. Nor a guarded step's failed find (resolveUnprovenError), unless its table is proven gone (tableProvenGone).
-          if (handler.guarded === true ? (await guard.effect('read', () => tableProvenGone(sdk, step.target.entity, resolveErr, provenGone))) !== true : resolveErr && resolveErr.stopsTeardown === true) throw guard.raise(resolveUnprovenError(step, resolveErr)); // a role inventory that cannot be read whole stops the run on either route (settleRoleRows)
-          if (isNotFound(resolveErr) && !resolveErr.failClosed) { resolved = []; } else { throw resolveErr; }
+          // Resolving forms/charts/views filters by an entity's typecode; if that entity was never created (partial build) or is already gone, Dataverse answers 400
+          // "entity ... not found in the MetadataCache". There is nothing to delete - treat it as an empty resolution. A resolver marks an error `failClosed` when not being able to
+          // look is itself the failure (the dashboard ownership read): its message may quote a "not found", but it must never read as nothing there. Nor a guarded step's failed find
+          // (resolveUnprovenError), unless its table is proven gone. The proof is asked for where the find's words do not say it: a guarded step's, or in another base language.
+          const gone = (handler.guarded === true || !isNotFound(resolveErr)) && (await guard.effect('read', () => tableProvenGone(sdk, step.target.entity, resolveErr, provenGone))) === true;
+          if (!gone && (handler.guarded === true || (resolveErr && resolveErr.stopsTeardown === true))) throw guard.raise(resolveUnprovenError(step, resolveErr)); // a role inventory that cannot be read whole stops the run on either route (settleRoleRows)
+          if (gone || (isNotFound(resolveErr) && !resolveErr.failClosed)) { resolved = []; } else { throw resolveErr; }
         }
         if (handler.guarded === true && guardedListing(resolved) === null) throw guard.raise(resolveUnprovenError(step, resolved && typeof resolved === 'object' && resolved.readError ? new Error(String(resolved.readError)) : null)); // `{}`, null, `kept: [{}]`: no listing, never "nothing there"
         // resolve returns either an array of items, or `{ items, skipReason }` when the step is

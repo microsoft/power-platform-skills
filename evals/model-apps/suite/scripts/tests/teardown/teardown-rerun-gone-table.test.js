@@ -19,29 +19,35 @@ const SPEC = {
   views: [{ name: 'Open items', entity: 'new_Item' }, { name: 'All items', entity: 'new_Item' }],
   charts: [{ name: 'Items by name', entity: 'new_Item' }],
 };
+const ORDER_ITEMS = { type: 'OneToMany', referenced: 'new_Order', referencing: 'new_Item', lookup: { schemaName: 'new_OrderId', displayName: 'Order' } };
 const odata = (status, code, message) => ({ status, headers: {}, body: { error: { code, message } } });
 const notInCache = (table) => odata(400, '0x80041102', `The entity with a name = '${table}' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 9495075 and timestamp 9495075`);
 const LOST = odata(500, '0x80040251', 'There is no active transaction. This error is usually caused by custom plug-ins that ignore errors from service calls and continue processing.');
 
-// Dataverse's own answer to a read of a table it does not have, and to the delete of one (both live).
-const noTable = (table) => odata(404, '0x80060888', `EntityMetadata With Id = LogicalName='${table}' does not exist.`);
-const noTableToDelete = (table) => odata(404, '0x80040217', `Could not find an entity with specified entity logicalname: ${table}`);
+// The table's own list, filtered by its name: what Dataverse answers when it has no such table is an empty one (live), in every language.
+const LIST = "/EntityDefinitions?$select=LogicalName&$filter=LogicalName eq 'new_item'";
+const listOf = (tables, more = {}) => ({ status: 200, headers: {}, body: { ...more, value: tables.map((t) => ({ LogicalName: t, MetadataId: RULE_ID })) } });
+// The words of a base language that is not English. The codes and the statuses are the same.
+const inSpanish = (answer) => (answer && answer.body && answer.body.error ? { ...answer, body: { error: { ...answer.body.error, message: 'La entidad no se ha encontrado.' } } } : answer);
 
-// `tableRead`: what the read of one table by its name answers for a table that is gone, instead of the platform's 404. `stale(at)`: whether a server
-// that has not caught up answers the read `at` of a table that IS there as if it were not.
-async function world({ tableRead, stale = () => false, spec = SPEC } = {}) {
+// `tableList`: what the filtered list of a table that is gone answers, instead of an empty one. `stale(at)`: whether a server that has not caught up
+// answers the read `at` of a table that IS there as if it were not. `words`: how an answer is worded.
+async function world({ tableList, stale = () => false, spec = SPEC, words = (answer) => answer } = {}) {
   const fake = createFakeDataverse({ entities: { new_order: { attributes: { new_name: 'String' } }, new_item: { attributes: { new_name: 'String' } } } });
   const state = { tables: new Set(['new_order', 'new_item']), rule: true, ruleDeletes: [LOST], sent: [] };
   const answer = (method, url) => {
     const at = decodeURIComponent(url.replace(/\+/g, ' ')).replace(/^.*\/api\/data\/v[\d.]+/, '');
     state.sent.push(`${method} ${at}`);
     const named = /^\/EntityDefinitions\(LogicalName='(new_\w+)'\)/.exec(at);
-    if (named && method === 'DELETE') return state.tables.delete(named[1]) ? { status: 204, headers: {}, body: {} } : noTableToDelete(named[1]);
-    if (named && !state.tables.has(named[1])) return tableRead ? tableRead() : noTable(named[1]);
-    if (method === 'GET' && stale(at)) return named ? noTable(named[1]) : notInCache('new_item');
+    if (named && method === 'DELETE') return state.tables.delete(named[1]) ? { status: 204, headers: {}, body: {} } : odata(404, '0x80040217', `Could not find an entity with specified entity logicalname: ${named[1]}`);
+    if (named && !state.tables.has(named[1])) return odata(404, '0x80060888', `EntityMetadata With Id = LogicalName='${named[1]}' does not exist.`);
+    if (method === 'GET' && stale(at)) return at === LIST ? listOf([]) : notInCache('new_item');
+    if (at === LIST) return state.tables.has('new_item') ? listOf(['new_item']) : tableList ? tableList() : listOf([]);
     if (method === 'GET' && at.startsWith('/EntityDefinitions?')) {
       return { status: 200, headers: {}, body: { value: [...state.tables, 'account'].map((t) => ({ LogicalName: t, SchemaName: t, EntitySetName: `${t}s`, IsCustomEntity: t !== 'account' })) } };
     }
+    // No relationship of a table that is gone is left.
+    if (method === 'GET' && at.startsWith('/RelationshipDefinitions')) return { status: 200, headers: {}, body: { value: [] } };
     const typed = /(?:returnedtypecode|primaryentitytypecode|objecttypecode|primaryentity) eq '(new_\w+)'/.exec(at);
     if (typed && !state.tables.has(typed[1])) return notInCache(typed[1]);
     if (at.startsWith('/workflows')) {
@@ -54,7 +60,7 @@ async function world({ tableRead, stale = () => false, spec = SPEC } = {}) {
     return null;
   };
   const httpClient = { ...fake.httpClient };
-  for (const verb of ['get', 'delete']) httpClient[verb] = async (url, options) => answer(verb.toUpperCase(), url) || fake.httpClient[verb](url, options);
+  for (const verb of ['get', 'delete']) httpClient[verb] = async (url, options) => words(answer(verb.toUpperCase(), url)) || fake.httpClient[verb](url, options);
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('teardown-rerun-')), instanceUrl: ENV, httpClient });
   await sdk.initWorkspace();
   const fetchxml = '<fetch><entity name="new_item"><attribute name="new_name"/></entity></fetch>';
@@ -74,8 +80,7 @@ async function world({ tableRead, stale = () => false, spec = SPEC } = {}) {
   return { state, run, fake };
 }
 
-// The teardown's own read; the SDK's table delete makes one of its own, of another shape.
-const tableReads = (sent) => sent.filter((s) => s === "GET /EntityDefinitions(LogicalName='new_item')?$select=LogicalName");
+const tableReads = (sent) => sent.filter((s) => s === `GET ${LIST}`);
 
 test('REAL BUNDLE: a teardown that kept the table of a failed rule and deleted another one is finished by the next run', async () => {
   const { state, run } = await world();
@@ -99,17 +104,19 @@ test('REAL BUNDLE: a teardown that kept the table of a failed rule and deleted a
   assert.strictEqual(tableReads(again.sent).length, 1, 'one read of the table that is gone, whatever hung on it');
 });
 
-for (const [what, tableRead] of [
-  ['the table is there', () => ({ status: 200, headers: {}, body: { LogicalName: 'new_item' } })],
+for (const [what, tableList] of [
+  ['the table is there', () => listOf(['new_item'])],
+  ['the list is not whole: it names a next page', () => listOf([], { '@odata.nextLink': `${ORG}/EntityDefinitions?$skiptoken=1` })],
+  ['the list is not whole: more rows exist', () => listOf([], { '@Microsoft.Dynamics.CRM.morerecords': true })],
+  ['an answer that is no list', () => ({ status: 200, headers: {}, body: {} })],
+  ['no content', () => ({ status: 204, headers: {}, body: undefined })],
   ['the read is denied', () => odata(403, '0x80040220', 'Principal user is missing prvReadEntity privilege')],
   ['the service is not available', () => odata(503, '0x80072321', 'Service Unavailable')],
-  ['a proxy answers 404 with a page of its own', () => ({ status: 404, headers: {}, body: '<html><body>Not found</body></html>' })],
-  ['the platform cannot read the address, by the same code', () => odata(404, '0x80060888', "Resource not found for the segment 'EntityDefinitions'.")],
-  ['the answer is about another table', () => noTable('new_items')],
+  ['a 404, whatever it says', () => odata(404, '0x80060888', "EntityMetadata With Id = LogicalName='new_item' does not exist.")],
   ['the read fails', () => { throw new Error('socket hang up'); }],
 ]) {
   test(`REAL BUNDLE: a table whose views cannot be read still stops the run when nothing proves it gone: ${what}`, async () => {
-    const { state, run } = await world({ tableRead });
+    const { state, run } = await world({ tableList });
     await run();
     const again = await run();
     assert.strictEqual(again.result.ok, false);
@@ -122,7 +129,7 @@ for (const [what, tableRead] of [
 // Both answers can come from a server that has not caught up, about a table that is there. A later read of the run that finds the table says so, and the
 // table is not deleted with charts and views the run passed over.
 const CHART = 'chart "Items by name" (new_Item)';
-const isTableRead = (at) => at === "/EntityDefinitions(LogicalName='new_item')?$select=LogicalName";
+const isTableRead = (at) => at === LIST;
 const LATER = /answered earlier in this run that table 'new_item' does not exist, and now that it is there/;
 for (const [what, stale, at] of [
   ['the next find of one of its views is answered', (r) => /^\/savedqueryvisualizations/.test(r) || isTableRead(r), 'view "Open items" (new_Item)'],
@@ -141,7 +148,7 @@ for (const [what, stale, at] of [
 }
 
 test('REAL BUNDLE: a default view found on a table read as gone stops the run before its relationship and the table are deleted', async () => {
-  const spec = { ...SPEC, relationships: [{ type: 'OneToMany', referenced: 'new_Order', referencing: 'new_Item', lookup: { schemaName: 'new_OrderId', displayName: 'Order' } }] };
+  const spec = { ...SPEC, relationships: [ORDER_ITEMS] };
   const { state, run, fake } = await world({ spec, stale: (r) => /^\/savedqueryvisualizations\?|^\/savedqueries\?.*name eq/.test(r) || isTableRead(r) });
   fake.seedDefaultViews('new_item', 'Items');
   state.ruleDeletes = [];
@@ -149,4 +156,50 @@ test('REAL BUNDLE: a default view found on a table read as gone stops the run be
   assert.deepStrictEqual(result.survivors.map((r) => r.step), ['reset default views for new_item (drop parent lookups)'], lines.join('\n'));
   assert.match(result.errors.at(-1).message, LATER);
   assert.deepStrictEqual(sent.filter((r) => /^DELETE/.test(r)), [`DELETE /workflows(${RULE_ID})`], 'only the rule, which came first');
+});
+
+// Nothing is decided by the words of an answer: the base language of the environment is not English in most of the world.
+test('REAL BUNDLE: the next run finishes in an environment of another base language too: rules, forms, charts, views and default views of a table that is gone', async () => {
+  const spec = { ...SPEC, forms: [{ name: 'Item', entity: 'new_Item' }], businessRules: [...SPEC.businessRules, { name: 'Lock items', entity: 'new_Item' }], relationships: [ORDER_ITEMS] };
+  const { state, run } = await world({ spec, words: inSpanish });
+  state.tables.delete('new_item');
+  state.ruleDeletes = [];
+  const { result, sent, lines } = await run();
+  assert.deepStrictEqual(result.errors, [], lines.join('\n'));
+  assert.strictEqual(result.ok, true);
+  assert.deepStrictEqual([...state.tables], []);
+  assert.strictEqual(tableReads(sent).length, 1);
+});
+
+// Right after a table is made, or deleted, the answers go back and forth for some seconds (live), so one good answer outweighs the bad ones after it.
+test('REAL BUNDLE: a table that a find of this run already read is never taken for gone, and its list is not asked for', async () => {
+  const spec = { ...SPEC, forms: [{ name: 'Item', entity: 'new_Item' }] };
+  const { state, run } = await world({ spec, stale: (r) => /^\/savedqueryvisualizations\?/.test(r) || isTableRead(r) });
+  state.ruleDeletes = [];
+  const { result, sent, lines } = await run();
+  assert.deepStrictEqual((result.survivors || []).map((r) => r.step), [CHART], lines.join('\n'));
+  assert.strictEqual(tableReads(sent).length, 0);
+  assert.deepStrictEqual([...state.tables], ['new_order', 'new_item']);
+});
+
+test('REAL BUNDLE: a form find that says the table is not known is no proof by itself: without the list the run stops there', async () => {
+  const spec = { ...SPEC, forms: [{ name: 'Item', entity: 'new_Item' }] };
+  const { state, run } = await world({ spec, stale: (r) => /^\/systemforms\?/.test(r) });
+  state.ruleDeletes = [];
+  const { result, lines } = await run();
+  assert.deepStrictEqual((result.survivors || []).map((r) => r.step), ['form "Item" (new_Item)'], lines.join('\n'));
+  assert.deepStrictEqual([...state.tables], ['new_order', 'new_item']);
+});
+
+test('REAL BUNDLE: no relationship of a table read as gone is deleted before the table is settled', async () => {
+  // The table that was read as gone is the one looked up, whose default views the plan does not reset.
+  const spec = { ...SPEC, relationships: [{ ...ORDER_ITEMS, referenced: 'new_Item', referencing: 'new_Order', lookup: { schemaName: 'new_ItemId', displayName: 'Item' } }] };
+  const stale = (r) => /^\/savedquer(yvisualizations|ies)\?.*name eq/.test(r) || isTableRead(r);
+  const { state, run } = await world({ spec, stale });
+  state.ruleDeletes = [];
+  const { result, sent, lines } = await run();
+  assert.deepStrictEqual(result.survivors.map((r) => r.step), ['table new_Item'], lines.join('\n'));
+  assert.deepStrictEqual(sent.filter((r) => /RelationshipDefinitions/.test(r)), [], 'the relationship is not even looked up');
+  assert.ok(result.skipped.some((l) => /^relationship .*not attempted/.test(l)), result.skipped.join('\n'));
+  assert.ok(state.tables.has('new_item'));
 });

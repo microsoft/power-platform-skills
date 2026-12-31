@@ -66,8 +66,9 @@ async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent
     // But the same answer (code 0x80041102) is also the platform's metadata-cache LAG on a table that exists and was created moments
     // ago (#796), so the answer alone never proves the table, and with it the form, absent. `tableNotInCache` says what the caller makes
     // of it:
-    //   'absent' (the default): null, as above - for a caller that only reads and writes nothing on a miss (verify, teardown);
-    //   'fail': the failure as it came - the build's form step, where a null would create a second form of the same name;
+    //   'absent' (the default): null, as above - for a caller that only reads and writes nothing on a miss (verify);
+    //   'fail': the failure as it came - the build's form step, where a null would create a second form of the same name, and the teardown, whose
+    //     runner asks for the proof itself;
     //   a function: the caller's own proof that the table is absent (`await tableNotInCache(err)` answers true) - the preflight,
     //     which must not skip its removal gate for a form that is there; anything but a proof of absence keeps the failure.
     if (err && /not found in the MetadataCache/i.test(String(err.message || ''))) {
