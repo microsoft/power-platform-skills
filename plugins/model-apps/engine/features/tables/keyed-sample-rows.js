@@ -4,6 +4,7 @@
 // And the stop where no id can (keepOnce). Loaded only by a run that has such rows.
 const { sampleRecordsFor, sampleRowKeyResolved, dashboardNameKey } = require('../../contract/app-spec.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
+const { odataGuid } = require('../../contract/odata-guid.js');
 const { idText } = require('../../transport/insert-outcome.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { RETRY } = require('../../transport/retry-policy.js');
@@ -11,9 +12,10 @@ const { sampleRowKeyAdvice } = require('../../contract/sample-row-key.js');
 const { refusal } = require('../../support/refusal.js');
 const { keyFoldOf, SAMPLE_DATA_MATCH_AMBIGUOUS } = require('./sample-key-answers.js');
 const { hashedId } = require('./sample-row-ids.js');
-const { runEnded, whyUnread, unreadHalt, answeredRefusal, refusedAsDuplicate, toldBySql, tableOf, ownFacts, keyOf, parentsOf, presentIds, written, unread, lookUpRows } = require('./sample-row-reads.js');
+const { runEnded, goesOn, ok, whyUnread, unreadHalt, answeredRefusal, refusedAsDuplicate, toldBySql, tableOf, ownFacts, keyOf, parentsOf, presentIds, written, unread, lookUpRows } = require('./sample-row-reads.js');
 
 const lower = (name) => String(name).toLowerCase();
+const IDS_TO_A_READ = 100; // some 10 KB of address at most: Dataverse takes a request line of 32 KB
 const KEYED = 'model-apps/sample-rows/keyed/v1'; // the first line of the text an id is the hash of (sample-row-ids.js)
 
 // What an id takes of a key's value: two values give the same exactly when Dataverse, whose `eq` the rows are looked up with, was measured to take them as one (app-spec.js dashboardNameKey). That fold takes
@@ -41,51 +43,94 @@ async function factsOf(provision, e, facts, stage = 'rows') {
 
 /**
  * The rows of table `e`, `made` what is known of it when this run made it: { giveIds, thereAfter }, or null for a table whose rows get no id (not Standard: nothing refuses a second insert whole).
- * `who` is a reader of WhoAmI's answer (identityReader), `entitySetFor` answers a table's set, and `sayThere(count)` warns that another build's rows count as added.
+ * `who` is a reader of WhoAmI's answer (identityReader), `entitySetFor` answers a table's set, `sayThere(count)` warns that another build's rows count as added, and `say` takes any other warning.
  */
-async function keyedRows(provision, { e, facts, made, who, entitySetFor, sayThere }) {
+async function keyedRows(provision, { e, facts, made, who, entitySetFor, sayThere, say }) {
   const table = made || await factsOf(provision, e, facts);
   if (!table || table.tableType !== 'Standard' || !idText(table.metadataId)) return null;
   const own = { organizationId: (await who()).OrganizationId, metadataId: table.metadataId, table: lower(e.schemaName) };
   if (!idText(own.organizationId)) return null;
   let group;
+  const given = new Map(); // the place of each row this run gave an id -> that id
+  // What `ask(client, set)` read of the table after a refusal; a read that is no whole answer stops the run, to be run again.
+  const readAfter = async (ask) => {
+    let read;
+    try { read = await ask(requestClientOf(provision), table.set || await entitySetFor(own.table)); } catch (thrown) {
+      if (runEnded(thrown) || (thrown && thrown.code === SAMPLE_DATA_MATCH_AMBIGUOUS)) throw thrown;
+      read = { unread: { thrown, status: thrown && thrown.statusCode } };
+    }
+    if (!read.unread) return read;
+    const why = whyUnread(read.unread, 'the answer was not a list of its rows');
+    throw unreadHalt(`Dataverse refused the sample rows of ${e.schemaName} as duplicates, and whether they are there could not be read (${why}). None of them was added. Run the command again once the environment answers.`, read.unread, why);
+  };
+  // The rows there are under the ids of the rows at `places`: [place, id, the key it has now] each, IDS_TO_A_READ to a request.
+  //   GET /contoso_entries?$select=contoso_entryid,contoso_name&$filter=contoso_entryid eq <id> or contoso_entryid eq <id>
+  const keysUnder = async (places, column) => {
+    const under = [];
+    for (let from = 0; from < places.length; from += IDS_TO_A_READ) {
+      const some = new Map(places.slice(from, from + IDS_TO_A_READ).map((i) => [given.get(i), i]));
+      const page = await readAfter(async (client, set) => {
+        const res = await client.get(`/${set}?$select=${table.id},${column}&$filter=${[...some.keys()].map((id) => `${table.id} eq ${odataGuid(id)}`).join(' or ')}`);
+        return ok(res) && Array.isArray(res.body.value) && !goesOn(res.body) ? { rows: res.body.value } : { unread: { status: res && res.status } };
+      });
+      for (const row of page.rows) {
+        const id = lower(idText(row && row[table.id]));
+        if (some.has(id)) under.push([some.get(id), id, String(row[column] ?? '')]);
+      }
+    }
+    return under;
+  };
   return {
     /**
      * Puts an id on each row of the seed group that states none. It is of the key's value alone (keyValue): the row is looked up by that value,
      * so another build that adds it, whatever else its spec says, is to be refused.
      */
-    giveIds(given) {
-      group = given;
-      for (const { body } of group.records) {
-        if (!Object.keys(body).some((column) => lower(column) === lower(table.id))) body[table.id] = hashedId(KEYED, own, group.matchOn, ...keyValue(String(body[lower(group.matchOn)])));
-      }
+    giveIds(rows) {
+      group = rows;
+      group.records.forEach(({ body }, i) => {
+        if (Object.keys(body).some((column) => lower(column) === lower(table.id))) return;
+        body[table.id] = hashedId(KEYED, own, group.matchOn, ...keyValue(String(body[lower(group.matchOn)])));
+        given.set(i, body[table.id]);
+      });
     },
     /**
-     * The ids of the rows at `wave` when their insert was refused (`refused`, insert-outcome.js insertAnswer) as one of rows that are there: found by their key now, by the lookup the step makes.
-     * Null when the refusal is another one, and the step ends on it. Not all found: the build stops, since the insert cannot be sent again as it is.
+     * What the step's `seed(records, options, wave)` answers, `{ createdIds }` with each row's id, when its insert was refused (`refused`, insert-outcome.js insertAnswer) as one of rows that are there. Such an insert was
+     * undone whole. A row is there when its key finds it now, by the lookup the step makes, or when the row under its id has another key: somebody renamed the row a build added. That one is left as it is and counts as added,
+     * and the others that are not there are sent again without it, in one insert. `before`: what the lookup ahead of the insert found; `undone(came)` is told how many rows came since.
+     * Null when the refusal is another one, and the step ends on it. The build stops at a row that neither shows, unless a renamed one explains the refusal, and at a renamed one that is another row of the spec now.
      */
-    async thereAfter(refused, wave) {
+    async thereAfter(refused, [records, options, wave], before, seed, undone) {
       if (!answeredRefusal(refused) || !refusedAsDuplicate(refused)) return null;
       const keyFold = keyFoldOf(group, e.schemaName);
-      let read;
-      try { read = await lookUpRows(requestClientOf(provision), { set: table.set || await entitySetFor(own.table), id: table.id }, keyFold); } catch (thrown) {
-        if (runEnded(thrown) || (thrown && thrown.code === SAMPLE_DATA_MATCH_AMBIGUOUS)) throw thrown;
-        read = { unread: { thrown, status: thrown && thrown.statusCode } };
+      const read = await readAfter(async (client, set) => lookUpRows(client, { set, id: table.id }, keyFold));
+      const ids = read.ids.map((id) => idText(id));
+      const byKey = new Set(ids.filter(Boolean).map(lower));
+      const sent = wave.filter((i) => !before.has(keyFold.keys[i]));
+      const underIds = await keysUnder(sent.filter((i) => !ids[i] && given.has(i)), keyFold.column);
+      const renamed = [];
+      let another = null; // a renamed row that is another row of the spec
+      for (const [i, id, now] of underIds) {
+        const named = keyFold.byFold.get(dashboardNameKey(now));
+        if (now.toLowerCase() === keyFold.keys[i]) ids[i] = id; // it came after the lookup
+        else if (byKey.has(id) || (named && named.row !== i)) another = another || [i, now];
+        else if (!named) { ids[i] = id; renamed.push([i, now]); } // else a key that keyValue takes for its own, and the lookup did not find: which row it is is not known
       }
-      if (read.unread) {
-        const why = whyUnread(read.unread, 'the answer was not a list of its rows');
-        throw unreadHalt(`Dataverse refused the sample rows of ${e.schemaName} as duplicates, and whether they are there could not be read (${why}). None of them was added. Run the command again once the environment answers.`, read.unread, why);
+      const rest = sent.filter((i) => !ids[i]);
+      const came = sent.length - rest.length - renamed.length;
+      if (rest.length === sent.length && !another && toldBySql(refused)) return null; // no row explains it, so another rule refused them
+      const { column, valueOfRow } = keyFold;
+      const more = (list) => (list.length > 10 ? ` and ${list.length - 10} more` : '');
+      if (another || (rest.length && !renamed.length)) {
+        throw refusal(`Dataverse refused the ${sent.length} sample row(s) this build sent for ${e.schemaName} as duplicates of rows that are there, and added none of them. ${came ? `${came} of them ${came === 1 ? 'is' : 'are'} there now. ` : ''}`
+          + (another ? `The row a build added for '${valueOfRow[another[0]]}' now has the ${column} '${another[1]}', which is another sample row's. The same command again stops here too: give that row its ${column} back, or give the sample row another one in the App Spec. Or run the command without --sample-data.`
+            : `Not found: ${rest.slice(0, 10).map((i) => `'${valueOfRow[i]}'`).join(', ')}${more(rest)}. Run the same command again: it adds the rows that are not there. If it stops here again, this account cannot read a row that is there: run it with an account that reads every row of ${e.schemaName}, or without --sample-data.`), { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
       }
-      const missing = wave.filter((i) => !idText(read.ids[i]));
-      if (missing.length === wave.length && toldBySql(refused)) return null; // no row explains it, so another rule refused them
-      const found = wave.length - missing.length;
-      if (!missing.length) {
-        sayThere(wave.length);
-        return wave.map((i) => read.ids[i]);
-      }
-      throw refusal(`Dataverse refused the ${wave.length} sample row(s) for ${e.schemaName} as duplicates of rows that are there, and added none of them. Looked up again by ${keyFold.column}, ${found} of them ${found === 1 ? 'is' : 'are'} there. Not found: `
-        + `${missing.slice(0, 10).map((i) => `'${keyFold.valueOfRow[i]}'`).join(', ')}${missing.length > 10 ? ` and ${missing.length - 10} more` : ''}. Run the same command again: it adds the rows that are not there. If it stops here again, a build added one of these rows before and its ${keyFold.column} `
-        + 'was changed since, or this account cannot read it: give the row that value again, or write its new one in the App Spec. Or run the command without --sample-data.', { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
+      if (came === sent.length) sayThere(came);
+      if (renamed.length) say(`WARNING: sample row(s) for ${e.schemaName} are there already with another ${column}: ${renamed.slice(0, 10).map(([i, now]) => `'${valueOfRow[i]}' is now '${now}'`).join(', ')}${more(renamed)}. They count as added and were left as they are; sample rows that refer to them are linked to them. To have such a row added again, give the sample row another ${column} in the App Spec.\n`);
+      undone(came);
+      const added = rest.length ? (await seed({ ...records, records: rest.map((i) => group.records[i]) }, options, rest)).createdIds[own.table] : [];
+      rest.forEach((i, k) => { ids[i] = added[k]; });
+      return { createdIds: { [own.table]: wave.map((i) => ids[i]) } };
     },
   };
 }

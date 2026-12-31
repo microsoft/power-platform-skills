@@ -106,6 +106,9 @@ module.exports = {
   "engine/features/tables/lookup-labels.js": { why: "The complete filter uses odataFilterLiteral for each requested column.", sites: [
     ["URL","","filter"],
   ] },
+  "engine/features/tables/keyed-sample-rows.js": { why: "A complete OR filter, which uses odataGuid for each id.", sites: [
+    ["URL","","[...some.keys()].map((id)=>table.id eq odataGuid(id)).join( or )"],
+  ] },
   "engine/features/tables/sample-row-reads.js": { why: "A complete OR filter, which encodes each sample key term using odataLit.", sites: [
     ["URL","","filter"],
   ] },

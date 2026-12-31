@@ -553,19 +553,19 @@ for (const commitFirst of [true, false]) {
   });
 }
 
-test('child rows whose insert was refused and that are not all found by name stop the build, which says so; run again it adds what is missing, and a renamed row is never added twice', LIMIT, async () => {
+test('child rows whose insert was refused and that are not all found stop the build, which says so; run again it adds what is missing, and a renamed row is never added twice', LIMIT, async () => {
   // The spec has one more child row since: the late insert holds the others.
   const { org, build, late, children } = await childHeld(NAMED.slice(0, 2));
   const more = spec(NO_KEY, { entries: NAMED });
   const r = await build(more, async (req) => { if (isEntryInsert(req)) await late(); return null; });
   assert.deepEqual([r.ok, r.code, children().length], [false, 'SAMPLE_DATA_ROWS_NOT_THERE', 2], r.message);
-  assert.match(r.message, /^sample-data failed: Dataverse refused the 3 sample row\(s\) for contoso_entry as duplicates of rows that are there, and added none of them\. Looked up again by contoso_name, 2 of them are there\. Not found: 'E2'\. Run the same command again: it adds the rows that are not there\./);
+  assert.match(r.message, /^sample-data failed: Dataverse refused the 3 sample row\(s\) this build sent for contoso_entry as duplicates of rows that are there, and added none of them\. 2 of them are there now\. Not found: 'E2'\. Run the same command again: it adds the rows that are not there\. If it stops here again, this account cannot read a row that is there: /);
   assert.deepEqual([(await build(more)).ok, childrenOf(org)], [true, BOUND]);
   // Renamed by a maker: it still has the id, so the service refuses another one.
   const [row] = org.find('contoso_entrys', (d) => d.contoso_name === 'E0');
   assert.equal((await org.request({ method: 'PATCH', url: `${org.origin}/api/data/v9.2/contoso_entrys(${row.contoso_entryid})`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contoso_name: 'Mine' }) })).statusCode, 204);
   const renamed = await build(more);
-  assert.deepEqual([renamed.code, children().length, /If it stops here again, a build added one of these rows before and its contoso_name was changed since/.test(renamed.message)], ['SAMPLE_DATA_ROWS_NOT_THERE', 3, true], renamed.message);
+  assert.deepEqual([renamed.ok, children().length, renamed.said.at(-1)], [true, 3, "WARNING: sample row(s) for contoso_entry are there already with another contoso_name: 'E0' is now 'Mine'"], renamed.message);
 });
 
 test('child rows of a table that is not Standard have no id to be refused by, so the build stops as it does at parents it does not know', LIMIT, async () => {
@@ -612,6 +612,67 @@ const under = (above, rows) => rows.map((row) => ({ ...row, $parent: { entity: a
 const TWO = [{ contoso_name: 'S0', contoso_note: 's0' }, { contoso_name: 'S1', contoso_note: 's1' }];
 const insertInto = (set) => (req) => req.method === 'POST' && pathOf(req) === `/${set}/Microsoft.Dynamics.CRM.CreateMultiple`;
 const noName = (rows) => rows.map(({ contoso_name: _name, ...row }) => row);
+// Named rows two levels below rows without a key, and one of them renamed, or removed, by a maker.
+function twoBelow() {
+  const levels = (sides, frees, mores) => tree(['contoso_side', 'contoso_log', under('contoso_log', sides)], ['contoso_free', 'contoso_side', under('contoso_side', frees)], ...(mores ? [['contoso_more', 'contoso_free', under('contoso_free', mores)]] : []));
+  const inFree = insertInto('contoso_frees'), names = (org) => org.find('contoso_frees', () => true).map((d) => d.contoso_name).sort();
+  const idOf = (org, name) => org.find('contoso_frees', (d) => d.contoso_name === name)[0].contoso_freeid;
+  const change = async (org, method, name, body) => assert.equal((await org.request({ method, url: `${org.origin}/api/data/v9.2/contoso_frees(${idOf(org, name)})`, headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) })).statusCode, 204);
+  const world = async (s = levels(TWO, TWO)) => { const org = createLifecycleOrg(), build = maker(org); assert.equal((await build(s)).ok, true); return { org, build }; };
+  const counted = (build, s, on = () => null) => { const sent = []; return build(s, (req) => { if (inFree(req)) sent.push(targets(req).map((row) => row.contoso_name)); return on(req); }).then((r) => ({ ...r, sent })); };
+  return { levels, inFree, names, idOf, change, world, counted };
+}
+test('a sample row a maker renamed, further below rows without a key, is still that row: the build goes on, adds nothing twice, binds new rows to it and says its name', LIMIT, async () => {
+  const { levels, inFree, names, idOf, change, world, counted } = twoBelow();
+  const SAYS = "WARNING: sample row(s) for contoso_free are there already with another contoso_name: 'S0' is now 'Mine'. They count as added and were left as they are; sample rows that refer to them are linked to them. To have such a row added again, give the sample row another contoso_name in the App Spec.\n";
+  for (const [what, answer] of [['as an id that is there', () => null], ['as a SQL error', (req) => (inFree(req) ? SQL(2627) : null)]]) {
+    const { org, build } = await world();
+    const old = idOf(org, 'S0');
+    await change(org, 'PATCH', 'S0', { contoso_name: 'Mine' });
+    const r = await counted(build, levels(TWO, TWO, [{ contoso_name: 'M0' }]), answer);
+    assert.deepEqual([r.ok, r.sent, names(org), r.told], [true, [['S0']], ['Mine', 'S1'], SAYS], `${what}: ${r.message}`);
+    assert.ok(Object.values(org.find('contoso_mores', () => true)[0]).includes(old), what);
+    assert.ok(r.log.some((l) => l.includes('contoso_free (exists')), 'the refused insert is no row added');
+  }
+  // A row of the spec that is not there goes in without the renamed one.
+  const more = await world();
+  await change(more.org, 'PATCH', 'S0', { contoso_name: 'Mine' });
+  const S2 = { contoso_name: 'S2', contoso_note: 's2' };
+  for (const sent of [[['S0', 'S2'], ['S2']], [['S0']]]) {
+    const r = await counted(more.build, levels(TWO, [...TWO, S2]));
+    assert.deepEqual([r.ok, r.sent, names(more.org)], [true, sent, ['Mine', 'S1', 'S2']], r.message);
+  }
+});
+
+test('a renamed sample row that has another sample row\'s name now, or that this account is not shown, stops the build with words that help; two names swapped are two rows', LIMIT, async () => {
+  const { levels, names, change, world, counted } = twoBelow();
+  // Its new name is another sample row's: one row would stand for two, so the build stops and says which; what it says helps.
+  const other = await world();
+  await change(other.org, 'DELETE', 'S1');
+  await change(other.org, 'PATCH', 'S0', { contoso_name: 'S1' });
+  const stop = await counted(other.build, levels(TWO, TWO));
+  assert.deepEqual([stop.code, names(other.org)], ['SAMPLE_DATA_ROWS_NOT_THERE', ['S1']], stop.message);
+  assert.equal(stop.message, "sample-data failed: Dataverse refused the 1 sample row(s) this build sent for contoso_free as duplicates of rows that are there, and added none of them. The row a build added for 'S0' now has the contoso_name 'S1', which is another sample row's. The same command again stops here too: "
+    + 'give that row its contoso_name back, or give the sample row another one in the App Spec. Or run the command without --sample-data.');
+  assert.deepEqual([(await counted(other.build, levels(TWO, [{ ...TWO[0], contoso_name: 'S9' }, TWO[1]]))).ok, names(other.org)], [true, ['S1', 'S9']]);
+  // Two names swapped are two rows found by their names: nothing is sent.
+  const swapped = await world();
+  await change(swapped.org, 'PATCH', 'S0', { contoso_name: 'T' });
+  await change(swapped.org, 'PATCH', 'S1', { contoso_name: 'S0' });
+  await change(swapped.org, 'PATCH', 'T', { contoso_name: 'S1' });
+  const same = await counted(swapped.build, levels(TWO, TWO));
+  assert.deepEqual([same.ok, same.sent, names(swapped.org)], [true, [], ['S0', 'S1']], same.message);
+  // A row under the id that is not shown stays a stop, and a read that fails is one to run again.
+  const isById = (req) => req.method === 'GET' && /^\/contoso_frees\?.*\$filter=contoso_freeid eq /.test(pathOf(req));
+  for (const [answer, code] of [[json(200, { value: [] }), 'SAMPLE_DATA_ROWS_NOT_THERE'], [refusal(400, '0x80040216'), 'SAMPLE_DATA_STATE_UNREAD']]) {
+    const hidden = await world();
+    await change(hidden.org, 'PATCH', 'S0', { contoso_name: 'Mine' });
+    const r = await counted(hidden.build, levels(TWO, TWO), (req) => (isById(req) ? answer : null));
+    assert.deepEqual([r.code, names(hidden.org)], [code, ['Mine', 'S1']], r.message);
+    if (code === 'SAMPLE_DATA_ROWS_NOT_THERE') assert.match(r.message, /refused the 1 sample row\(s\) this build sent for contoso_free .* Not found: 'S0'\. Run the same command again: it adds the rows that are not there\. If it stops here again, this account cannot read a row that is there: run it with an account that reads every row of contoso_free, or without --sample-data\./);
+  }
+});
+
 test('rows of a table that is not Standard are never sent a second time below parents known by any other way: a table beside it, one between, a refused insert, an earlier attempt', LIMIT, async () => {
   const inFree = insertInto('contoso_frees'), free = (org) => org.find('contoso_frees', () => true).length;
   const world = async (s) => {
@@ -1098,6 +1159,16 @@ test('rows that refer to one another, refused as duplicates of rows this account
     if (ends === null) assert.deepEqual(r.said, [NO_KEY_SAID(rows.length), UNSURE_SAID(rows.length)], what);
     if (ends === 'SAMPLE_DATA_ROWS_NOT_THERE') assert.match(r.message, /this account cannot read the rows that are there\. 1 of the 1 sample row\(s\) of contoso_log that bind to them is not shown to be there, and this build added none of them\. Another build may still be adding them: let it finish, then run the same command again\./, what);
   }
+  // A read that fails is no answer: the run stops to be run again.
+  const org = createLifecycleOrg(), one = maker(org);
+  await one(spec(null));
+  let at = 0;
+  const r = await one(spec(SEVERAL), async (req) => { if (isInsert(req)) return refusal(412, '0x80040237'); if (isAnchorRead(req)) return (at += 1) === 1 ? HIDDEN : refusal(400, '0x80040216'); return unseen(req); });
+  assert.deepEqual([r.ok, r.code], [false, 'SAMPLE_DATA_STATE_UNREAD'], r.message);
+});
+
+test('an id that two rows of different parts state, or an answer that names no row or another one, does not show that a later row is there', LIMIT, async () => {
+  const HIDDEN = refusal(403, '0x80048306'), SEVERAL = [{ contoso_note: 'root' }, { contoso_note: 'child', ...below('root') }];
   // An id that two rows of different parts state is one row, so its being there says nothing of the second; and an answer that names no row, or another one, is none.
   const TWICE = [{ contoso_note: 'root', contoso_logid: OWN }, { contoso_note: 'child', contoso_logid: OWN.toUpperCase(), ...below('root') }];
   for (const rows of [TWICE, [...TWICE].reverse()]) {
@@ -1109,12 +1180,6 @@ test('rows that refer to one another, refused as duplicates of rows this account
     const { r } = await hiddenFirst(SEVERAL, (at) => (at === 1 ? HIDDEN : answer));
     assert.deepEqual([r.ok, r.code, r.inserts.length], [false, 'SAMPLE_DATA_STATE_UNREAD', 1], r.message);
   }
-  // A read that fails is no answer: the run stops to be run again.
-  const org = createLifecycleOrg(), one = maker(org);
-  await one(spec(null));
-  let at = 0;
-  const r = await one(spec(SEVERAL), async (req) => { if (isInsert(req)) return refusal(412, '0x80040237'); if (isAnchorRead(req)) return (at += 1) === 1 ? HIDDEN : refusal(400, '0x80040216'); return unseen(req); });
-  assert.deepEqual([r.ok, r.code], [false, 'SAMPLE_DATA_STATE_UNREAD'], r.message);
 });
 
 // The words a server has for a duplicate id in the first insert after a column was added (live-verified), and for others of the kind.
