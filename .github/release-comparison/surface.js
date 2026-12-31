@@ -95,9 +95,10 @@ async function compareTrees(cli, base, head, make, { jobs = 8, save = null, part
   return { differences, problems, notes, ran: Object.keys(a.recording.scenarios), recordings: [a.recording, b.recording] };
 }
 
-async function main(argv) {
+/** `versions`: those of this checkout, unless a test gives its own. */
+async function main(argv, { versions = setup.versions } = {}) {
   const o = setup.options(argv, { valued: ['head', 'plugin', 'match', 'jobs', 'resume', 'shard', 'out'], switches: ['complete', 'suite'] });
-  const v = setup.versions({ head: o.head });
+  const v = versions({ head: o.head });
   const cli = v.helper('cli-differential');
   const plugins = o.plugin && o.plugin !== 'both' ? [o.plugin] : ['model-apps', 'pcf'];
   if (plugins.some((p) => !['model-apps', 'pcf'].includes(p))) throw new setup.Unusable('--plugin is model-apps, pcf or both');
@@ -110,6 +111,7 @@ async function main(argv) {
   const out = o.resume || o.out ? path.resolve(o.resume || o.out) : setup.outFolder('surface', v.T);
   if (!o.out && !path.basename(out).includes(v.T.commit.slice(0, 9))) throw new setup.Unusable(`${out} is not a run of ${v.T.commit}`);
   const all = { differences: [], problems: [], notes: [], uncovered: [], ids: [] };
+  let chosen = 0;
 
   for (const which of plugins) {
     const side = (t) => ({ plugin: which === 'pcf' ? t.pcf : t.plugin, fixtures: path.join(v.T.pcf, 'scripts', 'tests', 'fixtures'), label: t.label, commit: t.commit });
@@ -130,6 +132,7 @@ async function main(argv) {
       return o.match ? list.filter((s) => s.id.includes(o.match)) : list;
     };
     const scenarios = make(head.plugin, head);
+    chosen += scenarios.length;
     if (!scenarios.length) continue;
     progress(`${which}: ${scenarios.length} scenarios on two versions, ${jobs} at a time`);
     const kept = `${which}-recordings.json`;
@@ -144,6 +147,9 @@ async function main(argv) {
     // The suite's scenarios of a whole app name their command by what it is (apply, verify), and each script has one of its own besides.
     if (!o.match && !o.suite) all.uncovered.push(...new Set([...Object.keys(invP.scripts), ...Object.keys(invT.scripts)].filter((name) => !NOT_RUN.includes(name) && !scenarios.some((s) => s.command.script === `${name}.js`)).map((name) => `${which} ${name}.js`)));
   }
+
+  // One plugin may have none that --match names; with none in any, nothing was recorded, and that is no comparison without a difference.
+  if (!chosen) throw new setup.Unusable(`no scenario of ${plugins.join(' or ')} has "${o.match}" in its name, so nothing was compared`);
 
   const { problems: listProblems, verdict } = judged(cli, all.differences, entriesHere(cli), [...new Set(all.ids)], { whole: o.match || o.suite ? [] : plugins });
   setup.writeJson(path.join(out, 'surface.json'), { ...setup.binding(v), plugins, seconds: Math.round((Date.now() - started) / 1000), ids: all.ids, ...all, listProblems, verdict });
@@ -160,4 +166,4 @@ async function main(argv) {
 }
 
 if (require.main === module) setup.run(main);
-module.exports = { compareTrees };
+module.exports = { compareTrees, main };
