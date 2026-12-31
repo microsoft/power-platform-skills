@@ -48,8 +48,10 @@ function environment() {
     if (/CreateMultiple$/.test(u.pathname) && JSON.parse(req.body).Targets.some((row) => row.statecode === 1)) {
       return { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80048408', message: '100000001 is not a valid status code for state code contoso_orderState.Active on contoso_order.' } }) };
     }
-    return intercept(req) || org.request(req);
-  };
+    const answer = intercept(req) || await org.request(req);
+    // The shared fake words a missing table in its own way; this is Dataverse's (live).
+    const read = req.method === 'GET' && answer.statusCode === 404 && /^\/api\/data\/v9\.\d\/EntityDefinitions\(LogicalName='(\w+)'\)$/.exec(decodeURIComponent(u.pathname));
+    return read && /0x80040217/.test(answer.body) ? { statusCode: 404, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80060888', message: `EntityMetadata With Id = LogicalName='${read[1]}' does not exist.` } }) } : answer;  };
   const harness = createLifecycleHarness({ ...org, request }, makeTempDir('inactive-rows-'));
   const outcome = async (run, answer = () => null) => {
     sent = [];
@@ -126,6 +128,56 @@ test('what cannot be read stops nothing: the build goes on as it did', TIMEOUT, 
     assert.equal(refused, true);
     assert.equal(r.ok, true, `${status}: ${r.said}`);
   }
+});
+
+// Only Dataverse's own word that there is no such table says that the run makes it. A proxy's page, or the same code for another reason, says nothing.
+const page404 = { statusCode: 404, headers: { 'content-type': 'text/html' }, body: '<html><body>Not found</body></html>' };
+const segment404 = { statusCode: 404, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80060888', message: "Resource not found for the segment 'EntityDefinitions'." } }) };
+test('a 404 that does not say that the table is not there stops nothing, with a key and without one', TIMEOUT, async () => {
+  for (const [what, rows, first] of [['with a key', [ACTIVE, SHIPPED], { contoso_name: 'B' }], ['without a key', [{ contoso_note: 'x', statusReason: 'Shipped' }], { contoso_note: 'x' }]]) {
+    const env = environment();
+    assert.equal((await env.build(spec())).ok, true);
+    if (what === 'with a key') await env.add({ contoso_name: 'A' });
+    await env.add(first);
+    for (const answer of [page404, segment404]) {
+      let asked = 0;
+      const r = await env.build(spec(rows), {}, (req) => (/EntityDefinitions\(LogicalName='contoso_order'\)\?\$select=LogicalName,EntitySetName,PrimaryIdAttribute/.test(decodeURIComponent(req.url)) && !asked ? (asked += 1, answer) : null));
+      assert.equal(asked, 1, what);
+      assert.equal(r.ok, true, `${what}: ${r.said}`);
+      assert.deepEqual(r.sent.filter(isInsert), []);
+    }
+  }
+});
+
+test('a table whose rows are read only in part is not taken for an empty one: its rows without a key are left out, as before', TIMEOUT, async () => {
+  const env = environment();
+  assert.equal((await env.build(spec())).ok, true);
+  const partial = { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ '@odata.count': 0, value: [], '@Microsoft.Dynamics.CRM.morerecords': true }) };
+  const uncounted = { ...partial, body: JSON.stringify({ value: [] }) };
+  for (const answer of [partial, uncounted]) {
+    const r = await env.build(spec([{ contoso_note: 'x', statusReason: 'Shipped' }]), {}, (req) => (req.method === 'GET' && /\/contoso_orders\?/.test(req.url) ? answer : null));
+    assert.equal(r.ok, true, r.said);
+    assert.deepEqual(r.sent.filter(isInsert), []);
+  }
+});
+
+// What the guide promises, and no more: rows found by a key on a column the spec does not declare are not looked up here.
+test('rows with a text key the spec does not declare are not looked up in a table that is there: Dataverse refuses them, as the guide says', TIMEOUT, async () => {
+  const env = environment();
+  const code = { schemaName: 'contoso_code', displayName: 'Code', type: 'Text', maxLength: 20 };
+  const keyed = (declared) => {
+    const s = spec(declared ? undefined : [{ contoso_code: 'c1', contoso_name: 'B', statusReason: 'Shipped' }], { alternateKeys: [{ schemaName: 'contoso_codekey', displayName: 'Code', columns: ['contoso_code'] }] });
+    if (declared) s.entities[0].columns.push(code);
+    return s;
+  };
+  const made = await env.build(keyed(true));
+  assert.equal(made.ok, true, made.said);
+  const r = await env.build(keyed(false));
+  assert.equal(r.ok, false);
+  assert.equal(r.sent.filter(isInsert).length, 1);
+  assert.match(r.said, /is not a valid status code/);
+  const guide = require('node:fs').readFileSync(path.join(PLUGIN_ROOT, 'references', 'app-spec-schema.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(guide, /when they are found by a key on a column the spec does not declare, or when the environment does not answer, Dataverse refuses the row instead, after the tables were written/);
 });
 
 test('a build that adds no sample row asks nothing and goes on; the check of the spec warns wherever it is judged', TIMEOUT, async () => {
