@@ -86,8 +86,8 @@ function workspace() {
 }
 
 // One build of the app `appName` from the workspace `ws`. `makes`: a step for each thing it creates, `[kind, id, name, more]`; `app`: the app it creates (`made`) or finds;
-// `fails`: what its last step stops with; `answered`: when the service answered its creates.
-function build(env, ws, { appName = 'contoso_tasks', makes = [], app = null, made = false, fails, answered, warn, now = () => Date.UTC(2026, 9, 1), sleep = async () => undefined, more = {}, ...rest } = {}) {
+// `fails`: what its last step stops with; `killed`: it is gone after its last publish, before the record's first request; `answered`: when the service answered its creates.
+function build(env, ws, { appName = 'contoso_tasks', makes = [], app = null, made = false, fails, killed = false, answered, warn, now = () => Date.UTC(2026, 9, 1), sleep = async () => undefined, more = {}, ...rest } = {}) {
   const solutionId = 'solutionId' in rest ? rest.solutionId : SOLUTION;
   const warnings = [];
   const waits = [];
@@ -108,7 +108,7 @@ function build(env, ws, { appName = 'contoso_tasks', makes = [], app = null, mad
   ];
   const from = env.sent.length;
   const over = () => ({ warnings, waits, sent: METHODS(env.sent.slice(from)) });
-  return driveBuildSteps(steps, callInputs, state).then(() => sendCreationRecord(callInputs, state)).then(over, (error) => ({ ...over(), error }));
+  return driveBuildSteps(steps, callInputs, state).then(() => (killed ? undefined : sendCreationRecord(callInputs, state))).then(over, (error) => ({ ...over(), error }));
 }
 const METHODS = (sent) => sent.map(({ method, path }) => `${method} ${path === '/PublishXml' ? 'publish' : path.includes('RetrieveUnpublished') ? 'saved' : path.startsWith('/webresourceset') ? 'record' : path.replace(/[?(].*/, '')}`);
 const READ = ['GET record', 'GET saved'];
@@ -186,6 +186,18 @@ test('a build that stopped sends nothing for it and tells its own error alone; t
   assert.deepEqual([b.sent, b.warnings, ws.held().owed], [[], [], true]);
   await build(env, ws, APP);
   assert.deepEqual([env.entries(), ws.files.size], [{ 'table contoso_task': guid(21) }, 0]);
+});
+
+test('a build that is killed between its last publish and the record leaves it to the next one from that workspace, which writes it although it makes nothing', async () => {
+  const env = environment();
+  const ws = workspace();
+  assert.deepEqual((await build(env, ws, { makes: [TASK], ...APP, made: true, killed: true })).sent, []);
+  assert.equal(env.rows.size, 0, 'until then there is no record, which says "not known" and nothing else');
+  const { sent, warnings } = await build(env, ws, APP);
+  assert.deepEqual([sent, warnings], [['GET /WhoAmI', 'GET record', 'POST record'], []]);
+  assert.deepEqual(env.entries(), { 'table contoso_task': APP.app, 'app contoso_tasks': APP.app });
+  assert.deepEqual(env.live().length, 2, 'its create is in the published content too: no publish of its own');
+  assert.deepEqual((await build(env, ws, APP)).sent, []);
 });
 
 test('an app name is no proof: what an abandoned build made stays without an app when another workspace makes an app of that name', async () => {
