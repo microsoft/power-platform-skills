@@ -205,7 +205,7 @@ const AGREEMENT = {
     states: { contoso_project: ['missing', 'missing'], contoso_task: ['missing'] },
   },
 };
-const withReason = () => { const rows = ROWS(); rows.contoso_project[1].statusReason = 'In Review'; return rows; };
+const withReason = (text = 'In Review') => { const rows = ROWS(); rows.contoso_project[1].statusReason = text; return rows; };
 // A project refers to a task and a task to a project. `bound`: whether the first project's row does.
 const opposite = (spec) => { spec.relationships.push({ type: 'OneToMany', referenced: 'contoso_task', referencing: 'contoso_project', lookup: { schemaName: 'contoso_FirstTaskId', displayName: 'First task' } }); };
 const OPPOSITE = (bound = true) => ({
@@ -218,6 +218,7 @@ const STOPS = {
   'rows-refused': { built: specOf(undefined, coded(true)), plan: specOf({ contoso_project: [{ contoso_name: 'Alpha', contoso_code: 'c1' }, { contoso_name: 'Beta', contoso_code: 'C1' }] }, coded(false)), says: /contoso_code/ },
   'rows-refused, by an id both rows need': { plan: specOf(ONE_ID(ROWS())), states: ['undecided', 'undecided'], says: /State an id for one row only/ },
   'status-reason': { plan: specOf(withReason()), says: /its status value wasn't captured/ },
+  'status-reason, named in another language': { plan: specOf(withReason('In Pr\u00fcfung'), (s) => { s.entities[0].statusReasons = [{ label: { 1031: 'In Pr\u00fcfung', 1033: 'In Review' }, state: 'Active' }]; }), says: /its status value wasn't captured/ },
   // Each table refers to the other, so none comes first by itself: the step takes them as the spec lists them, and the first has no id to bind to -
   // whether its row is still to be added or is there already, since the binds are made before the rows are looked up.
   'rows-refused, by a row of a table that is seeded later': { built: specOf(undefined, opposite), plan: specOf(OPPOSITE(), opposite), states: ['undecided', 'undecided'], says: /has no created id/ },

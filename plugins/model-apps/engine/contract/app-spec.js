@@ -63,14 +63,14 @@ const { validateManagedCommands } = require('./command-reconcile.js');
 const { validateQuickFindSpec } = require('./quick-find.js');
 const { declaredFeatureOn } = require('./declared-features.js');
 const { isDeclaredDashboard, dashboardKey, validateDeclaredDashboard } = require('./dashboard-reconcile.js');
-const { isDeclaredForm, formLayoutKey } = require('./form-layout-reconcile.js');
+const { isDeclaredForm, formLayoutKey, labelsNotOneText } = require('./form-layout-reconcile.js');
 const { validateConfiguration } = require('./configuration-artifacts.js');
 const { validateAppTheme } = require('./app-theme.js');
 const { validateCommandStates } = require('./command-state-contract.js');
 const { validateDeclaredRule, ruleKey } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
-const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, reportSampleRowKey, sampleRowKeyFinding, sentKeyValue, textKeyColumns, sampleKeyAsk } = require('./sample-row-key.js');
+const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, reportSampleRowKey, sampleRowKeyFinding, sentKeyValue, textKeyColumns, sampleKeyAsk, NOT_LOADED } = require('./sample-row-key.js');
 const PRIVILEGE_SCOPES = new Set(['user', 'businessUnit', 'parentChild', 'organization']), GRANT_TABLE_RE = /^[a-z][a-z0-9_]*$/; // GRANT_TABLE_RE: a granted table's logical name, case-folded; its approval key (features/security/grant-approval.js) names it so, so it carries no key delimiter
 
 // The exact ownership marker the vendored SDK (cds-maker-sdk SecurityApi) stamps on the `description`
@@ -2375,7 +2375,7 @@ function formSectionsOf(tab) {
   return Array.isArray(tab.sections) ? tab.sections : [];
 }
 
-function validateFormLayoutKeys(f, errors) {
+function validateFormLayoutKeys(f, errors, textFindings = errors) {
   if (!f || !Array.isArray(f.tabs)) return;
   const label = `form '${f.name || f.entity}'`;
   // An explicit layout has to supply real structure, and this is the gate that decides: the BUILD
@@ -2481,6 +2481,7 @@ function validateFormLayoutKeys(f, errors) {
     }
     seenFieldNames.set(key, where);
   };
+  for (const field of labelsNotOneText(f.tabs)) textFindings.push(`${label}: ${field} must be one text, in the language of the build, not a label per language: a tab or a section takes no others. Write one text, and add the other languages in Power Apps`);
   f.tabs.forEach((t, ti) => {
     const where = `tab ${t && t.label ? `'${t.label}'` : `#${ti + 1}`}`;
     if (!mustBeObject(where, t)) return;
@@ -3420,7 +3421,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       }
     }
     validateFormFieldOptions(f, entityByLower, errors, warnings, fieldOptionKeyFindings);
-    validateFormLayoutKeys(f, errors);
+    validateFormLayoutKeys(f, errors, fieldOptionKeyFindings);
     validateFormSecurityRoles(f, spec, errors);
     // `layout: 'explicit'` with no `tabs[]` is a spec that asks for one thing and builds another.
     // `compileFormIntent` takes the explicit path only when `tabs` is an ARRAY, so this combination
@@ -4431,6 +4432,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         // A value no column of its type takes: like the keys, not asked of a run that has not yet decided whether it adds the rows.
         if (ent && v.length && !opts.deferSampleRowKeys) {
           require('./sample-row-values.js').reportSampleRowValues({ spec, entity: ent, table: k, rows: v, errors, warnings, refuse: sampleDataKeyFindings === errors, notLoaded: opts.sampleDataNotLoaded === true });
+          for (const { row, text } of require('./status-reason-texts.js').ambiguousStatusReasons(ent, v)) (opts.sampleDataNotLoaded === true ? warnings : sampleDataKeyFindings).push(`${opts.sampleDataNotLoaded === true ? NOT_LOADED : ''}sampleData['${k}'][${row}]: statusReason '${text}' is the label of two of ${ent.schemaName}'s status reasons, in two languages \u2014 name the reason by a text only it has`);
         }
         const tokensOf = stockCopy ? choiceTokenChecker(spec, ent) : null;
         for (const rec of v) {

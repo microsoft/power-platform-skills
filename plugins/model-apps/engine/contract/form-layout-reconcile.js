@@ -17,7 +17,21 @@ function formLayoutKey(form) {
   return `${tableOf(form)}/${lc(formTypeOf(form))}/${lc(form && form.name)}`;
 }
 
+// The labels of a form's tabs and sections that are not one text, by field (`tabs[0].sections[1].label`, and `.columns[2]` between them where the tab names its
+// columns). The SDK writes ONE text there: a label per language stopped the build in the SDK's own words, after the tables were made.
+function labelsNotOneText(tabs) {
+  const fields = [];
+  const look = (field, one) => { if (one && one.label && typeof one.label === 'object') fields.push(`${field}.label`); };
+  tabs.forEach((tab, ti) => {
+    look(`tabs[${ti}]`, tab);
+    const named = Array.isArray(tab && tab.columns);
+    (named ? tab.columns : [tab]).forEach((column, ci) => (column && Array.isArray(column.sections) ? column.sections : []).forEach((section, si) => look(`tabs[${ti}]${named ? `.columns[${ci}]` : ''}.sections[${si}]`, section)));
+  });
+  return fields;
+}
+
 module.exports = {
+  labelsNotOneText,
   lc,
   isDeclaredForm,
   tableOf,

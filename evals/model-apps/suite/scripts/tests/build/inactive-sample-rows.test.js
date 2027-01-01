@@ -39,8 +39,8 @@ const STATUS_READ = "GET /EntityDefinitions(LogicalName='contoso_order')/Attribu
 const ownReads = (sent) => sent.filter((l) => l === TABLE_READ || l === STATUS_READ || /^GET \/contoso_orders\?/.test(l));
 
 // One environment over a run of builds. It refuses an inactive row as Dataverse does (live).
-function environment() {
-  const org = createLifecycleOrg();
+function environment(options) {
+  const org = createLifecycleOrg(options);
   let sent = [];
   let intercept = () => null;
   const request = async (req) => {
@@ -100,6 +100,15 @@ test('a first build with a row of an inactive status reason stops before its fir
   const active = await env.build(spec([ACTIVE, { ...SHIPPED, statusReason: 'In Review' }]));
   assert.equal(active.ok, true, active.said);
   assert.deepEqual(env.rows().sort(), ['A', 'B']);
+});
+
+test('a row that names an inactive status reason by its text in another language stops a first build and a later one', TIMEOUT, async () => {
+  const env = environment({ provisionedLanguages: [1033, 1031] });
+  const s = (rows) => spec(rows, { statusReasons: [{ label: 'In Review' }, { label: { 1033: 'Shipped', 1031: 'Versandt' }, state: 'Inactive' }] });
+  const row = { ...SHIPPED, statusReason: 'Versandt' };
+  const words = FINDING.replace('Shipped', 'Versandt');
+  refusedBeforeAnyRow(await env.build(s([ACTIVE, row])), words);
+  refusedBeforeAnyWrite(await env.build(s([ACTIVE, row])), words);
 });
 
 test('provision-entities stops at the same row, before any is written', TIMEOUT, async () => {

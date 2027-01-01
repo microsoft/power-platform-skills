@@ -1,7 +1,7 @@
 'use strict';
 // Whether a table's sample rows have a key a re-run can find them by - the rule and its words. It is its own module, apart from
 // app-spec.js, because it is one responsibility; app-spec.js binds it to the contract (see sampleRowKey there) and re-exports it.
-// It requires nothing, so it adds no edge to the contract's require cycle.
+// It requires nothing as it loads, so it adds no edge to the contract's require cycle.
 
 // EXACT identity of a sample-data key value: which repeated key values are the 'duplicate' refusal (sampleRowKeyOf below), told
 // apart from values that are only the same to Dataverse's collation.
@@ -376,7 +376,7 @@ function statusReasonTargets(entity) {
 // do not show, for check 5. `rows` are the rows as written, with their binds and status reasons. Worked out when first asked, once.
 //   parentOf(i, lookup) - { table, entity, row }: the parent sample row row i's lookup is bound to, else null;
 //   statusOf(i)         - undefined when the row declares no status reason, null when the table does not declare it (the loader
-//                         refuses such a row), else { label, statuscode, statecode } for the reason.
+//                         refuses such a row), else { label, statuscode, statecode } for the reason: one label for it, however the row names it.
 function sampleRowWrites(spec, entity, rows, relationshipOf) {
   let parents = null;
   let reasons;
@@ -391,18 +391,18 @@ function sampleRowWrites(spec, entity, rows, relationshipOf) {
       if (!rec || typeof rec !== 'object' || !rec.statusReason) return undefined;
       if (reasons === undefined) reasons = declaredStatusReasons(entity);
       const label = String(rec.statusReason);
-      return reasons && Object.hasOwn(reasons, label) ? { label, ...reasons[label] } : null;
+      return reasons && Object.hasOwn(reasons, label) ? reasons[label] : null;
     },
   };
 }
-// A table's declared status reasons by label, as the data-model phase records them for the loader (entity-provision.js
-// applyStatusReasons): a null-prototype map, a later reason of one label over an earlier. Null when the declaration cannot be read:
-// the build refuses it in its own words.
+// A table's declared status reasons by each text that names one (status-reason-texts.js), as the data-model phase records them for the
+// loader (entity-provision.js applyStatusReasons): a null-prototype map to what statusOf answers, a reason's first text its label. Null when the
+// declaration cannot be read: the build refuses it in its own words.
 function declaredStatusReasons(entity) {
   try {
-    const byLabel = Object.create(null);
-    for (const { statusReason, stateCode, value } of statusReasonTargets(entity)) byLabel[statusReason.label] = { statuscode: value, statecode: stateCode };
-    return byLabel;
+    const [byText, targets] = [Object.create(null), statusReasonTargets(entity).map(({ stateCode, value }) => ({ label: undefined, statuscode: value, statecode: stateCode }))];
+    for (const [text, index] of Object.entries(require('./status-reason-texts.js').statusReasonTexts(entity))) if (index !== null) (byText[text] = targets[index]).label ??= text;
+    return byText;
   } catch {
     return null;
   }

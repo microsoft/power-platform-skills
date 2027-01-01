@@ -84,7 +84,7 @@ const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped, taken, l
 const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptInLag, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
 const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView, selfReferenceWaves } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
-const { refusesSampleRows } = require('../../contract/sample-row-key.js'); const { sampleRowValueFindings } = lazyFunctions(() => require('../../contract/sample-row-values.js'));
+const { refusesSampleRows } = require('../../contract/sample-row-key.js'); const { sampleRowValueFindings } = lazyFunctions(() => require('../../contract/sample-row-values.js')); const { statusReasonTexts } = lazyFunctions(() => require('../../contract/status-reason-texts.js'));
 const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, sampleRowIds, decideRefused, identityReader, proofOf, unkeyedRowsWarning, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts, idStatedTwice } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) - it refuses the rest instead of having them read as None here.
@@ -1888,10 +1888,10 @@ async function applyStatusReasons({ sdk, provision, runner, warn }, { entity, lo
   if (read.failed && typeof warn === 'function') {
     warn(`could not read status reasons for ${logical} (${read.failed}); using the duplicate-protected insert instead`);
   }
-  for (const { statusReason: sr, stateCode, value: pinned } of statusReasonTargets(entity)) {
-    // The table's reasons by LABEL - the maker's text, which can be `__proto__` or `constructor` - in a null-prototype map, so each label is
-    // an own entry (engine/support/own-keys.js). On a plain object the `__proto__` reason was never stored: its value object became the map's prototype.
-    (result.statusReasonValues[logical] = result.statusReasonValues[logical] || Object.create(null))[sr.label] = { value: pinned, stateCode };
+  const texts = Object.entries(statusReasonTexts(entity)); // each text a row may name one by; `__proto__` can be one, so they are kept in a null-prototype map (engine/support/own-keys.js)
+  for (const [index, { statusReason: sr, stateCode, value: pinned }] of statusReasonTargets(entity).entries()) {
+    const captured = (value) => { for (const [text, of] of texts) if (of === index) (result.statusReasonValues[logical] ||= Object.create(null))[text] = { value, stateCode }; };
+    captured(pinned);
     const same = (read.options || []).some((o) => statusOptionIs(o, { pinned, stateCode, label: sr.label, color: sr.color, languageCode }));
     if (same) {
       runner.skip('data-model', `status reason ${entity.schemaName}: ${sr.label} (exists \u2014 reuse)`);
@@ -1899,7 +1899,7 @@ async function applyStatusReasons({ sdk, provision, runner, warn }, { entity, lo
     }
     await runner.run('data-model', `status reason ${entity.schemaName}: ${sr.label}`, async () => {
       const value = await sdk.insertStatusValue(logical, { label: sr.label, stateCode, color: sr.color, value: pinned, languageCode });
-      result.statusReasonValues[logical][sr.label] = { value: typeof value === 'number' ? value : pinned, stateCode };
+      captured(typeof value === 'number' ? value : pinned);
     }, {
       recoverable: true,
       skipIf: (err, step) => {
@@ -1910,7 +1910,7 @@ async function applyStatusReasons({ sdk, provision, runner, warn }, { entity, lo
         const code = window ? lagCodeOf(err) : null;
         if (!code) return false;
         sayLagOnce(window, `status reason ${entity.schemaName}: ${sr.label}`, code);
-        window.lag.statuses.push({ window, entity, logical, languageCode, sr, stateCode, pinned, original: err, code, step });
+        window.lag.statuses.push({ window, entity, logical, languageCode, sr, stateCode, pinned, captured, original: err, code, step });
         return LAG_SKIP;
       },
     });
@@ -1918,9 +1918,9 @@ async function applyStatusReasons({ sdk, provision, runner, warn }, { entity, lo
 }
 
 // Whether a status option the environment holds is the status reason the spec declares: its pinned value, its state, its label in the authoring
-// language - and its colour, when the spec declares one.
+// language (each of its texts, when it has one per language) - and its colour, when the spec declares one.
 function statusOptionIs(o, { pinned, stateCode, label, color, languageCode }) {
-  return !!o && o.Value === pinned && o.State === stateCode && labelsByLcid(o.Label)[languageCode] === label && (color === undefined || o.Color === color);
+  return !!o && o.Value === pinned && o.State === stateCode && Object.entries(label && typeof label === 'object' ? label : { [languageCode]: label }).every(([lcid, text]) => labelsByLcid(o.Label)[lcid] === text) && (color === undefined || o.Color === color);
 }
 
 // The status reasons a table this attempt created refused with its lag (applyStatusReasons), after every labelled create of the phase: for each,
@@ -1940,7 +1940,7 @@ function statusOptionIs(o, { pinned, stateCode, label, color, languageCode }) {
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/statusoptionmetadata
 async function drainLagStatuses({ sdk, runner, warn }, lag, result) {
   for (const queued of lag.statuses.splice(0)) {
-    const { window, entity, logical, languageCode, sr, stateCode, pinned, original, code, step } = queued;
+    const { window, entity, logical, languageCode, sr, stateCode, pinned, captured, original, code, step } = queued;
     await runner.run('data-model', `status reason ${entity.schemaName}: ${sr.label} (retried after the other schema creates)`, async () => {
       let resends = 0;
       for (let waits = 0; ;) {
@@ -1969,7 +1969,7 @@ async function drainLagStatuses({ sdk, runner, warn }, lag, result) {
         resends += 1;
         try {
           const value = await charged(window, () => sdk.insertStatusValue(logical, { label: sr.label, stateCode, color: sr.color, value: pinned, languageCode }));
-          result.statusReasonValues[logical][sr.label] = { value: typeof value === 'number' ? value : pinned, stateCode };
+          captured(typeof value === 'number' ? value : pinned);
           return;
         } catch (again) {
           if (!lagCodeOf(again)) throw again;

@@ -16,6 +16,7 @@
 
 const { choiceValueMap, sampleRecordsFor, dashboardNameKey } = require('../contract/app-spec.js');
 const { statusReasonTargets } = require('../contract/sample-row-key.js');
+const { statusReasonTexts } = require('../contract/status-reason-texts.js');
 const { miscasedBinds } = require('../contract/sample-row-values.js');
 const { odataFilterLiteral } = require('../contract/odata.js');
 const { odataGuid } = require('../contract/odata-guid.js');
@@ -263,7 +264,8 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
     // The values the data-model phase gives the declared reasons (entity-provision.js applyStatusReasons), only so that the rows can be built and
     // looked up: the step alone has none, and stops.
     if (tableRows.records.some((record) => record.statusReason)) facts.stops.push('status-reason');
-    const reasons = Object.assign(Object.create(null), Object.fromEntries(statusReasonTargets(e).map(({ statusReason, value, stateCode }) => [statusReason.label, { value, stateCode }])));
+    const targets = statusReasonTargets(e);
+    const reasons = Object.assign(Object.create(null), Object.fromEntries(Object.entries(statusReasonTexts(e)).filter(([, index]) => index !== null).map(([text, index]) => [text, targets[index]])));
     group = buildSeedGroup({ spec: typed, e, records: sampleRecordsFor(typed, e), statusReasonValues: { [logical]: reasons } });
     selfReferenceWaves(logical, group.records, String);
     // The SDK makes the binds of the whole group before it looks a row up, so one to a table that comes later stops the step even when both rows are there:

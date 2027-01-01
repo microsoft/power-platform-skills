@@ -346,6 +346,8 @@ organization with 1033 and 3082 provisioned — the table is the honest scope of
 | `entities[].columns[]` | inline Choice `options[]` | **verified** |
 | `relationships[].lookup` | `displayName` | **verified** |
 | `entities[].alternateKeys[]` | `displayName` | accepted; not consistently reproducible |
+| `entities[].statusReasons[]` | `label` | accepted; a sample row's `statusReason` may name it by its text in any language |
+| `forms[].tabs[]`, their sections | `label` | **REJECTED at the spec gate** — one text, in the build's language |
 | `globalChoices[]` | `displayName`, `options[]` | **REJECTED at the spec gate** — see below |
 
 **Global choices are the exception, and it is not this plugin's doing.** Measured: a global option set
@@ -2270,7 +2272,8 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   a hierarchy table with both a "parent org" and a "group ancestor" self-lookup. Without it the bind
   would be ambiguous, so `validateAppSpec` **rejects** it rather than silently picking the first
   declared relationship and asserting something false about the data.
-- **`statusReason`** must match a declared `statusReasons[]` label on the entity; the engine resolves
+- **`statusReason`** must match a declared `statusReasons[]` label on the entity — for a label written per
+  language, its text in any of them, but not one that is another reason's text in another language; the engine resolves
   it to the right `statecode` + `statuscode`. Use a reason of the **Active** state: Dataverse refuses to add a row in the Inactive
   state (a `statuscode` of the row's own too, and it passes over `statecode: 1` alone), so deactivate it in the app after the build; it is then left as it is. A build that has to add such a row
   stops: before it writes anything when its table is there, and otherwise, in a first build, after the tables and before the first sample row. The check of
