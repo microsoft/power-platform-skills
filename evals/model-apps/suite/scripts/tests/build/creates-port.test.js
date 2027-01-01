@@ -285,6 +285,7 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // of its own (scripts/host/build-plan-ports.js offlineWriterPorts, offlineCreateGuard), which hold the same forwarders: the refused view
 // creates' store, and the three create modules the guard's binding loads for a workspace that holds a receipt.
 const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
+  ['engine/build/writer/refused-creates.js', 'creates-local.js'], ['engine/build/writer/refused-creates.js', 'bpf-settlement.js'], // only for a store that holds a create Dataverse refused: of a kind with a local draft, and of a flow
   ['sdk-build.js', 'creates-stable-build.js'], ['sdk-build.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['sdk-build.js', 'stable-view-refusal.js'],
   ['engine/build/writer/forms.js', 'creates-catalog.js'], ['engine/build/writer/dashboards.js', 'creates-catalog.js'], ['engine/build/writer/business-rules.js', 'creates-catalog.js'], ['engine/build/writer/business-process-flows.js', 'creates-catalog.js'],
   ['engine/build/writer/business-rules.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['engine/build/writer/business-process-flows.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
@@ -442,7 +443,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // there - no stable-identity module.
 // 817 with engine/build/writer/workflow-row-gone.js, which lets go of what the store holds of a rule or flow whose row is gone, moved out of run-artifacts.js:
 // a lazy edge there - no stable-identity module.
-const TODAYS_ROUTE = { modules: 817, sha256: '1d5c025a222a28de56c86e67bf17ee2d72d5fe0a7dc6c6000348c4f8c13f39fe' };
+// 818 with engine/build/writer/refused-creates.js, which lets go of a create Dataverse refused in an earlier build: a lazy edge, taken only when the store
+// holds such an attempt - no stable-identity module.
+const TODAYS_ROUTE = { modules: 818, sha256: 'x' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

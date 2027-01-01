@@ -3589,6 +3589,20 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   named (`managedDashboards.stale`). The ids are identities, not consent: the download writes no store, so
   the first binding from the downloaded folder needs `adopt:dashboard:<key>`, and an identical unbound
   inspection binds nothing.
+- **A declared create that Dataverse refused** (all six kinds: rule, process flow, form, dashboard, view, chart;
+  `engine/build/writer/refused-creates.js`, loaded only when the store holds an attempt with an answered
+  refusal): its attempt used to stop every later build, whatever the maker did with the entry. Now the next
+  build, before it writes anything, lets go of it (`releaseRefusedCreate`) when BOTH hold: the store says that
+  every send of the create was answered with the service's own refusal (`createRefused` in
+  `managed/binding-facts.js`; a lost answer, a 5xx or a proxy's answer never counts), and fresh reads with
+  `Consistency: Strong` show nothing of it, by its id in every layer (404 `0x80040217`) and by its name (one
+  complete empty page). The refusal alone is not taken for proof: a create can be saved and then not finished.
+  A read that fails or finds a row keeps the attempt and its stop. **A build never removes a local draft**: where
+  one is left at the id and the entry is still declared (a view, a chart, a changed dashboard), the stop names
+  that one file, says that nothing of it exists in the environment, and the same command goes on once the
+  file is deleted. An unchanged dashboard goes on from its draft by itself (`dashboard-create-reopen.js`),
+  and a declared view that the service protection limits refused is sent again by its own record (`stable-view-refusal.js`).
+  Tests: `build/refused-create-way-out.test.js`.
 - **Business rule** (`businessRules[].reconcile: "declared"`, `host/rule-settlement.js`, enabled by
   `DECLARED_FEATURES.rules` in `contract/declared-features.js`): a rule is ONE `workflows` row managed whole (one
   binding, kind `business-rule`); its nodes are not rows and a read gives them new ids, so they are never
@@ -4054,7 +4068,8 @@ reconciled projection included). The build never removes a local draft, its own 
 exclude) can edit the draft between any check and the delete. A create that was refused or lost its
 answer keeps its draft and stops with `create-local-draft-kept`; its attempt stays pending and nothing is
 resent in that run. The next build stops at it with `create-completion-required` until the local copy is
-discarded. The recovery order the stop and `create-local-draft-kept` give (`pendingAdvice` in
+discarded (for a create that was refused and left nothing, it names the file: "A declared create that Dataverse
+refused" above). The recovery order the stop and `create-local-draft-kept` give (`pendingAdvice` in
 `host/creates-stable-build.js`) follows from the immutable prepared intent: keep the wanted change apart,
 keep or restore the ORIGINAL declaration, discard only the local copy (the SDK's local `deleteArtifact`
 or a refresh — not a service-row delete, not a binding-store delete), rebuild the original (with the

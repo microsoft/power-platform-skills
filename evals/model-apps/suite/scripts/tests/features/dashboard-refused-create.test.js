@@ -101,7 +101,7 @@ test('an unchanged build after a refused dashboard create continues it with no a
 // and the reserved row absent. Each stops with its own reason, sends no dashboard write, and keeps the copy and the store.
 const NOT_CONTINUED = [
   ['the maker edited the copy', ({ folder, id }) => L.editCopy(folder, id), null, 'holds edits that were never sent'],
-  ['the declaration changed', null, () => L.spec('https://contoso.example/other'), 'was declared differently since its change was prepared; it is not sent'],
+  ['the declaration changed', null, () => L.spec('https://contoso.example/other'), 'a fresh read shows that nothing of it exists in the environment. What is left is its local draft, which a build never removes'],
   ['a row appeared at the reserved id', async ({ orgOf, sent }) => { const w = sent[0]; await orgOf.request({ url: w.url, method: w.method, headers: w.headers, body: w.body }); }, null, 'a live tile already shows this target'],
 ];
 for (const [name, prepare, declared, reason] of NOT_CONTINUED) {

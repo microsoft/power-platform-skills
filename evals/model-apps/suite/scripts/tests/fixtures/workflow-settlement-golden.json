@@ -3405,7 +3405,7 @@
         {
           "name": "Error",
           "code": "create-completion-required",
-          "message": "declared business rule \"Hide fax\" on account: the create was refused (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson: invalid) and no row is there now. That answer does not prove the create never started, so it is not sent again from this attempt; a later run reads <id1> again"
+          "message": "declared business rule \"Hide fax\" on account: the create was refused (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson: invalid) and no row is there now. Correct the entry, or take it out of the spec, and run the build again: it reads <id1> once more, and goes on when nothing of it is there"
         },
         {
           "name": "D",
@@ -9824,7 +9824,7 @@
         {
           "name": "Error",
           "code": "create-completion-required",
-          "message": "declared business process flow \"Ticket flow\" on account: the create was refused (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows: invalid) and no row is there now. That answer does not prove the create never started, so it is not sent again from this attempt; a later run reads <id1> again"
+          "message": "declared business process flow \"Ticket flow\" on account: the create was refused (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows: invalid) and no row is there now. Correct the entry, or take it out of the spec, and run the build again: it reads <id1> once more, and goes on when nothing of it is there"
         },
         {
           "name": "D",
