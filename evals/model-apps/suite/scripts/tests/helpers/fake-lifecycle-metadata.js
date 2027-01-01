@@ -859,7 +859,7 @@ function createMetadataStore({ baseLanguage = 1033, userLanguage = baseLanguage,
   function createKey(table, body, apiRoot) {
     const logical = lc(body.SchemaName);
     if (table.Keys.has(logical)) return fail(400, `A key with the same name already exists on ${table.LogicalName}.`);
-    for (const column of body.KeyAttributes || []) if (!table.Attributes.has(lc(column))) return fail(400, `The key column ${column} does not exist on ${table.LogicalName}.`);
+    for (const column of body.KeyAttributes || []) if (!table.Attributes.has(lc(column))) return fail(400, `Attribute(s) ${lc(column)} not found for the Entity`);
     const key = { ...clone(body), MetadataId: randomUUID(), LogicalName: logical, EntityLogicalName: table.LogicalName, DisplayName: label(body.DisplayName), EntityKeyIndexStatus: 'Active', IsManaged: false };
     delete key['@odata.type'];
     table.Keys.set(logical, key);

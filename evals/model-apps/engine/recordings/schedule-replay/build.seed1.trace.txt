@@ -51,7 +51,7 @@ s20 GET /GlobalOptionSetDefinitions(Name='contoso_stage')?$select=MetadataId #-
 s21 POST /GlobalOptionSetDefinitions #b7254fb5a498 solution=ContosoKitchen
   <- s21 204 #4bbe0b888fa7
 log   [2/58] ✓ global choice contoso_stage
-s22 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes) #-
+s22 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus) #-
   <- s22 404 #6643b5c492f9
 s23 POST /EntityDefinitions #4f827c458e87 solution=ContosoKitchen
   <- s23 204 #ad0d200245bc

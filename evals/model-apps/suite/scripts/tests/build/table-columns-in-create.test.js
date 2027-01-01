@@ -248,13 +248,13 @@ function fakeDataverse({
       const p = relative(url);
       log.push({ method: 'GET', path: p });
       let m;
-      if ((m = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=LogicalName,EntitySetName(&\$expand=Keys\(\$select=SchemaName,KeyAttributes\))?$/.exec(p))) {
+      if ((m = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=LogicalName,EntitySetName(&\$expand=Keys\(\$select=SchemaName,KeyAttributes,EntityKeyIndexStatus\))?$/.exec(p))) {
         const t = tables.get(m[1]);
         if (t && t.lagReads > 0) { t.lagReads -= 1; return reply(404, { error: { message: `no table ${m[1]} yet` } }); }
         return t ? reply(200, {
           LogicalName: t.logical, EntitySetName: `${t.logical}s`,
           // The no-op key proof carries identity scalars only, never labels ahead of a create.
-          ...(m[2] ? { Keys: [...t.keys.values()].map((k) => ({ SchemaName: k.body.SchemaName, KeyAttributes: clone(k.body.KeyAttributes) })) } : {}),
+          ...(m[2] ? { Keys: [...t.keys.values()].map((k) => ({ SchemaName: k.body.SchemaName, KeyAttributes: clone(k.body.KeyAttributes), EntityKeyIndexStatus: 'Active' })) } : {}),
         }) : reply(404, { error: { message: `no table ${m[1]}` } });
       }
       // Which table answers to a name right now: its MetadataId and its primary name column, in one narrow request by name.
@@ -791,7 +791,7 @@ test('a table that already exists, an SDK without createColumns, or inlineColumn
       findColumns: async () => [],
       dataverse: { get: async (url) => {
         seen.reads.push(url);
-        if (/\?\$select=LogicalName,EntitySetName(?:&\$expand=Keys\(\$select=SchemaName,KeyAttributes\))?$/.test(url)) return existing ? { status: 200, body: { LogicalName: 'new_t', EntitySetName: 'new_ts' } } : { status: 404, body: null };
+        if (/\?\$select=LogicalName,EntitySetName(?:&\$expand=Keys\(\$select=SchemaName,KeyAttributes,EntityKeyIndexStatus\))?$/.test(url)) return existing ? { status: 200, body: { LogicalName: 'new_t', EntitySetName: 'new_ts' } } : { status: 404, body: null };
         return { status: 200, body: { value: [] } };
       } },
     };
@@ -2084,7 +2084,7 @@ function orderDoubles({ failOn, existing = [] } = {}) {
     if (/Attributes\?\$select=MetadataId,LogicalName$/.test(url)) return { status: 200, body: { value: ['new_x', 'new_y'].map((n) => ({ LogicalName: n, MetadataId: attributeId('new_t', n) })) } };
     if (/Attributes\?\$select=LogicalName,RequiredLevel$/.test(url)) return { status: 200, body: { value: [] } };
     if (/Relationships\?\$select=/.test(url)) return { status: 200, body: { value: [] } };
-    const table = /EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=LogicalName,EntitySetName(?:&\$expand=Keys\(\$select=SchemaName,KeyAttributes\))?$/.exec(url);
+    const table = /EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=LogicalName,EntitySetName(?:&\$expand=Keys\(\$select=SchemaName,KeyAttributes,EntityKeyIndexStatus\))?$/.exec(url);
     if (table && existing.includes(table[1])) return { status: 200, body: { LogicalName: table[1], EntitySetName: `${table[1]}s` } };
     return { status: 404, body: null };
   } } };
@@ -2993,7 +2993,7 @@ test('a key that waits for the length, refused because another key of the table 
   assert.deepStrictEqual(finished(run).slice(-3), [['ok', 'primary column length new_ticket.new_name -> 120'], ['ok', 'alt key new_ticket.new_namekey'], ['error', 'alt key new_ticket.new_namekey2']], 'both keys waited for the length step');
   assert.deepStrictEqual([...run.dv.tables.get('new_ticket').keys.keys()], ['new_namekey']);
   const lines = run.dv.log.map(requestLine);
-  assert.strictEqual(lines[lines.length - 1], "GET /EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)", 'the keys are read after the refusal, by the narrow read that finds the table — no label in it');
+  assert.strictEqual(lines[lines.length - 1], "GET /EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)", 'the keys are read after the refusal, by the narrow read that finds the table — no label in it');
   assert.deepStrictEqual(run.warnings, [], 'nothing about the length: it was set');
 });
 

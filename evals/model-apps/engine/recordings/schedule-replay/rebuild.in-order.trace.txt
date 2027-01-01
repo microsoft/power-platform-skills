@@ -69,8 +69,8 @@ log+ ▶ data-model
 s27 GET /GlobalOptionSetDefinitions(Name='contoso_stage')?$select=MetadataId #-
   <- s27 200 #a8cc0c45e625
 log   [2/58] ✓ global choice contoso_stage
-s28 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes) #-
-  <- s28 200 #52b9c94f1ae2
+s28 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus) #-
+  <- s28 200 #32bfe9e5ceb8
 log   [3/58] ⊘ table contoso_project (exists — reuse)
 s29 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,RequiredLevel #-
   <- s29 200 #ca8ce3ec6ad5

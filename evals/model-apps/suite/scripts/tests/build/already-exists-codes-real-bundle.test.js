@@ -114,7 +114,7 @@ const KEYED = { solution: SOLUTION, relationships: [], entities: [project({
 })] };
 const KEYS = "/EntityDefinitions(LogicalName='contoso_project')/Keys";
 const keyRefusedWith = (keyAnswer) => (method, asked) => {
-  if (method === 'GET' && asked === `${PROBE}&$expand=Keys($select=SchemaName,KeyAttributes)`) return answer(500, GENERIC, 'An unexpected error occurred.');
+  if (method === 'GET' && asked === `${PROBE}&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)`) return answer(500, GENERIC, 'An unexpected error occurred.');
   if (method === 'GET' && asked === '/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity') {
     return ok({ value: [{ LogicalName: 'contoso_project', SchemaName: 'contoso_Project', EntitySetName: 'contoso_projects', IsCustomEntity: true }] });
   }
@@ -173,7 +173,7 @@ test('an alternate key refused in another language with a code that does not say
 const { isTransientHalt } = require('../../../../../../plugins/model-apps/scripts/build-model-app.js');
 const { retryPolicyFor, RETRY } = require('../../../../../../plugins/model-apps/scripts/host/retry-policy.js');
 
-const KEYS_PROBE = `${PROBE}&$expand=Keys($select=SchemaName,KeyAttributes)`;
+const KEYS_PROBE = `${PROBE}&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)`;
 const TABLE_LIST = '/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity';
 const tableWithKeys = (keys) => ok({ LogicalName: 'contoso_project', EntitySetName: 'contoso_projects', ...(keys ? { Keys: keys } : {}) });
 const COLUMNS_TAKEN = {

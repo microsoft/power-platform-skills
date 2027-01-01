@@ -25,7 +25,7 @@
 21 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o1
 25 a1 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #- o2
 26 a1 GET /GlobalOptionSetDefinitions(Name='contoso_stage')?$select=MetadataId #- o1
-27 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes) #- o1
+27 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus) #- o1
 28 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,RequiredLevel #- o1
 29 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName #- o1
 30 a1 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,RequiredLevel #- o1

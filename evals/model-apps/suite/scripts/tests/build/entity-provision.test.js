@@ -1207,7 +1207,7 @@ test('sample rows created, wholly or in part, still end as done', async () => {
   const created = await seedOver([]);
   assert.deepStrictEqual(created.ended, ['ok 2 record(s) -> new_log']);
   assert.strictEqual(created.writes.length, 1);
-  assert.deepStrictEqual((await seedOver(['A'])).ended, ['ok 2 record(s) -> new_log']);
+  assert.deepStrictEqual((await seedOver(['A'])).ended, ['ok 2 record(s) -> new_log (1 added, 1 already there)']);
 });
 
 // The view decides how the step is reported and which returned row a sample row is (sample-key-answers.js). Seeding through it sends
@@ -1239,10 +1239,10 @@ test('sample rows seeded in self-reference waves end as a reuse only when no wav
   const tree = { entity: 'new_org', rows: ['Root', 'Child', 'Grandchild'], selfParents: { Child: 'Root', Grandchild: 'Child' } };
   assert.deepStrictEqual(await seedOver(['Root', 'Child', 'Grandchild'], tree), { writes: [], ended: ['skip 3 record(s) -> new_org (exists — reuse)'] });
   const firstWaveOnly = await seedOver(['Child', 'Grandchild'], tree);
-  assert.deepStrictEqual(firstWaveOnly, { writes: [CREATE], ended: ['ok 3 record(s) -> new_org'] });
+  assert.deepStrictEqual(firstWaveOnly, { writes: [CREATE], ended: ['ok 3 record(s) -> new_org (1 added, 2 already there)'] });
   // The client waits the 429 out and sends the same create again: two attempts on the wire, one create, and the step is done.
   const refused = await seedOver(['Child', 'Grandchild'], { ...tree, refuse: 1 });
-  assert.deepStrictEqual(refused, { writes: Array(2).fill(CREATE), ended: ['ok 3 record(s) -> new_org'] });
+  assert.deepStrictEqual(refused, { writes: Array(2).fill(CREATE), ended: ['ok 3 record(s) -> new_org (1 added, 2 already there)'] });
 });
 
 // A bulk insert of sample rows that got no answer saying whether it ran: a gateway's 502/503/504 or a lock's 429 in front of an insert

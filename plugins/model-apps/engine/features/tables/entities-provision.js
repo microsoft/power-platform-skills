@@ -13,6 +13,7 @@ const { validateProvisionInput } = require('./provision-input.js');
 const { makeRunner, relationshipsInCreateOrder } = require('./entity-provision.js');
 const { idStatedTwice, idTwiceNote, sampleKeyTables, unkeyedSampleTables } = require('../../support/lazy-functions.js').lazyFunctions(() => require('./unkeyed-sample-rows.js'));
 const { quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, sampleKeyNote } = require('../../contract/app-spec.js');
+const { keyWaitsForLookup } = require('../../contract/_graph.js');
 const { statesOwnIds } = require('../../contract/sample-row-key.js');
 const { inactiveStatusRows } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../contract/sample-row-values.js'));
 
@@ -71,7 +72,7 @@ function buildPlan(input, opts) {
       plan.push(`status reason ${e.schemaName}: ${sr.label}`);
     }
     for (const k of e.alternateKeys || []) {
-      if (!keyWaitsForNameLength(e, k)) plan.push(`alt key ${e.schemaName}.${k.schemaName}`);
+      if (!keyWaitsForNameLength(e, k) && !keyWaitsForLookup(input, e, k)) plan.push(`alt key ${e.schemaName}.${k.schemaName}`);
     }
   }
 
@@ -83,6 +84,11 @@ function buildPlan(input, opts) {
     } else if (rel.type === 'ManyToMany') {
       plan.push(`relationship N:N ${rel.entity1}<->${rel.entity2}`);
     }
+  }
+
+  // The alternate keys over a lookup one of them makes.
+  for (const e of input.entities || []) {
+    for (const k of e.alternateKeys || []) if (!keyWaitsForNameLength(e, k) && keyWaitsForLookup(input, e, k)) plan.push(`alt key ${e.schemaName}.${k.schemaName}`);
   }
 
   // After the relationships: where provisionDataModel sets the length of a table it creates (computeTotal counts the step too).

@@ -716,6 +716,8 @@ required`.
   length the spec asks for (or cannot be read). A build that stops because the table was created but cannot
   be read back yet (`TABLE_METADATA_NOT_VISIBLE`) warns that the length may not have been applied, since a
   re-run leaves an existing table's name column alone.
+- **A key over a lookup** may name the lookup of any 1:N relationship in the spec whose `referencing` is that table, whether or not it is in `columns[]` too: the build makes the key after the relationship.
+- **A key is enforced once Dataverse has built its index**, which it does in the background. It fails when rows repeat the key's values. A later build warns of a key it finds failed or still being built, and goes on; `verify-model-app.js` fails on a failed one.
 - **A key over the name column — give the column a `maxLength`.** A key may hold only so many bytes (2 for
   each character of text) and Dataverse refuses one that is too large: Microsoft Learn documents 900 bytes, and the
   platform's own answer on the environment this was measured on named 1,700. Some environments make a new name

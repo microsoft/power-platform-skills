@@ -2893,7 +2893,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)"
     ],
     [
      "createTable",
@@ -3046,7 +3046,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)"
     ],
     [
      "createTable",
@@ -3199,7 +3199,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)"
     ],
     [
      "createTable",
@@ -3352,7 +3352,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)"
     ],
     [
      "createTable",
@@ -3505,7 +3505,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)"
     ],
     [
      "createTable",
@@ -3658,7 +3658,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)"
     ],
     [
      "createTable",
@@ -3811,7 +3811,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)"
     ],
     [
      "createTable",
@@ -3964,7 +3964,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)"
     ],
     [
      "createTable",
@@ -4117,7 +4117,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)"
     ],
     [
      "createTable",
@@ -4269,7 +4269,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)"
     ],
     [
      "createTable",
@@ -4421,7 +4421,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)"
     ],
     [
      "createTable",
@@ -4553,7 +4553,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)"
     ],
     [
      "createTable",
@@ -4723,7 +4723,7 @@
    "calls": [
     [
      "raw.get",
-     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes)"
+     "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes,EntityKeyIndexStatus)"
     ],
     [
      "createTable",

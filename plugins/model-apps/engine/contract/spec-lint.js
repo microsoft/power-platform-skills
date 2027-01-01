@@ -4,6 +4,7 @@
 // gate; warnings teach. Bakes in the modeling lessons hit live - notably the
 // relationship schema-name vs lookup-name collision Dataverse rejects.
 const { relationshipSchemaName, relationshipFor, invalidChoiceSampleTokens, sampleRowKeyResolved, isPlatformIconRef, labelText, derivedPluralName, appMembershipWarnings, subgridPlacementProblems, subgridDuplicateProblems, subgridUnknownKeys } = require('./app-spec.js');
+const { lookupsMadeFor } = require('./_graph.js');
 const { compileFormIntent, formFieldLogicals, NON_FORM_RENDERABLE_TYPES, refusedOnForm } = require('./artifact-intent.js');
 const { normalizeSpecShape } = require('./spec-shape.js');
 const { resolveSurfaces, unresolvedSurfaceMessage } = require('./surface-resolver.js');
@@ -157,7 +158,7 @@ function lintAppSpec(spec) {
       if ((c.source === 'Calculated' || c.source === 'Rollup') && !c.formula) W(`${c.source} column ${e.schemaName}.${c.schemaName} has no formula \u2014 it will be created empty`);
       if (c.type === 'AutoNumber' && c.autoNumberFormat && !SEQNUM_RE.test(c.autoNumberFormat)) W(`AutoNumber column ${e.schemaName}.${c.schemaName} format '${c.autoNumberFormat}' has no {SEQNUM} token`);
     }
-    const keyable = new Set([...cols, lc(e.primaryAttribute && e.primaryAttribute.schemaName)]);
+    const keyable = new Set([...cols, lc(e.primaryAttribute && e.primaryAttribute.schemaName), ...lookupsMadeFor(spec, e)]);
     for (const k of e.alternateKeys || []) {
       if (!k.schemaName) E(`Entity ${e.schemaName} has an alternate key without a schemaName`);
       for (const kc of k.columns || []) if (!keyable.has(lc(kc))) E(`Alternate key ${e.schemaName}.${k.schemaName} references unknown column '${kc}'`);

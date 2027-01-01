@@ -147,4 +147,16 @@ function alternateKeyChecks(entity, answer) {
   });
 }
 
-module.exports = { readStatusReasons, readAlternateKeys, answerOf, statusReasonChecks, alternateKeyChecks };
+/**
+ * What a build says of a declared key it finds on the table, in a sentence, or null when there is nothing to say: that its index failed, or is not ready yet. `keys` are the table probe's rows
+ * (`{ SchemaName, KeyAttributes, EntityKeyIndexStatus }`), so it costs no request. A state the answer does not give, or one not known here, is verify's to tell: it reads the keys for that.
+ */
+function keyIndexWarning(entity, key, keys) {
+  const row = (keys || []).find((k) => k && lc(k.SchemaName) === lc(key.schemaName));
+  const index = { columns: (key.columns || []).map(lc), indexStatus: row && row.EntityKeyIndexStatus };
+  if (!['failed', 'pending', 'inprogress'].includes(indexOf(index).state)) return null;
+  const { name, detail, undecided } = keyIndexCheck(`${entity.schemaName}.${key.schemaName}`, entity, index);
+  return `alt key ${name}: ${detail || undecided.replace(': run verify again later', '. The build does not wait for it: run verify later')}`;
+}
+
+module.exports = { readStatusReasons, readAlternateKeys, answerOf, statusReasonChecks, alternateKeyChecks, keyIndexWarning };

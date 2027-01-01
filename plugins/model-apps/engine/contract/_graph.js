@@ -55,6 +55,20 @@ function entityByLogical(spec, logical) {
   return (spec.entities || []).find((e) => e.schemaName.toLowerCase() === l);
 }
 
+// Alternate keys over a lookup that a relationship of the spec makes. The build makes such a key after the relationships: before, the column is not there and Dataverse refuses the key (live)
+//   400 { "error": { "code": "0x80040203", "message": "Attribute(s) contoso_logref not found for the Entity" } }
+// and as the build stopped there, no run ever got as far as making the lookup. Right after the relationship's 204 the same create is answered 204 (live). The build, both plans and the authoring check ask here, so they
+// cannot disagree about it. `lookupsMadeFor`: the logical names of the lookup columns the spec's 1:N relationships make on `entity`; `keyWaitsForLookup`: whether `key`, one of its alternate keys, holds one.
+function lookupsMadeFor(spec, entity) {
+  const lower = (name) => String(name).toLowerCase();
+  const made = ((spec && spec.relationships) || []).filter((rel) => rel && rel.type === 'OneToMany' && rel.lookup && rel.lookup.schemaName && lower(rel.referencing) === lower(entity.schemaName));
+  return new Set(made.map((rel) => lower(rel.lookup.schemaName)));
+}
+function keyWaitsForLookup(spec, entity, key) {
+  const made = lookupsMadeFor(spec, entity);
+  return made.size > 0 && ((key && key.columns) || []).some((column) => made.has(String(column).toLowerCase()));
+}
+
 // The relationship rules the data-model phase and the plan share, made over the App Spec contract's lookup label rules: handed in, because
 // app-spec.js requires this module.
 function relationshipRules({ lookupLabelFor, localizedLabelLcids }) {
@@ -83,4 +97,4 @@ function relationshipRules({ lookupLabelFor, localizedLabelLcids }) {
   return Object.freeze({ lookupsWithDefaultLabel, relationshipsInCreateOrder });
 }
 
-module.exports = { topoOrderEntities, entityByLogical, relationshipRules };
+module.exports = { topoOrderEntities, entityByLogical, lookupsMadeFor, keyWaitsForLookup, relationshipRules };

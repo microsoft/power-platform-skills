@@ -35,7 +35,7 @@ function planSampleDataOnEngine(spec, { dataModelInRun = false } = {}) {
 }
 
 /**
- * The sample-data phase through the engine's data.add: `{ tables: [{ table, rows }] }`, the new ids written into `session.records`; a
+ * The sample-data phase through the engine's data.add: `{ tables: [{ table, rows, added, there }] }`, the new ids written into `session.records`; a
  * refusal of the phase's own (SAMPLE_DATA_OUTCOME_UNKNOWN, a failed insert) thrown again as it was thrown.
  * @param {object} spec the App Spec, rows and all
  * @param {{ origin: string, sdk: object, provision: object, dataModel: object, seeded?: Map|null, records: object, runner?: object,
