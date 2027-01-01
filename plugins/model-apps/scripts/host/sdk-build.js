@@ -228,6 +228,7 @@ function nodeWriterPorts() {
       }
       return require('../../engine/state/unavailable-rules.js').openUnavailableRules(node, opts);
     } }),
+    writtenWebResources: Object.freeze({ open: (opts) => require('../../engine/state/written-web-resources.js').openWrittenWebResources(node, opts) }),
     // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),

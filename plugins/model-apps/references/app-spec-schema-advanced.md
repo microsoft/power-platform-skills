@@ -39,13 +39,20 @@ Reference from a column via `"globalChoice": "new_priority"` (built before the c
   beside it is never read and not checked. Teardown reads no source, so a spec with an older
   unconfined path can still be torn down.
 - Built **before** forms and added to the solution; reference one from a form `events[]` handler.
-- **Content edits are NOT applied on rebuild.** Like commands, the phase is discover-then-skip: a web
-  resource that already exists is reused as-is, so changing `content` and rebuilding deploys nothing
-  and the old script keeps running. The build says so: it compares the deployed content with the spec's,
-  and when they differ its line reads `(exists — reuse; its deployed content differs from the spec's …)`
-  and a warning names the web resource; verify fails its `web-resource` check for the same reason (an
-  `external` entry is checked only for existence). Delete the web resource (or tear down) and rebuild to change it —
-  note it cannot be deleted while a command or form handler still references it.
+- **A content edit is applied on rebuild where the web resource is this app's own and untouched.** A build
+  with `--publish` compares the deployed content with the spec's. Where they differ, and a build of this app
+  made the web resource from the same workspace and nobody changed or saved it since, it writes the spec's
+  content to the same row and publishes it. Any other is left as it is, and a warning says why and how to go on:
+  - somebody changed it since: put their content into the spec to keep it, or replace it with
+    `reconcile: "declared"` and its approval (below);
+  - it holds a saved change that is not published: publish or discard that in Power Apps first;
+  - the workspace has no record that a build of this app made it (another maker's, one built from another
+    workspace, or one built before this was recorded): `reconcile: "declared"` with its approval once, or
+    `external: true` for a shared one. After one approved build, later edits are applied without either.
+  The build never deletes it, and do not delete it yourself to change it: Dataverse refuses that while a command
+  or a form handler uses it. Only the content is written: a new `displayName`, `description` or `type` is not.
+  Verify fails its `web-resource` check while the deployed content differs (an `external` entry is checked only
+  for existence).
 - **`reconcile: "declared"`** *(optional; needs `minimumPluginVersion: "2.21.0"`)* — the build keeps this
   web resource's content in step with the spec: a rebuild compares the published content with the
   spec's and, when they differ, writes the spec's content to the same row, publishes it and reads it

@@ -62,12 +62,13 @@ prod-ready** app; don't under-build (a bare table list) or over-build (surfaces 
   nothing: a command handler is handed the record (`function doThing(primaryControl)`) — the build
   supplies the parameter, so write that signature; and **never hardcode Choice values** like
   `100000003`, because they are assigned per publisher. Resolve by label via `getOptions()`
-  (see `references/app-spec-schema-advanced.md` → webResources). Note also that command and web-resource
-  **edits do not redeploy on rebuild** — the phases reuse what exists, so changing a button or a
-  script means deleting it first (only a button's hidden / disabled state can be set in place, with
-  `commandStates[]` below; the build warns, and verify fails, when a web resource's deployed
-  content differs from the spec's). This does not apply to recovery of the build's own
-  `WEB_RESOURCE_UNVERIFIED` row: keep that row and the same build workspace, then follow its halt.
+  (see `references/app-spec-schema-advanced.md` → webResources). Note also that command **edits do not
+  redeploy on rebuild** — the phase reuses what exists, so changing a button means deleting it first (only
+  its hidden / disabled state can be set in place, with `commandStates[]` below). An edited script is
+  updated by a build with `--publish` when this app's builds made it from the same workspace and nobody
+  changed it since. Any other is left as it is: show the maker the warning, which says why and how to go on,
+  and never delete the web resource to get past it. Keep a `WEB_RESOURCE_UNVERIFIED` row and the same build
+  workspace, and follow its halt.
   When the maker wants a rebuild to keep a web resource's content in step with the spec, mark that
   resource `reconcile: "declared"` instead (`minimumPluginVersion: "2.21.0"`) — only when asked, one
   resource at a time, never a shared (`external`) one, and never every resource of a downloaded or

@@ -69,9 +69,9 @@ function snapshotAbsent(workspaceDir) {
 // writeSync may write only part of it (see createExclusive), and a short write fsynced and renamed into
 // place is exactly the partial file this exists to prevent. A write that fails at any step removes its
 // temp and leaves the target as it was. The sitemap baseline (deployed-baseline.js) is written through it too.
-// `opts.retryLock === false` makes the rename a single attempt, exactly as before host/rename-retry.js (see below).
+// `opts.retryLock === false` makes the rename a single attempt, exactly as before host/rename-retry.js (see below). `opts.rnd` replaces the draw of Math.random, as acquireLease's does: for a target one process writes at a time, which is to leave the draws after it (the SDK names the parts of a form by them).
 function writeFileAtomic(target, text, opts) {
-  const tmp = `${target}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
+  const tmp = `${target}.${process.pid}.${Date.now()}.${(opts && opts.rnd) || Math.random().toString(36).slice(2)}.tmp`;
   try {
     const fd = fs.openSync(tmp, 'w');
     try {

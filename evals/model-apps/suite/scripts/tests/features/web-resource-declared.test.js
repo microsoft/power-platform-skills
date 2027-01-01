@@ -378,7 +378,7 @@ test('validation: a form, a dashboard, a business rule and a business process fl
   assert.ok(!v.errors.some((e) => e.startsWith("business process flow 'P'") && /reconcile/.test(e)), JSON.stringify(v.errors));
 });
 
-test('verify: a declared web resource whose deployed content differs says to build again; an undeclared one keeps its message', async () => {
+test('verify: a declared web resource whose deployed content differs says to build again; an undeclared one says which the build updates', async () => {
   const reader = (rows) => ({ webResource: async (n) => rows[n] || null, sitemapXml: async () => '', findTable: async () => null, findColumns: async () => [], queryRecords: async () => [] });
   const rows = { 'contoso_/scripts/Form.js': { id: 'wr-1', content: b64('var a = 0;') } };
   const d = (await verifySpec({ webResources: [wr({ reconcile: 'declared' })] }, reader(rows))).checks.find((c) => c.kind === 'web-resource');
@@ -386,7 +386,7 @@ test('verify: a declared web resource whose deployed content differs says to bui
   assert.match(d.detail, /^its deployed content differs from the spec's — run the build again/);
   const u = (await verifySpec({ webResources: [wr()] }, reader(rows))).checks.find((c) => c.kind === 'web-resource');
   assert.equal(u.present, false);
-  assert.match(u.detail, /a rebuild does not write the content of a web resource that exists/);
+  assert.match(u.detail, /run the build again: it updates a web resource it made that nobody changed since/);
 });
 // ---- the approvals, through the CLI and over the real vendored SDK
 

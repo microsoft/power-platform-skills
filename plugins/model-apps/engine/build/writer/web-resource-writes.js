@@ -4,6 +4,8 @@
 
 const { odataLit } = require('../../contract/odata.js');
 const { RETRY, retryPolicyFor, refusal, serviceFailure } = require('../../transport/retry-policy.js');
+const { causeChain } = require('../../transport/write-outcome.js');
+const { writeAnswerLost } = require('../../transport/answer-evidence.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
@@ -115,6 +117,26 @@ async function writeOwnedWebResource(provision, unconfirmed, sol, options, recor
   return created.id;
 }
 
+// Gives a web resource a build of this app made (written-web-resources.js) the spec's content, by its id: the SDK saves it, publishes it and reads it back. Answers
+// null, or the error of a save that Dataverse refused: nothing was written then, and the build goes on with the web resource as it is, as it does with one it may
+// not write. A write whose publication, or whose answer, is not known is recorded as such, so that the next run writes it again by this id.
+async function updateOwnWebResource(provision, unconfirmed, sol, options, id) {
+  try {
+    await provision.updateWebResource(id, contentOf(options));
+    return null;
+  } catch (e) {
+    if (isUnconfirmedWrite(e)) {
+      const addToSolution = (componentId) => provision.addSolutionComponent({ componentId, componentType: COMPONENT_TYPE.webResource, solutionUniqueName: sol.uniqueName });
+      throw await keepUnconfirmedWebResource(e, { name: options.name, unconfirmed, addToSolution });
+    }
+    const status = Number(e && e.statusCode) || 0;
+    // Not 401, 408 and 429: those are the run's (a sign-in that lapsed, a service that is busy), not this web resource's.
+    if (status >= 400 && status < 500 && ![401, 408, 429].includes(status)) return e;
+    if (status >= 500 || causeChain(e).some(writeAnswerLost)) unconfirmed.note(options.name, id);
+    throw e;
+  }
+}
+
 // Runs a write of a web resource and hands the id of the row it leaves to `keep` - when the write stops the step because the row's publication
 // could not be confirmed too (isUnconfirmedWrite: the row exists, under `error.id`), so the run's result names the row either way.
 async function keepRowOf(write, keep) {
@@ -128,4 +150,4 @@ async function keepRowOf(write, keep) {
   }
 }
 
-module.exports = { assertUnconfirmedWebResourceIdentity, checkRecordedWebResourceName, isGoneRow, isUnconfirmedWrite, keepRowOf, keepUnconfirmedWebResource, writeOwnedWebResource };
+module.exports = { assertUnconfirmedWebResourceIdentity, checkRecordedWebResourceName, isGoneRow, isUnconfirmedWrite, keepRowOf, keepUnconfirmedWebResource, updateOwnWebResource, writeOwnedWebResource };

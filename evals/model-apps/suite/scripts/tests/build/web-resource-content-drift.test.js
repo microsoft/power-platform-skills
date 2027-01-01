@@ -1,12 +1,9 @@
 'use strict'; // @test area=build layer=root kind=behaviour
-// A rebuild reuses a spec web resource that exists and does not write its content (references/app-spec-schema-advanced.md: "Content edits
-// are NOT applied on rebuild" — the phase is discover-then-skip, like charts, command bars and dashboards). Until this was pinned it was
-// also SILENT: the skip line said only "(exists — reuse)", where the chart, command and dashboard lines say their edits are not applied,
-// and verify did not look at web resources at all — so an edited script was reported built and verified while the old one kept running.
-// Now the build reads the deployed (published) content of the row it reuses and compares it, byte for byte, with what the spec would
-// write; a difference is said in the skip line and as a warning, and nothing is written. Verify (the build's --verify and
-// verify-model-app.js) checks that each declared web resource exists and, unless it is `external` (a shared resource the build reuses as
-// it finds it), holds the spec's content.
+// A rebuild compares the deployed (published) content of a spec web resource that exists, byte for byte, with what the spec would write. Where they
+// differ, one that a build of this app made, from this workspace (engine/state/written-web-resources.js), and that nobody changed or saved since, is
+// given the spec's content by its id. Any other is left as it is, with a warning that says why and how to go on: until 2.32.0 every one was, and the
+// advice was to delete it, which Dataverse refuses while a form uses it. Verify (the build's --verify and verify-model-app.js) checks that each
+// declared web resource exists and, unless it is `external` (a shared resource the build reuses as it finds it), holds the spec's content.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -40,37 +37,164 @@ const spec = (webResources) => ({
 // of it answers the published one. Only the web-resources phase runs.
 function scenario() {
   const org = createFakeBuildOrg({ entities: {} });
+  // What uses a web resource: a form, whose library it is. An approval to take it over names this.
+  org.intercept((c) => c.path.startsWith('/RetrieveDependentComponents('), () => ({ status: 200, headers: {}, body: { value: [{ dependentcomponenttype: 60, dependentcomponentobjectid: '33333333-0000-4000-8000-000000000001' }] } }));
   const dir = tempDir();
-  async function build(built) {
+  async function build(built, more = {}) {
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient: org.httpClient });
     await sdk.initWorkspace();
     const mark = org.calls.length;
     const warnings = [];
     const events = [];
-    const outcome = await runSdkBuild(built, { sdk, apply: true, publish: true, phases: ['web-resources'], workspaceDir: dir, appDir: dir, env: org.origin, warn: (w) => warnings.push(String(w)), emit: (e) => events.push(e) });
+    const outcome = await runSdkBuild(built, { sdk, apply: true, publish: true, phases: ['web-resources'], workspaceDir: dir, appDir: dir, env: org.origin, warn: (w) => warnings.push(String(w)), emit: (e) => events.push(e), ...more });
     const calls = org.calls.slice(mark);
     return { outcome, warnings, calls, writes: calls.filter((c) => c.method !== 'GET'), skips: events.filter((e) => e.status === 'skip').map((e) => e.label) };
   }
   const row = (name) => [...org.resources.values()].find((r) => r.name === name);
-  return { org, dir, build, row };
+  // What somebody does to the web resource in Power Apps: saves another content, and publishes it unless `saved` alone.
+  const edit = (name, content, { saved = false } = {}) => {
+    const at = row(name);
+    at.content = base64(content);
+    at.version = org.resources.version = (org.resources.version || 9000) + 1;
+    if (!saved) Object.assign(at, { publishedContent: at.content, publishedVersion: at.version });
+  };
+  const verify = async (built) => verifySpec({ webResources: built.webResources }, { ...reader({}), webResource: async (name) => { const at = row(name); return at ? { id: at.webresourceid, content: at.publishedContent } : null; } }, { appDir: dir });
+  return { org, dir, build, row, edit, verify };
 }
 
-const DIFFERS = (name) => `web resource ${name} (exists — reuse; its deployed content differs from the spec's: content edits aren't applied on rebuild, recreate to change)`;
-const WARNING = (name) => `web resource ${name}: its deployed content differs from the spec's and is left as it is — a rebuild does not write the content of a web resource that exists; delete it (or tear the app down) and build again to deploy the spec's content`;
+const KEPT = (name) => `web resource ${name} (exists — reuse; its deployed content differs from the App Spec's and is left as it is)`;
+const REPLACE = (name) => `To replace it with the App Spec's, add "reconcile": "declared" to this web resource in the App Spec (with "minimumPluginVersion": "2.21.0" or later) and build again with --authorize adopt:webresource:${name}`;
+const LEFT = (name, why, how) => `web resource ${name}: its deployed content differs from the App Spec's and is left as it is: ${why}. ${how}.`;
+const script = (content, more = {}) => spec([{ name: SCRIPT, type: 'js', content, ...more }]);
+const asked = (calls) => calls.map((c) => `${c.method} ${c.path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, '<id>').split('?')[0]}`);
+const inSpec = (built) => ({ ...built, minimumPluginVersion: '2.21.0', webResources: built.webResources.map((w) => ({ ...w, reconcile: 'declared' })) });
+const approved = { authorizedWebResourceAdoption: new Set([SCRIPT]) };
 
 // --- the build ------------------------------------------------------------------------------------------------------------------------------------------
 
-test('a rebuild after a content edit says that the deployed content differs and is not applied, in its skip line and a warning, and writes nothing', async () => {
+test('a rebuild after an edit of the App Spec updates the web resource this app\'s build made, in the same row, and verify passes', async () => {
   const s = scenario();
-  await s.build(spec([{ name: SCRIPT, type: 'js', content: OLD_CODE }]));
+  await s.build(script(OLD_CODE));
   const id = s.row(SCRIPT).webresourceid;
-  const edited = await s.build(spec([{ name: SCRIPT, type: 'js', content: NEW_CODE }]));
-  assert.ok(edited.outcome.ok);
-  assert.deepEqual(edited.skips, [DIFFERS(SCRIPT)]);
-  assert.deepEqual(edited.warnings, [WARNING(SCRIPT)]);
-  assert.deepEqual(edited.writes, [], 'nothing is written: the build stays additive');
-  assert.equal(s.row(SCRIPT).publishedContent, base64(OLD_CODE), 'the deployed content is as it was');
-  assert.equal(edited.outcome.created.webResources[SCRIPT], id, 'the row is reused');
+  const unchanged = asked((await s.build(script(OLD_CODE))).calls);
+  for (const code of [NEW_CODE, `${NEW_CODE} // v3`]) {
+    const edited = await s.build(script(code));
+    assert.ok(edited.outcome.ok);
+    assert.deepEqual([edited.warnings, edited.skips], [[], []]);
+    assert.equal(s.row(SCRIPT).publishedContent, base64(code), 'it is live');
+    assert.equal(edited.outcome.created.webResources[SCRIPT], id, 'the same row');
+    assert.equal((await s.verify(script(code))).ok, true);
+    // What an edit costs over an unchanged rebuild: three reads before the write, the write, its publish and the read of what was published.
+    assert.deepEqual(asked(edited.calls), [...unchanged, 'GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()', 'GET /webresourceset(<id>)', 'GET /webresourceset(<id>)',
+      'PATCH /webresourceset(<id>)', 'POST /PublishXml', 'GET /webresourceset(<id>)']);
+    const again = await s.build(script(code));
+    assert.deepEqual([asked(again.calls), again.writes, again.warnings], [unchanged, [], []], 'an unchanged rebuild sends what it always sent');
+  }
+});
+
+test('one that somebody else changed is left as it is and named; both ways on end with a verify that passes, and a later edit is applied', async () => {
+  const s = scenario();
+  await s.build(script(OLD_CODE));
+  s.edit(SCRIPT, 'theirs();');
+  const kept = await s.build(script(NEW_CODE));
+  assert.ok(kept.outcome.ok);
+  assert.deepEqual([kept.writes, kept.skips], [[], [KEPT(SCRIPT)]]);
+  assert.deepEqual(kept.warnings, [LEFT(SCRIPT, 'somebody changed it since a build of this app last wrote it', `To keep what is there, put it into the App Spec. ${REPLACE(SCRIPT)}`)]);
+  assert.equal(s.row(SCRIPT).publishedContent, base64('theirs();'));
+  assert.equal((await s.verify(script(NEW_CODE))).ok, false);
+  // Their change goes into the App Spec, and then an edit of it is the maker's own again.
+  await s.build(script('theirs();'));
+  assert.equal((await s.verify(script('theirs();'))).ok, true);
+  await s.build(script('theirs(); mine();'));
+  assert.equal((await s.verify(script('theirs(); mine();'))).ok, true);
+  // Or the App Spec's replaces it, with the approval the warning names; afterwards the web resource need not stay declared.
+  s.edit(SCRIPT, 'theirs again();');
+  await s.build(inSpec(script(NEW_CODE)), approved);
+  assert.equal((await s.verify(script(NEW_CODE))).ok, true);
+  const later = await s.build(script(OLD_CODE));
+  assert.deepEqual([later.warnings, (await s.verify(script(OLD_CODE))).ok], [[], true]);
+});
+
+test('a change somebody saved and did not publish is not written over', async () => {
+  const s = scenario();
+  await s.build(script(OLD_CODE));
+  s.edit(SCRIPT, 'draft();', { saved: true });
+  const kept = await s.build(script(NEW_CODE));
+  assert.deepEqual(kept.writes, []);
+  assert.deepEqual(kept.warnings, [LEFT(SCRIPT, 'it holds a saved change that is not published', 'Publish that change in Power Apps, or discard it, and build again')]);
+  assert.equal(s.row(SCRIPT).content, base64('draft();'));
+});
+
+test('one this workspace has no record of is never written and costs no request; the ways on are an approval, or to call it shared', async () => {
+  // Somebody else's of that name; one a build from another workspace made; and one made again, under another id, where a build's had been.
+  const theirs = scenario();
+  await theirs.org.httpClient.post(`${theirs.org.origin}/api/data/v9.2/webresourceset`, { name: SCRIPT, webresourcetype: 3, content: base64(OLD_CODE) }, {});
+  theirs.edit(SCRIPT, OLD_CODE);
+  const elsewhere = scenario();
+  await elsewhere.build(script(OLD_CODE), { workspaceDir: tempDir() });
+  const replaced = scenario();
+  await replaced.build(script(OLD_CODE));
+  const row = replaced.row(SCRIPT);
+  replaced.org.resources.delete(row.webresourceid);
+  const other = '22222222-0000-4000-8000-000000000001';
+  replaced.org.resources.set(other, { ...row, webresourceid: other });
+  for (const s of [theirs, elsewhere, replaced]) {
+    const unchanged = asked((await s.build(script(OLD_CODE))).calls);
+    const kept = await s.build(script(NEW_CODE));
+    assert.ok(kept.outcome.ok);
+    assert.deepEqual([asked(kept.calls), kept.writes], [unchanged, []]);
+    assert.deepEqual(kept.warnings, [LEFT(SCRIPT, 'this workspace has no record that a build of this app made it', `${REPLACE(SCRIPT)}. If it is shared with other apps, add "external": true instead: then it is used as it is`)]);
+    assert.equal((await s.verify(script(NEW_CODE, { external: true }))).ok, true);
+    await s.build(inSpec(script(NEW_CODE)), approved);
+    assert.equal((await s.verify(script(NEW_CODE))).ok, true);
+  }
+});
+
+test('a refused write leaves it as it is and the build goes on; one whose publish is refused stops as it does for a new one, and the next build finishes it', async () => {
+  const s = scenario();
+  await s.build(script(OLD_CODE));
+  let refuse = (c) => c.method === 'PATCH';
+  let answer = { status: 403, headers: {}, body: { error: { code: '0x80040220', message: 'missing prvWriteWebResource privilege' } } };
+  s.org.intercept((c) => refuse(c), () => answer);
+  const kept = await s.build(script(NEW_CODE));
+  assert.ok(kept.outcome.ok);
+  assert.equal(kept.warnings.length, 1);
+  assert.match(kept.warnings[0], /is left as it is: Dataverse refused the new content \(.*403/);
+  refuse = (c) => c.path === '/PublishXml';
+  answer = { status: 403, headers: {}, body: { error: { code: '0x80040220', message: 'missing prvPublishCustomization privilege' } } };
+  await assert.rejects(s.build(script(NEW_CODE)), (e) => e.code === 'WEB_RESOURCE_UNVERIFIED');
+  refuse = () => false;
+  await s.build(script(NEW_CODE));
+  assert.equal((await s.verify(script(NEW_CODE))).ok, true);
+  const later = await s.build(script(OLD_CODE));
+  assert.deepEqual([later.warnings, (await s.verify(script(OLD_CODE))).ok], [[], true]);
+});
+
+test('a write whose answer was lost is written again by the next build, not taken for somebody\'s change', async () => {
+  const s = scenario();
+  await s.build(script(OLD_CODE));
+  let lost = true;
+  s.org.intercept((c) => lost && c.method === 'PATCH', () => { lost = false; s.edit(SCRIPT, NEW_CODE, { saved: true }); return { status: 502, headers: {}, body: null }; });
+  await assert.rejects(s.build(script(NEW_CODE)));
+  const next = await s.build(script(NEW_CODE));
+  assert.deepEqual([next.warnings, (await s.verify(script(NEW_CODE))).ok], [[], true]);
+});
+
+test('an emptied content, a build that does not publish, and a record that is not whole leave it as it is', async () => {
+  const s = scenario();
+  await s.build(script(OLD_CODE));
+  const empty = await s.build(script(''));
+  assert.deepEqual([empty.writes, empty.warnings], [[], [LEFT(SCRIPT, 'the App Spec empties it', `${REPLACE(SCRIPT)} --allow-destructive`)]]);
+  const quiet = await s.build(script(NEW_CODE), { publish: false });
+  assert.deepEqual([quiet.writes, quiet.warnings], [[], [LEFT(SCRIPT, 'a build without --publish changes nothing that is live', 'Build again with --publish')]]);
+  const folder = path.join(s.dir, 'written-web-resources');
+  const [file] = fs.readdirSync(folder);
+  for (const text of ['{', 'null', '{"version":1}', fs.readFileSync(path.join(folder, file), 'utf8').replace('"version":1', '"version":2')]) {
+    fs.writeFileSync(path.join(folder, file), text);
+    const kept = await s.build(script(NEW_CODE));
+    assert.deepEqual(kept.writes, [], text);
+    assert.match(kept.warnings[0], /this workspace has no record/);
+  }
 });
 
 test('an unchanged rebuild says what it always said, warns nothing and writes nothing', async () => {
@@ -91,9 +215,9 @@ test('the comparison is of the bytes the spec writes, whichever source gives the
   assert.deepEqual(same.warnings, []);
   fs.writeFileSync(path.join(s.dir, 'form.js'), NEW_CODE);
   const edited = await s.build(spec([{ name: SCRIPT, type: 'js', contentPath: 'form.js' }, { name: ICON, type: 'svg', contentBase64: base64(SVG.replace('14v14', '12v12')) }]));
-  assert.deepEqual(edited.skips, [DIFFERS(SCRIPT), DIFFERS(ICON)]);
-  assert.deepEqual(edited.warnings, [WARNING(SCRIPT), WARNING(ICON)]);
-  assert.deepEqual(edited.writes, []);
+  assert.deepEqual([edited.skips, edited.warnings], [[], []]);
+  assert.equal(s.row(SCRIPT).publishedContent, base64(NEW_CODE));
+  assert.equal(s.row(ICON).publishedContent, base64(SVG.replace('14v14', '12v12')));
 });
 
 test('an external web resource — shared, reused as the build finds it — is not compared', async () => {
@@ -131,7 +255,7 @@ test('verify reports a declared web resource whose deployed content differs from
     reader({ [SCRIPT]: { id: 'wr-1', content: base64(OLD_CODE) } }));
   assert.equal(r.ok, false);
   assert.deepEqual(webResourceChecks(r), [
-    { kind: 'web-resource', name: SCRIPT, present: false, detail: "its deployed content differs from the spec's — a rebuild does not write the content of a web resource that exists; delete it (or tear the app down) and build again to deploy it" },
+    { kind: 'web-resource', name: SCRIPT, present: false, detail: "its deployed content differs from the spec's — run the build again: it updates a web resource it made that nobody changed since, and says of any other why it is left as it is and how to go on" },
     { kind: 'web-resource', name: ICON, present: false, detail: 'not found' },
   ]);
 });

@@ -228,7 +228,7 @@ function classifyAdditive(cur, prior, phase, type, arrKey, opts = {}) {
       const changed = reconciledKeys.filter((k) => stableStringify(c.cur && c.cur[k]) !== stableStringify(c.prior && c.prior[k]));
       out.full.push(applied
         ? `${phase}: ${type} '${c.id}' ${(changed.length ? changed : convergedKeys).join('/')} changed \u2014 reconciled by a full build`
-        : `${phase}: ${type} '${c.id}' edited \u2014 the additive build engine skips edits to an existing ${type}`);
+        : `${phase}: ${type} '${c.id}' edited \u2014 ${opts.editNote || `the additive build engine skips edits to an existing ${type}`}`);
       if (!applied) out.debt.push({ artifactType: type, identity: c.id, reason: `${type}-edit-not-convergent` });
     }
   }
@@ -306,7 +306,7 @@ function classifyChanges(current, prior) {
       case 'charts': merge(classifyAdditive(cur, prior, 'charts', 'chart', 'charts')); break;
       case 'commands': merge(classifyAdditive(cur, prior, 'commands', 'command', 'commands')); merge(classifyCommandStates(cur, prior)); break;
       case 'dashboards': merge(classifyAdditive(cur, prior, 'dashboards', 'dashboard', 'dashboards')); break;
-      case 'web-resources': merge(classifyAdditive(cur, prior, 'web-resources', 'webResource', 'webResources')); break;
+      case 'web-resources': merge(classifyAdditive(cur, prior, 'web-resources', 'webResource', 'webResources', { editNote: 'a full build updates one its own builds made that nobody changed since, and leaves any other' })); break;
       // Both are additive discover-reconcile: the engine creates what is missing and does NOT reapply
       // condition edits to an existing rule ("recreate to change"), so an edit is real debt. The ONE
       // exception is `status`: both reuse branches converge statecode in both directions, so a

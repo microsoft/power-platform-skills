@@ -110,6 +110,9 @@ const WRITER_OPTIONAL_PORTS = Object.freeze({
   // open({ workspaceDir, environment, solution, app, clear? }) -> { clear(), keep(rules), read() }, or undefined where `clear` finds no record to empty: the business rules this environment cannot host, for a later verify
   // (engine/state/unavailable-rules.js). A host without it keeps none.
   unavailableRules: Object.freeze(['open']),
+  // open({ workspaceDir, environment, solution, app }) -> { of(name), keep(name, id, content) }: the web resources this app's builds made, with the content each was last given
+  // (engine/state/written-web-resources.js). A host without it keeps none, and its builds leave every web resource that exists as it is.
+  writtenWebResources: Object.freeze(['open']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the
