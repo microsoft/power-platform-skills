@@ -171,7 +171,7 @@ test('ADO 6691205: a form FIELD\'s old default is the parent\'s lower-case logic
 function engine({ existingTables = [], dataverse } = {}) {
   const calls = [];
   const sdk = {
-    createTable: async (o) => { calls.push(['createTable', o]); return { logicalName: o.schemaName.toLowerCase(), entitySetName: `${o.schemaName.toLowerCase()}s`, metadataId: 't' }; },
+    createTable: async (o) => { calls.push(['createTable', o]); if (dataverse && dataverse.missing) dataverse.missing.delete(o.schemaName.toLowerCase()); return { logicalName: o.schemaName.toLowerCase(), entitySetName: `${o.schemaName.toLowerCase()}s`, metadataId: 't' }; },
     createColumn: async (l, o) => { calls.push(['createColumn', o]); return { logicalName: o.schemaName.toLowerCase(), metadataId: 'c' }; },
     updateColumn: async (l, c, o) => { calls.push(['updateColumn', l, c, o]); return {}; },
     updateTable: async () => ({}),
@@ -341,13 +341,16 @@ test('ADO 6691205: an inherited LOCALIZED label keeps the narrow-probe rule — 
 const incident = (extra) => ({ schemaName: 'incident', existing: true, primaryAttribute: { schemaName: 'title' }, columns: [], ...extra });
 const DISPLAY_NAME_READ = /\(LogicalName='[^']+'\)\?\$select=LogicalName,DisplayName$/;
 
-// An environment whose tables answer the keyed DisplayName read with `labels` ({ logical: [[lcid, text], …] }).
-const labelledTables = (labels) => metadataClient((p) => {
+// An environment whose tables answer the keyed DisplayName read with `labels` ({ logical: [[lcid, text], …] }). One of `missing` is not there until the build makes
+// it: every read of it by its name is answered 404 until then, as Dataverse answers it.
+const labelledTables = (labels, missing = [], absent = new Set(missing)) => Object.assign(metadataClient((p) => {
+  const named = /^\/EntityDefinitions\(LogicalName='([^']+)'\)/.exec(p);
+  if (named && absent.has(named[1])) return { status: 404, body: { error: { code: '0x80060888', message: `Could not find an entity with name ${named[1]}.` } } };
   const m = /\(LogicalName='([^']+)'\)\?\$select=LogicalName,DisplayName$/.exec(p);
   return m && labels[m[1]]
     ? { status: 200, body: { LogicalName: m[1], DisplayName: label(labels[m[1]]) } }
     : { status: 200, body: { value: [] } };
-});
+}), { missing: absent });
 const displayNameReads = (dataverse) => dataverse.paths.filter((p) => DISPLAY_NAME_READ.test(p));
 
 test('ADO 6691205: a parent declared `existing: true` with no displayName is labelled with the ENVIRONMENT\'s name — "Case", "User" — not a humanized one', async () => {
@@ -389,8 +392,9 @@ test('ADO 6691205: a flagged parent the build had to create is not named by the 
   // `existing` records ownership, not presence. Read back, the table this build just created reads
   // "contoso_Project" — its schema name — which is no more a name than the logical one the bug put there.
   const spec = specOf([project({ displayName: undefined, existing: true }), task()], [oneToMany('contoso_project', { schemaName: 'contoso_ProjectId' })]);
-  const dataverse = labelledTables({ contoso_project: [[1033, 'contoso_Project']] });
-  const { created } = await build(spec, { existingTables: ['contoso_task'], dataverse });
+  const dataverse = labelledTables({ contoso_project: [[1033, 'contoso_Project']] }, ['contoso_project']);
+  const { created, calls } = await build(spec, { existingTables: ['contoso_task'], dataverse });
+  assert.ok(calls.some((c) => c[0] === 'createTable' && c[1].schemaName === 'contoso_Project'));
   assert.strictEqual(created[0].lookupDisplayName, 'Project');
 });
 
