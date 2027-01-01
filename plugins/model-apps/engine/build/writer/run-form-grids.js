@@ -14,7 +14,7 @@ const {
 const { isEngineHostSection } = require('../../contract/form-container-match.js');
 const { columnSequence, neighbourOf, findGridSection: findSubgridSection } = require('../../contract/form-subgrid-placement.js');
 const { refusal } = require('../../transport/retry-policy.js');
-const { FORM_EVENTS, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID } = require('./common.js');
+const { FORM_EVENTS, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID, formWritesOf } = require('./common.js');
 const { createCancelController } = require('../../ports/cancel.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
@@ -69,6 +69,8 @@ function setupFormGrids(run) {
     return false;
   };
 
+  const noTabFor = (def, sg) => { const kept = formWritesOf(provision); if (kept) kept.leftOut(def, 'grid', sg.relationshipName, 'the form has no tab to put it in', false); };
+
   // Add each sub-grid to the form in its OWN full-width (1-column) section (#5), skipping any already
   // present (idempotent rebuild). Re-reads the form between adds so the sections pointer stays valid.
   // A sub-grid used to be spliced as a single cell into the first field section's rows, which rendered
@@ -106,7 +108,7 @@ function setupFormGrids(run) {
       }
       if (hasSubgrid(await familiesOf(provision).session.getArtifact('form', formId) || {}, sg.relationshipName)) continue;
       const sectionsPtr = firstColumnSectionsPointer(await familiesOf(provision).session.getArtifact('form', formId) || {});
-      if (!sectionsPtr) continue;
+      if (!sectionsPtr) { noTabFor(def, sg); continue; }
       await provision.addElement('form', formId, sectionsPtr, subgridSectionIntent({ subgridClassId: SUBGRID_CLASS_ID, targetEntity: sg.targetEntity, relationshipName: sg.relationshipName, viewId: sg.viewId, label: sg.label }));
     }
     for (const sg of subs.filter((s) => sideOf(s) === 'after')) await placeGridSection(formId, def, sg, groups, ctx);
@@ -250,7 +252,8 @@ function setupFormGrids(run) {
         + `${existing ? '; it stays where it is' : ', so it was added at the end of the first tab'}. Adjust the layout in the maker.`);
       if (existing) return;
       const sectionsPtr = firstColumnSectionsPointer(form);
-      if (sectionsPtr) await provision.addElement('form', formId, sectionsPtr, subgridSectionIntent({ subgridClassId: SUBGRID_CLASS_ID, targetEntity: sg.targetEntity, relationshipName: sg.relationshipName, viewId: sg.viewId, label: sg.label }));
+      if (!sectionsPtr) noTabFor(def, sg);
+      else await provision.addElement('form', formId, sectionsPtr, subgridSectionIntent({ subgridClassId: SUBGRID_CLASS_ID, targetEntity: sg.targetEntity, relationshipName: sg.relationshipName, viewId: sg.viewId, label: sg.label }));
       return;
     }
     const listPointer = `${dest.columnPointer}/sections`;

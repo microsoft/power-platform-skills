@@ -6,7 +6,7 @@
 // workspace, removed when the run ends, so it never opens the folder's persistent `.maker-workspace` (which belongs
 // to the environment it was first opened for, and is the build's). `--workspace` (default
 // <spec-dir>/.maker-workspace) names only where the build's baseline, `last-applied.json`, is READ from.
-// Exit non-zero if anything declared is missing - catches silent partial builds.
+// Exit non-zero if anything declared is missing - catches silent partial builds. It compares with the App Spec as it is NOW, not with what the last build did: a sub-grid, quick view or event handler the spec names and a form lacks fails, also where an earlier build left it out and ended well (users do not have it, the next build adds it).
 //
 // Usage: node verify-model-app.js --env <orgUrl> --spec @<app-folder>/app-spec.json [--language-code|--languageCode <lcid>] [--workspace <dir>]
 //
@@ -33,7 +33,7 @@
 // `unverified` does not change `ok` or the exit status.
 //
 // Every `WARNING:` line this prints on stderr is also in the result, as the optional `warnings: [ "<message>" ]`: the same messages, without the prefix,
-// in the order they were printed, and left out when there is none. They are the spec's own (validateAppSpec's - among them the findings that verification
+// in the order they were printed, then the warning of each check that has one as "<kind>:<name> (<warning>)", and left out when there is none. They are the spec's own (validateAppSpec's - among them the findings that verification
 // alone downgrades from errors to warnings: a relationship-name collision and the two column rules) and, last, a page workspace the run could not remove.
 // A caller that reads only the JSON would otherwise lose what a person reads on stderr. `warnings` does not change `ok` or the exit status, and it is there
 // on a failed verification and on a refused spec ({ ok: false, errors, warnings }) as on a passed one. A run that stops on an unexpected error prints that

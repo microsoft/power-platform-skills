@@ -146,7 +146,15 @@ function freshTableReadsStep(callInputs, attemptState) {
     const slots = [callInputs.sdk, callInputs.provision].map((session) => session && session[REFUSED_WRITES]).filter(Boolean);
     const retry = { later, hasNewMetadata: () => createdTables.size > 0 || columnsMade(createdTables).size > 0 };
     for (const slot of slots) slot.retry = retry;
-    attemptState.endRefusals = () => { for (const slot of slots) if (slot.retry === retry) slot.retry = null; };
+    // What this attempt sends for its forms, kept on its own sessions while its steps run, for the verify that follows; an option that is there only then.
+    const formWrites = Object.hasOwn(opts, 'formWrites') ? opts.formWrites : null;
+    if (formWrites) for (const slot of slots) slot.formWrites = formWrites;
+    attemptState.endRefusals = () => {
+      for (const slot of slots) {
+        if (slot.retry === retry) slot.retry = null;
+        if (formWrites && slot.formWrites === formWrites) slot.formWrites = null;
+      }
+    };
   }
   return undefined;
 }

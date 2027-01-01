@@ -188,7 +188,15 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   fields and `fieldOptions[x].after` share a copied occupancy-checked plan, committed as one artifact
   edit so an interrupted split cannot persist duplicated cells. Anchors run in dependency order
   after new-field insertion; remaining unsatisfied requests are warned in `skipped.layout`.
-  Existing fields are not list-reordered. Verify checks form-wide cell/control ID uniqueness,
+  Existing fields are not list-reordered. **Verify also checks what is on a form** (`engine/verify/form-content-checks.js`, kind `form-content`,
+  reported only where something is missing): the sub-grids, quick views and event handlers `forms[]` names fail when neither layer of exactly that
+  form has them; a field of an automatic layout only warns. Both layers must answer for the form, and the published one is read again before a
+  failure, so an unreadable or foreign answer, and two answers of one layer that differ, are "not compared"; inside a build a part it sent is looked for three times, in both layers, before it fails. **Alone, verify judges the spec as it is now**,
+  so it may fail an app whose earlier build left a named part out. **The verify a build ends with judges only the forms whose XML that build sent and the
+  service saved**: where a verify follows, the session hands each write, as it leaves, to `features/forms/form-writes.js` (`build/apply-body.js` makes
+  it, `build/writer/steps.js` puts it on the attempt's own sessions; nothing is read for it, and it can fail without touching the write). A part one of those requests carried fails when it is gone; it only warns
+  when a later one no longer carried it or got no clear answer. A part the build left out never fails. `form-parts.js` reads both the requests and the
+  form, so a part has one key. Verify checks form-wide cell/control ID uniqueness,
   including auto forms, and the tab and section **labels** a layout authors, each in the language the build wrote
   it: a string label in the build's authoring language — the language the build was handed (its `--language-code`,
   which `verify-model-app.js` takes too, and, for the build's own `--verify`, what its SDK was made for), else the

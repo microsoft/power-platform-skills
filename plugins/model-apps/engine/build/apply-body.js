@@ -215,6 +215,15 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // other halt (managed-binding-store-unreadable, never retried).
   let bindingGroups = deps.bindingGroups || null;
   let riskCheckedAtStart = false;
+  const hasImplementedPages = (spec.pages || []).some((p) => { const s = normalizePageSource(p); return s && s.kind === 'tsx' && s.codeFile; });
+  // Mandatory trigger: pages are implemented AND the pages phase was part of this apply.
+  // A --stage data apply (STAGES.data) excludes the pages phase, so it must not trigger.
+  const appliedPagesPhase = opts.apply && (opts.phases || PHASES).includes('pages');
+  const mustVerifyPages = hasImplementedPages && appliedPagesPhase;
+  // A verify at the end of this invocation (below) judges what the build sent for its forms, so each attempt is handed a list of its own to keep that in. The writer
+  // puts it on the sessions it runs over (build/writer/steps.js): on the command's route those are opened in the attempt's lease, and are not known here.
+  const verifyFollows = Boolean(opts.apply && (opts.verify || mustVerifyPages) && deps.verify);
+  let formWrites;
   let r;
   // How many waits the HTTP client has been refused by the budget (engine/transport/throttle-budget.js, `declined`): the count at the start of a run of the phases says whether one happened in it.
   const declinedCount = () => (typeof throttle.declined === 'function' ? throttle.declined().count : 0);
@@ -245,9 +254,10 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
           throw halt;
         }
       }
+      if (verifyFollows) formWrites = require('../features/forms/form-writes.js').createFormWrites();
       r = await runBuild(spec, {
         publicationBarrier,
-        ...(bindingGroups ? { bindingGroups } : {}),
+        ...(bindingGroups ? { bindingGroups } : {}), ...(formWrites ? { formWrites } : {}),
         ...(deps.sendObserver ? { sendObserver: deps.sendObserver } : {}), ...(deps.publicationSettle ? { publicationSettle: deps.publicationSettle } : {}), // a test's read-back pacing (sdk-build.js)
         // The client's workflow effect gate the test seam's old host hands (host/deferred-workflow-gate.js), bound to this store.
         ...(deps.workflowEffectGate ? { workflowEffectGate: deps.workflowEffectGate } : {}),
@@ -443,11 +453,6 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
     //     r.verify={ok:false,unableToRun:true} -> non-zero exit. An unverifiable page set never passes
     //     silently - distinguish reader-incapacity (unableToRun) from ordinary miss (ok:false only).
     //   - A page-LESS spec keeps the opt-in (--verify) behavior: a verify that throws is a warning.
-    const hasImplementedPages = (spec.pages || []).some((p) => { const s = normalizePageSource(p); return s && s.kind === 'tsx' && s.codeFile; });
-    // Mandatory trigger: pages are implemented AND the pages phase was part of this apply.
-    // A --stage data apply (STAGES.data) excludes the pages phase, so it must not trigger.
-    const appliedPagesPhase = opts.apply && (opts.phases || PHASES).includes('pages');
-    const mustVerifyPages = hasImplementedPages && appliedPagesPhase;
     if (opts.verify || mustVerifyPages) {
       if (!deps.verify) {
         if (mustVerifyPages) {
@@ -477,7 +482,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
           const managedManifest = spec.solution && spec.solution.uniqueName
             ? readVerifyManifest({ workspaceDir: applyWorkspaceOf(opts), environment: opts.env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution.uniqueName })
             : undefined;
-          const vr = await deps.verify(spec, { environmentSkipped: r.skipped, phases: opts.phases, baselineSpec: opts.baselineSpec, languageCode: opts.languageCode, preResolvedLanguageCode: opts.preResolvedLanguageCode, appDir: opts.appDir, configurationBindings: opts.configurationBindings, managedManifest, insideBuild: true });
+          const vr = await deps.verify(spec, { environmentSkipped: r.skipped, phases: opts.phases, baselineSpec: opts.baselineSpec, languageCode: opts.languageCode, preResolvedLanguageCode: opts.preResolvedLanguageCode, appDir: opts.appDir, configurationBindings: opts.configurationBindings, managedManifest, insideBuild: true, formWrites });
           const present = vr.checks.length - vr.missing.length;
           log(`\n${vr.ok ? '\u2713 verify PASS' : `\u2717 verify FAIL \u2014 ${vr.missing.length} missing`} (${present}/${vr.checks.length} present)`);
           // Named explicitly rather than folded into the pass, so a green verify never reads as

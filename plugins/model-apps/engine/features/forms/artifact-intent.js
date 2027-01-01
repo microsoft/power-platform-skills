@@ -174,9 +174,9 @@ function formEventsRegionIntent(events) {
 }
 
 // What a handler is known by: its event, its function and its library, and for an onchange the column it runs for too (the `attribute` of its <event>
-// node), so the same function on two columns is two handlers. onload and onsave carry no column. Column names have no case; a function name has.
-// A library is the web resource's name, also where it is written as a reference to it ("$webresource:new_/app.js").
-const handlerKeyOf = (event, attribute, fn, library) => `${event}|${event === 'onchange' ? String(attribute ?? '').toLowerCase() : ''}|${fn}|${String(library ?? '').replace(/^\$webresource:/i, '')}`;
+// node), so the same function on two columns is two handlers. onload and onsave carry no column. The names of columns and libraries have no case, as the App
+// Spec's validation compares them; a function name has. A library is the web resource's name, also where it is written as a reference to it ("$webresource:new_/app.js").
+const handlerKeyOf = (event, attribute, fn, library) => `${event}|${event === 'onchange' ? String(attribute ?? '').toLowerCase() : ''}|${fn}|${String(library ?? '').replace(/^\$webresource:/i, '').toLowerCase()}`;
 const eventHandlerKey = (ev) => handlerKeyOf(ev.event, ev.attribute, ev.function, ev.library);
 // Every handler on a form, as { key, node }. They live in the root bag's <events> region: an <event name=".."> for each event (and column), in it
 // <Handlers> with as many <Handler functionName=".." libraryName=".."> as a maker put there, e.g. (as the SDK holds it)

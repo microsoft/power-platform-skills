@@ -21,7 +21,8 @@ const VERIFY_FLAGS = Object.freeze({
 function renderVerification({ report: r, components, warnings }, emit) {
   // `detail` on a failing check: without it a READ that failed (throttling, auth expiry, a 5xx) is indistinguishable from an artifact that is
   // genuinely absent. A passing check's `note` qualifies what it proves (a same-named declared view present only as a distinct row: #845).
-  for (const c of r.checks) emit(() => `  ${c.present ? '\u2713' : '\u2717'} ${c.kind}: ${c.name}${!c.present && c.detail ? ` \u2014 ${c.detail}` : ''}${c.present && c.note ? ` \u2014 ${c.note}` : ''}\n`);
+  // A `warning` is on a check that passes: something is not as the spec has it, and that alone fails nothing.
+  for (const c of r.checks) emit(() => `  ${c.warning ? '\u26a0' : c.present ? '\u2713' : '\u2717'} ${c.kind}: ${c.name}${!c.present && c.detail ? ` \u2014 ${c.detail}` : ''}${c.present && c.note ? ` \u2014 ${c.note}` : ''}${c.warning ? ` \u2014 ${c.warning}` : ''}\n`);
   // `--inspect-components` adds its own requested checks: one that did not pass fails the run like a missing artifact. Without the flag
   // `components` is undefined and every line and field below is what it was.
   const ok = r.ok && (!components || components.ok);
@@ -46,10 +47,11 @@ function renderVerification({ report: r, components, warnings }, emit) {
   }
   // `errors` (alias of missing) lets emitResult's failure note report an accurate count; the inspection's lines join it.
   const missing = r.missing.map((m) => `${m.kind}:${m.name}${m.detail ? ` (${m.detail})` : ''}`);
-  // `warnings` repeats the `WARNING:` lines printed on stderr for a caller that reads only this JSON. Like `unverified` it is left out when
+  // `warnings` repeats the `WARNING:` lines printed on stderr, and after them each check's warning, for a caller that reads only this JSON. Like `unverified` it is left out when
   // there is none, and it changes neither `ok` nor the exit status. `components` is there only with --inspect-components.
   const componentProblems = components ? components.problems : [];
-  const result = { ok, present: r.checks.length - r.missing.length, total: r.checks.length, missing, errors: components ? [...missing, ...componentProblems] : missing, ...(unverified.length ? { unverified } : {}), ...(notHere.length ? { environmentSkipped: notHere } : {}), ...(components ? { components: { ok: components.ok, summary: components.summary, problems: componentProblems, ...(components.note ? { note: components.note } : {}) } } : {}), ...(warnings.length ? { warnings } : {}) };
+  const said = [...warnings, ...r.checks.filter((c) => c.warning).map((c) => `${c.kind}:${c.name} (${c.warning})`)];
+  const result = { ok, present: r.checks.length - r.missing.length, total: r.checks.length, missing, errors: components ? [...missing, ...componentProblems] : missing, ...(unverified.length ? { unverified } : {}), ...(notHere.length ? { environmentSkipped: notHere } : {}), ...(components ? { components: { ok: components.ok, summary: components.summary, problems: componentProblems, ...(components.note ? { note: components.note } : {}) } } : {}), ...(said.length ? { warnings: said } : {}) };
   return { ok, result };
 }
 

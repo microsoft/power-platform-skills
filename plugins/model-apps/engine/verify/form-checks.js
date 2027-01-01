@@ -18,10 +18,17 @@ function registerForms(ctx) {
   // formRow selects all of them. Memoized for THIS verify only: the reader is reused, and a later
   // verify must observe a row that changed in between (a recorded FormXML can be rewritten).
   const publishedFormP = new Map();
+  const ofAnotherForm = new Set(); // the ids a read answered with another form's row
   const useCombinedFormRead = typeof read.formRow === 'function';
   const publishedForm = (entity, formId) => {
     const key = String(formId || '').toLowerCase();
-    if (!publishedFormP.has(key)) publishedFormP.set(key, Promise.resolve().then(() => read.formRow(entity, formId)));
+    if (!publishedFormP.has(key)) {
+      publishedFormP.set(key, Promise.resolve().then(() => {
+        const answer = read.formRow(entity, formId);
+        Promise.resolve(answer).then((row) => { if (row && row.ofAnother) ofAnotherForm.add(key); }, () => {});
+        return answer;
+      }));
+    }
     return publishedFormP.get(key);
   };
   const readDefaultState = async (entity, formId) => {
@@ -40,6 +47,7 @@ function registerForms(ctx) {
   };
   const canReadDefault = useCombinedFormRead || typeof read.formDefaultState === 'function';
   const resolvedMainFormsByIndex = [];
+  const formIds = []; // by the form's index in the spec: the row it is, once `formsResolved`
   const formsResolved = plan.each(spec.forms || [], async ({ add, unverified }, forms, formIndex) => {
   for (const f of forms) {
     const name = f.name || `${f.entity} form`;
@@ -53,6 +61,7 @@ function registerForms(ctx) {
       let bound = null;
       let detail = '';
       try { bound = await readBoundFormId(f, who); } catch (e) { detail = e.message; }
+      formIds[formIndex] = bound;
       add('form', name, !!bound, bound ? '' : detail || boundFormAbsent(who));
       continue;
     }
@@ -65,6 +74,7 @@ function registerForms(ctx) {
     try {
       id = await resolveExistingFormId(read, { entityLogicalName: String(f.entity).toLowerCase(), name, formType: f.formType, formId: f.formId });
     } catch { id = null; }
+    formIds[formIndex] = id;
     add('form', name, id);
     const entityLogical = String(f.entity || '').toLowerCase();
     if (id && (declaredMainFormsByEntity.get(entityLogical) || []).includes(f)) {
@@ -229,7 +239,14 @@ function registerForms(ctx) {
     }
     });
   }
-  return { useCombinedFormRead, readFormXml, checkServedAgain };
+  // The id of the quick view form `quickViews[]` names, as the pass resolved it, or null: at once where that form is resolved, else a promise of it.
+  const quickViewFormId = (qv) => {
+    const lower = (value) => String(value || '').toLowerCase();
+    const index = (spec.forms || []).findIndex((f) => f && f.name === qv.form && lower(f.entity) === lower(qv.targetEntity) && (f.formType || 'Main') === 'QuickView');
+    const idOf = () => (formIds[index] ? lower(formIds[index]).replace(/[{}]/g, '') : null);
+    return index < 0 || index in formIds ? idOf() : formsResolved.then(idOf);
+  };
+  return { useCombinedFormRead, readFormXml, quickViewFormId, ofAnotherForm, checkServedAgain };
 }
 
 module.exports = { registerForms };

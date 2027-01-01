@@ -416,3 +416,10 @@ test('readXmlElements { elementOnly }: an element the caller says holds elements
   // It is a function of the name, or nothing.
   for (const wrong of [true, 'Table', ['Table'], {}, null]) assert.throws(() => readXmlElements('<a/>', all, { elementOnly: wrong }), TypeError, String(wrong));
 });
+
+test('the text of an element is its character data and that of what is in it: references decoded, CDATA as written, comments and instructions left out', () => {
+  const xml = '<a><n>x&#95;<b>&lt;y&gt;</b><![CDATA[&amp;]]><!-- no > --><?no no?>\r\nz</n><n/><m>m</m><n>t<n>u</n></n></a>';
+  const read = readXmlElements(xml, (name) => name !== 'b', { text: (name) => name === 'n' });
+  assert.deepEqual(read.elements.map(({ name, text }) => [name, text]), [['a', undefined], ['n', 'x_<y>&amp;\nz'], ['n', ''], ['m', undefined], ['n', 'tu'], ['n', 'u']]);
+  assert.deepEqual(Object.keys(readXmlElements(xml, (name) => name === 'n').elements[0]), ['name', 'path', 'attrs']);
+});

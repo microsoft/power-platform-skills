@@ -396,7 +396,12 @@ function planFor(spec, opts) {
 
 return planFor;
 }
+// A session's own place for what a build keeps of its writes; `formWrites` there is what a verify to follow is handed, put there by steps.js, or nothing.
+const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes');
+const formWritesOf = (session) => (session && session[REFUSED_WRITES] ? session[REFUSED_WRITES].formWrites : null);
+
 module.exports = {
+  formWritesOf,
   BuildHalt, FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, SDK_COLUMN_TYPE, SUBGRID_CLASS_ID, WEB_RESOURCE_KINDS, isDeclaredBpfOn, isDeclaredDashboardOn, isDeclaredRuleOn, storeIncarnations,
   SEED_SECURITY_STEP, deferredAssignmentsLabel, fieldSecurityAssignmentsLabel, fieldSecurityPrincipals, fieldSecurityProfileLabel, profilesWithAssignments, seededTablesOver,
   roleGrantLabel, navigationRulesOver, planForOver,
