@@ -39,7 +39,7 @@ const UNFINISHED = new Set(['publish', 'place']);
 // between content, stay - those are the page.
 
 const { sha256Of } = require('./hashing.js');
-const { areMarks, contentMarks, keysDiffering, leftOut, settingsMarks, SETTINGS, readSettings, settingsOfConfig } = require('./page-content-marks.js');
+const { areMarks, contentMarks, leftOut, settingsMarks, SETTINGS, readSettings, settingsOfConfig } = require('./page-content-marks.js');
 
 // The marker's reads and writes go through a `files` port (path math, the checked reads and the plugin's safe write and remove), and
 // its stamp through a `clock`; each such function takes them as its last argument. scripts/host/genpage-base.js binds them to Node's,
@@ -196,8 +196,9 @@ function keepPage({ codeFile, pageId, appId, page }, ports) {
   const { marker: here } = compareWithMarker(marker, { pageId, appId }, ports);
   const now = settingsMarks(page, SETTINGS, sha256Of(ports));
   const { later = [], settingsSent, recordedAt, ...rest } = here === 'present' ? marker : {};
-  const before = { ...(rest.unfinished ? {} : rest.settings), ...(rest.publishOwed ? rest.sent : {}) };
-  const changed = keysDiffering(before, now, SETTINGS.filter((key) => key in before));
+  // By what was last given or by what was sent: a run that left someone's setting alone, and whose publish failed too, has theirs on record as sent.
+  const before = [rest.unfinished ? {} : rest.settings || {}, rest.publishOwed ? rest.sent : {}];
+  const changed = SETTINGS.filter((key) => before.some((marks) => key in marks && marks[key] !== now[key]));
   if (!rest.publishOwed && !changed.length) return { error: 'there is nothing to keep: the base marker beside the file records no publish of this page that is owed, and no setting that was changed since. Nothing was recorded.' };
   const source = pageHash(page.source, ports);
   if (source !== rest.deployedSha256 && !later.some((state) => state.source === source)) {

@@ -113,7 +113,8 @@ const flagsGiving = (keys = [], flags) => keys.flatMap((key) => GIVEN_BY[key]).f
 const keepCommand = (flags, pageId) => commandLine('node scripts/genpage-base.js check --keep', [['--env', flags.env, '<env>'], ['--app-id', flags['app-id'], '<app-id>'], ['--page-id', pageId, '<page-id>'], ['--file', flags['code-file'], '<file>']]);
 // What works whether the earlier runs of a turn stopped before their send or sent it and got no answer, which cannot be told apart: the page put back to a state of ours, and the
 // very same command. Its send carries the ids of the earlier one, so of the two only one can land.
-const settleTurn = (inMaker) => `finish the turn first. An earlier run under this turn id either stopped before it sent this edit, or sent it and got no answer; then it can still arrive. What works in both cases: put the page back - ${inMaker || 'run the command of your last answered upload of the page again, with its code file as it was then, --overwrite-deployed added and --turn-id left out'} - and then run this same command again, unchanged. Make any other change after that, as an edit of its own.`;
+// `inMaker`: the page is put back there; only its name can be, for Maker saves a model with a prompt alone, which writes the code too. `way`: another way to the same command.
+const settleTurn = (inMaker, way = `put the page back - ${inMaker || 'run the command of your last answered upload of the page again, with its code file as it was then, --overwrite-deployed added and --turn-id left out'} - and then run this same command again, unchanged`) => `finish the turn first. An earlier run under this turn id either stopped before it sent this edit, or sent it and got no answer; then it can still arrive. What works in both cases: ${way}. Make any other change after that, as an edit of its own.`;
 // The stop over a deployed source the base marker does not vouch for, which the upload finds before anything else (page-upload.js). `same`: it is the code file's own, which says neither who
 // saved it nor what else they changed. `held`: the turn has a record, so its command cannot change; whether it arrived is for the maker to see, not to be guessed from a prompt.
 function changedSource({ flags, lines, same, deployedCopy, copyError, held }) {
@@ -134,7 +135,8 @@ function changedSettings(error, { flags, pageId, draft }) {
   const names = error.differing.join(' and the ');
   const [was, its] = /^[^ ]*[^s]$/.test(names) ? ['is', 'it'] : ['are', 'them']; // "model", "name"; "data sources", "model and the name"
   const start = `page ${pageId} was changed since this file was last uploaded or its page downloaded: its ${names} ${was} not what was given or downloaded then. Nothing was written.${error.differing.includes('model') ? ' A prompt in Maker writes a model of its own to the page, also when nobody picked one, so the model need not be anyone\'s choice.' : ''}`;
-  if (error.turnOpen) return `${start} To go on, ${settleTurn(error.differing.every((name) => ['name', 'model'].includes(name)) && `in Maker, set the ${names} to what your last answered upload of the page gave, and save it`)}`;
+  // Not by a value put back: what is known may be a value no page holds, or one that was downloaded, which no upload of this maker gave.
+  if (error.turnOpen) return `${start} To go on, ${settleTurn(null, `run ${keepCommand(flags, pageId)}, which takes the page as it is now, and then run this same command again, unchanged: it writes what it gives over what is there`)}`;
   const leaveOut = flagsGiving(error.leaveOut, flags).map((flag) => `--${flag}`).join(' and ');
   return start + (leaveOut
     ? ` To keep ${its}, run this same command again without ${leaveOut}: the page is ${draft ? 'saved' : 'saved and published'} with the ${names} it has now and the rest of your edit.`
@@ -154,8 +156,8 @@ function changedPageWays(error, { flags, pageId, solution, placing, replaceable,
     : error.edits || error.turnOpen ? ' That finishes the page, not the turn: do not run this command again under its turn id then, for it could write over what you kept.'
       : ' After that, this command, run again under its turn id, finishes the turn.';
   const without = [...leaveOut, ...(flags['turn-id'] ? ['turn-id'] : [])].map((flag) => `--${flag}`).join(' and ');
-  const settable = (error.putBack || error.first) && error.differing.every((name) => ['name', 'model'].includes(name));
-  const settle = settleTurn(settable && `in Maker, set the ${error.differing.join(' and the ')} to what ${error.putBack ? 'this command' : 'your last answered upload of the page'} gives, and save it`);
+  const settable = (error.putBack || error.first) && error.differing.every((name) => name === 'name');
+  const settle = settleTurn(settable && `in Maker, set the name to what ${error.putBack ? 'this command' : 'your last answered upload of the page'} gives, and save it`);
   return `${error.message} To keep ${error.differing.length ? 'that change' : 'what it holds'}, review it and publish page ${pageId} in Maker${placing ? `, then run ${placePage(flags, pageId)}` : views}${solution ? `, and then ${joinSolution(flags, pageId, solution)}` : ''}${keep}.${turn}`
     + (error.turnOpen ? ` To replace it, ${settle}` : replaceable ? ` To replace it with what this command gives, run this same command again with ${added} added${newTurn} (what the command leaves out stays as the page has it).` : '')
     + (leaveOut.length && !error.turnOpen ? ` To keep it and still save the rest of this command's edit, review it and run this same command again without ${without}: the page is then ${draft ? 'saved' : 'published'} with the ${error.differing.join(', ')} it has now${draft ? ', and the upload that publishes it stops over that once more, for you to keep or to replace' : ''}.` : '');
