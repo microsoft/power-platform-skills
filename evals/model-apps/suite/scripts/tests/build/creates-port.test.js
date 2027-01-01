@@ -442,15 +442,15 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // no stable-identity module.
 // 816 with engine/contract/rule-settlement.js, which that record and verify take a rule's identity from (app-spec.js loads it already), and
 // engine/teardown/rule-delete.js, the re-send of a rule's delete, beside the rest of the teardown - no stable-identity module.
-// 813 with engine/features/dashboards/dashboard-false-refusals.js, the second look at a dashboard an earlier release refused: a lazy edge, taken only for
+// 817 with engine/features/dashboards/dashboard-false-refusals.js, the second look at a dashboard an earlier release refused: a lazy edge, taken only for
 // such an entry of the record - no stable-identity module.
-// 814 with engine/contract/status-reason-texts.js, which status reason a text names: a lazy edge, taken only for a spec that declares some - no stable-identity module.
-// 815 with engine/features/dashboards/owed-dashboard.js, what a publish still owed means for a dashboard somebody changed since: a lazy edge, taken only where
+// 818 with engine/contract/status-reason-texts.js, which status reason a text names: a lazy edge, taken only for a spec that declares some - no stable-identity module.
+// 819 with engine/features/dashboards/owed-dashboard.js, what a publish still owed means for a dashboard somebody changed since: a lazy edge, taken only where
 // one is owed - no stable-identity module.
-// 818 with engine/features/stored-texts.js, the name and description of a view or form in every language, engine/build/writer/run-stored-texts.js, which writes
+// 822 with engine/features/stored-texts.js, the name and description of a view or form in every language, engine/build/writer/run-stored-texts.js, which writes
 // them in a build, and engine/teardown/recorded-rows.js, which finds them for a teardown: the first is a lazy edge of the build, taken only for a spec that states
 // a description or a row that is not found by its name - no stable-identity module.
-const TODAYS_ROUTE = { modules: 816, sha256: '85958d4a4952e25f54a6245d81d455a9cb4dae00066ab1cfd65c90a78a83d857' };
+const TODAYS_ROUTE = { modules: 822, sha256: 'ca5793317f8ebe01e3bd472bd2c60830b20c8b53c34e6fdb8506bb1d7895417d' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
