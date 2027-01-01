@@ -61,6 +61,7 @@ function recordingSdk(failAt, live, failMessage = 'HTTP 503: Service Unavailable
     get(target, name) {
       if (typeof name !== 'string' || name === 'then') return undefined;
       if (name === 'dataverse' && prefix === '') return surface('dataverse.');
+      if (name === 'chain' && prefix === 'dataverse.') return undefined; // a client that reads each page as it is asked (managed/app-components.js collectionRows)
       return method(prefix, name);
     },
   });

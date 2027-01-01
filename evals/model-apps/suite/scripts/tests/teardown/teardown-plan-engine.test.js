@@ -364,3 +364,22 @@ for (const set of Object.keys(provenance.sets)) {
     assert.deepEqual(render(answer.result.lines), strip(planLines(recorded.log)));
   });
 }
+
+// A list that goes on: the page after it is asked for on the chain the first one issued, by the registered operation as by the command line.
+test('a paged answer to what is asked before the plan is followed by both routes, an empty last page too', async (t) => {
+  const root = makeTempDir('teardown-plan-engine-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const next = '/api/data/v9.0/solutions?$select=solutionid,uniquename,ismanaged&$skiptoken=2';
+  const page = (body) => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const serve = async (sent, served) => {
+    if (sent.url.includes('$skiptoken=2')) return page({ value: [] });
+    const answer = await served(sent);
+    return /\/solutions\?[^ ]*ismanaged/.test(sent.url) ? page({ ...JSON.parse(String(answer.body)), '@odata.nextLink': new URL(sent.url).origin + next }) : answer;
+  };
+  const recorded = await recordPlan('pages', { builds: BUILDS, root, serve });
+  assert.equal(recorded.result.ok, true, JSON.stringify(recorded.result.errors));
+  assert.equal(recorded.sent.filter((one) => one.url.includes('$skiptoken=2')).length, 1);
+  const { answer } = await runPlanInNode(hostAnswering(recorded.sent), recorded, { diagnostics: 'full' });
+  assert.equal(answer.ok, true, JSON.stringify(answer.error));
+  assert.deepEqual(withoutLines(answer.result), recorded.result);
+});

@@ -104,7 +104,7 @@ test('on a table that goes no form is made the default; only the forms the build
 
 const FORM = { entity: 'contact', name: 'Desk contact', layout: 'auto', columns: ['fullname'] };
 const mains = (org, table = 'contact') => org.find('systemforms', (form) => form.objecttypecode === table && Number(form.type) === 2);
-const stateOf = (org) => Object.fromEntries(mains(org).map((form) => [form.name, [form.formactivationstate, form.isdefault === true]]));
+const stateOf = (org, table) => Object.fromEntries(mains(org, table).map((form) => [form.name, [form.formactivationstate, form.isdefault === true]]));
 // The main forms of a table as another maker has them: `on` and `off` by name; `byDefault` names the default one.
 async function arrange(org, { table = 'contact', off = [], byDefault }) {
   for (const form of mains(org, table)) { form.formactivationstate = off.includes(form.name) ? 0 : 1; form.isdefault = form.name === byDefault; }
@@ -197,4 +197,88 @@ test('the table of a process flow is named with its data, in the dry run and in 
   assert.match(run.text, /business process flow "Handle ticket" \(contoso_ticket\) \(1 deleted, with its table new_handleticket, which held where every record stands in the flow\)/);
   assert.equal(run.result.ok, true, JSON.stringify(run.result.errors));
   assert.deepEqual(run.result.deleted.processFlowTables, ['new_handleticket']);
+});
+
+// A table the environment does not have: its type code cannot be resolved (400, in the base language), its definition is not there, and the list of tables has no row of it.
+const NO_TABLE = { error: { code: '0x80041102', message: 'La entidad no se ha encontrado.' } };
+const at = (req) => decodeURIComponent(String(req.url).replace(/\+/g, ' ')).replace(/^.*\/v9\.\d/, '');
+const isListOf = (path, name) => path.startsWith('/EntityDefinitions?') && path.includes(`LogicalName eq '${name}'`);
+const typedBy = (path, name) => /(?:returnedtypecode|primaryentitytypecode|objecttypecode|primaryentity) eq '/.test(path) && path.includes(`'${name}'`);
+const NOTE_PARTS = {
+  entities: [table('contoso_ticket'), table('contoso_note', { columns: [{ schemaName: 'contoso_kind', displayName: 'Kind', type: 'Choice', options: ['Short', 'Long'] }] })],
+  views: [{ entity: 'contoso_note', name: 'My notes', columns: ['contoso_name'] }],
+  charts: [{ entity: 'contoso_note', name: 'Notes by kind', chartType: 'Pie', groupBy: 'contoso_kind', measure: 'count' }],
+  forms: [{ entity: 'contoso_note', name: 'Desk note', layout: 'auto', columns: ['contoso_name'] }],
+};
+const FLOW = { entity: 'contoso_note', name: 'Handle note', stages: [{ name: 'Start', steps: [{ name: 'Name', field: 'contoso_name' }] }] };
+
+test('an app whose table was never made, or went in an earlier run, is removed: its flow, form, chart and views are not there', async () => {
+  for (const status of ['Active', 'Draft']) {
+    const world = await built(specOf());
+    world.spec = specOf({ ...NOTE_PARTS, businessProcessFlows: [{ ...FLOW, status }] });
+    world.org.answer = (req) => {
+      const path = at(req);
+      if (req.method !== 'GET' || !path.includes('contoso_note')) return undefined;
+      return isListOf(path, 'contoso_note') ? json({ value: [] }) : typedBy(path, 'contoso_note') ? json(NO_TABLE, 400) : path.startsWith('/EntityDefinitions(') ? json({ error: { code: '0x80060888', message: 'not found' } }, 404) : undefined;
+    };
+    for (const { result } of await both(world)) assert.equal(result.ok, true, JSON.stringify(result.errors));
+    assert.equal(world.org.find('solutions', (one) => one.uniquename === 'ContosoDesk').length, 0);
+  }
+});
+
+test('a table that one answer does not know and the list of tables has is not gone: asked again a few times, then nothing is sent', async () => {
+  const world = await built(specOf({ ...NOTE_PARTS, businessProcessFlows: [FLOW] }));
+  let refusals = Infinity;
+  let asked = 0;
+  world.org.answer = (req) => {
+    if (req.method !== 'GET' || !/^\/workflows\?\$select=workflowid,uniquename/.test(at(req)) || refusals <= 0) return undefined;
+    refusals -= 1;
+    asked += 1;
+    return json(NO_TABLE, 400);
+  };
+  const refused = await teardown(world);
+  assert.equal(refused.result.ok, false);
+  assert.deepEqual(refused.writes, []);
+  assert.equal(asked, 4, 'a bounded number of times');
+  refusals = 2; // the answers of the seconds after a delete: they go back and forth
+  const { result, text } = await teardown(world);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.match(text, /with its table new_handlenote/);
+});
+
+test('a form that one read shows and the next one misses is asked for again, not a reason to refuse', async () => {
+  const world = await built(specOf({ entities: [table('contoso_ticket'), CONTACT], forms: [FORM] }), withOthers());
+  await arrange(world.org, { byDefault: 'Desk contact' });
+  let missed = 1;
+  world.org.answer = async (req, real) => {
+    if (req.method !== 'GET' || !/^\/systemforms.*isdefault/.test(at(req)) || missed-- <= 0) return undefined;
+    return json({ value: JSON.parse((await real()).body).value.filter((row) => !/Desk/.test(row.name || '') && row.isdefault !== true) });
+  };
+  const { result, text } = await teardown(world);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.match(text, /form "Desk contact" \(contact\) \(kept/);
+});
+
+test('of two forms of ours that are the only ones on, one stays: the default one, else the first of the spec; the other goes, and no form is switched on', async () => {
+  const CALL = { ...FORM, name: 'Call contact' };
+  for (const [byDefault, stays, goes] of [[undefined, 'Desk contact', 'Call contact'], ['Call contact', 'Call contact', 'Desk contact']]) {
+    const world = await built(specOf({ entities: [table('contoso_ticket'), CONTACT], forms: [FORM, CALL] }), withOthers());
+    const others = mains(world.org).map((form) => form.name).filter((name) => ![FORM.name, CALL.name].includes(name));
+    await arrange(world.org, { off: others, byDefault });
+    // What Dataverse does with the delete of the last main form that is on.
+    world.org.answer = (req) => {
+      const id = req.method === 'DELETE' && (/^\/systemforms\(([^)]+)\)/.exec(at(req)) || [])[1];
+      const on = id ? mains(world.org).filter((form) => form.formactivationstate === 1) : [];
+      return id && on.length === 1 && on[0].formid === id ? json({ error: { code: '0x8004F661', message: 'You must have at least one active Main form.' } }, 400) : undefined;
+    };
+    const before = stateOf(world.org);
+    const [dry, run] = await both(world);
+    for (const { result, text } of [dry, run]) {
+      assert.equal(result.ok, true, JSON.stringify(result.errors));
+      assert.match(text, new RegExp(`form "${stays}" \\(contact\\) \\(kept`));
+      assert.doesNotMatch(text, new RegExp(`form "${goes}" \\(contact\\) \\(kept`));
+    }
+    delete before[goes];
+    assert.deepEqual(stateOf(world.org), before);
+  }
 });

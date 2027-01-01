@@ -1313,7 +1313,7 @@ function createTeardownApply(ports) {
     if (refusal) return refusedPlan(plan, guard.raise(refusal), apply, emit, holder);
     // Asked before anything is resolved or sent, in a dry run and a run alike (preflight.js): a managed app or solution, or a fact that can not be read,
     // refuses the whole run; `facts.kept` are the steps that stay on purpose, each with why.
-    const facts = sdk ? await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk))) : NOTHING_READ;
+    const facts = sdk ? await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait: (ms) => wait.wait(ms) })) : NOTHING_READ;
     if (facts.refusal) {
       const { labels, errors } = refusedLines(plan, facts.refusal, emit);
       holder.result = apply ? { ok: false, dryRun: false, deleted: {}, skipped: labels, errors } : { ok: false, dryRun: true, plan: labels, errors };
@@ -1415,6 +1415,7 @@ function createTeardownApply(ports) {
     // The tables this run deleted, or found already gone: lower-cased logical names.
     const tablesGone = new Set();
     const provenGone = goneTables(plan, spec); // of a table whose find failed: whether a read then proved it gone, by logical name (tableProvenGone)
+    for (const table of facts.gone) provenGone.set(table, true); // proven before the first step, by the same read (preflight.js goneTable)
     const settleDeferredForms = async () => {
       let cleared = false;
       for (const d of deferredForms.splice(0)) {

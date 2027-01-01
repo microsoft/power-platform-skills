@@ -86,10 +86,11 @@ const presentFailure = (error) => (failedStep(error).reason === NO_REASON ? new 
 /**
  * @param {object} spec a structurally valid App Spec
  * @param {{ sdk: { queryRecords: Function, dataverse: object }, readers: { ownership: Function, pendingCreations: Function },
- *   handlers?: object, emit?: (event: { phase: string, status: string, label: string, n: number, total: number }) => void }} parts
+ *   handlers?: object, emit?: (event: { phase: string, status: string, label: string, n: number, total: number }) => void,
+ *   wait?: (ms: number) => Promise<unknown> }} parts `wait`: before a question whose answers disagree is asked again
  * @returns {Promise<{ ok: boolean, dryRun: true, plan: string[], errors?: Array<{ step: string, message: string }>, survivors?: object[] }>}
  */
-async function previewTeardown(spec, { sdk, readers, handlers = {}, emit = () => undefined }) {
+async function previewTeardown(spec, { sdk, readers, handlers = {}, emit = () => undefined, wait = null }) {
   const guard = createRunGuard({ handlers });
   const { plan, refusal } = planFor(planTeardown(spec), guard);
   if (refusal) {
@@ -99,7 +100,7 @@ async function previewTeardown(spec, { sdk, readers, handlers = {}, emit = () =>
     labels.forEach((label, i) => emit({ phase: plan[i].phase, status: 'skip', skip: plan[i].label === at ? refusal.keptRows : 'not-attempted', label, n: i + 1, total: plan.length }));
     return { ok: false, dryRun: true, plan: labels, errors: [{ step: at, message: errMsg(refusal) }], survivors: guard.survivors() };
   }
-  const facts = await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk)));
+  const facts = await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait }));
   if (facts.refusal) {
     const { labels, errors } = refusedLines(plan, facts.refusal, emit);
     return { ok: false, dryRun: true, plan: labels, errors };

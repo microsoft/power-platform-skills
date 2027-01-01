@@ -104,6 +104,7 @@ const NOT_SENDS = Object.freeze({
   'teardown/page-preview.js dryRunFormBlockers refs.references.get': 'the `references` Map pageDeletionReferences answers (a page id -> the forms that embed it)',
   'teardown/page-preview.js previewLines pageResolutions.get': 'its parameter: the Map preview.js builds (a plan step -> the page resolved for it)',
   'teardown/page-preview.js previewLines formBlockers.get': 'its parameter: the Map dryRunFormBlockers answers',
+  'teardown/preflight.js mainFormsThatStay forms.get': 'its parameter: a Map of main forms by their id (mainFormsIn)',
   'teardown/page-preview.js previewLines facts.kept.get': 'its parameter: a Map preflight.js answers (a plan step -> why it stays)',
   'teardown/page-preview.js previewLines facts.notes.get': 'its parameter: a Map preflight.js answers (a plan step -> the tables that go with it)',
 });

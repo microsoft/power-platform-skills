@@ -216,7 +216,11 @@ function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null, 
   // What a session's user is told of the SDK it reads with, beside the sessions: whether its remote deletes are guarded - the very
   // reading the compat SDK marks itself with (transport/push-result.js guardedDeletesOf, set when the bundle answers typed outcomes),
   // which a read-only facade does not carry. app.teardown.plan judges its plan by it, as the command line's dry run does.
-  const sdkFacts = Object.freeze({ guardedDeletes: answersTypedOutcomes(core) });
+  // `wait(ms)`: how it waits before it asks again what answered two ways, on the invocation's clock and within its deadline.
+  const sdkFacts = Object.freeze({ guardedDeletes: answersTypedOutcomes(core), wait: async (ms) => {
+    if (views.clock.now() + ms < invocation.deadlineMs) await views.clock.sleep(ms, { cancel: views.cancel });
+    stopIfCancelled();
+  } });
   transport = createRunTransport({
     http: views.http,
     clock: views.clock,
