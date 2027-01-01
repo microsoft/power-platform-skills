@@ -215,7 +215,7 @@ const others = (n, of) => (n === 0 ? '' : n < of ? ` ${n} of the other ${of} ${n
 const cameFirst = (e) => `another build added sample rows to ${e.schemaName} first`;
 // Why the build stops for them: rows still to be added bind to them, those of table `of`, which may be their own. `table` the one (of the spec) that was left, `saw` what whatIsThere says of it.
 const rowsNotThere = (of, table, saw) => `sample rows of ${of} have to be added, and they bind to sample rows of ${table.schemaName} that this build did not add: ${cameFirst(table)}. ${saw} A build binds rows only to sample rows it knows to be this spec's and all there, so no sample row of ${of} was added. `
-  + `Another build may still be adding them: let it finish, then run the same command again. If that stops here too: ${toHaveAll(table.schemaName)} Or run it without --sample-data to leave the tables as they are.`;
+  + `Another build may still be adding them: let it finish, then run the same command again. If it stops here too, or leaves these rows out while some are missing: ${toHaveAll(table.schemaName)} Or run it without --sample-data to leave the tables as they are.`;
 /**
  * What becomes of table `e` when its insert was refused (`refused`, insert-outcome.js insertAnswer): its entry of decideUnkeyedSampleRows, 'there' with the rows' ids or 'left'; or null
  * when the step ends on the refusal as it is. A table of which rows still to be added bind to one that is not known to be there stops: the table itself here, another when its turn
@@ -274,7 +274,7 @@ async function hiddenOrStop(provision, { e, set, column, ids }) {
   const missing = shown.filter((is) => !is).length;
   if (missing) {
     throw refusal(`Dataverse refused the first sample rows of ${e.schemaName} as duplicates, and this account cannot read the rows that are there. ${missing} of the ${ids.length} sample row(s) of ${e.schemaName} that bind to them ${missing === 1 ? 'is' : 'are'} not shown to be there, and this build added none of them. `
-      + `Another build may still be adding them: let it finish, then run the same command again. If it stops here again, run it with an account that reads every row of ${e.schemaName}, or run it without --sample-data.`, { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
+      + `Another build may still be adding them: let it finish, then run the same command again. If it stops here again, look with an account that reads every row whether all sample rows of ${e.schemaName} are there. If they are, run the same command with that account: it leaves them as they are and goes on. If some are missing, no build adds them while the table has rows. ${toHaveAll(e.schemaName, true)} Or run it without --sample-data to leave the tables as they are.`, { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
   }
 }
 
@@ -497,7 +497,7 @@ async function settleChildOfLeftRows({ e, spec, provision, decided, made, prior,
   if (raced) throw new BuildHalt(rowsNotThere(e.schemaName, raced.of, raced.saw), { phase: 'sample-data', code: 'SAMPLE_DATA_ROWS_NOT_THERE', recoverable: false, retry: RETRY.NEVER });
   throw new BuildHalt(`sample rows of ${e.schemaName} have to be added, and they bind to sample rows of ${parent.schemaName} that are not added: ${parent.schemaName} `
     + `${holds(parentIs)} and ${parentIs.ownIds ? `${STATED_IDS}, so no row is bound to them` : 'its sample rows have no key, so nothing says which row is the parent'}. ${written(stage, e.schemaName)} `
-    + `${parentIs.anchored || parentIs.unconfirmed ? 'If another build is adding them, let it finish, then run the same command again. ' : ''}${unseen(parent, parentIs)}${leaveOrEmpty(parent, parentIs.problem)}`,
+    + `${parentIs.anchored || parentIs.unconfirmed ? 'If another build is adding them, let it finish, then run the same command again. ' : ''}${hides(parentIs) ? `This account may not read every row of ${parent.schemaName}: run it with one that may. That build adds the rows of ${e.schemaName} if it can tell that the rows of ${parent.schemaName} are this spec's and all there, and else it stops too. ` : ''}${leaveOrEmpty(parent, parentIs.problem, hides(parentIs))}`,
   { phase: 'sample-data', code: 'SAMPLE_DATA_PARENT_NOT_ADDED', recoverable: false, retry: RETRY.NEVER });
 }
 
@@ -526,7 +526,7 @@ function rowsToRemove({ spec, table, written, decided }) {
   return tables.filter((t) => gone.has(t.logical)).map((t) => t.name).reverse();
 }
 
-const unseen = (e, { refused, unconfirmed }) => (refused || unconfirmed ? `This account may not read every row of ${e.schemaName}: run the build with one that may, and it can tell whether they are there. ` : '');
+const hides = ({ refused, unconfirmed }) => Boolean(refused || unconfirmed); // whether the table can have rows this account was not shown
 const STATED_IDS = 'the ids the spec states for its sample rows do not show whose rows are there';
 /** The warning for a table whose keyless rows are added (`state` 'add') or left out ('left'), or whose rows are all there ('there'), one line. */
 function unkeyedRowsWarning(e, rows, decision) {
@@ -543,7 +543,7 @@ function unkeyedRowsWarning(e, rows, decision) {
   if (decision.state === 'left') {
     // The table was only counted, so these rows may be the ones there: a build whose insert's answer was lost added them, say. Fewer rows than these prove nothing either, since the account may not see every row.
     return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were left out: the table ${holds(decision)}. This build cannot tell whether they are there already: `
-      + `${decision.ownIds ? STATED_IDS : 'sample rows without a key cannot be matched to rows that are there'}. If they are, nothing has to be done. ${unseen(e, decision)}To have later builds find them: ${sampleRowKeyAdvice(e, decision.problem, { there: true, ownIds: decision.ownIds })}\n`;
+      + `${decision.ownIds ? STATED_IDS : 'sample rows without a key cannot be matched to rows that are there'}. ${hides(decision) ? `This account may not read every row of ${e.schemaName}: look in the table with one that may. ` : ''}If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: ${sampleRowKeyAdvice(e, decision.problem, { there: true, hidden: hides(decision), ownIds: decision.ownIds })}\n`;
   }
   return `WARNING: the ${rows} sample row(s) for ${e.schemaName} ${decision.ownIds ? 'are added under the ids the spec states. A later build does not look for sample rows by such ids, and adds these only while the table is empty' : 'have no key, so a later build cannot match them'}. ${sampleRowKeyAdvice(e, decision.problem, { ownIds: decision.ownIds })}\n`;
 }

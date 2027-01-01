@@ -111,10 +111,10 @@ const isHiddenRow = (row) => Boolean(row) && row.status === 403 && lower((answer
 /** Whether an insert was answered with a refusal: not one after which it may have run (408, 425, a 5xx, or an earlier send that was not answered), nor the service's limits (429). */
 const answeredRefusal = (refused) => Boolean(refused) && refused.earlierAmbiguous === false && refused.status >= 400 && refused.status < 500 && ![408, 425, 429].includes(refused.status);
 
-// Rows without a key are added only to an empty table, so that is the one way to have them all.
-const toHaveAll = (table) => `To have all of them added, ${table} has to be empty first: remove its rows, if nobody needs them, and run the same command again. A row of another table that refers to a removed one loses that link, or keeps it from being removed.`;
+// Rows without a key are added only to an empty table, so that is the one way to have them all. `hidden`: this account does not see every row, so another one has to remove them.
+const toHaveAll = (table, hidden = false) => `To have all of them added, ${table} has to be empty first: remove its rows, if nobody needs them${hidden ? ', with an account that reads every row' : ''}, and run the same command again. A row of another table that refers to a removed one loses that link, or keeps it from being removed.`;
 // What a stop at rows that are there, or may be, says after what it found: first what adds nothing, then how to have all of them. It names no key they do not have: with one, all of them would be added again.
-const leaveOrEmpty = (e, problem) => `Run it without --sample-data to leave the tables as they are. ${[sampleRowKeyToDeclare(e, problem), toHaveAll(e.schemaName)].filter(Boolean).join(' ')}`;
+const leaveOrEmpty = (e, problem, hidden = false) => `Run it without --sample-data to leave the tables as they are. ${[sampleRowKeyToDeclare(e, problem), toHaveAll(e.schemaName, hidden)].filter(Boolean).join(' ')}`;
 
 const parentsOf = (records) => records.flatMap((row) => [].concat((row && row.$parent) || [], (row && row.$parents) || [])).filter((b) => b && b.entity);
 

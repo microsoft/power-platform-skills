@@ -7,7 +7,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 
 ## [2.32.0]
 
-- **Sample rows without a key are added once,** even when two makers build at the same time or an answer is lost: just run the same command again. If other rows are already there, yours are left out with a warning.
+- **Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run the same command again. If other rows are there, yours are left out with a warning.
 - **Child sample rows are added,** in most cases, below parent rows that an interrupted build of the same App Spec left. Where a build cannot tell whose the parents are, it stops as before and says so.
 - **Sample values Dataverse would refuse stop the build first,** before anything is written: text in most number columns, or a value written straight into a lookup or customer column. The message names the table, row and column, and what to write instead.
 - **Plans show the same sample-row problems as builds,** and a build reports them before it asks you to approve role access.

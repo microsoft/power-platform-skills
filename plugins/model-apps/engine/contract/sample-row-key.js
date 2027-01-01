@@ -502,11 +502,11 @@ const FOLD_WORDS = 'Dataverse\'s default collation ignores case and accents, and
 // How to give a table's sample rows a key: said wherever rows are found to have none. `problem`, when given, is the rows' own (sampleRowKeyOf):
 // a key on a column the spec does not declare that tells the rows apart needs only the declaration - unless its real type (`apart[].read`,
 // features/tables/unkeyed-sample-rows.js) says that would not make it a key. Rows a build added without a name or key are not found by one the spec gives them later: all of them would be added again beside those, without a word. So the advice never stands without the words for that, `there`:
-// for a table that has rows, or may have, those come first. `ownIds`: the rows state their own ids, so their second insert is refused instead. A key those rows fill already, which only has to be declared, finds them.
-function sampleRowKeyAdvice(entity, problem, { there = false, ownIds = false } = {}) {
+// for a table that has rows, or may have, those come first, and `hidden` says that this account is not shown them all. `ownIds`: the rows state their own ids, so their second insert is refused instead. A key those rows fill already, which only has to be declared, finds them.
+function sampleRowKeyAdvice(entity, problem, { there = false, hidden = false, ownIds = false } = {}) {
   const name = entity && entity.primaryAttribute && String(entity.primaryAttribute.schemaName || '').toLowerCase();
   const or = ownIds ? 'the next build stops at them' : 'all of them are added a second time';
-  const [ahead, after] = there ? [`first remove the rows that are in the table, if nobody needs them (while they are there, ${or}); then `, ''] : ['', ` Sample rows that are already in the table are not found by it: remove those first, or ${or}.`];
+  const [ahead, after] = there ? [`first remove the rows that are in the table, if nobody needs them${hidden ? ', with an account that reads every row' : ''} (while they are there, ${or}); then `, ''] : ['', ` Sample rows that are already in the table are not found by it: remove those first, or ${or}.`];
   const declare = sampleRowKeyToDeclare(entity, problem);
   if (declare) return `${declare}${name ? ` Or ${ahead}give every row a unique ${name}.${after}` : ''}`;
   const read = ((problem && problem.apart) || []).filter((k) => k.read).map((k) => `${k.column} tells the rows apart, but it is not a text column (${k.read}), so no row can be found by it. `).join('');

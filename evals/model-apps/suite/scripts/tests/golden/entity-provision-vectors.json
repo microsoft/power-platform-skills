@@ -1807,7 +1807,7 @@
    "warnings": [],
    "waits": [],
    "stderr": [
-    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. If they are, nothing has to be done. To have later builds find them: First remove the rows that are in the table, if nobody needs them (while they are there, all of them are added a second time); then give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
+    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: First remove the rows that are in the table, if nobody needs them (while they are there, all of them are added a second time); then give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
    ],
    "answer": {
     "entitySetFor": "<function>",
@@ -1837,7 +1837,7 @@
    "warnings": [],
    "waits": [],
    "stderr": [
-    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. If they are, nothing has to be done. To have later builds find them: First remove the rows that are in the table, if nobody needs them (while they are there, all of them are added a second time); then give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
+    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: First remove the rows that are in the table, if nobody needs them (while they are there, all of them are added a second time); then give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
    ],
    "answer": {
     "threw": {
@@ -1891,7 +1891,7 @@
    "warnings": [],
    "waits": [],
    "stderr": [
-    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. If they are, nothing has to be done. To have later builds find them: First remove the rows that are in the table, if nobody needs them (while they are there, all of them are added a second time); then give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n",
+    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: First remove the rows that are in the table, if nobody needs them (while they are there, all of them are added a second time); then give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n",
     "WARNING: the 1 sample row(s) for contoso_ticket are already there (found by contoso_name) and were left as they are: they bind to sample rows without a key, which this build cannot match.\n"
    ],
    "answer": {
