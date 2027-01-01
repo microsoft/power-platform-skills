@@ -26,7 +26,7 @@ const FAILURE_CODES = Object.freeze([
   'COLUMN_NOT_SECURED', 'COLUMN_SECURITY_UNREAD', 'DATETIME_BEHAVIOR_UNCONFIRMED', 'DATETIME_BEHAVIOR_UNVERIFIED',
   'FIELD_SECURITY_PROFILE_UNKNOWN', 'FIELD_SECURITY_PROFILE_UNRESOLVED', 'LANGUAGE_UNRESOLVED', 'PATH_NOT_FOUND',
   'PUSH_OUTCOME_UNKNOWN', 'PUSH_SAVED_NOT_RECORDED', 'SAMPLE_DATA_MATCH_AMBIGUOUS', 'SAMPLE_DATA_OUTCOME_UNKNOWN',
-  'SAMPLE_DATA_VIEW_UNAVAILABLE', 'bpf-backing-unproved', 'business-rule-unavailable-after-create', 'managed-dashboard-unsettled',
+  'SAMPLE_DATA_ROWS_NOT_THERE', 'SAMPLE_DATA_VIEW_UNAVAILABLE', 'bpf-backing-unproved', 'business-rule-unavailable-after-create', 'managed-dashboard-unsettled',
   'managed-form-unsettled', 'managed-not-settled', 'managed-publication-unconfirmed', 'metadata-not-ready',
   'workflow-state-path-unavailable', 'workspace-copy-unsent-edits',
   // a build halt made with a literal code (transport/halt.js)
@@ -42,7 +42,7 @@ const FAILURE_CODES = Object.freeze([
   'pages-solution-type-unreadable', 'pages-source-not-utf8', 'pages-source-unreadable', 'pages-stray-pageref',
   'pages-update-identity-mismatch', 'publication-risk-accepted', 'publication-risk-record-unconfirmed', 'publication-withheld',
   'publish-owed', 'reconciled-publish-failed', 'relationship-name-taken', 'role-grant-duplicate-target', 'role-grant-failed',
-  'role-grant-persona-overlap', 'role-grant-unresolved', 'security-role-failed', 'sitemap-removal-unapproved',
+  'role-grant-persona-overlap', 'role-grant-unresolved', 'save-conflict', 'save-conflict-unreadable', 'security-role-failed', 'sitemap-removal-unapproved',
   'table-list-unreadable', 'table-probe-inconclusive', 'throttle-budget-exhausted', 'version-conflict', 'view-continuation-refused',
   'view-filter-label-unresolved', 'workspace-copy-unreadable',
   // a create stop (contract/creates-identity.js)

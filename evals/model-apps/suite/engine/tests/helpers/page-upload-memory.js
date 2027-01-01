@@ -100,7 +100,7 @@ const uploadWorld = (over) => world(UPLOAD_ANSWERS, over);
 const commandWorld = (over) => world(COMMAND_ANSWERS, over);
 
 // What a typed caller may not hand the page operations, refused at admission with nothing called (engine/tests/page-operation-input.test.js
-// over these ports, scripts/tests/page-operations-node.test.js over the Node host). The four upload switches are true / false, or the text
+// over these ports, scripts/tests/hosts/page-operations-node.test.js over the Node host). The four upload switches are true / false, or the text
 // the command line read after its '=' — never another type:
 const SWITCHES = ['draft', 'addToSitemap', 'clearDataSources', 'overwriteDeployed'];
 const NOT_A_SWITCH = [['an object', {}], ['a number', 42], ['an array', []], ['null', null]];

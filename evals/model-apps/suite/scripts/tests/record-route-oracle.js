@@ -18,6 +18,7 @@
 //   --operation <name>    this operation's scenarios only (repeatable; teardown, build, data, verify)
 //   --deny <module>       a module, relative to the plugin, that must not load in the run (repeatable)
 //   --preload <file>      a file `--require`d into the run after the recorder (repeatable)
+//   --timeout-ms <ms>     deadline per entry process (default: 120000)
 //   --out-dir <dir>       where a recording writes (default: evals/model-apps/engine/recordings/route-oracle)
 //   --fixtures-dir <dir>  the recordings a check reads (same default)
 //   --work-dir <dir>      where runs happen (default: a new temporary folder, removed afterwards)
@@ -42,6 +43,11 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--check') opts.check = true;
+    else if (arg === '--timeout-ms') {
+      const value = Number(argv[++i]);
+      if (!Number.isInteger(value) || value < 1 || value > 2 ** 31 - 1) throw new Error(`${arg} needs a positive timer interval`);
+      opts.timeoutMs = value;
+    }
     else if (many[arg] || one[arg]) {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith('--')) throw new Error(`${arg} needs a value`);
@@ -160,7 +166,7 @@ async function record(operation, name, opts, work) {
     },
     facts: scenario.facts || [],
   };
-  const run = await recorder.runEntry({ header, mode: 'record', workDir: path.join(work, 'run'), scenarioModule: modulePath, preloads: opts.preload, deny: opts.deny, buildRoute: buildRouteOf(header) });
+  const run = await recorder.runEntry({ header, mode: 'record', workDir: path.join(work, 'run'), scenarioModule: modulePath, preloads: opts.preload, deny: opts.deny, buildRoute: buildRouteOf(header), timeoutMs: opts.timeoutMs });
   const text = recorder.oracleLines(header, run);
   const problems = [];
   if (run.events.some((e) => e.ev === 'unexpected')) problems.push(`requests no rule answered: ${run.events.filter((e) => e.ev === 'unexpected').map((e) => e.op).join('; ')}`);
@@ -190,7 +196,7 @@ async function check(operation, file, opts, work) {
       return { name, ok: false, lines: ['reach witness differs from the scenario; record it again'] };
     }
   }
-  const run = await recorder.runEntry({ header, mode: 'replay', workDir: path.join(work, 'run'), preloads: opts.preload, deny: opts.deny, buildRoute: buildRouteOf(header) });
+  const run = await recorder.runEntry({ header, mode: 'replay', workDir: path.join(work, 'run'), preloads: opts.preload, deny: opts.deny, buildRoute: buildRouteOf(header), timeoutMs: opts.timeoutMs });
   const actual = recorder.oracleLines(header, run);
   const diff = recorder.diffLines(expected, actual);
   const broken = [...brokenFacts(header.facts, actual), ...unsettled(actual)];

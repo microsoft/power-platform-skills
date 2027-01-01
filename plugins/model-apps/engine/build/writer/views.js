@@ -4,7 +4,7 @@
 
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 const { createdViewIds } = require('../../managed/app-components.js');
-const { enrichTableDefaultViews } = require('../../features/views/default-view-enrich-step.js');
+const { enrichTableDefaultViews, leaveDefaultViews } = require('../../features/views/default-view-enrich-step.js');
 const { typedOutcomesOf } = require('../../contract/typed-outcomes.js');
 const { markFreshTable } = require('../../transport/retry-policy.js');
 const { approvalKey } = require('../../contract/declared-reconcile.js');
@@ -97,12 +97,15 @@ async function quickFindPhase(callInputs, attemptState) {
 // The views phase: the default views' enrichment.
 async function defaultViewEnrichmentPhase(callInputs, attemptState) {
   const { spec, provision } = callInputs;
-  const { createdTables, owed, runner, result, tablePublication, isRouted, deferDefaultViewPublish, recordOwed } = attemptState;
+  const { createdTables, owed, runner, result, tablePublication, isRouted, deferDefaultViewPublish, recordOwed, saveConflicts: conflicts } = attemptState;
   {
     const authorViewIds = createdViewIds(result.created);
     for (const e of spec.entities || []) {
-      if (!enrichesDefaultViews(spec, e)) continue;
       const logical = e.schemaName.toLowerCase();
+      if (!enrichesDefaultViews(spec, e)) {
+        if (conflicts.waitingViews(logical).length) await leaveDefaultViews(provision, logical, conflicts);
+        continue;
+      }
       const cols = defaultViewColumns(spec, e);
       // Only a table this BUILD created - by an acknowledged create, in this attempt or an earlier one of the same invocation (`createdTables`); a table found, or found after a create whose answer was lost, is not - is
       // marked: a view saved moments after the table was created can be refused because the server that validates it does not have the table yet, which a run again rides out (retry-policy.js, markFreshTable). For
@@ -113,7 +116,7 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
       const marked = (err) => { const stopped = defaultViewStop(err, logical); return createdHere ? markFreshTable(stopped, logical) : stopped; };
       // The SDK call, how its answer is read and who publishes it: engine/features/views/default-view-enrich-step.js (typed SDK: always deferred and inspected).
       await runner.run('views', `enrich default views for ${logical}`, () => enrichTableDefaultViews(provision, logical, cols, {
-        authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, requireSuccessfulPush, typed: typedOutcomesOf(provision), holds: typedOutcomesOf(provision) ? callInputs.ports.stores.defaultViewHolds.defaultViewHolds({ workspaceDir: callInputs.ports.leases.workspaceOf(callInputs.opts), environment: callInputs.opts.env, apply: callInputs.apply }) : null, publishOne: (type, id, label) => tablePublication.one(type, id, logical, label, { observed: 'sdk-views-phase' }),
+        conflicts, authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, requireSuccessfulPush, typed: typedOutcomesOf(provision), holds: typedOutcomesOf(provision) ? callInputs.ports.stores.defaultViewHolds.defaultViewHolds({ workspaceDir: callInputs.ports.leases.workspaceOf(callInputs.opts), environment: callInputs.opts.env, apply: callInputs.apply }) : null, publishOne: (type, id, label) => tablePublication.one(type, id, logical, label, { observed: 'sdk-views-phase' }),
         managed: isRouted(logical) ? () => tablePublication.managed([logical], { phase: 'views', path: `default views of ${logical}`, observed: 'managed-views-phase' }) : null,
       }));
     }
