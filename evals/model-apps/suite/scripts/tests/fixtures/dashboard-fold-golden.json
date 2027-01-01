@@ -321,7 +321,7 @@
     },
     "unknownWrite": {
       "edit": {
-        "words": "The build could not confirm the edit of dashboard 'status board' at 0d0d0d0d-1111-4111-8111-111111111111. It may have been applied. Keep the workspace copy and compare it with the saved dashboard at that ID before rebuilding."
+        "words": "Run the same command again: it reads the dashboard first, and goes on, or shows what is there and asks. The build could not confirm the edit of dashboard 'status board' at 0d0d0d0d-1111-4111-8111-111111111111, and it may have been applied."
       },
       "unreadable": {
         "words": "The build could not confirm the create of dashboard 'status board'. It may exist at 0d0d0d0d-1111-4111-8111-111111111111. The build stopped rather than sending another create to find out. Keep the workspace copy and check that ID."

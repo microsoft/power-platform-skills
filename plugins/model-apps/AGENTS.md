@@ -1091,6 +1091,16 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     change made in between is asked about, never overwritten. A view that arrived is not sent again, only published.
   - Nobody is told to edit the file. A teardown still stops at a hold before its first step, and names a build as what settles it.
 
+  **The edit of a declared dashboard that was sent and never answered** (`engine/features/dashboards/dashboard-lost-edit.js`; a create has its own way). Its attempt in the
+  binding store says what was sent, and an edit is never sent again under it. Keep these:
+  - The edited workspace copy is replaced without a question only where the WHOLE copy equals the saved dashboard (`covers`). The store says of what was sent only the managed tiles
+    and a digest of some of the rest, so a tile somebody moved in the copy, or a caption they changed there, would be dropped without a word otherwise. An edit that added a tile never
+    passes (the SDK reads a saved tile back with values the copy lacked), so it asks once, also when it arrived. A digest of the sent copy kept with the attempt would spare
+    that, but 2.31.1 and 2.32.0 refuse a store with a member they do not know.
+  - Only `proveDashboard` commits the attempt, from the saved row. Where that row is something else (also a caption somebody drafted in another language), nothing is written
+    or published, a debt that was owed stays owed, and the proof's stop takes `--authorize "overwrite:dashboard-held:<key>@<12 hex>"`, bound to the attempt, the row and the copy.
+    Given, the proof commits a row that is what was sent; else the store stops tracking the attempt (`abandonAttempt`), and the run plans anew with every check of an ordinary change.
+
   **A navigation Dataverse would refuse stops the build before it writes anything.** A new app is created in the
   app-shell phase with the navigation the spec gives it MINUS its page entries (`appDef` with `omitUnbuiltPages`: a page
   does not exist yet, and the pages phase writes it into the navigation afterwards), and Dataverse refuses to CREATE a

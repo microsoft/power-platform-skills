@@ -246,11 +246,12 @@ function authorizationKeys(argv, spec) {
   // token is never normalized, so only the exact key a plan or refusal printed approves its grant.
   const grantTokens = [];
   // overwrite:app:<unique name>@<seal> | overwrite:default-view:<table>/<view id>@<seal>, the same with spec-view:, spec-form: and held-view: - a save that would undo a change made meanwhile, exactly as
-  // the save-conflict stop printed it (engine/features/app/save-conflict.js), and for a held default view that stop (engine/features/views/default-view-release.js). The seal is of those changes, the artifact and its version, so a key that is
+  // the save-conflict stop printed it (engine/features/app/save-conflict.js), and for a held default view that stop (engine/features/views/default-view-release.js), or for a declared
+  // dashboard whose edit was never answered, overwrite:dashboard-held:<key>@<seal> (engine/features/dashboards/dashboard-lost-edit.js). The seal is of those changes, the artifact and its version, so a key that is
   // out of date approves nothing: that stop is met again, with the key for what is there now. Kept with the other overwrites, as they are (without the
-  // verb): no other family spells `app:`, `default-view:`, `spec-view:`, `spec-form:` or `held-view:`.
+  // verb): no other family spells `app:`, `default-view:`, `spec-view:`, `spec-form:`, `held-view:` or `dashboard-held:`.
   for (const key of configuration.unclaimed) {
-    if (/^overwrite:(?:app:[A-Za-z0-9_]+|(?:default-view|spec-view|spec-form|held-view):[a-z0-9_]+\/[0-9a-f-]{36})@[0-9a-f]{12}$/.test(String(key))) { overwrite.add(String(key).slice('overwrite:'.length)); continue; }
+    if (/^overwrite:(?:app:[A-Za-z0-9_]+|(?:default-view|spec-view|spec-form|held-view):[a-z0-9_]+\/[0-9a-f-]{36}|dashboard-held:.+)@[0-9a-f]{12}$/.test(String(key))) { overwrite.add(String(key).slice('overwrite:'.length)); continue; }
     if (String(key).startsWith('grant:')) { grantTokens.push(String(key)); continue; }
     const risk = /^publication-risk:(table|dashboard):(.+)$/.exec(String(key));
     if (risk) {

@@ -1233,7 +1233,8 @@ const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
 // is taken out of the copy (save-conflict.js).
 // 375 with the form's copy after the last save of the run, for what was dropped of an earlier edit (save-conflict.js end).
 // 377 with the two of a held default view: the fetch of its copy (default-view-release.js), and the copy its next save is held to (save-conflict.js hold).
-const ROUTED_SITES = 377;
+// 378 with the copy of a declared dashboard whose edit was never answered (dashboard-lost-edit.js).
+const ROUTED_SITES = 378;
 
 test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {
   const { findings, stale, routed, files } = scanned();

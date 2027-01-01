@@ -232,5 +232,5 @@ test('a create with no usable receipt, its outcome unknown, says it may exist at
   }
   assert.equal(unknownWriteMessage({ key: 'ops', store: { readGroup: () => { throw new Error('unreadable'); } } }, { id: ID, create: true }), unconfirmed);
   assert.equal(unknownWriteMessage({ key: 'ops', store: store(pending) }, { id: ID, create: false }),
-    `The build could not confirm the edit of dashboard 'ops' at ${ID}. It may have been applied. Keep the workspace copy and compare it with the saved dashboard at that ID before rebuilding.`);
+    `Run the same command again: it reads the dashboard first, and goes on, or shows what is there and asks. The build could not confirm the edit of dashboard 'ops' at ${ID}, and it may have been applied.`);
 });
