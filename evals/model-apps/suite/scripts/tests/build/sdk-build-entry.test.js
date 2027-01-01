@@ -510,13 +510,20 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   // before the module that loaded it first. A module that requires nothing, so its place changes nothing; every other module keeps
   // its place.
   const LOADED_BY_THE_LAZY_SELECTOR = new Set(['engine/support/lazy-functions.js']);
+  // Exempt too, since only a build that can verify loads the verify command (scripts/build-model-app.js loadVerifyCli): what the command loaded first
+  // while it loaded with every build - in the reference, all from it to the next module the entry requires - now comes where its next requirer loads it, or
+  // not at all. None of these commands verifies, so none loads the command. Every other module keeps its place.
+  const firstByTheVerifyCommand = (order) => new Set(order.slice(order.indexOf('scripts/verify-model-app.js'), order.indexOf('scripts/host/engine-build-deps.js')));
   const orders = await loadOrders();
   assert.deepStrictEqual(Object.keys(orders), Object.keys(reference.orders));
   for (const [what, names] of Object.entries(orders)) {
+    const BY_VERIFY = firstByTheVerifyCommand(reference.orders[what]);
+    assert.ok(BY_VERIFY.has('engine/verify/verify-run.js') && !BY_VERIFY.has('scripts/host/node-transport.js'), `${what}: the verify command's own stretch of the reference (control)`);
+    assert.ok(!names.includes('scripts/verify-model-app.js'), `${what}: the verify command was not loaded`);
     const kept = (list) => list.filter((name) => !MOVED_WITH_THE_PAGES_PART.has(name) && !HANDED_SETTLEMENT_BINDINGS.has(name) && !MOVED_WITH_THE_TAIL.has(name)
       && !LOADED_BY_THE_APP_LIMIT.has(name) && !LOADED_AFTER_THE_BACKEND_BINDINGS.has(name)
       && !AMBIENT_CARRIER.has(name) && !CUT_WITH_THE_BINDING_STORE.has(name) && !SPLIT_WITH_THE_VERIFY_PASS.has(name) && !MOVED_WITH_THE_VERIFY_READER.has(name) && !LOADED_BY_THE_ROLE_PAGER.has(name)
-      && !LOADED_BY_THE_SHAPE_RULE.has(name) && !LOADED_BY_THE_LABEL_READS.has(name) && !LOADED_BY_THE_RUN_TRANSPORT.has(name) && !LOADED_BY_THE_LAZY_SELECTOR.has(name));
+      && !LOADED_BY_THE_SHAPE_RULE.has(name) && !LOADED_BY_THE_LABEL_READS.has(name) && !LOADED_BY_THE_RUN_TRANSPORT.has(name) && !LOADED_BY_THE_LAZY_SELECTOR.has(name) && !BY_VERIFY.has(name));
     const [was, now] = sharedOrder(kept(reference.orders[what]), kept(names));
     assert.deepStrictEqual(now, was, `${what}: the modules both load, in the reference's order`);
     const at = (name) => names.indexOf(name);

@@ -62,11 +62,12 @@ const pluginRelative = runFolderRelative(PLUGIN);
 // but adds nothing to lint or the raw request command, which don't load the request module.
 // The raw request command (dataverse-request.js) decides each attempt by the send rule in engine/transport/answer-evidence.js, a module
 // every run of it already loaded: its usage answer loads 37 modules, and a path refused before any send 75.
+// Build help and the whole dry plan load no verify command since only a build that can verify loads it (scripts/build-model-app.js loadVerifyCli): 208 and 486 before.
 const PINS = Object.freeze({
-  help: { first: 208, exit: 208 },
+  help: { first: 175, exit: 175 },
   lint: { first: 106, exit: 106 },
   'dry plan': { first: 250, exit: 250 },
-  'dry plan, whole composition': { first: 486, exit: 486 },
+  'dry plan, whole composition': { first: 465, exit: 465 },
   verify: { first: 135, exit: 135 },
   download: { first: 138, exit: 138 },
   'raw request usage': { first: 37, exit: 37 },
@@ -88,7 +89,6 @@ const BUILD_ONLY = Object.freeze({
   'the build facade and the engine\'s build dependencies': ['scripts/host/sdk-build.js', 'scripts/host/engine-build-deps.js', 'engine/build/apply-deps.js', 'engine/build/host-select.js'],
   'an apply\'s ports, approvals and preflight': ['scripts/host/build-apply-ports.js', 'engine/build/apply-authorize.js', 'engine/build/apply-rules.js', 'engine/build/apply-discovery.js', 'engine/features/app/op-diff.js'],
   'the writer\'s entry, run and steps': ['entry', 'run', 'steps', 'plan', 'page-checks', 'command-states', 'field-security-steps', 'data-model', 'forms', 'pages', 'publish', 'when-used'].map((part) => `engine/build/writer/${part}.js`),
-  'the verify command': ['scripts/verify-model-app.js', 'scripts/host/verify-node.js', 'engine/verify/verify-run.js', 'engine/verify/verify-reader.js'],
   'the plan host of a live plan': ['scripts/host/build-plan-host.js', 'scripts/host/build-root-bases.js', 'scripts/host/node-command-run.js', 'scripts/host/node/storage.js', 'scripts/host/node/workspace-upgrade.js'],
   'the page backend': ['scripts/host/genpage-sdk.js', 'engine/features/app/genpage-backend.js', 'scripts/host/page-bindings.js'],
   'the table provisioning': ['scripts/host/entity-provision.js', 'engine/features/tables/entity-provision.js'],
@@ -99,6 +99,8 @@ const BUILD_ONLY = Object.freeze({
   'the workspace records': ['scripts/host/page-ownership-records.js', 'scripts/host/page-publish-records.js', 'scripts/host/web-resource-records.js'],
   'the bindings an importer of the command reads': ['scripts/host/creates-passthrough.js', 'scripts/host/interaction-mode.js'],
 });
+// The verify command, which only a build that can verify loads (build/apply-sign-in-beside.test.js): no usage answer of the build command and no plan does.
+const VERIFY_ONLY = Object.freeze(['scripts/verify-model-app.js', 'scripts/host/verify-node.js', 'engine/verify/verify-run.js', 'engine/verify/verify-reader.js']);
 // What the offline plan does run, whichever composition it is made over: the SDK bundle's two files (its plan host opens the session a
 // plan reads with), the publication barrier and the view holds the writer hands every attempt, the settling of what a halt owes, the
 // writer's shared rules and the sealed entry pair.
@@ -164,9 +166,9 @@ test('a usage answer of the build command loads no engine, no operation, no buil
   assertWithinPins('help', ran);
   const { loaded } = ran;
   assert.ok(loaded.includes('scripts/build-model-app.js'), 'the build command ran (control)');
-  // The verify command, the workspace binding and the configuration guard ARE loaded with the build command, on purpose: a module of
-  // theirs that cannot be loaded stops the command as it loads, before any sign-in (build-host-entrance.test.js).
-  for (const never of ['scripts/host/sdk-build.js', 'engine/index.js', SDK_FAMILIES, BUILD_APPLY_TOKEN]) {
+  // The workspace binding and the configuration guard ARE loaded with the build command, on purpose: a module of theirs that cannot be
+  // loaded stops the command as it loads, before any sign-in (build-host-entrance.test.js).
+  for (const never of [...VERIFY_ONLY, 'scripts/host/sdk-build.js', 'engine/index.js', SDK_FAMILIES, BUILD_APPLY_TOKEN]) {
     assert.ok(!loaded.includes(never), `--help loaded ${never}`);
   }
   assert.deepEqual(operationFilesOf(loaded), [], '--help loaded an operation\'s descriptor');
@@ -194,6 +196,7 @@ function assertPlanned(name, ran) {
   assertWithinPins(name, ran);
   const { loaded } = ran;
   assert.ok(!loaded.includes(BUILD_APPLY_TOKEN), 'a dry plan does not mint a build apply token');
+  assert.deepEqual(VERIFY_ONLY.filter((m) => loaded.includes(m)), [], 'a plan verifies nothing, so it loads no part of the verify command');
   assert.ok(!loaded.includes(GRANT_KEYS), 'a plan that declares no grant and is handed no grant approval loaded the approval-key module');
   // The plan operation's descriptor, with the option list it shares with app.build (engine/operations/shared/); no other operation.
   assert.deepEqual(operationFilesOf(loaded), ['engine/operations/app-plan.js']);

@@ -68,9 +68,9 @@ const { envTruthy } = offline || require('./host/interaction-mode.js');
 // Auto-verify: after a successful --apply the build can reconcile the spec against what actually
 // deployed, so a silent partial build surfaces in the same run instead of only on a separate manual
 // `verify-model-app.js` pass. Reuses the read-only reconcile core + the SDK reader (DRY - same code the
-// standalone verifier runs). The sibling CLI is safe to require (it has a `require.main` guard).
+// standalone verifier runs). The sibling CLI is safe to require (it has a `require.main` guard). It is loaded only for a build that can verify, as its run begins (commandRunnerOf): one that cannot be loaded then stops the build before a request is sent. Met at the verify itself, after everything was written, it would be a warning at most.
 const { verifySpec } = lazyFunctions(() => require('./host/verify-spec.js'));
-const verifyCli = unlessOffline(() => require('./verify-model-app.js')); // its readerFor is taken at the first inline verify, not at --help
+let verifyCli = null; const loadVerifyCli = () => { try { return (verifyCli = verifyCli || require('./verify-model-app.js')); } catch (e) { throw new Error(`scripts/verify-model-app.js, or a file it needs, cannot be loaded (${String((e && e.message) || e).split('\n')[0]}): this build verifies what it deploys, so it was not run. Update or reinstall the plugin.`, { cause: e }); } }; /* the error names the file: a syntax error's own message does not, and main() prints only that */ // its readerFor is taken at the first inline verify
 const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'));
 const { engineBuildDeps } = unlessOffline(() => require('./host/engine-build-deps.js'));
 const { createPassthroughCreates } = offline || require('./host/creates-passthrough.js');
@@ -141,7 +141,7 @@ const { gatePredicates, validateForBuild, checkForBuild, parseLanguageCode, pers
 // reader this call forgets fails every entry it checks: commandStates' rows are read with `commandStateClient`, and without it every declared
 // entry failed inline verify after the build had applied it.
 function inlineVerifyReader(made, spec, { genpage, workspaceDir, ...readers }) {
-  return verifyCli.readerFor(made.provisionSdk, appUniqueName(spec), {
+  return loadVerifyCli().readerFor(made.provisionSdk, appUniqueName(spec), {
     genpage, workspaceDir, isolatedReader: made.isolatedReader, ...readers,
     ...(made.commandStateClient ? { commandStateClient: made.commandStateClient } : {}),
   });
@@ -459,7 +459,7 @@ function commandRunnerOf(commandLine) { return async function runBuildCommand(in
       // A caller of this export may set `opts.maxRetries`: its retries wait, read the clock and draw as an apply's do.
       waits: { sleep: NODE_PLAN.sleep, clock: NODE_PLAN.clock, random: NODE_PLAN.random },
     });
-  }
+  } if (opts.verify || ((opts.phases || PHASES).includes('pages') && (spec.pages || []).length > 0)) loadVerifyCli(); // asked for, or a build whose pages are verified without being asked (engine/build/apply-body.js mustVerifyPages): at least each of those
   // The apply (engine/build/apply-run.js), over this machine's ports and the host chosen above, with what this call read of its input; its write path is all this module's stock default, so its root holds a write permission minted for this call alone (engine/transport/write-outcome.js permitWrites).
   return runApplyCommand({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally }, applyPortsOf((made) => host.make(require('../engine/transport/write-outcome.js').permitWrites(made)), commandLine));
 }; } /* the export: a declaration, hoisted and rebindable as it always was (helpers/op-closure.js rebinds it before this file's body runs), async, so not constructible, as it always was; and a fresh ambient runner on every call, so no build it runs sees main()'s token */ async function runBuildCommand(build) { return commandRunnerOf(null)(build); }

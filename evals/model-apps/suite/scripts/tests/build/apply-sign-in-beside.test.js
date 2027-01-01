@@ -13,8 +13,8 @@ const { signInBesideLoading } = require('../../../../../../plugins/model-apps/sc
 const { withAppBuildLease } = require('../../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
 
 const readOrder = (run) => fs.readFileSync(path.join(run, 'order.txt'), 'utf8').split('\n').filter(Boolean);
-const cold = ({ env = () => ({}), prepare, inspect = ({ run }) => readOrder(run) } = {}) => measure({
-  command: 'cold', input: 'small', traceGc: false, prepare,
+const cold = ({ command = 'cold', env = () => ({}), prepare, inspect = ({ run }) => readOrder(run) } = {}) => measure({
+  command, input: 'small', traceGc: false, prepare,
   nodeFlags: ['--require', path.join(SORTED_TESTS_DIR, 'helpers', 'sign-in-order-preload.js')],
   env: (run) => ({ SIGN_IN_ORDER_FILE: path.join(run, 'order.txt'), ...env(run) }),
   inspect,
@@ -33,6 +33,22 @@ test('an apply starts the Azure CLI once, loads the writer and the rest of its r
     const loaded = order.indexOf(`load ${file}`);
     assert.ok(loaded > started && loaded < connected, `${file} loaded at ${loaded}, after the start at ${started} and before the first connection at ${connected}`);
   }
+});
+
+// The files only a verification runs: the verify command, its Node adapter and the pass itself. An ordinary build loaded them all before its sign-in, and ran none.
+const VERIFY_FILE = /^load (?:scripts\/verify-model-app\.js|scripts\/host\/verify-(?:node|spec)\.js|engine\/verify\/)/;
+test('an apply that verifies nothing loads no part of the verify command, to its end; one told to verify loads it after the CLI was started and before anything is sent', { timeout: 240000 }, async () => {
+  const plain = await cold();
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.ok(plain.inspected.includes('connect'), 'it built (control)');
+  assert.deepEqual(plain.inspected.filter((line) => VERIFY_FILE.test(line)), []);
+  const verifying = await cold({ command: { name: 'cold-verify', script: 'build-model-app.js',
+    args: (run) => ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--apply', '--verify'] } });
+  assert.equal(verifying.status, 0, verifying.stderr);
+  const order = verifying.inspected;
+  const loaded = order.indexOf('load scripts/verify-model-app.js');
+  assert.ok(loaded > order.indexOf('az spawn') && loaded < order.indexOf('connect'), `loaded at ${loaded}`);
+  assert.ok(order.includes('load engine/verify/verify-spec.js'), 'it verified (control)');
 });
 
 test('an apply that is not signed in says so after one start of the CLI, and sends nothing', { timeout: 240000 }, async () => {
