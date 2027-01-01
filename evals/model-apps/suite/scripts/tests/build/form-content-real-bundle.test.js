@@ -173,15 +173,15 @@ function atPublish(change) {
 // The build command from its own entry, over an in-memory socket (helpers/engine-entry-route.js): it opens the sessions of each attempt in that attempt's lease,
 // so this is what shows that the check is there for a maker. Every other build of this file is handed its sessions (helpers/lifecycle-harness.js).
 const HANDLERS = /<events>[\s\S]*?<\/events>/i;
-async function commandBuild(t, { argv = ['--verify'], when = () => false } = {}) {
+async function commandBuild(t, { argv = ['--verify'], when = () => false, serve = async () => null, spec = appSpec(), of = 'Project', part = HANDLERS } = {}) {
   const orgOf = createLifecycleOrg({ origin: ENVIRONMENT });
   let taken = 0;
-  const answer = async (req) => {
-    const row = formRow(orgOf, 'Project');
-    if (/PublishXml/.test(req.url) && row && row.published && [row.data, row.published].every((layer) => HANDLERS.test(layer.formxml)) && when(row)) { takeOut(row, HANDLERS); taken += 1; }
-    return null;
+  const answer = async (req, text) => {
+    const row = formRow(orgOf, of);
+    if (/PublishXml/.test(req.url) && row && row.published && [row.data, row.published].every((layer) => part.test(layer.formxml)) && when(row)) { takeOut(row, part); taken += 1; }
+    return serve(orgOf, req, text);
   };
-  const { settled, run } = await mainRun(t, appSpec(), { argv: ['--publish', '--non-interactive', ...argv], orgOf, answer, modules: { './host/verify-spec.js': verifySpecModule } });
+  const { settled, run } = await mainRun(t, spec, { argv: ['--publish', '--non-interactive', ...argv], orgOf, answer, modules: { './host/verify-spec.js': verifySpecModule } });
   return { exit: settled.exitCode, verify: run.printed.payload.verify, text: run.cli.stderrText(), taken };
 }
 test('the build command: a handler it saved and that is gone from both layers fails the build; one gone before its last write of the form is a warning', { timeout: 180000 }, async (t) => {
@@ -200,6 +200,53 @@ test('the build command: a handler it saved and that is gone from both layers fa
   assert.ok(earlier.taken > 0);
   assert.deepEqual([earlier.exit, earlier.verify.ok, earlier.verify.warnings.length], [0, true, 3], earlier.text); // one for each of the three handlers
   assert.match(earlier.verify.warnings[0], /the onload handler Project\.onLoad .* was sent and is not on the form: when this build wrote the form again later/);
+});
+
+// The layers answered from before the build's write, for the first reads of each after its last publish: { saved, published } of them.
+function servedOld(layers) {
+  const reads = { saved: 0, published: 0 };
+  const serve = async (orgOf, req, text) => {
+    const row = formRow(orgOf, 'Project');
+    const url = decodeURIComponent(req.url);
+    if (req.method !== 'GET' || !row || !row.published || !/<Role /i.test(row.published.formxml) || !url.includes(row.id) || !/\$select=[^&]*formxml/.test(url)) return null;
+    const layer = /RetrieveUnpublished/.test(url) ? 'saved' : 'published';
+    reads[layer] += 1;
+    if (reads[layer] > layers[layer]) return null;
+    const res = await orgOf.request({ url: req.url, method: req.method, headers: req.headers, body: text });
+    const body = String(res.body).replace(/<events>.*?<\/events>/gi, '');
+    return { statusCode: res.statusCode, headers: res.headers || {}, body };
+  };
+  return { reads, serve };
+}
+test('the build command: a handler that is in both layers never fails the build, however late a layer shows it', { timeout: 180000 }, async (t) => {
+  const late = servedOld({ saved: 2, published: 3 });
+  const shown = await commandBuild(t, { serve: late.serve });
+  assert.deepEqual([shown.exit, shown.verify.ok, shown.verify.warnings, shown.verify.unverified], [0, true, undefined, undefined], shown.text);
+  assert.deepEqual(late.reads, { saved: 3, published: 4 });
+
+  const never = servedOld({ saved: Infinity, published: 1 });
+  const open = await commandBuild(t, { serve: never.serve });
+  assert.deepEqual([open.exit, open.verify.ok, open.verify.warnings, open.verify.unverified.length], [0, true, undefined, 1], open.text);
+  assert.match(open.verify.unverified[0], /not compared: the onload handler Project\.onLoad .*the form was not the same each time it was read/);
+});
+
+test('the build command: a last write of the order that is throttled by something else than the service protection limits may have run, so a part gone after it warns', { timeout: 180000 }, async (t) => {
+  for (const [code, exit] of [['0x80040216', 0], ['0x80072322', 1]]) {
+    let refusals = 0;
+    const serve = async (orgOf, req, text) => {
+      const row = formRow(orgOf, 'Task');
+      if (!row || req.method !== 'PATCH' || !req.url.includes(row.id) || Object.keys(JSON.parse(text)).join() !== 'formxml') return null;
+      refusals += 1;
+      return { statusCode: 429, headers: {}, body: JSON.stringify({ error: { code, message: 'Too many requests.' } }) };
+    };
+    const spec = appSpec();
+    Object.assign(spec.forms.find((form) => form.name === 'Task' && (form.formType || 'Main') === 'Main'), { subgrids: [{ childEntity: 'contoso_tag' }], quickViews: undefined, events: undefined });
+    const out = await commandBuild(t, { spec, serve, when: () => refusals > 0, of: 'Task', part: GRID });
+    assert.ok(refusals > 0 && out.taken > 0, 'the order was refused, and the sub-grid taken out');
+    const said = [...out.verify.missing, ...(out.verify.warnings || [])].filter((line) => line.startsWith('form-content:')).join();
+    assert.match(said, exit ? /contoso_task\.Task \(missing although this build sent it: the sub-grid of contoso_tag/ : /the sub-grid of contoso_tag was sent .* got no clear answer and may have replaced it/, code);
+    assert.equal(out.verify.missing.some((line) => line.startsWith('form-content:')), Boolean(exit), code);
+  }
 });
 
 test('the build command keeps a list for an attempt that a verify follows, and none without it', { timeout: 120000 }, async (t) => {
@@ -225,7 +272,7 @@ test('an attempt that ends takes its own list off the sessions, not the one of a
 });
 
 test('a write the service refuses after an earlier send of it was left in doubt may have replaced the form; one it only refused did not', { timeout: 120000 }, async () => {
-  for (const [first, uncertain] of [[503, true], [429, false]]) {
+  for (const [first, code, uncertain] of [[503, '0x80072322', true], [429, '0x80072322', false], [429, '0x80040216', true]]) {
     let row = null;
     let sends = 0;
     const observer = { transport: (request) => async (...args) => {
@@ -233,7 +280,7 @@ test('a write the service refuses after an earlier send of it was left in doubt 
       if (!row || method !== 'PATCH' || !String(url || at).includes(row.id)) return request(...args);
       sends += 1;
       if (sends === 1 && first === 503) await request(...args);
-      return { statusCode: sends === 1 ? first : 429, headers: {}, body: JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit.' } }) };
+      return { statusCode: sends === 1 ? first : 429, headers: {}, body: JSON.stringify({ error: { code, message: 'Number of requests exceeded the limit.' } }) };
     } };
     const { org, harness, root } = world(observer);
     await harness.build(appSpec(), { verify: false });
@@ -246,7 +293,7 @@ test('a write the service refuses after an earlier send of it was left in doubt 
     const { status } = await requestClientOf(sdk).patch(`/systemforms(${row.id})`, { formxml: row.data.formxml });
     assert.equal(status, 429);
     assert.ok(sends > 1, 'the client sent it again');
-    assert.equal(kept.of(0).uncertain, uncertain, `first answered ${first}`);
+    assert.equal(kept.of(0).uncertain, uncertain, `first answered ${first}, then 429 ${code}`);
   }
 });
 

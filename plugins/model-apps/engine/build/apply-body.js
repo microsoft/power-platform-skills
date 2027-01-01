@@ -222,7 +222,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   const mustVerifyPages = hasImplementedPages && appliedPagesPhase;
   // A verify at the end of this invocation (below) judges what the build sent for its forms, so each attempt is handed a list of its own to keep that in. The writer
   // puts it on the sessions it runs over (build/writer/steps.js): on the command's route those are opened in the attempt's lease, and are not known here.
-  const verifyFollows = Boolean(opts.apply && deps.verify && (opts.verify || mustVerifyPages));
+  const verifyFollows = Boolean(opts.apply && (opts.verify || mustVerifyPages) && deps.verify);
   let formWrites;
   let r;
   // How many waits the HTTP client has been refused by the budget (engine/transport/throttle-budget.js, `declined`): the count at the start of a run of the phases says whether one happened in it.

@@ -6,7 +6,7 @@
 // is a warning or is said as not compared:
 //   - a field of an automatic layout, or a sub-grid only `autoSubgrids` adds: a warning, because the build chose it, not the author;
 //   - in the saved form and not in the published one: saved, not published yet;
-//   - an answer that is not this form's, is incomplete or cannot be read as one XML document, or two published answers that differ: not compared.
+//   - an answer that is not this form's, is incomplete or cannot be read as one XML document, or two answers of one layer that differ: not compared.
 // What is on a form beside what the spec asks for is never mentioned, and neither is a part that is switched off, moved or shows another view.
 //
 // Verify ALONE compares with the spec as it is now. So it also fails an app whose earlier build left a named part out and still ended well (a
@@ -17,7 +17,7 @@
 const { odataGuid } = require('../contract/odata-guid.js');
 const { partsOfSpec, readFormParts } = require('../features/forms/form-parts.js');
 
-// How long the verify of a build waits before it asks for the published form again: a publish can be answered before every read shows it.
+// How long the verify of a build waits before it asks for a form again: a write or a publish can be answered before every read shows it.
 const PUBLISHED_AGAIN_MS = Object.freeze([2000, 4000]);
 
 // One layer of exactly this form, read past every cache - 'saved' or 'published' - after a wait, when one is given (`setTimer(fn, delayOf)`).
@@ -103,18 +103,23 @@ async function settleMissing({ out, wanted, published, missing, showsAnother, ta
     const parts = readFormParts(answer.xml);
     return parts.ok ? parts : { why: `the ${which} form: ${parts.why}` };
   };
-  const saved = await look('saved');
+  let saved = await look('saved');
   let now = await look('published');
-  const answers = [published, now];
-  // Saved, and not in the published answers yet: a build asks again for a moment before it says so.
-  for (const ms of inline && saved.keys ? again : []) {
-    if (!now.keys || !missing.some(({ key }) => saved.keys.has(key) && !now.keys.has(key))) break;
-    now = await look('published', ms);
-    answers.push(now);
+  const read = { saved: [saved], published: [published, now] };
+  // A read right after a write can be answered from before it, of either layer. So a build asks again for a moment, the layer that lacks a part it sent, and the
+  // published one for a part that is saved.
+  // The known limit: both layers old through all three looks still fails. The saved one was measured to show a write at once, and "not compared" here would let no lost part fail.
+  for (const ms of inline ? again : []) {
+    if (!saved.keys || !now.keys) break;
+    const lacks = (layer, { key }) => !layer.keys.has(key) && (ofThisRun.keys.has(key) || (layer === now && saved.keys.has(key)));
+    const [askSaved, askPublished] = [saved, now].map((layer) => missing.some((part) => lacks(layer, part)));
+    if (!askSaved && !askPublished) break;
+    if (askSaved) read.saved.push(saved = await look('saved', ms));
+    if (askPublished) read.published.push(now = await look('published', askSaved ? undefined : ms));
   }
   const unread = saved.why || now.why;
-  // Every published answer must say the same of everything asked for, or somebody is at work on the form, or its new version is still being handed out.
-  const differs = ({ key }) => answers.some((answer) => answer.keys && answer.keys.has(key) !== published.keys.has(key));
+  // Every answer of a layer must say the same of everything asked for, or somebody is at work on the form, or its new version is still being handed out.
+  const differs = ({ key }) => Object.values(read).some(([first, ...later]) => later.some((answer) => answer.keys && first.keys && answer.keys.has(key) !== first.keys.has(key)));
   const moved = wanted.some(differs);
   const absent = [];
   const waiting = [];
@@ -125,7 +130,7 @@ async function settleMissing({ out, wanted, published, missing, showsAnother, ta
     else absent.push(part);
   }
   const list = (parts) => parts.map(({ what }) => what).join('; ');
-  if (undecided.length) out.unverified.push(`not compared: ${list(undecided)} (${unread || 'the published form was not the same each time it was read \u2014 run verify again'})`);
+  if (undecided.length) out.unverified.push(`not compared: ${list(undecided)} (${unread || 'the form was not the same each time it was read \u2014 run verify again'})`);
   if (waiting.length) out.warned.push(`saved, not published yet: ${list(waiting)} \u2014 users do not see it until the form's table is published`);
 
   const lacking = [];
@@ -145,7 +150,7 @@ async function settleMissing({ out, wanted, published, missing, showsAnother, ta
   if (lacking.length) out.warned.push(`not on the form: ${list(lacking)} \u2014 the next build that runs the forms step adds ${lacking.length === 1 ? 'it' : 'them'}`);
   if (out.failed.length) {
     out.failed = [inline
-      ? `missing although this build sent it: ${list(out.failed)} \u2014 neither the saved nor the published form has it; build again`
+      ? `missing although this build sent it: ${list(out.failed)} \u2014 neither the saved nor the published form has it; build again or run verify again`
       : `missing: ${list(out.failed)} \u2014 neither the saved nor the published form has it, so users do not. The App Spec names it and the next build adds it; an earlier build may have left it out and ended well`];
   }
   return out;

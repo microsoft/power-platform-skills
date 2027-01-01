@@ -47,11 +47,12 @@ const spec = (form = {}) => ({
 async function judge({ first = WHOLE, saved = first, published = [first], form, view = { id: 'v' }, again = [0, 0], ...more } = {}) {
   const asked = [];
   const answers = [...published];
+  const savedAnswers = [].concat(saved);
   const answer = (value) => (typeof value === 'string' ? { ok: true, xml: value } : value);
   const of = spec(form);
   const out = await checkFormContent({
     spec: of, form: of.forms[0], id: ID, xml: first, tabs: [{ columns: [{ sections: [{ name: 's', rows: [] }] }] }], judged: new Set(), again,
-    layer: async (id, which, afterMs) => { assert.equal(id, ID); asked.push(afterMs === undefined ? which : `${which} again`); return answer(which === 'saved' ? saved : answers.length > 1 ? answers.shift() : answers[0]); },
+    layer: async (id, which, afterMs) => { assert.equal(id, ID); asked.push(afterMs === undefined ? which : `${which} again`); const left = which === 'saved' ? savedAnswers : answers; return answer(left.length > 1 ? left.shift() : left[0]); },
     quickViewId: async () => CARD, viewOf: async () => view, ...more,
   });
   return { ...out, asked };
@@ -92,9 +93,9 @@ test('an answer that proves nothing is said as not compared, whichever layer gav
 });
 
 test('a form somebody is at work on is not judged: it is published and the part taken out of the saved one between two reads', async () => {
-  only(await judge({ first: without.grid, saved: without.grid, published: [WHOLE] }), 'unverified', /the published form was not the same each time it was read/);
+  only(await judge({ first: without.grid, saved: without.grid, published: [WHOLE] }), 'unverified', /the form was not the same each time it was read/);
   // Another part differs between the two published answers.
-  only(await judge({ first: without.grid, saved: without.grid, published: [xmlOf({ grid: '', card: '' })] }), 'unverified', /the published form was not the same each time it was read/);
+  only(await judge({ first: without.grid, saved: without.grid, published: [xmlOf({ grid: '', card: '' })] }), 'unverified', /the form was not the same each time it was read/);
 });
 
 test('published answers that differ are not compared, whichever two of them it is, also where the first and the last agree', async () => {
@@ -102,11 +103,11 @@ test('published answers that differ are not compared, whichever two of them it i
   const [a, b] = [event('onchange', 'new_price', 'App.sum'), event('onchange', 'new_count', 'App.sum')].map((events) => xmlOf({ events }));
   const out = await judge({ first: neither, saved: b, published: [a, neither, neither], inline: true, writes: writesFor() });
   assert.deepEqual(out.failed, []);
-  assert.match(out.unverified.join('|'), /^not compared: the onchange handler App\.sum \(new_lib\.js\) for new_price \(the published form was not the same each time[^|]*$/);
+  assert.match(out.unverified.join('|'), /^not compared: the onchange handler App\.sum \(new_lib\.js\) for new_price \(the form was not the same each time[^|]*$/);
   assert.match(out.warned.join('|'), /^saved, not published yet: [^|;]* for new_count[^|]*$/);
-  assert.deepEqual(out.asked, ['saved', 'published', 'published again', 'published again']);
+  assert.deepEqual(out.asked, ['saved', 'published', 'saved again', 'published', 'saved again', 'published']);
   // Two parts on their way out to the readers, never both in one answer.
-  only(await judge({ first: neither, saved: WHOLE, published: [b, a, neither], inline: true, writes: writesFor() }), 'unverified', /for new_price; .* for new_count \(the published form/);
+  only(await judge({ first: neither, saved: WHOLE, published: [b, a, neither], inline: true, writes: writesFor() }), 'unverified', /for new_price; .* for new_count \(the form was not/);
 });
 
 test('a first answer that is another form\'s row is not compared, and asks for nothing', async () => {
@@ -183,7 +184,7 @@ test('a sub-grid only autoSubgrids adds is a warning, and the fields of a layout
 // What a build's own verify is handed: what the requests that left carried, and how each was answered. `send(body, answer, more)` is one of them.
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 // A refusal as the plugin's HTTP client hands it on: with its own account of the sends of that write (transport/http-client.js HTTP_SEND_HISTORY).
-const refused = (status, earlierAmbiguous = false) => ({ status, body: Object.defineProperty({ error: { code: '0x80040203' } }, Symbol.for('power-platform-skills.http-send-history'), { value: { sends: 1, earlierAmbiguous } }) });
+const refused = (status, earlierAmbiguous = false, code = status === 429 ? '0x80072322' : '0x80040203') => ({ status, body: Object.defineProperty({ error: { code } }, Symbol.for('power-platform-skills.http-send-history'), { value: { sends: 1, earlierAmbiguous } }) });
 function ledger() {
   const writes = createFormWrites();
   const def = {};
@@ -265,12 +266,29 @@ test('in a build: what it left out never fails, and is said once: here only wher
 
 test('in a build: a part that a later write of its own no longer carried, or may have replaced, is named in a warning and does not fail', async () => {
   const later = (...args) => judge({ first: without.grid, inline: true, writes: writesFor(WHOLE, ({ send }) => { for (const write of args) send(...write); }) });
-  only(await later([{ formxml: without.grid }]), 'warned', /the sub-grid of new_task was sent and is not on the form: when this build wrote the form again later, it was no longer there/);
-  // The last three: refused now, and sent before with no clear answer, or with no account of that.
-  for (const lost of [null, { status: 500 }, refused(412), refused(408), refused(429, true), { status: 429 }, { status: 403, body: 'no' }]) only(await later([{ formxml: WHOLE }, lost]), 'warned', /the sub-grid of new_task was sent .* got no clear answer and may have replaced it/);
+  const dropped = await later([{ formxml: without.grid }]);
+  only(dropped, 'warned', /the sub-grid of new_task was sent and is not on the form: when this build wrote the form again later, it was no longer there/);
+  assert.deepEqual(dropped.asked, ['saved', 'published'], 'its last write is without it, so it is not waited for');
+  // The last four: a throttle that is not the service protection limits' own, and a refusal of a write sent before with no clear answer, or with no account of that.
+  for (const lost of [null, { status: 500 }, refused(412), refused(408), refused(429, false, '0x80040216'), refused(429, true), { status: 429 }, { status: 403, body: 'no' }]) only(await later([{ formxml: WHOLE }, lost]), 'warned', /the sub-grid of new_task was sent .* got no clear answer and may have replaced it/);
   only(await later([{ formxml: WHOLE }, null], [{ formxml: WHOLE }]), 'failed', NAMES.grid); // the one after it was saved
   only(await later([{ formxml: WHOLE }]), 'failed', NAMES.grid); // its roles or its order, which carry the whole form
   for (const status of [400, 403, 429]) only(await later([{ formxml: WHOLE }, refused(status)]), 'failed', NAMES.grid);
+});
+
+test('in a build: a part it sent is looked for three times in both layers before it fails; an answer that comes late never fails', async () => {
+  const look = (saved, published) => judge({ first: without.grid, saved, published, inline: true, writes: writesFor() });
+  const gone = await look([without.grid], [without.grid]);
+  only(gone, 'failed', NAMES.grid);
+  assert.match(gone.failed[0], /; build again or run verify again$/);
+  assert.deepEqual(gone.asked, ['saved', 'published', 'saved again', 'published', 'saved again', 'published']);
+  silent(await look([without.grid, without.grid, WHOLE], [without.grid, without.grid, WHOLE]));
+  silent(await look([without.grid, WHOLE], [WHOLE]));
+  for (const [saved, published] of [[[without.grid], [WHOLE]], [[without.grid, xmlOf({ grid: '', card: '' })], [without.grid]], [[without.grid, WHOLE], [without.grid]]]) only(await look(saved, published), 'unverified', /not compared: the sub-grid of new_task \(the form was not the same each time/);
+  only(await look([without.grid, { ok: false, why: 'HTTP 503' }], [without.grid]), 'unverified', /HTTP 503/);
+  const alone = await judge({ first: without.grid });
+  only(alone, 'failed', NAMES.grid);
+  assert.deepEqual(alone.asked, ['saved', 'published'], 'by itself, verify follows no write');
 });
 
 test('in a build: a published answer that is late is asked for again, at most three times, and never fails', async () => {

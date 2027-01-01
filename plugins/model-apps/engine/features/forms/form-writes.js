@@ -14,14 +14,17 @@ function formBodyOf(body) {
 // What an answer says of the write. These refusals came before that send of it ran - but the client may have sent the same write before, and an earlier send whose answer
 // was lost may have run. So a refusal counts only with the client's own account of its sends, which it keeps on the body of a failure (transport/http-client.js
 // HTTP_SEND_HISTORY):   { sends: 2, earlierAmbiguous: true }
+// It says nothing of the last send itself: a 429 refuses that one only as the service protection limits' own answer, which the client tells from any other by the one rule
+// it has (transport/answer-evidence.js isServiceProtectionRefusal).
 // No account, or one that is in doubt, and any other answer that is no success - a conflict, a timeout, a server's error, none at all - leaves open whether it ran.
 const SEND_HISTORY = Symbol.for('power-platform-skills.http-send-history');
-const REFUSED = new Set([400, 401, 403, 404, 413, 429]);
+const REFUSED = new Set([400, 401, 403, 404, 413]);
 function outcomeOf(answer) {
   const { status, body } = answer || {};
   if ([200, 201, 204].includes(status)) return 'saved';
   const sends = body !== null && typeof body === 'object' ? body[SEND_HISTORY] : undefined;
-  return REFUSED.has(status) && sends && sends.earlierAmbiguous === false ? 'refused' : 'lost';
+  const before = REFUSED.has(status) || (status === 429 && require('../../transport/answer-evidence.js').isServiceProtectionRefusal({ statusCode: status, body }));
+  return before && sends && sends.earlierAmbiguous === false ? 'refused' : 'lost';
 }
 // A create that left the id to the service: { formid } in the answer, or   OData-EntityId: https://<org>/api/data/v9.0/systemforms(<id>)
 function createdIdOf(answer) {
