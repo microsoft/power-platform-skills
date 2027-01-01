@@ -454,10 +454,10 @@ function setupPublishAndApp(run) {
       });
       const declared = spec.app && spec.app.pinDeclaredArtifacts === true ? declaredAppPins(result.created) : undefined;
       let intent;
+      const taken = unfinished; unfinished = null; const finishing = !!taken && taken.id === String(appId).toLowerCase();
       const send = () => pushAppHeader(provision, appId, name, headerChanged, mainFormsByTable, opts.warn,
-        { mainFormsOnUpdate, declared, onIntent: (recorded) => { intent = recorded; }, conflict: run.saveConflicts.app(appId, name) });
-      const taken = unfinished; unfinished = null;
-      const pushed = await (taken && taken.id === String(appId).toLowerCase() ? taken.guarded(send) : send());
+        { mainFormsOnUpdate, declared, onIntent: (recorded) => { intent = recorded; }, conflict: run.saveConflicts.app(appId, name, finishing) });
+      const pushed = await (finishing ? taken.guarded(send) : send());
       // The saved exact list is owed a publication until one is accepted (the caller's publishApp, or the final flush once
       // more when that one was withheld); recordExact pays it at once when the push itself published the proven layer.
       if (mainFormsOnUpdate === 'exact' && pushed && pushed.saved !== false) {

@@ -36,7 +36,6 @@ const folderUnreadable = (folder, error) => new BuildHalt(`Free the folder ${fol
  *   `flags`: what else the run that meets a stop was given and needs again, as it is typed ('--allow-destructive ')
  */
 function createSaveConflicts(store, { environment, approved = new Set(), sha256Hex, clearFolder, warn, flags = '' }) {
-  const session = (sdk) => familiesOf(sdk).session;
   const read = (what) => { try { return what(); } catch (error) { throw folderUnreadable(store.folder, error); } };
   const unusable = (names, why) => new BuildHalt(`${[names].flat().map(store.fileOf).join(' and ')} holds a change that could not be saved, and ${why}. Put what you want of it into the spec, then delete that file and run the same command again.`, { phase: 'push', code: 'save-conflict-unreadable', recoverable: true, retry: RETRY.NEVER });
 
@@ -56,9 +55,9 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
    * holds no such edit, or is a create that was never confirmed (then it has no base): the caller goes on as it did.
    */
   async function takeCopy(sdk, type, id, about) {
-    const diff = await session(sdk).diffArtifact(type, id);
+    const diff = await familiesOf(sdk).session.diffArtifact(type, id);
     if (!diff || !Array.isArray(diff.changes) || !diff.changes.length || diff.changes.some((change) => change.pointer === '')) return false;
-    const local = await session(sdk).getArtifact(type, id);
+    const local = await familiesOf(sdk).session.getArtifact(type, id);
     const base = baseOf(local, diff.changes);
     const header = store.header(type, id);
     if (!header) return false;
@@ -74,7 +73,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     // written down is moved away, and one that another build has changed since stays.
     const other = store.moveAway(type, id, (text) => canonical(JSON.parse(text)) === canonical(local));
     if (other) throw new Error(`another build in this folder changed the same copy at the same moment${other.kept ? `; the copy it had is kept in ${store.fileOf(other.kept)}` : ''}`);
-    await session(sdk).fetchArtifact(type, id);
+    await familiesOf(sdk).session.fetchArtifact(type, id);
     return true;
   }
 
@@ -101,8 +100,8 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
   async function judge(sdk, type, id, key) {
     const records = recordsOf(type, id);
     if (!records.length) return null;
-    const wanted = await session(sdk).getArtifact(type, id);
-    const { changes } = await session(sdk).diffArtifact(type, id);
+    const wanted = await familiesOf(sdk).session.getArtifact(type, id);
+    const { changes } = await familiesOf(sdk).session.diffArtifact(type, id);
     const server = baseOf(wanted, changes);
     const header = store.header(type, id) || {};
     const lost = [];

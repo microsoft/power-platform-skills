@@ -249,9 +249,30 @@ test('an edited copy of the app that the fetch kept is taken before this run edi
     const taken = [];
     const run = { spec: { app: { uniqueName: 'desk' } }, opts: { apply: true, env: 'https://contoso.crm.dynamics.com' }, provision: { fetchArtifact: async () => ({}) }, ports: { saveConflicts: { any: () => there, open: () => ({ takeCopy: async (sdk, type, id) => { taken.push([type, id]); return true; } }) }, leases: { workspaceOf: () => 'folder' } } };
     setupSaveConflicts(run);
-    await run.saveConflicts.fetchApp('a1', 'Desk');
+    await run.saveConflicts.takeWaitingApp('a1', 'Desk');
     assert.deepEqual(taken, there ? [['app', 'a1']] : []);
   }
+});
+
+test('a run looks for the folder of the records once, at its first use, and knows one it has made itself', async () => {
+  let looks = 0;
+  const run = { spec: { app: { uniqueName: 'desk' } }, opts: { apply: true, env: 'https://contoso.crm.dynamics.com' }, provision: {}, ports: { saveConflicts: { any: () => { looks += 1; return false; }, open: () => ({ takeCopy: async () => true, refuseDisplaced: () => {}, waiting: () => [{ id: 'v1', about: { table: 'cnf_loan' } }] }) }, leases: { workspaceOf: () => 'folder' } } };
+  setupSaveConflicts(run);
+  assert.equal(looks, 0);
+  for (let i = 0; i < 2; i++) { await run.saveConflicts.app('a1', 'Desk').check(); run.saveConflicts.refuseDeclared('v1', 'Active'); await run.saveConflicts.takeWaitingApp('a1', 'Desk'); assert.deepEqual(run.saveConflicts.waitingViews('cnf_loan'), []); }
+  assert.equal(looks, 1);
+  assert.equal(await run.saveConflicts.takeView({ code: 'LOCAL_EDITS_WOULD_BE_LOST', type: 'view', id: 'v1' }, 'cnf_loan'), true);
+  assert.deepEqual([run.saveConflicts.waitingViews('cnf_loan'), looks], [['v1'], 1]);
+});
+
+test('an unfinished app being finished keeps its own way with a refused save, and is held to a waiting conflict all the same', async () => {
+  const checked = [];
+  const run = { spec: { app: { uniqueName: 'desk' } }, opts: { apply: true, env: 'https://contoso.crm.dynamics.com' }, provision: {}, ports: { saveConflicts: { any: () => true, open: () => ({ guard: (sdk, type, id) => ({ check: async () => { checked.push(id); } }) }) }, leases: { workspaceOf: () => 'folder' } } };
+  setupSaveConflicts(run);
+  const [finishing, ordinary] = [run.saveConflicts.app('a1', 'Desk', true), run.saveConflicts.app('a1', 'Desk')];
+  assert.deepEqual([finishing, ordinary].map((one) => one.isRefused({ code: 'VERSION_CONFLICT' })), [false, true]);
+  await finishing.check();
+  assert.deepEqual(checked, ['a1']);
 });
 
 test('a save stops when the folder of the records cannot be looked at, and goes on when it is not there', async () => {

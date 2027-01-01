@@ -18,9 +18,12 @@ function setupSaveConflicts(run) {
   let opened = null;
   const conflicts = () => opened || (opened = port.open({ workspaceDir, environment: opts.env, approved: opts.authorizedOverwrite, warn: opts.warn, flags: opts.allowDestructive === true ? '--allow-destructive ' : '' }));
   const possible = !!(port && workspaceDir && opts.env);
+  // Looked at once in a run, at its first use: a build that meets no conflict asks the disk no more than that.
+  let there = null;
   const any = () => {
     if (!possible) return false;
-    try { return port.any(workspaceDir); } catch (error) {
+    if (there !== null) return there;
+    try { there = port.any(workspaceDir); return there; } catch (error) {
       throw require('../../features/app/save-conflict.js').folderUnreadable(`save-conflicts in ${workspaceDir}`, error);
     }
   };
@@ -38,8 +41,13 @@ function setupSaveConflicts(run) {
       refused: (...args) => open().refused(...args),
     });
   };
+  const appGuard = (id, name) => guardOf('app', id, { key: `app:${appUniqueName(spec)}`, label: `The app "${name}"`, about: { name } });
   // A copy an earlier run left with an edit it never sent: written down, and replaced by the server's.
-  const take = async (type, id, about) => possible && conflicts().takeCopy(provision, type, id, about);
+  const take = async (type, id, about) => {
+    if (!possible) return false;
+    there = true;
+    return conflicts().takeCopy(provision, type, id, about);
+  };
 
   run.saveConflicts = Object.freeze({
     /** A view the spec declares goes another way than the default views' columns, where nothing checks it against a waiting conflict yet. */
@@ -48,20 +56,15 @@ function setupSaveConflicts(run) {
       if (!isWaiting(id)) return;
       throw new BuildHalt(`Take the view "${name}" out of the spec's views and run the same command again: that build settles the change of this default view (${id}) that an earlier save met, or shows it. Then declare the view again. It was not changed: a view the spec declares itself cannot be checked against that change yet.`, { phase: 'views', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
     },
-    app: (id, name) => guardOf('app', id, { key: `app:${appUniqueName(spec)}`, label: `The app "${name}"`, about: { name } }),
+    // A 412 while an unfinished app is being finished is that guard's (features/app/unfinished-app.js): it keeps the change, and the next run asks. A
+    // conflict that waits is checked there as well.
+    app: (id, name, finishing = false) => Object.freeze({ ...appGuard(id, name), ...(finishing ? { isRefused: () => false } : {}) }),
     defaultView: (id, table) => guardOf('view', id, { key: `default-view:${table}/${String(id).toLowerCase()}`, label: `A default view of ${table} (${id})`, about: { table } }),
-    /** The app's copy as the server has it now, with an edit no run could send put aside first. Answers whether one was. */
-    async fetchApp(id, name) {
-      try {
-        await familiesOf(provision).session.fetchArtifact('app', id);
-      } catch (error) {
-        if (!isKept(error, 'app') || !(await take('app', id, { name }))) throw error;
-        return true;
-      }
-      // The fetch keeps an edited copy while the server has not moved: this run's edits would go over it.
-      return any() ? take('app', id, { name }) : false;
-    },
     takeApp: (id, name) => take('app', id, { name }),
+    /** Whether `error` is the SDK's refusal to replace the app's edited copy, and the copy was put aside: the server's is there then. */
+    takeKeptApp: async (error, id, name) => isKept(error, 'app') && (await take('app', id, { name })),
+    /** After a fetch that kept an edited copy, because the server has not moved: this run's edits would go over it. Only where a conflict may wait. */
+    takeWaitingApp: async (id, name) => any() && (await take('app', id, { name })),
     /** The default views of `table` a conflict is waiting for. Stops for one of them whose copy stands aside; where its table cannot be told, it may be one. */
     waitingViews: (table) => (any() ? (conflicts().refuseDisplaced('view', (id, copy) => !copy || !copy.entityLogicalName || String(copy.entityLogicalName).toLowerCase() === table), conflicts()).waiting('view').filter((one) => one.about.table === table).map((one) => one.id) : []),
     /** Whether `error` is the SDK's refusal to replace a view's edited copy, and the copy was put aside. */

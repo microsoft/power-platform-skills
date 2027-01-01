@@ -117,7 +117,7 @@ async function appShellPhase(callInputs, attemptState) {
       if (existingId || pagesFirst) await publishTablesBeforeApp(existingId, writesSpecNavigation ? { addedTables: () => appWriteTables(spec, mainFormsByTable) } : undefined);
       if (existingId) {
         attemptState.appWasExisting = true;
-        await attemptState.saveConflicts.fetchApp(existingId, def.name);
+        try { await familiesOf(provision).session.fetchArtifact('app', existingId); } catch (error) { if (!(await attemptState.saveConflicts.takeKeptApp(error, existingId, def.name))) throw error; }
         // Refused here, before anything is applied, whenever this run pushes the app: the finalizer (every
         // pages-phase run that rewrites the sitemap), or the app-shell pushes below (refuseUnpushedAppCopy).
         const routingSet = typeof (spec.app && spec.app.aiDescription) === 'string' && !!spec.app.aiDescription.trim();
