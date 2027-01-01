@@ -826,6 +826,28 @@ test('a key replaced by one Dataverse keeps apart is another row, and is added b
       }
     });
   }
+  for (const emptied of [false, true]) {
+    test(`in such a language a row somebody renamed to a name that differs by an accent from another sample row's is still itself: both are there, and the build finishes${emptied ? ', also when its parents were removed' : ''}`, LIMIT, async () => {
+      const org = createLifecycleOrg(), build = maker(org), sides = () => org.find('contoso_sides', () => true);
+      const send = async (method, at, body) => assert.equal((await org.request({ method, url: `${org.origin}/api/data/v9.2/${at}`, headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) })).statusCode, 204);
+      const s = tree(['contoso_side', 'contoso_log', [side('X'), side(ACCENT)]], ['contoso_free', 'contoso_side', [{ contoso_name: 'G', $parent: { entity: 'contoso_side', match: { contoso_name: ACCENT } } }]]);
+      assert.equal((await build({ ...s, sampleData: { contoso_log: s.sampleData.contoso_log, contoso_side: [side('X')] } })).ok, true);
+      await send('PATCH', `contoso_sides(${sides()[0].contoso_sideid})`, { contoso_name: 'Cafe' });
+      if (emptied) for (const row of rowsOf(org)) await send('DELETE', `contoso_logs(${row.contoso_logid})`);
+      const strict = (req) => {
+        const at = pathOf(req);
+        if (req.method !== 'GET' || !/^\/contoso_sides\?.*\$filter=contoso_name eq /.test(at)) return null;
+        const keys = [...at.matchAll(/contoso_name eq '([^']*)'/g)].map(([, name]) => name.toLowerCase());
+        return json(200, { value: sides().filter((row) => keys.includes(row.contoso_name.toLowerCase())).map(({ contoso_sideid, contoso_name }) => ({ contoso_sideid, contoso_name })) });
+      };
+      for (let again = 0; again < 2; again += 1) {
+        const r = await build(s, strict);
+        assert.deepEqual([r.ok, sides().map((row) => row.contoso_name).sort()], [true, ['Cafe', ACCENT].sort()], r.message);
+        assert.ok(r.told.includes("are there already with another contoso_name: 'X' is now 'Cafe'."), r.told);
+        assert.deepEqual(org.find('contoso_frees', () => true).map((row) => sides().find((p) => p.contoso_sideid === row._contoso_sideref_value).contoso_name), [ACCENT]);
+      }
+    });
+  }
 }
 
 test('child rows of a table whose kind cannot be read are not sent without their ids', LIMIT, async () => {
@@ -1358,10 +1380,11 @@ const SQL = (number) => json(400, { error: { code: '0x80073002', message: ` Sql 
 test('the number of a SQL error is the one its message ends with, whatever a row\'s own value spells', LIMIT, async () => {
   // A duplicate key's message quotes the value, and a maker can have named a row so.
   const quoting = (value, number) => json(400, { error: { code: '0x80073002', message: ` Sql error: Cannot insert duplicate key. The duplicate key value is (Sql Number: ${value}). CRM ErrorCode: -2147012606 Sql ErrorCode: -2146232060 Sql Number: ${number}` } });
-  const bare = json(400, { error: { code: '0x80073002', message: 'The value (Sql Number: 2627) cannot be stored.' } });
+  const bare = (message) => json(400, { error: { code: '0x80073002', message } });
   for (const [what, rows, answer, ok] of [
     ['another number quoted', NO_KEY, quoting(1205, 2627), true], ['another number quoted, rows with a name', NAMED_TWO, quoting(1205, 2627), true],
-    ['the duplicate\'s number quoted', NAMED_TWO, quoting(2627, 547), false], ['nothing but the quoted number', NAMED_TWO, bare, false],
+    ['the duplicate\'s number quoted', NAMED_TWO, quoting(2627, 547), false], ['nothing but the quoted number', NAMED_TWO, bare('The value (Sql Number: 2627) cannot be stored.'), false],
+    ['the quoted number, and a number that ends like it', NAMED_TWO, bare('The value (Sql Number: 2627) at 12627'), false], ['the number without the service\'s other two', NAMED_TWO, bare('Cannot store Sql Number: 2627'), false],
   ]) {
     const org = createLifecycleOrg(), build = maker(org);
     await build(spec(null));

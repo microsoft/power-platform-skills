@@ -307,12 +307,24 @@ test('the approval says what becomes of a row that was renamed since a build add
     for (const t of env.org.find('contoso_tasks', () => true)) await env.org.request({ method: 'DELETE', url: `${ORIGIN}/api/data/v9.2/contoso_tasks(${t.contoso_taskid})`, headers: {} });
     await env.org.request({ method: 'PATCH', url: `${ORIGIN}/api/data/v9.2/contoso_projects(${old})`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contoso_name: 'Mine' }) });
     const result = planned(await env.plan(spec));
-    assert.deepEqual([result.status, states(result).contoso_project, result.approval.tables.map((t) => t.renamed)], ['ready', ['missing', 'present'], [renamed, 'adopt']], what);
+    assert.deepEqual([result.status, states(result).contoso_project, result.approval.tables.map((t) => t.rows.map((r) => r.renamed))], ['ready', ['missing', 'present'], [[renamed, undefined], ['adopt', 'adopt']]], what);
     assert.equal((await env.step(spec)).said, null, what);
     assert.equal(env.org.find('contoso_projects', () => true).length, count, what);
     const bound = env.org.find('contoso_tasks', (d) => d.contoso_name === 'T1')[0];
     assert.equal(Object.values(bound).includes(old), renamed === 'adopt', what);
   }
+});
+
+test('a row that states its own id and was renamed is met again under that id: the approval says that the step stops at it, and it does', { timeout: 240000 }, async () => {
+  const env = await world(), spec = specOf(ROWS()), id = 'aaaaaaaa-0000-4000-8000-000000000001';
+  spec.sampleData.contoso_project[0].contoso_projectid = id;
+  delete spec.sampleData.contoso_task;
+  assert.equal((await env.step(spec)).said, null);
+  await env.org.request({ method: 'PATCH', url: `${ORIGIN}/api/data/v9.2/contoso_projects(${id})`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contoso_name: 'Mine' }) });
+  const result = planned(await env.plan(spec));
+  assert.deepEqual([result.status, result.approval.tables[0].rows.map((r) => [r.state, r.renamed])], ['ready', [['missing', 'stop'], ['present', undefined]]]);
+  assert.notEqual((await env.step(spec)).said, null);
+  assert.equal(env.org.find('contoso_projects', () => true).length, 2, 'nothing was added');
 });
 
 test('the approval holds the live option values and labels the rows use', { timeout: 240000 }, async () => {

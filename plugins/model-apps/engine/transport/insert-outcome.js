@@ -2,7 +2,7 @@
 
 const { refusal } = require('./retry-policy.js');
 const { unansweredCreateOf, createProvedUnsent } = require('./unanswered-create.js');
-const { HTTP_SEND_HISTORY, SQL_DEADLOCK_VICTIM } = require('./http-client.js');
+const { HTTP_SEND_HISTORY } = require('./http-client.js');
 const { isServiceProtectionRefusal } = require('./answer-evidence.js');
 
 // A bulk insert of sample rows (the SDK's CreateMultiple, through seedRecordGraph) is one transaction. The service tells a second copy of it from the first
@@ -83,15 +83,15 @@ function insertedIds(res) {
 }
 // What the service answered an insert, read from the answer as it came, for whoever judges a refusal: its status, its code, and whether an earlier send of the same
 // request may have run (http-client.js HTTP_SEND_HISTORY, on the body of an answer that is not a success), undefined when nothing says. The SDK hands on none of them for a 412.
-// `sqlNumber` only where the message ends with one: `... CRM ErrorCode: -2147012606 Sql ErrorCode: -2146232060 Sql Number: 2627`. The text in front of it can quote a row's value, and so a number. Which one is the service's is the
-// rule of its deadlock victims, the last one it gives (http-client.js SQL_DEADLOCK_VICTIM), here for any number: one pattern, so the two cannot differ.
-const LAST_SQL_NUMBER = new RegExp(SQL_DEADLOCK_VICTIM.source.replace('1205', '(\\d+)'), 'i');
+// `sqlNumber` only where the message ends as the service ends it, with its own three numbers: `... CRM ErrorCode: -2147012606 Sql ErrorCode: -2146232060 Sql Number: 2627`. The text in front of them can quote a row's value, and so
+// any number. A deadlock victim is told by the same ending (answer-evidence.js DEADLOCK_TRAILER, which has to stand alone, and governed-answer.js VICTIM_TRAILER).
+const SQL_ENDING = /(?:^|\s)CRM ErrorCode: -?\d+ Sql ErrorCode: -?\d+ Sql Number: (\d+)\s*$/;
 function insertAnswer(res) {
   const { answerStatus, answerBody, answerFailure } = require('./dataverse-requests.js');
   const history = (answerBody(res) || {})[HTTP_SEND_HISTORY];
   const { code, message } = answerFailure(res) || {};
-  const [ending, sqlNumber] = (typeof message === 'string' && LAST_SQL_NUMBER.exec(message)) || [];
-  return { status: answerStatus(res), code, earlierAmbiguous: history ? history.earlierAmbiguous : undefined, ...(sqlNumber && ending.trimEnd().endsWith(sqlNumber) ? { sqlNumber } : {}) };
+  const [, sqlNumber] = (typeof message === 'string' && SQL_ENDING.exec(message)) || [];
+  return { status: answerStatus(res), code, earlierAmbiguous: history ? history.earlierAmbiguous : undefined, ...(sqlNumber ? { sqlNumber } : {}) };
 }
 // Joins the ids an insert handed back (`got`, one per row of it, in order) to the rows at `indexes`: answers the step's map of ids and their rows with
 // this insert's added, or null when one id is not proved to be its row's - and then none of them is. Each must be usable, and:

@@ -317,14 +317,15 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   }
   return answered(undefined, {
     table: logical, tableId: definition.MetadataId, entitySet: found.set, owner: facts.owner, key: facts.key, options: [...used.values()],
-    // The step sends such a table's rows under ids made of their keys, so a row a build added and somebody renamed since is met again, and is taken for the row (keyed-sample-rows.js). Telling so here would take
-    // the organization's id and reads by id, which this plan's reads do not include, so the approval holds what the step does then.
-    renamed: takesKeyedIds({ tableType: definition.TableType, activity: definition.IsActivity }) ? 'adopt' : 'add',
     rows: rows.map(({ row, state }) => {
       const { body, binds } = group.records[row];
       const key = String(body[facts.key]);
       if (state === 'present') return { row, state, key, id: read.ids[row] };
-      return { row, state, key, send: body, parents: binds.map((b) => ({ lookup: b.navProperty, table: b.parentEntity, row: b.parentIndex })) };
+      // What the step does when a build added this row before and somebody gave it another key since. In a standard table that is no activity table it meets the row again under the id made of its key, and takes it for the row
+      // (keyed-sample-rows.js). A row that states its own id is refused under that one, and the step stops: such an id says nothing of which row it is. Whether there is such a row takes the organization's id and reads by id to
+      // tell, which are none of this plan's reads, so the approval holds what the step does then.
+      const renamed = Object.keys(body).some((column) => lower(column) === lower(found.id)) ? 'stop' : takesKeyedIds({ tableType: definition.TableType, activity: definition.IsActivity }) ? 'adopt' : 'add';
+      return { row, state, key, renamed, send: body, parents: binds.map((b) => ({ lookup: b.navProperty, table: b.parentEntity, row: b.parentIndex })) };
     }),
   });
 }

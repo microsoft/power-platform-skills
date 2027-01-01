@@ -24,7 +24,7 @@ const { planSampleData } = lazyFunctions(() => require('../build/live-data-plan.
 
 const ROW_STATES = Object.freeze(['present', 'missing', 'undecided']);
 const OWNERS = Object.freeze(['app', 'other']);
-const RENAMED = Object.freeze(['adopt', 'add']);
+const RENAMED = Object.freeze(['adopt', 'add', 'stop']);
 const REASONS = Object.freeze(['forbidden', 'failed', 'partial', 'limit', 'ambiguous', 'no-key', 'value', 'refused']);
 
 module.exports = {
@@ -89,12 +89,12 @@ module.exports = {
         entitySet: R.requested,
         owner: R.engine(OWNERS),
         key: R.authored,
-        renamed: R.engine(RENAMED), // what becomes of a missing row that a build added before and somebody gave another key since: left as it is and counted as added, or added again
         options: R.list(R.object({ column: R.authored, value: R.scalar, label: R.requested })), // a value may be negative
         rows: R.list(R.object({
           row: R.count,
           state: R.engine(ROW_STATES),
           key: R.authored,
+          renamed: R.engine(RENAMED), // of a missing row that a build added before and somebody gave another key since: left as it is and counted as added, added again, or the step stops
           id: R.requested,
           send: R.requested,
           parents: R.list(R.object({ lookup: R.authored, table: R.authored, row: R.count })),

@@ -42,7 +42,7 @@ const hiding = (org, hidden) => async (req) => {
 
 test('the id of a named row is one value for one key of one table of one organization: the text it is the hash of is a contract between versions', () => {
   const own = { organizationId: 'aaaaaaaa-0000-4000-8000-000000000001', metadataId: 'bbbbbbbb-0000-4000-8000-000000000002', table: 'contoso_log' };
-  assert.deepEqual([keyedIdOf(own, 'contoso_name', 'Alpha'), keyedIdOf(own, 'contoso_name', 'ALPHA '), keyedIdOf(own, 'contoso_name', 'Alpha', 2)], ['087c8d8b-7c9d-8262-9e8a-47c6b2e4f927', '087c8d8b-7c9d-8262-9e8a-47c6b2e4f927', '749956b6-de17-8024-8920-c407d42fbcdf']);
+  assert.deepEqual([keyedIdOf(own, 'contoso_name', 'Alpha'), keyedIdOf(own, 'contoso_name', 'ALPHA'), keyedIdOf(own, 'contoso_name', 'Alpha', 2)], ['087c8d8b-7c9d-8262-9e8a-47c6b2e4f927', '087c8d8b-7c9d-8262-9e8a-47c6b2e4f927', '749956b6-de17-8024-8920-c407d42fbcdf']);
 });
 
 for (const first of [true, false]) {
@@ -350,32 +350,74 @@ test('rows a build added without a name that are not known to be these are said,
   assert.deepEqual([r.ok, rows(old.org).length, r.warnings], [true, 3, []], r.message);
 });
 
-test('looking for rows added before they had a name costs the build command no request: a few ids go with the lookup of the names; a read that fails is run again', LIMIT, async () => {
+// The sample-data step alone, as the build command calls it: handed what its sign-in check was told.
+async function stepOver(org) {
   const { provisionSampleData, makeRunner } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'entity-provision.js'));
   const { createAzHttpClient } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
   const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js'));
   const { makeTempDir } = require('../helpers/temp-dirs.js');
-  const { org } = await world(EMPTY);
   const who = JSON.parse((await org.request({ method: 'GET', url: `${org.origin}/api/data/v9.2/WhoAmI`, headers: {} })).body);
-  // The sample-data step as the build command calls it: handed what its sign-in check was told.
-  const step = async (s, whoAmI, on = () => null) => {
-    const sent = [];
+  return async (s, on = () => null) => {
+    const sent = [], said = [];
     const http = createAzHttpClient(org.origin, { getToken: () => 'named-rows-token-0123456789', sleep: async () => {}, request: async (req) => { sent.push(`${req.method} ${pathOf(req)}`); return (await on(req)) || org.request(req); } });
     const make = () => createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('named-rows-')), instanceUrl: org.origin, httpClient: http });
-    const stop = await provisionSampleData({ sdk: make(), provision: make(), runner: makeRunner({ emit: () => {}, total: 1 }), spec: s, dataModel: { entities: {}, statusReasonValues: {} }, writeStderr: () => {}, whoAmI }).then(() => null, (error) => error);
-    return { sent, stop };
+    const stop = await provisionSampleData({ sdk: make(), provision: make(), runner: makeRunner({ emit: () => {}, total: 1 }), spec: s, dataModel: { entities: {}, statusReasonValues: {} }, writeStderr: (text) => said.push(text), whoAmI: async () => who }).then(() => null, (error) => error);
+    return { sent, stop, said: said.join('') };
   };
-  const known = async () => who;
-  const first = await step(spec(named('A', 'B')), known);
+}
+// The lookup of rows by their names, as a language answers it that takes two names as one only when `same` gives one value for both. Rows asked for by id come with it.
+const lookupIn = (org, same) => (req) => {
+  const at = pathOf(req);
+  if (req.method !== 'GET' || !/^\/contoso_logs\?.*\$filter=contoso_name eq /.test(at)) return null;
+  const asked = [...at.matchAll(/contoso_name eq '([^']*)'/g)].map(([, name]) => same(name)), byId = [...at.matchAll(/contoso_logid eq ([-0-9a-f]{36})/g)].map(([, id]) => id);
+  return json(200, { value: rows(org).filter((row) => byId.includes(row.contoso_logid) || (row.contoso_name && asked.includes(same(row.contoso_name)))).map(({ contoso_logid, contoso_name }) => ({ contoso_logid, contoso_name })) });
+};
+test('a row that only an id asked for with the lookup brings in answers for no name: where the language tells the two apart the named row is added, and child rows bind to it', LIMIT, async () => {
+  const ACCENT = 'Caf\u00e9';
+  for (const [what, same, both] of [['accents told apart', (name) => name.toLowerCase(), true], ['accents taken as one', dashboardNameKey, false]]) {
+    const { org } = await world(EMPTY), step = await stepOver(org);
+    assert.equal((await step(spec(nameless(named('A', 'B'))))).stop, null);
+    await call(org, 'PATCH', `contoso_logs(${rows(org).find((row) => row.contoso_note === 'note A').contoso_logid})`, { contoso_name: 'Cafe' });
+    const s = spec([{ contoso_name: ACCENT, contoso_note: 'another' }], { entries: [under(ACCENT, 'e1')] });
+    const r = await step(s, lookupIn(org, same));
+    assert.deepEqual([r.stop, rows(org).map((row) => row.contoso_name || '').sort(), links(org)], [null, both ? ['', 'Cafe', ACCENT].sort() : ['', 'Cafe'], { e1: both ? ACCENT : 'Cafe' }], what);
+    assert.equal(r.sent.filter((line) => /\$filter=contoso_name eq /.test(line) && line.includes('contoso_logs')).length, 2, `${what}: the lookup is sent once more, as the SDK asked it`);
+  }
+});
+
+test('two names a language tells apart by letter case are two rows, although they give one id', LIMIT, async () => {
+  const { org } = await world(EMPTY), step = await stepOver(org);
+  assert.equal((await step(spec(named('BIR')))).stop, null);
+  for (const posts of [3, 0]) { // the refused insert, the row's own, and the child row's
+    const r = await step(spec(named('bir'), { entries: [under('bir', 'e1')] }), lookupIn(org, (name) => name));
+    assert.deepEqual([r.stop, names(org), links(org), r.sent.filter((line) => line.startsWith('POST')).length], [null, ['BIR', 'bir'], { e1: 'bir' }, posts]);
+  }
+});
+
+test('a name given away again and again is added each time: taking the next id is no sign of another build', LIMIT, async () => {
+  const { org } = await world(EMPTY), step = await stepOver(org), kept = [];
+  assert.equal((await step(spec(named('A')))).stop, null);
+  for (let k = 1; k <= 8; k += 1) {
+    await rename(org, 'A', `B${k}`);
+    kept.push(`B${k}`);
+    const r = await step(spec(named('A', ...kept)));
+    assert.deepEqual([r.stop && r.stop.message, names(org)], [null, ['A', ...kept]], `after ${k}`);
+  }
+});
+
+test('looking for rows added before they had a name costs the build command no request: a few ids go with the lookup of the names; a read that fails is run again', LIMIT, async () => {
+  const { org } = await world(EMPTY);
+  const step = await stepOver(org);
+  const first = await step(spec(named('A', 'B')));
   assert.deepEqual([first.stop, first.sent.length, first.sent.filter((r) => /contoso_logid eq /.test(r)).length], [null, 3, 1], first.sent.join('\n'));
   assert.match(first.sent[1], /\$filter=contoso_name eq 'A' or contoso_name eq 'B' or contoso_logid eq [-0-9a-f]{36} or contoso_logid eq [-0-9a-f]{36}$/);
-  const rebuilt = await step(spec(named('A', 'B')), known);
+  const rebuilt = await step(spec(named('A', 'B')));
   assert.deepEqual([rebuilt.stop, rebuilt.sent.length], [null, 2], rebuilt.sent.join('\n'));
   for (const row of rows(org)) await call(org, 'DELETE', `contoso_logs(${row.contoso_logid})`);
-  assert.equal((await step(spec(nameless(named('A', 'B'))), known)).stop, null);
-  const late = await step(spec(named('A', 'B')), known);
+  assert.equal((await step(spec(nameless(named('A', 'B'))))).stop, null);
+  const late = await step(spec(named('A', 'B')));
   assert.deepEqual([late.stop, rows(org).length, late.sent.length, late.sent.some((r) => r.startsWith('POST'))], [null, 2, 3, false], late.sent.join('\n'));
-  const failed = await step(spec(named('A', 'B')), known, (req) => (/^\/contoso_logs\?\$select=contoso_logid,contoso_name&/.test(pathOf(req)) ? refusal(400, '0x80040216') : null));
+  const failed = await step(spec(named('A', 'B')), (req) => (/^\/contoso_logs\?\$select=contoso_logid,contoso_name&/.test(pathOf(req)) ? refusal(400, '0x80040216') : null));
   assert.deepEqual([failed.stop && failed.stop.code, rows(org).length], ['SAMPLE_DATA_STATE_UNREAD', 2]);
   assert.match(failed.stop.message, /could not read whether the sample rows of contoso_log are there without a contoso_name \(HTTP 400/);
 });

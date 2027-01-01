@@ -66,10 +66,10 @@ function refusedAsThere(res) {
 
 const INSERT = /^(.*)\/([^/]+)\/Microsoft\.Dynamics\.CRM\.CreateMultiple$/;
 const IDS_TO_A_READ = 100; // some 8 KB of address: Dataverse takes a request line of 32 KB
-const LOOKUP_LIMIT = 16000; // of the address a few ids are added to
+const LOOKUP_LIMIT = 16000; // of the address a few ids are added to. A longer lookup, of some hundred rows, goes out as it is, and the ids are read before the insert: one GET more
 // What the SDK is answered for an insert that was not sent, since a read before it failed: a refusal, after which nothing is unknown. The step stops on the read.
 const NOT_SENT = Object.freeze({ status: 400, headers: {}, body: { error: { code: '0x80040216', message: 'not sent' } } });
-const ROUNDS = 6; // looks at what is there after one refused insert: each one more needs another build to have added rows in between, or one more record found under a row's id
+const ROUNDS = 6; // looks at what is there after one refused insert: each one more needs another build to have added rows in between. One after which a row only took its next id is not counted: a name given away again and again needs one each
 const ALONE_AT_ONCE = 8;
 const some = (names) => `${names.slice(0, 10).map((name) => `'${name}'`).join(', ')}${names.length > 10 ? ` and ${names.length - 10} more` : ''}`;
 
@@ -124,7 +124,7 @@ function keyedRows({ e, table: name, known, who, say, there, before = null }) {
   // and whether one got another id (`climbed`), which is then still to be looked for. The ids are read FIRST: the lookup by key is the newer of the two, so a row under an id whose key the fold takes as this one's, and which
   // the lookup did not return, is one the environment tells from it.
   async function look(client, own, set, rest) {
-    const { keys, byFold } = keyFoldOf(group, name);
+    const { valueOfRow } = keyFoldOf(group, name);
     let held;
     let found;
     try {
@@ -143,13 +143,9 @@ function keyedRows({ e, table: name, known, who, say, there, before = null }) {
       if (!held.has(id)) continue;
       const now = held.get(id);
       const text = now === null || now === undefined ? null : String(now);
-      if (text !== null && text.toLowerCase() === keys[row.i]) { row.there = id; row.by = 'key'; } // it came after the lookup
-      else if (byKey.has(id) || (text !== null && byFold.has(dashboardNameKey(text)))) { // another row of the spec, or a row this environment tells from this one
-        row.n += 1;
-        climbed = true;
-        const other = text === null ? -1 : keys.indexOf(text.toLowerCase());
-        if (other >= 0 && other !== row.i) row.now = text;
-      }
+      if (text !== null && text === valueOfRow[row.i]) { row.there = id; row.by = 'key'; } // it has this very key, whatever the lookup answered
+      else if (byKey.has(id)) { row.n += 1; climbed = true; if (text !== null) row.now = text; } // the lookup found it for another row of the spec
+      else if (text !== null && dashboardNameKey(text) === dashboardNameKey(valueOfRow[row.i])) { row.n += 1; climbed = true; } // the lookup, which is the newer read, did not find it for this key: the language tells the two apart (an accent, `I` and `i`)
       else { row.there = id; row.by = 'renamed'; row.now = text; }
     }
     return { climbed, moved: climbed || rest.some((row) => row.there) };
@@ -207,18 +203,24 @@ function keyedRows({ e, table: name, known, who, say, there, before = null }) {
   };
   // The SDK's lookup of the rows by their key, with a few ids more where the run knows what they are: rows a build added before the spec named them. Null for any other read, which goes out as it is.
   //   GET https://contoso.crm.dynamics.com/api/data/v9.0/contoso_logs?$select=contoso_name%2Ccontoso_logid&$filter=contoso_name%20eq%20'A'%20or%20contoso_name%20eq%20'B'
-  // A row without a key is none of the rows the SDK asks for, and it passes it over.
+  // A row without a key is none of the rows the SDK asks for, and it passes it over. One that only its id brought in, and whose key is one of these but for an accent or letter case, could be taken for the row asked for where
+  // the language tells them apart; whether it does is the service's to say, so the lookup is then sent once more as the SDK made it. So is one that is answered in pages.
   function lookup(args, transport) {
     const table = known || (heard && tableIn(heard));
     if (typeof args[0] !== 'string' || !before || !before.org || !group || !group.matchOn || probe || !table || !fits(table) || args[0].length > LOOKUP_LIMIT || !new RegExp(`[?&]\\$filter=${lower(group.matchOn)}(?:%20|\\+| )eq(?:%20|\\+| )[^&]*$`).test(args[0])) return null;
     const asked = idsToAsk(groupsOf({ organizationId: before.org, metadataId: table.metadataId, table: logical, id: table.id }));
     if (!asked.length) return null;
     probe = { held: null };
-    const answer = transport.get(`${args[0]}${asked.map((id) => encodeURIComponent(` or ${table.id} eq ${odataGuid(id)}`)).join('')}`, ...args.slice(1));
-    Promise.resolve(answer).then((res) => {
-      if (ok(res) && Array.isArray(res.body.value) && !goesOn(res.body)) probe.held = res.body.value.some((row) => asked.includes(lower(idText(row && row[table.id]))));
-    }, () => {});
-    return answer;
+    return Promise.resolve(transport.get(`${args[0]}${asked.map((id) => encodeURIComponent(` or ${table.id} eq ${odataGuid(id)}`)).join('')}`, ...args.slice(1))).then((res) => {
+      if (!ok(res) || !Array.isArray(res.body.value)) return res;
+      if (goesOn(res.body)) return transport.get(...args);
+      const brought = res.body.value.filter((row) => asked.includes(lower(idText(row && row[table.id]))));
+      probe.held = brought.length > 0;
+      const { byFold } = keyFoldOf(group, name);
+      const column = lower(group.matchOn);
+      const unsure = ({ [column]: key }) => { const like = key === null || key === undefined ? undefined : byFold.get(dashboardNameKey(String(key))); return like !== undefined && like.value !== String(key); };
+      return brought.some(unsure) ? transport.get(...args) : res;
+    });
   }
   async function insert(args, transport) {
     rows.failed = null;
@@ -262,12 +264,13 @@ function keyedRows({ e, table: name, known, who, say, there, before = null }) {
     if (!refusedAsThere(res)) return ok(res) && (beside || rest.length < sent.length) ? settled(sent, res, rest, valueOfRow, beside) : res;
     // Nothing was written, so the rows that are not there are sent again, always in ONE insert: a bad row still undoes all of them.
     let moved = false;
-    for (let round = 0; round < ROUNDS; round += 1) {
+    for (let round = 0; round < ROUNDS;) {
       try {
         const saw = await look(client, own, set, rest);
         rest = rest.filter((row) => !row.there);
         moved = moved || saw.moved;
         if (saw.climbed) continue;
+        round += 1;
         if (rest.length && !moved) {
           const { seen, moved: hidden } = await alone(client, own, set, rest);
           rest = rest.filter((row) => !row.there);

@@ -64,7 +64,8 @@ function settleUnnamed(groups, held, sent, { byFold, foldOf }) {
     if (!held.has(id)) continue;
     const now = textOf(id);
     const named = now === '' ? undefined : byFold.get(foldOf(now));
-    if (named && named.row !== row.i) continue;
+    // A row that the lookup found for another sample row is that one. Where it did not find that one either, the language tells the two keys apart, and this row only has a like one now.
+    if (named && named.row !== row.i && !sent.some((other) => other.i === named.row)) continue;
     row.there = id;
     row.by = now === '' ? 'unnamed' : 'renamed';
     row.now = now;
