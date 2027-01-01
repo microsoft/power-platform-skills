@@ -71,6 +71,8 @@ const POLICY = {
   'SAMPLE_DATA_ROWS_NOT_THERE': { kinds: ['never'], via: 'build/sample-rows-once.test.js' },
   // Two sample rows whose key is one value in the text column a read has just shown it to be: a run again reads the same rows.
   'SAMPLE_DATA_KEY_REPEATED': { kinds: ['never'], via: 'build/unkeyed-sample-rows.test.js' },
+  // A sample row to add in an inactive status: the spec states it, and Dataverse takes none.
+  'SAMPLE_DATA_INACTIVE_STATUS': { kinds: ['never'], via: 'build/inactive-sample-rows.test.js' },
   // The table list the build falls back to, answered with a success that is no list of tables (engine/transport/collection-answers.js): a run again reads the same answer, and signing in
   // again is the maker's. Its message quotes the table's name in lower case, so it is held by a test of its own below rather than by a row of ROWS.
   'table-list-unreadable': { kinds: ['never'], via: 'cli/unreadable-table-list-callers.test.js' },
