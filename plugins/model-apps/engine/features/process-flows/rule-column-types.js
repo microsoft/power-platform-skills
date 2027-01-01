@@ -10,7 +10,6 @@ const { serviceFailure } = require('../../transport/retry-policy.js');
 
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
 const whyOf = ({ thrown, status, why }) => why || (thrown && thrown.message) || `HTTP ${status}`;
-const quoted = (names) => names.map((n) => `'${n}'`).join(', ');
 
 /** The values a rule that is there holds (valuesOfStored), by one request. Throws when they cannot be read. */
 async function readStoredValues(client, id) {
@@ -25,7 +24,7 @@ async function readStoredValues(client, id) {
  *   judge(table, stored)    what is wrong with the values of a rule that is there (storedRuleFaults)
  * Both go by the DEPLOYED types: a build keeps a column that is there with another type than the spec's. One request for a table, naming
  * every column its rules give a value for, when the first of them is created or judged; none for a table this run made, whose columns are
- * the spec's. A type that could not be read is the spec's for a rule that is created, with a warning, and proves nothing of one that is there.
+ * the spec's. A type that could not be read proves nothing, whatever the spec says of it: a new rule with a value for that column is left out, and one that is off is not switched on.
  * @param {{spec: object, client: object, warn?: Function, madeThisRun?: (table: string) => boolean, readFresh?: Function}} host
  */
 function createRuleTyper({ spec, client, warn = () => {}, madeThisRun = () => false, readFresh = (table, read) => read() }) {
@@ -83,19 +82,18 @@ function createRuleTyper({ spec, client, warn = () => {}, madeThisRun = () => fa
     const names = (spec.businessRules || []).filter((r) => r && lower(r.entity) === table).flatMap(ruleLiterals).map(({ node }) => lower(node.field));
     const declared = declaredColumnTypes(spec, table);
     const { columns, known, differ, why } = await deployedOf(table, names);
-    const unread = [...new Set(names)].filter((name) => columns.has(name) && !known.has(name));
-    if (unread.length) sayOnce(`business rules on ${table}: the type of column ${quoted(unread)} could not be read${why ? ` (${why})` : ''}, so the values of its rules are written for the type the spec gives, or as the spec writes them where it gives none. While a value does not fit its column, no record of the table can be saved`);
     for (const d of differ) sayOnce(differText(table, d));
     // What the spec alone shows was said by the spec check; only what the environment adds is said here.
     for (const { node, what, operator } of ruleLiterals(rule)) {
       const name = lower(node.field);
-      const { note } = columns.get(name) !== declared.get(name) ? literalFor(node, columns.get(name), operator) : {};
+      const { note } = known.has(name) && columns.get(name) !== declared.get(name) ? literalFor(node, columns.get(name), operator) : {};
       if (note) sayOnce(`business rule "${rule.name}" on ${table}: ${what}: ${note}`);
     }
-    const isLive = (column) => column && column.type === 'Choice' && !(column.own && madeThisRun(table));
-    const named = ruleLiterals(rule).filter(({ node, operator }) => isLive(columns.get(lower(node.field))) && literalFor(node, { type: 'Choice' }, operator).cannot); // with no options to look in, a label is the one problem
+    const isLive = (column, name) => known.has(name) && column && column.type === 'Choice' && !(column.own && madeThisRun(table));
+    const named = ruleLiterals(rule).filter(({ node, operator }) => isLive(columns.get(lower(node.field)), lower(node.field)) && literalFor(node, { type: 'Choice' }, operator).cannot); // with no options to look in, a label is the one problem
     const live = named.length ? await optionsOf(table) : null;
     const seen = new Map(columns);
+    for (const { node } of ruleLiterals(rule)) if (!known.has(lower(node.field))) seen.set(lower(node.field), { type: null, ...columns.get(lower(node.field)), unread: why || 'the environment does not name its type' });
     for (const { node } of named) {
       const column = lower(node.field);
       seen.set(column, { type: 'Choice', ...(live.columns && live.columns.get(column)), unreadable: live.why || 'the environment does not show its options' });

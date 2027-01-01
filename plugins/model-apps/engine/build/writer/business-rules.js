@@ -309,7 +309,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           out = await settleDeclaredRule({
             literalsOf: () => values().valuesOf(rule),
             rule,
-            keepOff: (root, own) => values().keepOff(rule, root, own),
+            keepOff: (root) => values().keepOff(rule, root),
             sdk: provision,
             store,
             catalog: ruleCatalog,

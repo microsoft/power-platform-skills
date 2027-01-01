@@ -350,6 +350,8 @@ function recordFor(node, column, operator) {
  * @param {string|null} operator - a condition's operator; null for an action
  */
 function literalFor(node, column, operator) {
+  // No proof of what the column holds: what the spec says of it decides nothing. The literal is kept as the spec types it, for a comparison.
+  if (column && column.unread) return { ...literalFor(node, { ...column, unread: undefined }, operator), note: undefined, unread: true, cannot: `what the column holds in the environment could not be read (${column.unread})` };
   const authored = asAuthored(node);
   const type = column && column.type;
   if (operator === null && !authored.record && !authored.text.trim()) return { ...authored, cannot: 'an action needs a value, and this one is empty' };
@@ -412,7 +414,7 @@ const wordsOf = (code) => (Object.values(COLUMN_VALUES).find((v) => v.code === c
 /** What is wrong with the values of a rule this build would create: [{ effect, what, words }], for the actions the SDK cannot write right. */
 function newRuleFaults(rule, literalOf) {
   if (BUNDLED_SDK.typesActionValues) return [];
-  return ruleLiterals(rule).filter(({ operator }) => operator === null).map(({ node, what }) => ({ effect: effectAsText(node.type, literalOf(node).code), what, words: wordsOf(literalOf(node).code) })).filter((f) => f.effect);
+  return ruleLiterals(rule).filter(({ node, operator }) => operator === null && !literalOf(node).unread).map(({ node, what }) => ({ effect: effectAsText(node.type, literalOf(node).code), what, words: wordsOf(literalOf(node).code) })).filter((f) => f.effect);
 }
 // The values of a rule that is THERE, as [{ field, type, operator, action }]: `operator` null for an action's. From its condition tree as the
 // SDK reads it, or from the content the platform stores. Only typed values are in it: a record, another column and a formula are not.
@@ -420,7 +422,7 @@ function valuesOfTree(root) {
   const found = [];
   const add = (node, operator, action) => { if ((node.valueType || 'Value') === 'Value') found.push({ field: lc(node.field), type: String(node.valueWorkflowType || '14'), operator, action }); };
   const walk = (branch) => {
-    for (const c of listOf(branch && branch.clauses)) if (!PRESENCE.has(c.operator)) add(c, c.operator, null);
+    for (const c of listOf(branch && branch.clauses)) if (!PRESENCE.has(c.operator)) add(c, c.operator || '', null);
     for (const a of [...listOf(branch && branch.trueBranch), ...listOf(branch && branch.falseBranch)]) {
       if (AS_TEXT[a.type]) add(a, null, a.type);
       else if (a.type === 'Recommendation') for (const p of listOf(a.applyActions)) add(p, null, a.type);
@@ -434,9 +436,9 @@ function valuesOfTree(root) {
 //   { "__class": "BinaryExpression:#...", "conditionOperatoroperator": "6", "left": { "attributeName": "new_count" }, "right": [{ "__class": "PrimitiveExpression:#...", "primitiveValue": "5", "type": "5" }] }
 // and an action's value, inside an ActionStep when it is a recommendation's:
 //   { "__class": "SetAttributeValueStep:#...", "specification": { "propertyName": "new_rate", "propertyValueExpr": { "__class": "PrimitiveExpression:#...", "primitiveValue": "12.5", "type": "14" } } }
-const STORED_OPERATORS = { 6: 'Equals', 7: 'DoesNotEqual', 14: 'IsGreaterThan', 15: 'IsGreaterThanEqualTo', 16: 'IsLessThan', 17: 'IsLessThanEqualTo', 20: 'On', 21: 'NotOn' };
-// A document that is not a whole rule proves nothing of its values, and throws: no branch with its condition, a comparison without what it is
-// compared with, an action without what it sets, or a value without its type.
+const STORED_OPERATORS = { 6: 'Equals', 7: 'DoesNotEqual', 8: 'Contains', 9: 'DoesNotContain', 10: 'BeginsWith', 11: 'DoesNotBeginWith', 12: 'EndsWith', 13: 'DoesNotEndWith', 14: 'IsGreaterThan', 15: 'IsGreaterThanEqualTo', 16: 'IsLessThan', 17: 'IsLessThanEqualTo', 20: 'On', 21: 'NotOn' };
+// A document that is not a whole rule proves nothing of its values, and throws: no branch with its condition, a comparison without its column,
+// its operator or what it is compared with, an action without what it sets, or a value without its type.
 function valuesOfStored(wfomJson) {
   const found = [];
   let branches = 0;
@@ -446,8 +448,16 @@ function valuesOfStored(wfomJson) {
   const walk = (node, inside) => {
     if (!node || typeof node !== 'object') return;
     if (isA(node, 'ConditionBranchStep') && node.conditionExpression && node.conditionExpression.__class) branches += 1;
-    if (isA(node, 'BinaryExpression')) whole(node.left && Array.isArray(node.right) && node.right.length);
-    if (isA(node, 'BinaryExpression') && node.left.attributeName) for (const value of listOf(node.right)) add(node.left.attributeName, value, STORED_OPERATORS[node.conditionOperatoroperator] || 'Contains', null);
+    if (isA(node, 'UnaryExpression')) whole(node.operand && node.operand.__class && node.conditionOperatoroperator);
+    if (isA(node, 'BinaryExpression')) {
+      const { left, right, conditionOperatoroperator: code } = node;
+      whole(left && Array.isArray(right) && right.length && right.every((one) => one && one.__class));
+      // Two conditions joined (and, or), a comparison with the stage of a process, or one with a column, whose name and operator say what the value is for.
+      if (isA(left, 'EntityAttributeExpression')) {
+        whole(typeof left.attributeName === 'string' && left.attributeName.trim() && STORED_OPERATORS[code]);
+        for (const value of right) add(left.attributeName, value, STORED_OPERATORS[code], null);
+      } else whole(code && ['BinaryExpression', 'UnaryExpression', 'MethodCallExpression'].some((name) => isA(left, name)));
+    }
     const action = isA(node, 'SetAttributeValueStep') ? 'SetFieldValue' : isA(node, 'SetDefaultValueStep') ? 'SetDefaultValue' : null;
     if (action) whole(node.specification && node.specification.propertyName);
     if (action) add(node.specification.propertyName, node.specification.propertyValueExpr, null, inside ? 'Recommendation' : action);
@@ -467,7 +477,7 @@ function valuesOfStored(wfomJson) {
 function storedRuleFaults(stored, { columns, known }) {
   const found = { faults: [], unsure: [], unread: false };
   for (const { field, type, operator, action } of stored) {
-    if (!known.has(field)) found.unread = true;
+    if (!known.has(field) || operator === '') found.unread = true;
     const values = columns.has(field) && columnValuesOf(columns.get(field).type);
     if (!values || type === values.code || (operator !== null && !keepsType(values.code, operator))) continue;
     const what = operator !== null ? `the condition on '${field}'` : action === 'Recommendation' ? `the recommendation's change of '${field}'` : `the action ${action} on '${field}'`;
@@ -490,21 +500,24 @@ function faultText({ effect, what, words, condition }, table) {
  */
 function newRuleProblems(rule, literalOf) {
   const declared = isDeclaredRule(rule);
-  const wrong = ruleLiterals(rule).filter(({ node }) => literalOf(node).cannot).map(({ node, what }) => `${what}: ${literalOf(node).cannot}`);
+  const said = (unread) => ruleLiterals(rule).filter(({ node }) => literalOf(node).cannot && Boolean(literalOf(node).unread) === unread).map(({ node, what }) => `${what}: ${literalOf(node).cannot}`);
+  const wrong = said(false);
+  const unread = said(true);
   // An undeclared rule takes no recommendation at all.
   for (const a of declared ? listOf(rule.actions) : []) {
     if (a.type === 'Recommendation' && !(typeof a.acceptanceText === 'string' && a.acceptanceText.trim())) wrong.push(`the recommendation on '${a.field}' needs acceptanceText, the words of the button that accepts it`);
   }
   const breaking = newRuleFaults(rule, literalOf).filter((f) => f.effect === 'breaks').map((f) => faultText(f, lc(rule.entity)));
-  if (!wrong.length && !breaking.length) return null;
+  if (!wrong.length && !breaking.length && !unread.length) return null;
   // A declared rule cannot be made in Maker instead: the build stops at one of that name.
   const byHand = declared ? '' : ', or make the rule in Maker under this name, which a build then keeps';
   const advice = [
     ...(wrong.length ? [`Correct that in the spec and build again${byHand}`] : []),
     // A rule without an action is none.
+    ...(unread.length ? ['Run the build again: it creates the rule once that can be read'] : []),
     ...(breaking.length ? [`${breaking.length < listOf(rule.actions).length ? 'Take the action out of it' : 'Take the rule out of the spec'}${byHand}; once a version of this plugin can write the value, a full build creates the rule`] : []),
   ];
-  return { why: [...wrong, ...breaking].join('; '), advice: advice.join('. ') };
+  return { why: [...wrong, ...unread, ...breaking].join('; '), advice: advice.join('. ') };
 }
 
 /** What to do about a rule that is there with such faults, and is `on` or not; each way is followed to its end in the tests. */

@@ -55,14 +55,6 @@ for (const [path, shape] of PATHS) {
     assert.equal(b.reads.length, 1);
     assert.deepEqual(b.warnings.filter((w) => /business rule/.test(w)), []);
   });
-  test(`${path}: a column type that could not be read leaves the value as it was always sent, with a warning`, async () => {
-    const columns = [{ schemaName: 'new_count', displayName: 'Count' }, { schemaName: 'new_notes', displayName: 'Notes', type: 'Memo' }];
-    const wire = createWorkflowWire();
-    wire.script((e) => e.method === 'GET' && ownRead(e), { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } });
-    const { sent, warnings } = await sentBy(specWith([shape(ruleOf(when('new_count', 42, { dataType: 'Integer' })))], { columns, entity: { existing: true } }), { wire });
-    assert.deepEqual(sent, [['new_count', '5', '42']], 'what the maker wrote is kept');
-    assert.ok(warnings.some((w) => /the type of column 'new_count' could not be read \(HTTP 403\), so the values of its rules are written for the type the spec gives, or as the spec writes them/.test(w)), warnings.join('\n'));
-  });
   test(`${path}: rules that take no value, and a rule that is already there, read nothing`, async () => {
     const columns = [{ schemaName: 'new_count', displayName: 'Count' }, { schemaName: 'new_notes', displayName: 'Notes', type: 'Memo' }];
     const spec = specWith([shape(ruleOf({ field: 'new_count', operator: 'ContainsData' }))], { columns, entity: { existing: true } });
@@ -70,9 +62,9 @@ for (const [path, shape] of PATHS) {
     assert.equal(first.err, undefined, textOf(first.err));
     assert.deepEqual(first.reads, []);
     const valued = specWith([shape(ruleOf(when('new_count', 5)))], { columns, entity: { existing: true } });
-    const made = await build(valued);
+    const made = await build(valued, { deployed: { new_count: 'Integer' } });
     assert.equal(made.reads.length, 1, 'control: the create reads');
-    const again = await build(valued, { wire: made.wire, dir: made.dir });
+    const again = await build(valued, { wire: made.wire, dir: made.dir, deployed: { new_count: 'Integer' } });
     assert.equal(again.err, undefined, textOf(again.err));
     assert.deepEqual([again.creates.length, again.reads.length], [0, 0]);
   });

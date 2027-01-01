@@ -30,7 +30,7 @@ function createRuleValueSteps({ spec, provision, warn = () => {}, result, runner
   // Why a rule that is off may not be switched on: values known to stop records, or values nobody could check.
   function judgedOff(rule, { faults, unread }, unreadWhy) {
     if (breaking(faults).length) return staysOff(rule, said(rule, breaking(faults)), storedRuleAdvice(rule, breaking(faults), false));
-    return unread ? staysOff(rule, unreadWhy, 'Run the build again to switch it on, or switch it on in Maker') : '';
+    return unread ? staysOff(rule, unreadWhy, 'Run the build again to switch it on. Before you do that in Maker, check that each value of the rule fits the type of its column') : '';
   }
 
   /** Leave a rule out that is not there yet: true when it was. The reason goes to the step, the result and the end of the build. */
@@ -68,12 +68,10 @@ function createRuleValueSteps({ spec, provision, warn = () => {}, result, runner
   }
   /**
    * Whether a declared rule a build created as a Draft must stay one: '' when it may be switched on. An earlier version typed its values by the
-   * declaration alone, and its create is finished only as it was recorded. `root`: the rule's condition tree as read. `own`: this very run
-   * sent it with the types it knew, so types it could not read, which it has said, do not hold it back.
+   * declaration alone, and its create is finished only as it was recorded. `root`: the rule's condition tree as read.
    */
-  async function keepOff(rule, root, own) {
-    const found = await judge(lower(rule.entity), valuesOfTree(root));
-    return judgedOff(rule, { faults: found.faults, unread: found.unread && !own }, UNREAD_TYPES);
+  async function keepOff(rule, root) {
+    return judgedOff(rule, await judge(lower(rule.entity), valuesOfTree(root)), UNREAD_TYPES);
   }
   return { valuesOf, leaveOut, leaveOutDeclared, checkStored, keepOff };
 }

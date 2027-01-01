@@ -685,9 +685,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   **A business rule's value is typed by its column** (`engine/contract/rule-settlement.js`, the one rule for both compilers, the spec check and verify). The platform runs an active rule on every create and
   update of its table, and a literal whose type code is not the column's fails those saves, also for records the rule does not match. What counts is the DEPLOYED type, since a build keeps a column that is there
   with another type than the spec's: one request per table for the columns its rules give a value for, when the first of them is created, none for a table this run made
-  (`features/process-flows/rule-column-types.js`). Where the two differ the environment wins, with one warning; unread, the spec's type is taken for a new rule, with a warning, and proves nothing about one that
-  is there. `dataType` counts only where no type is known. The code is kept beside the rule, never in it: a declared rule's hash and edits compare what the maker wrote. Dates are compared as moments
-  (`comparableDate`), since the platform gives one back in another form. A choice named by its label takes the number the ENVIRONMENT gives that label (one request per table, only when a rule that is created
+  (`features/process-flows/rule-column-types.js`). Where the two differ the environment wins, with one warning; one that cannot be read proves nothing, whatever the spec says: a new rule
+  with a value for that column is left out, and the next build creates it. `dataType` counts only for a column of a kind that has no code here. The code is kept beside the rule, never in it: a
+  declared rule's hash and edits compare what the maker wrote. Dates are compared as moments (`comparableDate`), since the platform gives one back in another form. A choice named by its label takes the number the ENVIRONMENT gives that label (one request per table, only when a rule that is created
   names one), from a complete list only; with two options of that label, or none, the rule is left out, never guessed.
   **A new rule that cannot be written right is left out** (`newRuleProblems`, `build/writer/business-rule-values.js`), and the build goes on: named by the spec check (a warning), at the end of the build
   (`printRulesLeftOut`) and in `result.skipped.rulesLeftOut`, and `unverified` for verify. On its own verify cannot know who left it out or deleted it, so it says only that it is not there and that this version
@@ -695,7 +695,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   (`breaks`) and for others sets nothing (`never`, which is created all the same). `business-rule-values-unwritten.test.js` holds the switch to the real bundle and fails when one that keeps the type is vendored:
   set it to true then, and the next full build creates what was left out.
   **No proof, no switching on.** A rule that is off and wanted on is read first, whatever the spec says of it now (its content and the types: two requests). It is switched on only when the content is a whole rule and
-  the deployed type of every column it gives a value for is known, and none of them would stop records. Else it stays off, with a warning and an entry in `rulesLeftOut` (`off: true`), so that a read that fails
+  the deployed type of every column it gives a value for is known, and none of them would stop records; a declared rule's Draft the same, whichever run created it. Else it stays off, with a warning and an entry in `rulesLeftOut` (`off: true`), so that a read that fails
   ends green, in the build's own verify too; the next build looks again. A create an earlier version
   prepared is sent only as it was recorded (the store holds its proof, and a prepared attempt is not dropped); when its values would stop records it stays a Draft, is named with what to do, and the build goes on.
   One that is there and ON stays as it is; the build reads it only when the spec gives it a value that was always written as text, and says what to do. These reads never touch the workspace, where a maker's own

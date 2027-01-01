@@ -53,7 +53,7 @@ const PATHS = [['an undeclared rule', (r) => r], ['a declared rule', declared]];
 const ownRead = (e) => /\/Attributes$/.test(e.path) && !/DisplayName/.test(e.query || '');
 // The environment has the columns the spec says, unless the test gives it others.
 const PLATFORM = { Text: 'String', Memo: 'Memo', Choice: 'Picklist' };
-const columnsOf = (spec) => Object.fromEntries(spec.entities.flatMap((e) => [[e.primaryAttribute.schemaName, 'String'], ...e.columns.map((c) => [c.schemaName, PLATFORM[c.type] || c.type])]).filter(([, type]) => type).map(([name, type]) => [name.toLowerCase(), type]));
+const columnsOf = (spec) => Object.fromEntries(spec.entities.flatMap((e) => [[e.primaryAttribute.schemaName, 'String'], ...e.columns.map((c) => [c.schemaName, PLATFORM[c.type] || c.type])]).concat((spec.relationships || []).map((r) => [r.lookup.schemaName, 'Lookup'])).filter(([, type]) => type).map(([name, type]) => [name.toLowerCase(), type]));
 async function build(spec, { wire = createWorkflowWire(), dir = makeTempDir('rule-values-'), sdkDir, deployed, ...opts } = {}) {
   wire.columns = { ...columnsOf(spec), ...deployed };
   const barrier = createPublicationBarrier();

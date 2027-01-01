@@ -575,10 +575,10 @@ async function settleRule(hands, input, runFeature = null) {
     const before = sent ? compileRuleIntent(rule) : now;
     const unfit = unfitValue(rule, literalOf);
     if (!sent && unfit) throw coded('rule-value-unfit', `${label}: ${unfit}`);
-    if (canonicalJson(before) === canonicalJson(now)) return { ...await layOut(id, privately, now), own: true };
+    if (canonicalJson(before) === canonicalJson(now)) return layOut(id, privately, now);
     if (!unfit) {
       const staged = await layOut(id, privately, now);
-      if (isSent(sent, staged.sent, staged.desiredStatus)) return { ...staged, own: true };
+      if (isSent(sent, staged.sent, staged.desiredStatus)) return staged;
     }
     return layOut(id, privately, before); // created as a Draft, it is not switched on while its values would stop records (keepOff)
   }
@@ -631,7 +631,7 @@ async function settleRule(hands, input, runFeature = null) {
     let create = effectOf(token, (e) => e.effect === 'create');
     let failure = null;
     if (!create || create.state === 'definitely-unsent') {
-      const s = staged || await stageCreate(id); run.own = s.own; // laid out by this run with the types it knew
+      const s = staged || await stageCreate(id);
       if (create && create.desiredSha256 !== s.desiredSha256) throw coded(CODES.pending, `${label}: the create waiting to be sent was made from another declaration; restore it to finish`);
       failure = await sendOnce(token, create, {
         rowId: id, effect: 'create', request: { method: 'POST', shape: 'rule-create' }, desiredSha256: s.desiredSha256, desiredState: null, expectedVersion: null,
@@ -683,7 +683,7 @@ async function settleRule(hands, input, runFeature = null) {
     if (desired === null) throw coded('create-completion-required', `${label}: the workflow ${id} is not the rule this build sent`);
     if (desired === ACTIVE) {
       // Never on with values that would stop records from being saved, whoever made the row: the Draft and the attempt stay as they are.
-      const why = live.view.status !== ACTIVE && input.keepOff ? await input.keepOff(live.view.root, run.own) : '';
+      const why = live.view.status !== ACTIVE && input.keepOff ? await input.keepOff(live.view.root) : '';
       if (why) throw Object.assign(new Error(why), { [SKIP]: 'kept-off' });
       if (live.view.status !== ACTIVE && !acknowledged && !approved) {
         throw coded(CODES.adoptionRequired, `${label}: the workflow ${id} carries what this build sent, but no answer acknowledged its create, so it is not known `
@@ -885,6 +885,7 @@ async function settleRule(hands, input, runFeature = null) {
     }
     const { id, live } = resolution;
     const { root: edited, slots } = layoutEdit(live.view.root, run.committed.consumerState.slots || {}, rule, lengthsOf(live.view.root), await typed());
+    if (unfitValue(rule, literalOf)) throw coded('rule-value-unfit', `${label}: ${unfitValue(rule, literalOf)}`);
     const staged = await stageEdit(id, edited, live.view.projection.scope);
     const expected = expectedOf({ id, sent: staged.sent, desiredStatus: staged.desiredStatus, slots, live });
     return { root: root(id), expected, declarationSha256, publication: null, mode: 'edit', live, root2: edited, slots, staged };

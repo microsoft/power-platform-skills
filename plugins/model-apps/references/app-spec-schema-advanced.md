@@ -295,8 +295,9 @@ picked by its row id. Nothing else about the button changes, and a row is never 
 - **A new rule that cannot be written right is left out, and the build goes on.** That is a rule with a
   value that is none of its column's, a label nobody can place, a text on a lookup, a choice compared
   with anything but `Equals`, `DoesNotEqual`, `ContainsData` or `DoesNotContainData`, a text operator
-  such as `Contains` on a column that holds no text, an action with an empty value, or a declared
-  recommendation without `acceptanceText`. The spec check warns, and the build names it at its end and
+  such as `Contains` on a column that holds no text, an action with an empty value, a declared
+  recommendation without `acceptanceText`, or a value for a column whose type the build could not read
+  (run the build again). The spec check warns, and the build names it at its end and
   in `verify`, with what to do. A rule that is there already is never touched for this.
 - **Some actions cannot be written yet.** `SetFieldValue` on a decimal, floating point, date or yes/no
   column, and `SetDefaultValue` on a decimal, floating point or date column, would stop records from
@@ -307,8 +308,7 @@ picked by its row id. Nothing else about the button changes, and a row is never 
   with an optional `label`, for `Equals`, `DoesNotEqual` and the actions that set a value.
   `ContainsData` and `DoesNotContainData` work on a lookup without a value.
 - **`dataType`** (optional) — `String` · `Memo` · `Picklist` · `State` · `Status` · `Boolean` ·
-  `Integer` · `Double` · `Decimal` · `Money`. It counts only where the type of the column is not known
-  (the spec lists it without `type` and it could not be read), or on a `State`, `Status` or `BigInt`
+  `Integer` · `Double` · `Decimal` · `Money`. It counts only on a `State`, `Status` or `BigInt`
   column. Where it says something else than the column, the column decides, with a warning.
 - Every `field` must be a column on the rule's own `entity` (its own columns, its primary name, or a
   lookup a relationship creates). A rule naming a column that does not exist is accepted by the

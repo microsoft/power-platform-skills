@@ -12,6 +12,7 @@ const { createWorkflowWire } = require('../helpers/workflow-wire.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { COLUMNS, specWith, when, ruleOf, declared, PATHS, build, textOf, comparisons, notesOf, green, WRITES, ruleWarnings, setTo, madeBefore, verifyOver } = require('../helpers/rule-values.js');
 
+const REFUSED = { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } };
 // The spec with new_Count as another type.
 const countAs = (type) => COLUMNS.map((c) => (c.schemaName === 'new_Count' ? { ...c, type } : c));
 const PAIRS = [['Integer', 'String', '5', '14', 'text'], ['Text', 'Integer', '5', '5', 'a whole number'], ['Decimal', 'Money', '1.5', '7', 'a currency amount']];
@@ -51,15 +52,29 @@ for (const [name, shape] of PATHS) {
     assert.ok((await verifyOver(wire, spec, { dir, deployed: { new_rate: 'Decimal' } })).checks.some((c) => !c.present && /holds a decimal number, written as text/.test(c.detail)));
     assert.match(ruleWarnings(await green(specWith([rule]), { wire, dir }))[0], /holds a decimal number/, 'control: the types agree');
   });
-  test(`${name}: a column the spec gives no type is the environment's, and one that cannot be read is the spec's, with a warning`, async () => {
+  // Off (the spec's type used for a column that is there): a decimal the spec calls text goes out as text, runs, and stops every record of the table.
+  test(`${name}: a new one is left out while what its column holds cannot be read, whatever the spec says of it, and the next build creates it`, async () => {
+    const SAID = "the condition on 'new_rate': what the column holds in the environment could not be read (HTTP 403). Run the build again: it creates the rule once that can be read";
+    for (const type of ['Text', 'Decimal', undefined]) {
+      const columns = COLUMNS.map((c) => (c.schemaName === 'new_rate' ? { ...c, type } : c));
+      const other = shape(ruleOf({ field: 'new_owner', operator: 'ContainsData' }, { name: 'Without a value' }));
+      const spec = specWith([shape(ruleOf(when('new_rate', '12.5'))), other], { columns });
+      const wire = createWorkflowWire();
+      wire.script((e) => /\/Attributes$/.test(e.path) && !/DisplayName/.test(e.query), REFUSED);
+      const dark = await green(spec, { wire, deployed: { new_rate: 'Decimal' } });
+      assert.deepEqual(dark.creates.map((c) => c.body.Entity.name), ['Without a value'], `the spec says ${type}`);
+      assert.deepEqual(dark.out.skipped.rulesLeftOut, [{ rule: 'new_ticket|A rule', why: SAID }]);
+      const v = await verifyOver(wire, spec, { dir: dark.dir, insideBuild: true, environmentSkipped: dark.out.skipped, deployed: { new_rate: 'Decimal' } });
+      assert.deepEqual([v.checks.filter((c) => !c.present), v.unverified], [[], [`business-rule:new_ticket.A rule (left out by the build: ${SAID})`]]);
+      const next = await green(spec, { wire, dir: dark.dir, deployed: { new_rate: 'Decimal' } });
+      assert.deepEqual([next.creates.map(comparisons), next.out.skipped.rulesLeftOut], [[[['new_rate', '3', '12.5']]], undefined]);
+      assert.ok([...wire.rows.values()].every((r) => r.statecode === 1));
+    }
+  });
+  test(`${name}: a column the spec gives no type is the environment's, and a table this run made has the spec's`, async () => {
     const untyped = COLUMNS.map((c) => (c.schemaName === 'new_Count' ? { schemaName: c.schemaName, displayName: c.displayName } : c));
     const rule = shape(ruleOf(when('new_Count', '5')));
     assert.deepEqual(comparisons((await green(specWith([rule], { columns: untyped }), { deployed: { new_count: 'Integer' } })).creates[0]), [['new_count', '5', '5']]);
-    const wire = createWorkflowWire();
-    wire.script((e) => /\/Attributes$/.test(e.path), { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } });
-    const dark = await green(specWith([rule]), { wire, deployed: { new_count: 'String' } });
-    assert.deepEqual(dark.creates.map(comparisons), [[['new_count', '5', '5']]]);
-    assert.match(ruleWarnings(dark)[0], /the type of column 'new_count' could not be read \(HTTP 403\)/);
     const fresh = await green(specWith([rule]), { createdTables: new Set(['new_ticket']), deployed: { new_count: 'String' } });
     assert.deepEqual([fresh.reads, comparisons(fresh.creates[0])], [[], [['new_count', '5', '5']]], 'a table this run made has the spec\'s columns');
   });
@@ -98,7 +113,7 @@ test('a rule that is off and right is switched on, for two requests more; one th
     wire.script((e) => unread.test(e.path), { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } });
     const dark = await green(specWith([rule]), { wire, dir });
     assert.deepEqual(WRITES(dark), []);
-    assert.match(ruleWarnings(dark)[ruleWarnings(dark).length - 1], /is switched off and stays off: .*could not be read\. Run the build again to switch it on, or switch it on in Maker$/);
+    assert.match(ruleWarnings(dark)[ruleWarnings(dark).length - 1], /is switched off and stays off: .*could not be read\. Run the build again to switch it on\. Before you do that in Maker, check that each value of the rule fits the type of its column$/);
     row.wfom = right;
   }
   const on = await green(specWith([rule]), { wire, dir });
@@ -107,14 +122,17 @@ test('a rule that is off and right is switched on, for two requests more; one th
 });
 
 // An app that was green before, and one read that fails: the build warns and ends green, its own verify too, and the next one switches it on.
-const REFUSED = { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } };
 test('a healthy rule that is off, and one read of it that fails: it stays off, is recorded, and nothing ends red', async () => {
   const rule = ruleOf(when('new_owner', 'x'));
   const made = await green(specWith([rule]));
   const odd = (wfom) => ({ statusCode: 200, body: { Entity: {}, WfomJson: wfom } });
   const [row] = made.wire.rows.values();
   const cut = (name) => JSON.stringify(JSON.parse(row.wfom, (k, v) => (k === name ? undefined : v)));
+  // A comparison with one part of it gone: of a decimal written as text, which has to keep the rule off, and which no longer says so.
+  const broken = (change) => JSON.stringify(JSON.parse(row.wfom, (k, v) => { if (v && /^BinaryExpression/.test(v.__class) && v.left && v.left.attributeName) { const c = { ...v, left: { ...v.left } }; change(c); return c; } return v; }));
+  const parts = [(c) => { delete c.conditionOperatoroperator; }, (c) => { c.conditionOperatoroperator = '99'; }, (c) => { c.right = [null]; }, (c) => { c.right = [{}]; }, (c) => { c.right = []; }, (c) => { delete c.left.attributeName; }, (c) => { c.left.attributeName = ' '; }, (c) => { delete c.left.__class; }, (c) => { c.left = null; }];
   for (const [read, answer, why] of [
+    ...parts.map((change) => [/RetrieveProcessWithWfomJson/, odd(broken(change)), 'its content could not be read']),
     [/RetrieveProcessWithWfomJson/, REFUSED, 'its content could not be read'],
     ...['{}', '[]', 'null', '', cut('conditionExpression'), cut('right'), cut('__class')].map((w) => [/RetrieveProcessWithWfomJson/, odd(w), 'its content could not be read']),
     [/\/Attributes$/, REFUSED, 'what its columns hold in the environment could not be read'],
@@ -123,7 +141,7 @@ test('a healthy rule that is off, and one read of it that fails: it stays off, i
     off(made.wire);
     made.wire.script((e) => read.test(e.path), answer);
     const b = await green(specWith([rule]), { wire: made.wire, dir: made.dir });
-    const said = `${why}. Run the build again to switch it on, or switch it on in Maker`;
+    const said = `${why}. Run the build again to switch it on. Before you do that in Maker, check that each value of the rule fits the type of its column`;
     assert.deepEqual(WRITES(b), [], JSON.stringify(answer.body));
     assert.deepEqual(ruleWarnings(b), [`business rule "A rule" on new_ticket is switched off and stays off: ${said}`]);
     assert.deepEqual(b.out.skipped.rulesLeftOut, [{ rule: 'new_ticket|A rule', why: `it is there, switched off, and stays off: ${said}`, off: true }]);
@@ -147,7 +165,7 @@ test('a stored value for a column the spec no longer names needs that column\'s 
   // The same rule over a column that is text is right, and goes on.
   assert.deepEqual(WRITES(await green(spec, { wire, dir, deployed: { new_count: 'String' } })), [['PATCH', { statecode: 1, statuscode: 2 }]]);
 });
-test('a declared create that is finished by a later run is switched on only with its types known; one this run sent goes on with the spec\'s', async () => {
+test('a declared create is switched on only with its types known, whichever run sent it', async () => {
   const rule = declared(ruleOf(when('new_Count', 42)));
   const wire = createWorkflowWire();
   wire.script((e) => e.method === 'PATCH', { statusCode: 412, body: { error: { code: '0x80060882', message: 'The version of the existing record does not match.' } }, unapplied: true });
@@ -158,10 +176,16 @@ test('a declared create that is finished by a later run is switched on only with
   assert.deepEqual([[...wire.rows.values()].map((r) => r.statecode), dark.out.skipped.rulesLeftOut[0].off], [[0], true]);
   const b = await green(specWith([rule]), { wire, dir: first.dir });
   assert.deepEqual([[...wire.rows.values()].map((r) => r.statecode), b.out.skipped.rulesLeftOut], [[1], undefined]);
-  const own = createWorkflowWire();
-  own.script((e) => /\/Attributes$/.test(e.path) && !/DisplayName/.test(e.query), REFUSED);
-  await green(specWith([rule]), { wire: own });
-  assert.deepEqual([...own.rows.values()].map((r) => r.statecode), [1]);
+  // A create that was prepared and not sent goes out as it was recorded: also when the types cannot be read now, and then it stays a Draft.
+  const held = createWorkflowWire();
+  held.script(creating, CANNOT_HOST);
+  const before = await build(specWith([rule]), { wire: held });
+  held.script((e) => /\/Attributes$/.test(e.path) && !/DisplayName/.test(e.query), REFUSED);
+  const later = await green(specWith([rule]), { wire: held, dir: before.dir });
+  assert.ok([...held.rows.values()].every((r) => r.statecode === 0));
+  assert.equal(later.out.skipped.rulesLeftOut.length, 1);
+  await green(specWith([rule]), { wire: held, dir: before.dir });
+  assert.deepEqual([...held.rows.values()].map((r) => r.statecode), [1]);
 });
 
 const CANNOT_HOST = { statusCode: 400, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, unapplied: true };
