@@ -1115,7 +1115,8 @@ for (const [set, id, kinds, change, holds] of [
     const spec = () => { const all = kitchenSinkSpec(); all.forms = all.forms.filter((f) => !f.formType).map(({ quickViews, ...form }) => form); return all; };
     const w = world();
     let sent = 0;
-    const first = await w.run(spec(), { stop: { when: (r) => creates(set)(r) && ++sent === kinds.length, how: 'killed after' }, authorize: [] });
+    const isCreate = creates(set);
+    const first = await w.run(spec(), { stop: { when: (r) => isCreate(r) && ++sent === kinds.length, holdCreateReplies: isCreate }, authorize: [] });
     assert.ok(first.killed);
     const rows = () => [...w.env.org.rowsOf(set).values()].filter((r) => kinds.includes(r.data.name));
     const left = rows().map((r) => [r.data.name, r.data[id]]).sort();

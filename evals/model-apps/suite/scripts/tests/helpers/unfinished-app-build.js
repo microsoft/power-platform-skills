@@ -30,6 +30,18 @@ function world() {
     attempted.push(seen);
     const met = rule && rule.left > 0 && rule.when(seen, rule.harness);
     if (rule && rule.met && rule.after && req.method !== 'GET') return rule.after();
+    if (rule?.holdCreateReplies?.(seen)) {
+      // Carry out every create but give none of their answers to the build. A
+      // sibling must not start committing its local baseline before this cut.
+      rule.creates.push(forward(req));
+      if (met) {
+        rule.met = true;
+        rule.left -= 1;
+        await Promise.all(rule.creates);
+        dead.end();
+      }
+      return new Promise(() => {});
+    }
     if (!met) return forward(req);
     rule.met = true;
     rule.left -= 1;
@@ -49,7 +61,7 @@ function world() {
       const mine = { over: false };
       const request = async (req) => { const answer = mine.over ? null : await env.org.request(req); return mine.over ? new Promise(() => {}) : answer; };
       const harness = createLifecycleHarness(Object.create(env.org, { request: { value: request } }), makeTempDir('unfinished-app-'));
-      rule = stop && { ...stop, harness, met: false, left: stop.times || 1 };
+      rule = stop && { ...stop, harness, met: false, left: stop.times || 1, creates: [] };
       if (w.folder) {
         fs.cpSync(w.folder.appDir, harness.appDir, { recursive: true });
         for (const name of fs.readdirSync(harness.workspaceDir)) if (name.endsWith('.lock')) fs.rmSync(path.join(harness.workspaceDir, name), { recursive: true });
