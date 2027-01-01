@@ -148,7 +148,7 @@ s49 GET /WhoAmI() #-
   <- s49 200 #6a9c6ea1ccdb
 s50 GET /webresourceset(b9dbb29e-82f7-85da-abec-54e1fc040a02)?$select=webresourceid,content #-
   <- s50 404 #ba0ec7ba1d19
-s51 POST /webresourceset #dcff8fb28ad2 solution=ContosoKitchen
+s51 POST /webresourceset #735800baae62 solution=ContosoKitchen
   <- s51 204 #117930c71665
 log
 log+ ▶ sample-data
@@ -576,10 +576,10 @@ log   [50/58] ✓ app icon (generated) contoso_kitchensink_icon
 s167 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
   <- s167 200 #c8b78defcc1b
 s168 GET /webresourceset(b9dbb29e-82f7-85da-abec-54e1fc040a02)?$select=webresourceid,content #-
-  <- s168 200 #6f4566f27c45
+  <- s168 200 #4faa797bd363
 s169 GET /webresourceset(b9dbb29e-82f7-85da-abec-54e1fc040a02)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype,content,ismanaged #-
-  <- s169 200 #87a55eb358df
-s170 PATCH /webresourceset(b9dbb29e-82f7-85da-abec-54e1fc040a02) #dbead5f18e9a if-match=W/"5312"
+  <- s169 200 #12e523448a4a
+s170 PATCH /webresourceset(b9dbb29e-82f7-85da-abec-54e1fc040a02) #6d8c77a8467d if-match=W/"5312"
   <- s170 204 #9a7ead247375
 file write app/.maker-workspace/creation-record-unpublished.contosokitchen.json #e62c37fe12ba
 s171 POST /PublishXml #6e25b1abff72 publish=importexportxml(entities(entity=contoso_project entity=contoso_tag entity=contoso_task))
@@ -986,15 +986,15 @@ s344 POST /PublishXml #99924c325768 publish=importexportxml(appmodules(appmodule
   <- s344 204 #01ba4719c80b
 log   [58/58] ✓ publish customizations
 s345 GET /webresourceset(b9dbb29e-82f7-85da-abec-54e1fc040a02)?$select=webresourceid,content #-
-  <- s345 200 #64f9259e08fb
+  <- s345 200 #752b873d18cb
 s346 GET /webresourceset(b9dbb29e-82f7-85da-abec-54e1fc040a02)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype,content,ismanaged #-
-  <- s346 200 #9e0998d51d38
-s347 PATCH /webresourceset(b9dbb29e-82f7-85da-abec-54e1fc040a02) #2ee31adb375c if-match=W/"5355"
+  <- s346 200 #1c01c29107ba
+s347 PATCH /webresourceset(b9dbb29e-82f7-85da-abec-54e1fc040a02) #e84643a2d1ee if-match=W/"5355"
   <- s347 204 #aad6565518e4
 s348 POST /PublishXml #4acff56378a3 publish=importexportxml(webresources(webresource=#id))
   <- s348 204 #01ba4719c80b
 s349 GET /webresourceset(b9dbb29e-82f7-85da-abec-54e1fc040a02)?$select=webresourceid,content #-
-  <- s349 200 #d06be4a51844
+  <- s349 200 #dc0896cd6ef2
 file remove app/.maker-workspace/creation-record-unpublished.contosokitchen.json
 log
 log+ ✓ build complete — 58 created, 0 skipped, 0 failed (58 steps)

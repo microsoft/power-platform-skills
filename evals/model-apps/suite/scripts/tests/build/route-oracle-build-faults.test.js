@@ -267,12 +267,12 @@ const BUDGET = 'contoso_budget';
 const DUE = 'contoso_due';
 // A set read back short stops, and none of its columns is counted as created: `ok` counts the steps before it.
 const UNKNOWN_BATCH_ROWS = [
-  { what: 'both applied, the first read shows both', state: {}, requests: 19, writes: 5, reads: 2, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
+  { what: 'both applied, the first read shows both', state: {}, requests: 22, writes: 6, reads: 2, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
   { what: 'neither applied', state: { unapplied: [BUDGET, DUE] }, requests: 18, writes: 4, reads: 6, casts: 0, halts: true, ok: 2, skip: 0, error: 1 },
   { what: 'only budget applied', state: { unapplied: [DUE] }, requests: 17, writes: 4, reads: 4, casts: 1, halts: true, ok: 2, skip: 0, error: 1 },
-  { what: 'both applied, due not found on its first read', state: { reads: [{ hide: [DUE] }, {}] }, requests: 20, writes: 5, reads: 3, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
+  { what: 'both applied, due not found on its first read', state: { reads: [{ hide: [DUE] }, {}] }, requests: 23, writes: 6, reads: 3, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
   { what: 'both applied, due not found on any read', state: { reads: [{ hide: [DUE] }] }, requests: 17, writes: 4, reads: 4, casts: 1, halts: true, ok: 2, skip: 0, error: 1 },
-  { what: 'both applied, the first read of each 404, then found', state: { reads: [{ status: 404 }, {}] }, requests: 21, writes: 5, reads: 4, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
+  { what: 'both applied, the first read of each 404, then found', state: { reads: [{ status: 404 }, {}] }, requests: 24, writes: 6, reads: 4, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
   { what: 'both applied, the first read 403', state: { reads: [{ status: 403 }, {}] }, requests: 13, writes: 4, reads: 1, casts: 0, halts: true, ok: 2, skip: 0, error: 1 },
 ];
 const DATA_SCENARIOS = path.join(SORTED_TESTS_DIR, 'fixtures', 'route-oracle', 'data', 'scenarios.js');
@@ -330,13 +330,14 @@ for (const row of UNKNOWN_BATCH_ROWS) {
   });
 }
 
-// The interrupted-apply reruns count their ids on from CHAINED_IDS, as a new process mints new ids. Restarted at zero instead, the
+// The interrupted-apply reruns count their ids on from CHAINED_IDS, as a new process mints new ids. Restarted at one instead (the first run drew an id for its
+// entries in the creation record before the view, and the rerun makes no table to enter), the
 // rerun of a create the service never received mints the very view id the interrupted apply left in its workspace — a collision no real process makes (a randomUUID
 // does not repeat). Since SDK commit 4e3a1001250e the SDK refuses that create before it sends it: the build stops, says so, and sends no view create (the released bundle re-sent the id and recovered on the
 // answer). An accepted, safer refusal, pinned here because the recorded reruns no longer reach it. (A create the service did carry out is found by name and no id is minted for it.) The runner is loaded through a
 // wrapper that takes the scenario's idsFrom away and states the facts of the refusal, so the recorder holds them too.
 for (const name of ['interrupted-rerun-unsent']) {
-  test(`build/${name} with the id counter restarted at zero: the minted view id the workspace already holds is refused, no view is created`, { skip }, (t) => {
+  test(`build/${name} with the id counter restarted: the minted view id the workspace already holds is refused, no view is created`, { skip }, (t) => {
     const work = tempDir(t, 'id-collision');
     const wrapper = path.join(work, 'same-ids.js');
     const scenariosPath = path.join(SORTED_TESTS_DIR, 'fixtures', 'route-oracle', 'build', 'scenarios.js');
@@ -344,7 +345,7 @@ for (const name of ['interrupted-rerun-unsent']) {
     fs.writeFileSync(wrapper, [
       "'use strict';",
       `const scenario = require(${JSON.stringify(scenariosPath)}).scenarios[${JSON.stringify(name)}];`,
-      'delete scenario.idsFrom;',
+      'scenario.idsFrom = 1;',
       `scenario.facts = [{ kind: 'end', status: 1 }, { kind: 'sends', op: ${JSON.stringify(viewCreate)}, count: 0 }];`,
       `process.argv[1] = ${JSON.stringify(path.join(SORTED_TESTS_DIR, 'record-route-oracle.js'))};`,
       "require('node:module').runMain();",

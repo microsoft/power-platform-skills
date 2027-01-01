@@ -43,7 +43,7 @@
 // Body, answer, record and outcome digests are 12 hex digits of SHA-256 over the text masked the same way (a record that is not valid
 // UTF-8 is digested as its raw bytes, `raw:<digest>`), so they change exactly when the masked text does.
 const crypto = require('node:crypto');
-const { publishTargetsOf } = require('./lifecycle-trail-format.js');
+const { publishTargetsOf, openRecords } = require('./lifecycle-trail-format.js');
 const { tracePidMasker } = require('./trace-pid.js');
 
 const GUID = /\{?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\}?/g;
@@ -87,7 +87,7 @@ function masker({ root, clock = null, nameHashes = null, minted = [], pid = proc
   };
   const epochOf = (n) => (inRun(Number(n)) ? `<t+${Number(n) - clock.start}>` : '<ms>');
   return (text) => {
-    let s = String(text).replace(OWNER_STAMP, '$1"<host>"$2"<platform>"');
+    let s = openRecords(String(text)).replace(OWNER_STAMP, '$1"<host>"$2"<platform>"');
     for (const form of rootForms) s = s.split(form).join('<root>');
     // The recordings were made on Windows, where a path the run names under its root (the download's `dir` and the spec it wrote, in
     // a download's end value) is `<root>\download\app-spec.json`; under a POSIX root the same path is `<root>/download/app-spec.json`,

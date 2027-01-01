@@ -48,7 +48,7 @@
 47 a1 POST /RelationshipDefinitions #cbc65cd9dbcf o1
 48 a1 GET /WhoAmI() #- o1
 49 a1 GET /webresourceset(<id>)?$select=webresourceid,content #- o1
-50 a1 POST /webresourceset #ac67987d6e5a o1
+50 a1 POST /webresourceset #8fb4fad0f421 o1
 51 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=EntitySetName,PrimaryIdAttribute #- o1
 52 a1 GET /contoso_projects?$select=contoso_name,contoso_projectid&$filter=contoso_name eq 'Apollo' #- o1
 53 a1 POST /contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple #0ba92c8db11b o1
@@ -167,7 +167,7 @@
 166 a1 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o2
 167 a1 GET /webresourceset(<id>)?$select=webresourceid,content #- o2
 168 a1 GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype,content,ismanaged #- o1
-169 a1 PATCH /webresourceset(<id>) #0c9597ad1cb2 o1
+169 a1 PATCH /webresourceset(<id>) #684be887e886 o1
 170 a1 POST /PublishXml #6e25b1abff72 o1
 171 a1 POST /appmodules #b3dc3a721a46 o1
 172 a1 POST /sitemaps?$select=sitemapid #0b687d6af685 o1
@@ -344,7 +344,7 @@
 343 a1 POST /PublishXml #4ca801f3acbb o1
 344 a1 GET /webresourceset(<id>)?$select=webresourceid,content #- o3
 345 a1 GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype,content,ismanaged #- o2
-346 a1 PATCH /webresourceset(<id>) #75de58a9695e o1
+346 a1 PATCH /webresourceset(<id>) #9030db0944d5 o1
 347 a1 POST /PublishXml #c4f464b6c024 o5
 348 a1 GET /webresourceset(<id>)?$select=webresourceid,content #- o4
 349 a1 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity #- o1

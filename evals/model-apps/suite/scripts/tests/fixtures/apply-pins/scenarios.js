@@ -6,9 +6,10 @@
 // The sweep: a fault on each write of a cold apply of the smallest app (one table, one declared view), in turn — the answer lost
 // after the service carried the write out, a connection reset before it did, 401, 412, 429 with and without Retry-After, 500 — and
 // the rerun after each, over the environment and the app folder the faulted run left. The writes, as a cold apply sends them:
-//   POST /publishers, /solutions, /EntityDefinitions, /savedqueries, /AddSolutionComponent (1), /webresourceset, /PublishXml (1),
+//   POST /publishers, /solutions, /EntityDefinitions, /webresourceset (1), /savedqueries, /AddSolutionComponent (1), /webresourceset (2), /PublishXml (1),
 //   /AddSolutionComponent (2), /appmodules, /sitemaps, /AddAppComponents, /appmodules(<id>)/appmoduleroles_association/$ref,
-//   /appsettings, /PublishXml (2), /AddSolutionComponent (3), /AddSolutionComponent (4)
+//   /appsettings, /PublishXml (2), /AddSolutionComponent (3), /AddSolutionComponent (4), /PublishXml (3)
+// The first web resource and the third publish are the solution's creation record's, which no build needs: a fault there never ends one, so none has a rerun here.
 // Beside it, a path the route oracle does not show: another process holding the app's build lease.
 
 const crypto = require('crypto');
@@ -28,7 +29,8 @@ const WRITES = Object.freeze([
   ['entity', /^POST \/EntityDefinitions(\?|$)/, 1],
   ['view', /^POST \/savedqueries(\?|$)/, 1],
   ['component-1', /^POST \/AddSolutionComponent$/, 1],
-  ['webresource', /^POST \/webresourceset(\?|$)/, 1],
+  ['creation-record', /^POST \/webresourceset$/, 1],
+  ['webresource', /^POST \/webresourceset(\?|$)/, 2],
   ['publish-1', /^POST \/PublishXml$/, 1],
   ['component-2', /^POST \/AddSolutionComponent$/, 2],
   ['app', /^POST \/appmodules(\?|$)/, 1],
@@ -39,6 +41,7 @@ const WRITES = Object.freeze([
   ['publish-2', /^POST \/PublishXml$/, 2],
   ['component-3', /^POST \/AddSolutionComponent$/, 3],
   ['component-4', /^POST \/AddSolutionComponent$/, 4],
+  ['creation-record-publish', /^POST \/PublishXml$/, 3],
 ]);
 
 const THROTTLED = 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.';
@@ -69,7 +72,7 @@ for (const [write, op, call] of WRITES) {
       answer: org.answerWith({ inject: injectOf(fault, op, call) }),
     };
     // No rerun after a Retry-After throttle: its prior build waits on the set-up's fixed clock and never ends (the 429 rerun stands for it).
-    if (name === '429-retry-after') continue;
+    if (name === '429-retry-after' || write.startsWith('creation-record')) continue;
     scenarios[`${write}~${name}~rerun`] = {
       summary: `the rerun of the same apply after its ${write} write met ${name}`,
       argv: RERUN,
