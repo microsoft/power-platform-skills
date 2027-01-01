@@ -228,16 +228,12 @@ async function dashboardsPhase(callInputs, attemptState) {
             return !!(pub && pub.withheld);
           };
           // Owed in another language than this build's: paid first, in the language it was proved in, and while it is owed nothing of the dashboard is settled.
-          const payFirst = async () => {
-            let unchanged = true;
-            try { unchanged = await require('../../features/dashboards/owed-dashboard.js').savedAsLastProved(requestClientOf(workspaceScope.currentSdk), bound.committed); } catch { /* not read: the publish reads it again, and says so */ }
-            return unchanged && await payOwed(bound.committed.root.id);
-          };
+          const payFirst = async () => await require('../../features/dashboards/owed-dashboard.js').savedAsLastProved(requestClientOf(workspaceScope.currentSdk), bound.committed) && payOwed(bound.committed.root.id);
           if (bound && !bound.pending && owesInAnotherLanguage(bound.committed, provision.languageCode) && await payFirst()) {
             result.created.dashboards[dash.name] = bound.committed.root.id;
             return;
           }
-          const out = await settleDeclaredDashboard({
+          const settle = () => settleDeclaredDashboard({
             dashboard: dash,
             catalog: dashboardCatalog,
             sdk: provision,
@@ -264,6 +260,13 @@ async function dashboardsPhase(callInputs, attemptState) {
               return envelope ? { appUniqueName: envelope.appUniqueName, environmentFingerprint: envelope.environmentFingerprint } : {};
             })(),
           });
+          let out = await settle();
+          // An earlier release's publish of several languages: paid as that release left it, and the dashboard settled once it is.
+          if (out.payFirst) {
+            result.created.dashboards[dash.name] = out.id;
+            if (await payOwed(out.id)) return;
+            out = await settle();
+          }
           // A read-only inspection (a match nobody approved adopting, already as declared) binds nothing and owes nothing; the
           // publish below then has no group to pay. The app still names the row it found.
           const id = out.id || resolvedId;

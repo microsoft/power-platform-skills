@@ -243,6 +243,19 @@ function dashboardLayerHashes({ saved, savedCompared, published }, lcid) {
 /** Whether a layer of a dashboard holds captions `lcid` alone does not show. Then the hashes of dashboardLayerHashes do not say everything that is saved. */
 const dashboardInSeveralLanguages = ({ saved, published }, lcid) => [saved, published].some((layer) => layer && carriesOtherLanguage(layer.formxml, lcid));
 
+// The languages a layer has a caption in, or (`text`) a caption with text: '<label description="Plan" languagecode="1033" />'.
+const captionLanguages = (layer, text) => new Set([...String(layer.formxml).matchAll(text ? /<label\s+description="[^"]+"\s+languagecode="(\d+)"/g : /\slanguagecode="(\d+)"/g)].map((m) => normalizeLanguageCode(m[1])));
+
+/**
+ * The languages a saved dashboard has text in that the comparison of an earlier release's proof (`savedCompared`) says nothing of: the published read carries no
+ * caption in them, as the account is not shown them or nothing was published in them; never published, the ones that comparison leaves out. While there is one,
+ * that release's hash can match a saved row somebody changed since.
+ */
+function dashboardUncomparedLanguages({ saved, savedCompared, published }) {
+  const compared = captionLanguages(published || savedCompared);
+  return [...captionLanguages(saved, true)].filter((lcid) => !compared.has(lcid));
+}
+
 /**
  * The layer reader of a managed dashboard group: readSystemFormLayers with the root fields read and hashed too
  * (dashboardLayerHashes), the hash a dashboard group records as its `publication.desiredSha256`.
@@ -252,12 +265,15 @@ const dashboardInSeveralLanguages = ({ saved, published }, lcid) => [saved, publ
  *   savedAsProved   the saved row is the one the group's proof was made of (`proof.savedSha256`): nobody changed anything since, a translation included;
  *   whollyPublished both layers agree in every language the published read carries (`state`, as an earlier release compares them).
  * publishManagedScope sends nothing over a saved row that is neither, and takes a debt for paid without a send only when the second holds.
+ * Of an earlier release's proof, which names no language, the hashes say all that is saved only where no language is left out of them
+ * (dashboardUncomparedLanguages). Where one is, the saved row is not shown to be what is owed.
  */
 async function readSystemFormRootLayers(client, group) {
   const lcid = dashboardProofLanguage(group);
   const r = await readSystemFormPublication(client, group && group.root && group.root.id, { rootFields: true });
   const hashes = dashboardLayerHashes(r, lcid);
-  if (lcid === null || !dashboardInSeveralLanguages(r, lcid)) return hashes;
+  if (lcid === null) return dashboardInSeveralLanguages(r, 1033) && dashboardUncomparedLanguages(r).length ? { ...hashes, savedAsProved: false } : hashes;
+  if (!dashboardInSeveralLanguages(r, lcid)) return hashes;
   return { ...hashes, savedAsProved: systemFormRootLayerSha256(r.saved) === (group.proof && group.proof.savedSha256), whollyPublished: r.state === 'equal' };
 }
 
@@ -290,5 +306,5 @@ const savedSystemFormSha256 = async (client, rawId) => systemFormRootLayerSha256
 
 module.exports = {
   readSystemFormPublication, readSystemFormSaved, savedSystemFormSha256, readSystemFormLayers, readSystemFormRootLayers, readSystemFormRootPresence,
-  dashboardProofLanguage, dashboardLayerHashes, dashboardInSeveralLanguages, systemFormLayerSha256, systemFormRootLayerSha256, NEVER_PUBLISHED_SHA256, UNVERIFIED,
+  dashboardProofLanguage, dashboardLayerHashes, dashboardInSeveralLanguages, dashboardUncomparedLanguages, systemFormLayerSha256, systemFormRootLayerSha256, NEVER_PUBLISHED_SHA256, UNVERIFIED,
 };

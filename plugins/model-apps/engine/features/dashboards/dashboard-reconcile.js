@@ -1108,7 +1108,11 @@ async function resolveDashboard(s, committed, pending) {
   }
 
   // Before any part is compared with the spec: what was changed is not judged as the spec's or not while it could go live with what is owed.
-  if (!pending && owes(committed)) owedRules().refuseChangedWhileOwed(s, pub, committed);
+  if (!pending && owes(committed)) {
+    s.earlierDebt = owedRules().earlierDebt(s, pub, committed);
+    if (s.earlierDebt === 'pay') return { id };
+    owedRules().refuseChangedWhileOwed(s, pub, committed);
+  }
 
   const components = live.components || [];
   const occurrences = new Map();
@@ -1246,7 +1250,8 @@ async function withIntended(s, r) {
 // What a publish still owed means for a dashboard (owed-dashboard.js), loaded only where one is: whether its saved row changed since it was proved, and is live.
 const owes = (group) => !!group && !!group.publication && group.publication.state === 'owed';
 const owedRules = () => require('./owed-dashboard.js').createOwedRules({ projectDashboard, preservationMatches, committedProjectionInput, savedSnapshot, stop, provedIn });
-const owesInAnotherLanguage = (group, languageCode) => owes(group) && !provedIn(group, languageCode);
+// An earlier release's debt names no language: the settle finds what comes of it (earlierDebt).
+const owesInAnotherLanguage = (group, languageCode) => owes(group) && dashboardProofLanguage(group) !== null && !provedIn(group, languageCode);
 
 /** A dashboard no id names that is not there: it is created under its catalog id, every tile a catalog child of it. */
 function resolveCreate(s, id, pending) {
@@ -1280,6 +1285,7 @@ function resolveCreate(s, id, pending) {
  */
 function planDashboard(s, resolution, committed) {
   const r = resolution;
+  if (s.earlierDebt === 'pay') return { noop: true };
   const savedSha = r.create ? null : systemFormRootLayerSha256(r.pub.saved);
   const declaration = canonicalDeclaration(s.dashboard);
   if (!r.create && r.writes === 0) {
@@ -1292,7 +1298,7 @@ function planDashboard(s, resolution, committed) {
     // layer is behind the saved one does not matter here: only debt the group already owes is published (below), and
     // a read never makes a debt. Otherwise the group is (re)bound without a content write.
     // A proof that is not one in this build's language is recorded again, which writes only the binding store.
-    if (!r.pending && recorded && rootSame && declared && committed.proof.savedSha256 === savedSha && provedIn(committed, s.languageCode)) return { noop: true };
+    if (!r.pending && recorded && rootSame && declared && committed.proof.savedSha256 === savedSha && provedIn(committed, s.languageCode) && !s.earlierDebt) return { noop: true };
   }
   const tiles = plannedTiles(r);
   const children = r.entries.map((e) => ({ kind: TILE_KIND, key: e.tileKey, namespaceParentId: r.id, id: e.controlId, associationSha256: associationOf(e.tileKey, e.component.type, e.place) }));
@@ -1816,7 +1822,7 @@ function createDashboardReconcile(ports) {
       }
       throw err;
     }
-    return { ...run, key, id: id || (run.committedGroup && run.committedGroup.root.id) || null };
+    return { ...run, key, ...(s.earlierDebt === 'pay' ? { payFirst: true } : {}), id: id || (run.committedGroup && run.committedGroup.root.id) || null };
   }
 
   // The SDK's publishArtifact answers by VALUE, never by a throw. Its PublishResult, as this path receives it:
