@@ -65,7 +65,7 @@ function entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, p
     },
     provisionSampleData: ({ runner, spec, dataModel, unkeyed }) => {
       const { sdk, provision } = take();
-      return provisionSampleData({ sdk, provision, runner, spec, dataModel, unkeyed, whoAmI });
+      return provisionSampleData({ sdk, provision, runner, spec, dataModel, unkeyed, whoAmI: identity ? whoAmI : Object.assign(() => whoAmI(), { sends: true }) });
     },
   };
 }

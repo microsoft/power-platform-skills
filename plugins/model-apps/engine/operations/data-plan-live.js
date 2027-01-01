@@ -12,7 +12,7 @@
 // `enabledKinds`. Those same rules keep the request small.
 //
 // WHAT AN APPROVAL IS BOUND TO is `approval`, whole: the environment, the app and its solution, and for each table its id, key and owner, the
-// option values used with their live labels, the rows to add as they would be sent, and the ids of those already there. It is in the
+// option values used with their live labels, what becomes of a row that was renamed, the rows to add as they would be sent, and the ids of those already there. It is in the
 // answer only when `status` is 'ready', so an answer with anything undecided has nothing to approve. The engine signs nothing: the host
 // binds its own receipt to it, and plans again before it writes.
 
@@ -24,6 +24,7 @@ const { planSampleData } = lazyFunctions(() => require('../build/live-data-plan.
 
 const ROW_STATES = Object.freeze(['present', 'missing', 'undecided']);
 const OWNERS = Object.freeze(['app', 'other']);
+const RENAMED = Object.freeze(['adopt', 'add']);
 const REASONS = Object.freeze(['forbidden', 'failed', 'partial', 'limit', 'ambiguous', 'no-key', 'value', 'refused']);
 
 module.exports = {
@@ -88,6 +89,7 @@ module.exports = {
         entitySet: R.requested,
         owner: R.engine(OWNERS),
         key: R.authored,
+        renamed: R.engine(RENAMED), // what becomes of a missing row that a build added before and somebody gave another key since: left as it is and counted as added, or added again
         options: R.list(R.object({ column: R.authored, value: R.scalar, label: R.requested })), // a value may be negative
         rows: R.list(R.object({
           row: R.count,

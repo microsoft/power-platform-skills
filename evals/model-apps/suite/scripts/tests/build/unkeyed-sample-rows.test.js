@@ -35,14 +35,16 @@ const spec = (sampleData) => ({
 });
 const NO_KEY = [{ contoso_note: 'first' }, { contoso_note: 'second' }];
 const ofLog = (note) => ({ $parent: { entity: 'contoso_log', match: { contoso_note: note } } });
-const ADVICE = 'Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it. Sample rows that are already in the table are not found by it: remove those first, or all of them are added a second time.';
+const ADVICE = 'Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it. Sample rows that are already in the table are not found by it: remove those first, or they can be added a second time.';
 // Said where rows are in the table, or may be: what adds nothing first, and a key only after they are removed.
-const REMOVE = 'irst remove the rows that are in the table, if nobody needs them (while they are there, all of them are added a second time); then give every row a unique contoso_name';
+const REMOVE = 'irst remove the rows of contoso_log, if nobody needs them, with an account that reads every row (while they are there, they can be added a second time); then give every row a unique contoso_name';
 const ALL_THERE = 'If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: ';
-const THERE = `${ALL_THERE}F${REMOVE}, or declare a single-column alternate key on a text column and give every row a unique value in it.`;
-const EMPTY_FIRST = 'Run it without --sample-data to leave the tables as they are. To have all of them added, contoso_log has to be empty first: remove its rows, if nobody needs them, and run the same command again. A row of another table that refers to a removed one loses that link, or keeps it from being removed.';
+const THERE = `${ALL_THERE}f${REMOVE}, or declare a single-column alternate key on a text column and give every row a unique value in it.`;
+const EMPTY_FIRST = 'Run it without --sample-data to leave the tables as they are. To have all of them added, contoso_log has to be empty first: remove the rows of contoso_log, if nobody needs them, with an account that reads every row, and run the same command again. A row of any other table that refers to a removed one loses that link, which no build sets again, or keeps it from being removed.';
 const added = (name, rows) => `WARNING: the ${rows} sample row(s) for ${name} have no key, so a later build cannot match them. ${ADVICE}\n`;
-const left = (name, rows, held) => `WARNING: the ${rows} sample row(s) for ${name} were left out: the table already has ${held}. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. ${THERE}\n`;
+// The tables to empty, in order: first those whose rows refer to this one's.
+const emptying = (words, tables) => words.replace('the rows of contoso_log', `the rows of ${tables.join(', then of ')}`);
+const left = (name, rows, held, tables = [name]) => `WARNING: the ${rows} sample row(s) for ${name} were left out: the table already has ${held}. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. ${emptying(THERE, tables)}\n`;
 
 // One environment over a run of builds: what each printed, and what it sent. `intercept(req)` may answer a request instead of the environment.
 function environment(options = {}) {
@@ -167,7 +169,7 @@ test('an unchanged rebuild leaves keyed rows bound to rows without a key as they
   assert.equal(before.length, 2);
   const again = await env.build(child(BOUND));
   assert.equal(again.result && again.result.ok, true, JSON.stringify(again.thrown || again.result).slice(0, 800));
-  assert.deepEqual([inserts(again.sent), again.said], [[], [left('contoso_log', 2, '2 rows'), there('contoso_entry', 2, 'contoso_name')]]);
+  assert.deepEqual([inserts(again.sent), again.said], [[], [left('contoso_log', 2, '2 rows', ['contoso_entry', 'contoso_log']), there('contoso_entry', 2, 'contoso_name')]]);
   assert.deepEqual(env.rows('contoso_entrys').map((row) => JSON.stringify(row)).sort(), before, 'the rows are as they were, their parents included');
   // A new row of a third table, bound to one of the rows left as they are: it is added, to that row.
   const deeper = child(BOUND);
@@ -190,11 +192,11 @@ test('a row that has to be added and binds to a row left out stops the build bef
   const grown = await env.build(child([...BOUND, { contoso_name: 'E3', ...ofLog('first') }]));
   assert.deepEqual([grown.thrown && grown.thrown.code, grown.writes], ['SAMPLE_DATA_PARENT_NOT_ADDED', []], JSON.stringify(grown.result));
   assert.equal(grown.thrown.message, 'sample rows of contoso_entry have to be added, and they bind to sample rows of contoso_log that are not added: contoso_log already has 2 rows and its sample rows have no key, '
-    + `so nothing says which row is the parent. Nothing was written. ${EMPTY_FIRST}`);
+    + `so nothing says which row is the parent. Nothing was written. ${emptying(EMPTY_FIRST, ['contoso_entry', 'contoso_log'])}`);
   // Both tables without a key, and both with rows: neither is added, so no row needs its parent.
   const twoKeyless = await env.build(child([{ contoso_note: 'e', ...ofLog('first') }]));
   assert.equal(twoKeyless.result && twoKeyless.result.ok, true, JSON.stringify(twoKeyless.thrown || twoKeyless.result).slice(0, 800));
-  assert.deepEqual([inserts(twoKeyless.sent), twoKeyless.said], [[], [left('contoso_log', 2, '2 rows'), left('contoso_entry', 1, '2 rows')]]);
+  assert.deepEqual([inserts(twoKeyless.sent), twoKeyless.said], [[], [left('contoso_log', 2, '2 rows', ['contoso_entry', 'contoso_log']), left('contoso_entry', 1, '2 rows')]]);
 });
 
 test('a row added to the spec later, below rows without a key that a build of it added, is added to the row it names', { timeout: 240000 }, async () => {
@@ -262,7 +264,7 @@ test('a table that cannot be read stops the build before a row is added, whether
 });
 
 const forbidden = { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'Principal user is missing prvReadcontoso_log privilege' } }) };
-const unseen = (name, rows) => `WARNING: the ${rows} sample row(s) for ${name} were left out: the table may already have rows (this account is not allowed to read it, HTTP 403). This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. This account may not read every row of ${name}: look in the table with one that may. ${THERE.replace('if nobody needs them', 'if nobody needs them, with an account that reads every row')}\n`;
+const unseen = (name, rows) => `WARNING: the ${rows} sample row(s) for ${name} were left out: the table may already have rows (this account is not allowed to read it, HTTP 403). This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. This account may not read every row of ${name}: look in the table with one that may. ${THERE}\n`;
 test('a table the account may not read gets no row: the build says so in a warning and finishes', { timeout: 240000 }, async () => {
   const env = environment();
   await env.build(spec({ contoso_log: NO_KEY }), { sampleData: false });
@@ -292,8 +294,8 @@ const coded = (type, declared, sampleData) => {
   return s;
 };
 const TEXT_CODE = { type: 'Text', maxLength: 20 };
-const DECLARE = "Declare contoso_code among contoso_log's columns, with its type: a text column's key finds the rows. Or give every row a unique contoso_name. Sample rows that are already in the table are not found by it: remove those first, or all of them are added a second time.";
-const DECLARE_THERE = `${ALL_THERE}Declare contoso_code among contoso_log's columns, with its type: a text column's key finds the rows. Or f${REMOVE}.`;
+const DECLARE = "Declare contoso_code among contoso_log's columns, with its type: a text column's key finds the rows. Or give every row a unique contoso_name. Sample rows that are already in the table are not found by it: remove those first, or they can be added a second time.";
+const DECLARE_THERE = `${ALL_THERE}declare contoso_code among contoso_log's columns, with its type: a text column's key finds the rows. Or f${REMOVE}.`;
 const succeeded = (r) => assert.equal(r.result && r.result.ok, true, JSON.stringify(r.thrown || r.result).slice(0, 800));
 
 test('rows whose names repeat are found by their key on an undeclared text column: one read of its type, added once, and what binds to them finds them', { timeout: 240000 }, async () => {
@@ -327,7 +329,7 @@ test('rows whose names repeat and whose key is a whole number go only to an empt
     const second = await env.build(coded({ type: 'Integer' }, declared, numbered));
     succeeded(second);
     assert.deepEqual([inserts(second.sent), env.rows('contoso_logs').length, second.said],
-      [[], 2, [`WARNING: the 2 sample row(s) for contoso_log were left out: the table already has 2 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. ${THERE.replace(': First', `: ${read}First`)}\n`]]);
+      [[], 2, [`WARNING: the 2 sample row(s) for contoso_log were left out: the table already has 2 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. ${read ? THERE.replace(': first', `: ${read}First`) : THERE}\n`]]);
   }
 });
 

@@ -2201,6 +2201,11 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   renamed is then still that row, and what binds to it still finds it. Only the environment knows the type, so a run that adds sample data reads it, with one
   request for each such table, also on an unchanged rebuild. Declare the column to save the request. If the type cannot be read, rows that would be found by
   their names stop the run before it writes anything (`SAMPLE_DATA_STATE_UNREAD`); so do two values that are one in a text column (`SAMPLE_DATA_KEY_REPEATED`).
+- **A row with a key is added once**, also when an insert that looked lost arrives late, or when two builds add it at the same moment. In a standard table that is no activity table each such row gets
+  an id made of its key, so Dataverse refuses a second one. The run that lost then adds only the rows that are not there, says how many were, links child rows to them and goes on. A row that such a build
+  added and **you renamed** since is still that row: it is left as it is, with a warning, and is not added again under its old name, unless its new name is another row of the spec: then it counts as that row, and a warning says so. If you delete it, the next
+  run adds it again; the deleted one [cannot be restored](https://learn.microsoft.com/power-apps/developer/data-platform/restore-deleted-records#dont-specify-primary-key-values-when-creating-records) while the
+  new one is there. Rows an earlier version added are found by their key as before. In an elastic, virtual or activity table nothing refuses the second insert: run one build at a time there.
 - **Repeated or missing names beside a key that tells the rows apart** do not stop a build, when that key is on a column the spec does not
   declare, or on one that is not text. Where such a key turns out to be no text key, the rows are treated as rows with
   no key (next). The warning names the column. Declare it in the table's `columns[]`, with its type, or give every row its own name.
@@ -2222,11 +2227,11 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   [cannot be restored](https://learn.microsoft.com/power-apps/developer/data-platform/restore-deleted-records#dont-specify-primary-key-values-when-creating-records) while the new one is there. A table that **already has rows**, whose answer does not show that it is empty, or that
   the signed-in account may not read, is left as it is: its keyless rows are not added, a warning
   names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. If all of these sample rows are there, nothing has to be done; if some are missing, a later run does not add them either until the table is empty. Look, and remove rows, with an account that reads every row.
-  **Do not only give them names or a key in the App Spec:** the rows that are there do not have it, so none is found and all are added a second time. Remove the rows that are there first. When rows of another table are still to be added
+  **Do not only give them names or a key in the App Spec:** the rows that are there do not have it. A build finds them all the same when 2.32.0 or a later version added them, there are at least two, and nothing else of them changed in the App Spec:
+  then it leaves them as they are and says to give them their names in the table too. Else they are added a second time. To be sure, remove the rows that are there first, those of tables that refer to them before, with an account that reads every row. When rows of another table are still to be added
   below them, the run first reads whether they are this spec's own by the ids it gave them - an earlier run's whose answer was lost, for one - and, when all are, adds the rows below them.
   An id that the spec states itself does not show that, so a table whose rows all state their own id, or all but the first, is not looked at so, nor is one with a single row or one that is not standard.
-  Rows with a key that are added below keyless ones also get ids, made of the key's value, so that a lost insert that arrives late does not add them twice. If you rename such a row, it is still that row for a later run: it is
-  not added again, a warning says its name, and rows that refer to it are linked to it. Only when its new name is another sample row's does the run stop (`SAMPLE_DATA_ROWS_NOT_THERE`): give the row its name back, or give that other sample row another name in the App Spec. In a child table that is not standard nothing refuses the second insert, so there the run stops as for parents it does not know. Two
+  In a child table that is not standard nothing refuses the second insert of a row, so there the run stops as for parents it does not know. Two
   things stop the run: a table whose rows, or whether they are this spec's, cannot be read for another reason (`SAMPLE_DATA_STATE_UNREAD`, before any sample row of that table is added; run it again), and rows
   to add that bind through `$parent` to a row that is left out and not known by its id (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
   anything is written).

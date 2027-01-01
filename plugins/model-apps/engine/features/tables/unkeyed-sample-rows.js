@@ -52,7 +52,7 @@ const { BuildHalt } = require('../../transport/halt.js');
 const { refusal } = require('../../support/refusal.js');
 const { RETRY } = require('../../transport/retry-policy.js');
 const { SAMPLE_DATA_MATCH_AMBIGUOUS } = require('./sample-key-answers.js');
-const { keyOf, runEnded, goesOn, ok, tableOf, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, toHaveAll, leaveOrEmpty, parentsOf } = require('./sample-row-reads.js');
+const { keyOf, runEnded, goesOn, ok, tableOf, ownFacts, presentIds, lookUpRows, written, whyUnread, readAgain, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, tablesToEmpty, toHaveAll, leaveOrEmpty, parentsOf } = require('./sample-row-reads.js');
 const { anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, groupThere, madeTableFacts, idStatedTwice, idTwiceNote } = require('./sample-row-ids.js');
 
 const lower = (name) => String(name).toLowerCase();
@@ -214,8 +214,8 @@ function whatIsThere(e, table, { why, there, missing, shared, stated }) {
 const others = (n, of) => (n === 0 ? '' : n < of ? ` ${n} of the other ${of} ${n === 1 ? 'is' : 'are'} there, by the ids the spec states for them.` : of === 1 ? ' The other sample row is there, by the id the spec states for it.' : ` The other ${of} sample rows are there, by the ids the spec states for them.`);
 const cameFirst = (e) => `another build added sample rows to ${e.schemaName} first`;
 // Why the build stops for them: rows still to be added bind to them, those of table `of`, which may be their own. `table` the one (of the spec) that was left, `saw` what whatIsThere says of it.
-const rowsNotThere = (of, table, saw) => `sample rows of ${of} have to be added, and they bind to sample rows of ${table.schemaName} that this build did not add: ${cameFirst(table)}. ${saw} A build binds rows only to sample rows it knows to be this spec's and all there, so no sample row of ${of} was added. `
-  + `Another build may still be adding them: let it finish, then run the same command again. If it stops here too, or leaves these rows out while some are missing: ${toHaveAll(table.schemaName)} Or run it without --sample-data to leave the tables as they are.`;
+const rowsNotThere = (spec, of, table, saw) => `sample rows of ${of} have to be added, and they bind to sample rows of ${table.schemaName} that this build did not add: ${cameFirst(table)}. ${saw} A build binds rows only to sample rows it knows to be this spec's and all there, so no sample row of ${of} was added. `
+  + `Another build may still be adding them: let it finish, then run the same command again. If it stops here too, or leaves these rows out while some are missing: ${toHaveAll(spec, table)} Or run it without --sample-data to leave the tables as they are.`;
 /**
  * What becomes of table `e` when its insert was refused (`refused`, insert-outcome.js insertAnswer): its entry of decideUnkeyedSampleRows, 'there' with the rows' ids or 'left'; or null
  * when the step ends on the refusal as it is. A table of which rows still to be added bind to one that is not known to be there stops: the table itself here, another when its turn
@@ -236,13 +236,13 @@ async function decideRefused(provision, { e, spec, keyless, rowIds, refused, set
   // Another refusal than a duplicate's says nothing of the rows but the first one's. Where a later wave was still to be added, the others are read now: the other build may have added its first wave only, and
   // a table left with that is one every later build leaves alone.
   if (said.anchored && !found && waves.length > 1) found = await rowsThere(provision, { set, column, ids });
-  if (said.unconfirmed && waves.length > 1) await hiddenOrStop(provision, { e, set, column, ids: waves.slice(1).flat().map((i) => ids[i]) });
+  if (said.unconfirmed && waves.length > 1) await hiddenOrStop(provision, { e, spec, set, column, ids: waves.slice(1).flat().map((i) => ids[i]) });
   if (!said.anchored || !found) return entry;
   const { missing, shared, all } = groupThere(found, rowIds);
   const saw = whatIsThere(e, keyOf(spec, lower(e.schemaName)) || e.schemaName, { ...found, missing, shared, stated: all });
   // Rows that all state their id are there by ids that show nothing of whose they are: they count, and no row still to be added is bound to them (settleChildOfLeftRows).
   if (all) return { ...entry, state: 'there', ids, ...(rowIds.anchor === null && !rowIds.ofGroup.length ? { stated: true, saw, of: e } : {}) };
-  if (missing.length ? missing.some((i) => !waves[0].includes(i)) : waves.length > 1) throw refusal(rowsNotThere(e.schemaName, e, saw), { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
+  if (missing.length ? missing.some((i) => !waves[0].includes(i)) : waves.length > 1) throw refusal(rowsNotThere(spec, e.schemaName, e, saw), { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
   return { ...entry, saw, of: e };
 }
 
@@ -253,7 +253,7 @@ async function decideRefused(provision, { e, spec, keyless, rowIds, refused, set
  * A 403 of another code is the table's, whatever the id. A read that fails, or names no row or another one, says nothing, and
  * stops the run to be run again.
  */
-async function hiddenOrStop(provision, { e, set, column, ids }) {
+async function hiddenOrStop(provision, { e, spec, set, column, ids }) {
   const { mapLimit } = require('../../support/map-limit.js');
   const client = requestClientOf(provision);
   const shown = await mapLimit(ids, 8, async (id) => {
@@ -269,12 +269,12 @@ async function hiddenOrStop(provision, { e, set, column, ids }) {
       failure = { thrown, status: thrown && thrown.statusCode };
     }
     const why = whyUnread(failure, 'the answer was not a row');
-    throw unreadHalt(`Dataverse refused the first sample rows of ${e.schemaName} as duplicates, and whether those that bind to them are there could not be read (${why}). None of them was added. Run the command again once the environment answers, or run it without --sample-data.`, failure, why);
+    throw unreadHalt(`Dataverse refused the first sample rows of ${e.schemaName} as duplicates, and whether those that bind to them are there could not be read (${why}). None of them was added. ${readAgain(failure)}, or run it without --sample-data.`, failure, why);
   });
   const missing = shown.filter((is) => !is).length;
   if (missing) {
     throw refusal(`Dataverse refused the first sample rows of ${e.schemaName} as duplicates, and this account cannot read the rows that are there. ${missing} of the ${ids.length} sample row(s) of ${e.schemaName} that bind to them ${missing === 1 ? 'is' : 'are'} not shown to be there, and this build added none of them. `
-      + `Another build may still be adding them: let it finish, then run the same command again. If it stops here again, look with an account that reads every row whether all sample rows of ${e.schemaName} are there. If they are, run the same command with that account: it leaves them as they are and goes on. If some are missing, no build adds them while the table has rows. ${toHaveAll(e.schemaName, true)} Or run it without --sample-data to leave the tables as they are.`, { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
+      + `Another build may still be adding them: let it finish, then run the same command again. If it stops here again, look with an account that reads every row whether all sample rows of ${e.schemaName} are there. If they are, run the same command with that account: it leaves them as they are and goes on. If some are missing, no build adds them while the table has rows. ${toHaveAll(spec, e)} Or run it without --sample-data to leave the tables as they are.`, { code: 'SAMPLE_DATA_ROWS_NOT_THERE' });
   }
 }
 
@@ -354,7 +354,7 @@ const holds = ({ count, capped, unproven, refused, anchored, unconfirmed }) => (
 
 function typeUnread(table, columns, name, failure, stage) {
   const why = whyUnread(failure, 'the answer was not a list of its columns');
-  return unreadHalt(`could not read whether ${columns.join(' or ')} of ${table} is a text column (${why}). An alternate key is on it, so the sample rows are found by it if it is: found by their ${name} instead, a row that was renamed could be taken for another one. ${written(stage, table)} Run the command again once the environment answers, or declare ${columns.join(' and ')} among ${table}'s columns, with its type.`, failure, why);
+  return unreadHalt(`could not read whether ${columns.join(' or ')} of ${table} is a text column (${why}). An alternate key is on it, so the sample rows are found by it if it is: found by their ${name} instead, a row that was renamed could be taken for another one. ${written(stage, table)} ${readAgain(failure)}, or declare ${columns.join(' and ')} among ${table}'s columns, with its type.`, failure, why);
 }
 
 
@@ -440,7 +440,7 @@ function sampleRowsDecider({ spec, provision, seeded = null, made = () => false,
     }
     if (there && there.unread) {
       const why = whyUnread(there.unread, 'the answer was not a list of its rows');
-      throw unreadHalt(`could not read whether the sample rows of ${table} are already there (${why}). Two of them state the same id, so they cannot both be added. ${written(stage, e.schemaName)} Run the command again once the environment answers, or state an id for one of them only.`, there.unread, why);
+      throw unreadHalt(`could not read whether the sample rows of ${table} are already there (${why}). Two of them state the same id, so they cannot both be added. ${written(stage, e.schemaName)} ${readAgain(there.unread)}, or state an id for one of them only.`, there.unread, why);
     }
     const words = idStatedTwice(e, records, table, there ? there.found : []);
     if (words) throw oneIdTwice(words, e);
@@ -517,10 +517,10 @@ async function settleChildOfLeftRows({ e, spec, provision, decided, made, prior,
   const parent = spec.entities.find((p) => lower(p.schemaName) === lower(bind.entity));
   const parentIs = decided.get(lower(bind.entity));
   const raced = parentsOf(records).map((b) => decided.get(lower(b.entity))).find((d) => d && d.saw);
-  if (raced) throw new BuildHalt(rowsNotThere(e.schemaName, raced.of, raced.saw), { phase: 'sample-data', code: 'SAMPLE_DATA_ROWS_NOT_THERE', recoverable: false, retry: RETRY.NEVER });
+  if (raced) throw new BuildHalt(rowsNotThere(spec, e.schemaName, raced.of, raced.saw), { phase: 'sample-data', code: 'SAMPLE_DATA_ROWS_NOT_THERE', recoverable: false, retry: RETRY.NEVER });
   throw new BuildHalt(`sample rows of ${e.schemaName} have to be added, and they bind to sample rows of ${parent.schemaName} that are not added: ${parent.schemaName} `
     + `${holds(parentIs)} and ${parentIs.ownIds ? `${STATED_IDS}, so no row is bound to them` : 'its sample rows have no key, so nothing says which row is the parent'}. ${written(stage, e.schemaName)} `
-    + `${parentIs.anchored || parentIs.unconfirmed ? 'If another build is adding them, let it finish, then run the same command again. ' : ''}${hides(parentIs) ? `This account may not read every row of ${parent.schemaName}: run it with one that may. That build adds the rows of ${e.schemaName} if it can tell that the rows of ${parent.schemaName} are this spec's and all there, and else it stops too. ` : ''}${leaveOrEmpty(parent, parentIs.problem, hides(parentIs))}`,
+    + `${parentIs.anchored || parentIs.unconfirmed ? 'If another build is adding them, let it finish, then run the same command again. ' : ''}${hides(parentIs) ? `This account may not read every row of ${parent.schemaName}: run it with one that may. That build adds the rows of ${e.schemaName} if it can tell that the rows of ${parent.schemaName} are this spec's and all there, and else it stops too. ` : ''}${leaveOrEmpty(spec, parent, parentIs.problem)}`,
   { phase: 'sample-data', code: 'SAMPLE_DATA_PARENT_NOT_ADDED', recoverable: false, retry: RETRY.NEVER });
 }
 
@@ -550,9 +550,10 @@ function rowsToRemove({ spec, table, written, decided }) {
 }
 
 const hides = ({ refused, unconfirmed }) => Boolean(refused || unconfirmed); // whether the table can have rows this account was not shown
+const inSentence = (words) => `${words.charAt(0).toLowerCase()}${words.slice(1)}`;
 const STATED_IDS = 'the ids the spec states for its sample rows do not show whose rows are there';
 /** The warning for a table whose keyless rows are added (`state` 'add') or left out ('left'), or whose rows are all there ('there'), one line. */
-function unkeyedRowsWarning(e, rows, decision) {
+function unkeyedRowsWarning(spec, e, rows, decision) {
   if (decision.stated) return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were found by the ids the spec states: rows under them were added just before this build got to them, so they count as added and this build added none. Their values were not compared.\n`;
   if (decision.anchored && decision.state === 'there') {
     return `WARNING: another build added the ${rows} sample row(s) for ${e.schemaName} just before this one. All of them are there, so they count as added and this build did not add them again.\n`;
@@ -562,11 +563,11 @@ function unkeyedRowsWarning(e, rows, decision) {
     if (decision.alone) return `WARNING: the ${rows} sample row(s) for ${e.schemaName} are already there (found by ${decision.column}) and were left as they are.\n`;
     return `WARNING: the ${rows} sample row(s) for ${e.schemaName} are already there (found by ${decision.column}) and were left as they are: they bind to sample rows ${decision.ownIds ? 'known only by the ids they state, which do not show whose rows are there' : 'without a key, which this build cannot match'}.\n`;
   }
-  if (decision.saw) return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were not added: ${cameFirst(e)}. ${decision.saw} The table was left as it is. ${toHaveAll(e.schemaName)}\n`;
+  if (decision.saw) return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were not added: ${cameFirst(e)}. ${decision.saw} The table was left as it is. ${toHaveAll(spec, e)}\n`;
   if (decision.state === 'left') {
     // The table was only counted, so these rows may be the ones there: a build whose insert's answer was lost added them, say. Fewer rows than these prove nothing either, since the account may not see every row.
     return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were left out: the table ${holds(decision)}. This build cannot tell whether they are there already: `
-      + `${decision.ownIds ? STATED_IDS : 'sample rows without a key cannot be matched to rows that are there'}. ${hides(decision) ? `This account may not read every row of ${e.schemaName}: look in the table with one that may. ` : ''}If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: ${sampleRowKeyAdvice(e, decision.problem, { there: true, hidden: hides(decision), ownIds: decision.ownIds })}\n`;
+      + `${decision.ownIds ? STATED_IDS : 'sample rows without a key cannot be matched to rows that are there'}. ${hides(decision) ? `This account may not read every row of ${e.schemaName}: look in the table with one that may. ` : ''}If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: ${inSentence(sampleRowKeyAdvice(e, decision.problem, { there: tablesToEmpty(spec, e), ownIds: decision.ownIds }))}\n`;
   }
   return `WARNING: the ${rows} sample row(s) for ${e.schemaName} ${decision.ownIds ? 'are added under the ids the spec states. A later build does not look for sample rows by such ids, and adds these only while the table is empty' : 'have no key, so a later build cannot match them'}. ${sampleRowKeyAdvice(e, decision.problem, { ownIds: decision.ownIds })}\n`;
 }

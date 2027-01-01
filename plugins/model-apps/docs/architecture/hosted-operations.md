@@ -152,10 +152,16 @@ What is not decided is in its `undecided`, as `{ what, why }`:
 | `value` | an option value the live table does not have, or has under another option's label, or that is not of the live column's kind (one number for a choice, a list for a multi-select); or a bind the row writes in another case than the spec writes its lookup |
 | `no-key`, `refused` | nothing says how a row is found; the step refuses the table's rows |
 
-**`approval` is what an approval is bound to, whole:** the environment, app and solution; for each table its id, entity set, owner and key, and the
-option values its rows use with their live labels; for each row its key, and either the id it was found under or the values and
+**`approval` is what an approval is bound to, whole:** the environment, app and solution; for each table its id, entity set, owner and key, the
+option values its rows use with their live labels, and `renamed`; for each row its key, and either the id it was found under or the values and
 parents that would be sent. The engine does not sign it, and it does not name the maker. The host adds its own identity and
 expiry, and plans again before it writes: a row added in between is then `present`, and the approval no longer matches.
+
+`renamed` says what the step does with a `missing` row that a build added before and somebody has given another key since. `adopt`: the
+row is left as it is and counts as added, rows that refer to it are linked to it, and no new one is made. That is so in every standard
+table that is no activity table, where the rows go out under ids made of their keys (`engine/features/tables/keyed-sample-rows.js`). `add`: a
+new row is added. The plan cannot tell whether there is such a row, since it reads rows by their key only, so a host shows this
+to the person who approves.
 
 An option renamed in the environment still stands when nothing there says its number is another option's, as in a view filter
 (`engine/features/tables/filter-labels.js`); `approval` then has its live label for the maker to see. The plan does not check

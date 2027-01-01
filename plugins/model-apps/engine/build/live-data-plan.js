@@ -25,6 +25,7 @@ const { nextPageOf, rowsAt } = require('../transport/data-plan-reads.js');
 const { idText } = require('../transport/insert-outcome.js');
 const { buildSeedGroup } = require('../features/tables/entity-provision.js');
 const { keyFoldOf, selfReferenceWaves, SAMPLE_DATA_MATCH_AMBIGUOUS } = require('../features/tables/sample-key-answers.js');
+const { takesKeyedIds } = require('../features/tables/keyed-sample-rows.js');
 const { goesOn, idStatedTwice, lookUpRows, runEnded, sampleKeyTables, sampleKeyTypes, tableOf, withSampleKeyTypes } = require('../features/tables/unkeyed-sample-rows.js');
 const { judgeLabel, readChoiceAttributes } = require('../features/tables/filter-labels.js');
 const { securedBeforeSeed } = require('../features/tables/field-security.js');
@@ -233,7 +234,7 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   if (records.length > MAX_SAMPLE_ROWS_PER_TABLE) return answered(notDecided('rows', 'limit')); // the hosting profile refuses it before the run
   let found;
   try {
-    found = await tableOf(reader, logical, 'MetadataId,IsManaged');
+    found = await tableOf(reader, logical, 'MetadataId,IsManaged,TableType,IsActivity');
   } catch { found = { unread: {} }; }
   if (found === null) {
     facts.exists = false;
@@ -243,7 +244,7 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   }
   const { definition } = found;
   if (found.unread) return answered(notDecided('table', reader.why()));
-  if (definition.LogicalName !== logical || !isGuid(definition.MetadataId) || typeof definition.IsManaged !== 'boolean' || rowsAt(definition) === null) return answered(notDecided('table', 'partial'));
+  if (definition.LogicalName !== logical || !isGuid(definition.MetadataId) || typeof definition.IsManaged !== 'boolean' || typeof definition.TableType !== 'string' || typeof definition.IsActivity !== 'boolean' || rowsAt(definition) === null) return answered(notDecided('table', 'partial'));
   facts.exists = true;
 
   const whose = await ownerOf({ e: tableRows.e, definition, solution, reader });
@@ -316,6 +317,9 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   }
   return answered(undefined, {
     table: logical, tableId: definition.MetadataId, entitySet: found.set, owner: facts.owner, key: facts.key, options: [...used.values()],
+    // The step sends such a table's rows under ids made of their keys, so a row a build added and somebody renamed since is met again, and is taken for the row (keyed-sample-rows.js). Telling so here would take
+    // the organization's id and reads by id, which this plan's reads do not include, so the approval holds what the step does then.
+    renamed: takesKeyedIds({ tableType: definition.TableType, activity: definition.IsActivity }) ? 'adopt' : 'add',
     rows: rows.map(({ row, state }) => {
       const { body, binds } = group.records[row];
       const key = String(body[facts.key]);

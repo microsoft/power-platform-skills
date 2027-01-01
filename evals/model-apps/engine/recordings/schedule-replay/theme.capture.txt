@@ -11,5 +11,5 @@
   "minimumPluginVersion": "2.21.0",
   "themeWebResources": [],
   "themeLines": [],
-  "specSha256": "9fddf3370c347703ad97ccab681ea689b594af4c3af6c96a193052832cd395d7"
+  "specSha256": "d7a0837d6f7d3ab2367401a751a6bdeaf2def4d12a0f4dba27fba1c7f06bf3b1"
 }

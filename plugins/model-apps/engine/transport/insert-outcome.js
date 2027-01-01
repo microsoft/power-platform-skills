@@ -145,11 +145,11 @@ function keylessRerunWords(seeded, table, { total, known, parents, unprotected }
   if (unprotected) return `Do not run the same command again at once: if this insert still arrives, the rows would be there twice. Wait some minutes, then look whether they are in the ${table} table. If they are, leave --sample-data out from now on. If they are not, run the same command again.`;
   return `Run the same command again first. If the ${table} table is empty then, that build adds its ${total} sample row(s)`
     + `${parents.length ? `, unless it cannot tell whether the sample rows of ${parents.join(', ')} that they bind to are this spec's: then it stops` : ''}. `
-    + (known ? `If all ${total} are there, it leaves them as they are, and finds them by the ids they were sent with where rows of another table still have to be added below them. If only some of them are there, or only other rows, it adds none to ${table}`
+    + (known ? `If all ${total} are there, it leaves them as they are, and finds them by the ids they were sent with where rows of another table still have to be added below them. If only some of them are there, or only other rows, it adds none to ${table}, so some can still be missing`
       : `If the table has rows, it adds none to it, since it cannot tell whether they are this spec's`)
-    + `, and stops if rows still to be added bind to them. ${done.length ? `The rows this build already added to ${done.join(', ')} stay as they are. ` : ''}`
+    + `, and stops only if rows of another table still have to be added below them. ${done.length ? `The rows this build already added to ${done.join(', ')} stay as they are. ` : ''}`
     + 'Remove rows only if that build stops because of them, or leaves out rows you need: then remove the sample rows of the table it names, if nobody needs them, and run the command once more. '
-    + 'A row of another table that refers to a removed one loses that link, or keeps it from being removed.';
+    + 'A row of any other table that refers to a removed one loses that link, which no build sets again, or keeps it from being removed.';
 }
 
 // What the earlier inserts of this step (a self-referencing table's earlier waves) did, `{ wrote, found, resolved }` row counts, in the
