@@ -144,7 +144,7 @@ s47 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToManyRelationships?$
 s48 POST /RelationshipDefinitions #cbc65cd9dbcf solution=ContosoKitchen
   <- s48 204 #c6cdd6e234de
 log   [29/58] ✓ relationship N:N contoso_task<->contoso_tag
-file write app/.maker-workspace/creation-record.<hash6>.json #de943341a946
+file write app/.maker-workspace/creation-record.<hash6>.json #62d3c130888a
 log
 log+ ▶ sample-data
 s49 GET /EntityDefinitions(LogicalName='contoso_project')?$select=EntitySetName,PrimaryIdAttribute #-
@@ -647,7 +647,7 @@ s197 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmodulei
 s198 POST /PublishXml #b09b53e0f580 publish=importexportxml(appmodules(appmodule=#id))
   <- s198 204 #01ba4719c80b
 log   [51/58] ✓ app "Kitchen Sink"
-file replace app/.maker-workspace/creation-record.<hash6>.json #e0b879cf14c9
+file replace app/.maker-workspace/creation-record.<hash6>.json #47a7f81887f6
 file create app/.maker-workspace/app-pages.<hash1>.lock #c2ef927d4ba1
 file create app/.maker-workspace/pages-contoso_kitchensink.lock #f7c3b3e16ad1
 s199 GET /uxagentprojects?$select=uxagentprojectid,name #-
@@ -974,13 +974,13 @@ file replace app/.maker-workspace/.metadata/apps/<new686>.meta.json #3c13e8aab3a
 s338 POST /PublishXml #b352a1241398 publish=importexportxml(appmodules(appmodule=#id) entities(entity=contoso_project entity=contoso_task))
   <- s338 204 #01ba4719c80b
 log   [58/58] ✓ publish customizations
-file replace app/.maker-workspace/creation-record.<hash6>.json #e0b879cf14c9
+file replace app/.maker-workspace/creation-record.<hash6>.json #47a7f81887f6
 s339 GET /WhoAmI() #-
   <- s339 200 #6a9c6ea1ccdb
 s340 GET /webresourceset(b9dbb29e-82f7-85da-abec-54e1fc040a02)?$select=webresourceid,name,webresourcetype,content,ismanaged #-
   <- s340 404 #ba0ec7ba1d19
-file replace app/.maker-workspace/creation-record.<hash6>.json #eb4e7be667c4
-s341 POST /webresourceset #2a8653e4c59e solution=ContosoKitchen
+file replace app/.maker-workspace/creation-record.<hash6>.json #13f4d127b935
+s341 POST /webresourceset #79fe09f3d256 solution=ContosoKitchen
   <- s341 204 #417fac66334f
 file remove app/.maker-workspace/creation-record.<hash6>.json
 log

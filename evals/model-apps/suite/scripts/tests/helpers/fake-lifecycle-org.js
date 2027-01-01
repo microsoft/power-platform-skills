@@ -326,10 +326,11 @@ function createLifecycleOrg(options = {}) {
   const unexpected = [];
   let rowVersion = 5000;
   const nextVersion = () => { rowVersion += 1; return rowVersion; };
-  // The solution's creation record (engine/build/writer/creation-record.js) is the one row whose id is a version 8 UUID. It takes no id and no version from the sequences
+  // The solution's creation record (engine/build/writer/creation-record.js) is told by its set and its name (sample rows have version 8 UUIDs too). It takes no id and no version from the sequences
   // the other rows are numbered by, so what a later command reads and writes here is, to the byte, what it was without the record. What a teardown or a download does
   // about the record itself, creation-record-real-bundle.test.js holds: `inventory()`, `contents()` and `find()` leave it to `creationRecords()`.
-  const isCreationRecord = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/.test(id || '');
+  const creationRecordIds = new Set();
+  const isCreationRecord = (id) => creationRecordIds.has(lc(id));
   let recordVersion = 900000;
   const versionOf = (id) => { if (!isCreationRecord(id)) return nextVersion(); recordVersion += 1; return recordVersion; };
   // Answers. The transport the plugin's client takes answers `{ statusCode, headers, body }` with the body as TEXT.
@@ -381,6 +382,7 @@ function createLifecycleOrg(options = {}) {
   };
   function insertRow(set, data, { published = false } = {}) {
     const info = infoOfSet(set);
+    if (set === 'webresourceset' && /_buildrecord_[0-9a-f]{8}$/.test(data.name)) creationRecordIds.add(bare(data[info.id]));
     const id = bare(data[info.id] || (isCreationRecord(data.objectid) ? `component-of-${data.objectid}` : randomUUID()));
     const version = versionOf(data.objectid || id);
     // Every row carries its creation time; the platform's default views of a table are made together, which is how the SDK tells

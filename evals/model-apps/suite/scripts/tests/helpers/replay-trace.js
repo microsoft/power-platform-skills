@@ -61,6 +61,11 @@ const HASH = /\b[0-9a-f]{64}\b/g;
 // and Linux's two members are left out, so a record reads as it did on the Windows machine the recordings were made on. Only this
 // shape is touched: a `host` or `platform` anywhere else (a request body, a printed line) prints as it is.
 const OWNER_STAMP = /(\{"v":\d+,"pid":\d+,"at":\d+,"host":)"(?:[^"\\]|\\.)*"(,"platform":)"[^"\\]*"(?:,"ns":"[^"\\]*")?(?:,"start":"[^"\\]*")?/g;
+// What the solution's creation record (engine/build/writer/creation-record.js) says of the run, in the record and in the workspace's file for it, e.g.
+//   {"version":1,"solution":"<id>","owed":true,"saved":"<64 hex>","entries":[{"kind":"table","id":"<id>","at":"…","run":"84dc9df3-91ec-85bd-920d-0a73ed14f7e5",…}]}
+// The run's id (a version 8 UUID) is derived from the time of its first create, and `saved` is the digest of a record that holds both, so each replay, which starts
+// at the machine's time, has others. Each distinct one prints as <run1>, <saved1>, …, in order: whether two are the same one stays part of the text.
+const RECORD_OF_RUN = /(\\?"(?:run|saved)\\?": ?\\?")([0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|[0-9a-f]{64})(?=\\?")/g;
 const digest = (data) => crypto.createHash('sha256').update(data).digest('hex').slice(0, 12);
 
 /**
@@ -78,6 +83,13 @@ function masker({ root, clock = null, nameHashes = null, minted = [], pid = proc
     if (!hashes.has(h)) hashes.set(h, `<hash${hashes.size + 1}>`);
     return hashes.get(h);
   };
+  const ofRun = { run: new Map(), saved: new Map() };
+  const recordOfRun = (m, before, value) => {
+    const kind = before.includes('run') ? 'run' : 'saved';
+    const seen = ofRun[kind];
+    if (!seen.has(value)) seen.set(value, `<${kind}${seen.size + 1}>`);
+    return before + seen.get(value);
+  };
   const ids = new Map(minted.map((g, i) => [String(g).toLowerCase(), `<new${i + 1}>`]));
   const idOf = (m, g) => ids.get(g.toLowerCase()) || m;
   const inRun = (ms) => clock && clock.start !== null && clock.start !== undefined && ms >= clock.start && ms <= clock.end;
@@ -87,7 +99,7 @@ function masker({ root, clock = null, nameHashes = null, minted = [], pid = proc
   };
   const epochOf = (n) => (inRun(Number(n)) ? `<t+${Number(n) - clock.start}>` : '<ms>');
   return (text) => {
-    let s = openRecords(String(text)).replace(OWNER_STAMP, '$1"<host>"$2"<platform>"');
+    let s = openRecords(String(text)).replace(RECORD_OF_RUN, recordOfRun).replace(OWNER_STAMP, '$1"<host>"$2"<platform>"');
     for (const form of rootForms) s = s.split(form).join('<root>');
     // The recordings were made on Windows, where a path the run names under its root (the download's `dir` and the spec it wrote, in
     // a download's end value) is `<root>\download\app-spec.json`; under a POSIX root the same path is `<root>/download/app-spec.json`,

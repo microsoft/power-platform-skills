@@ -2,7 +2,7 @@
 // The requests of the solution's creation record (engine/build/writer/creation-record.js), told from the rest of a build's: a build that creates something sends them
 // when its work is done. They have tests of their own (creation-record.test.js, creation-record-real-bundle.test.js); a test that holds a build's requests to ones
 // counted or recorded before there was such a record compares them without these, so that it still says that nothing else of the build changed.
-// The record's id is the one version 8 UUID of these environments, and its name holds `_buildrecord_`.
+// No other web resource of these environments has a version 8 UUID for its id (sample rows do, so an address or a publish of a web resource is asked for as well).
 const RECORD_ID = /\b[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}\b/;
 
 /**
