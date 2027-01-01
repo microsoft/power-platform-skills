@@ -337,7 +337,7 @@ if (TAPE) {
     const real = childProcess[name];
     childProcess[name] = function syncSpawn(...args) {
       spawned += 1;
-      const n = spawned;
+      const n = isMainThread ? spawned : `t${threadId}.${spawned}`; // or a thread's program would take the end of the process's own
       put({ e: 'spawn', n, sync: name, file: args[0], args: Array.isArray(args[1]) ? args[1] : [] });
       let answer;
       try {

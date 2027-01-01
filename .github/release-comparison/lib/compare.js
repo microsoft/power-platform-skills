@@ -71,17 +71,18 @@ function differencesOf(cli, a, b, basePlugin, headPlugin) {
 }
 
 /**
- * Names the record of an `apps.js create`, and the records of an app's first build (…\\first-build\\<digest>.json) and of the apps and pages a build made (…\\made-here\\<digest>.json), by what they are. Their files are named by a
+ * Names the record of an `apps.js create`, and the records of an app's first build (…\\first-build\\<digest>.json), by what they are. Their files are named by a
  * digest of the request or of the table's and the solution's id, which the fake draws at random, and some of their lines hold ids drawn in the run, so neither is
  * the same in two runs of one version:
  *   write fd:<RUN>\\home\\.power-platform-skills\\model-apps\\app-create\\76e330ac…f98.json data 6115181fd694ea19 -> ok
+ * The notes of the apps and pages a build made (…\\first-build\\made-here.<n>.jsonl) hold such ids too.
  * The digest of a line whose text the recorder kept has nothing drawn in it (it keeps a text only then) and stays, and so do the order of the
  * calls, their number, the file's mode and its removal: only the file's name and those lines are given a name.
  */
 function namedRecords(differences, recordings) {
-  const NAME = /(model-apps(?:\\{1,4}|\/)(?:app-create|first-build|made-here)(?:\\{1,4}|\/))[0-9a-f]{64}(?=\.(?:json|lock))/g;
+  const NAME = /(model-apps(?:\\{1,4}|\/)(?:app-create|first-build)(?:\\{1,4}|\/))(?:[0-9a-f]{64}(?=\.(?:json|lock))|made-here\.\d+(?=\.jsonl))/g;
   const kept = (scenario, digest) => recordings.some((r) => { const s = r.scenarios[scenario]; return s && s.origins && s.origins.texts && s.origins.texts[digest] !== undefined; });
-  const named = (scenario, value) => (typeof value !== 'string' || !NAME.test(value) ? value : value.replace(NAME, '$1<request>').replace(/^(write .*) data ([0-9a-f]{16})(?= -> )/, (all, call, digest) => (kept(scenario, digest) ? all : `${call} data <a line with an id drawn in the run>`)));
+  const named = (scenario, value) => (typeof value !== 'string' || !NAME.test(value) ? value : value.replace(NAME, (at, folder) => `${folder}${/made-here\.\d+$/.test(at) ? 'made-here.<n>' : '<request>'}`).replace(/^(write .*) data ([0-9a-f]{16})(?= -> )/, (all, call, digest) => (kept(scenario, digest) ? all : `${call} data <a line with an id drawn in the run>`)));
   const out = differences.map((d) => { NAME.lastIndex = 0; if (!NAME.test(String(d.subject))) return d; const of = (v) => { NAME.lastIndex = 0; return named(d.scenario, v); }; return { ...d, subject: of(d.subject), before: of(d.before), after: of(d.after), record: true }; });
   // Once both versions keep such a record, a line that is the same but for those names is no difference.
   for (const d of out.filter((x) => x.record && x.change === 'removed')) { const twin = out.find((x) => x.record && x.change === 'added' && x.scenario === d.scenario && x.part === d.part && x.subject === d.subject); if (twin) for (const x of [d, twin]) out.splice(out.indexOf(x), 1); }
