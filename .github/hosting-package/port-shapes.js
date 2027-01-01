@@ -59,7 +59,9 @@ const opaque = { type: 'string', minLength: 1, maxLength: MAX_ISSUANCE_TEXT, pat
 const named = (members) => closed(Object.fromEntries(members.map((name) => [name, opaque])));
 const URL_LIMIT = { type: 'string', minLength: 1, maxLength: HTTP.HOSTED_REQUEST_LIMITS.maxUrlLength };
 const idleMs = { type: 'number', exclusiveMinimum: 0, description: 'milliseconds without progress; only for a port that declares idleTimeout' };
-const audiences = { type: 'array', maxItems: 16, items: text, contains: { const: 'dataverse' }, description: 'the audiences this port has a list of allowed origins for' };
+const audiences = { type: 'array', maxItems: 16, uniqueItems: true, items: text, contains: { const: 'dataverse' }, description: 'the audiences this port has a list of allowed origins for' };
+// Who the host would sign in as: a name that is only compared, or null for nobody.
+const who = { type: ['string', 'null'], minLength: 1 };
 const idleTimeout = { type: 'boolean', description: 'whether the port honours idleMs; absent is false' };
 
 const DEFINITIONS = {
@@ -94,11 +96,11 @@ const DEFINITIONS = {
     ...port({ credentials: { const: 'host' }, audiences, idleTimeout, issuance: ref('http.issuance'), send: method('one attempt at one read; never rejects', [ref('http.signedRead')], ref('http.signedOutcome'), true) }, ['credentials', 'audiences', 'issuance', 'send'], ['tokens']),
   },
   'port.tokens': port({
-    identity: method('an opaque name of who signs in now', [], { type: ['string', 'null'] }),
-    read: method('a token for a resource, for that identity', [closed({ resource: text, identity: { type: ['string', 'null'] }, fresh: { type: 'boolean' } }, ['resource', 'identity'])], ref('tokens.answer')),
+    identity: method('an opaque name of who signs in now', [], who),
+    read: method('a token for a resource, for that identity', [closed({ resource: text, identity: who, fresh: { type: 'boolean' } }, ['resource', 'identity'])], ref('tokens.answer')),
   }),
   'tokens.answer': { oneOf: [
-    closed({ token: text, expiresOn: { type: ['number', 'null'], description: 'epoch milliseconds' }, identity: { type: ['string', 'null'], minLength: 1 } }, ['token']),
+    closed({ token: text, expiresOn: { type: ['number', 'null'], description: 'epoch milliseconds' }, identity: who }, ['token']),
     closed({ token: { const: null }, failure: { type: 'string', pattern: '^[a-z][a-z-]{0,31}$' } }),
   ] },
   'http.call': closed({

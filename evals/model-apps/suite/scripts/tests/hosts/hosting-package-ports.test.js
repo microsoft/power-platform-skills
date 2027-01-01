@@ -27,6 +27,7 @@ const ISSUED = { issuanceId: 'issuance-1', generation: 'generation-1', tenant: '
 const ISSUANCE = { ...ISSUED, organisation: ORIGIN };
 const headers = { 'content-type': ['application/json'], 'x-many': ['a', 'b'] };
 const body = Uint8Array.from([123, 125]);
+const PORT = { credentials: 'engine', audiences: ['dataverse', 'second'], idleTimeout: false, tokens: { identity: () => null, read: () => ({ token: null, failure: 'signed-out' }) }, send: async () => null };
 
 // Another value in the place of `value`: each way a host gets a member wrong. 'x\ny' is text that is no single line.
 const OTHERS = [null, true, 7.5, -1, '', 'x\ny', [], {}, () => {}];
@@ -86,6 +87,18 @@ for (const [name, { right, engine: takes, narrower }] of Object.entries(VALUES))
     assert.ok(refused >= OTHERS.length, String(refused));
   });
 }
+
+test('each audience is named once, and who signs in has a name or none', () => {
+  for (const [audiences, code] of [[PORT.audiences, undefined], [['dataverse', 'dataverse'], 'PORT_DUPLICATE'], [['dataverse', 'second', 'second'], 'PORT_DUPLICATE']]) {
+    const port = { ...PORT, audiences };
+    assert.deepEqual([(HTTP.checkHttp(port)[0] || {}).code, wrong('port.http', port).length === 0], [code, code === undefined], String(audiences));
+  }
+  const { answers } = DEFINITIONS['port.tokens'].properties.identity['x-method'];
+  const { takes: [{ properties: { identity: asked } }] } = DEFINITIONS['port.tokens'].properties.read['x-method'];
+  for (const value of ['maker', null, '', 7, undefined]) {
+    for (const shape of [answers, asked]) assert.equal(value !== undefined && problems(shape, value, SCHEMA).length === 0, CREDENTIALS.checkTokenIdentity(value).length === 0, String(value));
+  }
+});
 
 test('a random id is held to the same form', () => {
   const id = '00000000-0000-4000-8000-000000000001';

@@ -1755,6 +1755,7 @@
     "audiences": {
      "type": "array",
      "maxItems": 16,
+     "uniqueItems": true,
      "items": {
       "type": "string",
       "minLength": 1
@@ -1804,6 +1805,7 @@
     "audiences": {
      "type": "array",
      "maxItems": 16,
+     "uniqueItems": true,
      "items": {
       "type": "string",
       "minLength": 1
@@ -1854,7 +1856,8 @@
        "type": [
         "string",
         "null"
-       ]
+       ],
+       "minLength": 1
       },
       "async": false
      }
@@ -1874,7 +1877,8 @@
           "type": [
            "string",
            "null"
-          ]
+          ],
+          "minLength": 1
          },
          "fresh": {
           "type": "boolean"
