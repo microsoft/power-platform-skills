@@ -1228,7 +1228,8 @@ const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
 // 362 with the draft flow's row version read before activation (business-process-flows.js activateOwn).
 // 363 with the local page read after a write, for the marks carried by its answer (genpage-backend.js withHeld).
 // 363 again: the teardown's app step finds its app by a read of its own, which asks whether it is managed (engine/teardown/apply.js).
-const ROUTED_SITES = 363;
+// 362: after its delete the app is asked for by its id, by a read of the teardown's own as well.
+const ROUTED_SITES = 362;
 
 test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {
   const { findings, stale, routed, files } = scanned();
