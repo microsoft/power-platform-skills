@@ -226,8 +226,17 @@ const waitsFor = keptOn('waitsFor', () => new Map());
 // What the invocation's acknowledged creates made of the kinds the solution's creation record lists (build/writer/creation-record.js), each by the
 // id its create was answered with, and that writer's own state beside them. Only the place that sent the create notes it, once it was answered:
 // never something found, adopted after a lost answer, or answered with no usable id.
-const creationsKept = keptOn('creations', () => ({ created: [], saved: 0 }));
+const creationsKept = keptOn('creations', () => ({ created: [] }));
 const creationsOf = (createdTables) => creationsKept(invocationClaims(createdTables));
+// When the service answered a create, by the id its answer names, on the service's own clock:
+//   HTTP 204  OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(70816501-edb9-4740-a16c-6a5efbc05d84)   Date: Tue, 05 Jan 2027 12:00:01 GMT
+// An answer without the two - a part of a batch - says nothing.
+const noteAnswer = (createdTables, sent) => Promise.resolve(sent).then((answer) => {
+  const { 'odata-entityid': made, date } = Object((answer || {}).headers);
+  const [, id] = /\(([0-9a-f-]{36})\)$/i.exec(String(made)) || [];
+  const at = Date.parse(String(date));
+  if (id && answer.status < 300 && !Number.isNaN(at)) (creationsOf(createdTables).answered ||= new Map()).set(id.toLowerCase(), new Date(at).toISOString());
+}).catch(() => undefined);
 const noteCreation = (createdTables, kind, id, name, more) => {
   if (typeof id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) creationsOf(createdTables).created.push({ kind, id: id.toLowerCase(), name: String(name), ...more });
 };
@@ -239,12 +248,15 @@ const RUN_AGAIN = 'Run the same command again in a few minutes: it goes on from 
 const notReadyOf = (error) => (Object(error).code === 'metadata-not-ready' ? null : causeChain(error).map((e) => Object(e.cause)[NOT_READY]).find((words) => typeof words === 'string') || null);
 // A single write may be retried after a definitive metadata refusal. Publishes, change sets, metadata creates and sealed dashboard creates use their own rules.
 const ONE_WRITE = /\/v9\.\d\/(?:(?:savedqueries|savedqueryvisualizations|systemforms|appactions)(?:\([^)]*\))?|AddAppComponents|RelationshipDefinitions|EntityDefinitions\([^)]*\)\/Keys|\w+\/Microsoft\.Dynamics\.CRM\.CreateMultiple)(?:\?.*)?$/;
+// A create of one of the kinds the solution's creation record lists.
+const RECORDED_CREATE = /\/(?:EntityDefinitions|RelationshipDefinitions|workflows|appmodules)(?:\?.*)?$/;
 // `sent`, the answer to a session's write (`args`: its url, body and options), handed when it is a 400 to what the build gave the session for one (`refusals.retry`, sdk-session.js
 // REFUSED_WRITES). A request that carries a scope is one a gate made of its caller's and lets through once: it is looked at where the caller sent it, above that gate, so that what is sent
 // again (`send`) passes every gate anew. One looked at below, and refused for good, is not asked again.
 function refusedWrite(refusals, sent, verb, args, send) {
   const retry = refusals.retry;
   if (!retry || (verb !== 'post' && verb !== 'patch') || scopeOf(args[2])) return sent;
+  if (verb === 'post' && RECORDED_CREATE.test(String(args[0]))) retry.answered(sent); // looked at beside the caller, who has the answer as it came
   if (!ONE_WRITE.test(String(args[0])) || (/\/systemforms(?:\?|$)/.test(args[0]) && String(args[1]?.type) === '0') || !retry.hasNewMetadata()) return sent;
   return Promise.resolve(sent).then((answer) => (refusals.retry === retry && answer && answer.status === 400 && !(NOT_READY in Object(answer.body)) ? retry.later(answer, verb, args, send, refusals.copyOf) : answer));
 }
@@ -309,5 +321,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, creationsOf, noteCreation, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, noteAppCreated, appCreated, noteAppJudged, appJudged, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, creationsOf, noteAnswer, noteCreation, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, noteAppCreated, appCreated, noteAppJudged, appJudged, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };

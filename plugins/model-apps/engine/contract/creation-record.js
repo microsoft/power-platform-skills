@@ -1,18 +1,22 @@
 'use strict';
 // The creation record: a web resource in the solution that lists what builds created in it - tables, the links between them, process flows
 // and apps - each by the id the service answered its create with. This module is its shape and its rules, with no request and no clock.
-// The writer is build/writer/creation-record.js; nothing reads the record to decide anything. Who comes to read it takes an entry for what it says, and
-// a missing one for "not known": a list can lack entries for reasons no one sees (see the writer), so it never says whose a thing is NOT.
+// The writer is build/writer/creation-record.js; nothing reads the record to decide anything.
 //
 //   { "format": "model-apps-creation-record", "version": 1, "about": "<what it is, for whoever opens it>",
 //     "organization": "<organization id>", "solution": "<solution id>",
-//     "entries": [ { "kind": "table", "id": "<MetadataId>", "name": "contoso_task", "at": "2026-10-01T10:00:00.000Z", "run": "<build id>",
+//     "entries": [ { "kind": "table", "id": "<MetadataId>", "name": "contoso_task", "at": "2026-10-01T10:00:00.000Z",
+//                    "answeredAt": "2026-10-01T09:59:41.000Z", "run": "<build id>",
 //                    "appName": "contoso_tasks", "app": "<app id>" } ] }
 //
-// An entry whose `app` is null was written before its app was known. Only the build that made the thing, or the build whose own create made
-// the app, may name the app in it - never a build that merely finds an app of that name, which may be one made again since. `claim` is the
-// build that was about to create the app: it is written BEFORE that create, so that an entry a stopped build left behind says that its app may
-// have existed already, and no later build gives it another one. A create that is shown to have made nothing takes the claim back.
+// WHO COMES TO READ IT
+// - takes a missing entry for "not known": a list can lack entries for reasons no one sees (see the writer), so it never says whose a thing is NOT;
+// - takes `app: null` for "not known which app". `appName` is then only what the build was called for, and another app can have that name since. An app is named by
+//   the build that made the thing, or by a later one from the same workspace (state/creation-record-file.js), and by no other;
+// - must compare the thing's own creation time (CreatedOn) with the entry as well. An id can come back: an import or a restore makes a thing again under the id it
+//   had, and that one is not what the entry speaks of. `answeredAt` is the time on the service's own clock, in whole seconds, of the answer that acknowledged the
+//   create (its `Date` header): the thing was created no later than 2 seconds after it and no earlier than 10 minutes before. An entry without it (null) is "not known".
+//   `at` is the building machine's clock, for whoever reads the list, and is compared with nothing.
 const FORMAT = 'model-apps-creation-record';
 const VERSION = 1;
 const KINDS = Object.freeze(['app', 'flow', 'lookup', 'many-to-many', 'table']);
@@ -24,8 +28,8 @@ const guid = (value) => { const id = String(value === undefined ? '' : value).to
 const text = (value) => typeof value === 'string' && value !== '';
 const orNull = (value, ok) => value === null || ok(value);
 
-const wholeEntry = (e) => isRecord(e) && KINDS.includes(e.kind) && GUID.test(e.id) && text(e.name) && text(e.at) && GUID.test(e.run)
-  && orNull(e.appName, text) && orNull(e.app, (id) => GUID.test(id)) && (e.claim === undefined || GUID.test(e.claim));
+const isEntry = (e) => isRecord(e) && KINDS.includes(e.kind) && GUID.test(e.id) && text(e.name) && text(e.at) && (e.answeredAt === undefined || orNull(e.answeredAt, text)) && GUID.test(e.run)
+  && orNull(e.appName, text) && orNull(e.app, (id) => GUID.test(id));
 
 const newRecord = ({ organization, solution }) => ({ format: FORMAT, version: VERSION, about: ABOUT, organization, solution, entries: [] });
 
@@ -38,38 +42,27 @@ function parseRecord(json, { organization, solution }) {
   try { record = JSON.parse(json); } catch { return { problem: 'damaged' }; }
   if (!isRecord(record) || record.format !== FORMAT) return { problem: 'damaged' };
   if (Number.isInteger(record.version) && record.version > VERSION) return { problem: 'newer' };
-  if (record.version !== VERSION || !Array.isArray(record.entries) || !record.entries.every(wholeEntry)) return { problem: 'damaged' };
+  if (record.version !== VERSION || !Array.isArray(record.entries) || !record.entries.every(isEntry)) return { problem: 'damaged' };
   if (record.organization !== organization || record.solution !== solution) return { problem: 'foreign' };
   return { record };
 }
 
 /**
- * `record` with what this build has to say, or the same object when it says all of it already - so it can be applied again to whatever
- * another build wrote in between, and no entry of that build is lost.
- * @param {object} say `{ run, at, appName, created: [{ kind, id, name, ... }], app, appMade, claiming }` - `app` the app's id once it is
- *   known, `appMade` whether this build's own create made it, `claim` true when this build is about to send that create, false when it made nothing
+ * `record` with `entries` in it, or the same object when it holds them all already - so it can be applied again to whatever another build wrote in
+ * between, and no entry of that build is lost. What this `run` made takes the place of an older entry of the same kind and id: its create was answered, so
+ * the thing the older one spoke of was gone. An entry of an earlier run only comes in where there is none, and only gives its own twin the app.
  */
-function withCreations(record, { run, at, appName, created, app = null, appMade = false, claim }) {
+function withCreations(record, entries, run) {
+  const next = [...record.entries];
   let changed = false;
-  const known = new Set(record.entries.map((e) => `${e.kind}:${e.id}`));
-  const entries = [...record.entries];
-  for (const { kind, id, name, ...more } of created) {
-    if (known.has(`${kind}:${id}`)) continue;
-    known.add(`${kind}:${id}`);
-    entries.push({ kind, id, name, ...more, at, run, appName, app: null });
+  for (const e of entries) {
+    const at = next.findIndex((other) => other.kind === e.kind && other.id === e.id);
+    if (at < 0) next.push(e);
+    else if (next[at].run === e.run ? next[at].app === null && e.app !== null : e.run === run) next[at] = e;
+    else continue;
     changed = true;
   }
-  const next = entries.map((e) => {
-    if (e.app !== null || e.appName === null || e.appName !== appName) return e;
-    const own = e.run === run;
-    const open = e.claim === undefined || e.claim === run;
-    const { claim: _, ...rest } = e;
-    if (app && (own || (appMade && open))) { changed = true; return { ...rest, app }; }
-    if (claim === true && !app && e.claim === undefined) { changed = true; return { ...e, claim: run }; }
-    if (claim === false && e.claim === run) { changed = true; return rest; }
-    return e;
-  });
   return changed ? { ...record, entries: next } : record;
 }
 
-module.exports = { FORMAT, VERSION, KINDS, guid, newRecord, parseRecord, withCreations };
+module.exports = { FORMAT, VERSION, KINDS, guid, isEntry, newRecord, parseRecord, withCreations };

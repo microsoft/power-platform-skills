@@ -12,7 +12,8 @@ const { hasConfigurationDefinitions } = require('../../contract/configuration-ar
 const { provisionFieldSecurityProfiles } = require('./field-security-steps.js');
 const { settleHaltDebts } = require('./halt-debts.js');
 const { takePorts } = require('../../support/required-ports.js');
-const { causeChain, columnsMade, creationsOf, runStopped } = require('../../transport/write-outcome.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { columnsMade, creationsOf, noteAnswer } = require('../../transport/write-outcome.js');
 const { securityPhase } = require('./security.js');
 // A session's own place for what a build does with a write of it that was refused (transport/sdk-session.js REFUSED_WRITES; registered, so nothing is loaded for it).
 const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes');
@@ -67,6 +68,16 @@ const BUILD_STEPS = Object.freeze([
   step('publish', 'publish', publishStep),
 ]);
 
+// The solution's creation record (creation-record.js): a run whose own creates made something it lists keeps that in the workspace, step by step, and sends it once it is finished; a
+// finished run that made nothing looks once on the disk for what an earlier one still owes it. Any other loads and sends nothing for it, and it never throws.
+const hasCreations = ({ createdTables }) => createdTables instanceof Set && creationsOf(createdTables).created.length > 0;
+// The workspace's file of what this app's builds owe the record, or undefined where there is none and none is to be made, or the host keeps none.
+const recordFileOf = ({ spec, ports, opts }, { sol }) => (create) => {
+  try {
+    return ports.creationRecordFile && opts.env
+      ? ports.creationRecordFile.open({ workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env, solution: sol.uniqueName, app: spec.app ? appUniqueName(spec) : null, create }) : undefined;
+  } catch { return undefined; }
+};
 // Runs the steps in order, each to completion before the next, and stops at the first that throws or rejects.
 //
 // What this preserves: for the same answers from the environment, one build makes the same requests, records, progress events and
@@ -81,31 +92,20 @@ const BUILD_STEPS = Object.freeze([
 // reach the error. This is no promise that every piece of work the step started has finished: the forms phase reads its form
 // definitions through a fail-fast `Promise.all`, which can reject while sibling lookups are still running. That predates this table,
 // and those lookups read and note skips - they do not write the debt ledger.
-// Whether the invocation's own creates made something the solution's creation record lists; a run that made nothing loads and sends nothing for it.
-const hasCreations = ({ createdTables }) => createdTables instanceof Set && creationsOf(createdTables).created.length > 0;
-
-// The workspace's note that the record is saved and not published, where the host keeps one and there is one: a finished build that made nothing publishes it then.
-const savedRecordOf = ({ ports, opts }, { sol }) => (ports && ports.unpublishedRecord && opts.env
-  ? ports.unpublishedRecord.open({ workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env, solution: sol.uniqueName }) : undefined);
-
 async function driveBuildSteps(steps, callInputs, attemptState) {
-  let owed;
+  const openFile = recordFileOf(callInputs, attemptState);
   try {
-    for (const { id, run } of steps) {
+    for (const { run } of steps) {
       const pending = run(callInputs, attemptState);
       if (pending) await pending;
-      // The tables and their links are kept as soon as they are all made: a run killed after this leaves an account of them.
-      if (id === 'data-model' && hasCreations(attemptState)) await require('./creation-record.js').saveCreations(callInputs, attemptState);
+      if (hasCreations(attemptState)) require('./creation-record.js').keepCreations(callInputs, attemptState, openFile);
     }
-    if (hasCreations(attemptState)) await require('./creation-record.js').finishCreations(callInputs, attemptState);
-    else if ((owed = savedRecordOf(callInputs, attemptState))) await require('./creation-record.js').publishSaved(callInputs, attemptState, owed);
+    if (hasCreations(attemptState) || openFile(false) !== undefined) await require('./creation-record.js').finishCreations(callInputs, attemptState, openFile);
   } catch (err) {
     settleHaltDebts(err, attemptState.owed);
-    // What the attempt made before it stopped - unless the stop says that nothing may be sent or published after it.
-    if (hasCreations(attemptState)) {
-      const ends = runStopped(attemptState.createdTables) || causeChain(err).some((e) => e.stopsServiceWrites === true || e.code === 'APP_PIN_UNCONFIRMED');
-      await require('./creation-record.js').finishCreations(callInputs, attemptState, { send: !ends });
-    }
+    // A run that stopped sends nothing for it. A managed attempt can still have its window open, and counts every write that leaves in it as possibly its own
+    // (managed-bindings.js noteAttemptDispatch): one that was refused would then no longer be proven to have changed nothing, and the next build could not go on by itself.
+    if (hasCreations(attemptState)) require('./creation-record.js').keepCreations(callInputs, attemptState, openFile);
     if (attemptState.refusedEdits && attemptState.refusedEdits.length) await require('../../features/tables/new-metadata-lag.js').dropRefusedEdits(callInputs.provision, attemptState.refusedEdits);
     throw err;
   } finally {
@@ -161,7 +161,7 @@ function freshTableReadsStep(callInputs, attemptState) {
     const { createdTables, refusedEdits } = Object.assign(attemptState, { refusedEdits: [] });
     const later = (answer, verb, args, send, copyOf) => require('../../features/tables/new-metadata-lag.js').writeLater(answer, verb, args, send, { createdTables, refusedEdits, copyOf, warn: opts.warn, rules: LAG_RULES, takeLag: () => takePorts('freshTableReadsStep', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag });
     const slots = [callInputs.sdk, callInputs.provision].map((session) => session && session[REFUSED_WRITES]).filter(Boolean);
-    const retry = { later, hasNewMetadata: () => createdTables.size > 0 || columnsMade(createdTables).size > 0 };
+    const retry = { later, answered: (sent) => noteAnswer(createdTables, sent), hasNewMetadata: () => createdTables.size > 0 || columnsMade(createdTables).size > 0 };
     for (const slot of slots) slot.retry = retry;
     attemptState.endRefusals = () => { for (const slot of slots) if (slot.retry === retry) slot.retry = null; };
   }
