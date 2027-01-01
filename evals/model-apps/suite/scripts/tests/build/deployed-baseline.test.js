@@ -253,9 +253,10 @@ test('the build holds only what it reads of a baseline: each reader answers as i
     const whole = readBaseline(ws, { environment: ENV, appUniqueName: 'new_a' });
     assert.ok(whole && whole.sampleData && whole.webResources, 'the snapshot itself still records the whole spec');
     const held = baselineForBuild(whole);
-    assert.deepStrictEqual(Object.keys(held).sort(), ['__deployedIds', 'appShell', 'forms', 'pages', 'schemaText']);
+    assert.deepStrictEqual(Object.keys(held).sort(), ['__deployedIds', 'appShell', 'defaultViews', 'forms', 'pages', 'schemaText']);
     assert.deepStrictEqual(held.schemaText, { new_project: { description: 'Track work', columns: { new_name: 'Name', new_code: { 1033: 'Code', 1036: 'Code FR' } } } });
     assert.deepStrictEqual(JSON.parse(JSON.stringify(held.forms)), [{ entity: 'new_project', name: 'Project', description: 'The record.' }], 'what names a form and its text, never its layout');
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(held.defaultViews)), { entities: [{ schemaName: 'new_Project', primaryAttribute: { schemaName: 'new_Name' }, columns: [{ schemaName: 'new_Code', type: 'Text' }] }], relationships: [] }, 'what says which columns the last build gave the default views');
     assert.strictEqual(held.pages, whole.pages, 'the same objects, not copies');
     assert.deepStrictEqual([...chromeByTargetKey(held, {})], [...chromeByTargetKey(whole, {})]);
     assert.ok(chromeByTargetKey(held, {}).size > 0, 'the chrome is found through the recorded page id');

@@ -53,32 +53,58 @@ function namingUnsettled(err, ids) {
 }
 
 // The views of a table that was there before this run (default-view-additions.js): the whole set to those nobody touched, by the SDK as on a new table, and to the others the new columns
-// alone, added to the copy just fetched, so that what is there - its columns, their order and widths - is sent as it came. `owe` is told of each save as it is made.
+// alone, added to the copy just read, so that what is there - its columns, their order and widths - is sent as it came. `owe` is told of each save as it is made.
+// The copy of a default view to edit, by a plain fetch: one with an edit nobody has sent is kept by the SDK while the view is as it was read, and stops the build once it has changed
+// (LOCAL_EDITS_WOULD_BE_LOST). Nothing tells whose such an edit is. `clean`: the copy has none. A copy that names another table, or none, is never edited or sent; it stops as the SDK's own
+// enrichment does (build/writer/view-defs.js defaultViewStop), and is read anew where nothing but that name differs.
+async function copyToEdit(sdk, logical, id) {
+  for (const again of [false, true]) {
+    await familiesOf(sdk).session.fetchArtifact('view', id, ...(again ? [{ overwrite: true }] : []));
+    const copy = await familiesOf(sdk).session.getArtifact('view', id) || {};
+    const { changes } = await familiesOf(sdk).session.diffArtifact('view', id);
+    if (String(copy.entityLogicalName).toLowerCase() === logical) return { columns: copy.columns || [], clean: !changes.length };
+    const stop = (code, words) => Object.assign(new Error(`the ${words}`), { code });
+    if (changes.some((change) => change.pointer !== '/entityLogicalName')) throw stop('DEFAULT_VIEW_COPY_UNSENT_EDITS', `local copy of the default view ${id} of '${logical}' names '${copy.entityLogicalName}' and holds a change`);
+    if (again) throw stop('DEFAULT_VIEW_TABLE_UNRESOLVED', `server answered the default view ${id} of '${logical}' with returnedtypecode '${copy.entityLogicalName}'`);
+  }
+  return null;
+}
+
+// The one place where the server's copy is taken over the workspace's: after this step's own save was refused, over an edit this step made to a copy that had none. Left there, it would stop
+// every later build of the folder. Best effort: the refusal is what the build stops with.
+async function takeBack(sdk, id) {
+  try { await familiesOf(sdk).session.fetchArtifact('view', id, { overwrite: true }); } catch { /* the next build says it */ }
+}
+
 async function addToDefaultViews(sdk, logical, cols, plan, { authorViewIds, owe, settled }) {
   const updated = [];
   const saved = (id) => { updated.push(id); owe({ pendingPublish: [{ artifacts: [{ type: 'view', id }] }] }); };
-  // Over whatever copy the workspace holds: in a default view that is only what an earlier build meant to write, and after a refused save (412) a plain fetch would stop every later build.
-  const fetchAnew = (id) => familiesOf(sdk).session.fetchArtifact('view', id, { overwrite: true });
+  const refused = async (pushed, id, clean) => {
+    try { settled(pushed, id); } catch (error) {
+      if (clean && error.code === 'version-conflict') await takeBack(sdk, id);
+      throw error;
+    }
+  };
   if (plan.whole.length) {
     const others = [...plan.add.map((view) => view.id), ...plan.untouched];
+    const edited = (await familiesOf(sdk).session.listArtifacts('view')).filter((copy) => copy.isDirty).map((copy) => String(copy.id).toLowerCase());
     const record = await sdk.enrichDefaultViews(logical, cols, { excludeViewIds: [...authorViewIds, ...others], publish: false });
     owe(record);
-    for (const pushed of record.results || []) settled(pushed, pushed && pushed.id);
+    for (const pushed of record.results || []) await refused(pushed, pushed && pushed.id, !edited.includes(String(pushed && pushed.id).toLowerCase()));
     updated.push(...record.updated);
   }
   for (const { id, columns } of plan.add) {
-    await fetchAnew(id);
-    const shown = (await familiesOf(sdk).session.getArtifact('view', id) || {}).columns || [];
+    const { columns: shown, clean } = await copyToEdit(sdk, logical, id);
     const add = columns.filter((c) => !shown.some((have) => String(have.name).toLowerCase() === c.name));
-    if (!add.length) continue;
-    await sdk.updateElement('view', id, '/columns', [...shown, ...add.map((c, at) => ({ name: c.name, width: c.width, order: shown.length + at }))]);
+    if (!add.length && clean) continue;
+    if (add.length) await sdk.updateElement('view', id, '/columns', [...shown, ...add.map((c, at) => ({ name: c.name, width: c.width, order: shown.length + at }))]);
     const pushed = await sdk.pushArtifact('view', id);
     owe({ results: [pushed] }); // a save in doubt holds the table, as the SDK's own record does
-    settled(pushed, id);
+    await refused(pushed, id, clean);
     saved(id);
   }
   for (const id of plan.pending) { // saved by a build that stopped before its publish
-    await fetchAnew(id);
+    await familiesOf(sdk).session.fetchArtifact('view', id); // the publish needs a copy in the workspace
     saved(id);
   }
   return { updated, pendingPublish: updated.length ? [{ artifacts: [{ type: 'view', id: updated[0] }] }] : [] };

@@ -2120,14 +2120,15 @@ for (const route of ['engine', 'ambient']) {
     const { publication } = chartGroup(folder);
     assert.deepEqual([publication.state, publication.dispatchToken], ['owed', null]);
     const before = storeText(folder);
-    const reopened = await entryRun(t, route, spec, { folder, orgOf, argv: ['--non-interactive', '--allow-destructive'], extra: CHART_READ_REFUSED });
+    // With --publish: the table's publish is what reads the chart's layers. Without it, nothing of this rebuild publishes the table: its default views have nothing new, and are not written.
+    const reopened = await entryRun(t, route, spec, { folder, orgOf, argv: ['--non-interactive', '--allow-destructive', '--publish'], extra: CHART_READ_REFUSED });
     assert.notEqual(reopened.exit, 0);
     assert.match(reopened.stderr, /managed-publication-unverified — the saved and published layers of managed chart "contoso_project\/By Status" could not be read/);
     assert.equal(storeText(folder), before, 'every byte of the store as it was');
     assert.deepEqual(reopened.wire.filter((w) => w.method !== 'GET' && /savedqueryvisualizations|PublishXml/.test(w.url)), [], 'nothing written to the chart, nothing published');
   });
 
-  // The same old store reopened by a run with --publish. Its views' rewrite publishes their table, which covers the chart, so the
+  // The same old store reopened by a run with --publish. It publishes the table, which covers the chart, so the
   // publisher's assessment of that table reads the chart's layers before the send. Matching layers (this organisation answers a chart's
   // plain read by id with its saved row) settle the old entry `not-needed` with no dispatch before the send: the publish only carries the
   // chart, so its layers are not read after it. A never-published chart (its read answers 404 until a PublishXml names its table) is

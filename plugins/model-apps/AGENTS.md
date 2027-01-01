@@ -886,13 +886,18 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   (`engine/features/views/default-view-additions.js`; `default-view-additions.test.js`). The SDK's
   `enrichDefaultViews` sets the whole column list, which is right once, on a new table; repeated on every rebuild it
   reset a width somebody had changed and brought back a column somebody had taken out (measured live). What is new is
-  decided against the last build's spec (`last-applied.json`, through `baselineForBuild`'s `defaultViews`): a wanted
-  column that spec already had is not looked for, so an unchanged spec sends nothing. Otherwise one read of the saved
+  decided against the last build's spec (`last-applied.json`, through `baselineForBuild`'s `defaultViews`): a column
+  the last build gave these views (`defaultViewColumns` of that spec, its limit of six included) is not looked for, so
+  an unchanged spec sends nothing. Otherwise one read of the saved
   pair decides per view: still the platform's own layout — the SDK gives it the whole set (a first build that stopped);
-  a missing column this run made, or on a table the last build did not enrich — added at the end; saved and not
+  a missing column this run made, one the last spec had and the limit left out, or any on a table the last build did
+  not enrich — added at the end; saved and not
   published, with nothing missing — its table's publish is owed; any other missing column — left, in one warning,
   because nothing tells whether it was taken out (no record of a last build, or a column older than this run that the
-  record does not know: a co-maker's build, or this folder's that stopped). **A default view whose workspace copy names no table is never edited or sent** (the SDK's `enrichDefaultViews`, its stops answered by `defaultViewStop`,
+  record does not know: a co-maker's build, or this folder's that stopped). A local edit that was never sent is never
+  written over: the fetch is a plain one, so such a copy stops the step once the view has changed. Only after this
+  step's own save is refused, and only where the copy had no edit before it, the server's copy is taken, so the folder
+  is not stuck. **A default view whose workspace copy names no table is never edited or sent** (the SDK's `enrichDefaultViews`, its stops answered by `defaultViewStop`,
   `host/sdk-build.js`; `default-view-copy-real-bundle.test.js`). Measured live: a view of a table created moments
   before, read while the table is not yet in the answering server's metadata cache, comes back with
   `returnedtypecode: "none"`; the SDK's copy records that as its table, the save then carries returnedTypeCode 0 and is

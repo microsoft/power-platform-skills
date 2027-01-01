@@ -700,14 +700,18 @@ const freshTableBuild = async ({ answers = () => null, lookups = null, formLooku
         const found = tables.get(probed[1]);
         return found ? { status: 200, body: { LogicalName: found.logicalName, EntitySetName: found.entitySetName } } : { status: 404 };
       }
+      // The default views of a table that was there before are read by the build itself (engine/features/views/default-view-additions.js): that read meets the same answer.
+      const views = /^\/savedqueries\/.*canbedeleted.*returnedtypecode eq '([^']+)'/.exec(url);
+      const failure = views && failing(views[1]);
+      if (failure) return { status: failure.statusCode, body: failure.cause };
       return { status: 200, body: { value: [] } };
     },
   };
   const tries = {};
+  const failing = (logical) => { tries[logical] = (tries[logical] || 0) + 1; return answers(logical, tries[logical]); };
   const enrich = sdk.enrichDefaultViews;
   sdk.enrichDefaultViews = async (logical, ...rest) => {
-    tries[logical] = (tries[logical] || 0) + 1;
-    const failure = answers(logical, tries[logical]);
+    const failure = failing(logical);
     if (failure) throw failure;
     return enrich(logical, ...rest);
   };
@@ -786,7 +790,7 @@ test('transient auto-retry: the same answers for a table the build did not creat
     const { halt, events, tries } = await freshTableBuild(options);
     assert.ok(halt, `${label}: the build halted`);
     assert.strictEqual(events.filter((e) => e.status === 'retry').length, 0, `${label}: no retry`);
-    assert.strictEqual(tries[first], 1, `${label}: one save only`);
+    assert.strictEqual(tries[first], 1, `${label}: asked once`);
   };
   await final('a table that was there before the build', { existing: [first], answers: (logical) => (logical === first ? noTable() : null) });
   await final('the cache answer for a table that was there before the build', { existing: [first], answers: (logical) => (logical === first ? lagAnswer(notInCache(first), '0x80041102') : null) });

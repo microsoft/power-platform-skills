@@ -135,6 +135,67 @@ test('a new lookup of the spec is added as well', async () => {
   assert.deepEqual(shown(w), { 'Active Items': ['contoso_name 420', 'contoso_code 150', 'contoso_place 150', 'contoso_groupid 150'], 'Inactive Items': [...BUILT['Inactive Items'], 'contoso_groupid 150'] });
 });
 
+// Off (the new columns told from every column the last spec declared): 2.31.1 shows the seventh once it comes first, and this said and did nothing.
+test('a column the last build left out, for it shows six besides the name, is new once the spec moves it up: it is added, and all that is there stays', async () => {
+  const w = world();
+  const names = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+  const ordered = (list) => specOf((_, item) => { item.columns = list.map((name) => column(name)); });
+  ok(await build(w, ordered(names)));
+  const six = ['contoso_name 300', ...names.slice(0, 6).map((name) => `contoso_${name} 150`)];
+  assert.deepEqual(shown(w)['Active Items'], six);
+  await change(w, 'Active Items', without('contoso_two'));
+  const run = ok(await build(w, ordered(['seven', ...names.slice(0, 6)])));
+  assert.deepEqual(shown(w), { 'Active Items': [...six.filter((c) => !c.includes('two')), 'contoso_seven 150'], 'Inactive Items': [...six, 'contoso_seven 150'] });
+  assert.deepEqual(said(run), []);
+});
+
+// An edit of the workspace's copy that was never sent, whoever made it. Off (the server's copy taken over it): it is gone, and nobody is told.
+const copyOf = (w, name) => path.join(w.folder.workspaceDir, 'views', `${viewOf(w, name).id}.json`);
+const workspaceSdk = async (w) => {
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(w.folder.workspaceDir), instanceUrl: w.env.org.origin, languageCode: 1033, httpClient: w.folder.client });
+  await sdk.initWorkspace();
+  return sdk;
+};
+const editCopy = async (w, edits = { '/description': 'Written by hand' }) => {
+  const [sdk, { id }] = [await workspaceSdk(w), viewOf(w, 'Active Items')];
+  await sdk.fetchArtifact('view', id, { overwrite: true });
+  for (const [pointer, value] of Object.entries(edits)) await sdk.updateElement('view', id, pointer, value);
+};
+test('an edit of the local copy that was never sent, of a view that has changed since, is not written over: the build stops, as before, and the copy is kept', async () => {
+  const w = world();
+  ok(await build(w, specOf()));
+  await editCopy(w);
+  await change(w, 'Active Items', wider('contoso_code'));
+  const before = fs.readFileSync(copyOf(w, 'Active Items'), 'utf8');
+  const run = await build(w, withColumn('size'));
+  assert.equal(run.halt && run.halt.code, 'LOCAL_EDITS_WOULD_BE_LOST', run.halt ? run.halt.message : 'the build went on');
+  assert.equal(fs.readFileSync(copyOf(w, 'Active Items'), 'utf8'), before);
+  assert.deepEqual(shown(w)['Active Items'], ['contoso_name 300', 'contoso_code 420', 'contoso_place 150']);
+});
+
+test('an edit of the local copy that was never sent, of a view that is as it was read, goes out with the new column, as before', async () => {
+  const w = world();
+  ok(await build(w, specOf()));
+  await editCopy(w);
+  ok(await build(w, withColumn('size')));
+  assert.equal(viewOf(w, 'Active Items').data.description, 'Written by hand');
+  assert.deepEqual(shown(w)['Active Items'], [...BUILT['Active Items'], 'contoso_size 150']);
+});
+
+// Read while the service did not know the table yet, such a copy names none, and no save of it is ever taken (default-view-copy-real-bundle.test.js).
+test('a local copy that names no table is never sent: read anew when nothing else differs, and a stop that keeps it when it holds an edit', async () => {
+  const w = world();
+  ok(await build(w, specOf()));
+  await editCopy(w, { '/entityLogicalName': 'none', '/description': 'Written by hand' });
+  const before = fs.readFileSync(copyOf(w, 'Active Items'), 'utf8');
+  const run = await build(w, withColumn('size'));
+  assert.equal(run.halt && run.halt.code, 'workspace-copy-unsent-edits', run.halt && run.halt.message);
+  assert.equal(fs.readFileSync(copyOf(w, 'Active Items'), 'utf8'), before);
+  await editCopy(w, { '/entityLogicalName': 'none' });
+  ok(await build(w, withColumn('room')));
+  assert.deepEqual(shown(w)['Active Items'], [...BUILT['Active Items'], 'contoso_room 150']);
+});
+
 const tellsOfIt = (run, names, columns) => {
   const lines = said(run);
   assert.equal(lines.length, 1, lines.join('\n'));
@@ -239,7 +300,8 @@ for (const [what, fetch] of [['added to', null], ['given the whole set', 'whole'
     assert.ok(shown(w)['Active Items'].includes(width), 'the change is kept');
     assert.ok(!shown(w, 'published')['Active Items'].includes(width), 'and is not live');
     assert.equal(run.sent.filter((r) => (r.xml || '').includes(`<entity>${ITEM}</entity>`)).length, 0);
-    // The next build is not stopped by the copy that was refused, and keeps the change.
+    // This build's own edit is out of the workspace's copy again: the next build is not stopped by it, and keeps the change.
+    assert.deepEqual((await (await workspaceSdk(w)).diffArtifact('view', viewOf(w, 'Active Items').id)).changes, []);
     ok(await build(w, withColumn('colour')));
     assert.ok(shown(w)['Active Items'].includes(width));
   });
@@ -276,6 +338,10 @@ test('the build takes the same two views for the default ones as the SDK does', 
     ['one that may be deleted', () => edit(active, { canbedeleted: { Value: true } }), 0],
     ['one made an hour later', () => edit(active, { createdon: '2026-10-01T01:00:00Z' }), 0],
     ['one with a second condition', () => inFetch(active, '</filter>', '<condition attribute="contoso_code" operator="not-null" /></filter>'), 0],
+    ['one whose condition is on a joined table', () => { inFetch(active, /<filter[\s\S]*<\/filter>/, ''); inFetch(active, '</entity>', join(' link-type="outer"').replace('</link-entity>', '<filter type="and"><condition attribute="statecode" operator="eq" value="0" /></filter></link-entity>')); }, 0],
+    ['one whose condition names a table, even as an empty name', () => inFetch(active, 'attribute="statecode"', 'entityname="" attribute="statecode"'), 0],
+    ['one whose condition is in a filter inside its filter', () => { inFetch(active, '<filter type="and">', '<filter type="and"><filter type="and">'); inFetch(active, '</filter>', '</filter></filter>'); }, 2],
+    ['one with a joined table inside a joined table', () => inFetch(active, '</entity>', join(' link-type="outer"').replace('</link-entity>', '<link-entity name="contoso_group" from="contoso_groupid" to="contoso_groupid" link-type="outer" alias="h" /></link-entity>')), 2],
     ['one with an outer join', () => inFetch(active, '</entity>', join(' link-type="outer"')), 2],
     ['one with an inner join', () => inFetch(active, '</entity>', join(' link-type="inner"')), 0],
     ['one with a join that names no type', () => inFetch(active, '</entity>', join('')), 0],
@@ -289,4 +355,16 @@ test('the build takes the same two views for the default ones as the SDK does', 
     assert.deepEqual([ours.length, ours], [found, [...updated].sort()], what);
   }
   for (const id of ['abcdef00-0000-4000-8000-0000000000a1', 'abcdef00-0000-4000-8000-0000000000a2']) rows.delete(id);
+});
+
+test('two views whose row state is that of a joined table are not the default ones: a rebuild with a new column writes neither', async () => {
+  const w = await fresh();
+  for (const [name, state] of [['Active Items', 0], ['Inactive Items', 1]]) {
+    const view = viewOf(w, name);
+    const fetchxml = view.data.fetchxml.replace(/<filter[\s\S]*<\/filter>/, '').replace('</entity>', `<link-entity name="contoso_group" from="contoso_groupid" to="contoso_groupid" link-type="outer" alias="g"><filter type="and"><condition attribute="statecode" operator="eq" value="${state}" /></filter></link-entity></entity>`);
+    for (const layer of ['data', 'published']) view[layer] = { ...view[layer], fetchxml };
+  }
+  const run = ok(await build(w, withColumn('joined')));
+  assert.deepEqual(shown(w), BUILT);
+  assert.equal(ofDefaultViews(w, run).filter((r) => r.startsWith('PATCH')).length, 0);
 });
