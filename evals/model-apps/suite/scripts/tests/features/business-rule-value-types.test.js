@@ -13,7 +13,7 @@ const { literalFor, ruleValues } = require('../../../../../../plugins/model-apps
 const { canonicalJson } = require('../../../../../../plugins/model-apps/engine/contract/canonical.js');
 const { createWorkflowWire, ORIGIN } = require('../helpers/workflow-wire.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
-const { COLUMNS, specWith, when, ruleOf, declared, PATHS, ownRead, build, textOf, comparisons, writtenValues, sentBy, notesOf } = require('../helpers/rule-values.js');
+const { COLUMNS, specWith, when, ruleOf, declared, PATHS, ownRead, build, textOf, comparisons, writtenValues, sentBy, notesOf, verifyOver } = require('../helpers/rule-values.js');
 
 const KINDS = [
   ['a whole number', 'new_Count', 42, '5', '42'],
@@ -251,6 +251,40 @@ test('a column kind nobody measured is left as it was, and the spec check says w
   assert.deepEqual(literalFor(when('new_big', '5', { dataType: 'Integer' }), { type: 'BigInt' }, 'Equals').code, '5');
   for (const operator of ['On', 'NotOn', 'IsLessThan']) assert.deepEqual(notesOf(ruleOf({ field: 'new_due', operator, value: '2026-03-15' })), []);
 });
+
+test('On and NotOn with a time in the value: the spec check names the rule, the column and the day to write, and says what to do about a rule that is there', () => {
+  const noteOf = (operator, value, { shape = (r) => r, ...more } = {}) => notesOf(shape(ruleOf({ field: 'new_due', operator, value, ...more })));
+  const kept = '. A rule that is there already keeps its value: to change it, delete the rule in Maker and build again';
+  for (const value of ['2026-03-15T10:30:00Z', '2026-03-15T10:30', '2026-03-15 10:30:00', '2026/3/15T10:30:00.500Z', '2026-03-15T23:30:00-05:00']) {
+    assert.deepEqual(noteOf('On', value), [`business rule 'A rule': the condition on 'new_due': 'On' compares the day, and with a time in its value it can match no record: write 2026-03-15${kept}`], value);
+  }
+  assert.match(noteOf('NotOn', '2026-03-15T10:30:00Z')[0], /'NotOn' compares the day, and with a time in its value it can match every record: write 2026-03-15\. /);
+  // A declared rule follows the spec, so nothing has to be deleted.
+  assert.match(noteOf('On', '2026-03-15T10:30:00Z', { shape: declared })[0], /: write 2026-03-15$/);
+  assert.match(noteOf('On', '2026-03-15T10:30:00Z', { dataType: 'String' })[0], /^business rule 'A rule': .*leave dataType out\. 'On' compares the day/, 'neither note hides the other');
+  // The value it names is one it is quiet about, and a moment is compared with the other operators.
+  for (const [operator, value] of [['On', '2026-03-15'], ['NotOn', '2026-03-15'], ['Equals', '2026-03-15T10:30:00Z'], ['IsGreaterThan', '2026-03-15T10:30:00Z']]) assert.deepEqual(noteOf(operator, value), [], `${operator} ${value}`);
+  const bad = noteOf('On', 'today');
+  assert.match(bad[0], /"today" is not a date: write it as 2026-03-15\. A build does not create/, 'the form with a time is not offered for On');
+});
+for (const [path, shape] of PATHS) {
+  test(`${path} with On and a time is created as it is written; the build warns when only the environment knew the column, and never about a rule that is there`, async () => {
+    const rule = shape(ruleOf({ field: 'new_due', operator: 'On', value: '2026-03-15T10:30:00Z' }));
+    const columns = COLUMNS.map(({ type, ...c }) => (c.schemaName === 'new_due' ? c : { ...c, type }));
+    const said = (b) => b.warnings.filter((w) => /compares the day/.test(w));
+    for (const [spec, times] of [[specWith([rule]), 0], [specWith([rule], { columns }), 1]]) { // 0: the spec check has said it
+      const made = await sentBy(spec, { deployed: { new_due: 'DateTime' } });
+      assert.deepEqual(made.sent, [['new_due', '2', '2026-03-15T10:30:00']]);
+      assert.equal(said(made).length, times, made.warnings.join('\n'));
+      if (times) assert.equal(said(made)[0], 'business rule "A rule" on new_ticket: the condition on \'new_due\': \'On\' compares the day, and with a time in its value it can match no record: write 2026-03-15');
+      const again = await build(spec, { wire: made.wire, dir: made.dir, deployed: { new_due: 'DateTime' } });
+      assert.equal(again.err, undefined, textOf(again.err));
+      assert.deepEqual([again.creates.length, said(again)], [0, []]);
+      const checks = await verifyOver(made.wire, spec, { dir: made.dir, deployed: { new_due: 'DateTime' } });
+      assert.ok(checks.checks.length && checks.checks.every((c) => c.ok !== false) && !/compares the day/.test(JSON.stringify(checks.checks)), JSON.stringify(checks.checks));
+    }
+  });
+}
 
 test('an operator that compares text, on a column that holds none, and an empty value of an action are left out and named', async () => {
   for (const [field, operator] of [['new_Count', 'Contains'], ['new_rate', 'BeginsWith'], ['new_done', 'On']]) {

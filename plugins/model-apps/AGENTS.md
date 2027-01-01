@@ -689,6 +689,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   with a value for that column is left out, and the next build creates it. `dataType` counts only for a column of a kind that has no code here. The code is kept beside the rule, never in it: a
   declared rule's hash and edits compare what the maker wrote. Dates are compared as moments (`comparableDate`), since the platform gives one back in another form. A choice named by its label takes the number the ENVIRONMENT gives that label (one request per table, only when a rule that is created
   names one), from a complete list only; with two options of that label, or none, the rule is left out, never guessed.
+  `On` and `NotOn` compare the day: with a time in the value `On` matched no record (live-measured), so the spec check, or the build of a new rule whose column only the environment knows, warns and names the day to
+  write. The value is sent as written, and a rule that is there is not judged for it.
   **A new rule that cannot be written right is left out** (`newRuleProblems`, `build/writer/business-rule-values.js`), and the build goes on: named by the spec check (a warning), at the end of the build
   (`printRulesLeftOut`) and in `result.skipped.rulesLeftOut`, and `unverified` for verify. On its own verify cannot know who left it out or deleted it, so it says only that it is not there and that this version
   leaves such a rule out. What the SDK cannot write is one switch, `BUNDLED_SDK.typesActionValues`: the vendored SDK writes every ACTION value as text, which for some columns stops records from being saved

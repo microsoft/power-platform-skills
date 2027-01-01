@@ -83,10 +83,11 @@ function createRuleTyper({ spec, client, warn = () => {}, madeThisRun = () => fa
     const declared = declaredColumnTypes(spec, table);
     const { columns, known, differ, why } = await deployedOf(table, names);
     for (const d of differ) sayOnce(differText(table, d));
+    const typeAt = (map, name) => (map.get(name) || {}).type;
     // What the spec alone shows was said by the spec check; only what the environment adds is said here.
     for (const { node, what, operator } of ruleLiterals(rule)) {
       const name = lower(node.field);
-      const { note } = known.has(name) && columns.get(name) !== declared.get(name) ? literalFor(node, columns.get(name), operator) : {};
+      const { note } = known.has(name) && typeAt(columns, name) !== typeAt(declared, name) ? literalFor(node, columns.get(name), operator) : {};
       if (note) sayOnce(`business rule "${rule.name}" on ${table}: ${what}: ${note}`);
     }
     const isLive = (column, name) => known.has(name) && column && column.type === 'Choice' && !(column.own && madeThisRun(table));

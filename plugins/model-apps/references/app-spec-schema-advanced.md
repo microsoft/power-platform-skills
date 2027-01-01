@@ -292,6 +292,10 @@ picked by its row id. Nothing else about the button changes, and a row is never 
   floating point or currency amount as `1234.5`, yes/no as `true` or `false`, a choice by its number or
   its label, and a date as `2026-03-15` or `2026-03-15T10:30:00Z`. A label is looked up in the
   environment; for one that two options share, write the number.
+- **`On` and `NotOn` compare the day: write only the day**, `2026-03-15`, also for a column that holds a
+  time. With a time in its value, `On` can match no record, so the rule never acts. The spec check and
+  the build of a new rule warn and name the value to write; the value is sent as you wrote it. For a
+  moment, use `Equals`, `IsGreaterThan` and the like, which take the time.
 - **A new rule that cannot be written right is left out, and the build goes on.** That is a rule with a
   value that is none of its column's, a label nobody can place, a text on a lookup, a choice compared
   with anything but `Equals`, `DoesNotEqual`, `ContainsData` or `DoesNotContainData`, a text operator

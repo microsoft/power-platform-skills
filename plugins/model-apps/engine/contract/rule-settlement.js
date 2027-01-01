@@ -212,9 +212,12 @@ function dateParts(text) {
   const offset = (zone.startsWith('-') ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
   return { date, time, seconds, fraction, zone, utc: new Date(at.getTime() - offset * 60000).toISOString().slice(0, 19) };
 }
+// Live-measured: with a time of day in its value, On matched no record, on a user-local and on a time-zone-independent column; with the day
+// alone it acts. NotOn is its negative. The value is sent as it is written all the same: which day is meant is the maker's to say.
+const BY_DAY = ['On', 'NotOn'];
 function dateText(text, condition) {
   const parts = dateParts(text);
-  if (!parts) return { problem: 'is not a date: write it as 2026-03-15, or as 2026-03-15T10:30:00Z with a time' };
+  if (!parts) return { problem: `is not a date: write it as 2026-03-15${BY_DAY.includes(condition) ? '' : ', or as 2026-03-15T10:30:00Z with a time'}` };
   const { date, time, seconds, fraction, zone, utc } = parts;
   if (!time) return { text: date };
   const z = zone && !condition ? 'Z' : '';
@@ -226,6 +229,7 @@ function comparableDate(text) {
   const parts = dateParts(String(text).trim());
   return parts ? `${parts.utc}${parts.fraction.replace(/\.?0+$/, '')}` : text;
 }
+// `condition`: the operator of a condition; null for an action.
 function textFor(raw, code, column, condition) {
   const text = raw.trim();
   if (code === '0') {
@@ -369,13 +373,17 @@ function literalFor(node, column, operator) {
   if (operator !== null && !keepsType(values.code, operator)) {
     return { ...authored, cannot: `'${operator}' compares text, and the column holds ${values.words}: use ${OPERATORS[values.code].join(', ')}` };
   }
-  const { text = authored.text, problem } = values.code === '14' ? {} : textFor(authored.text, values.code, column, operator !== null);
+  const { text = authored.text, problem } = values.code === '14' ? {} : textFor(authored.text, values.code, column, operator);
   const literal = { ...authored, code: values.code, text, ...(problem ? { cannot: `"${node.value}" ${problem}` } : {}) };
   if (values.code === '10' && !problem && column.numbers && !column.numbers.includes(Number(text)) && column.named(authored.text.trim()).length) {
     literal.note = `"${node.value}" is the label of an option and the number of none, and is sent as a number: write the number of the option`;
   }
   if (node.dataType !== undefined && authored.code !== values.code) {
     literal.note = `dataType "${node.dataType}" does not fit the column, which holds ${values.words}. The column decides; ${values.token ? `write dataType "${values.token}" or leave it out` : 'leave dataType out'}`;
+  }
+  if (values.code === '2' && !problem && BY_DAY.includes(operator)) {
+    const { date, time } = dateParts(authored.text.trim());
+    if (time) Object.assign(literal, { byDay: true, note: `${literal.note ? `${literal.note}. ` : ''}'${operator}' compares the day, and with a time in its value it can ${operator === 'On' ? 'match no record' : 'match every record'}: write ${date}` });
   }
   return literal;
 }
@@ -542,7 +550,7 @@ function storedRuleAdvice(rule, faults, on = true) {
 function ruleValueNotes(spec, rule) {
   const columns = declaredColumnTypes(spec, rule.entity);
   const literalOf = ruleValues(rule, columns);
-  const notes = ruleLiterals(rule).filter(({ node }) => literalOf(node).note).map(({ node, what }) => `${what}: ${literalOf(node).note}`);
+  const notes = ruleLiterals(rule).filter(({ node }) => literalOf(node).note).map(({ node, what }) => `${what}: ${literalOf(node).note}${literalOf(node).byDay && !isDeclaredRule(rule) ? '. A rule that is there already keeps its value: to change it, delete the rule in Maker and build again' : ''}`);
   // A value that is missing is an error of its own.
   const left = ruleLiterals(rule).some(({ node }) => node.value === undefined || node.value === null) ? null : newRuleProblems(rule, literalOf);
   if (left) return [...notes, `${left.why}. A build does not create this rule. ${left.advice}`];
