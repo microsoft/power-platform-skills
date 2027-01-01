@@ -1823,7 +1823,7 @@ test('a flow whose delete is refused is switched on again, and the error says ho
   for (const [what, wasOn, comesBack, says] of [
     ['on before', true, true, /The flow and its table stay\. It is switched on again, as it was\.$/],
     ['on before, and the switch fails', true, false, /could NOT be switched on again \(.*503.*\): switch it on in Power Apps\.$/],
-    ['off before', false, true, /referenced by 2 other components\.$/],
+    ['off before', false, true, /It was off before this teardown, and is left so; an earlier teardown may have switched it off\..*switch it on in Power Apps\.$/],
   ]) {
     const sdk = flowWorld([inUse()], wasOn ? 1 : 0);
     const update = sdk.updateRecord;

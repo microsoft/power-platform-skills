@@ -96,6 +96,7 @@ const { errMsg } = require('../support/err-msg.js');
 const { createPageOwnershipRecords } = require('../state/page-ownership-records.js');
 const { takePorts } = require('../support/required-ports.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../features/app/app-sitemap-dangling.js');
+const { flowEnds } = require('./flow-ends.js');
 const { guardedHandlers, tableProvenGone, goneTables, findStep, stillGone, foundAfterAll, pinnedFormGone } = require('./guarded.js');
 const { switchOtherMainFormsOn } = require('./stock-main-form.js');
 const deleteRuleRow = (...args) => require('./rule-delete.js').deleteRuleRow(...args); // only a teardown with a business rule loads it
@@ -183,25 +184,7 @@ async function deleteFlowResendingLostTransaction(sdk, item, wait) {
   }
 }
 
-// A delete the platform REFUSED: it answered, and the row is there. (A 404 says it is gone; a 408 and a 429 say nothing of the delete.)
-const isRefusal = (err) => { const status = httpStatus(err); return status >= 400 && status < 500 && ![404, 408, 429].includes(status); };
-
-// A flow whose delete was refused is switched on again: it had to be switched off for the delete, and it stays off otherwise. Measured live: another app
-// uses the flow's table (its navigation, or a view), and the delete answers
-//   HTTP 400 {"error":{"code":"0x8004f01f","message":"... cannot be deleted because it is referenced by 2 other components. ..."}}
-// The answer is the refusal's own error, which says how the flow was left.
-async function flowSwitchedOnAgain(sdk, item, refused) {
-  let left = 'It is switched on again, as it was.';
-  try {
-    await sdk.updateRecord('workflow', item.id, { statecode: 1, statuscode: 2 });
-  } catch (error) {
-    left = `It had to be switched off for the delete and could NOT be switched on again (${errMsg(error)}): switch it on in Power Apps.`;
-  }
-  const e = new Error(`${errMsg(refused).replace(/[.\s]+$/, '')}. The flow and its table stay. ${left}`);
-  e.cause = refused;
-  e.statusCode = httpStatus(refused);
-  return e;
-}
+const { isRefusal, flowLeft, flowUnknown } = flowEnds({ httpStatus, isNotFound }); // what becomes of a flow whose delete did not go through
 
 // The refusal of a form delete that would leave its table with no active Main form: HTTP 400, whose body is
 //   {"error":{"code":"0x8004F661","message":"This operation can\u2019t be completed. You must have at least one active Main form."}}
@@ -885,14 +868,15 @@ function createTeardownApply(ports) {
         // additionally owns a backing TABLE (logical name = the workflow's uniquename) that the
         // platform creates on activation and removes with the process - so this delete is what cleans
         // that up too, and skipping it would strand a table this app created.
-        let switchedOff = false;
+        let off = 'before';
         if (item.statecode === 1) {
-          try { await sdk.updateRecord('workflow', item.id, { statecode: 0, statuscode: 1 }); switchedOff = true; } catch { /* fall through: the delete below reports the real failure */ }
+          // A failure falls through: the delete below reports the real one.
+          try { await sdk.updateRecord('workflow', item.id, { statecode: 0, statuscode: 1 }); off = 'done'; } catch (e) { off = isRefusal(e) ? 'refused' : 'unanswered'; }
         }
         try {
           return await deleteFlowResendingLostTransaction(sdk, item, wait);
         } catch (e) {
-          if (switchedOff && isRefusal(e)) throw await flowSwitchedOnAgain(sdk, item, e);
+          if (isRefusal(e)) throw await flowLeft(sdk, item, e, off);
           // Because the delete cascades a TABLE drop, it is slow - MEASURED live at longer than the
           // client's 60s HTTP timeout on two of three runs. The server keeps working after the client
           // gives up, so a timeout here says nothing about whether the flow was removed; reporting it
@@ -903,7 +887,7 @@ function createTeardownApply(ports) {
           // meaning), POLL for the row to disappear and let the environment decide the verdict.
           // A single re-read still sees the row: it may not disappear until 1-2 minutes after the timeout.
           const transport = /timed out|timeout|socket hang up|ECONNRESET|ETIMEDOUT|Transport failure/i.test(String((e && e.message) || ''));
-          if (!transport) throw e;
+          if (!transport) throw flowUnknown(e, off);
           // Bounded by ATTEMPTS, not by wall-clock. A time-based deadline cannot be shortened by a test
           // that stubs the sleep, so the "row never disappears" case would genuinely block a unit test
           // for the full budget - which it did, taking the suite from 28s to 242s.
@@ -919,7 +903,7 @@ function createTeardownApply(ports) {
               rows = [{ unknown: true }];
             }
             if (!(rows || []).length) return undefined;
-            if (attempt >= POLL_ATTEMPTS) throw e;
+            if (attempt >= POLL_ATTEMPTS) throw flowUnknown(e, off);
             await wait.wait(POLL_INTERVAL_MS);
           }
         }

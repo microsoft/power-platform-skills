@@ -42,6 +42,8 @@ const EFFECT_MODULES = [
   'engine/teardown/guarded.js', 'engine/teardown/stock-main-form.js',
   // The delete of a business rule's row, which reads the row before it sends it again: named only inside the handler table.
   'engine/teardown/rule-delete.js',
+  // What becomes of a flow whose delete did not go through, which reads and writes its row, named only inside the handler table.
+  'engine/teardown/flow-ends.js',
 ];
 
 // The files of the runner, by their path in the plugin: the binding first, then the pure halves it binds.
@@ -82,10 +84,11 @@ const PURE = new Map([
   ['stillGone', 'judges what the find of a step already answered against the tables read as gone; no I/O'],
   ['goneTables', 'keeps what a read said of a table, and moves the step of a table read as gone behind the rest of the plan; no I/O'],
   ['foundAfterAll', 'makes the error a step stops with; no I/O'],
+  ['flowEnds', 'makes what ends a flow\'s failed delete, over the two readings of an error it is handed; what it returns is a sink'],
   ['createPageOwnershipRecords', 'makes the record functions over the ports it is handed, reading and writing nothing itself; what it returns is a sink'],
 ]);
 // Imports in PURE that make functions over ports: what they return reads or writes, so each name destructured from it is a sink.
-const MAKERS = new Set(['createPageOwnershipRecords']);
+const MAKERS = new Set(['createPageOwnershipRecords', 'flowEnds']);
 const HANDLER_CALLS = new Set(['resolve', 'del', 'confirmAbsent']);
 const NOT_CALLS = new Set(['async', 'function', 'if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'await', 'void', 'in', 'of', 'instanceof']);
 

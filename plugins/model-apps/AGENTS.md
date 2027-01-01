@@ -1530,14 +1530,20 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   STAYS (`existing: true`, not declared, not custom, or managed) no other form is switched on or made the default: a Main form of the spec
   that is the default or the last active one, saved or published, is kept, with every step whose part its FormXML names (web
   resource, role, relationship, quick view, view, chart) and the tables those need, each as a `(kept — …)` skip, and the solution with
-  them; the run is `ok`. A kept table's own Main forms are judged the same way. (3) A process flow's step names the backing table that
+  them; the run is `ok`. The spec's forms on one table are judged together, by what is left once the others of them are gone: of two that are
+  the only ones on, the default one stays, else the first of the spec. A kept table's own Main forms are judged the same way. (3) A process flow's step names the backing table that
   goes with it (`deleted.processFlowTables`). A read that fails, is cut short or lacks the flag asked for refuses the run with nothing
-  sent: `undefined` is not `false`. On a table the run deletes, too, no form is made the default: Dataverse deletes a default form, and makes no other one the
-  default (measured live). `stock-main-form.js` switches forms on in one case only: on a table the run deletes, those this app's build
-  switched off itself (`deactivateOtherMainForms`). Ours would else be the last one on, which Dataverse does not delete, and a sub-grid on it
-  and the lookup behind that sub-grid would each keep the other's table. **A flow whose delete is refused is switched on again**: it has to be
+  sent: `undefined` is not `false`. A table that is not there (a build that stopped early, a teardown run again) is no failure, and only the list of
+  tables proves it, as for the steps (`tableProvenGone`); answers that contradict each other, as they do for some seconds after a delete, are asked for
+  again a few times first. On a table the run deletes, too, no form is made the default: Dataverse deletes a default form, and makes no other one the
+  default (measured live). `stock-main-form.js` switches a form on in one case only: on a table the run deletes, one of those this app's build
+  switched off itself (`deactivateOtherMainForms`) when none is on. Ours would else be the last one on, which Dataverse does not delete, and a sub-grid on
+  it and the lookup behind that sub-grid would each keep the other's table. Which forms the build switched off is not recorded, so it can be somebody
+  else's: the run notes it before it sends, and when the table then stays, for whatever reason, `run.js` switches exactly that form off again (through
+  `guard.undo`, which a stopped run still does) and names one it could not. **A flow whose delete is refused is switched on again**: it has to be
   switched off for the delete, and the platform leaves it off (measured live: another app uses the flow's table, 400); the step fails and says how
-  the flow was left. A stand-in SDK in a test answers these reads through `tests/helpers/teardown-preflight-answers.js`; the behaviour is
+  the flow was left (`flow-ends.js`). A switch-off that got no answer is read back first, and a flow that was off before the run is not switched on: both
+  say that it may be off and how to switch it on. A stand-in SDK in a test answers these reads through `tests/helpers/teardown-preflight-answers.js`; the behaviour is
   pinned in `teardown-preflight-real-bundle.test.js`. A business rule is TWO rows (the definition and
   the activated copy the platform makes of it), deleted in that order, and the copy can no longer be deleted
   once its table is gone (400 `0x80041102`), so **a table whose business-rule step failed is kept** (see the

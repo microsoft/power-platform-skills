@@ -309,3 +309,34 @@ test('forms switched on for a table that is then not deleted are switched off ag
     });
   }
 });
+
+test('a flow whose switch-off got no answer is switched on again when the delete is refused, or the step says that it may be off', async (t) => {
+  for (const [what, readBack, on, says] of [
+    ['the row says it is off', null, 1, /switched on again, as it was/],
+    ['the row can not be read', () => json({ error: { code: '0x80040220', message: 'denied' } }, 403), 0, /may be switched off.*[Ss]witch it on in Power Apps/],
+  ]) {
+    await t.test(what, async () => {
+      const world = await built(specOf({ businessProcessFlows: [{ ...FLOW, entity: 'contoso_ticket', name: 'Handle ticket' }] }));
+      const flow = () => world.org.find('workflows', (row) => row.name === 'Handle ticket' && Number(row.type) === 1)[0];
+      assert.equal(flow().statecode, 1);
+      let lost = false;
+      world.org.answer = async (req, real) => {
+        const path = at(req);
+        if (!path.startsWith('/workflows')) return undefined;
+        if (req.method === 'PATCH' && !lost) { await real(); lost = true; return json({ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, 500); }
+        if (req.method === 'DELETE') return json(IN_USE, 400);
+        return lost && readBack && req.method === 'GET' ? readBack() : undefined;
+      };
+      const { result } = await teardown(world);
+      assert.equal(result.ok, false);
+      assert.match(result.errors[0].message, says);
+      assert.equal(flow().statecode, on);
+      if (on) return;
+      // Run again: a flow that is off already may have been switched off by the run before. It is not switched on on a guess.
+      world.org.answer = (req) => (req.method === 'DELETE' && at(req).startsWith('/workflows') ? json(IN_USE, 400) : undefined);
+      const again = await teardown(world);
+      assert.match(again.result.errors[0].message, /was off before this teardown.*an earlier teardown may have switched it off.*[Ss]witch it on in Power Apps/);
+      assert.equal(flow().statecode, 0);
+    });
+  }
+});

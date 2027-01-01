@@ -919,7 +919,8 @@ each line saying why. The run still succeeds. Tell the user to do what the line 
 form the default, or switch one on and publish it) and run the teardown again. A **process flow** is deleted with the table that holds where every record stands
 in it; both runs name that table — point it out before the user approves. When Dataverse refuses that delete because another app uses
 the table, the flow is switched on again and the step says so. When one of these facts cannot be read, nothing
-is deleted and the message says so. **Teardown only
+is deleted and the message says so. When a step says that a flow **may be switched off**, or a warning names a main form that
+could not be switched off again, tell the user which one and how to set it in Power Apps. **Teardown only
 deletes tables this build created** — a **system/standard table** (account, contact, …) is
 auto-detected and **skipped**, and a **reused custom table** is skipped when its entity is flagged
 `"existing": true`, so pre-existing data survives. The same flag protects **relationships and global

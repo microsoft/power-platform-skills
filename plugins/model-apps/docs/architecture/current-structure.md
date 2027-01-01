@@ -102,7 +102,7 @@ else, tracked or new, whatever this doc says.
 
 | Folder | Tier | Modules | Lines |
 |---|---:|---:|---:|
-| `(root files: the facade)` | top | 15 | ~3,400 |
+| `(root files: the facade)` | top | 15 | ~3,500 |
 | `engine/operations/` | 7 | 44 | ~5,000 |
 | `engine/build/` | 6 | 99 | ~25,200 |
 | `engine/data/` | 6 | 7 | ~2,300 |
@@ -150,12 +150,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/host/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1088
+- Modules whose require closure reaches the SDK: 58 of 1089
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 856 of 1088.
+- Modules whose require closure reaches no hard I/O built-in: 857 of 1089.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
