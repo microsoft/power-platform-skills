@@ -61,8 +61,9 @@ function registerProcessFlows(ctx) {
   //   existence   - the rule never built at all
   //   cardinality - more than one row for the same (entity, name) fires the logic repeatedly
   //   state       - deployed Draft when the spec asked for Active (or the reverse)
-  plan.each(spec.businessRules || [], async ({ add, environmentSkipped, phaseSkipped, unverified }, rules) => {
+  plan.each(spec.businessRules || [], async ({ add, checks, environmentSkipped, phaseSkipped, unverified }, rules) => {
   for (const rule of rules) {
+    const { leftOutWhy, checkRuleValues } = require('./rule-value-checks.js').ruleValueChecks({ spec, read, opts }); // loaded only for an app with rules
     const entityLogical = String(rule.entity).toLowerCase();
     const name = `${entityLogical}.${rule.name}`;
     // A rule the BUILD skipped because this environment cannot host business rules at all is not a
@@ -129,6 +130,9 @@ function registerProcessFlows(ctx) {
     }
     if (more) { unverified.push(`business-rule:${name} (${incompleteDuplicateRead(list.length)})`); continue; }
     if (!list.length) {
+      // A rule a build leaves out on purpose is not missing: it is named with the reason, neither passed nor failed.
+      const why = leftOutWhy(rule);
+      if (why) { unverified.push(`business-rule:${name} (left out by the build: ${why})`); continue; }
       // Name the most likely cause instead of the bare fact. The SDK writes rules ONLY through the
       // bound `CreateProcessWithWfomJson` member and no longer compiles a workflow-XAML fallback, so
       // an environment that does not declare that member cannot host business rules at all - and
@@ -144,6 +148,7 @@ function registerProcessFlows(ctx) {
     }
     const wantActive = (rule.status || 'Active') === 'Active';
     const isActive = list[0].statecode === 1;
+    if (await checkRuleValues({ rule, id: list[0].workflowid, kind: 'business-rule', name, isActive, wantActive }, { add, checks, unverified })) continue;
     add('business-rule', name, wantActive === isActive,
       wantActive === isActive ? '' : (wantActive ? 'deployed but DRAFT \u2014 the rule does not run' : 'deployed ACTIVE but the spec asks for Draft \u2014 the rule is running'));
   }
