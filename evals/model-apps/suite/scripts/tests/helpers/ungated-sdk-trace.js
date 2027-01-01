@@ -9,19 +9,14 @@
 //   namedOnly    a Proxy that serves the seven verbs (their values and descriptors) and throws on ANY other lookup — the
 //                strictest client a host may hand over.
 //
-// `loadBaseCompat(dir)` loads the module as it was at BASE_COMMIT (the commit before the gate entry) from git, into `dir`, so a
-// test can compare the live module with it; it answers null when the commit is not in this clone (a shallow CI checkout). The
-// committed fixture (fixtures/ungated-sdk-trace.json, written by record-ungated-sdk-trace.js from that same commit) is the
-// comparison that runs everywhere.
-const { REPO_ROOT } = require('./plugin-root.js');
-const fs = require('node:fs');
+// `baseFactory()` answers the module of the release this one replaces (helpers/downgrade-release.js RELEASES), so a test can compare the
+// live module with it, or null where that release is not available. The committed fixture (fixtures/ungated-sdk-trace.json, written by
+// record-ungated-sdk-trace.js from that same release) is the comparison that runs everywhere. It was first recorded from the commit before
+// the gate entry, which is in no public history; the release records the same trace, so the fixture still says what it said then.
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { RELEASES, releaseRoot, requireRelease } = require('./downgrade-release.js');
 
-// Historical inputs, not current names: the commit before the gate entry, and the compat modules' file names as they were at that commit
-// (the facade's old name included), read from git as they were.
-const BASE_COMMIT = '41b4d59d';
-const BASE_FILES = ['sdk-v1-over-v2.js', 'push-result.js', 'push-result-reading.js'];
+const BASE = RELEASES[0];
 const VERBS = ['get', 'post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const keyText = (key) => (typeof key === 'symbol' ? `[${String(key)}]` : String(key));
@@ -104,7 +99,7 @@ async function traceWith(createMakerSdkFactory, { SDK_CORE, SDK_NODE, dir, trans
   return steps;
 }
 
-/** Both traces of `createMakerSdkFactory` (or the base commit's `createCompatMakerSdkFactory`): the logging transport's and the named-only transport's. */
+/** Both traces of `createMakerSdkFactory` (or the released one): the logging transport's and the named-only transport's. */
 async function ungatedTraces(createMakerSdkFactory, { SDK_CORE, SDK_NODE, dir }) {
   return {
     logging: await traceWith(createMakerSdkFactory, { SDK_CORE, SDK_NODE, dir: path.join(dir, 'logging'), transport: logging }),
@@ -112,22 +107,7 @@ async function ungatedTraces(createMakerSdkFactory, { SDK_CORE, SDK_NODE, dir })
   };
 }
 
-/**
- * The compat module at BASE_COMMIT, written into `dir` with the two modules it requires (its only requires, all beside it, so the
- * files run as they were) and loaded from there; null when git cannot show the commit here.
- */
-function loadBaseCompat(dir, { repoRoot = path.join(REPO_ROOT, 'plugins') } = {}) {
-  const out = path.join(dir, 'base-compat');
-  fs.mkdirSync(out, { recursive: true });
-  try {
-    for (const file of BASE_FILES) {
-      const text = execFileSync('git', ['show', `${BASE_COMMIT}:plugins/model-apps/engine/compat/${file}`], { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-      fs.writeFileSync(path.join(out, file), text);
-    }
-  } catch {
-    return null;
-  }
-  return require(path.join(out, 'sdk-v1-over-v2.js'));
-}
+/** The released module's `createMakerSdkFactory`, or null where the release is not available. */
+const baseFactory = () => (releaseRoot(BASE) ? requireRelease(BASE, 'engine/transport/sdk-facade.js').createMakerSdkFactory : null);
 
-module.exports = { BASE_COMMIT, ungatedTraces, loadBaseCompat };
+module.exports = { BASE, ungatedTraces, baseFactory };

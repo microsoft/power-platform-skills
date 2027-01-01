@@ -18,6 +18,8 @@
  */
 function entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, provisionSampleData, checkLocalizedLabelLanguages }) {
   let taken = null;
+  let identity = null; // the run's one WhoAmI, for the look before the first write and the rows' own step
+  const whoAmI = () => { identity = identity || require('../../engine/features/tables/unkeyed-sample-rows.js').identityReader(take().provision); return identity(); };
   const take = () => {
     if (taken) return taken;
     const log = deps.log || (() => undefined);
@@ -39,7 +41,7 @@ function entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, p
     },
     checkSampleRows: (spec) => {
       const { provision } = take();
-      return require('../../engine/features/tables/unkeyed-sample-rows.js').decideUnkeyedSampleRows({ spec, provision, stage: 'run' });
+      return require('../../engine/features/tables/unkeyed-sample-rows.js').decideUnkeyedSampleRows({ spec, provision, stage: 'run', bindsOf: require('../../engine/features/tables/entity-provision.js').sampleBinds(spec), whoAmI });
     },
     provisionSolution: ({ runner, solution }) => {
       const { sdk, provision } = take();
@@ -63,7 +65,7 @@ function entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, p
     },
     provisionSampleData: ({ runner, spec, dataModel, unkeyed }) => {
       const { sdk, provision } = take();
-      return provisionSampleData({ sdk, provision, runner, spec, dataModel, unkeyed });
+      return provisionSampleData({ sdk, provision, runner, spec, dataModel, unkeyed, whoAmI });
     },
   };
 }

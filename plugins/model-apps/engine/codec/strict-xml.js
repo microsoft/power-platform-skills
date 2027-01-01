@@ -154,6 +154,9 @@ function position(xml, at) {
  *   readXmlElements('<labels><label languagecode="3082" /></labels>', (name) => name === 'label', { spans: true })
  *     -> { ok: true, elements: [ { name: 'label', path: 'labels', attrs: { languagecode: '3082' }, start: 8, end: 37 } ] }
  *
+ * With `{ text: (name) => boolean }` an element answered whose name it accepts also carries `text`: its character data and that of the elements in it, with
+ * references decoded, a CDATA section as written, and no comment or processing instruction - so two spellings of one text answer the same.
+ *
  * Two more options are for a caller that reads a document it does not trust to be the shape it expects (engine/verify/translation-labels.js reads a translation export
  * with them); without them nothing changes:
  *   - `maxDepth`: the deepest an element may be (the root is at depth 1). Each element answered carries its `path`, the names of its ancestors, so a document
@@ -165,8 +168,8 @@ function position(xml, at) {
  *
  * @param {*} xml the text of the document; anything that is not a string is refused
  * @param {(name: string) => boolean} wanted decides which elements are answered, by their names as written
- * @param {{ spans?: boolean, maxDepth?: number, elementOnly?: (name: string) => boolean }} [options]
- * @returns {{ ok: true, elements: { name: string, path: string, attrs: Object<string, string>, start?: number, end?: number }[] } | { ok: false, detail: string }}
+ * @param {{ spans?: boolean, maxDepth?: number, text?: (name: string) => boolean, elementOnly?: (name: string) => boolean }} [options]
+ * @returns {{ ok: true, elements: { name: string, path: string, attrs: Object<string, string>, start?: number, end?: number, text?: string }[] } | { ok: false, detail: string }}
  * @throws {TypeError} when `maxDepth` is given and is not a whole number of at least 1, or `elementOnly` is given and is not a function - a mistake of the
  *   caller, which must not read as "no bound"
  */
@@ -176,14 +179,14 @@ function readXmlElements(xml, wanted, options) {
   const elementOnly = options ? options.elementOnly : undefined;
   if (elementOnly !== undefined && typeof elementOnly !== 'function') throw new TypeError('elementOnly must be a function of an element name');
   try {
-    return { ok: true, elements: scan(xml, wanted, !!options && options.spans === true, maxDepth === undefined ? Infinity : maxDepth, elementOnly) };
+    return { ok: true, elements: scan(xml, wanted, !!options && options.spans === true, maxDepth === undefined ? Infinity : maxDepth, elementOnly, options ? options.text : undefined) };
   } catch (e) {
     if (!(e instanceof Refusal)) throw e;
     return { ok: false, detail: e.at === undefined ? e.message : `${e.message}, at ${position(xml, e.at)}` };
   }
 }
 
-function scan(xml, wanted, spans, maxDepth, elementOnly) {
+function scan(xml, wanted, spans, maxDepth, elementOnly, textOf) {
   if (typeof xml !== 'string') throw new Refusal(undefined, 'the XML is not text');
   const illegal = ILLEGAL_CHAR.exec(xml);
   if (illegal) throw new Refusal(illegal.index, 'a character that XML does not allow');
@@ -205,6 +208,10 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
   const notInElementOnly = (at, what) => new Refusal(at, `${what} inside <${open[open.length - 1]}>, which holds elements only`);
   // With `spans`, beside `open`: the answered element each open one is (null for one not asked for), so that its end tag can say where it ends.
   const openAnswered = [];
+  // With `text`, the elements being read whose text is asked for, outermost first, each with how many elements were open when it was opened.
+  const reading = [];
+  const gather = (piece) => { for (const { element } of reading) element.text += piece; };
+  const asWritten = (from, to) => xml.slice(from, to).replace(/\r\n?/g, '\n'); // https://www.w3.org/TR/xml/#sec-line-ends
   // For each kind of element, where the SDK's parser looks for the end of an element of that kind: the last place the text `</name>` is, or `</name` if there is none after the first start tag.
   const endTagHint = new Map();
   // The first thing the SDK's parser would misread (noteWhatTheSdkParserMisreads), refused once the document has been read to its end.
@@ -316,6 +323,7 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
       // `path` keeps its place among the keys (name, path, attrs, start, end) and is filled in at the end of the document.
       answered = { name, path: '', attrs };
       if (spans) answered.start = from;
+      if (textOf && textOf(name)) answered.text = '';
       elements.push(answered);
       answeredAt.push(innermost);
     }
@@ -325,6 +333,7 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
     } else {
       noteWhatTheSdkParserMisreads(from, p - 1, name, attrs);
       open.push(name);
+      if (answered && answered.text !== undefined) reading.push({ element: answered, depth: open.length });
       innermost = { name, parent: innermost, path: undefined };
       if (elementOnly) openElementOnly.push(!!elementOnly(name));
       if (spans) openAnswered.push(answered);
@@ -365,6 +374,7 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
     if (open.length === 0) throw new Refusal(from, `a closing tag </${found[0]}> with no element open`);
     const expected = open[open.length - 1];
     if (found[0] !== expected) throw new Refusal(from, `closing tag </${found[0]}> where </${expected}> is expected`);
+    if (reading.length && reading[reading.length - 1].depth === open.length) reading.pop();
     open.pop();
     innermost = innermost.parent;
     defaultNamespace.pop();
@@ -381,14 +391,19 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
   function characterData(from) {
     let end = xml.indexOf('<', from);
     if (end < 0) end = n;
+    let run = from;
     for (let p = from; p < end; p += 1) {
       const c = xml.charCodeAt(p);
       if (c === AMP) {
-        p = reference(p).end - 1;
+        const ref = reference(p);
+        if (reading.length) gather(asWritten(run, p) + ref.text);
+        run = ref.end;
+        p = ref.end - 1;
       } else if (c === GT && p - from >= 2 && xml.charCodeAt(p - 1) === RBRACKET && xml.charCodeAt(p - 2) === RBRACKET) {
         throw new Refusal(p - 2, ']]> in character data (it is only the end of a CDATA section)');
       }
     }
+    if (reading.length) gather(asWritten(run, end));
     return end;
   }
 
@@ -434,6 +449,7 @@ function scan(xml, wanted, spans, maxDepth, elementOnly) {
       if (inElementOnly()) throw notInElementOnly(from, 'a CDATA section');
       const end = xml.indexOf(']]>', from + 9);
       if (end < 0) throw new Refusal(from, 'a CDATA section that is never closed');
+      if (reading.length) gather(asWritten(from + 9, end));
       return end + 3;
     }
     throw new Refusal(from, xml.startsWith('<!DOCTYPE', from)
