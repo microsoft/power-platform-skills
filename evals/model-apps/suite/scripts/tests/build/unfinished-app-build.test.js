@@ -70,6 +70,23 @@ for (const [what, stop, says] of [
   });
 }
 
+// The workspace alone says who made the app, and a workspace can come from anybody. Off (the account not asked): the app is taken over unasked.
+test('an unfinished app this user\'s own account does not know is an app that exists: an unattended run asks, and the approval finishes it', async (t) => {
+  const config = process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR;
+  t.after(() => { if (config === undefined) delete process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR; else process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = config; });
+  process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = makeTempDir('account-');
+  const w = world();
+  assert.ok((await w.run(undefined, { stop: { when: publishesApp, how: 'killed before' }, authorize: [] })).killed);
+  const [[id]] = w.apps();
+  const account = path.join(process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR, 'model-apps', 'made-here');
+  assert.ok(fs.readdirSync(account).length > 0, 'the build noted the app before it sent it');
+  fs.rmSync(account, { recursive: true });
+  const asked = await w.run(undefined, UNATTENDED);
+  assert.match(JSON.stringify(asked.result || (asked.halt && asked.halt.message) || asked), /this user's own record on this machine does not know it.*--allow-destructive/);
+  assert.deepEqual(w.apps(), [[id, false]], 'nothing of it was written or published');
+  finished(await w.run(undefined, { ...UNATTENDED, allowDestructive: true }), w, id);
+});
+
 // A table made again during a first build that has published its app. The rerun its stop asks for stops twice more, once for each approval, so the
 // first stop names both. Off (only "run the same command again"): the maker learns of the second approval after giving the first.
 test('a table made again after the app was published: the stop names both approvals the rerun can need, and only as the maker\'s to give', async () => {

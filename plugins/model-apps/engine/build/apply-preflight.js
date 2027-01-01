@@ -39,8 +39,8 @@ async function destructivePreflight(spec, opts, deps, held, found) {
     try {
       // On an apply this is the only discovery, in an attempt lease: the command holds no provision SDK there (host/engine-build-deps.js).
       state = deps.discoverOpDiffState
-        ? await deps.discoverOpDiffState(spec, deps.provisionSdk)
-        : await discoverOpDiffState(spec, deps.provisionSdk);
+        ? await deps.discoverOpDiffState(spec, deps.provisionSdk, opts.env)
+        : await discoverOpDiffState(spec, deps.provisionSdk, opts.env);
     } catch (err) { discoveryError = err; }
     // Fail-closed: a discovery failure means we CANNOT verify the apply is non-destructive (a transient
     // 429/timeout/auth error mid-read leaves `state` unknown). Refuse to write - UNLESS the user already

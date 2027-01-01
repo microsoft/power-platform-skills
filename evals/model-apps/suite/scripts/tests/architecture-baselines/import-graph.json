@@ -912,6 +912,7 @@
       "scripts/host/lcid-cultures.js": 0,
       "scripts/host/lease-claims.js": 1,
       "scripts/host/lexer-alone.js": 0,
+      "scripts/host/made-here-account.js": 3,
       "scripts/host/maker-sdk.js": 6,
       "scripts/host/managed-bindings.js": 2,
       "scripts/host/managed-checked-run.js": 0,

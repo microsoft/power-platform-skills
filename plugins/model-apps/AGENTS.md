@@ -696,6 +696,11 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   Off-sitemap ids require a local CREATE receipt for this app/key/id plus an exact decoded stored-name
   match, including when the spec and remote manifest agree. Otherwise `unproven-manifest-id` causes
   `pages-identity-conflict`, never a replacement CREATE. Names corroborate identity, never establish it.
+  **A record in the workspace never authorizes a delete by itself**: a workspace is shared, copied and restored, so it cannot say who wrote it. Each page and app a build sends the create of is also
+  noted in this user's private account (`scripts/host/made-here-account.js`, beside the account of first builds, by environment fingerprint, app and id), and a record the account does not know is
+  handed on as `unvouched`. A teardown deletes a page on an unvouched `created` or `teardown` record only when the app's page manifest in the environment lists that id under that key, never on an
+  unvouched `pending` one; else the page is kept and named, with what to do. That the app's navigation shows the page proves only a page the manifest or a vouched record names. An unfinished app the account does not know is an app that exists (`build/apply-discovery.js`), so the ordinary
+  `--allow-destructive` approval decides. A page a build adopts on an unvouched `pending` record stays unvouched. Not covered: an unvouched receipt still corroborates an off-navigation page for a build's update.
   `scripts/host/page-ownership-records.js` writes receipts immediately after an acknowledged create,
   before remote manifest persistence or sitemap placement. Version-2 records bind the target's
   normalized HTTPS origin with a SHA-256 fingerprint, never a stored environment URL. This is the only

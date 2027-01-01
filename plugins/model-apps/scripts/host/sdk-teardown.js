@@ -15,7 +15,8 @@ const { openStandaloneManagedFence } = require('./managed-standalone-fence.js');
 const { planTeardown, odataStr, deleteStep, createTeardownApply } = require('../../engine/teardown/apply.js');
 const { createTeardownRun } = require('../../engine/teardown/run.js');
 
-const { KIND_HANDLERS, handlersFor, runTeardownSteps } = createTeardownApply({ wait: waitPort(), state: nodePorts() });
+require('./page-ownership-records.js').useAccount(() => require('./made-here-account.js'));
+const { KIND_HANDLERS, handlersFor, runTeardownSteps } = createTeardownApply({ wait: waitPort(), state: Object.create(nodePorts(), { account: { get: () => require('./made-here-account.js') } }) });
 const { runTeardown, teardownHandlers } = createTeardownRun({
   apply: { handlersFor, runTeardownSteps },
   fence: { open: openStandaloneManagedFence },

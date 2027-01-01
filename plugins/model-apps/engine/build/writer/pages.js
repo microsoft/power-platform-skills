@@ -186,7 +186,7 @@ async function pagesPhase(callInputs, attemptState) {
           continue;
         }
         try {
-          pagesRun.ownership.created.push(pageOwnership.recordPageCreation(opts.workspaceDir, appUnique, key, record.pageId, page.name, opts.env));
+          pagesRun.ownership.created.push(pageOwnership.recordPageCreation(opts.workspaceDir, appUnique, key, record.pageId, page.name, opts.env, { ownWork: record.unvouched !== true }));
           pageOwnership.completePendingCreations(opts.workspaceDir, appUnique, [record.pageId], opts.env);
           adoptedPending.push({ key, pageId: record.pageId, name: page.name });
         } catch (e) {

@@ -28,7 +28,7 @@ const { unconfirmedApps, prepareUnsyncedReads } = lazyFunctions(() => require('.
 // are editing an existing app, not creating a fresh one. Best-effort (reads only). `provision` is
 // the header-less SDK client. Returns { appExists, solutionExists, appUnique, solutionName }; `unfinished`, beside `appExists: false`, is an app that is live
 // and still as this build's create of it left it, which the build finishes unasked.
-async function checkCollisions(spec, provision) {
+async function checkCollisions(spec, provision, env = null) {
   const { appUniqueName } = take('appUniqueName');
   const odataLit = (v) => String(v == null ? '' : v).replace(/'/g, "''");
   const solutionName = spec.solution && spec.solution.uniqueName;
@@ -47,6 +47,9 @@ async function checkCollisions(spec, provision) {
   const own = unsent.size ? await require('../features/app/unfinished-app.js').unfinishedApp(provision, appUnique, unsent, undefined, false, spec) : null;
   // One the build will not finish whatever is approved is left to the stop that says so; a live one of these is an app that exists, as any other.
   const ours = own && !own.foreign && !own.shared.length ? own : null;
+  // The workspace says a build created this app; a workspace can come from anybody. Only an app this user's own account knows (state/page-ownership-records.js) is
+  // finished unasked; any other is an app that exists. A host that keeps no account, and a caller that names no environment, asks nothing here.
+  if (ours && env && typeof host.appMadeHere === 'function' && !host.appMadeHere(appUnique, ours.id, env)) ours.changes = [...ours.changes, 'this user\'s own record on this machine does not know it'];
   const changed = ours && ours.changes.length ? ours : null;
   const unfinished = live && ours && !changed ? ours : null;
   return {
@@ -63,11 +66,11 @@ async function checkCollisions(spec, provision) {
 // the deployed app's sitemap targets - using read-only SDK calls (queryRecords via checkCollisions, then
 // findArtifact/fetchArtifact + getArtifact). No writes. `provision` is the header-less SDK client.
 // Returns the `discovered` shape classifyOps consumes.
-async function discoverOpDiffState(spec, provision) {
+async function discoverOpDiffState(spec, provision, env = null) {
   // appUniqueName is taken here too, though only checkCollisions calls it: a missing member of the six is named with the others, before
   // any is read. Taking a binding does not call it, so the entry's lazy group still loads at the same call as before.
   const { compileFormIntent, resolveExistingFormId, isDeclaredForm, findExistingTable, entityHasLocalizedLabels } = take('appUniqueName', 'compileFormIntent', 'resolveExistingFormId', 'isDeclaredForm', 'findExistingTable', 'entityHasLocalizedLabels');
-  const found = await checkCollisions(spec, provision);
+  const found = await checkCollisions(spec, provision, env);
   // An entry of the live app's navigation this spec no longer has would be taken from an app people may use by now: asked about, as of any app that exists.
   const collision = found.unfinished && navigationHolds(spec).declared && await require('../features/app/unfinished-app.js').dropsEntry(provision, found.unfinished.map, spec) ? { ...found, appExists: true } : found;
   // Explicit-layout forms only. compileFormIntent needs no notesClassId here - that id only affects the

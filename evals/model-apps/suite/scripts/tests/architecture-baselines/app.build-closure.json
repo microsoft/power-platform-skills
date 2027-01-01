@@ -42,6 +42,7 @@
     "scripts/host/entity-provision.js",
     "scripts/host/first-build-account.js",
     "scripts/host/injected-socket.js",
+    "scripts/host/made-here-account.js",
     "scripts/host/managed-bindings.js",
     "scripts/host/managed-checked-run.js",
     "scripts/host/managed-create-context.js",

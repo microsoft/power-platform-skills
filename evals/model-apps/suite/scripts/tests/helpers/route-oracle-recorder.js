@@ -175,6 +175,9 @@ const callerOf = (fn) => (framesOf(fn, 1)[0] || { file: '' }).file;
 // does both, with no call of these.
 const PLATFORM_CODE = deepFreeze([
   { file: 'scripts/host/windows-folder-acl.js' },
+  // The private folder of this user (the account of what their builds made, host/made-here-account.js): a mode elsewhere, an access list on Windows, and there by
+  // whatever its parent hands down. What it leaves is in `home-left`.
+  { file: 'scripts/host/private-folder.js' },
   { file: 'scripts/host/temp-workspace.js', functions: ['holdParent', 'releaseHold', 'protectNewParent', 'removeUnprotectedParent'] },
 ]);
 const PLATFORM_DEPTH = 12;

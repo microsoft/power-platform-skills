@@ -395,10 +395,10 @@ function setupPublishAndApp(run) {
     async create(def, carriesStepAsk) {
       await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()), carriesStepAsk });
       // The navigation's id is chosen here, so that the workspace holds it before the create is sent, as it holds the app's: a run after a stop knows by it which navigation is this
-      // app's (engine/features/app/unfinished-app.js). It is drawn when the SDK reads it, after the SDK drew the app's own, as the SDK drew it itself when it sent.
+      // app's (engine/features/app/unfinished-app.js). It is drawn when the SDK reads it, after the SDK drew the app's own, as the SDK drew it itself when it sent. The app is also noted for this user before that: only then does a run after a stop finish it unasked (build/apply-discovery.js).
       let drawn = null;
       const art = await provision.createArtifact('app', { ...def, get sitemapId() { if (!drawn) { const { uuid } = takePorts('the app\u2019s create', run.ports, { entropy: ['uuid'] }).entropy; drawn = uuid(); } return drawn; } });
-      if (art && art.id) appsCreatedByThisRun.add(String(art.id).toLowerCase());
+      if (art && art.id) { appsCreatedByThisRun.add(String(art.id).toLowerCase()); if (opts.env) run.ports.stores.pageOwnership.noteAppMade(def.uniqueName, art.id, opts.env); }
       noteAppCreated(opts.createdTables, 'sent', art && art.id);
       try {
         const pushed = await pushNew(provision, art.id, def.name);

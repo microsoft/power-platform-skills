@@ -439,7 +439,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 813 with engine/build/writer/others-work.js, another account's work on a declared view or chart: a lazy edge - no stable-identity module.
 // 814 with engine/build/writer/others-pending.js, the comparison of such a change with what the build would write: a lazy edge - no stable-identity module.
 // 815 with engine/transport/memory-sdk.js, the SDK in memory it and the proof of an ordinary view (already on the route) run on - no stable-identity module.
-const TODAYS_ROUTE = { modules: 815, sha256: 'c7a0ad80c520656967c3571e084aa5cbda7aa5a0b18e1a34a278e3c77f4143ff' };
+// 816 with scripts/host/made-here-account.js, this user's own account of the pages and apps their builds made: a lazy edge - no stable-identity module.
+const TODAYS_ROUTE = { modules: 816, sha256: 'a46c23c4cc63988133b0d00cacdab1cdad2ec36a723ce8d51ac63f858181c10b' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
