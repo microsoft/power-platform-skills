@@ -22,6 +22,10 @@
 //                             sending others inside it — solution-settings.js's long action reads the import job back while the
 //                             ImportSolution request is still the one in flight — so that those reads are pinned too, not folded
 //                             into the request that made them.
+//
+//   WRITE_PIN_VIRTUAL_CLOCK=1 skip the back-offs a refused or unanswered read is sent again after (helpers/virtual-clock.js): the same
+//                             requests in the same order, without the seconds between them. Installed before any product module loads.
+if (process.env.WRITE_PIN_VIRTUAL_CLOCK === '1') require('./virtual-clock.js').installVirtualClock({ maxSkippedMs: 45000 }); // no command waits over 29 s
 const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');

@@ -263,7 +263,9 @@ picked by its row id. Nothing else about the button changes, and a row is never 
   after it finds no new definition of that rule (the platform can also save a rule and then fail
   with the same answer). Otherwise — a new definition, a rule created earlier in the build, or any
   other code or status — the build halts as before. `--verify` will report those
-  rules as not applicable on this environment, which is the truth.
+  rules as not applicable on this environment, which is the truth. The build also records them in its workspace, so
+  a verify run from there on its own later lists them as not available here and passes too. It only reads, so without that record
+  (another maker's workspace, another folder, an environment built by an earlier release) a missing rule counts as missing, and the line says why.
 - **Same-name definitions are not automatically disposable.** Rebuild reuses the oldest matching
   definition and keeps additional pre-existing ids with a warning. After a create, the SDK's returned
   definition is kept. Every other same-name id is reported as not attributable to this run, including
