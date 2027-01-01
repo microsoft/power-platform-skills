@@ -49,7 +49,7 @@ const { ownValue } = require('../../support/own-keys.js');
 // uniquename / publisher prefix with a `'` would otherwise break the query or inject a clause).
 const { odataLit } = require('../../contract/odata.js');
 // The one PublishXml that publishes tables by name (also the pre-app publish of sdk-build.js).
-const { publishTablesXml } = require('../../managed/table-publish.js');
+const { publishTablesXml, publishDefinitionTables } = require('../../managed/table-publish.js');
 const { unreadableAnswer } = require('../../transport/collection-answers.js');
 const { readRelationshipsOf, findRelationshipHolder, compareRelationship, describeRelationship, describeIncomplete, intersectRemedy, pickProjectionRow, projectionHolder } = require('./relationship-metadata.js');
 const { resolveAuthoringLanguage } = require('./authoring-language.js'); // the language reads are the caller's, before the SDK exists
@@ -1768,7 +1768,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
 // it cannot replace the error that stopped the phase.
 // Every option the phase reads, here and in its steps (provisionDataModelSteps, lagContext, payOwedLengths, createWaitingKeys,
 // applyStatusReasons, drainLagStatuses): each is read once, then the steps share that copy (engine/support/options-once.js).
-const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts', 'priorSchemaText', 'firstBuildTables'];
+const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts', 'priorSchemaText', 'firstBuildTables', 'lookBeforePublish'];
 const readLengthReceipts = (receipts, spec, owed, apply) => receipts && apply
   ? require('./primary-length-lag.js').readLengthReceipts(receipts, spec, owed) : new Map();
 async function provisionDataModel(options) {
@@ -2272,7 +2272,7 @@ async function settleOwedLengths(options) {
 // `owed` is the Map provisionDataModel keeps (see there): this attempt's tables whose length is to be set, and those an earlier attempt
 // left unset. `carriedIn` is the set of the second kind as the phase found them; `waitingKeys` collects the alternate keys that wait for
 // a length step, for createWaitingKeys to make once the steps have run.
-async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false, priorSchemaText, lengthReceipts, firstBuildTables }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held, persistedLengths }) {
+async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false, priorSchemaText, lengthReceipts, firstBuildTables, lookBeforePublish }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held, persistedLengths }) {
   // `lookupLabels` records the label each spec lookup column carries once this phase is done
   // (`<referencing>|<lookup logical>` -> { label }), so a later phase that repairs something derived
   // from it - an existing form's cell label - repairs it to what the column now says.
@@ -2994,7 +2994,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
   // A rebuild repairs a lookup column an older build labelled with its old default (opt-in: only the app
   // build budgets the steps this emits - see planFor).
   if (reconcileLookupLabels) {
-    await reconcileLookupLabelsPass({ spec, sdk, provision, runner, warn, languageCode: resolvedLanguageCode, createdLookups, readParentLabel, reusedTables, result, publicationBarrier });
+    await reconcileLookupLabelsPass({ spec, sdk, provision, runner, warn, languageCode: resolvedLanguageCode, createdLookups, readParentLabel, reusedTables, result, publicationBarrier, lookBeforePublish });
   }
 
   // 2d. Table flags (search, change tracking, duplicate detection), after schema and relationships, only for a table that declares
@@ -3016,8 +3016,8 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
 
   // A changed column or table definition reaches model-driven apps only once its table is published (see publishRelabelledTables, which
   // this follows: one envelope, best-effort, a warning that says how to show the change). Only tables a schema-feature change altered.
-  const defs = publicationBarrier ? publicationBarrier.allowTables([...changedDefinitions], 'definition change') : [...changedDefinitions];
-  if (defs.length) await publishChangedDefinitions(provision && requestClientOf(provision), defs, warn);
+  await publishDefinitionTables({ tables: changedDefinitions, label: 'definition change', barrier: publicationBarrier, look: lookBeforePublish,
+    publish: (defs) => publishChangedDefinitions(provision && requestClientOf(provision), defs, warn) });
 
   return result;
 }
@@ -3051,7 +3051,7 @@ async function publishChangedDefinitions(client, tables, warn) {
 // Exactly one event per lookup the build owns, so the [n/total] the plan promised holds: planFor budgets
 // the same predicate (lookupsWithDefaultLabel). The labels are read once per CHILD TABLE, not once per
 // lookup, and only for the lookups this run did not just create.
-async function reconcileLookupLabelsPass({ spec, sdk, provision, runner, warn, languageCode, createdLookups, readParentLabel, reusedTables, result, publicationBarrier }) {
+async function reconcileLookupLabelsPass({ spec, sdk, provision, runner, warn, languageCode, createdLookups, readParentLabel, reusedTables, result, publicationBarrier, lookBeforePublish }) {
   const client = provision && requestClientOf(provision);
   const owned = lookupsWithDefaultLabel(spec);
   // child -> the lookup columns of it that need reading, so one request answers for all of them.
@@ -3124,8 +3124,8 @@ async function reconcileLookupLabelsPass({ spec, sdk, provision, runner, warn, l
       relabelled.add(child);
     }, warn, `could not relabel lookup '${child}.${lookupLogical}' from its old default "${current}" to "${next}" \u2014 the rest of the build continues`);
   }
-  const tables = publicationBarrier ? publicationBarrier.allowTables([...relabelled], 'lookup label repair') : [...relabelled];
-  if (tables.length) await publishRelabelledTables(client, tables, warn);
+  await publishDefinitionTables({ tables: relabelled, label: 'lookup label repair', barrier: publicationBarrier, look: lookBeforePublish,
+    publish: (tables) => publishRelabelledTables(client, tables, warn) });
 }
 
 // A column's label is part of its table's definition, and a table or column definition change reaches model-driven apps

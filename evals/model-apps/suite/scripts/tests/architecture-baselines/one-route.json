@@ -24,10 +24,10 @@
       "engine/build/push-preview.js createMakerSdk": 1,
       "engine/features/app/genpage-backend.js createMakerSdk": 1,
       "engine/features/dashboards/dashboard-recovery-workspace.js createMakerSdk": 1,
-      "engine/features/views/ordinary-view-proof.js createMakerSdk": 1,
       "engine/state/workspace-binding.js createMakerSdk": 2,
       "engine/transport/sdk-first.js createMakerSdk": 1,
       "engine/transport/sdk-first.js createAzHttpClient": 1,
+      "engine/transport/memory-sdk.js createMakerSdk": 1,
       "engine/transport/throwaway-sdk.js createMakerSdk": 1
     },
     "bodyEntry": {

@@ -79,6 +79,9 @@ const POLICY = {
   // failure, through the real data-model phase, beside its doubles.
   'alt-key-name-length-not-set': { kinds: ['by-failure'], via: 'build/table-columns-in-create.test.js' },
   'relationship-name-taken': { kinds: ['never'], via: 'build/entity-provision.test.js' },
+  // Another maker's work of the declared name (engine/build/writer/others-work.js): that maker, another name or the maker's approval changes it, not a run again.
+  'others-unpublished-work': { kinds: ['never'], via: 'build/others-work-rebuild.test.js' },
+  'row-made-by-another-account': { kinds: ['never'], via: 'build/others-work-rebuild.test.js' },
   'app-name-taken': { kinds: ['never'], via: 'build/unfinished-app-build.test.js' },
   'view-filter-label-unresolved': { kinds: ['by-failure'], via: 'features/view-filter-labels.test.js' },
   'pages-locked': { kinds: ['never'] },

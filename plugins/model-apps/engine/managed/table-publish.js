@@ -195,6 +195,18 @@ function stateOf(value) {
   return null;
 }
 // A malformed field is read for shapes WHOLE, then cut to 40 characters: a credential-named member cut before its closing quote is no longer a shape.
+// Publishes the tables whose definition the data model changed (`publish(tables)`), less those `barrier` withholds. `look(tables)` is asked first, and may refuse: the tables it did not
+// put on the barrier are published all the same - their definition is saved, and no later run would find it changed - and then its refusal is thrown.
+async function publishDefinitionTables({ tables, label, barrier, look, publish }) {
+  const changed = [...tables];
+  let refused = null;
+  const looking = changed.length && look ? look(changed) : undefined;
+  if (looking) await looking.catch((error) => { refused = error; });
+  const list = barrier ? barrier.allowTables(changed, label) : changed;
+  if (list.length) await publish(list);
+  if (refused) throw refused;
+}
+
 const shown = (value) => (typeof value === 'string' ? `'${diagnosticText(value).slice(0, 40)}'` : diagnosticText(String(JSON.stringify(value, shapeReplacer))).slice(0, 40));
 
 // Which forms, views and charts on `tables` are saved but not published: the SAVED layer of each collection, which the platform answers with a
@@ -217,7 +229,9 @@ const shown = (value) => (typeof value === 'string' ? `'${diagnosticText(value).
 // list (`not-a-list`) or whose next-page link is not one (`malformed-link`), the field a row got wrong (`malformed-field`, `componentstate`), a
 // row that cannot be placed (`unplaceable`), else `unexpected`. A caller that must not print the platform's text (a build with commandStates)
 // says the failure from them alone (describeSavedNotPublished, `checked`). Without it the answer is exactly what it always was.
-async function readSavedNotPublished(client, tables, { facts = false } = {}) {
+//
+// `kinds` reads only those of the three; `modifier: true` also answers each record's `id` and its `modifiedBy`, the account that last changed it (`_modifiedby_value`), when the answer names one.
+async function readSavedNotPublished(client, tables, { facts = false, kinds = null, modifier = false } = {}) {
   const wanted = [...new Set((Array.isArray(tables) ? tables : []).map((t) => String(t).toLowerCase()))];
   if (!wanted.length) return { ok: true, byTable: new Map() };
   if (!client || typeof client.get !== 'function') return { ok: false, reason: 'no client to read with', ...(facts ? { facts: { problem: 'unexpected' } } : {}) };
@@ -250,13 +264,13 @@ async function readSavedNotPublished(client, tables, { facts = false } = {}) {
     if (typeof client.apiUrl === 'function') reader.apiUrl = client.apiUrl.bind(client);
   }
   try {
-    for (const layer of LAYERED) {
+    for (const layer of kinds ? LAYERED.filter(({ kind }) => kinds.includes(kind)) : LAYERED) {
       reading = layer.label;
       for (let start = 0; start < wanted.length; start += TABLES_PER_READ) {
         const filter = wanted.slice(start, start + TABLES_PER_READ).map((table) => `${layer.tableField} eq ${odataFilterLiteral(table, { preserveSpelling: true })}`).join(' or ');
         failure = null;
         const rows = await collectionRows(reader,
-          `/${layer.collection}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${layer.idField},name,${layer.tableField},componentstate&$filter=${filter}`,
+          `/${layer.collection}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${layer.idField},name,${layer.tableField},componentstate${modifier ? ',_modifiedby_value' : ''}&$filter=${filter}`,
           layer.label);
         for (const row of rows) {
           const state = row && row.componentstate;
@@ -274,7 +288,7 @@ async function readSavedNotPublished(client, tables, { facts = false } = {}) {
           if (!found.has(table) || (code !== UNPUBLISHED && code !== DELETED_UNPUBLISHED)) continue;
           const id = idValue.trim().toLowerCase();
           const name = typeof row.name === 'string' && row.name ? row.name : id;
-          found.get(table).set(`${layer.kind}:${id}`, { kind: layer.kind, name, ...(code === DELETED_UNPUBLISHED ? { deleted: true } : {}) });
+          found.get(table).set(`${layer.kind}:${id}`, { kind: layer.kind, name, ...(modifier ? { id } : {}), ...(code === DELETED_UNPUBLISHED ? { deleted: true } : {}), ...(modifier && typeof row._modifiedby_value === 'string' ? { modifiedBy: row._modifiedby_value } : {}) });
         }
       }
     }
@@ -424,7 +438,7 @@ function describeUnreadAppComponents({ reason, added } = {}) {
     + "Run the build again once the cause is cleared: it then publishes the tables whose forms or charts the app holds before the app's own publish.";
 }
 
-module.exports = {
+module.exports = { publishDefinitionTables,
   specTables, appWriteTables, appPushTables, preAppTables, tableList, publishTablesXml, tablesPublishXml, readSavedNotPublished, describeSavedNotPublished,
   readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents,
 };

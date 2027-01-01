@@ -27,7 +27,7 @@ const FAILURE_CODES = Object.freeze([
   'FIELD_SECURITY_PROFILE_UNKNOWN', 'FIELD_SECURITY_PROFILE_UNRESOLVED', 'LANGUAGE_UNRESOLVED', 'PATH_NOT_FOUND',
   'PUSH_OUTCOME_UNKNOWN', 'PUSH_SAVED_NOT_RECORDED', 'SAMPLE_DATA_MATCH_AMBIGUOUS', 'SAMPLE_DATA_OUTCOME_UNKNOWN',
   'SAMPLE_DATA_ROWS_NOT_THERE', 'SAMPLE_DATA_VIEW_UNAVAILABLE', 'bpf-backing-unproved', 'business-rule-unavailable-after-create', 'managed-dashboard-unsettled',
-  'managed-form-unsettled', 'managed-not-settled', 'managed-publication-unconfirmed', 'metadata-not-ready',
+  'managed-form-unsettled', 'managed-not-settled', 'managed-publication-unconfirmed', 'metadata-not-ready', 'others-unpublished-work', 'row-made-by-another-account',
   'workflow-state-path-unavailable', 'workspace-copy-unsent-edits',
   // a build halt made with a literal code (transport/halt.js)
   'APP_MAIN_FORMS_EXACT_UNAUTHORIZED', 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', 'SAMPLE_DATA_KEY_REPEATED', 'SAMPLE_DATA_PARENT_NOT_ADDED',

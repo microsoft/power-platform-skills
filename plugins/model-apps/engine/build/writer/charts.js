@@ -9,7 +9,7 @@ const { isDeclaredChart, declaredChartKey, planChartReconcile, applyChartReconci
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
-const { chartDef } = require('./view-defs.js');
+const { chartDef, chartDescriptionEdit } = require('./view-defs.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 const { causeChain } = require('../../transport/write-outcome.js');
@@ -135,9 +135,15 @@ async function chartsPhase(callInputs, attemptState) {
             // pushed, so its definition is not exposed to a serialize round trip.
             await familiesOf(provision).session.fetchArtifact('chart', existingId);
             const current = await familiesOf(provision).session.getArtifact('chart', existingId) || {};
-            if (String(current.description || '') !== wantDescription) {
+            const differs = chartDescriptionEdit(current, def);
+            const others = differs && typeof opts.whoAmI === 'function' ? await (attemptState.othersRows = attemptState.othersRows || require('./others-work.js').createOthersRows({ spec, opts, provision, featureCtx }))('chart', existingId, def) : null;
+            if (others) {
+              const { keyOf, waysOn } = require('./others-work.js');
+              if (typeof opts.warn === 'function') opts.warn(`${others}: its description was left as it is. To have the build write it: ${waysOn('chart', keyOf(def.entityLogicalName, def.name))}.`);
+            } else if (differs) {
+              if (attemptState.lookForOthers) await attemptState.lookForOthers([def.entityLogicalName], 'charts');
               sent = true;
-              await provision.updateRecord('savedqueryvisualization', existingId, { description: wantDescription });
+              await provision.updateRecord('savedqueryvisualization', existingId, differs);
               reconciled = true;
               // The PATCH writes the UNPUBLISHED layer, so the entity must be published for the new
               // text to be served. Safe to queue only here: the fetch above has put the chart in the
@@ -153,6 +159,7 @@ async function chartsPhase(callInputs, attemptState) {
               noteDescribed(def.entityLogicalName, def.name);
             }
           } catch (err) {
+            if (err && err.code === 'others-unpublished-work') throw err;
             // Best-effort - a description is an inspection aid and must not fail a build. But it must
             // not be SILENT either: the skip line below says "chart edits aren't applied on rebuild",
             // so an operator whose write was rejected would read that as expected and never look.
@@ -176,6 +183,7 @@ async function chartsPhase(callInputs, attemptState) {
         return existingId;
       }
       return runner.run('charts', `chart "${def.name}"`, async () => {
+        if (attemptState.lookForOthers) await attemptState.lookForOthers([def.entityLogicalName], 'charts'); // its push publishes the table
         const art = await provision.createArtifact('chart', def);
         const pushed = requireSuccessfulPush(await provision.pushArtifact('chart', art.id), `chart ${def.name}`, opts.warn);
         await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE.chart, solutionUniqueName: sol.uniqueName });

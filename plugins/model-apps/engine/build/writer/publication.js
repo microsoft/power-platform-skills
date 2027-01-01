@@ -335,6 +335,7 @@ function reportTablePush(result, label, warn, checked) {
 //   managed  the managed publisher's flush (managed-scope-publisher.js): one table's PublishXml each, `published` named; on a halt, what it
 //            settled before it (`onHalt`)
 //   sdk      publishTargets: one artifact per table, in one envelope when the SDK offers it, and the app
+// Each awaits `look(tables)` first, which stops the build where a table holds another maker's unpublished change (others-work.js createOthersLook).
 //   one      the SDK's publish of one artifact (a reconcile, the app publication's table scope, when no publish phase follows)
 // Only a publication whose request named the table confirms it (the design: a real publication of the table after its latest row write).
 // For the SDK that is an answer of a kind that proves the request was sent and answered (engine/managed/publish-answer.js
@@ -348,7 +349,8 @@ function reportTablePush(result, label, warn, checked) {
 // publication is said by its checked facts (host/command-state-contract.js
 // serviceAnswerText), never the service's text. `observed` names the call site in the observer's snapshot (`path`). The observer only
 // records; what it does or throws never changes a publication or a halt.
-function createTablePublication({ observer = null, checked = !!observer, provision, runner, concurrency = 1, managedTables = null, warn, createdTables } = {}) {
+function createTablePublication({ observer = null, checked = !!observer, provision, runner, concurrency = 1, managedTables = null, warn, createdTables, look = () => undefined } = {}) {
+  const looked = (tables) => look((tables || []).filter(Boolean)); // a promise only where there is something to wait for
   const tell = (fn) => {
     if (!observer) return;
     try { fn(observer); } catch { /* told only */ }
@@ -378,6 +380,8 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
     // that had no client to go out with, nor one proved never to have left: write-outcome.js rawUnstarted) stops the build owed: the caller
     // does not send its tables again through the SDK.
     async plain(client, tables, { observed = 'plain-before-app' } = {}) {
+      const looking = looked(tables);
+      if (looking) await looking;
       const labels = (tables || []).map((logical) => `table ${logical}`);
       const stop = owedPublishes({ warn, createdTables });
       if (labels.length) stop.before(labels);
@@ -391,6 +395,8 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
       return outcome;
     },
     async managed(tables, { phase, path, observed = 'managed-before-app' } = {}) {
+      const looking = looked(tables);
+      if (looking) await looking;
       const flushed = await managedTables.flush(tables, {
         phase, path, ...(checked ? { onHalt: (partial) => tell((o) => o.observeManaged(partial, observed)), sayRefusal } : {}),
       });
@@ -398,6 +404,8 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
       return flushed;
     },
     async sdk(targets, appTarget, { tableOf = () => null, observed = 'sdk-before-app', keepGoing = false, phase, withholdApp = null } = {}) {
+      const looking = looked((targets || []).map(tableOf));
+      if (looking) await looking;
       // Each table is told as its answer proves it (publishTargets' onProven), not once the call returns: a later target that throws
       // ends the call, and the tables already proven stay told.
       const onProven = (target, answer) => {
@@ -435,6 +443,8 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
     },
     // One artifact's publish, witnessed as publishTargets' are: one sent and left open by its answer stops the build owed.
     async one(type, id, table, label, { observed, phase } = {}) {
+      const looking = looked([table]);
+      if (looking) await looking;
       const stop = owedPublishes({ warn, createdTables, ...(phase ? { phase } : {}) });
       const answer = reportTablePush(await thrown(() => publishWitnessed(sdkPublish(provision, [type, id]), label || `${type} ${id}`, stop)), label, warn, checked);
       if (names(answer, table)) tell((o) => o.observeSdk([table], observed));

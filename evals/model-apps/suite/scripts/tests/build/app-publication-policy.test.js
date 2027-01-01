@@ -334,6 +334,31 @@ test('an exact app is not published again once its saved Main forms left the lis
   assert.equal(await port.withheldByDrift(OTHER), null, 'an app with no list is never checked');
 });
 
+// A pages-only changed-only run pushes no app, so nothing recorded its exact list, and its publish shipped a Main form another maker had only saved.
+test('a run that only publishes an app with an exact list checks its saved Main forms before that publish, reads nothing before one is asked for, and holds a drifted one back', async () => {
+  const [FORM_A, FORM_B] = ['33333333-0000-4000-8000-000000000001', '33333333-0000-4000-8000-000000000002'];
+  const LAYER = '11111111-0000-4000-8000-000000000003';
+  const run = async (saved) => {
+    const reads = [];
+    const client = { get: async (path) => {
+      reads.push(path);
+      if (path.startsWith('/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')) return { status: 200, body: { value: [{ appmoduleid: APP, appmoduleidunique: LAYER, componentstate: 1 }] } };
+      if (path.startsWith(`/appmodules(${APP})`)) return { status: 200, body: { appmoduleidunique: '11111111-0000-4000-8000-000000000002' } };
+      if (path.startsWith('/appmodulecomponents')) return { status: 200, body: { value: (path.includes(LAYER) ? saved : [FORM_A]).map((objectid) => ({ objectid, componenttype: 60 })) } };
+      return { status: 200, body: { value: [FORM_A, FORM_B].filter((id) => path.includes(id)).map((formid) => ({ formid, type: 2, objecttypecode: 'contoso_item', name: formid })) } };
+    } };
+    const appWrite = writer();
+    const port = createAppPublication({ appWrite, client });
+    let asked = 0;
+    port.expectExact(APP, { name: 'Membership', mainFormsByTable: async () => { asked += 1; return { contoso_item: [FORM_A] }; } });
+    assert.deepEqual([asked, reads.length, port.holdsExact(APP)], [0, 0, true]);
+    const { publish } = await port.publishApp(APP);
+    return { sent: appWrite.calls.length, code: publish.error && publish.error.code, asked, unsettled: port.unsettled().length };
+  };
+  assert.deepEqual(await run([FORM_A]), { sent: 1, code: undefined, asked: 1, unsettled: 0 });
+  assert.deepEqual(await run([FORM_A, FORM_B]), { sent: 0, code: 'APP_MAIN_FORM_PUBLISH_WITHHELD', asked: 1, unsettled: 0 });
+});
+
 test('a form of the app that was never published does not hold a healthy exact app back: its saved forms are looked up where they are saved', async () => {
   const FORM_A = '33333333-0000-4000-8000-000000000001';
   const QUICK = '33333333-0000-4000-8000-000000000009';

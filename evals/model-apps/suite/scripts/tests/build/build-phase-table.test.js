@@ -25,6 +25,7 @@ test('the step table names each step, its phase and its function, in the order t
     ['sample-data', 'sample-data', 'sampleDataStep'],
     ['web-resources', 'web-resources', 'webResourcesStep'],
     ['form-order-spec', null, 'formOrderSpecStep'],
+    ['others-work', null, 'othersWorkStep'],
     ['recover-undeclared', 'views', 'recoverUndeclaredStep'],
     ['views', 'views', 'viewsStep'],
     ['quick-find', 'views', 'quickFindStep'],

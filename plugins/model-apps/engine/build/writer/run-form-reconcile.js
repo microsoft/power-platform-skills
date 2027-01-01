@@ -290,7 +290,15 @@ function setupFormReconcile(run) {
     // description was never written). viewReconcileEdits holds both rules and their guards.
     // The description rides the push below rather than a separate PATCH: the push rewrites `description`
     // from the artifact, so a standalone PATCH would be immediately overwritten by the stale fetched value.
-    for (const edit of viewReconcileEdits(current, def)) await provision.updateElement('view', viewId, edit.pointer, edit.value);
+    const edits = viewReconcileEdits(current, def);
+    // A view that is positively another maker's is not changed without the maker's word (others-work.js); asked only when there is something to change.
+    // The columns edit is always made (view-defs.js), so it counts only when it adds one.
+    if (typeof opts.whoAmI === 'function' && (edits.length > 1 || edits[0].value.length !== (current.columns || []).length)) {
+      const { createOthersRows, othersRowHalt } = require('./others-work.js');
+      const why = await (run.othersRows = run.othersRows || createOthersRows(run))('view', viewId, def);
+      if (why) throw othersRowHalt('view', def, why);
+    }
+    for (const edit of edits) await provision.updateElement('view', viewId, edit.pointer, edit.value);
     // An EXISTING view's FetchXML (filters + sort) is not reapplied here - only columns and the
     // description converge. Silence made an authored filter edit look applied when it was not, so
     // the no-op is reported instead. It is a warning rather than a failure because the common way to

@@ -48,6 +48,7 @@ const BUILD_STEPS = Object.freeze([
   step('sample-data', 'sample-data', sampleDataStep),
   step('web-resources', 'web-resources', webResourcesStep),
   step('form-order-spec', null, formOrderSpecStep),
+  step('others-work', null, othersWorkStep),
   step('recover-undeclared', 'views', recoverUndeclaredStep),
   step('views', 'views', viewsStep),
   step('quick-find', 'views', quickFindStep),
@@ -130,6 +131,8 @@ function freshTableReadsStep(callInputs, attemptState) {
   const { opts } = callInputs;
   // The tables this BUILD created: the caller's set when it retries the whole build (build-model-app.js), so an attempt that finds a table an earlier one created still knows it is that build's; else this run's own.
   attemptState.createdTables = opts.createdTables instanceof Set ? opts.createdTables : new Set();
+  // Another maker's unpublished change on a declared view or chart is looked for before any table of this run is published, the data model's own publishes included (others-work.js).
+  if (callInputs.apply && typeof opts.whoAmI === 'function') attemptState.lookForOthers = require('./others-work.js').createOthersLook(callInputs, attemptState);
   // #796: a READ of a table this invocation created can meet the table's metadata-cache lag for a while after the create, e.g.
   //   HTTP 400 {"error":{"code":"0x80041102","message":"The entity with a name = 'contoso_task' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 9495075 and timestamp 9495075"}}
   // Such a read's failure is marked with its table (markFreshTable) and the read is made again WHERE IT FAILED, through the caller's
@@ -205,6 +208,15 @@ function formOrderSpecStep(callInputs, attemptState) {
   const { spec } = callInputs;
   attemptState.orderSpec = formOrderSpecOf(spec);
   return undefined;
+}
+
+// 3y. The same look at the tables whose views and forms this run is about to write, in one read per kind.
+function othersWorkStep(callInputs, attemptState) {
+  const { spec, opts, apply } = callInputs;
+  const { lookForOthers } = attemptState;
+  const fast = apply && opts.changedOnly && opts.changedOnly.fastApply ? opts.changedOnly.resolvedAppId : null;
+  if (fast && spec.app && spec.app.mainFormsOnUpdate === 'exact') attemptState.appPublication.expectExact(fast, { name: spec.app.name, mainFormsByTable: attemptState.resolvedMainForms });
+  return lookForOthers && lookForOthers(require('./others-work.js').writtenTables(callInputs));
 }
 
 // 3z. The recovery of undeclared views and charts a stable build changed, before any view or chart of this spec is planned.

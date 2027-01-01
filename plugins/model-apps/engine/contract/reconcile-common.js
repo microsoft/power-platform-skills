@@ -205,6 +205,12 @@ function authorizationKeys(argv, spec) {
   for (const ch of (spec && Array.isArray(spec.charts) ? spec.charts : [])) {
     if (isDeclaredChart(ch)) { const { intent } = compileChartIntent(ch); if (intent) declared.chart.add(intent.key); }
   }
+  // A view or chart that is not declared takes one approval too: to change it, or publish its table, although it is another maker's or holds another maker's
+  // unpublished change (engine/build/writer/others-work.js). Only the typed form, and only adopt: `<table>/<name>`, as a declared one's key is.
+  const plain = { view: new Set(), chart: new Set() };
+  for (const [family, list] of [['view', spec && spec.views], ['chart', spec && spec.charts]]) {
+    for (const item of (Array.isArray(list) ? list : [])) if (item && typeof item.entity === 'string' && typeof item.name === 'string') plain[family].add(`${lower(item.entity)}/${item.name}`);
+  }
   for (const e of (spec && Array.isArray(spec.entities) ? spec.entities : [])) {
     if (e && e.quickFind && typeof e.schemaName === 'string') declared.quickfind.add(lower(e.schemaName));
   }
@@ -299,6 +305,7 @@ function authorizationKeys(argv, spec) {
       const fam = families[family];
       const id = fam.id(idText);
       if (!fam.verbs.includes(verb)) problems.push(`'${key}' is not an approval a ${family} takes (it takes only ${fam.verbs.map((v) => `${v}:${family}:<id>`).join(' or ')})`);
+      else if (verb === 'adopt' && plain[family] && id !== null && plain[family].has(id)) approve(verb, family, id);
       else if (id === null || !declared[family].has(id)) problems.push(`'${key}' approves an artifact the spec does not declare (it would need ${fam.needs}${id === null ? '' : ` with the id ${id}`})`);
       else approve(verb, family, id);
       continue;

@@ -15,6 +15,10 @@ const lookAt = (what) => `Look in Power Apps whether ${what} is published.`;
 // How the label of a scope blocked by such a refusal ends (dashboard-plain-publication.js), so that the lines below say that instruction and
 // not that something is to be repaired. It chooses words only: what is withheld was decided when the scope was blocked.
 const LOCK_REFUSED = '(its publish was refused by the customization lock, HTTP 429, and was not sent again)';
+// How the label of a table ends that holds another maker's unpublished change (build/writer/others-work.js). Nothing of this run ended there, and the stop itself names each
+// change and the ways on, so the line says only that.
+const OTHERS_CHANGE = '(another account saved a change to it and did not publish it)';
+const othersOnly = (labels) => labels.length > 0 && labels.every((label) => String(label).endsWith(OTHERS_CHANGE));
 const lockOnly = (labels) => Array.isArray(labels) && labels.length > 0 && labels.every((label) => String(label).endsWith(LOCK_REFUSED));
 
 /**
@@ -28,6 +32,7 @@ function describeWithheld(entry) {
   const labels = (entry.blockedBy || []).filter((l) => !pending.some((p) => p.label === l));
   const p = live.length ? unfinished(live) : null;
   if (p && !labels.length) return `table ${entry.table} was not published because ${p.owners} still ${p.has}; keep your saved work, finish or recover ${p.that} and run the build again`;
+  if (!p && !entry.dashboard && othersOnly(labels)) return `table ${entry.table} was not published: it holds what another account saved and did not publish`;
   const by = labels.join('; ') || 'a declared artifact';
   if (entry.dashboard) {
     if (!p && lockOnly(labels)) return `dashboard ${entry.dashboard}: ${by}, so ${NOT_CONFIRMED}. Its saved changes stay saved. ${RUN_AGAIN_AFTER_LOCK}`;
@@ -80,4 +85,4 @@ function unfinished(pending) {
   return { owners: pending.map((o) => `managed ${o.family} '${o.key}'`).join(', '), has: single ? 'has an unfinished change' : 'have unfinished changes', that: single ? 'that change' : 'those changes' };
 }
 
-module.exports = { RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED, notConfirmed, lookAt, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };
+module.exports = { OTHERS_CHANGE, RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED, notConfirmed, lookAt, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };

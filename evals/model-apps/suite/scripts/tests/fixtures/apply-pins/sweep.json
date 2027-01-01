@@ -734,7 +734,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "3981dc78df254242d2891896b727d68b235fc71f6f1f096308749f275a62fc35"
+  "digest": "98cac815c411d10d70bd83f9158a33e51bd2e8a89306df24a4732348dc6f43ea"
  },
  "entity~lost~rerun": {
   "end": {
@@ -748,7 +748,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "92e41464967a0d9ad415fa954871e420b8e7af4267721b1c79241762cf18de82"
+  "digest": "fdf859ebb43cc52583d3a4443f62e365cf895d1fc444ea7f82541b6bbea19af3"
  },
  "entity~reset": {
   "end": {
