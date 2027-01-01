@@ -1,7 +1,7 @@
 {
  "base": "ae4b8eaa1ef8c5abb5076081621626f7fd67ec7b",
  "baseTree": "a3dce305a744aa7211522bab7b460c093fa4bfc0",
- "command": "node scripts/tests/data-fix-batch-journal-parity.test.js --write",
+ "command": "node scripts/tests/cli/data-fix-batch-journal-parity.test.js --write",
  "platforms": {
   "win32": {
    "cases": {

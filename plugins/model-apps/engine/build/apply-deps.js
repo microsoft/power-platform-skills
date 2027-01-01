@@ -127,9 +127,11 @@ function engineBuildDeps(built, run, given) {
     // The provisioned languages are the entry's bootstrap read (EngineInput.bootstrap, read once for the invocation, on first need), not a read of the
     // command's own; and the command hands no socket for a page backend (the lease's is the only one, above).
     provisionedLanguages: bootstrap.provisionedLanguages, transport: undefined,
+    // `whoAmI`: what the sign-in check's WhoAmI was answered, for sample rows without a key (features/tables/unkeyed-sample-rows.js identityReader), so that it is not sent again
+    // for them. It joins the options here, on the engine's side of the runner: on the command's own `opts` every host port they are handed to would be handed it too.
     // The command rows' client is the lease's alone (undefined when the lease has none): the command holds no client on this route.
     runBuild: (s, o) => leased('attempt', (lease) => withGenpage(keepPrimary, lease, pages(o), disposed,
-      (genpage) => run(s, Object.freeze({ ...withoutRootOwned(o), commandStateClient: lease.commandStateClient, ...(genpage ? { genpage } : {}) }), lease.ops), { handOver: true })),
+      (genpage) => run(s, Object.freeze({ ...withoutRootOwned(o), whoAmI: async () => (await bootstrap.whoAmI()).data, commandStateClient: lease.commandStateClient, ...(genpage ? { genpage } : {}) }), lease.ops), { handOver: true })),
     ...(opts.checkCollisions !== false ? { discoverOpDiffState: (s) => leased('attempt', (lease) => discoverOpDiffState(s, lease.provisionSdk)) } : {}),
     verify: (s, verifyOpts) => leased('post', (lease) => withGenpage(keepPrimary, lease, true, disposed, (genpage) => verifyOver(s, lease, genpage, verifyOpts, verifyReaders(lease)))),
     // The changed-only flow's live identity (build-model-app.js resolveLiveIdentity): read(provisionSdk) over the lease it is handed (a Before

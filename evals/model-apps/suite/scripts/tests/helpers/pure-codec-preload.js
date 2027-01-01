@@ -1,6 +1,6 @@
 'use strict';
 // Preloaded (`node --require`) into a test file of the suite so that every archive it reads is inflated by the pure decoder of
-// engine/codec instead of Node's zlib — the way scripts/tests/zip-read-codec.test.js runs the suite's existing archive tests
+// engine/codec instead of Node's zlib — the way scripts/tests/engine-core/zip-read-codec.test.js runs the suite's existing archive tests
 // as a host without zlib would run them:
 //   - scripts/host/zip-read.js reads through PURE_CODEC (the codec port, as a bare host supplies it);
 //   - `zlib.inflateRawSync` itself answers from engine/codec/inflate.js, with Node's contract (`maxOutputLength`, `info`, and
