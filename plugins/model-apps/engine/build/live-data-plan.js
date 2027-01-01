@@ -66,6 +66,7 @@ const rowsSaid = (body) => Math.max(-1, ...['@odata.count', '@Microsoft.Dynamics
 //   { "value": [ { "LogicalName": "contoso_tier", "OptionSet": { "Options": [ { "Value": 100000000, "Label": { "LocalizedLabels": [...] } } ] } } ] }
 // Nor may two options of a column have one number: which of them a row would get, and in which state, is then nobody's to say. The same goes for a list inside
 // an entry that goes on, or holds fewer than it says, as an expanded one does: { "OptionSet": { "Options": [ ... ], "Options@odata.nextLink": "https://..." } }
+// Nor two labels of one language: the reader keeps one of them (lookup-labels.js labelsByLcid), and the other may be the very one a row names.
 // An option without a label is a whole entry: whether its label matters depends on the rows (optionsUsed, liveReasons), so `kinds` keeps which options those are.
 // `kinds`: the columns an option cast listed before, each as { cast, unlabelled }: that cast's address, since a column is of one kind, and the numbers of its
 // options whose labels were not all answered as text in a language.
@@ -75,7 +76,16 @@ const saysOption = (option) => isObject(option) && Number.isInteger(option.Value
 const inPart = (object) => isObject(object) && Object.entries(object).some(([name, value]) => (/@odata\.nextLink$/.test(name) && value !== null)
   || (/@Microsoft\.Dynamics\.CRM\.morerecords$/.test(name) && value === true)
   || (/@odata\.count$/.test(name) && Array.isArray(object[name.slice(0, -'@odata.count'.length)]) && Number(value) > object[name.slice(0, -'@odata.count'.length)].length));
-const saysOptions = ({ OptionSet: set }) => isObject(set) && Array.isArray(set.Options) && set.Options.every(saysOption) && !set.Options.some((o) => inPart(o) || inPart(o.Label))
+const oneLabelEach = ({ Label: label }) => {
+  const said = new Map();
+  return !isObject(label) || [...(Array.isArray(label.LocalizedLabels) ? label.LocalizedLabels : []), label.UserLocalizedLabel].filter(isObject).every(({ Label, LanguageCode }) => {
+    const lcid = Number(LanguageCode);
+    if (said.has(lcid) && said.get(lcid) !== Label) return false;
+    said.set(lcid, Label);
+    return true;
+  });
+};
+const saysOptions = ({ OptionSet: set }) => isObject(set) && Array.isArray(set.Options) && set.Options.every(saysOption) && !set.Options.some((o) => inPart(o) || inPart(o.Label)) && set.Options.every(oneLabelEach)
   && new Set(set.Options.map((o) => o.Value)).size === set.Options.length;
 const saysLabel = (label) => isObject(label) && typeof label.Label === 'string' && label.Label.trim() !== '' && Number.isInteger(label.LanguageCode);
 const labelsWhole = ({ Label: label }) => isObject(label) && Array.isArray(label.LocalizedLabels) && label.LocalizedLabels.length > 0 && label.LocalizedLabels.every(saysLabel);
@@ -237,6 +247,18 @@ function liveReasons(e, labels, { live, states, unlabelled }) {
 // known: a row that is there already has the status it has now, which nobody read, and one that is sent without a status gets the table's own, which is one and the
 // same for every such row. Only the very same values are one for certain; text that differs as a text column's comparison may pass over is `unsure`.
 const OWN_STATUS = Object.freeze({ statuscode: 'the table\'s own', statecode: 'the table\'s own' });
+// The status a row to add would have, by what it sends: { statuscode, statecode }, OWN_STATUS, or { why } where that is not known. Measured on a table of a build: a
+// status of state 1 is refused with any state beside it, and a state alone is passed over, so { statecode: 1 } is added as an active row - which is not what it
+// says, and no row can be made so. An active status beside state 1 was not measured.
+function statusOf(body, attributes) {
+  const sent = new Map(Object.entries(body).map(([name, value]) => [lower(name), value]));
+  const [status, state] = STATUS_COLUMNS.map((name) => (sent.get(name) === undefined ? null : sent.get(name)));
+  if (status === null) return state === null || state === 0 ? OWN_STATUS : { statuscode: OWN_STATUS.statuscode, statecode: state };
+  const optionsOf = (column) => (attributes.get(column) || { options: [] }).options;
+  const option = optionsOf('statuscode').find((o) => o.value === status);
+  if (!option || !optionsOf('statecode').some((o) => o.value === option.state)) return { why: 'partial' };
+  return option.state === 0 && state !== null && state !== 0 ? { why: 'value' } : { statuscode: status, statecode: option.state };
+}
 function effectiveKeys(e, items) {
   const found = { twice: false, unsure: new Set() };
   for (const key of e.alternateKeys || []) {
@@ -425,19 +447,16 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
     for (const { row } of rows.filter((r) => r.state === 'undecided')) {
       const reason = reasonOf(records[row]);
       const options = optionsUsed({ spec: typed, e, labels, authored: records[row], body: group.records[row].body, attributes, unlabelled: reader.unlabelled, reason });
-      const doubt = (reason && reason.doubt) || (typeof options === 'string' ? options : miscasedBinds(typed, e, [records[row]]).length ? 'value' : null);
+      const doubt = (reason && reason.doubt) || (typeof options === 'string' ? options : miscasedBinds(typed, e, [records[row]]).length ? 'value' : statusOf(group.records[row].body, attributes).why);
       if (doubt) { rows[row].why = doubt; doubts.add(doubt); continue; }
       rows[row].state = 'missing';
       for (const option of options) used.set(`${option.column}=${option.value}`, option);
     }
-    // The status each row has once it is there. One it writes as a number itself has the state the table gives that number.
-    const status = attributes.get('statuscode');
-    const stateOf = (value) => ((status ? status.options : []).find((o) => o.value === value) || {}).state;
+    // The status each row has once it is there.
     const items = rows.map(({ row, state }) => {
       const { body, binds } = group.records[row];
       const added = state === 'missing';
-      const known = body.statuscode === undefined || body.statuscode === null ? OWN_STATUS : { statuscode: body.statuscode, statecode: stateOf(body.statuscode) };
-      return { row, body, binds, added, status: added && known.statuscode !== null ? known : null };
+      return { row, body, binds, added, status: added ? statusOf(body, attributes) : null };
     });
     if (items.some((item) => item.status && item.status !== OWN_STATUS && item.status.statecode !== 0)) facts.stops.push('status-inactive');
     const { twice, unsure } = effectiveKeys(e, items);

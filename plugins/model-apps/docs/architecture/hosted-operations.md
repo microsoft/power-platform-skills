@@ -158,7 +158,7 @@ lookup and its option values stand. What would stop the step is in the table's `
 | `column-not-secured` | a column the spec secures is there, and not secured |
 | `rows-refused` | two rows are one under the key, two rows state one id and it is needed for both (one that is there under another id does not need it), their parents go in a circle, or a row refers to a row of a table the step comes to later (two tables that refer to each other), which has no id yet. Or two rows are one under an alternate key over `statuscode` or `statecode` once each has the number the live table gives its reason, so Dataverse would refuse the second: two labels of one option are one |
 | `status-reason` | a row has a `statusReason` that no option of the live table is called: a build of the spec makes it first. It stops the table even when every row is there |
-| `status-inactive` | a row to add would start inactive, which Dataverse refuses for a new row (400 `0x80048408`), with the state sent or without: use a reason of the active state, and set the other one afterwards |
+| `status-inactive` | a row to add would start inactive, which Dataverse refuses for a new row (400 `0x80048408`), with the state sent or without; or it writes `statecode` 1 alone, which Dataverse passes over and adds the row as active. Use a reason of the active state, and set the other one afterwards |
 
 A `statusReason` the live table has is planned at its LIVE value and state, whatever the spec says of it, and listed in the table's `statusReasons`
 (and in `approval`): `{ reason, label, value, state, differs }`. `differs` names the value or the state the spec's author wrote where it is another one,

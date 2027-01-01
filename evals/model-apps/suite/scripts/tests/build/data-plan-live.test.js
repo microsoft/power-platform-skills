@@ -388,6 +388,9 @@ test('a reason is one option for every part of the plan: two records of one numb
     ['options that go on', 'In Review', (asked) => (STATUS_READ.test(asked) ? json(200, { value: [{ LogicalName: 'statuscode', OptionSet: { Options: [option(7, [named])], 'Options@odata.nextLink': `${ORIGIN}/next` } }] }) : null), 'partial'],
     ['an option set that goes on', 'In Review', (asked) => (STATUS_READ.test(asked) ? json(200, { value: [{ LogicalName: 'statuscode', 'OptionSet@odata.nextLink': `${ORIGIN}/next`, OptionSet: { Options: [option(7, [named])] } }] }) : null), 'partial'],
     ['fewer options than there are', 'In Review', (asked) => (STATUS_READ.test(asked) ? json(200, { value: [{ LogicalName: 'statuscode', OptionSet: { Options: [option(7, [named])], 'Options@odata.count': 2 } }] }) : null), 'partial'],
+    // One language has one label of an option. Of two, the reader of labels keeps one, so the other option of that name would be taken for the only one.
+    ...[[named, { Label: 'Checked', LanguageCode: 1033 }], [named, { Label: 'Checked', LanguageCode: '1033' }]].map((labels, i) => [`two labels of one language ${i}`, 'In Review', raw(option(7, labels), option(8, [named])), 'partial']),
+    ['another label of the user\'s language', 'In Review', raw(option(7, [{ Label: 'Checked', LanguageCode: 1033 }], { Label: { LocalizedLabels: [{ Label: 'Checked', LanguageCode: 1033 }], UserLocalizedLabel: named } }), option(8, [named])), 'partial'],
     ['labels that go on', 'In Review', raw(option(7, [named], { Label: { LocalizedLabels: [named], 'LocalizedLabels@odata.nextLink': `${ORIGIN}/next` } })), 'partial'],
   ]) {
     const { status, tables: [first], approval } = planned(await env.plan(reasonAt(label, declaring()), { answer }));
@@ -396,6 +399,23 @@ test('a reason is one option for every part of the plan: two records of one numb
   // The very label is the reason, whatever another option is called.
   const exact = planned(await env.plan(reasonAt('In Review', declaring()), { answer: reasonsThere(review, { value: 8, state: 0 }) })).approval.tables[0];
   assert.deepEqual([exact.statusReasons.map((r) => [r.label, r.value, r.state]), exact.options, exact.rows[1].send.statuscode], [[['In Review', 7, 0]], [{ column: 'statuscode', value: 7, label: 'In Review' }], 7]);
+});
+test('a row that writes its status as numbers is judged by both: the status it would have, and the state it states', { timeout: 240000 }, async () => {
+  const env = await world();
+  const live = reasonsThere(ACTIVE, { value: 2, state: 1, labels: ['Inactive'] }, { value: 7, state: 0, labels: ['In Review'] }, { value: 9, state: 5, labels: ['Odd'] }, { value: 10, labels: ['Without a state'] });
+  const INACTIVE = ['stops', ['status-inactive'], []];
+  const undecided = (why) => ['undecided', [], [{ what: 'values', why }]];
+  for (const [wrote, wanted] of [
+    [{ statecode: 1 }, INACTIVE], [{ statuscode: 2 }, INACTIVE], [{ statuscode: 2, statecode: 1 }, INACTIVE],
+    [{ statuscode: 2, statecode: 0 }, INACTIVE], // measured: refused as well
+    [{ statuscode: 7, statecode: 1 }, undecided('value')], // not measured: nobody knows whether the row would be refused, or added as active
+    [{ statuscode: 9 }, undecided('partial')], [{ statuscode: 9, statecode: 0 }, undecided('partial')], [{ statuscode: 10 }, undecided('partial')], [{ statecode: 5 }, undecided('value')],
+    [{ statecode: 0 }, ['ready', [], []]], [{ statuscode: 7 }, ['ready', [], []]], [{ statuscode: 7, statecode: 0 }, ['ready', [], []]],
+  ]) {
+    const { status, tables: [first], approval } = planned(await env.plan(specOf({ contoso_project: [{ contoso_name: 'Alpha', ...wrote }] }), { answer: live }));
+    assert.deepEqual([status, first.stops, first.undecided], wanted, JSON.stringify(wrote));
+    assert.equal(approval !== undefined, status === 'ready');
+  }
 });
 // A key over the status is judged by the status each row would have, whatever the spec calls it: Dataverse compares the numbers.
 test('rows that are one under a key over the status, once each has its live status, stop the plan; what is not known of one is not decided', { timeout: 240000 }, async () => {
