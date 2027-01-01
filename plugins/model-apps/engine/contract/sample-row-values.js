@@ -197,7 +197,7 @@ function sampleRowValueFindings(spec, entity, rows, table = Object.keys(spec.sam
     }
   });
   return [...found.values()].map(({ row, key, problem, others }) => `sampleData['${table}'][${row}]: ${key} ${problem.said}. `
-    + `Dataverse would refuse the row partway through the run, after tables or other rows were written. ${problem.advice}${alsoIn(others)}`);
+    + `Dataverse would refuse the row partway through the run, after tables or other rows were written. A row that is there already is not written again, so there this value never reaches the column. ${problem.advice}${alsoIn(others)}`);
 }
 
 // The rows (their indexes) in an inactive status: by a status reason the table declares under the Inactive state, or by a `statuscode` of the row's own that

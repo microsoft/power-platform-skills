@@ -92,7 +92,7 @@ async function judgedEverywhere(spec, findings, what) {
   assert.deepEqual([ran.plan, ran.add], [stop, stop], `${what}: data.plan and data.add`);
   assert.equal(ran.log.length, findings.length ? 0 : 2, `${what}: ${ran.log}`);
 }
-const refusal = (row, column, what, said, advice, also = '') => `sampleData['contoso_task'][${row}]: ${column} is ${what}, ${said}. Dataverse would refuse the row partway through the run, after tables or other rows were written. ${advice}${also}`;
+const refusal = (row, column, what, said, advice, also = '') => `sampleData['contoso_task'][${row}]: ${column} is ${what}, ${said}. Dataverse would refuse the row partway through the run, after tables or other rows were written. A row that is there already is not written again, so there this value never reaches the column. ${advice}${also}`;
 const WRITE_A_NUMBER = 'Write a number without quotes, or leave the column out of the row.';
 
 test('text, or only spaces, in a number column is refused with its table, row and column wherever the rows are to be added, and said wherever they are not', async () => {
