@@ -31,15 +31,8 @@ function setupSaveConflicts(run) {
     }
   };
 
-  // A build that stops publishes what it had saved on a table (halt-debts.js), and with it every form of that table as it is saved, somebody's unpublished change
-  // included. Not while a form of it waits to be settled or asked about: the run that does that publishes the table.
-  if (possible && run.owed) run.owed.formWaits = (table) => {
-    let waits = false;
-    try { waits = any() && conflicts().waiting('form').some(({ about }) => about.table === table); } catch { /* the stop is about this very folder */ }
-    if (waits && opts.warn) opts.warn(`What this build saved on the table ${table} is not live yet: publishing it would also publish a form of it that waits for an answer (see the stop). The build that settles the form publishes both.`);
-    return waits;
-  };
-
+  // The forms this attempt has checked: a publish of their table puts nothing live that nobody was asked about (formsWaiting below).
+  const passed = (run.owed && run.owed.passedForms) || new Set();
   // One guard per save, whose three calls do nothing until there is a conflict.
   const guardOf = (type, id, about) => {
     let guard = null;
@@ -97,9 +90,11 @@ function setupSaveConflicts(run) {
       kept: async (error) => isKept(error, type) && (await take(type, id, about)),
       /** Whether check() has anything to do. */
       waits: any,
-      check: guard.check, settled: guard.settled, end: guard.end,
+      async check() { await guard.check(); passed.add(String(id).toLowerCase()); },
+      settled: guard.settled, end: guard.end,
       /** What a save that failed with `error` stops the build with: a refused one, and a form's whose answer was lost, are written down. */
       async failed(error) {
+        passed.delete(String(id).toLowerCase());
         const refusal = [error, error && error.cause].find(guard.isRefused);
         if (refusal) return guard.refused(refusal);
         if (type === 'form' && possible && mayHaveWritten(error)) {
@@ -127,6 +122,9 @@ function setupSaveConflicts(run) {
       if (conflicts().waits('form', id)) throw new BuildHalt(`Run the same command again with the forms phase, or without --phases: the form ${id} has a change that an earlier save met, and that phase settles it or shows it. The form was not changed.`, { phase: 'pages', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
       return null;
     },
+    /** Whether a form of `table` that this build still comes to waits to be settled or asked about. Its own publish then sends the whole table, or the build stops before it. */
+    formPending: (table) => !!spec.forms && (opts.phases || ['forms']).includes('forms') && any() && conflicts().waiting('form').some(({ id, about }) => about.table === table && !passed.has(String(id).toLowerCase())
+      && spec.forms.some((form) => String(form.entity).toLowerCase() === table && (form.name === about.name || String(form.formId || '').replace(/[{}]/g, '').toLowerCase() === String(id).toLowerCase()))),
     failedForm: async (id, error) => (formOf(id) ? formOf(id).failed(error) : error),
     /** After the last step that can save a form: what was dropped of an earlier edit is said. Null where there is nothing to wait for. */
     endForm: (id) => (formOf(id) && any() ? formOf(id).end() : null),
@@ -167,4 +165,18 @@ function setupSaveConflicts(run) {
   });
 }
 
-module.exports = { setupSaveConflicts };
+/**
+ * The tables one of whose forms waits to be settled or asked about, but for those in `passed`. Asked when a build has stopped (halt-debts.js), also one that stopped before the steps
+ * above were made: publishing what it owes on such a table would put live, unasked, what somebody saved in that form.
+ */
+function formsWaiting(opts, ports, passed) {
+  const port = opts.apply && opts.env ? ports.saveConflicts : undefined;
+  const workspaceDir = port ? ports.leases.workspaceOf(opts) : undefined;
+  try {
+    if (!workspaceDir || !port.any(workspaceDir)) return [];
+    const waiting = port.open({ workspaceDir, environment: opts.env, approved: opts.authorizedOverwrite, warn: opts.warn }).waiting('form');
+    return [...new Set(waiting.filter(({ id, about }) => about.table && !passed.has(String(id).toLowerCase())).map(({ about }) => about.table))];
+  } catch { return []; } // a folder that can not be read is the build's own stop
+}
+
+module.exports = { setupSaveConflicts, formsWaiting };

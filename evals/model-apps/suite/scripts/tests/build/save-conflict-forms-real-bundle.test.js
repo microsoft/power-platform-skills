@@ -70,6 +70,8 @@ function asks(at, stop, ...lines) {
   for (const line of lines) assert.match(stop.message, line);
   return keyOf(stop);
 }
+// The SDK's own look at the saved form right before it sends a save: an unpublished change is met there.
+const BEFORE_SAVE = /^GET .*\/systemforms\([^)]+\)\/.*RetrieveUnpublished\(\)\?.*=formid(?:,|%2C)type(?:&|$)/;
 const isForm = (one) => /systemform/.test(JSON.stringify(one));
 
 test('a view: refused once, and the same command again saves it beside the other change', async () => {
@@ -104,7 +106,7 @@ test('each save of a form: refused once, asked about once although nothing would
 
 test('an edit somebody saved without publishing it is not published unasked', async () => {
   const at = await desk();
-  at.meet(/^GET .*\/systemforms\([^)]+\)\/.*RetrieveUnpublished\(\)\?.*=formid(?:,|%2C)type(?:&|$)/, at.theirs.form(turned, { published: false }));
+  at.meet(BEFORE_SAVE, at.theirs.form(turned, { published: false }));
   refused(await at.build(spec(WIDER)));
   const key = asks(at, await at.build(spec(WIDER)), /its header\.celllabelposition: changed there/);
   assert.deepEqual([at.org.unpublished().filter(isForm).length, ...has(at.xml(), 'cnf_budget', 'celllabelposition="Left"')], [1, false, true]);
@@ -113,6 +115,36 @@ test('an edit somebody saved without publishing it is not published unasked', as
   assert.equal(at.org.unpublished().filter(isForm).length, 1);
   assert.equal(await at.build(spec(WIDER), { authorizedOverwrite: [key] }), null);
   assert.deepEqual([has(at.xml(), 'cnf_budget', 'celllabelposition="Left"'), at.records(), at.org.unpublished()], [[true, true], [], []]);
+});
+
+test('a build that is run again after a failure, and then meets the conflict, publishes the table for neither of its attempts', async () => {
+  const at = await desk();
+  let [failures, saved] = [1, false];
+  at.watch(async (request) => {
+    if (VIEW.test(request)) saved = true;
+    if (!saved || !/^GET .*\/systemforms\?.*name eq 'Loan desk'/.test(request)) return;
+    if (failures > 0) { failures -= 1; throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); }
+    at.watch(null);
+    at.meet(BEFORE_SAVE, at.theirs.form(turned, { published: false }));
+  });
+  const from = at.org.requests.length;
+  const stop = await at.build(spec({ ...WIDER, view: { description: 'Ours.' } }));
+  refused(stop);
+  assert.deepEqual([saved, failures], [true, 0], 'the first attempt had saved the view, and failed at the form');
+  assert.deepEqual([at.view().description, at.org.unpublished().filter(isForm).length], ['Ours.', 1]);
+  assert.deepEqual(at.org.requests.slice(from).filter((one) => /PublishXml/.test(one.path) && /cnf_loan/.test(JSON.stringify(one.body))), []);
+});
+
+test('without the publish phase a view does not publish its table before the build has come to the form that waits', async () => {
+  const at = await desk();
+  at.meet(BEFORE_SAVE, at.theirs.form(turned, { published: false }));
+  refused(await at.build(spec(WIDER), { publish: false }));
+  assert.equal(at.org.unpublished().filter(isForm).length, 1);
+  const next = spec({ ...WIDER, view: { description: 'Ours.' } });
+  const key = asks(at, await at.build(next, { publish: false }));
+  assert.deepEqual([at.org.unpublished().filter(isForm).length, at.view().description], [1, 'Ours.']);
+  assert.equal(await at.build(next, { publish: false, authorizedOverwrite: [key] }), null);
+  assert.deepEqual([at.org.unpublished(), at.records()], [[], []]);
 });
 
 test('a form nobody has changed after all is built without a question, and what the spec no longer has of the edit is said', async () => {
@@ -146,6 +178,17 @@ test('a save that was made and whose answer was lost: the same command again tak
     assert.equal(await at.build(spec(more)), null, JSON.stringify(more));
     assert.equal(which === FORM ? at.xml() : at.view().layoutxml, saved);
     assert.deepEqual([at.records(), at.org.unpublished(), at.dropped()], [[], [], []]);
+  }
+});
+
+test('a folder that does not say what was sent: a save that only changed the description is known by the form itself, any other is asked about', async () => {
+  for (const [more, asked] of [[{ more: { description: 'Ours.' } }, false], [WIDER, true]]) {
+    const at = await desk();
+    at.lose(FORM);
+    assert.ok(await at.build(spec(more)));
+    for (const name of at.records()) fs.unlinkSync(path.join(at.folder, 'save-conflicts', name));
+    const stop = await at.build(spec(more));
+    if (asked) asks(at, stop); else assert.deepEqual([stop, at.form().description, at.records(), at.org.unpublished()], [null, 'Ours.', [], []]);
   }
 });
 

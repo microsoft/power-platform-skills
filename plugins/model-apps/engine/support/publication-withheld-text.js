@@ -17,6 +17,9 @@ const lookAt = (what) => `Look in Power Apps whether ${what} is published.`;
 const LOCK_REFUSED = '(its publish was refused by the customization lock, HTTP 429, and was not sent again)';
 const lockOnly = (labels) => Array.isArray(labels) && labels.length > 0 && labels.every((label) => String(label).endsWith(LOCK_REFUSED));
 
+// How the label of a table ends that is withheld because a form of it waits for the maker's answer (build/writer/halt-debts.js holdWaitingForms).
+const FORM_WAITS = 'waits for an answer';
+
 /**
  * The line a build reports for one withheld table or dashboard (an entry of `withheld()`). A change the store keeps pending (a table's
  * `pending`) is unfinished, not ended after saving, so it is said as the app's halt says it (describePendingApp) and never among the
@@ -32,6 +35,9 @@ function describeWithheld(entry) {
   if (entry.dashboard) {
     if (!p && lockOnly(labels)) return `dashboard ${entry.dashboard}: ${by}, so ${NOT_CONFIRMED}. Its saved changes stay saved. ${RUN_AGAIN_AFTER_LOCK}`;
     return `dashboard ${entry.dashboard} was not published: ${by} did not settle after saving, and a publish of the dashboard would put that saved state live \u2014 its saved changes stay saved and unpublished; repair and rerun`;
+  }
+  if (!p && labels.length && labels.every((label) => String(label).endsWith(FORM_WAITS))) {
+    return `table ${entry.table} was not published: ${by} (see the stop), and a publish of the table would also put live what somebody else saved in that form. What was saved on the table stays saved; the build that settles the form publishes it`;
   }
   const line = `table ${entry.table} was not published: ${by} ended refused or unknown after saving, and a publish of the table would put that saved state live \u2014 its saved changes stay saved and unpublished; repair and rerun`;
   return p ? `${line}; ${p.owners} also still ${p.has}, so finish or recover ${p.that} too` : line;
@@ -80,4 +86,4 @@ function unfinished(pending) {
   return { owners: pending.map((o) => `managed ${o.family} '${o.key}'`).join(', '), has: single ? 'has an unfinished change' : 'have unfinished changes', that: single ? 'that change' : 'those changes' };
 }
 
-module.exports = { RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED, notConfirmed, lookAt, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };
+module.exports = { FORM_WAITS, RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED, notConfirmed, lookAt, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };

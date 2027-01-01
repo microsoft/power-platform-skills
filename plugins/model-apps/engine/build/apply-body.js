@@ -400,6 +400,8 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       // rewrites the column of a table it finds (provisionDataModel), so the warning says the length to set. Every other
       // halt settles as before. Over a root it settles in a post lease of the run's own root (engine-build-deps.js settleHalt), and the root then ends before the journal closes (deps.complete).
       const writesStopped = runStopped(createdTables) || !!(err && err.stopsServiceWrites === true) || !publicationBarrier; // a stop on an uncertain metadata create registered on this invocation (write-outcome.js runStopped), read first so that its error is not asked, or the halt's own flag
+      // A form somebody changed waits for an answer: its table is not published by this stop, whichever attempt owes that (writer/halt-debts.js).
+      if (publicationBarrier && err && err.formsWaiting) require('./writer/halt-debts.js').holdWaitingForms(publicationBarrier, err);
       if (writesStopped) {
         halted = stoppedAfterEarlierAttempts(err, attempt, [...owedAcrossAttempts.values()], owedLengths, deps.warn);
       } else if (rooted) {

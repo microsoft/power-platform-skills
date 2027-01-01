@@ -82,7 +82,9 @@ function setupFormReconcile(run) {
     // A description a build wrote into the copy and was stopped before it sent. It is taken back, so that the fetch brings the environment's and the
     // rule below judges that one, by the spec as it is now; left in, it would be taken for the environment's and ride the next push.
     const described = edits.find((change) => change && change.pointer === '/description');
-    const unsent = conflict.opens(edits) && (await conflict.open(edits, !!described)) ? undefined : described;
+    // Where it is all of the edit and the spec still says it, nothing is lost with it, and no change of anybody's is met: it is judged below as in any build.
+    const aside = described && !(edits.length === 1 && described.newValue === def.description);
+    const unsent = conflict.opens(edits) && (await conflict.open(edits, aside)) ? undefined : described;
     if (unsent && unsent.oldValue === undefined) await provision.removeElement('form', formId, '/description');
     else if (unsent) await provision.addElement('form', formId, '', { description: unsent.oldValue });
     try { await familiesOf(provision).session.fetchArtifact('form', formId); } catch (error) { if (!(await conflict.kept(error))) throw error; }

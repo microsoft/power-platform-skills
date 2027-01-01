@@ -138,9 +138,11 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
   }
   const once = (lines) => [...new Set(lines)];
 
-  /** Whether the form there is, for every record, the one that had been read, or one that was sent: then nobody else's change is in it. */
+  /** Whether the form there is, for every record, the one that had been read, the edited one, or one that was sent: then nobody else's change is in it. */
   async function isExact(sdk, id, records, server, header) {
-    const same = records.filter(({ base }) => canonical(base) === canonical(server)).map(({ name }) => name);
+    const there = canonical(server);
+    // The edit itself is there where the SDK had nothing to fill in: a description, say. A build that was ended after such a save left no note of what it sent.
+    const same = records.filter(({ base, local }) => [base, local].some((one) => canonical(one) === there)).map(({ name }) => name);
     if (same.length === records.length) return true;
     const sent = records.filter((one) => one.sent);
     if (!sent.length) return false;

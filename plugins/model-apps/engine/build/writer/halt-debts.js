@@ -14,10 +14,13 @@
 function settleHaltDebts(err, owed) {
   if (!owed || !err || typeof err !== 'object' || owed.debtsSettled === true) return;
   Reflect.set(owed, 'debtsSettled', true);
+  // For the caller's last settle, which also pays what earlier attempts owed (holdWaitingForms).
+  const waiting = owed.formsWaiting ? owed.formsWaiting() : [];
+  if (waiting.length) try { Object.defineProperty(err, 'formsWaiting', { value: waiting, enumerable: false, configurable: true, writable: true }); } catch { /* as below */ }
   if (owed.tables.size > 0 || owed.paid) {
     try {
       // Not enumerable: they ride along for the caller, never into a serialized error or the journal.
-      Object.defineProperty(err, 'owedPublishes', { value: [...owed.tables].filter(([logical]) => !(owed.formWaits && owed.formWaits(logical)) && owed.barrier.allow(logical, 'settle after a halt')).map(([, target]) => target), enumerable: false, configurable: true, writable: true });
+      Object.defineProperty(err, 'owedPublishes', { value: [...owed.tables].filter(([logical]) => owed.barrier.allow(logical, 'settle after a halt')).map(([, target]) => target), enumerable: false, configurable: true, writable: true });
       Object.defineProperty(err, 'owedPaid', { value: owed.paid, enumerable: false, configurable: true, writable: true });
     } catch { /* a frozen error carries nothing; the re-run saves the views again and owes their publish */ }
   }
@@ -29,4 +32,13 @@ function settleHaltDebts(err, owed) {
   }
 }
 
-module.exports = { settleHaltDebts };
+/**
+ * Before a build that stopped for good publishes what its attempts owed: a table one of whose forms waits for an answer is withheld, and named with everything else that was. Not
+ * sooner: an attempt that is run again settles the form and publishes the table.
+ */
+function holdWaitingForms(barrier, err) {
+  const { FORM_WAITS } = require('../../support/publication-withheld-text.js');
+  for (const table of (err && err.formsWaiting) || []) barrier.block(table, `a form of ${table} ${FORM_WAITS}`);
+}
+
+module.exports = { settleHaltDebts, holdWaitingForms };

@@ -150,7 +150,7 @@ function setupPublishAndApp(run) {
   // The tables a reconcile deferred onto phase 8: publishTablesBeforeApp pays them before the app is published.
   const reconciledTables = new Set();
   const publishReconciled = async (type, id, entityLogical, label) => {
-    const logical = String(entityLogical || '').toLowerCase();
+    const logical = String(entityLogical || '').toLowerCase(); if (!publishInPhase8 && type !== 'form' && run.saveConflicts.formPending(logical)) return; // sent at once, with every form of the table: left to the publish of the form that somebody changed meanwhile
     // A routed table: the managed publisher pays it - now, as this publish would have been, or with phase 8 (the plain
     // refusal below remembers it as wanted).
     if (logical && isRouted(logical)) {

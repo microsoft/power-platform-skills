@@ -1056,7 +1056,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   - An edit the fetch kept in a waiting artifact's copy is written down before this run edits the copy. A dropped edit is said before its record goes.
   - `baseOf` takes the SDK's differences back by the index each has in its own list (the SDK compares lists place by place, ascending).
   - **A form is not judged by its parts.** Nearly every real form has tabs, sections or cells that nothing tells apart, and a mistake there undoes or publishes somebody's work without a
-    word. With a record waiting, a build goes on unasked only when the WHOLE form there (canonical JSON, nothing left out) is the one the earlier save had read, or the saved row is, in every
+    word. With a record waiting, a build goes on unasked only when the WHOLE form there (canonical JSON, nothing left out) is the one the earlier save had read or the edited one, or the saved row is, in every
     column, what that save sent (`isExact`: the save arrived and its answer was lost; the version of the row and of the copy must be the same). In every other case it asks once, also where
     nothing would be undone and where the build has nothing to save: a build PUBLISHES the form, and the stop says so. The parts are told apart for the words only
     (`save-conflict-form.js`), and whatever it has no name for is listed by its place, so a stop never has an empty list. Do not let that file decide anything.
@@ -1066,11 +1066,14 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   - A form's save whose answer was lost is written down at once with what it sent (`sent`, heard at the client: `sdk-session.js` REFUSED_WRITES `heard`), for the ids in it are drawn at the
     push and are nowhere else. Without it (an older version's folder, a killed process) the build asks. The SDK's copy of a form read back is never the copy that was pushed: the SDK fills in ids and defaults.
   - Where nobody has changed the form, what the unsaved edit had and the spec does not have is no stop: it is said after the form's last save (`endForm`), and the records go then.
-  - A build that stops publishes what it had saved on a table, and with the table every form of it as it is saved. Not while a form of it waits (`owed.formWaits`, `halt-debts.js`):
-    somebody's unpublished change would go live with the very build that asks about it. The maker is told, and the build that settles the form publishes the table.
+  - A build that stops publishes what its attempts had saved on a table, and with the table every form of it as it is saved. Not while a form of it waits (`formsWaiting`): the last settle
+    (`apply-body.js`) withholds the table on the barrier and names it (`halt-debts.js` `holdWaitingForms`), also where an earlier, retried attempt owes it. Never sooner: the barrier
+    outlives an attempt, and the next one may settle the form. Without `--publish` a view or a chart publishes its table at once; with a form of the table still to come it leaves that to the
+    form's own publish (`formPending`). A form this attempt has checked counts as settled.
   - Nothing of this takes a turn in an ordinary build: `opens`, `waits`, `checkForm` and `endForm` answer at once, without a promise. One more `await` there changes the order in which
     forms that are built side by side send their requests (the replay tests see it).
-  - A form's edited copy is put aside before its unsent description is taken back: after that, the fetch would no longer say that there was an edit.
+  - A form's edited copy is put aside before its unsent description is taken back: after that, the fetch would no longer say that there was an edit. Not where that description is all of the
+    edit and is what the spec says: a build that was ended before it sent it left that, and it is taken back and judged as in any build, with no question.
   - An edit left in a view's or a form's copy while nobody moved the row, and with no record waiting, goes out with the next save as before: no stop without a conflict.
   - A view or a form with `reconcile: "declared"` stops before it is edited while a conflict waits for it (`refuseDeclared`, `refuseDeclaredForm`): that way has no check. A view
     the spec once had and that still waits is left out of the default views' enrichment (`heldViews`).

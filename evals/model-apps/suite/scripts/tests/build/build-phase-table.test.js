@@ -71,7 +71,7 @@ test('the driver runs steps that return nothing without waiting, and waits on th
 // A minimal call in which no phase is selected: each step's own decision says no, or the step is a statement between phases.
 const nothingSelected = () => ({
   callInputs: { spec: { entities: [] }, opts: {}, sdk: {}, provision: {}, apply: true, sampleData: false, publish: false, phases: [], has: () => false, emit: () => undefined, concurrency: 4 },
-  attemptState: { sol: {}, runner: {}, result: { created: {} }, configurationRun: null, stable: null, publishInPhase8: false, dataModel: { entities: {} } },
+  attemptState: { sol: {}, runner: {}, result: { created: {} }, configurationRun: null, stable: null, publishInPhase8: false, dataModel: { entities: {} }, saveConflicts: { heard: null } }, // every attempt has it before its steps (run.js)
 });
 
 test('a step that does no work returns undefined synchronously, so the driver does not wait on it', () => {

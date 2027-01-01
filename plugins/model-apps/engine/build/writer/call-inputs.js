@@ -296,6 +296,8 @@ async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, inv
   // (oweTablePublish). lengths: table logical -> { table, column, asked, tried, tableId, columnId? } of a name column whose
   // length is owed.
   const owed = { tables: new Map(), paid: false, lengths: new Map(), barrier: opts.publicationBarrier || defaults.publicationBarrier(), buildLease, debtsSettled: false };
+  // passedForms: the forms this attempt checked against a change somebody made; formsWaiting: the tables a form of which still waits to be (run-save-conflicts.js).
+  Object.assign(owed, { passedForms: new Set(), formsWaiting: () => require('./run-save-conflicts.js').formsWaiting(opts, ports, owed.passedForms) });
   // commandStates (host/command-state-run.js): whether this invocation's table publication covered each table a command row was written on is
   // recorded by one observer for the whole invocation - build-model-app.js hands every attempt the same one; a direct caller's attempt has one made by the composition's maker.
   owed.commandStateObserver = commandStateModeOf(spec, opts).mode === 'apply' ? (opts.commandStateObserver || defaults.commandStateObserver()) : null;

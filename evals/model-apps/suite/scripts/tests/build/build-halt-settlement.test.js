@@ -163,6 +163,23 @@ test('a final halt publishes the view an earlier attempt saved and no publish ph
   assert.ok(out.today.sent.indexOf(publishes[0]) < out.today.sent.findIndex((l) => /RetrieveUnpublishedMultiple/.test(l)), 'the publish comes before the saved-layer reads');
 });
 
+test('a table one of whose forms waits for an answer is not published by the halt, whichever attempt owes it, and is named', { timeout: 120000 }, async (t) => {
+  for (const waiting of [true, false]) {
+    const out = await bothRoutes(t, orgSpec({ entities: [entry.PROJECT] }), {
+      seed: async (orgOf, folder) => { await seeded(orgOf, folder); return orgOf.find('savedqueries', (r) => r.name === 'Active Projects')[0].savedqueryid; },
+      body: async (s, o, n, viewId) => {
+        const view = ['view', viewId, ['view Active Projects']];
+        if (n > 1) throw finalHalt(waiting ? { formsWaiting: [TABLE] } : {});
+        await o.provisionSdk.fetchArtifact('view', viewId);
+        o.publicationBarrier.noteTarget(TABLE, view);
+        throw carrying(new Error(TRANSIENT), { owedPublishes: [view] });
+      },
+      said: waiting ? [`table ${TABLE} was not published: a form of ${TABLE} waits for an answer (see the stop), and a publish of the table would also put live what somebody else saved in that form.`] : [],
+    });
+    assert.strictEqual(out.today.sent.filter((l) => /^POST \/PublishXml/.test(l)).length, waiting ? 0 : 1, JSON.stringify(out.today.sent));
+  }
+});
+
 test('a final halt sets the name column length it owed, to the table it recorded, once', { timeout: 120000 }, async (t) => {
   const out = await bothRoutes(t, orgSpec({ entities: [LONG] }), {
     seed: async (orgOf, folder) => {
