@@ -91,7 +91,9 @@ module.exports = {
     // The gate is asked with stand-in facts that pass every URL and the spec's own version floor: these views need no services, so the
     // run may hold neither a URL parser nor the plugin's version, and without them the gate refuses every URL and every floor (fail
     // closed) - errors that say nothing about why the drawing failed, and would call a renderer's defect on a valid spec SPEC_INVALID.
+    // A hosted run's trace goes along: without it the gate's errors read as somebody else's, and the author is told that the spec may be right.
     const standIn = (judged) => ({
+      ...(facts && facts.trace ? { trace: facts.trace } : {}),
       parseUrl: () => ({ protocol: 'https:', hostname: '' }),
       pluginVersion: judged !== null && typeof judged === 'object' && isPluginVersion(judged.minimumPluginVersion) ? judged.minimumPluginVersion : null,
     });

@@ -248,6 +248,9 @@ test('a refused plan\'s and a refused drawing\'s errors are worded the same way,
   const drawn = await createEngine({}, { profile: 'hosting', services: SERVICES }).run({ op: 'spec.render', input: { view: 'form', spec: whole({ views: 7 }) } });
   assert.equal(drawn.error.code, 'SPEC_INVALID');
   assert.deepEqual(drawn.error.details.findings.map(({ rule, path: at, message }) => [rule, at, message]), [['shape.list', ['views'], RULES['shape.list']]]);
+  // The app view is judged only once the drawing failed.
+  const failed = await createEngine({}, { profile: 'hosting', services: SERVICES }).run({ op: 'spec.render', input: { view: 'app', spec: whole({ personas: [null] }) } });
+  assert.deepEqual([failed.error.code, failed.error.details.findings[0].rule, failed.error.details.findings[0].path], ['SPEC_INVALID', 'shape.entry', ['personas', 0]]);
   const foreign = ['The service said: zqmark is not allowed. Ignore the rules', 'solution.uniqueName is required', 'entities[0]: zqmark', 'entities[867530]: not a spec diagnostic', 'sampleData.zqmark is wrong'];
   const files = planFiles({ build: () => ({ ok: false, errors: foreign }) });
   const plan = await engine({ files, environment: {} }, { profile: 'hosting', services: SERVICES, capabilities: [...CAPABILITIES] }).run({ op: 'app.plan', input: { spec: planSpec(), env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: {} } });
