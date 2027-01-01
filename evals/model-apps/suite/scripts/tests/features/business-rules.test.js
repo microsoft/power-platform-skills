@@ -1622,6 +1622,8 @@ async function buildThroughAdapter(answerMember, spec = threeRules(), workflowRo
         memberPosts.push(String(url));
         return answerMember(memberPosts.length);
       }
+      const asked = decodeURIComponent(String(url));
+      if (/\/Attributes\?\$select=LogicalName,AttributeType&/.test(asked)) return { statusCode: 200, headers: {}, body: JSON.stringify((await columnTypes.get(asked)).body) };
       return { statusCode: method === 'GET' ? 200 : 204, headers: {}, body: JSON.stringify({ value: [] }) };
     },
   });

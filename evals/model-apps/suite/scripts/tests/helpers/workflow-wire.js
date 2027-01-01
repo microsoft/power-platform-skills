@@ -31,7 +31,7 @@
 // `rewrite(wfom)` is one more thing the platform does to the content it stores, for a test that needs it.
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 // The columns the rules of these tests give a value for. A rule is switched on only with their types known.
-const COLUMNS = { new_status: 'Picklist', new_owner: 'String', new_notes: 'Memo', new_subject: 'String' };
+const COLUMNS = { new_status: 'Picklist', new_owner: 'String', new_notes: 'Memo', new_subject: 'String', contoso_status: 'Picklist', contoso_notes: 'Memo' };
 const ZERO = '00000000-0000-0000-0000-000000000000';
 const ENTITY_SETS = { workflow: 'workflows', processstage: 'processstages' };
 const GUID = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
