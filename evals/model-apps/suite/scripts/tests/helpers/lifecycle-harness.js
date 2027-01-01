@@ -429,7 +429,8 @@ function deployedFeatures(org) {
     forms: own('systemforms', 'objecttypecode').map((f) => `${f.objecttypecode}: ${f.name} (type ${f.type}${f.isdefault ? ', default' : ''})`).sort(),
     dashboards: rows('systemforms', (f) => f.type === 0).map((f) => f.name),
     commands: rows('appactions').map((a) => a.contextvalue).sort(),
-    webResources: rows('webresourceset', (w) => w.name.startsWith('contoso_')).map((w) => w.name).sort(),
+    // The creation record's name ends in digits of an id drawn from the environment's.
+    webResources: rows('webresourceset', (w) => w.name.startsWith('contoso_')).map((w) => w.name.replace(/(_buildrecord_)[0-9a-f]{8}$/, '$1<id>')).sort(),
     app: {
       uniquename: app.uniquename,
       published: !!(appRow && appRow.published),
@@ -481,4 +482,12 @@ function diffContents(before, after, { added = true } = {}) {
   return out;
 }
 
-module.exports = { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, deployedFeatures, publishesOf, diffContents, FOREIGN, appUniqueName, PAGE_SOURCE, ICON_SVG };
+// An inventory without the rows of the solution's creation record (engine/build/writer/creation-record.js), and those rows. A teardown neither reads nor
+// removes it yet, so what one leaves behind is compared without it, and that it is all that is left is said by the caller.
+function takeCreationRecord(inventory) {
+  const isRecord = (row) => / \w+_buildrecord_[0-9a-f]{8}$/.test(row);
+  const { webresourceset } = inventory.rows;
+  return { records: webresourceset.filter(isRecord), rest: { ...inventory, rows: { ...inventory.rows, webresourceset: webresourceset.filter((row) => !isRecord(row)) } } };
+}
+
+module.exports = { takeCreationRecord, kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, deployedFeatures, publishesOf, diffContents, FOREIGN, appUniqueName, PAGE_SOURCE, ICON_SVG };

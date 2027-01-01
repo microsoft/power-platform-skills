@@ -226,6 +226,12 @@ deterministic, idempotent, narrated SDK build. Create and **edit share one path*
 `--non-interactive`/autopilot mode suppresses prompts only — it never bypasses safety gates.
 The durable `<app>_pagemanifest` web resource carries page semantics across download and rebuild.
 
+**Creation record.** A build that creates something writes it down in the app's solution: one unmanaged web resource,
+`<prefix>_buildrecord_<8 hex digits>` (shown as "App builder: list of what it created"), with the ids of the tables, lookups, N:N
+relationships, process flows and apps whose create the service acknowledged, each with the app it was made for. It is evidence for a later
+removal and no more: no app uses it, a build goes on without it, and no command reads it yet. A teardown leaves it behind.
+See `engine/contract/creation-record.js` and `engine/build/writer/creation-record.js`.
+
 **Existing button state (`commandStates[]`, run 2 only):** a full build with `--publish` reads every
 declared command row and checks its exact approvals in the earliest preflight, before the first write;
 the `commands` phase re-reads each row and sends one conditional flag-only update per changed row

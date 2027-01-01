@@ -40,7 +40,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
-const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, deployedFeatures, publishesOf, diffContents, appUniqueName, PAGE_SOURCE } = require('../helpers/lifecycle-harness.js');
+const { takeCreationRecord, kitchenSinkSpec, createLifecycleHarness, seedForeignWork, deployedFeatures, publishesOf, diffContents, appUniqueName, PAGE_SOURCE } = require('../helpers/lifecycle-harness.js');
 const { expectedDownload, downloadIds, sortRelationships } = require('../helpers/expected-download.js');
 const { validateAppSpec } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
@@ -109,7 +109,8 @@ const BUILD_WRITES = {
   'PUT EntityDefinitions': 2, // data model: quick create on the Quick Create form's table; web resources: the table icon
   'POST contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple': 1, // sample data: the parent row first
   'POST contoso_tasks/Microsoft.Dynamics.CRM.CreateMultiple': 1, // sample data: then the child that binds it
-  'POST webresourceset': 4, // the script, the table icon, the generated app icon, the page manifest
+  'POST webresourceset': 5, // the script, the table icon, the generated app icon, the page manifest, the creation record once the tables are made
+  'PATCH webresourceset': 2, // the creation record: right before the app is created, and right after it
   'POST savedqueries': 3, // views
   'PATCH savedqueries': 4, // the default-view enrichment of the two tables with columns to show (Active and Inactive each)
   'POST savedqueryvisualizations': 1, // chart
@@ -285,7 +286,7 @@ const BUILT = {
   ],
   dashboards: ['Kitchen Overview'],
   commands: ['contoso_project', 'contoso_project', 'contoso_project', 'contoso_project'],
-  webResources: ['contoso_kitchensink_icon', 'contoso_kitchensink_pagemanifest', 'contoso_project.js', 'contoso_projecticon.svg'],
+  webResources: ['contoso_buildrecord_<id>', 'contoso_kitchensink_icon', 'contoso_kitchensink_pagemanifest', 'contoso_project.js', 'contoso_projecticon.svg'],
   app: { uniquename: 'contoso_kitchensink', published: true, tables: ['contact', 'contoso_project', 'contoso_tag', 'contoso_task'], components: [1, 26, 59, 60, 62] },
   navigation: 6,
   // The new look on; the header refresh written OFF, in the SDK's tri-state encoding (references/app-spec-schema.md, headerNavigationRefresh).
@@ -419,12 +420,15 @@ test('lifecycle matrix: teardown deletes everything the build made and nothing e
   // publisher the environment had before that went missing would still fail here.
   assert.equal(run.builtPublisher.length, 1);
   assert.match(run.builtPublisher[0], / contosopublisher$/);
-  const publishers = run.afterTeardown.rows.publishers;
+  // The solution's creation record is left as well: no teardown reads or removes it yet.
+  const { records, rest: afterTeardown } = takeCreationRecord(run.afterTeardown);
+  assert.equal(records.length, 1);
+  const { publishers } = afterTeardown.rows;
   assert.deepEqual(publishers.filter((p) => !run.seed.rows.publishers.includes(p)), run.builtPublisher, 'the one row left that the environment did not have is the build\'s publisher');
   // ...and the teardown says so, in the one line that follows its closing count.
   const log = s.value.log.map((line) => line.trim());
   assert.deepEqual(log.slice(log.findIndex((line) => /^✓ teardown complete — /.test(line)) + 1), ["▸ the publisher with prefix 'contoso' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it"]);
-  assert.deepEqual({ ...run.afterTeardown, rows: { ...run.afterTeardown.rows, publishers: publishers.filter((p) => !run.builtPublisher.includes(p)) } }, run.seed, 'every table, column, relationship, option set, row, solution component, link and page the build made is gone, and nothing the environment had before is missing');
+  assert.deepEqual({ ...afterTeardown, rows: { ...afterTeardown.rows, publishers: publishers.filter((p) => !run.builtPublisher.includes(p)) } }, run.seed, 'every table, column, relationship, option set, row, solution component, link and page the build made is gone, and nothing the environment had before is missing');
   // ...and every artifact the environment had before holds exactly what it held: saved and published layers, metadata, page files.
   assert.deepEqual(diffContents(run.seedContents, run.contents.teardown, { added: false }), [], 'nothing the environment had before was touched');
   withinBudget(s, 'teardown');

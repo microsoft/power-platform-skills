@@ -104,7 +104,7 @@ else, tracked or new, whatever this doc says.
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 15 | ~3,400 |
 | `engine/operations/` | 7 | 44 | ~5,000 |
-| `engine/build/` | 6 | 99 | ~25,200 |
+| `engine/build/` | 6 | 100 | ~25,400 |
 | `engine/data/` | 6 | 7 | ~2,300 |
 | `engine/read/` | 6 | 24 | ~6,200 |
 | `engine/teardown/` | 6 | 14 | ~3,800 |
@@ -129,7 +129,7 @@ else, tracked or new, whatever this doc says.
 | `engine/transport/` | 2 | 46 | ~12,200 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
-| `engine/contract/` | 0 | 100 | ~19,000 |
+| `engine/contract/` | 0 | 101 | ~19,100 |
 | `engine/ports/` | 0 | 30 | ~5,400 |
 | `engine/support/` | 0 | 48 | ~5,900 |
 | `engine/pages/` | side | 2 | ~70 |
@@ -150,12 +150,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/host/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1085
+- Modules whose require closure reaches the SDK: 58 of 1087
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 853 of 1085.
+- Modules whose require closure reaches no hard I/O built-in: 855 of 1087.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

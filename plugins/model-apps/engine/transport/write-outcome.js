@@ -223,6 +223,14 @@ const lookupsMade = keptOn('lookupsMade', () => new Set());
 // A column adopted after a create whose answer was lost counts as made too: the worst of it is a wait.
 const columnsMade = keptOn('columnsMade', () => new Set());
 const waitsFor = keptOn('waitsFor', () => new Map());
+// What the invocation's acknowledged creates made of the kinds the solution's creation record lists (build/writer/creation-record.js), each by the
+// id its create was answered with, and that writer's own state beside them. Only the place that sent the create notes it, once it was answered:
+// never something found, adopted after a lost answer, or answered with no usable id.
+const creationsKept = keptOn('creations', () => ({ created: [], saved: 0 }));
+const creationsOf = (createdTables) => creationsKept(invocationClaims(createdTables));
+const noteCreation = (createdTables, kind, id, name, more) => {
+  if (typeof id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) creationsOf(createdTables).created.push({ kind, id: id.toLowerCase(), name: String(name), ...more });
+};
 // The answer to a write that was refused until those waits ran out carries the words of the stop, under this key on its body, which the SDK's error keeps as its cause.
 const NOT_READY = Symbol('what the service does not know yet');
 // What such a stop says to do. It promises nothing: a table or a column somebody removed meanwhile is answered in the same words as one the service is late with.
@@ -301,5 +309,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, noteAppCreated, appCreated, noteAppJudged, appJudged, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, creationsOf, noteCreation, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, noteAppCreated, appCreated, noteAppJudged, appJudged, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };

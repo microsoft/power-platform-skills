@@ -12,7 +12,7 @@ const { hasConfigurationDefinitions } = require('../../contract/configuration-ar
 const { provisionFieldSecurityProfiles } = require('./field-security-steps.js');
 const { settleHaltDebts } = require('./halt-debts.js');
 const { takePorts } = require('../../support/required-ports.js');
-const { columnsMade } = require('../../transport/write-outcome.js');
+const { columnsMade, creationsOf, runStopped } = require('../../transport/write-outcome.js');
 const { securityPhase } = require('./security.js');
 // A session's own place for what a build does with a write of it that was refused (transport/sdk-session.js REFUSED_WRITES; registered, so nothing is loaded for it).
 const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes');
@@ -81,14 +81,22 @@ const BUILD_STEPS = Object.freeze([
 // reach the error. This is no promise that every piece of work the step started has finished: the forms phase reads its form
 // definitions through a fail-fast `Promise.all`, which can reject while sibling lookups are still running. That predates this table,
 // and those lookups read and note skips - they do not write the debt ledger.
+// Whether the invocation's own creates made something the solution's creation record lists; a run that made nothing loads and sends nothing for it.
+const hasCreations = ({ createdTables }) => createdTables instanceof Set && creationsOf(createdTables).created.length > 0;
+
 async function driveBuildSteps(steps, callInputs, attemptState) {
   try {
-    for (const { run } of steps) {
+    for (const { id, run } of steps) {
       const pending = run(callInputs, attemptState);
       if (pending) await pending;
+      // The tables and their links are kept as soon as they are all made: a run killed after this leaves an account of them.
+      if (id === 'data-model' && hasCreations(attemptState)) await require('./creation-record.js').saveCreations(callInputs, attemptState);
     }
+    if (hasCreations(attemptState)) await require('./creation-record.js').finishCreations(callInputs, attemptState);
   } catch (err) {
     settleHaltDebts(err, attemptState.owed);
+    // What the attempt made before it stopped - unless the stop says that nothing may be sent after it.
+    if (hasCreations(attemptState) && !runStopped(attemptState.createdTables) && !(err && err.stopsServiceWrites === true)) await require('./creation-record.js').finishCreations(callInputs, attemptState);
     if (attemptState.refusedEdits && attemptState.refusedEdits.length) await require('../../features/tables/new-metadata-lag.js').dropRefusedEdits(callInputs.provision, attemptState.refusedEdits);
     throw err;
   } finally {

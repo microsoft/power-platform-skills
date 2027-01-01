@@ -1237,7 +1237,9 @@ function createLifecycleOrg(options = {}) {
     const unpublished = /^\/([A-Za-z_]\w*)\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)$/.exec(p);
     if (method === 'GET' && unpublished) {
       const { info } = checkRead(unpublished[1], query, 'unpublished', p).schema;
-      if (!info.layered) throw new Unmodelled(`${unpublished[1]} has no unpublished layer (${p})`);
+      // A web resource is stored as one row here: its saved read answers the row a plain read does. (Live, one never published is answered by the
+      // saved read only; no model of that is needed by what reads it.)
+      if (!info.layered && unpublished[1] !== 'webresourceset') throw new Unmodelled(`${unpublished[1]} has no unpublished layer (${p})`);
     // Live-verified: HTTP 400 for a site map (its RetrieveUnpublishedMultiple is answered). The code was not recorded.
     if (unpublished[1] === 'sitemaps') return failure(400, '0x80040216', 'RetrieveUnpublished is not answered for a site map.');
       const row = rowsOf(unpublished[1]).get(idOf(unpublished[2], p));

@@ -1,4 +1,4 @@
-# 407 requests, 12 publishes
+# 414 requests, 12 publishes
 ## up to publish 1: importexportxml(webresources(webresource=#id))
   2x GET /EntityDefinitions(<id>)/Attributes?$select=MetadataId,LogicalName -> 200
   3x GET /EntityDefinitions(<id>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute -> 200
@@ -21,6 +21,7 @@
   1x GET /EntityDefinitions?$select=LogicalName,Privileges -> 200
   1x GET /GlobalOptionSetDefinitions(Name='contoso_stage')?$select=MetadataId -> 404
   1x GET /WhoAmI -> 200
+  1x GET /WhoAmI() -> 200
   1x GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
   1x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
   1x GET /contoso_projects?$select=contoso_name,contoso_projectid&$filter=contoso_name eq 'Apollo' -> 200
@@ -29,6 +30,7 @@
   1x GET /roles?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id> -> 200
   1x GET /roles?$select=roleid,name,ismanaged,_businessunitid_value&$filter=name eq 'Basic User' and _businessunitid_value eq <id> -> 200
   2x GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 -> 200
+  1x GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype,content,ismanaged -> 404
   1x GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 -> 200
   1x POST /$batch -> 200
       > POST /EntityDefinitions(LogicalName='contoso_project')/Attributes #17143fc8
@@ -62,6 +64,7 @@
   1x POST /publishers #4c52dd4a -> 204
   1x POST /solutions #1a52c2ed -> 204
   1x POST /webresourceset #7d3c3d0e -> 204
+  1x POST /webresourceset #c04eead3 -> 204
   1x PUT /EntityDefinitions(<id>) #61dedffe -> 204
 ## up to publish 2: importexportxml(webresources(webresource=#id))
   1x GET /webresourceset(<id>)?$select=content -> 200
@@ -132,7 +135,9 @@
   1x POST /webresourceset #7d3c3d0e -> 204
 ## up to publish 6: importexportxml(entities(entity=contoso_project entity=contoso_tag entity=contoso_task))
   1x GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
+  1x GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype,content,ismanaged -> 200
   1x GET /webresourceset(<id>)?$select=content -> 200
+  1x PATCH /webresourceset(<id>) #618fcc8e -> 204
   1x POST /AddSolutionComponent #c1ba6652 -> 200
   1x POST /PublishXml #1b71745d -> 204
 ## up to publish 7: importexportxml(appmodules(appmodule=#id))
@@ -164,6 +169,8 @@
   1x GET /appmodules(<id>)?$select=appmoduleid -> 200
   2x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id> -> 200
   1x GET /sitemaps?$select=sitemapid&$filter=sitemapnameunique eq 'contoso_kitchensink'&$top=1 -> 200
+  1x GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype,content,ismanaged -> 200
+  1x PATCH /webresourceset(<id>) #618fcc8e -> 204
   1x POST /AddAppComponents #390f6b73 -> 204
   2x POST /AddSolutionComponent #c1ba6652 -> 200
   1x POST /PublishXml #1b71745d -> 204
@@ -359,6 +366,7 @@
 #4c52dd4a {customizationoptionvalueprefix:number,customizationprefix:string,friendlyname:string,uniquename:string}
 #53686b0d {@odata.type:string,AttributeType:string,AttributeTypeName:{Value:string},DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},MaxSizeInKB:number,RequiredLevel:{CanBeChanged:boolean,ManagedPropertyLogicalName:string,Value:string},SchemaName:string}
 #55bd8832 {AppId:string,Components:[3x{@odata.id:string}|6x{@odata.type:string,formid:string}|9x{@odata.type:string,savedqueryid:string}|1x{@odata.type:string,savedqueryvisualizationid:string}]}
+#618fcc8e {content:string}
 #61dedffe {@odata.type:string,ChangeTrackingEnabled:boolean,CollectionSchemaName:string,Description:{LocalizedLabels:[1x{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}],UserLocalizedLabel:{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}},DisplayCollectionName:{LocalizedLabels:[1x{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}],UserLocalizedLabel:{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}},DisplayName:{LocalizedLabels:[1x{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}],UserLocalizedLabel:{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}},EntitySetName:string,HasActivities:boolean,HasNotes:boolean,IconLargeName:null,IconMediumName:null,IconSmallName:null,IconVectorName:null,IsActivity:boolean,IsBPFEntity:boolean,IsCustomEntity:boolean,IsIntersect:boolean,IsManaged:boolean,IsQuickCreateEnabled:boolean,LogicalCollectionName:string,LogicalName:string,MetadataId:string,ObjectTypeCode:number,OwnershipType:string,PrimaryIdAttribute:string,PrimaryImageAttribute:null,PrimaryNameAttribute:string,Privileges:[8x{CanBeBasic:boolean,CanBeDeep:boolean,CanBeEntityReference:boolean,CanBeGlobal:boolean,CanBeLocal:boolean,CanBeParentEntityReference:boolean,Name:string,PrivilegeId:string,PrivilegeType:string}],SchemaName:string,TableType:string}
 #6f73d760 {@odata.type:string,Lookup:{@odata.type:string,AttributeType:string,AttributeTypeName:{Value:string},DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},RequiredLevel:{CanBeChanged:boolean,ManagedPropertyLogicalName:string,Value:string},SchemaName:string},ReferencedEntity:string,ReferencingEntity:string,SchemaName:string}
 #78d7bbae {@odata.type:string,AttributeType:string,AttributeTypeName:{Value:string},DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},Format:string,MaxLength:number,RequiredLevel:{CanBeChanged:boolean,ManagedPropertyLogicalName:string,Value:string},SchemaName:string}
@@ -377,6 +385,7 @@
 #a48e6542 {sitemapname:string,sitemapxml:string}
 #b3f86741 {appmoduleid:string,clienttype:number,description:string,formfactor:number,name:string,navigationtype:number,uniquename:string,webresourceid:string}
 #bb920f89 {description:string,formxml:string,name:string,objecttypecode:string,type:number}
+#c04eead3 {content:string,description:string,displayname:string,name:string,webresourceid:string,webresourcetype:number}
 #c1ba6652 {AddRequiredComponents:boolean,ComponentId:string,ComponentType:number,SolutionUniqueName:string}
 #c4c362c9 {sitemapid:string,sitemapname:string,sitemapnameunique:string,sitemapxml:string}
 #d13e24c0 {businessunitid@odata.bind:string,description:string,name:string}
