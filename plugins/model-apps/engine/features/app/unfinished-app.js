@@ -88,7 +88,8 @@ const switched = (map, shown) => Object.keys(map).some((column) => typeof map[co
 // (app.tables and commands pinned, a setting), none of which that write takes away again. The write does put back what was removed, and an exact list takes out forms.
 const OWN = ['a component was added to it', 'its settings were changed'];
 // The components are those of each layer: an edit that is not published gives the app's saved copy a new `appmoduleidunique`, with components of its own (live-verified).
-// `live` null: the app has no published copy, so the saved one is all there is. Who may open it is not compared then: a role's link counts at once (live-verified), so the publish puts none live. Answers `{ changes, absent }`; `absent` is what is saved as sent and has no published copy.
+// `live` null: the app has no published copy, so the saved one is all there is. Who may open it is not compared then: a role's link counts at once (live-verified), so the publish puts none live. Answers `{ changes, absent, apart }`; `absent` is what is saved as sent and has no published copy, `apart` whether anything
+// saved is not what people have.
 async function memberChanges(client, app, live, sent) {
   const id = lower(app.appmoduleid);
   const settings = async (from) => new Map((await collectionRows(client, `/appsettings${from}?$select=value,_settingdefinitionid_value,createdon,modifiedon&$filter=_parentappmoduleid_value eq ${odataGuid(id)}`, `the settings of app ${id}`)).map((row) => [lower(row._settingdefinitionid_value), { ...row, value: String(row.value) }]));
@@ -119,7 +120,8 @@ async function memberChanges(client, app, live, sent) {
     components: held.length > 1 && [...sent.components.keys()].some((component) => held[0].has(component) && !held[1].has(component)),
     settings: live && alone.some((key) => !since(key)), // the service's own too, which the first publish ships as well
   }).filter(([, is]) => is).map(([what]) => what);
-  return { changes, absent };
+  const apart = [...new Set([...mine.keys(), ...theirs.keys()])].some((key) => value(mine, key) !== value(theirs, key)) || (held.length > 1 && (held[0].size !== held[1].size || [...held[0].keys()].some((component) => !held[1].has(component))));
+  return { changes, absent, apart };
 }
 const linksOf = async (client, app) => (await collectionRows(client, `/appmodulecomponents?$select=objectid&$filter=componenttype eq 62 and _appmoduleidunique_value eq ${odataGuid(app.appmoduleidunique).toLowerCase()}`, `the navigation of app ${lower(app.appmoduleid)}`)).map((row) => lower(row.objectid));
 // Whether one of those links is to a navigation that is there: an existing app is updated only when it has one (features/app/sitemap-pages.js fetchSitemap).
@@ -131,7 +133,8 @@ const usable = async (client, links) => links.length > 0 && (await collectionRow
  * a navigation that stands where this app's belongs and is not the one the create recorded (an earlier version of the build recorded none);
  * `links` the navigations the app is linked to; `shared` the ids of other apps that use its navigation; `sent` what the create sends, for the next
  * comparison (`recorded`): the workspace no longer says it once the app is finished; `live` whether it is published. `draft`: it was not when this
- * run took it over, so only its rows are compared, and a published row that is not there yet is a read that is behind. `absent`: what of a live app is saved as sent and has no published copy (`incomplete`). Reads only.
+ * run took it over, so only its rows are compared, and a published row that is not there yet is a read that is behind. `absent`: what of a live app is saved as sent and has no published copy (`incomplete`); `apart`:
+ * whether anything of it is saved and not what people have. Reads only.
  */
 async function unfinishedApp(provision, uniqueName, unsent, recorded, draft = false, spec = {}) {
   const app = (await savedApps(provision, uniqueName)).find((row) => unsent.has(lower(row.appmoduleid)));
@@ -155,14 +158,16 @@ async function unfinishedApp(provision, uniqueName, unsent, recorded, draft = fa
   // Nobody can tell whether the first publish did not get to it or somebody took it out.
   const absent = live && !draft && own && !shown ? ['navigation'] : [];
   if (compared) changes.push(...designChanges(live ? [app, live] : [app], sent.app));
+  let apart = Boolean(live) && (ROW.split(',').some((field) => text(app[field]) !== text(live[field])) || Boolean(map && shown && (mapChanges(map, shown).length || switched(map, shown))));
   // A create that stopped before its publish left no record, and is finished by sending it again; one that got there is compared, live or not.
   if (compared && sent.components) {
     const members = await memberChanges(client, app, live || null, sent);
     changes.push(...members.changes);
     absent.push(...members.absent);
+    apart = apart || members.apart;
   } else if (compared) changes.push('it could not be compared with what its create sent');
   const shared = map && !foreign ? await otherAppsNaming(client, own, id, lower(app.appmoduleidunique)) : [];
-  return { id, live: !!live, map, changes, absent, foreign, links, shared, sent };
+  return { id, live: !!live, map, changes, absent, apart, foreign, links, shared, sent };
 }
 
 /** What a build says, which sends nothing, of its own app that is live in part: what to check, and how to go on. */
@@ -272,6 +277,7 @@ async function finishUnfinishedApp(provision, uniqueName, unsent, { approved, pu
       if (then && then.live && then.absent.length) then = await look();
       if (!then || !then.live) throw keptInDoubt(refusal('the app\u2019s publish was accepted, and the app cannot be seen as published'));
       if (then.absent.length) throw stopOf(incomplete(uniqueName, { id, absent: then.absent }));
+      if (then.apart) throw changedMeanwhile(uniqueName, id); // saved after this publish ran: the build's next publish would put it live
     }
     await familiesOf(provision).session.fetchArtifact('app', id, { overwrite: true });
     await forgetSent(provision, id);

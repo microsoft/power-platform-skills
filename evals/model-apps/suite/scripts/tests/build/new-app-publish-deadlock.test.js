@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { DEADLOCK, ORDER, SHAPES, environment, build, publishesSince, scopes, sendsInARow, cut } = require('../helpers/publish-once-env.js');
-const { world, creates, publishesApp, publish, mapsOf, appRow, membersOf, settingNamed, addSetting, send, finished, refusedBy, sentFile, liveUnconfirmed } = require('../helpers/unfinished-app-build.js');
+const { world, creates, publishesApp, publish, mapsOf, appRow, membersOf, settingNamed, addSetting, send, finished, refusedBy, sentFile, liveUnconfirmed, edits } = require('../helpers/unfinished-app-build.js');
 
 const REFUSED = () => ({ statusCode: 400, headers: {}, body: JSON.stringify({ error: { code: '0x80040203', message: 'Invalid argument.' } }) });
 const LOST = () => { throw cut(); };
@@ -166,6 +166,34 @@ test('a second publish that is accepted and leaves the navigation out: the recor
   await publish(w, id);
   whole(await w.run(undefined, UNATTENDED), w, id);
 });
+
+// Somebody saves between the publish and its answer: what went live is as it was compared, and the edit is saved alone. Off (only a missing part looked for): the record is dropped, and a later publish
+// of this build puts the edit live.
+for (const [what, edit] of [
+  ['a setting the service made', (w, id) => send(w, 'PATCH', `/appsettings(${settingNamed(w, id, 'AppChannel').id})`, { value: '2' })],
+  ['an entry of its navigation', edits['its navigation was changed']],
+  ['its name', edits['its name was changed']],
+]) {
+  test(`${what}, saved after the second publish ran and before it was answered, does not go live: the build stops before any later write, and the next run asks`, async () => {
+    const w = world();
+    let [id, met, live] = [null, 0, null];
+    const run = await w.run(undefined, { ...UNATTENDED, stop: { times: 2, when: publishesApp, how: async () => {
+      met += 1;
+      if (met === 1) { [[id]] = w.apps(); return DEADLOCK(); }
+      await publish(w, id);
+      live = JSON.stringify(liveApp(w, id));
+      await edit(w, id);
+      return ACCEPTED();
+    } } });
+    assert.equal(run.halt && run.halt.code, 'app-name-taken', run.halt ? run.halt.message : 'the build went on');
+    assert.match(run.halt.message, /was changed as the build was writing it\. That was kept\. Run the same command again: it is then an app that exists/);
+    assert.equal(JSON.stringify(liveApp(w, id)), live, 'the edit is not live');
+    assert.equal(writes(run.attempted.slice(run.attempted.findLastIndex(publishesApp) + 1)).filter((r) => /appsettings|sitemaps|appmodule|AppComponents/.test(r.where + r.xml)).length, 1, 'nothing of the app is written after that publish but this case\u2019s edit');
+    assert.equal(fs.existsSync(sentFile(w, id)), true);
+    assert.match(refusedBy(await w.run(undefined, UNATTENDED)).message, /since then its .* changed\).*--allow-destructive/);
+    assert.equal(JSON.stringify(liveApp(w, id)), live);
+  });
+}
 
 test('a second publish that is accepted and not seen: the build stops, keeps the app and its record, and the same command finishes it', async () => {
   const first = await firstBuild([DEADLOCK, ACCEPTED]);
