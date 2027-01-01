@@ -344,9 +344,11 @@ function interruptedCreateHalt(type, id, def, error) {
 
 // The workspace's own copy cannot be read, so whether it is a draft that was sent is not known: stopped before anything edits it.
 function unreadableCopyHalt(type, id, def, error) {
-  return new BuildHalt(`${type} '${def.name}' on ${def.entityLogicalName} (${id}): the workspace's copy of it, ${type}s/${id}.json, could not be read (${diagnosticText(String((error && error.message) || error)).slice(0, 300)}), `
+  const missing = require('../state/workspace-binding.js').missingBaselineHeader(error, type, id);
+  const detail = missing ? missing.detail : diagnosticText(String((error && error.message) || error)).slice(0, 300);
+  return new BuildHalt(`${type} '${def.name}' on ${def.entityLogicalName} (${id}): the workspace's copy of it, ${type}s/${id}.json, could not be read (${detail}), `
     + `so whether an earlier build left its create unfinished is not known. This build stopped before it changed anything of this ${type}, there or in the workspace. `
-    + 'Make sure that the files in the .maker-workspace folder can be read and that no other program holds them, then run the build again.',
+    + (missing ? missing.advice : 'Make sure that the files in the .maker-workspace folder can be read and that no other program holds them, then run the build again.'),
   { phase: 'push', recoverable: true, cause: error, code: 'workspace-copy-unreadable', retry: RETRY.NEVER });
 }
 

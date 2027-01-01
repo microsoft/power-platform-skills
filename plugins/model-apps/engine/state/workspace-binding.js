@@ -439,6 +439,30 @@ return {
 // formats are (scripts/host/node/workspace-upgrade.js).
 const WORKSPACE_BASELINE_CORRUPT = 'WORKSPACE_BASELINE_CORRUPT';
 const INCOMPATIBLE_WORKSPACE = 'INCOMPATIBLE_WORKSPACE';
+function missingBaselineHeader(error, expectedType, expectedId) {
+  const cause = require('../transport/retry-policy.js').causeChain(error).find((e) => e.code === WORKSPACE_BASELINE_CORRUPT && e.reason === 'missingHeader');
+  if (!cause || !['form', 'view', 'app'].includes(cause.type) || (expectedType && cause.type !== expectedType)) return null;
+  const { normalizeGuid } = require('../contract/canonical.js');
+  const id = normalizeGuid(cause.id);
+  if (!id || (expectedId !== undefined && id !== normalizeGuid(expectedId))) return null;
+  const folder = `${cause.type}s`;
+  const detail = `the workspace baseline for ${cause.type} '${id}' has no header (missingHeader)`;
+  const copy = `${folder}/${id}.json`;
+  const baseline = `.metadata/${folder}/${id}.baseline.json`;
+  // Move the pair: the baseline alone still blocks reads; keeping just the copy makes the SDK treat it as an unconfirmed create.
+  const advice = 'When no build is using the workspace, first back up the workspace (.maker-workspace, or the folder passed to --workspace). '
+    + `Then move only \`${copy}\` and \`${baseline}\` out of the workspace, if present, and run the same build again. `
+    + 'Keep the backup: the build reads the existing artifact from Dataverse and does not reapply edits kept only in that local copy.'
+    + (cause.type === 'app' ? ' If the rerun asks for approval to update the existing app, review the changes before authorizing them.' : '');
+  return { detail, advice };
+}
+
+function appBaselineHaltDisplay(phase, error, shown) {
+  if (phase !== 'app-shell' && phase !== 'pages') return shown;
+  const missing = missingBaselineHeader(error, 'app');
+  return missing ? { ...shown, text: `${missing.detail}. ${missing.advice}` } : shown;
+}
+
 function haltOfLines(code, lines, cause) {
   return Object.assign(new Error(lines.join('\n')), { code, transient: false, ...(cause ? { cause } : {}) });
 }
@@ -450,6 +474,11 @@ function haltOfLines(code, lines, cause) {
 function workspaceUpgradeError(err, { workspaceDir } = {}) {
   if (!err || typeof err !== 'object') return null;
   if (err.code === WORKSPACE_BASELINE_CORRUPT) {
+    const missing = missingBaselineHeader(err);
+    if (missing) return haltOfLines(WORKSPACE_BASELINE_CORRUPT, [
+      'The build stopped before writing anything: it could not open its workspace,', `  ${workspaceDir}`,
+      `because ${missing.detail}.`, missing.advice,
+    ], err);
     const what = err.type && err.id ? `the SDK\u2019s saved record of ${err.type} '${err.id}'` : 'one of the SDK\u2019s saved records';
     return haltOfLines(WORKSPACE_BASELINE_CORRUPT, [
       'the build stopped before writing anything: it could not open its app folder\u2019s workspace,',
@@ -472,4 +501,4 @@ function workspaceUpgradeError(err, { workspaceDir } = {}) {
   return null;
 }
 
-module.exports = { createWorkspaceBinding, haltOfLines, workspaceUpgradeError, WORKSPACE_BASELINE_CORRUPT, INCOMPATIBLE_WORKSPACE };
+module.exports = { createWorkspaceBinding, haltOfLines, workspaceUpgradeError, missingBaselineHeader, appBaselineHaltDisplay, WORKSPACE_BASELINE_CORRUPT, INCOMPATIBLE_WORKSPACE };
