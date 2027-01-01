@@ -1615,7 +1615,8 @@ explicit layout instead (`prune: false` keeps the rest of the form). `--verify` 
 build writes, and fails a flagged field the deployed form no longer carries.
 
 - **`prune`** *(optional, default `true`, explicit layouts only)* — an explicit `tabs` layout is
-  normally the complete desired state, so a rebuild removes any deployed field it does not list. Set
+  normally the complete desired state, so a rebuild removes any deployed field it does not list, one
+  somebody added in Power Apps included, and names each field it removed. Set
   `prune: false` to keep those fields, which lets you restyle or reorder a **subset** of a form
   without re-declaring every other field just to preserve it. It has no effect on an `auto` layout
   (already additive) and is warned about there.

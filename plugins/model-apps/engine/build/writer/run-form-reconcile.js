@@ -153,6 +153,7 @@ function setupFormReconcile(run) {
       const wantSet = new Set(want);
       const primary = def.__primaryField ? String(def.__primaryField).toLowerCase() : null;
       const { fenced, authorized, normalizedFormId } = authorizedFormRemovalEntry(opts.authorizedFormRemovals, formId, createdFormsThisRun);
+      const removed = [];
       for (const logical of formFieldLogicals(await familiesOf(provision).session.getArtifact('form', formId) || {})) {
         if (wantSet.has(logical) || logical === primary) continue;
         if (fenced && (!authorized || !authorized.has(logical))) {
@@ -177,10 +178,13 @@ function setupFormReconcile(run) {
           // `pruneForm` once removeElement returns.
           const span = loc ? departingSpan(pruneForm, loc) : 1;
           await provision.removeElement('form', formId, ptr);
+          removed.push(logical);
           // Pruning a field must not leave a blank line where it was (see removeStrandedRows).
           if (loc) await removeStrandedRows(formId, loc.sectionPointer, loc.rowIndex, span);
         }
       }
+      // The field may be one somebody added in Power Apps, and a run given --allow-destructive from the start was never shown the list: each is named, once.
+      if (removed.length && typeof opts.warn === 'function') opts.warn(`form ${def.name}: removed ${removed.map((logical) => `'${logical}'`).join(', ')}, which its layout in the App Spec does not list. To keep a field, list it there or set "prune": false on the form.`);
     }
     // Reclaim a section the layout VACATED (#581). A generated section name encodes position
     // (`section_<tab>[_<column>]_<index>`), so moving a section between form-columns or tabs under a

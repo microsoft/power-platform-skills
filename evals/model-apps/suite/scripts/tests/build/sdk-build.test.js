@@ -3841,12 +3841,14 @@ test('form reconcile: an explicit-layout edit REMOVES a field dropped from the s
   spec.forms = [{ entity: 'new_customer', name: 'Customer', layout: 'explicit',
     tabs: [{ label: 'General', sections: [{ label: 'Details', columns: 1, fields: ['new_name', 'new_tier'] }] }] }];
   // The deployed form still carries an extra field the edited spec no longer lists.
-  const { sdk, calls } = mockSdk({ artifactsExist: true, existingFormFields: ['new_name', 'new_tier', 'new_obsolete'] });
-  await runSdkBuild(spec, { sdk, apply: true, phases: ['solution', 'data-model', 'forms'] });
+  const { sdk, calls } = mockSdk({ artifactsExist: true, existingFormFields: ['new_name', 'new_tier', 'new_obsolete', 'new_manual'] });
+  const warnings = [];
+  await runSdkBuild(spec, { sdk, apply: true, phases: ['solution', 'data-model', 'forms'], warn: (m) => warnings.push(m) });
+  assert.deepEqual(warnings.filter((m) => /new_obsolete|new_manual/.test(m)), ["form Customer: removed 'new_obsolete', 'new_manual', which its layout in the App Spec does not list. To keep a field, list it there or set \"prune\": false on the form."], 'each removed field is named, once');
   // Fields are removed via removeElement (retired removeField); pointer encodes field position
   const removals = find(calls, 'removeElement');
   // The cell goes, then the row it left holding nothing (a blank <row/> would otherwise stay behind).
-  assert.deepStrictEqual(removals.map((c) => c.args[2]), ['/tabs/0/columns/0/sections/0/rows/2/cells/0', '/tabs/0/columns/0/sections/0/rows/2'], 'only new_obsolete (row 2) and the row it emptied are removed');
+  assert.deepStrictEqual(removals.map((c) => c.args[2]), ['/tabs/0/columns/0/sections/0/rows/2/cells/0', '/tabs/0/columns/0/sections/0/rows/2', '/tabs/0/columns/0/sections/0/rows/2/cells/0', '/tabs/0/columns/0/sections/0/rows/2'], 'only the two unlisted fields (row 2, each in turn) and the rows they emptied are removed');
 });
 
 test('form reconcile: an AUTO layout is additive — a deployed field not in the spec is NOT pruned (Maker adds survive)', async () => {
