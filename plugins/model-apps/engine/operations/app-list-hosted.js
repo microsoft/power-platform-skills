@@ -53,10 +53,10 @@ module.exports = {
   result: R.object({
     status: R.engine(['found', 'none', 'ambiguous', 'undecided']),
     matchedBy: R.engine(MATCHES),
-    app: R.object({ id: R.requested, name: R.requested, uniqueName: R.requested, published: R.boolean, unpublishedChanges: R.boolean }),
+    app: R.object({ id: R.requested, name: R.requested, uniqueName: R.requested, published: R.boolean, unpublishedChanges: R.boolean }, { always: ['id', 'name', 'uniqueName'] }),
     count: R.count,
     complete: R.boolean,
-    candidates: R.list(R.object({ id: R.requested, name: R.requested, uniqueName: R.requested })),
+    candidates: R.list(R.object({ id: R.requested, name: R.requested, uniqueName: R.requested }, { always: ['id', 'name'] })), // one of several may not say its unique name
     why: R.engine(['forbidden', 'failed', 'partial', 'limit', 'changed']),
-  }),
+  }, { always: ['status'], only: { by: 'status', of: { found: ['matchedBy', 'app'], ambiguous: ['matchedBy', 'count', 'complete', 'candidates'], undecided: ['why'] } } }),
 };

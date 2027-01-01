@@ -251,6 +251,12 @@ for (const op of OPS) {
   });
 }
 
+// The document describes what is open. One that is closed is held to the rule already, so that opening its cell is no work on its answer.
+test('every hosted operation says which fields its answer always has, a closed one too', () => {
+  const silent = Object.keys(HOSTED).filter((id) => !resultSchema(findChecked(id, HOSTED).record, true).always);
+  assert.deepEqual(silent, []);
+});
+
 test('every error code, with all the details its projection can carry, fits the schema', () => {
   const rolledOut = SPEC_FEATURES.find((f) => f.rollout);
   const position = { section: 'entities', index: 1, columnIndex: 2, rows: 3, filterLength: 4, maxRows: 5 };
