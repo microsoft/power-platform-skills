@@ -153,6 +153,8 @@ const POLICY = {
   // A grant the security phase cannot send through a view over the provisioning SDK's own client (one with no `withTransport`): nothing
   // is sent, and a run again meets the same SDK.
   'grant-view-unavailable': { kinds: ['never'] },
+  // An app link the service refused: run again as the read for the link failed, never when that read answered and the link was not found.
+  'app-role-link-unproved': { kinds: ['by-failure', 'never'], via: 'features/app-role-link.test.js' },
   'bpf-role-grant-failed': { kinds: ['by-failure'] },
   // The build's own loop stops with it when the next wait a throttle costs does not fit the run's budget (build-model-app.js), and the engine's runner when a step would start after the budget refused a wait (entity-provision.js,
   // makeRunner; throttle-engine-stop.test.js): held beside the loop's doubles.

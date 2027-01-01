@@ -27,6 +27,7 @@
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appmodule
 //      https://learn.microsoft.com/en-us/power-apps/maker/model-driven-apps/share-model-driven-app
 const { odataLit } = require('../../contract/odata.js');
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 const { compareText } = require('../../contract/compare-text.js');
 const { collectionRows, prepareReads: prepareComponentReads } = require('../../managed/app-components.js');
 const { foldPages, nextLinkOf, deferredFold, pagedReader } = require('../../managed/later-pages.js');
@@ -40,6 +41,16 @@ const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 // The association rows of an app, with the role columns in `select` (the navigation property answers role rows).
 const associationPath = (appId, select) => `/appmodules(${appId})/appmoduleroles_association?$select=${select.join(',')}`;
+
+// Whether the app `appId` has the role `roleId`, for the build, which asks when the service refused the link (build/writer/security.js). Read from
+// the role's side in the SAVED layer: a link is in both layers as soon as it is made, but an app that was never published is named by the saved
+// one alone (live-verified). The app itself must be among the apps that come back: an account that may not see it gets a shorter list and no
+// mark that it is one, so "not there" is never more than "not proved". Unlike the readers below it throws what it cannot read.
+async function appHasRole(sdk, appId, roleId) {
+  const rows = await collectionRows(requestClientOf(sdk), `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleroles_association/any(x:x/roleid eq ${odataGuid(roleId)})`, `the apps of the role ${roleId}`);
+  const app = String(appId).toLowerCase();
+  return rows.some((row) => String(row && row.appmoduleid).toLowerCase() === app);
+}
 
 // Resolve the app module id from its unique name, in the published layer. Undefined when there is no such app there. `{ query }`
 // (optional) is the record read to send with - a verify reader's single-flighted read; without it, the SDK's records family's own.
@@ -212,4 +223,4 @@ async function appRolesOf(sdk, appUnique) {
 // while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
 function prepareReads() { loadFamilies(); prepareComponentReads(); }
 
-module.exports = { appIdFor, appRoleIdsFor, appRoleIdsComplete, appRolesOf, prepareReads, roleMembership };
+module.exports = { appHasRole, appIdFor, appRoleIdsFor, appRoleIdsComplete, appRolesOf, prepareReads, roleMembership };

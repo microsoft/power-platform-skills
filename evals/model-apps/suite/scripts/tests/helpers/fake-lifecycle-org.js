@@ -1454,9 +1454,9 @@ function createLifecycleOrg(options = {}) {
         const target = /\/([A-Za-z_]\w*)\(([^)]+)\)$/.exec(String(body['@odata.id'] || ''));
         if (!target || target[1] !== schema.navigations[ref[1]]) throw new Unmodelled(`cannot read the reference ${JSON.stringify(body)} for ${ref[1]}`);
         idOf(target[2], `the reference of ${p}`);
-        // An N:N link that exists already is refused as a duplicate, as Dataverse does (sdk-build.js ensureAppAvailableToRole relies on it
-        // and treats the refusal as "already linked").
-        if (associations.some((a) => a.id === bare(key) && a.nav === ref[1] && a.toId === bare(target[2]))) return failure(400, '0x80040237', 'Cannot insert duplicate key.');
+        // A role's link to an app that is there already is answered with 204 again, and nothing is added (live-verified, published app or draft).
+        // Any other N:N link that exists is refused as a duplicate.
+        if (associations.some((a) => a.id === bare(key) && a.nav === ref[1] && a.toId === bare(target[2]))) return ref[1] === 'appmoduleroles_association' ? noContent() : failure(400, '0x80040237', 'Cannot insert duplicate key.');
         associations.push({ set, id: bare(key), nav: ref[1], toSet: target[1], toId: bare(target[2]) });
         return noContent();
       }
