@@ -731,9 +731,9 @@ test('an unproved workflow effect whose declaration is gone stops the build with
 // recording.
 const THEME_WRITES = {
   'theme-cold-publish': ['POST /webresourceset 204', 'POST /appsettings 204', 'POST /webresourceset 204', 'POST /appsettings 204'],
-  'theme-changed': ['POST /webresourceset 204', 'PATCH /appsettings(f0e00000-0000-4000-8000-0000000008e2) 204'],
-  'theme-change-refused': ['POST /webresourceset 204', 'PATCH /appsettings(f0e00000-0000-4000-8000-0000000008e2) 412'],
-  'theme-removed': ['DELETE /appsettings(f0e00000-0000-4000-8000-0000000008e2) 204'],
+  'theme-changed': ['POST /webresourceset 204', 'PATCH /appsettings(f0e00000-0000-4000-8000-0000000008e3) 204'],
+  'theme-change-refused': ['POST /webresourceset 204', 'PATCH /appsettings(f0e00000-0000-4000-8000-0000000008e3) 412'],
+  'theme-removed': ['DELETE /appsettings(f0e00000-0000-4000-8000-0000000008e3) 204'],
 };
 const THEME_TARGET = /^\/(appsettings|webresourceset)(\(|\?|$)/;
 const pathOf = (url) => url.replace(/^https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.\d/, '');

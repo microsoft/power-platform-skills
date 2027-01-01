@@ -171,8 +171,8 @@ const COMMAND_ROW = 'c0a70000-0000-4000-8000-000000000001';
 const COMMAND_ROWS = { commandRows: [{ id: COMMAND_ROW, table: 'contoso_project' }] };
 // The two approvals the build printed for that change (the row's, over its version and the declared flags; the table publication's).
 const COMMAND_STATE_APPROVALS = [
-  '--authorize', `overwrite:command-state:contoso_project/MainTab/${COMMAND_ROW}/0a49282c1f6e935929921c3dba51520c4bc4e215b8e437b82d0ceecd9399e298`,
-  '--authorize', 'publish:command-state-table:contoso_project/1c521d2182c0217274caa48d6c411b08d4715e0f6f40eb0846043fdce850001c',
+  '--authorize', `overwrite:command-state:contoso_project/MainTab/${COMMAND_ROW}/274bd6f7b229b2ca8c66ad5c143f04092ccc6d651debd95a7953725723651c64`,
+  '--authorize', 'publish:command-state-table:contoso_project/ab59f5b6865ec8e0b4047b558763f8f249e86e6d241b3e7ed26cd7cdc0471bcc',
 ];
 // The same row as the apply left it: already hidden, at the version after that write.
 const COMMAND_ROWS_HIDDEN = { commandRows: [{ id: COMMAND_ROW, table: 'contoso_project', hidden: true, '@odata.etag': 'W/"1002"' }] };
@@ -251,7 +251,7 @@ const scenarios = {
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(org.spec({ app: { theme: THEME_CHANGED } }), { prior: { spec: org.spec({ app: { theme: THEME } }), argv: [...APPLY, '--publish'] }, envOptions: THEMED }),
     answer: org.answerWith(THEMED),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/appsettings(f0e00000-0000-4000-8000-0000000008e2)`, count: 1, bodyIncludes: ['"value"'] }, { kind: 'sends', op: `DELETE ${org.ENVIRONMENT}/api/data/v9.0/appsettings(f0e00000-0000-4000-8000-0000000008e2)`, count: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/appsettings`, count: 0 }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/appsettings(f0e00000-0000-4000-8000-0000000008e3)`, count: 1, bodyIncludes: ['"value"'] }, { kind: 'sends', op: `DELETE ${org.ENVIRONMENT}/api/data/v9.0/appsettings(f0e00000-0000-4000-8000-0000000008e3)`, count: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/appsettings`, count: 0 }],
   },
   'theme-change-refused': {
     summary: 'the same rebuild, the app\'s setting row saved by another maker after the build read it: the conditional rewrite carries the version it read, is refused 412 by the organisation, sent once, the app\'s publication not handed over, and the build ends failed',
@@ -260,7 +260,7 @@ const scenarios = {
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(org.spec({ app: { theme: THEME_CHANGED } }), { prior: { spec: org.spec({ app: { theme: THEME } }), argv: [...APPLY, '--publish'] }, envOptions: THEMED }),
     answer: org.answerWith(SETTING_EDITED),
-    facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/appsettings(f0e00000-0000-4000-8000-0000000008e2)`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/AddAppComponents`, count: 0 }],
+    facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/appsettings(f0e00000-0000-4000-8000-0000000008e3)`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/AddAppComponents`, count: 0 }],
   },
   'theme-removed': {
     summary: 'a rebuild of a themed app whose spec sets the theme to null: only the app\'s setting row is deleted, so the app follows the environment\'s theme again',
@@ -269,7 +269,7 @@ const scenarios = {
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(org.spec({ app: { theme: null } }), { prior: { spec: org.spec({ app: { theme: THEME } }), argv: [...APPLY, '--publish'] }, envOptions: THEMED }),
     answer: org.answerWith(THEMED),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `DELETE ${org.ENVIRONMENT}/api/data/v9.0/appsettings(f0e00000-0000-4000-8000-0000000008e2)`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/appsettings(f0e00000-0000-4000-8000-0000000008e2)`, count: 0 }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `DELETE ${org.ENVIRONMENT}/api/data/v9.0/appsettings(f0e00000-0000-4000-8000-0000000008e3)`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/appsettings(f0e00000-0000-4000-8000-0000000008e3)`, count: 0 }],
   },
   'workflow-rule-new': {
     summary: 'a cold apply of an app that declares a business rule: the rule created Draft under its stable id, then activated by a write conditional on the Draft\'s version',
@@ -512,7 +512,7 @@ const scenarios = {
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(declaredDashboardSpec()),
     answer: org.answerWith({}),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: DASHBOARD_CREATE, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/PublishXml`, count: 5 }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: DASHBOARD_CREATE, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/PublishXml`, count: 6 }],
   },
   'dashboard-declared-interrupted': {
     summary: 'the maker interrupts a cold published apply of the declared dashboard while its create is in flight',
@@ -551,7 +551,7 @@ const scenarios = {
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(declaredDashboardSpec(), { chain: { scenario: 'dashboard-declared-acknowledged-interrupted', commit: false } }),
     answer: org.answerWith({}),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: DASHBOARD_CREATE, count: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/PublishXml`, count: 5 }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: DASHBOARD_CREATE, count: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/PublishXml`, count: 6 }],
   },
   'form-declared-published': {
     summary: 'a cold published apply of a declared main form: created under its table\'s hold, released before any publish; the table then published by the scope publisher ("the saved changes on table"), not by the form\'s own publish callback',
@@ -662,7 +662,7 @@ const scenarios = {
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(webResourceSpec(SCRIPT_V1)),
     answer: org.answerWith({}),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 2, bodyIncludes: ['"name":"contoso_project.js"'] }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 3, bodyIncludes: ['"name":"contoso_project.js"'] }],
   },
   'web-resource-rerun': {
     summary: 'a rebuild of the same spec after the script web resource was created: its content unchanged',
@@ -670,7 +670,7 @@ const scenarios = {
     cwd: '<run>/app',
     setup: org.setupSpec(webResourceSpec(SCRIPT_V1), { prior: { argv: APPLY } }),
     answer: org.answerWith({}),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d2)`, count: 0 }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d3)`, count: 0 }],
   },
   'web-resource-changed-unwritten': {
     summary: 'a rebuild after the ordinary (not reconciled) script web resource\'s content changed in the spec: the row is found by name and reused as it stands — the changed content is NOT written (an observed limitation of ordinary reuse; the update of a recorded id is not this recording)',
@@ -679,7 +679,7 @@ const scenarios = {
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(webResourceSpec(SCRIPT_V2), { prior: { spec: webResourceSpec(SCRIPT_V1), argv: APPLY } }),
     answer: org.answerWith({}),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d2)`, count: 0 }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d3)`, count: 0 }],
   },
   'web-resource-receipt-rewrite': {
     // By design an ordinary web resource whose content changed is never written on rebuild (web-resource-changed-unwritten) —
@@ -692,7 +692,7 @@ const scenarios = {
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(webResourceSpec(SCRIPT_V2), { prior: { spec: webResourceSpec(SCRIPT_V1), argv: APPLY, cut: { op: /^POST \/PublishXml$/, body: /<webresource>/, unapplied: true, answer: PUBLISH_REFUSAL }, fails: true } }),
     answer: org.answerWith({}),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 1, bodyIncludes: ['"name":"contoso_oraclebuild_icon"'] }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d2)`, count: 1 }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 1, bodyIncludes: ['"name":"contoso_oraclebuild_icon"'] }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d3)`, count: 1 }],
   },
   'web-resource-declared-new': {
     summary: 'a cold apply of a spec that declares a script web resource whose content the spec reconciles',
@@ -701,7 +701,7 @@ const scenarios = {
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(declaredSpec(SCRIPT_V1)),
     answer: org.answerWith({}),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 2, bodyIncludes: ['"name":"contoso_project.js"'] }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 3, bodyIncludes: ['"name":"contoso_project.js"'] }],
   },
   'web-resource-declared-rerun': {
     summary: 'a rebuild of the same reconciled web resource, its content unchanged',
@@ -709,7 +709,7 @@ const scenarios = {
     cwd: '<run>/app',
     setup: org.setupSpec(declaredSpec(SCRIPT_V1), { prior: { argv: APPLY } }),
     answer: org.answerWith({ webResourceDependents: true, webResourceSaved: {} }),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d2)`, count: 0 }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d3)`, count: 0 }],
   },
   'web-resource-declared-update': {
     // Expected success: with the adoption approved the content is written by a PATCH of the same id, published by that id and
@@ -724,7 +724,7 @@ const scenarios = {
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(declaredSpec(SCRIPT_V2), { prior: { spec: declaredSpec(SCRIPT_V1), argv: APPLY } }),
     answer: org.answerWith({ webResourceDependents: true, webResourceSaved: {} }),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d2)`, count: 1, bodyIncludes: ['dmFyIENvbnRvc28gPSBDb250b3NvIHx8IHt9OyBDb250b3NvLnZlcnNpb24gPSAyOw=='] }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d3)`, count: 1, bodyIncludes: ['dmFyIENvbnRvc28gPSBDb250b3NvIHx8IHt9OyBDb250b3NvLnZlcnNpb24gPSAyOw=='] }],
   },
   'web-resource-declared-pending': {
     // Expected stop: the row holds a saved change nobody published (its saved token is one past its published one), so the build
@@ -735,7 +735,7 @@ const scenarios = {
     cwd: '<run>/app',
     setup: org.setupSpec(declaredSpec(SCRIPT_V2), { prior: { spec: declaredSpec(SCRIPT_V1), argv: APPLY } }),
     answer: org.answerWith({ webResourceDependents: true, webResourceSaved: { pending: ['contoso_project.js'] } }),
-    facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: `GET ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d2)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype`, count: 1 }, { kind: 'sends', op: `GET ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d2)?$select=webresourceid,content`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d2)`, count: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/PublishXml`, count: 0 }],
+    facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: `GET ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d3)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype`, count: 1 }, { kind: 'sends', op: `GET ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d3)?$select=webresourceid,content`, count: 0 }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d3)`, count: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/PublishXml`, count: 0 }],
   },
   'custom-api-child-added': {
     summary: 'a rebuild after a request parameter was added to the bound Custom API: the new child created alone by one flat POST bound to the API (no change set, no $batch), and joined to the solution. A bound root edit together with a new child in one build (the $batch change set) is NOT this recording',

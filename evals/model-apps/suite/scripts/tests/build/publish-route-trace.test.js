@@ -33,13 +33,13 @@ const publishes = (parts) => parts.stream.filter(isPublish).length;
 const isPublishAll = (entry) => entry[0] === 'send' && entry[1] === 'POST' && /\/PublishAllXml$/.test(entry[2]);
 // Each route's publish sends and exit status, as the base made them. A raw request answered 503 exits 1; a direct publish answered 503 is
 // handed back by the SDK as a failed publish, which its caller prints, and exits 0. The throttled build's refusal is sent again after its
-// wait. A pcf push whose pac run lost its publish step to a deadlock sends PublishAllXml itself: again after a victim, once after a 503.
+// wait. A build that creates something also publishes the solution's creation record (engine/build/writer/creation-record.js). A pcf push whose pac run lost its publish step to a deadlock sends PublishAllXml itself: again after a victim, once after a 503.
 // The pcf upgrade pins the project's dependencies and exits 1, since the project it was given has no node_modules to build with.
 const PUBLISHES = Object.freeze({
-  build: [5, 0],
+  build: [6, 0],
   rebuild: [3, 0],
-  'build, publish throttled': [6, 0],
-  'build, reads throttled': [2, 0],
+  'build, publish throttled': [7, 0],
+  'build, reads throttled': [3, 0],
   'build, create throttled': [0, 1],
   teardown: [1, 0],
   'app create --publish': [1, 0],
