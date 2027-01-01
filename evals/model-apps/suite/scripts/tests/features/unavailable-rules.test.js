@@ -146,3 +146,29 @@ test('a build that names no environment keeps no record, and a record that canno
   assert.equal(w.warnings.filter((m) => /could not empty this workspace's record .* Delete the folder unavailable-business-rules in the workspace/.test(m)).length, 1);
   assert.deepEqual((await w.verify(spec)).red, ['new_ticket.Lock A']);
 });
+
+test('a declared rule is the one of its managed key: another key, or a rule that is not declared, is another rule of the same table and name', async () => {
+  const declared = (key) => ({ ...specOf('Lock A'), businessRules: [{ ...rule('Lock A'), reconcile: 'declared', ...(key ? { key } : {}) }] });
+  // The record as a build keeps it: the phase hands each rule it leaves out to the record's own helper.
+  const recorded = async (spec) => {
+    const w = workspace();
+    const { openUnavailableRules, keepLeftOut } = require('../../../../../../plugins/model-apps/engine/state/unavailable-rules.js');
+    const { nodePorts } = require('../../../../../../plugins/model-apps/scripts/host/node/ports.js');
+    const ports = { unavailableRules: { open: (options) => openUnavailableRules(nodePorts(), options) }, leases: { workspaceOf: () => w.workspaceDir } };
+    keepLeftOut(ports, { spec, opts: { env: ENV }, sol: { uniqueName: 'Contoso' }, skipped: [] })(spec.businessRules[0]);
+    return w;
+  };
+  const first = await recorded(declared('lock-a'));
+  assert.deepEqual((await first.verify(declared('lock-a'))).notHere, ['business-rule:new_ticket.Lock A']);
+  for (const other of [declared('lock-a-2'), declared(), specOf('Lock A')]) assert.deepEqual([(await first.verify(other)).red, (await first.verify(other)).notHere], [['new_ticket.Lock A'], []], JSON.stringify(other.businessRules));
+  const plain = await recorded(specOf('Lock A'));
+  assert.deepEqual((await plain.verify(specOf('Lock A'))).notHere, ['business-rule:new_ticket.Lock A']);
+  assert.deepEqual((await plain.verify(declared('lock-a'))).red, ['new_ticket.Lock A']);
+});
+
+test('a build of a spec that has no rules any more drops the record', async () => {
+  const w = workspace();
+  await w.build(specOf('Lock A'));
+  await w.build(specOf());
+  assert.deepEqual((await w.verify(specOf('Lock A'))).red, ['new_ticket.Lock A']);
+});

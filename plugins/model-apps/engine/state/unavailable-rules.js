@@ -4,12 +4,13 @@
 // only, so it cannot ask; it lists a rule that is missing as "not available here" when this record names it, and counts it as missing otherwise.
 //
 // One small file per environment, solution and app: `<workspace>/unavailable-business-rules/<sha256>.json`,
-//   { "version": 1, "environment": "<fingerprint>", "rules": ["contoso_order|Lock closed orders"] }
+//   { "version": 1, "environment": "<fingerprint>", "rules": ["[\"contoso_order\",\"Lock closed orders\"]"] }
 // It holds what the last run of the business-rules phase found: the phase empties it before its first rule and adds each rule it leaves out, so a rule that a
 // build makes, or that fails in another way, is not in it. A record that is missing, does not read back whole or is another environment's or app's names nothing.
 const { sha256Of } = require('./hashing.js');
 const { createPageOwnershipRecords } = require('./page-ownership-records.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
+const { ruleIdentity } = require('../contract/rule-settlement.js');
 
 const DIRECTORY = 'unavailable-business-rules';
 
@@ -58,9 +59,9 @@ function openUnavailableRules(ports, { workspaceDir, environment, solution, app 
 }
 
 /**
- * For a spec with business rules: the phase's way to leave a rule out: named in the run's `skipped` and, where the host keeps records (the writer's unavailableRules port), in the
- * workspace's record, which is emptied here, before the first rule.
- * @returns {(rule: string) => void}
+ * The business-rules phase's way to leave a rule out: named in the run's `skipped` and, where the host keeps records (the writer's unavailableRules port), in the
+ * workspace's record, which is emptied here, before the first rule - also for a spec that has no rule any more.
+ * @returns {(rule: object) => void}
  */
 function keepLeftOut(ports, { spec, opts, sol, skipped }) {
   const record = opts.env && ports.unavailableRules // a caller that names no environment has none to record it for
@@ -68,9 +69,11 @@ function keepLeftOut(ports, { spec, opts, sol, skipped }) {
   if (record && !record.clear() && typeof opts.warn === 'function') {
     opts.warn(`could not empty this workspace's record of business rules that are not available in this environment, so a later verify may list a missing rule there by mistake. Delete the folder ${DIRECTORY} in the workspace.`);
   }
+  const left = [];
   return (rule) => {
-    skipped.push(rule);
-    if (record) record.keep(skipped);
+    skipped.push(`${String(rule.entity).toLowerCase()}|${rule.name}`);
+    left.push(ruleIdentity(rule));
+    if (record) record.keep(left);
   };
 }
 
