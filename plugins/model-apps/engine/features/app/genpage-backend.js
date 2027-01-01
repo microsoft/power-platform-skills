@@ -1229,7 +1229,7 @@ function createGenpageBackend(host) {
           // A draft of a page that already holds the content saves nothing, and whether the content is live is not known here (see above): not published, and not said to be pending either.
           // It answers as a draft even when the caller also handed in a receipt of a publish - the receipt only ever stops a publish, a draft sends none, and a `fingerprint` in a draft's
           // answer would read as proof of a publish this call never saw.
-          if (draft) return { pageId: id, unchanged: true, publish: draftPublish(), saved: false, pendingPublish: null, draftFingerprint: fingerprint, ...turnOut, warnings: [] };
+          if (draft) return withHeld({ pageId: id, unchanged: true, publish: draftPublish(), saved: false, pendingPublish: null, draftFingerprint: fingerprint, ...turnOut, warnings: [] }, sdk);
           // Already published, by the caller's own record: nothing was written, so there is nothing to publish, and the page is not asked to publish again. A hash from another content,
           // or none, is the answer "not known", and the page is published (see above).
           if (typeof args.publishedFingerprint === 'string' && args.publishedFingerprint === fingerprint) {

@@ -1254,3 +1254,51 @@ test('check --keep is a switch like the others: with =false it keeps nothing', a
   assert.strictEqual(ok(await check('--keep=true')).kept, true);
   assert.notDeepStrictEqual(readMarker(env.file).sent, before.sent);
 });
+
+// Off (the field the draft left alone said to be one a value in Maker can put back; or the draft run again to replace the page, which writes nothing, leaving the marker as it is): the turn stops for ever.
+for (const [field, { left, gives }] of Object.entries({
+  model: { left: ['--data-sources', 'account'], gives: TABLE },
+  'data sources': { left: ['--model', 'our-model'], gives: TABLE },
+  name: { left: TABLE, gives: TABLE },
+})) {
+  for (const given of [true, false]) {
+    test(`an open turn after a draft that left the ${field} someone changed alone, ${given ? 'given' : 'left out'} by the turn: each way it names ends`, async () => {
+      // The upload without --name where the name is what is left out.
+      const upload = (env, args, named, ...more) => (named ? env.again(...args, ...more)
+        : uploadMain(['--env', INSTANCE, '--app-id', APP_ID, '--app-dir', env.dir, '--code-file', env.file, '--prompt', env.prompt, '--agent-message', 'm', '--page-id', env.page(), ...args, ...more], env.deps));
+      const stopped = async () => {
+        const env = await owedUpdate();
+        THEIRS[field].make(env);
+        env.edit('Stock, a draft');
+        const draft = (...more) => upload(env, left, field !== 'name', '--draft', ...more);
+        env.prompt = 'the draft';
+        ok(await draft());
+        env.prompt = 'the edit of the turn';
+        const turn = () => upload(env, given ? gives : left, given || field !== 'name', ...OTHER_TURN);
+        failed(await turn());
+        env.sent = [];
+        const out = failed(await turn());
+        assert.deepStrictEqual([out.code, env.sent], ['deployed-changed', []], JSON.stringify(out));
+        return { env, words: out.error, turn, draft };
+      };
+      const valueOf = (env) => ({ model: liveConfig(env).model, 'data sources': liveConfig(env).dataSources, name: nameOf(env)[1] })[field];
+      const [ours, theirs] = { model: ['our-model', 'their-model'], 'data sources': [['account'], []], name: ['Overview', 'Theirs'] }[field];
+
+      const replaced = await stopped();
+      assert.match(replaced.words, /put the page back - run the command of your last answered upload of the page again, with its code file as it was then, --overwrite-deployed added and --turn-id left out - and then run this same command again, unchanged/);
+      replaced.env.prompt = 'the draft';
+      replaced.env.sent = [];
+      ok(await replaced.draft('--overwrite-deployed'));
+      assert.deepStrictEqual([replaced.env.sent.filter((what) => /batch|publish/.test(what)), owedOf(replaced.env).publishOwed], [[], true], 'the draft again writes and publishes nothing, and the publish stays owed');
+      replaced.env.prompt = 'the edit of the turn';
+      ok(await replaced.turn());
+      assert.deepStrictEqual([valueOf(replaced.env), owedOf(replaced.env).publishOwed], [given ? ours : theirs, undefined]);
+
+      const kept = await stopped();
+      await keepIt(kept.env, kept.words);
+      kept.env.prompt = 'the next edit';
+      ok(await upload(kept.env.edit('Stock, the next edit'), left, field !== 'name'));
+      assert.deepStrictEqual([valueOf(kept.env), owedOf(kept.env).publishOwed], [theirs, undefined]);
+    });
+  }
+}
