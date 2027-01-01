@@ -320,7 +320,7 @@ function optionsUsed({ spec, e, labels, authored, body, attributes, unlabelled, 
 /**
  * One table of the plan: { facts, bound }. `facts` is what a person is shown (its rows by state, what is not decided and what would
  * stop the step); `bound` the same table as an approval has to hold it, null unless every part of it is decided and nothing stops it.
- * `seededBefore`: the tables whose rows have ids by the time the step comes to this one.
+ * `seededBefore(table)`: whether that table's rows have ids by the time the step comes to this one.
  */
 async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   const { logical, table, records } = tableRows;
@@ -393,7 +393,7 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
     selfReferenceWaves(logical, group.records, String);
     // The SDK makes the binds of the whole group before it looks a row up, so one to a table that comes later stops the step even when both rows are there:
     // "Cannot resolve bind '...': parent '...'[0] has no created id" (vendor/cds-maker-sdk.core.cjs, seedRecordGraph). Two tables that refer to each other are taken as the spec lists them.
-    if (group.records.some(({ binds }) => binds.some((b) => b.parentEntity !== logical && !seededBefore.has(b.parentEntity)))) throw new Error('a parent row is of a table that is seeded later');
+    if (group.records.some(({ binds }) => binds.some((b) => b.parentEntity !== logical && !seededBefore(b.parentEntity)))) throw new Error('a parent row is of a table that is seeded later');
     group.records = group.records.map((record) => ({ ...record, body: asInserted(record.body) }));
   } catch {
     facts.stops.push('rows-refused');
@@ -472,8 +472,9 @@ async function planSampleData(spec, dataverse) {
   let asked = null;
   const solution = () => (asked = asked || solutionOf(spec, readerOf(dataverse, budget)));
   const inOrder = sampleKeyTables(spec); // the step's own order (contract/_graph.js topoOrderEntities)
-  const seededBefore = new Map(inOrder.map(({ logical }, i) => [logical, new Set(inOrder.slice(0, i).map((t) => t.logical))]));
-  const planned = await mapLimit(inOrder, TABLES_AT_ONCE, (tableRows) => planTable({ spec, tableRows, seededBefore: seededBefore.get(tableRows.logical), solution, reader: readerOf(dataverse, budget) }), { firstInOrder: true });
+  // One map of each table's place, not a list of the earlier ones for each: this is made before the first read, so no budget holds it for a spec of many tables.
+  const placeOf = new Map(inOrder.map(({ logical }, i) => [logical, i]));
+  const planned = await mapLimit(inOrder, TABLES_AT_ONCE, (tableRows) => planTable({ spec, tableRows, seededBefore: (parent) => placeOf.get(parent) < placeOf.get(tableRows.logical), solution, reader: readerOf(dataverse, budget) }), { firstInOrder: true });
   const tables = planned.map((p) => p.facts);
   const status = tables.some((t) => t.undecided.length) ? 'undecided'
     : tables.some((t) => t.stops.length) ? 'stops'

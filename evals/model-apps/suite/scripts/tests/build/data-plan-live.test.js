@@ -862,6 +862,20 @@ test('the reads are bounded: a key more rows share than a plan reads, and more t
   assert.ok(plan.tables.every((t) => t.undecided.length || t.rows[0].state === 'missing'));
 });
 
+test('of many tables, only one that refers to a table the step comes to later is refused', async () => {
+  // Each refers to the one before it, and the third also to the last: no order puts that parent first, so the tables are taken as the spec lists them.
+  const names = Array.from({ length: 60 }, (_, i) => `contoso_t${i}`);
+  const lookup = (to, from, name) => ({ type: 'OneToMany', referenced: to, referencing: from, lookup: { schemaName: name, displayName: name } });
+  const row = (i, parent) => ({ contoso_name: `R${i}`, ...(parent === undefined ? {} : { $parent: { entity: names[parent], match: { contoso_name: `R${parent}` } } }) });
+  const chain = (last) => specOf(Object.fromEntries(names.map((n, i) => [n, [row(i, i === 2 ? last : i ? i - 1 : undefined)]])), (s) => {
+    s.entities = names.map((n) => table(n, n, []));
+    s.relationships = [...names.slice(1).map((n, i) => lookup(names[i], n, 'contoso_BeforeId')), lookup(names.at(-1), names[2], 'contoso_LastId')];
+  });
+  const refused = async (last) => (await planSampleData(chain(last), counting(() => ({ value: [] })).client)).tables.filter((t) => t.stops.includes('rows-refused')).map((t) => t.table);
+  assert.deepEqual(await refused(1), [], 'each parent comes first');
+  assert.deepEqual(await refused(names.length - 1), [names[2]]);
+});
+
 test('the read policy of the plan admits its own reads and no other: rows only of the set and id a definition of a planned table told it', () => {
   const makeError = (code, message) => Object.assign(new Error(message), { code });
   const tables = ['contoso_task'];
