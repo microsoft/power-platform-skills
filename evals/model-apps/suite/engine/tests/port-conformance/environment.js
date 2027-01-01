@@ -8,7 +8,7 @@
 //     waits(): each backoff, in milliseconds; handovers(): how many of those attempts may have reached the service (all but those
 //     whose scripted failure carries `not-sent` evidence the port accepts as proof that nothing left).
 // Run on the in-memory port (engine/tests/environment-port-conformance.test.js) and on the Node one
-// (scripts/tests/environment-port-conformance.test.js), so a proof run over the in-memory port says what the Node port does.
+// (scripts/tests/hosts/environment-port-conformance.test.js), so a proof run over the in-memory port says what the Node port does.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

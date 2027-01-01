@@ -11,11 +11,13 @@ on:
             - main
         paths:
             - "plugins/power-pages/**"
+            - ".github/workflows/power-pages-script-tests.yml"
 
 jobs:
     test-power-pages-scripts:
         name: test-power-pages-scripts (${{ matrix.os }})
         runs-on: ${{ matrix.os }}
+        timeout-minutes: 15
         # Defense-in-depth: opt this CI job out of telemetry transmission so even
         # a test that forgets to isolate emission (no FAKE_HTTPS probe / temp
         # ikey) can never POST to the production collector. Honored end-to-end

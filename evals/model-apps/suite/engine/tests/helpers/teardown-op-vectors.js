@@ -6,7 +6,7 @@
 // what is compared is what it asks for: each SDK call in order, each journal call, each printed line, and the answer.
 //
 // Pure, so a hosted realm (helpers/hosted-realm.js) runs it on the engine's own bundled copy and Node runs it on the modules: the two
-// lists are the same (scripts/tests/teardown-op-hosted.test.js). Only the URL parser crosses, as JSON text (`urlText(text, base)`).
+// lists are the same (scripts/tests/teardown/teardown-op-hosted.test.js). Only the URL parser crosses, as JSON text (`urlText(text, base)`).
 //
 //   await teardownOpVectors(urlText) → [{ name, answer, sdk, journal, printed }]
 //   teardownOpCase(url, how) → { input, ports, ... }: one scenario's request and in-memory ports, for a test that runs it its own way

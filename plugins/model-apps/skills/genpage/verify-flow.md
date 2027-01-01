@@ -252,7 +252,8 @@ hash, not the bytes the service returned, so this update refuses
 `deployed-changed` until the page is compared with `genpage-base.js check`. A
 `no-base`, `deployed-changed`, or `deployed-unreadable` refusal is a stop:
 **attended**, show the summary and ask exactly "Overwrite the deployed changes"
-or "Stop so I can merge", and record the answer as its own line before the
+or "Stop so I can merge" (and "Keep the changed setting" first, when `error` gives
+a command that leaves a flag out: SKILL.md Phase 6), and record the answer as its own line before the
 upload command, exactly `Choice: Overwrite the deployed changes` or
 `Choice: Stop so I can merge`; **unattended**, STOP and report the code and
 `deployedCopy` when present. Never pass `--overwrite-deployed` unless the user
@@ -292,7 +293,6 @@ node "${PLUGIN_ROOT}/scripts/genpage-upload.js" `
   --page-id '<page-id>' `
   --code-file '<working-dir>/<file>.tsx' `
   --prompt-file '<working-dir>/prompt.txt' `
-  --model '<current-model-id>' `
   --agent-message-file '<working-dir>/agent-message.txt'
 ```
 
