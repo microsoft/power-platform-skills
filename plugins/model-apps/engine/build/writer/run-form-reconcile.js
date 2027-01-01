@@ -10,7 +10,6 @@ const { interruptedCreateHalt, unreadableCopyHalt } = require('../../managed/pus
 const { neverResend } = require('../../support/push-facts.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { formFieldLogicals, findFieldCellPointer, findFieldCellLocation, declaredSectionByField } = require('../../features/forms/artifact-intent.js');
-const { partsOfForm, FORM_WRITES } = require('../../features/forms/form-parts.js');
 const { odataLit } = require('../../contract/odata.js');
 const { hasUnsyncedEdits, unconfirmedWork } = require('../../support/unsynced-edits.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
@@ -51,12 +50,9 @@ function setupFormReconcile(run) {
   // The push of a reconciled form or view: a create the service refuses because the row exists is an interrupted build's
   // (push-outcome.js interruptedCreateHalt says what happened and what the maker can do).
   const pushReconciled = async (type, id, def, push, own) => {
-    const carried = type === 'form' ? partsOfForm(await familiesOf(provision).session.getArtifact('form', id)) : undefined;
     const pushed = await push();
     if (pushed && pushed.error && pushed.error.code === 'ARTIFACT_ALREADY_EXISTS' && pushFailed(pushed)) throw interruptedCreateHalt(type, id, def, pushed.error);
-    const answered = requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, own);
-    if (carried && answered && answered.saved === true) result[FORM_WRITES].sent(id, carried);
-    return answered;
+    return requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, own);
   };
   // The draft an earlier build sent as this row's create and never saw answered, or null, and the edits one left unsent. Read before the row is
   // fetched: the fetch reads the local copy too, and says less of one that cannot be read.
@@ -430,7 +426,6 @@ function setupFormReconcile(run) {
     // to attach an order to (the SDK refuses), so it gets the element a new form is created with -
     // offered to everyone, eligible as a fallback - which is what having none means.
     await provision.setFormSecurityRoles(formId, stored ? { order } : { everyone: true, fallbackForm: true, order });
-    result[FORM_WRITES].rewritten(formId);
   };
   // The table's ACTIVE Main forms other than `exceptIds`, each with its stored order (undefined: none).
   const otherMainForms = async (entityLogical, exceptIds) => {

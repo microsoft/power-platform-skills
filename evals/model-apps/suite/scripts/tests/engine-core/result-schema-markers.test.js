@@ -214,7 +214,7 @@ function cases() {
     {
       op: 'app.verify',
       sources: [
-        'report.checks[].detail', 'report.checks[].note', 'report.checks[].name', 'report.missing', 'report.unableToRun', 'report.environmentSkipped',
+        'report.checks[].detail', 'report.checks[].note', 'report.checks[].warning', 'report.checks[].name', 'report.missing', 'report.unableToRun', 'report.environmentSkipped',
         'report.phaseSkipped', 'report.unverified', 'report.errors', 'components.problems', 'components.note',
       ],
       request: { op: 'app.verify', input: { spec: membershipSpec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } },
@@ -226,6 +226,7 @@ function cases() {
               checks: [
                 { kind: 'entity', name: 'contoso_task', present: false, detail: mark('detail') },
                 { kind: 'view', name: 'Active Tasks', present: true, detail: '', note: mark('note') },
+                { kind: 'form-content', name: 'contoso_task.Task', present: true, detail: '', warning: mark('check warning') },
                 { kind: 'page-extra', name: mark('page id'), present: false, detail: 'a sitemap page not declared in the spec' },
                 { kind: 'managed-form', name: `${mark('key')} (${mark('id')})`, present: false, detail: mark('managed detail') },
               ],

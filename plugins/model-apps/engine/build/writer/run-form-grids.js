@@ -11,11 +11,10 @@ const {
   eventHandlersOf,
   firstColumnSectionsPointer,
 } = require('../../features/forms/artifact-intent.js');
-const { KEY, FORM_WRITES } = require('../../features/forms/form-parts.js');
 const { isEngineHostSection } = require('../../contract/form-container-match.js');
 const { columnSequence, neighbourOf, findGridSection: findSubgridSection } = require('../../contract/form-subgrid-placement.js');
 const { refusal } = require('../../transport/retry-policy.js');
-const { FORM_EVENTS, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID } = require('./common.js');
+const { FORM_EVENTS, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID, formWritesOf } = require('./common.js');
 const { createCancelController } = require('../../ports/cancel.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
@@ -70,7 +69,7 @@ function setupFormGrids(run) {
     return false;
   };
 
-  const noTabFor = (def, sg) => run.result[FORM_WRITES].leftOut(def, KEY.grid(sg.relationshipName), 'the form has no tab to put it in', false);
+  const noTabFor = (def, sg) => { const kept = formWritesOf(provision); if (kept) kept.leftOut(def, 'grid', sg.relationshipName, 'the form has no tab to put it in', false); };
 
   // Add each sub-grid to the form in its OWN full-width (1-column) section (#5), skipping any already
   // present (idempotent rebuild). Re-reads the form between adds so the sections pointer stays valid.

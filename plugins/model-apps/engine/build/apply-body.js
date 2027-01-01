@@ -32,7 +32,7 @@ const { makeThrottleBudget, waitDoesNotFit } = require('../transport/throttle-bu
 const { finalOutcomesOf } = require('../support/push-facts.js');
 const { DESTRUCTIVE_APPROVAL_FILE } = require('./apply-approvals.js');
 const { destructivePreflight } = require('./apply-preflight.js');
-const FORM_WRITES = Symbol.for('power-platform-skills.model-apps.form-writes'); // features/forms/form-parts.js, which a dry run does not load
+const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes'); // transport/sdk-session.js: the session's own place for what a build keeps of its writes
 // Loaded at the first call that needs them, as the entry loaded them.
 const { commandStateMode, createCommandStatePublicationObserver } = lazyFunctions(() => require('../features/commands/command-state-run.js'));
 const { specTables } = lazyFunctions(() => require('../managed/table-publish.js'));
@@ -216,6 +216,14 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // other halt (managed-binding-store-unreadable, never retried).
   let bindingGroups = deps.bindingGroups || null;
   let riskCheckedAtStart = false;
+  const hasImplementedPages = (spec.pages || []).some((p) => { const s = normalizePageSource(p); return s && s.kind === 'tsx' && s.codeFile; });
+  // Mandatory trigger: pages are implemented AND the pages phase was part of this apply.
+  // A --stage data apply (STAGES.data) excludes the pages phase, so it must not trigger.
+  const appliedPagesPhase = opts.apply && (opts.phases || PHASES).includes('pages');
+  const mustVerifyPages = hasImplementedPages && appliedPagesPhase;
+  // A verify at the end of this invocation (below) judges what the build sent for its forms: only then does anything listen to the sessions, each attempt anew.
+  const listening = opts.apply && deps.verify && (opts.verify || mustVerifyPages) ? [deps.sdk, deps.provisionSdk].map((session) => session && session[REFUSED_WRITES]).filter(Boolean) : [];
+  let formWrites;
   let r;
   // How many waits the HTTP client has been refused by the budget (engine/transport/throttle-budget.js, `declined`): the count at the start of a run of the phases says whether one happened in it.
   const declinedCount = () => (typeof throttle.declined === 'function' ? throttle.declined().count : 0);
@@ -246,6 +254,8 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
           throw halt;
         }
       }
+      if (listening.length) formWrites = require('../features/forms/form-writes.js').createFormWrites();
+      for (const slot of listening) slot.formWrites = formWrites;
       r = await runBuild(spec, {
         publicationBarrier,
         ...(bindingGroups ? { bindingGroups } : {}),
@@ -423,6 +433,8 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       if (journal) journal.close({ status: 'halt', phase: halted && halted.phase, code: halted && halted.code, recoverable: !!(halted && halted.recoverable), message: String((halted && halted.message) || halted), ...counts });
       if (rooted) await deps.complete({ r: null, thrown: { error: halted } }); // the root ends; a failed end is recorded on the halt
       throw halted;
+    } finally {
+      for (const slot of listening) slot.formWrites = null;
     }
   }
   // #559: a dry run closes with what an apply would DO (build-console.js printDryRunSummary).
@@ -444,11 +456,6 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
     //     r.verify={ok:false,unableToRun:true} -> non-zero exit. An unverifiable page set never passes
     //     silently - distinguish reader-incapacity (unableToRun) from ordinary miss (ok:false only).
     //   - A page-LESS spec keeps the opt-in (--verify) behavior: a verify that throws is a warning.
-    const hasImplementedPages = (spec.pages || []).some((p) => { const s = normalizePageSource(p); return s && s.kind === 'tsx' && s.codeFile; });
-    // Mandatory trigger: pages are implemented AND the pages phase was part of this apply.
-    // A --stage data apply (STAGES.data) excludes the pages phase, so it must not trigger.
-    const appliedPagesPhase = opts.apply && (opts.phases || PHASES).includes('pages');
-    const mustVerifyPages = hasImplementedPages && appliedPagesPhase;
     if (opts.verify || mustVerifyPages) {
       if (!deps.verify) {
         if (mustVerifyPages) {
@@ -478,7 +485,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
           const managedManifest = spec.solution && spec.solution.uniqueName
             ? readVerifyManifest({ workspaceDir: applyWorkspaceOf(opts), environment: opts.env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution.uniqueName })
             : undefined;
-          const vr = await deps.verify(spec, { environmentSkipped: r.skipped, phases: opts.phases, baselineSpec: opts.baselineSpec, languageCode: opts.languageCode, preResolvedLanguageCode: opts.preResolvedLanguageCode, appDir: opts.appDir, configurationBindings: opts.configurationBindings, managedManifest, insideBuild: true, formWrites: r[FORM_WRITES] });
+          const vr = await deps.verify(spec, { environmentSkipped: r.skipped, phases: opts.phases, baselineSpec: opts.baselineSpec, languageCode: opts.languageCode, preResolvedLanguageCode: opts.preResolvedLanguageCode, appDir: opts.appDir, configurationBindings: opts.configurationBindings, managedManifest, insideBuild: true, formWrites });
           const present = vr.checks.length - vr.missing.length;
           log(`\n${vr.ok ? '\u2713 verify PASS' : `\u2717 verify FAIL \u2014 ${vr.missing.length} missing`} (${present}/${vr.checks.length} present)`);
           // Named explicitly rather than folded into the pass, so a green verify never reads as

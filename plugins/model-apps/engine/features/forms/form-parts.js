@@ -1,9 +1,10 @@
 'use strict';
 // The parts of a form that a maker sees and a build can lose: its fields, sub-grids, quick views and event handlers. What each is known by, which
-// of them an App Spec asks for, which a form holds, and what a build sent for a form. The build (build/writer) notes what it sent; verify
-// (verify/form-content-checks.js) asks for the same parts by the same keys, so the two cannot mean different things by one part. Pure.
+// of them an App Spec asks for and which a form's XML holds. Verify (verify/form-content-checks.js) reads the form, and what a build sent for it (form-writes.js), with the one
+// reader here, so the two cannot mean different things by one part. Pure.
 
-const { compileFormIntent, formFieldLogicals, isNonFieldControl, eventHandlerKey, eventHandlersOf } = require('./artifact-intent.js');
+const { compileFormIntent, formFieldLogicals, isNonFieldControl, eventHandlerKey } = require('./artifact-intent.js');
+const { readXmlElements } = require('../../codec/strict-xml.js');
 const { childRelationshipsFor, subgridRelationshipName } = require('../../contract/app-spec.js');
 
 const QUICK_VIEW_CLASS_ID = '5C5600E0-1D6E-4205-A272-BE80DA87FD42'; // the SDK's ControlClassIds, as build/writer/common.js pins them
@@ -31,21 +32,59 @@ function controlKey({ classId, fieldName, relationshipName }) {
   return fieldName && !isNonFieldControl({ classId }) ? KEY.field(fieldName) : null;
 }
 
-// The keys of a form as the SDK holds it (the workspace copy a push sends).
-function partsOfForm(form) {
-  const keys = new Set(eventHandlersOf(form).map(({ key }) => KEY.handler(key)));
-  for (const tab of (form && form.tabs) || []) for (const column of tab.columns || []) for (const section of column.sections || []) for (const row of section.rows || []) for (const { control } of row.cells || []) {
-    const key = control && controlKey({ ...control, relationshipName: control.parameters && control.parameters.RelationshipName });
-    if (key) keys.add(key);
-  }
-  return keys;
-}
+const READ = new Set(['form', 'control', 'relationshipname', 'quickforms', 'quickformid', 'event', 'handler']);
+const GUID = /^\{?[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\}?$/i;
+const TEXT_OF = new Set(['relationshipname', 'quickforms', 'quickformid']);
 
-// The keys of a form this run makes, as it is pushed for the first time: what its definition places, without the sub-grids `writes` says were left out.
-function partsOfNewForm(def, writes) {
-  const keys = partsOfForm(def);
-  for (const { relationshipName } of def.__subgrids || []) if (!writes.isLeftOut(def, KEY.grid(relationshipName))) keys.add(KEY.grid(relationshipName));
-  return keys;
+// The parts a FormXML document holds: { ok: true, keys, quickViews: Map(lookup -> Set(form ids)) }, or { ok: false, why }. Read with the one strict
+// reader, so that what stands in a comment or a quoted value is never an element. The body, the header and the footer all count. E.g.
+//   <form>...<cell id="{..}"><control id="new_cost" classid="{..}" datafieldname="new_cost" /></cell>...
+//     <control id="Tasks" classid="{E7A81278-...}"><parameters><RelationshipName>new_ticket_new_task</RelationshipName>...</parameters></control>
+//     <control id="card" classid="{5C5600E0-...}" datafieldname="new_taskid"><parameters><QuickForms>&lt;QuickFormIds&gt;&lt;QuickFormId
+//       entityname="new_task"&gt;1111...&lt;/QuickFormId&gt;&lt;/QuickFormIds&gt;</QuickForms></parameters></control>
+//   <events><event name="onchange" attribute="new_cost"><Handlers><Handler functionName="App.sum" libraryName="new_app.js" .../></Handlers></event></events>
+// A <QuickForms> holds its list as text, which is a document of its own; one that holds it as elements is read too. The name of a relationship and the ids are
+// the text an XML parser answers, so a character reference, a CDATA section or a comment in one changes nothing.
+// Two sibling events have the same path, so a handler belongs to the event whose span it is in, and a parameter to the control it is in.
+function readFormParts(xml) {
+  const read = readXmlElements(xml, (name) => READ.has(name.toLowerCase()), { spans: true, text: (name) => TEXT_OF.has(name.toLowerCase()) });
+  if (!read.ok) return { ok: false, why: 'its form XML could not be read as one document' };
+  const [root] = read.elements;
+  if (!root || root.name.toLowerCase() !== 'form' || root.path !== '') return { ok: false, why: 'the answer holds no form' };
+  const found = [];
+  const quickViews = new Map();
+  const attr = (element, name) => element.attrs[Object.keys(element.attrs).find((key) => key.toLowerCase() === name)];
+  let control = null;
+  let event = null;
+  const shows = (id) => {
+    const lookup = control.fieldName.toLowerCase();
+    if (!quickViews.has(lookup)) quickViews.set(lookup, new Set());
+    if (GUID.test(id.trim())) quickViews.get(lookup).add(lc(id).trim().replace(/[{}]/g, ''));
+  };
+  const close = () => {
+    const key = control && controlKey(control);
+    if (key) found.push(key);
+    control = null;
+  };
+  for (const element of read.elements) {
+    if (control && element.start >= control.end) close();
+    if (event && element.start >= event.end) event = null;
+    const name = element.name.toLowerCase();
+    if (name === 'control' && /(?:^|\/)cell$/i.test(element.path)) {
+      close();
+      // The fields the process bar repeats in the header (`header_process_<column>`) come and go with the flow: they are not the form's.
+      const own = !/^header_process_/i.test(attr(element, 'id') || '');
+      control = { end: element.end, classId: attr(element, 'classid'), fieldName: own ? attr(element, 'datafieldname') : undefined };
+    } else if (name === 'relationshipname' && control) control.relationshipName = element.text.trim();
+    else if (name === 'quickforms' && control && control.fieldName) {
+      const list = /^\s*</.test(element.text) ? readXmlElements(element.text.trim(), (inner) => inner.toLowerCase() === 'quickformid', { text: () => true }) : { ok: true, elements: [] };
+      for (const { text } of list.ok ? list.elements : []) shows(text);
+    } else if (name === 'quickformid' && control && control.fieldName) shows(element.text);
+    else if (name === 'event') event = { end: element.end, name: attr(element, 'name'), attribute: attr(element, 'attribute') };
+    else if (name === 'handler' && event) found.push(KEY.handler(eventHandlerKey({ event: event.name, attribute: event.attribute, function: attr(element, 'functionname'), library: attr(element, 'libraryname') })));
+  }
+  close();
+  return { ok: true, keys: new Set(found), quickViews };
 }
 
 // The fields the build places on a form with an automatic layout: the compiler's own list, so what it leaves out on purpose is not asked for. None for a
@@ -78,35 +117,4 @@ function partsOfSpec(spec, form) {
   return out.filter(({ key }) => !seen.has(key) && seen.add(key));
 }
 
-/**
- * What ONE run of the build sent for each form the spec lists, for the verify that run ends with. Only a push of the form's XML counts that the service
- * answered as saved: making a form the default, adding it to a solution or publishing it says nothing of what is on it.
- *   sent(id, keys)              the last such push carried these parts
- *   rewritten(id)               the form's XML was written again by a call that took the form as it found it (its roles, its order)
- *   leftOut(def, key, why, said)  the build could not put a part on; `said`: it told the maker so
- *   bind(index, def, id)        the form at `spec.forms[index]` is the row `id`
- *   of(index)                   { id, keys, rewritten, leftOut: Map(key -> { why, said }) }, or undefined where nothing was sent for it
- */
-function createFormWrites() {
-  const sent = new Map();
-  const left = new Map();
-  const bound = new Map();
-  const idOf = (id) => lc(id).replace(/[{}]/g, '');
-  return Object.freeze({
-    sent: (id, keys) => { sent.set(idOf(id), { keys, rewritten: false }); },
-    rewritten: (id) => { const entry = sent.get(idOf(id)); if (entry) entry.rewritten = true; },
-    leftOut: (def, key, why, said) => { if (!left.has(def)) left.set(def, new Map()); left.get(def).set(key, { why, said }); },
-    isLeftOut: (def, key) => Boolean(left.get(def) && left.get(def).has(key)),
-    bind: (index, def, id) => { bound.set(index, { def, id: idOf(id) }); },
-    of: (index) => {
-      const form = bound.get(index);
-      const entry = form && sent.get(form.id);
-      return entry ? { id: form.id, ...entry, leftOut: left.get(form.def) || new Map() } : undefined;
-    },
-  });
-}
-
-// The member a build's result carries it under: a symbol that is not enumerable, so that no output, journal or copy of a result holds it.
-const FORM_WRITES = Symbol.for('power-platform-skills.model-apps.form-writes');
-
-module.exports = { KEY, controlKey, partsOfForm, partsOfNewForm, partsOfSpec, createFormWrites, FORM_WRITES };
+module.exports = { KEY, partsOfSpec, readFormParts };

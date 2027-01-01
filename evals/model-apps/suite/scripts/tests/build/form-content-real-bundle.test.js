@@ -7,7 +7,11 @@ const path = require('node:path');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec } = require('../helpers/lifecycle-harness.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
-const { createFormWrites } = require('../../../../../../plugins/model-apps/engine/features/forms/form-parts.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { requestClientOf } = require('../../../../../../plugins/model-apps/engine/transport/dataverse-requests.js');
+const { readFormParts } = require('../../../../../../plugins/model-apps/engine/features/forms/form-parts.js');
+const formWrites = require('../../../../../../plugins/model-apps/engine/features/forms/form-writes.js');
+const { createFormWrites } = formWrites;
 
 // The kitchen sink without its page, which takes the longest and has nothing on a form, and with one function on two columns of the project form.
 function appSpec() {
@@ -171,6 +175,111 @@ test('a part this build sent, and the service said was saved, that neither layer
   assert.match(result.verify.missing[0], /although this build sent it: the quick view on contoso_projectid/);
 });
 
+// What `run` keeps of its form writes: a build makes one list for each of its attempts that a verify follows.
+async function keptBy(run) {
+  const kept = [];
+  formWrites.createFormWrites = () => { kept.push(createFormWrites()); return kept[kept.length - 1]; };
+  try { await run(); } finally { formWrites.createFormWrites = createFormWrites; }
+  return kept;
+}
+// The form writes that left, each as { method, id, formxml }, from the fake's own record of what it was sent.
+function formXmlSent(org, mark) {
+  const out = [];
+  for (const { method, path: at, url, body } of org.requests.slice(mark)) {
+    const where = /\/systemforms(?:\(([0-9a-f-]{36})\))?(?:\?|$)/i.exec(decodeURIComponent(at || url));
+    if (method === 'GET' || !where || !body) continue;
+    const { formid, formxml } = typeof body === 'string' ? JSON.parse(body) : body;
+    if (formxml) out.push({ method, id: String(where[1] || formid).toLowerCase(), formxml });
+  }
+  return out;
+}
+test('what a build notes of a form is what the last request that carried its FormXML held: created, pushed again, its order and its roles', { timeout: 120000 }, async () => {
+  const { org, harness } = world();
+  const spec = appSpec();
+  for (const [build, written] of [['the first', ['Project', 'Task Quick Create', 'Project Card', 'Task']], ['the same again', ['Project']]]) {
+    const mark = org.mark();
+    const [kept] = await keptBy(() => harness.build(spec));
+    const sent = formXmlSent(org, mark);
+    const noted = spec.forms.map((form, i) => [form.name, kept.of(i)]).filter(([, writes]) => writes);
+    assert.deepEqual(noted.map(([name]) => name).sort(), [...written].sort(), build);
+    for (const [name, writes] of noted) {
+      const own = sent.filter(({ id }) => id === writes.id);
+      assert.deepEqual([...writes.keys].sort(), [...readFormParts(own[own.length - 1].formxml).keys].sort(), `${build}: ${name}`);
+      assert.deepEqual([writes.uncertain, writes.unreadable], [false, undefined], name);
+    }
+    if (build === 'the first') assert.deepEqual([...new Set(sent.map(({ method }) => method))].sort(), ['PATCH', 'POST'], 'forms were made and written again');
+  }
+});
+
+test('noting a write changes neither what is sent nor how it is answered, whether it can be read, is refused or is lost', { timeout: 120000 }, async () => {
+  const { org, harness, root } = world();
+  await harness.build(appSpec(), { verify: false });
+  const row = formRow(org, 'Project');
+  let lose = false;
+  const httpClient = Object.create(harness.client, { patch: { value: (...args) => (lose ? Promise.reject(new Error('reset')) : harness.client.patch(...args)) } });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(path.join(root, 'b')), instanceUrl: org.origin, httpClient });
+  const slot = sdk[Symbol.for('power-platform-skills.model-apps.refused-writes')];
+  const formxml = row.data.formxml.replace('</form>', '<!-- again --></form>');
+  const outcomes = [];
+  for (const kept of [null, createFormWrites()]) {
+    slot.formWrites = kept;
+    if (kept) kept.bind(0, {}, row.id);
+    for (const body of [{ formxml }, { formxml: '<form' }, { isdefault: true }]) for (lose of [false, true]) {
+      const mark = org.mark();
+      const answer = await requestClientOf(sdk).patch(`/systemforms(${row.id})`, body).then(({ status }) => status, ({ code, message }) => `${code}: ${message}`);
+      outcomes.push([Boolean(kept), JSON.stringify(org.requests.slice(mark).map(({ method, body: sent }) => [method, sent])), answer]);
+      if (kept && body.formxml === formxml) assert.deepEqual([kept.of(0).uncertain, kept.of(0).keys.size > 0], [lose, true]);
+    }
+  }
+  const of = (noted) => outcomes.filter(([kept]) => kept === noted).map(([, ...rest]) => rest);
+  assert.equal(of(true).length, 6);
+  assert.deepEqual(of(true), of(false));
+});
+
+test('with no verify to follow, a build notes nothing of what it sends', { timeout: 120000 }, async () => {
+  const { org, harness } = world();
+  const spec = appSpec();
+  assert.deepEqual(await keptBy(() => harness.build(spec, { verify: false })), []);
+  assert.ok(formXmlSent(org, 0).length);
+});
+
+test('the order of the forms, saved with its answer lost: a part that is gone after that warns, and the build ends well', { timeout: 120000 }, async () => {
+  let org;
+  let lost = 0;
+  const observer = { transport: (request) => async (...args) => {
+    const answer = await request(...args);
+    const { url, path: at, method, body } = args[0] || {};
+    const row = org && formRow(org, 'Task');
+    if (/PublishXml/.test(String(url || at)) && row && row.published && [row.data, row.published].every((layer) => GRID.test(layer.formxml))) takeOut(row, GRID);
+    if (!row || method !== 'PATCH' || !String(url || at).includes(row.id) || Object.keys(JSON.parse(body)).join() !== 'formxml') return answer;
+    lost += 1;
+    return { ...answer, status: 500, statusCode: 500, body: JSON.stringify({ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }) };
+  } };
+  const made = world(observer);
+  org = made.org;
+  const spec = appSpec();
+  const task = spec.forms.find((form) => form.name === 'Task' && (form.formType || 'Main') === 'Main');
+  Object.assign(task, { subgrids: [{ childEntity: 'contoso_tag' }], quickViews: undefined, events: undefined });
+  const { result } = await made.harness.build(spec);
+  assert.ok(lost > 0, 'the order was written');
+  assert.match((result.verify.warnings || []).join(), /form-content:contoso_task\.Task \(the sub-grid of contoso_tag was sent .* got no clear answer and may have replaced it/);
+  assert.deepEqual(result.verify.missing.filter((line) => line.startsWith('form-content')), []);
+});
+
+test('a library the App Spec writes in another case is the one on the form: a rebuild adds no second handler, and verify says nothing', { timeout: 120000 }, async () => {
+  const { org, harness } = world();
+  const spec = appSpec();
+  await harness.build(spec, { verify: false });
+  const row = formRow(org, 'Project');
+  const count = () => row.data.formxml.match(/<Handler /g).length;
+  const before = count();
+  for (const layer of ['data', 'published']) row[layer].formxml = row[layer].formxml.replace(/libraryName="contoso_project\.js"/g, 'libraryName="Contoso_Project.js"');
+  assert.deepEqual(said(await harness.verify(spec)), NOTHING);
+  const { result } = await harness.build(spec);
+  assert.equal(result.verify.warnings, undefined);
+  assert.equal(count(), before);
+});
+
 test('a published form that stays old, or comes late: the build ends well', { timeout: 120000 }, async () => {
   for (const [answersOld, warns] of [[2, false], [Infinity, true]]) {
     let old = 0;
@@ -205,6 +314,27 @@ test('a build that did not send the form judges nothing on it: pages alone, or a
   const report = await harness.verify(spec, { options: { insideBuild: true, phases: ['pages'], formWrites: createFormWrites() } });
   assert.equal(report.ok, true, JSON.stringify(report.missing));
   assert.deepEqual(said(report), NOTHING);
+});
+
+test('a list answer that is another form\'s row is not compared, and no layer is read for it', { timeout: 120000 }, async () => {
+  let row = null;
+  const observer = { transport: (request) => async (...args) => {
+    const answer = await request(...args);
+    const url = decodeURIComponent(String((args[0] && (args[0].url || args[0].path)) || args[0]));
+    if (!row || !url.includes(`formid eq ${row.id}`) || !/formxml/.test(url)) return answer;
+    const body = JSON.parse(answer.body);
+    assert.equal(body.value.length, 1);
+    Object.assign(body.value[0], { formid: '99999999-9999-4999-8999-999999999999', formxml: body.value[0].formxml.replace(GRID, '') });
+    return { ...answer, body: JSON.stringify(body) };
+  } };
+  const { org, harness } = world(observer);
+  const spec = appSpec();
+  await harness.build(spec, { verify: false });
+  row = formRow(org, 'Project');
+  const mark = org.mark();
+  const report = await harness.verify(spec);
+  assert.deepEqual(said(report), { ...NOTHING, unverified: ['form-content:contoso_project.Project (what is on it was not compared: the answer is not this form)'] });
+  assert.equal(layerReads(org, mark), 0);
 });
 
 test('a declared form has a check of its own: this one says nothing of it', { timeout: 120000 }, async () => {

@@ -12,7 +12,6 @@ const { isDeclaredFormOn, isOwnCustomTable, selectDefaultForm } = require('../..
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { compileFormIntent, quickViewCellIntent } = require('../../features/forms/artifact-intent.js');
-const { KEY, partsOfForm, FORM_WRITES } = require('../../features/forms/form-parts.js');
 const { placementOf, resolvePlacement } = require('../../contract/form-subgrid-placement.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
 const { refusal } = require('../../transport/retry-policy.js');
@@ -26,7 +25,7 @@ const { boundRunner } = require('../../managed/bound-runner.js');
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { resolveExistingFormId } = require('../../features/forms/form-lookup.js');
-const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations } = require('./common.js');
+const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations, formWritesOf } = require('./common.js');
 const { subgridLabel, subgridViewId } = require('./view-defs.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
@@ -40,13 +39,7 @@ async function formsPhase(callInputs, attemptState) {
   //    A form with `events[]` then gets its JS handlers wired: fetch the pushed form (to
   //    retain its formxml), inject onload/onsave/onchange handlers, push + publish.
   {
-    const formWrites = result[FORM_WRITES];
-    // A form pushed again with its handlers or quick views: the whole form goes, so what the copy holds is what this push carries.
-    const pushWiredForm = async (id, what) => {
-      const carried = partsOfForm(await familiesOf(provision).session.getArtifact('form', id));
-      const pushed = requireSuccessfulPush(await provision.pushArtifact('form', id), what, opts.warn);
-      if (pushed && pushed.saved === true) formWrites.sent(id, carried);
-    };
+    const formWrites = formWritesOf(provision);
     const allDefs = await Promise.all((spec.forms || []).map(async (f) => {
       const def = compileFormIntent(spec, f, { notesClassId: NOTES_CLASS_ID });
       const subs = [];
@@ -71,7 +64,7 @@ async function formsPhase(callInputs, attemptState) {
         // Every sub-grid needs a concrete view id (the SDK embeds it in the control XML). If the
         // child entity has neither an explicit nor a built view AND no default public view can be
         // found, skip the sub-grid rather than crash the whole forms phase.
-        if (!viewId) { runner.skip('forms', `sub-grid ${sg.label || sg.childEntity} on ${f.entity} (no resolvable view \u2014 skipped)`); formWrites.leftOut(def, KEY.grid(relationshipName), 'its table has no view to show', true); continue; }
+        if (!viewId) { runner.skip('forms', `sub-grid ${sg.label || sg.childEntity} on ${f.entity} (no resolvable view \u2014 skipped)`); if (formWrites) formWrites.leftOut(def, 'grid', relationshipName, 'its table has no view to show', true); continue; }
         // #5: title the sub-grid with the child's display name, not its logical name. Shared pure
         // helper (subgridLabel) so the eval harness grades the same title the engine writes.
         const gridLabel = subgridLabel(spec, sg);
@@ -217,7 +210,7 @@ async function formsPhase(callInputs, attemptState) {
           // Merge into the root-bag <events> region (idempotent - a rebuild only pushes if a NEW
           // handler was appended, so re-runs don't duplicate a handler or a second <events> root).
           if (await wireFormEvents(id, wantedEvents)) {
-            await pushWiredForm(id, `form ${d.f.name || d.f.entity} events`);
+            requireSuccessfulPush(await provision.pushArtifact('form', id), `form ${d.f.name || d.f.entity} events`, opts.warn);
             await publishReconciled('form', id, d.f.entity, `form ${d.f.name || d.f.entity} events`);
           }
         });
@@ -328,7 +321,7 @@ async function formsPhase(callInputs, attemptState) {
     allDefs.forEach((d) => {
       result.created.formIds[formIdentityKey(d.f)] = formIdOfDef(d);
     });
-    allDefs.forEach((d, index) => { if (!isDeclaredFormOn(d.f)) formWrites.bind(index, d.def, formIdOfDef(d)); });
+    if (formWrites) allDefs.forEach((d, index) => { if (!isDeclaredFormOn(d.f)) formWrites.bind(index, d.def, formIdOfDef(d)); });
     // Quick-view placement: embed a built QuickView form onto a host form via a lookup column,
     // added as a canonical quick-view control cell (semantic identity = the lookup field, so a
     // rebuild doesn't duplicate it). Runs after ALL forms are built so a host can reference a
@@ -355,12 +348,12 @@ async function formsPhase(callInputs, attemptState) {
           const lookup = String(qv.lookup).toLowerCase();
           if (hasQuickView(await familiesOf(provision).session.getArtifact('form', hostId) || {}, lookup)) continue; // idempotent
           const rowsPtr = firstFieldSectionRowsPointer(await familiesOf(provision).session.getArtifact('form', hostId) || {});
-          if (!rowsPtr) { formWrites.leftOut(defs[i].def, KEY.quickView(lookup), 'the form has no section to put it in', false); continue; }
+          if (!rowsPtr) { if (formWrites) formWrites.leftOut(defs[i].def, 'quickView', lookup, 'the form has no section to put it in', false); continue; }
           await provision.addElement('form', hostId, rowsPtr, { cells: [quickViewCellIntent({ quickViewClassId: QUICK_VIEW_CLASS_ID, lookupFieldName: lookup, targetEntity: String(qv.targetEntity).toLowerCase(), quickViewFormId: qvFormId, label: qv.label })] });
           changed = true;
         }
         if (changed) {
-          await pushWiredForm(hostId, `form ${f.name || f.entity} quick-views`);
+          requireSuccessfulPush(await provision.pushArtifact('form', hostId), `form ${f.name || f.entity} quick-views`, opts.warn);
           await publishReconciled('form', hostId, f.entity, `form ${f.name || f.entity} quick-views`);
         }
       });

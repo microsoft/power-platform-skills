@@ -4,8 +4,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const ENGINE = '../../../../../../plugins/model-apps/engine';
-const { checkFormContent, readFormParts } = require(`${ENGINE}/verify/form-content-checks.js`);
-const { createFormWrites, partsOfSpec } = require(`${ENGINE}/features/forms/form-parts.js`);
+const { checkFormContent } = require(`${ENGINE}/verify/form-content-checks.js`);
+const { readFormParts } = require(`${ENGINE}/features/forms/form-parts.js`);
+const { createFormWrites } = require(`${ENGINE}/features/forms/form-writes.js`);
 const { createVerifyReader } = require(`${ENGINE}/verify/verify-reader.js`);
 const { renderVerification } = require(`${ENGINE}/verify/verify-console.js`);
 const { READER_HOST_MEMBERS } = require(`${ENGINE}/contract/app-verify-ports.js`);
@@ -14,6 +15,7 @@ const ID = '11111111-1111-4111-8111-111111111111';
 const CARD = '22222222-2222-4222-8222-222222222222';
 const FIELD = '{4273EDBD-AC1D-40D3-9FB2-095C621B552D}';
 const LIB = 'new_lib.js';
+const GRID_KEY = 'grid:new_ticket_new_task';
 
 const field = (name, more = '') => `<row><cell id="{c-${name}}"><control id="${name}" classid="${FIELD}" datafieldname="${name}" ${more}/></cell></row>`;
 const GRID = '<row><cell id="{c-g}"><control id="Tasks" classid="{E7A81278-8635-4D9E-8D4D-59480B391C5B}"><parameters><TargetEntityType>new_task</TargetEntityType><RelationshipName>new_ticket_new_task</RelationshipName></parameters></control></cell></row>';
@@ -90,9 +92,47 @@ test('an answer that proves nothing is said as not compared, whichever layer gav
 });
 
 test('a form somebody is at work on is not judged: it is published and the part taken out of the saved one between two reads', async () => {
-  only(await judge({ first: without.grid, saved: without.grid, published: [WHOLE] }), 'unverified', /the form was changed while it was read/);
+  only(await judge({ first: without.grid, saved: without.grid, published: [WHOLE] }), 'unverified', /the published form was not the same each time it was read/);
   // Another part differs between the two published answers.
-  only(await judge({ first: without.grid, saved: without.grid, published: [xmlOf({ grid: '', card: '' })] }), 'unverified', /the form was changed while it was read/);
+  only(await judge({ first: without.grid, saved: without.grid, published: [xmlOf({ grid: '', card: '' })] }), 'unverified', /the published form was not the same each time it was read/);
+});
+
+test('published answers that differ are not compared, whichever two of them it is, also where the first and the last agree', async () => {
+  const neither = xmlOf({ events: '' });
+  const [a, b] = [event('onchange', 'new_price', 'App.sum'), event('onchange', 'new_count', 'App.sum')].map((events) => xmlOf({ events }));
+  const out = await judge({ first: neither, saved: b, published: [a, neither, neither], inline: true, writes: writesFor() });
+  assert.deepEqual(out.failed, []);
+  assert.match(out.unverified.join('|'), /^not compared: the onchange handler App\.sum \(new_lib\.js\) for new_price \(the published form was not the same each time[^|]*$/);
+  assert.match(out.warned.join('|'), /^saved, not published yet: [^|;]* for new_count[^|]*$/);
+  assert.deepEqual(out.asked, ['saved', 'published', 'published again', 'published again']);
+  // Two parts on their way out to the readers, never both in one answer.
+  only(await judge({ first: neither, saved: WHOLE, published: [b, a, neither], inline: true, writes: writesFor() }), 'unverified', /for new_price; .* for new_count \(the published form/);
+});
+
+test('a first answer that is another form\'s row is not compared, and asks for nothing', async () => {
+  const out = await judge({ first: without.grid, ofAnother: true });
+  only(out, 'unverified', /the answer is not this form/);
+  assert.deepEqual(out.asked, []);
+});
+
+test('one text written in two ways is one part: a character reference, a CDATA section, a comment', async () => {
+  const ways = (name) => [name.replace('_', '&#95;'), name.replace('_', '&#x5F;'), `<![CDATA[${name}]]>`, `${name.slice(0, 4)}<!-- a > b -->${name.slice(4)}`, `\r\n ${name} `];
+  for (const name of ways('new_ticket_new_task')) silent(await judge({ first: xmlOf({ grid: GRID.replace('new_ticket_new_task', name) }) }));
+  const ids = ways('x_').map((way) => way.replace('x', CARD.slice(0, 1)).replace(/_|&#95;|&#x5F;/, CARD.slice(1))).filter((id) => !id.includes('x'));
+  const inText = (id) => quickView().replace(CARD, id.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+  for (const id of ids.concat(CARD.toUpperCase(), `{${CARD}}`, `&#50;${CARD.slice(1)}`)) {
+    silent(await judge({ first: xmlOf({ card: inText(id) }) }));
+    silent(await judge({ first: xmlOf({ card: quickView().replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(CARD, id) }) }));
+  }
+  const other = CARD.replace('2', '3');
+  only(await judge({ first: xmlOf({ card: inText(`<!-- ${CARD} -->${other}`) }) }), 'warned', /shows another form than 'Card'/);
+  only(await judge({ first: xmlOf({ card: quickView(other).replace(/&lt;/g, '<').replace(/&gt;/g, '>') }) }), 'warned', /shows another form/);
+  only(await judge({ first: xmlOf({ card: quickView().replace('<QuickForms>', '<QuickForms><![CDATA[').replace('</QuickForms>', ']]></QuickForms>').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(CARD, other) }) }), 'warned', /shows another form/);
+});
+
+test('a library is the same in any case, a function is not', async () => {
+  silent(await judge({ first: WHOLE.replace(/new_lib\.js/g, 'New_LIB.js') }));
+  only(await judge({ first: WHOLE.replace(/App\.sum/g, 'App.Sum') }), 'failed', /App\.sum .* for new_price; .* for new_count/);
 });
 
 test('a part is what it is by its own structure, wherever it stands', async () => {
@@ -140,17 +180,21 @@ test('a sub-grid only autoSubgrids adds is a warning, and the fields of a layout
   silent(await judge({ first: without.field, judged: new Set(['new_count']) })); // a read-only field that is not there has failed already
 });
 
-// What a build's own verify is handed: the last push of the form's XML the service answered as saved.
-function writesFor(keep = () => true, after = () => {}) {
+// What a build's own verify is handed: what the requests that left carried, and how each was answered. `send(body, answer, more)` is one of them.
+const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';
+function ledger() {
   const writes = createFormWrites();
   const def = {};
-  const of = spec();
-  writes.sent(`{${ID.toUpperCase()}}`, new Set(partsOfSpec(of, of.forms[0]).map(({ key }) => key).filter(keep)));
-  writes.bind(0, def, ID);
-  after(writes, def);
-  return writes.of(0);
+  const send = (body, answer = { status: 204 }, { verb = 'patch', url = `${API}/systemforms(${ID.toUpperCase()})?$select=formid` } = {}) => { const answered = writes.heard(verb, [url, body, {}]); if (answered) answered(answer); };
+  writes.bind(0, def, `{${ID}}`);
+  return { writes, def, send, of: () => writes.of(0) };
 }
-const GRID_KEY = 'grid:new_ticket_new_task';
+function writesFor(xml = WHOLE, after = () => {}) {
+  const made = ledger();
+  made.send({ formxml: xml });
+  after(made);
+  return made.of();
+}
 
 test('in a build: a part it sent and neither layer has fails; on a form it did not send nothing is judged', async () => {
   only(await judge({ first: without.grid, inline: true, writes: writesFor() }), 'failed', /although this build sent it: the sub-grid of new_task/);
@@ -161,23 +205,62 @@ test('in a build: a part it sent and neither layer has fails; on a form it did n
   }
 });
 
-test('in a build: a form made the default, added to a solution or published, and not sent, is not one it sent', () => {
-  const writes = createFormWrites();
-  writes.bind(0, {}, ID);
-  assert.equal(writes.of(0), undefined);
-  writes.rewritten(ID);
-  assert.equal(writes.of(0), undefined);
+test('in a build: only FormXML the service saved counts, by the id the request or its answer names', () => {
+  const keys = (...writes) => { const made = ledger(); for (const write of writes) made.send(...write); const of = made.of(); return of && [...of.keys].filter((key) => key === GRID_KEY); };
+  assert.equal(keys(), undefined);
+  for (const write of [
+    [{ isdefault: true }], [{ name: 'Ticket', description: 'x' }], // the form was made the default, or renamed
+    [{ formxml: WHOLE }, { status: 403 }], [{ formxml: WHOLE }, null], [{ formxml: WHOLE }, { status: 202 }],
+    [{ formxml: WHOLE }, { status: 204 }, { url: `${API}/systemforms(${CARD})` }], [{ formxml: WHOLE }, { status: 204 }, { url: `${API}/savedqueries(${ID})` }],
+    [{ formxml: WHOLE }, { status: 200 }, { verb: 'get' }],
+  ]) assert.equal(keys(write), undefined, JSON.stringify(write[2] || write[1] || write[0]).slice(0, 80));
+  const post = { verb: 'post', url: `${API}/systemforms` };
+  for (const write of [
+    [{ formxml: WHOLE }], [JSON.stringify({ formxml: WHOLE })], [JSON.stringify({ formxml: WHOLE }), { status: 204 }, { verb: 'patchRaw' }],
+    [{ formid: ID, formxml: WHOLE }, { status: 201 }, post], [{ formxml: WHOLE }, { status: 201, body: { formid: ID } }, post],
+    [{ formxml: WHOLE }, { status: 204, headers: { 'OData-EntityId': `${API}/systemforms(${ID})` } }, post],
+  ]) assert.deepEqual(keys(write), [GRID_KEY], JSON.stringify(write[2] || {}));
+  assert.deepEqual(keys([{ formxml: WHOLE }], [{ formxml: without.grid }]), [], 'the last one saved');
+  assert.deepEqual(keys([{ formxml: WHOLE }], [{ formxml: without.grid }, { status: 400 }]), [GRID_KEY], 'a refused one changes nothing');
+});
+
+test('a write is handed back as it is, and nothing that fails while it is noted reaches it', async () => {
+  const url = `${API}/systemforms(${ID})`;
+  const broken = { get formxml() { throw new Error('no'); } };
+  for (const body of [{ formxml: WHOLE }, broken, null]) {
+    for (const answer of [Promise.resolve({ status: 204 }), Promise.reject(new Error('reset')), { status: 204 }, undefined]) {
+      const { writes } = ledger();
+      assert.equal(writes.hear('patch', [url, body], answer), answer);
+      await Promise.resolve(answer).catch(() => {});
+      assert.equal(writes.of(0) && Boolean(writes.of(0).unreadable), body === broken ? true : body && answer && (await Promise.resolve(answer).catch(() => null)) ? false : undefined);
+    }
+  }
+});
+
+test('in a build: what it sent and verify cannot read takes the verdict, and nothing else', async () => {
+  const body = { get formxml() { throw new Error('no'); } };
+  for (const write of [body, '{ "formxml": ', { formxml: '<form>' }]) {
+    const made = ledger();
+    made.send({ formxml: WHOLE });
+    made.send(write);
+    only(await judge({ first: without.grid, inline: true, writes: made.of() }), 'unverified', /what this build sent for it could not be read/);
+  }
 });
 
 test('in a build: what it left out never fails, and is said once: here only where the build said nothing', async () => {
-  const left = (said) => writesFor((key) => key !== GRID_KEY, (writes, def) => writes.leftOut(def, GRID_KEY, 'its table has no view to show', said));
+  const left = (said) => writesFor(without.grid, ({ writes, def }) => writes.leftOut(def, 'grid', 'new_ticket_new_task', 'its table has no view to show', said));
   silent(await judge({ first: without.grid, inline: true, writes: left(true) }));
   only(await judge({ first: without.grid, inline: true, writes: left(false) }), 'warned', /was left out: its table has no view to show/);
-  silent(await judge({ first: without.grid, inline: true, writes: writesFor((key) => key !== GRID_KEY) })); // not attempted
+  silent(await judge({ first: without.grid, inline: true, writes: writesFor(without.grid) })); // not attempted
 });
 
-test('in a build: a form written again after its push, for its roles or its order, warns and does not fail', async () => {
-  only(await judge({ first: without.grid, inline: true, writes: writesFor(undefined, (writes) => writes.rewritten(ID)) }), 'warned', /the form was written again after that/);
+test('in a build: a part that a later write of its own no longer carried, or may have replaced, is named in a warning and does not fail', async () => {
+  const later = (...args) => judge({ first: without.grid, inline: true, writes: writesFor(WHOLE, ({ send }) => { for (const write of args) send(...write); }) });
+  only(await later([{ formxml: without.grid }]), 'warned', /the sub-grid of new_task was sent and is not on the form: when this build wrote the form again later, it was no longer there/);
+  for (const lost of [null, { status: 500 }, { status: 412 }, { status: 408 }]) only(await later([{ formxml: WHOLE }, lost]), 'warned', /the sub-grid of new_task was sent .* got no clear answer and may have replaced it/);
+  only(await later([{ formxml: WHOLE }, null], [{ formxml: WHOLE }]), 'failed', NAMES.grid); // the one after it was saved
+  only(await later([{ formxml: WHOLE }]), 'failed', NAMES.grid); // its roles or its order, which carry the whole form
+  only(await later([{ formxml: WHOLE }, { status: 403 }]), 'failed', NAMES.grid);
 });
 
 test('in a build: a published answer that is late is asked for again, at most three times, and never fails', async () => {

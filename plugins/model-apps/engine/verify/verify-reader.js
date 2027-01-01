@@ -243,7 +243,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
       });
       const row = rows && rows[0];
       if (!row) return null;
-      return { isDefault: row.isdefault === true, formxml: row.formxml || null };
+      const ofAnother = String(row.formid).toLowerCase() !== odataGuid(formId).toLowerCase(); return { isDefault: row.isdefault === true, formxml: row.formxml || null, ...(ofAnother ? { ofAnother } : {}) };
     },
     // formDefaultState(entity, formId): a Main form's actual default flag. Kept for a reader that
     // is asked for the flag alone. Errors propagate as a fail-closed finding.

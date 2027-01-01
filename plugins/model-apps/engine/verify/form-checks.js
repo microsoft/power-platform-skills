@@ -18,10 +18,17 @@ function registerForms(ctx) {
   // formRow selects all of them. Memoized for THIS verify only: the reader is reused, and a later
   // verify must observe a row that changed in between (a recorded FormXML can be rewritten).
   const publishedFormP = new Map();
+  const ofAnotherForm = new Set(); // the ids a read answered with another form's row
   const useCombinedFormRead = typeof read.formRow === 'function';
   const publishedForm = (entity, formId) => {
     const key = String(formId || '').toLowerCase();
-    if (!publishedFormP.has(key)) publishedFormP.set(key, Promise.resolve().then(() => read.formRow(entity, formId)));
+    if (!publishedFormP.has(key)) {
+      publishedFormP.set(key, Promise.resolve().then(() => {
+        const answer = read.formRow(entity, formId);
+        Promise.resolve(answer).then((row) => { if (row && row.ofAnother) ofAnotherForm.add(key); }, () => {});
+        return answer;
+      }));
+    }
     return publishedFormP.get(key);
   };
   const readDefaultState = async (entity, formId) => {
@@ -218,7 +225,7 @@ function registerForms(ctx) {
     const idOf = () => (formIds[index] ? lower(formIds[index]).replace(/[{}]/g, '') : null);
     return index < 0 || index in formIds ? idOf() : formsResolved.then(idOf);
   };
-  return { useCombinedFormRead, readFormXml, quickViewFormId };
+  return { useCombinedFormRead, readFormXml, quickViewFormId, ofAnotherForm };
 }
 
 module.exports = { registerForms };
