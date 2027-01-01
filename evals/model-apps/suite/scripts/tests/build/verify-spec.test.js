@@ -2683,13 +2683,16 @@ test('verify holds a string label to the language the BUILD was run in — the o
   assert.strictEqual(seen.length, 0, 'the organization is not read when the build\'s own language is known');
 });
 
-test('verify judges a caption in the build\'s language: another text shown in another language is no failure and no proof, and a wrong one in its language fails', async () => {
+test('verify judges a caption in the build\'s language: what is shown in another language is no failure and no proof, the spec\'s own text included, and a wrong one in its language fails', async () => {
   // The published form carries French on its sections and only the English caption on the tab: the French one may be stored and not shown, and without the stored labels nothing says it is right.
   const english = layoutXml([overview({ leftLabel: { text: 'Gauche', lcid: 1036 }, rightLabel: { text: 'Droite', lcid: 1036 } })]);
   const { res, chk } = await checkWith(english, inFrench, inOrg(1033), { languageCode: 1036 });
   assert.strictEqual(chk.present, true, chk.detail);
-  assert.deepStrictEqual(res.unverified, ['form-labels:new_ticket.Ticket Main (the label of tab \'tab_overview\' in language 1036 was not compared: this account is shown it only in 1033, with another text. '
+  assert.deepStrictEqual(res.unverified, ['form-labels:new_ticket.Ticket Main (the label of tab \'tab_overview\' in language 1036 was not compared: this account is shown it only in 1033. '
     + 'Check it in Power Apps with that language, or verify in a language the read carries)'], 'the language was given, not guessed from the organization: no hint to give it');
+  // The English caption reading as the spec's French one is no more proof: the French one may still be another.
+  const alike = await checkWith(english.replace('description="Overview"', 'description="Apercu"'), inFrench, inOrg(1033), { languageCode: 1036 });
+  assert.deepStrictEqual([alike.chk.present, alike.res.unverified], [true, res.unverified]);
   // …and a wrong text in the given language is a mismatch like any other.
   const stale = layoutXml([overview({ tabLabel: [{ text: 'Overview', lcid: 1033 }, { text: 'Ancien', lcid: 1036 }] })]);
   const wrong = await checkWith(stale, inFrench, inOrg(1033), { languageCode: 1036 });
@@ -2700,18 +2703,18 @@ test('verify judges a caption in the build\'s language: another text shown in an
 test('verify tells a maker what to do when the labels were compared in the ORGANIZATION\'s language and that is not the language they are in', async () => {
   // Nothing says the build used another language, so the organization's is the build's — and a build that did leaves captions this cannot match. Where the
   // read carries no label in that language at all, they are listed unverified, with the flag that settles it …
-  const french = await checkWith(publishedInFrench(), (spec) => { inFrench(spec); spec.forms[0].tabs[0].label = 'Sommaire'; }, inOrg(1033));
+  const french = await checkWith(publishedInFrench(), inFrench, inOrg(1033));
   assert.strictEqual(french.chk.present, true, french.chk.detail);
   assert.strictEqual(french.res.unverified.length, 1, JSON.stringify(french.res.unverified));
-  assert.match(french.res.unverified[0], /\(the label of tab 'tab_overview' in language 1033 was not compared: the environment's form read returns labels only in 1036, so labels written in 1033 cannot be read back from it\./);
+  assert.match(french.res.unverified[0], /in language 1033 were not compared: the environment's form read returns labels only in 1036, so labels written in 1033 cannot be read back from it\./);
   assert.match(french.res.unverified[0], /\(verify used the organization's base language, because it was told no other: if the build was run with --language-code, give verify the same flag, or pin "languageCode" in the spec\)\)$/);
-  // … and so is one on a tab shown in French alone where the read carries that language elsewhere in the form. A text shown that is the spec's is right.
+  // … and so is one on a tab shown in French alone where the read carries that language elsewhere in the form. The spec's own text shown there is no proof either.
   const frenchTab = layoutXml([overview({ tabLabel: { text: 'Apercu', lcid: 1036 } })]);
   const { res, chk } = await checkWith(frenchTab, (spec) => { unlabelled(spec); authoredTab('Sommaire')(spec); }, inOrg(1033));
   assert.strictEqual(chk.present, true, chk.detail);
-  assert.match(res.unverified[0], /in language 1033 was not compared: this account is shown it only in 1036, with another text\. .*\(verify used the organization's base language, because it was told no other/);
+  assert.match(res.unverified[0], /in language 1033 was not compared: this account is shown it only in 1036\. .*\(verify used the organization's base language, because it was told no other/);
   const same = await checkWith(frenchTab, (spec) => { unlabelled(spec); authoredTab('Apercu')(spec); }, inOrg(1033));
-  assert.deepStrictEqual([same.chk.present, same.res.unverified], [true, undefined]);
+  assert.deepStrictEqual([same.chk.present, same.res.unverified], [true, res.unverified]);
   // A spec that pins the language is verified in it, with no such advice.
   const pinned = await checkWith(publishedInFrench(), (spec) => { inFrench(spec); spec.languageCode = 1036; }, inOrg(1033));
   assert.strictEqual(pinned.chk.present, true, pinned.chk.detail);
@@ -2874,7 +2877,7 @@ test('verify compares a language the form read DOES carry exactly as before — 
   const lacking = await checkWith(readsSpanishToo({ tabLabel: { text: 'Overview', lcid: 1033 } }), inSpanish, inOrg(1033), opts);
   assert.strictEqual(lacking.chk.present, true, lacking.chk.detail);
   assert.strictEqual(lacking.res.unverified.length, 1);
-  assert.match(lacking.res.unverified[0], /the label of tab 'tab_overview' in language 3082 was not compared: this account is shown it only in 1033, with another text\./);
+  assert.match(lacking.res.unverified[0], /the label of tab 'tab_overview' in language 3082 was not compared: this account is shown it only in 1033\. /);
 });
 
 test('verify takes a language as carried when ANY label of the form is in it — a field\'s too — and compares a form that carries no label at all as ever', async () => {
@@ -2883,7 +2886,7 @@ test('verify takes a language as carried when ANY label of the form is in it —
   const fieldOnly = readsOnlyEnglish().replace('<cell><control datafieldname="new_name"', `<cell>${labelsOf({ text: 'Nombre', lcid: 3082 })}<control datafieldname="new_name"`);
   const field = await checkWith(fieldOnly, inSpanish, inOrg(1033), opts);
   assert.strictEqual(field.chk.present, true, field.chk.detail);
-  assert.match(field.res.unverified[0], /tab 'tab_overview'.* in language 3082 were not compared: this account is shown them only in 1033, with another text\./);
+  assert.match(field.res.unverified[0], /tab 'tab_overview'.* in language 3082 were not compared: this account is shown them only in 1033\. /);
   // A label that names no language shows none: the read still carries no Spanish.
   const nameless = readsOnlyEnglish().replace('<cell><control datafieldname="new_name"', '<cell><labels><label description="Nombre"/></labels><control datafieldname="new_name"');
   assert.deepStrictEqual((await checkWith(nameless, inSpanish, inOrg(1033), opts)).res.unverified, [SPANISH_STRINGS_ENTRY]);
@@ -2965,7 +2968,7 @@ test('verify holds a LOCALIZED label to every language it declares — and only 
   const missing = await checkWith(layoutXml([overview({ tabLabel: { text: 'Overview', lcid: 1033 }, leftLabel: [{ text: 'L', lcid: 1033 }, { text: 'G', lcid: 1036 }] })]), declared, inOrg(1033));
   assert.strictEqual(missing.chk.present, true, missing.chk.detail);
   assert.strictEqual(missing.res.unverified.length, 1, 'the declared language that is right is not listed');
-  assert.match(missing.res.unverified[0], /the label of tab 'tab_overview' in language 1036 was not compared: this account is shown it only in 1033, with another text\./);
+  assert.match(missing.res.unverified[0], /the label of tab 'tab_overview' in language 1036 was not compared: this account is shown it only in 1033\. /);
   // A wrong text in a declared language.
   const wrong = await topoCheck(layoutXml([overview({ tabLabel: [{ text: 'Old', lcid: 1033 }, { text: 'Apercu', lcid: 1036 }] })]), declared);
   assert.strictEqual(wrong.present, false);
@@ -3467,9 +3470,12 @@ test('verify judges a caption this account is shown in another language by the o
   const wrong = await checkWith(shownInEnglish('Resumen'), inSpanish, inOrgAsking(exportOf(spanishRows({ [TAB_ID]: { 1033: 'Resumen', 3082: 'Antiguo' } }))), opts);
   assert.strictEqual(wrong.chk.present, false);
   assert.match(wrong.chk.detail, new RegExp(`tab 'tab_overview' is deployed with label "Antiguo" in language 3082 \\(${SOLUTION_EXPORT} shows it; this account is shown another language there\\), the spec declares label: "Resumen" in language 3082`));
-  const unread = await checkWith(shownInEnglish('Overview by a maker'), inSpanish, inOrgAsking({ ok: false, reason: 'HTTP 403' }), opts);
-  assert.strictEqual(unread.chk.present, true);
-  assert.match(unread.res.unverified[0], /the label of tab 'tab_overview' in language 3082 was not compared: this account is shown it only in 1033, with another text\. A translation export of solution 's' could not be read \(HTTP 403\)\./);
+  // The stored one cannot be read: whatever is shown, the spec's own text included, the label is listed and not passed.
+  for (const shown of ['Overview by a maker', 'Resumen']) {
+    const unread = await checkWith(shownInEnglish(shown), inSpanish, inOrgAsking({ ok: false, reason: 'HTTP 403' }), opts);
+    assert.strictEqual(unread.chk.present, true);
+    assert.match(String(unread.res.unverified), /the label of tab 'tab_overview' in language 3082 was not compared: this account is shown it only in 1033\. A translation export of solution 's' could not be read \(HTTP 403\)\./, shown);
+  }
 });
 
 test('verify reports a caption the translation export shows differently, or not at all — by the id of its tab or section, and only that one', async () => {

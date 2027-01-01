@@ -1529,8 +1529,8 @@ there are labels in other languages, the labels compared in it are read from **o
 carries every provisioned language — by the `id` the tab or section has in the FormXML: the caption the spec declares passes, another
 text or an empty cell is a mismatch and fails, and a label map `{ "1033": …, "3082": … }` is compared language by language. What the
 export cannot settle (it fails or cannot be read, the form gives the element no id, the export has no row for it or no column for the
-language) is compared with the text your account is shown instead: the spec's text passes, and another one is reported **unverified** with
-the reason (what to do: check those captions in Power Apps with that language), and `ok`
+language) is reported **unverified** with the reason, also when your account is shown the spec's text in another language (what to do:
+check those captions in Power Apps with that language), and `ok`
 and the exit status are those of everything that could be compared. **Cost:** one request per verify, made only when there is such
 a caption to check — measured at 7.5–11.2 s for a solution of one table, more as the solution grows (it exports every label of it) —
 and it shows the published layer: a caption saved and not published is not in it. A language the read does carry is compared

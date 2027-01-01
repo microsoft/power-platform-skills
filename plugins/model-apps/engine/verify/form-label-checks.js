@@ -224,8 +224,8 @@ function registerFormLabels(ctx) {
       // (the settling step below, which asks for the export once per pass and only when there is such a caption), and only the ones the export cannot settle stay `unverified`.
       // The same is so of ONE container beside others that are shown in the language: where a tab or section has captions in the reader's own language and in another, the read
       // carries the reader's alone (live-verified on a section captioned in 1031, 1033 and 1041, read by a 1033 user), so a caption it lacks in the build's language may well be stored.
-      // A label is judged in the language the build writes, by what is stored: another text shown to this account is no failure. Only where the stored one cannot be read is the shown
-      // text taken for it: the spec's text is right, and another one is listed `unverified`, not failed.
+      // A label is judged in the language the build writes, by what is stored: another text shown to this account is no failure. Where the stored one cannot be read,
+      // the label is listed `unverified`, whatever is shown: the spec's text in another language is no proof of the one the build wrote.
       const unverifiedLabels = [];
       const unshownLabels = new Map();
       let comparedInOrganizationLanguage;
@@ -547,10 +547,6 @@ function registerFormLabels(ctx) {
           + `the language the build wrote ${n === 1 ? 'it' : 'them'} in could not be established (${labelLanguage.reason}). `
           + `Pass --language-code <lcid> (the one the build was run with) or set "languageCode" in the spec to compare ${n === 1 ? 'it' : 'them'})`);
       }
-      for (const [lcid, held] of unshownLabels) {
-        held.items = held.items.filter((item) => !item.shown.some((l) => l.text === item.text));
-        if (held.items.length === 0) unshownLabels.delete(lcid);
-      }
       // The labels compared in a language the form's read does not carry (labelProblem), one entry per language: what happened, and what to do. A string
       // label's language is the one verify was told, so the maker may also tell it another the read carries - and where it was not told but inferred from
       // the organization, the flag that gives it the build's own is what most likely settles it.
@@ -567,7 +563,7 @@ function registerFormLabels(ctx) {
           : `A translation export of solution '${solutionName}' was read, but it cannot settle ${n === 1 ? 'it' : 'them'}: ${held.note.whys.join('; ')}. `;
         unverified.push(`form-labels:${entity}.${name} (${n === 1 ? 'the label' : 'the labels'} of ${whats.slice(0, 6).join(', ')}${n > 6 ? `, +${n - 6} more` : ''} in language ${lcid} ${n === 1 ? 'was' : 'were'} not compared: `
           + (carriedLanguages.includes(lcid)
-            ? `this account is shown ${n === 1 ? 'it' : 'them'} only in ${[...new Set(held.items.flatMap((item) => item.shown.map((l) => l.lcid)))].join(', ')}, with another text. `
+            ? `this account is shown ${n === 1 ? 'it' : 'them'} only in ${[...new Set(held.items.flatMap((item) => item.shown.map((l) => l.lcid)))].join(', ')}. `
             : `the environment's form read returns labels only in ${carriedLanguages.join(', ')}, so labels written in ${lcid} cannot be read back from it. `)
           + exportNote
           + `Check ${n === 1 ? 'it' : 'them'} in Power Apps with that language${string ? `, or verify in a language the read carries${inferred}` : ''})`);
