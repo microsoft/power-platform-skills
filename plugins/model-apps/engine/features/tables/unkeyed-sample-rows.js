@@ -368,7 +368,6 @@ function typeUnread(table, columns, name, failure, stage) {
  *                                       `refused`: the account may not read it; `anchored`, `unconfirmed`: its insert was refused, anchorRefusal, and
  *                                       `saw`: what one more read of it then showed, whatIsThere);
  *   { state: 'there', ids, column }   - a keyed group bound to rows left out, whose every row is there already: left as it is;
- *   { state: 'there', ids, asStep }   - a keyed group of which two rows state one id, every row there: what the step would have found, said as it says it;
  *   { state: 'there', ids, anchored } - another build's insert came first, and every row is there (rowsThere), `stated` when only by ids the spec states, so that nothing still to be added is bound to them;
  *   { state: 'there', ids, known }    - it has rows, and rows still to be added bind to these, which are all there by their ids (ownRowsThere).
  * `problem` on one of the first three is that of rows a key other than their names tells apart (contract/sample-row-key.js), and `ownIds` that every row states its own id, or on a keyed group that every row of a parent left out does, for the words.
@@ -409,7 +408,7 @@ function sampleRowsDecider({ spec, provision, seeded = null, made = () => false,
   const bound = stage === 'run' ? bindingOf(spec, tables) : null;
   const twice = new Map(spec.entities.map((e) => [lower(e.schemaName), sampleRecordsFor(spec, e)]).map(([logical, rows], i) => [logical, rows.length ? idStatedTwice(spec.entities[i], rows, keyOf(spec, logical)) : null]).filter(([, words]) => words));
   if (bound) for (const logical of twice.keys()) bound.add(logical); // looked at before the first write, as those are
-  const apart = new Set(); // looked up already: two rows state one id, and it is needed for one of them only
+  const apart = new Set(); // looked up already: two rows state one id, and it is not needed for both
   const below = new Set(unkeyed.keys());
   for (const e of topoOrderEntities(spec)) if (parentsOf(sampleRecordsFor(spec, e)).some((b) => below.has(lower(b.entity)))) below.add(lower(e.schemaName));
   const keyedBelow = (e) => below.has(lower(e.schemaName)) && !unkeyed.has(lower(e.schemaName));
@@ -426,10 +425,9 @@ function sampleRowsDecider({ spec, provision, seeded = null, made = () => false,
     return decided.get(logical);
   };
   const oneIdTwice = (words, e) => new BuildHalt(`${words} ${written(stage, e.schemaName)}`, { phase: 'sample-data', code: 'SAMPLE_DATA_KEY_REPEATED', recoverable: false, retry: RETRY.NEVER });
-  // Rows with a key of which two state one id: the seeding step's own lookup, made here, says whether the id is needed for both. When every row is there it takes the step's place, so it costs no request.
+  // Rows with a key of which two state one id: the seeding step's own lookup, made ahead of it, says whether the id is needed for both, and nothing else. What is there is the step's to find: a row can be deleted in between, and only the step
+  // refuses an answer that does not say which row is which. So such a table, and no other, is read once more.
   const lookFirst = async (e, logical) => {
-    const before = prior ? prior.get(logical) : undefined;
-    if (before) { decided.set(logical, before); return; }
     if (prior && prior.apart && prior.apart.has(logical)) return;
     const records = sampleRecordsFor(spec, e);
     const { column } = sampleRowKeyResolved(e, records, spec);
@@ -446,8 +444,7 @@ function sampleRowsDecider({ spec, provision, seeded = null, made = () => false,
     }
     const words = idStatedTwice(e, records, table, there ? there.found : []);
     if (words) throw oneIdTwice(words, e);
-    if (there.ids) decided.set(logical, { state: 'there', ids: there.ids, column, asStep: true });
-    else apart.add(logical);
+    apart.add(logical);
   };
   const decideKeyless = async (logical, table) => {
     const before = prior ? prior.get(logical) : undefined;

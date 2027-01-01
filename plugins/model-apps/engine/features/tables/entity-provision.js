@@ -3359,10 +3359,10 @@ async function provisionSampleData(options) {
     const records = sampleRecordsFor(spec, e);
     if (!records.length || reuseSeededThisRun(seeded, { table: e.schemaName, label: `${records.length} record(s) -> ${e.schemaName}`, runner, createdIds, records: result.records })) continue; // a keyless insert an earlier attempt of this build proved is not sent again
     const keyless = deciding ? await deciding.decide(e) : undefined;
-    if (keyless && !keyless.asStep) writeStderr(unkeyedRowsWarning(e, records.length, keyless));
+    if (keyless) writeStderr(unkeyedRowsWarning(e, records.length, keyless));
     if (keyless && keyless.inPart) writeStderr(readInPartWarning(e));
     if (keyless && keyless.state === 'there') createdIds[e.schemaName.toLowerCase()] = result.records[e.schemaName] = keyless.ids; // what binds to these rows finds them
-    if (keyless && (keyless.state === 'left' || keyless.state === 'there')) { runner.skip('sample-data', `${records.length} record(s) -> ${e.schemaName} (${keyless.asStep ? 'exists \u2014 reuse' : leftOutNote(keyless)})`); continue; }
+    if (keyless && (keyless.state === 'left' || keyless.state === 'there')) { runner.skip('sample-data', `${records.length} record(s) -> ${e.schemaName} (${leftOutNote(keyless)})`); continue; }
     writes = 0; bulkSends = 0; keyFold = null;
     const { seeder, live } = view;
     const keyed = deciding && live && deciding.keyedBelow(e) ? await require('./keyed-sample-rows.js').keyedRows(provision, { e, facts: deciding.facts, made: madeHere(e.schemaName.toLowerCase()) ? madeTable(e.schemaName.toLowerCase()) : null, who, entitySetFor, sayThere: (count) => writeStderr(unkeyedRowsWarning(e, count, { state: 'there', anchored: true })), say: writeStderr }) : null;
