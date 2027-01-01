@@ -18,7 +18,7 @@ const call = (url, extra = {}) => ({ method: 'GET', url, headers: {}, body: unde
 const send = (url, extra = {}) => ({ method: 'GET', url, headers: { ...SIGNED }, body: undefined, ...extra });
 
 // Requests of the recorded download as they left the HTTP client, framed exactly as on the wire (the GUIDs replaced and some
-// long $select lists shortened; scripts/tests/read-policy-download-wire.test.js replays the whole download and checks every one). The SDK frames a query two ways: its query
+// long $select lists shortened; scripts/tests/download/read-policy-download-wire.test.js replays the whole download and checks every one). The SDK frames a query two ways: its query
 // builder percent-encodes each value, while some reads (the app's current layer, the form and site map layers) send the filter
 // text as is, with literal spaces.
 const V90 = `${ORIGIN}/api/data/v9.0`;
@@ -227,7 +227,7 @@ test('beside a listed target, everything else stays refused: another set, a body
 
 test('the policy is the operation\'s own: an operation that lists no read targets has no read policy', () => {
   const { readsThroughSession, READ_TARGETS } = require('../../../../../plugins/model-apps/engine/transport/read-policy.js');
-  assert.deepEqual(Object.keys(READ_TARGETS), ['app.read', 'app.teardown.plan']);
+  assert.deepEqual(Object.keys(READ_TARGETS), ['app.read', 'app.teardown.plan', 'data.plan']);
   assert.equal(readsThroughSession('app.read'), true);
   assert.equal(readsThroughSession('app.teardown.plan'), true);
   for (const operation of ['app.build', 'app.unknown', '__proto__', 'toString', undefined]) {

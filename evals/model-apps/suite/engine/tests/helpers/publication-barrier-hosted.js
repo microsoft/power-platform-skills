@@ -3,7 +3,7 @@
 // (helpers/hosted-realm.js): no Buffer, no URL. The barriers are made as a host without Node makes them — a url parse handed in from
 // the test, the engine's own hostBytes port (engine/ports/host-bytes.js), for which every Uint8Array is the host's bytes, and the
 // engine's default reader fault ('halt'). The realm has one kind of bytes, so the matrix's three byte forms are each a Uint8Array of
-// this realm. Plain data out, compared with the golden the Node binding answers (scripts/tests/publication-barrier-matrix.test.js).
+// this realm. Plain data out, compared with the golden the Node binding answers (scripts/tests/gates/publication-barrier-matrix.test.js).
 const { makePublicationBarriers } = require('../../../../../../plugins/model-apps/engine/gates/publication-barrier.js');
 const { engineHostBytes } = require('../../../../../../plugins/model-apps/engine/ports/host-bytes.js');
 const { barrierMatrix } = require('./publication-barrier-matrix.js');

@@ -169,7 +169,7 @@ async function compareFixture(hosts, spec) {
 
 // The App Specs on which an operation crashes under both profiles (agree() status 'crash'), committed in known-crashes.json as
 // '<fixture> | <operation> | OPERATION_FAILED' -> the error the operation threw. Each is a malformed spec the renderer or
-// validator does not guard against; the command line crashes on it the same way (scripts/tests/cli-crash-stderr.test.js pins
+// validator does not guard against; the command line crashes on it the same way (scripts/tests/cli/cli-crash-stderr.test.js pins
 // what it prints). The list only shrinks: a crash not on it fails the fixture, and so does a listed crash that no longer
 // happens, until it is taken off the list.
 const KNOWN_CRASHES_FILE = path.join(__dirname, '..', 'known-crashes.json');
