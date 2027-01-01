@@ -2,26 +2,37 @@
 // Keeps the creation record (contract/creation-record.js): the web resource in the app's solution that lists what builds created there.
 // Loaded only by a build that created something, or is about to create its app, so any other build loads and sends nothing for it.
 //
-// Its id is derived from the organization and the solution, not looked up by name. Two builds that write the first record at once therefore
-// send the same id, and the service keeps one row and refuses the other (412 0x80040237, contract/create-kinds.json `webResource`), which
-// then reads that row and adds to it. A copy that came in with an import has another id and is never found, let alone written.
-//   GET   /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype,content,ismanaged
-//         the saved layer: the record is never published, so a plain read need not find it
+// Its id is derived from the organization and the solution, not looked up by name: the service holds two rows of one name under two ids, but one
+// row of an id. Two builds that write the first record at once therefore send the same id, and the second is refused - 412 0x80040237 while the
+// first is still out, 400 0x8004f115 (the name) once it is there (both measured) - reads that row and adds to it. A copy that came in with an
+// import from another organization has another id and is never found, let alone written.
+//   GET   /webresourceset(<id>)?$select=webresourceid,content                       the PUBLISHED layer: its version is the one If-Match is held to
+//   GET   /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=...     the saved layer: the content to add to
 //   POST  /webresourceset          { webresourceid, name, displayname, description, webresourcetype: 3, content }   with the solution header
-//   PATCH /webresourceset(<id>)    { content }   If-Match: the version read
+//   PATCH /webresourceset(<id>)    { content }   If-Match: the published version
+//   POST  /PublishXml              this one web resource
+// The version is read BEFORE the content: a write of another build in between then moves it, and this one is refused; the other way round this one
+// would be accepted and the other lost (measured).
 //
-// The record helps a later removal; the build does not need it. So nothing here fails or stops a build: what cannot be written is one warning
-// at the end of the run, and the next checkpoint of the same run tries again.
+// WHAT IS SAVED AND NOT PUBLISHED CAN BE LOST: the service was seen to let records fall back to their published content within minutes, for a reason
+// that is not known. So the record is published at the end of the run - by its own id, never with PublishAllXml - and read back; an export
+// carries the published content too. What a run wrote before that is written again by its later checkpoints. A list can still lack entries: a build that
+// was killed, a loss before the publish, a failure. WHO READS IT MUST TAKE A MISSING ENTRY AS "NOT KNOWN", never as an answer to whose a thing is.
+//
+// The record helps a later removal; the build does not need it. So nothing here fails or stops a build: what cannot be written is one warning at
+// the end of the run, and its requests have a time of their own (LIMIT_MS), after which no more are sent.
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { creationsOf, appCreated, appJudged, causeChain, lostUnknownWrite, outcomeLeftOpen } = require('../../transport/write-outcome.js');
 const { familiesOf } = require('../../support/sdk-families.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { odataFilterLiteral } = require('../../contract/odata.js');
 const { guid, newRecord, parseRecord, withCreations } = require('../../contract/creation-record.js');
+const { postPublishXml, saysPublished } = require('../../codec/publish-xml.js');
 const { encodeBase64, decodeBase64 } = require('../../support/base64.js');
 const { encodeUtf8, decodeUtf8, UTF8_MODES } = require('../../support/utf8.js');
 
 const TRIES = 3; // writes of one checkpoint that another build may win
+const LIMIT_MS = 20000; // what the requests of one run may take together; one that is out is waited for
 const DISPLAY_NAME = 'App builder: list of what it created';
 const DESCRIPTION = 'Lists the tables, links between tables, process flows and apps that the app builder created in this solution, so that a later clean-up can tell '
   + 'them from what other people added. No app uses this file. You can delete it: nothing in your apps changes, but a clean-up can then prove less and may ask you more.';
@@ -31,8 +42,11 @@ const LEFT_ALONE = Object.freeze({
   newer: 'the list in the solution was written by a newer version and was left as it is',
   foreign: 'the solution holds a list that is not this solution\u2019s and was left as it is',
   managed: 'the list in the solution is managed and was left as it is',
+  name: 'another web resource has the name of the list, and was left as it is',
+  rights: 'this account may not create or change web resources',
+  slow: 'it took too long',
 });
-// What stops the record for the rest of the run: a try again would meet the same row.
+// What stops the record for the rest of the run: a try again would meet the same.
 class LeftAlone extends Error { constructor(problem) { super(LEFT_ALONE[problem]); } }
 
 const ok = (answer) => !!answer && answer.status >= 200 && answer.status < 300;
@@ -47,8 +61,7 @@ function recordId(sha256Hex, organization, solution) {
 
 // Which organization and solution the run writes to, by id. The run has read both already on the usual path: the sign-in check's WhoAmI and the
 // solution step. A run without either (a stage with no solution step) asks once.
-async function placeOf({ spec, opts, provision, ports }, { solutionId, sol }) {
-  const requests = requestClientOf(provision);
+async function placeOf({ spec, opts, ports }, { solutionId, sol }, requests) {
   const known = typeof opts.whoAmI === 'function' ? await Promise.resolve(opts.whoAmI()).catch(() => null) : null;
   const organization = guid(known && known.OrganizationId) || guid(((await requests.get('/WhoAmI()')).body || {}).OrganizationId);
   if (!organization) throw new Error('the environment did not say which organization it is');
@@ -63,62 +76,86 @@ async function placeOf({ spec, opts, provision, ports }, { solutionId, sol }) {
   return { organization, solution, id, name: `${spec.solution.publisherPrefix}_buildrecord_${id.slice(0, 8)}` };
 }
 
-// The record in the solution, `{ record, etag }`, or null when there is none.
+const jsonOf = (content) => decodeUtf8(decodeBase64(content), UTF8_MODES.REPLACE);
+const readPublished = (requests, place) => requests.get(`/webresourceset(${place.id})?$select=webresourceid,content`);
+
+// The record in the solution, `{ record, version, published }` (`published`: whether what was read is what is published), or null when there is none.
 async function readRecord(requests, place) {
+  const live = await readPublished(requests, place);
+  if (live && live.status === 404) return null;
+  const version = ok(live) && live.body && live.body['@odata.etag'];
+  if (typeof version !== 'string') throw refused('reading the version of the list', live);
   const answer = await requests.get(`/webresourceset(${place.id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype,content,ismanaged`);
-  if (answer && answer.status === 404) return null;
   const row = ok(answer) && answer.body;
   if (!row || guid(row.webresourceid) !== place.id) throw refused('reading the list', answer);
   if (row.ismanaged !== false) throw new LeftAlone('managed');
   if (typeof row.content !== 'string') throw new LeftAlone('damaged');
-  const { record, problem } = parseRecord(decodeUtf8(decodeBase64(row.content), UTF8_MODES.REPLACE), place);
+  const { record, problem } = parseRecord(jsonOf(row.content), place);
   if (problem) throw new LeftAlone(problem);
-  if (typeof row['@odata.etag'] !== 'string') throw new Error('the list was read without its version');
-  return { record, etag: row['@odata.etag'] };
+  return { record, version, published: row.content === live.body.content };
 }
 
 const contentOf = (record) => encodeBase64(encodeUtf8(JSON.stringify(record, null, 1)));
 
-async function write({ sdk, provision }, place, say) {
-  const requests = requestClientOf(provision);
-  let sent = null; // the version of the last conditional write that was refused
+// Writes what `say` adds, if anything. Answers whether what the record holds then is published as well: a create is, in both layers at once.
+async function write(requests, place, say) {
+  let taken = false;
   for (let attempt = 1; attempt <= TRIES; attempt += 1) {
     const had = await readRecord(requests, place);
-    // Refused at a version the record still has: no other build was in between, so the service does not take the version this read answers.
-    if (sent !== null && had && had.etag === sent) throw new Error('the service refused the version the list was read with');
+    // Refused for the name while this id has no row: another web resource has it.
+    if (!had && taken) throw new LeftAlone('name');
     const next = withCreations(had ? had.record : newRecord(place), say);
-    if (had && next === had.record) return;
-    if (!next.entries.length) return;
-    let answer;
-    if (had) answer = await requests.patch(`/webresourceset(${place.id})`, { content: contentOf(next) }, { headers: { 'If-Match': had.etag } });
-    else {
-      // Through the solution's client: its header puts the new row in the solution, in the same request.
-      answer = await requestClientOf(sdk).post('/webresourceset', { webresourceid: place.id, name: place.name, displayname: DISPLAY_NAME, description: DESCRIPTION, webresourcetype: 3, content: contentOf(next) });
-    }
-    if (ok(answer)) return;
+    if (!next.entries.length) return true;
+    if (had && next === had.record) return had.published;
+    const answer = had
+      ? await requests.patch(`/webresourceset(${place.id})`, { content: contentOf(next) }, { headers: { 'If-Match': had.version } })
+      : await requests.create('/webresourceset', { webresourceid: place.id, name: place.name, displayname: DISPLAY_NAME, description: DESCRIPTION, webresourcetype: 3, content: contentOf(next) });
+    if (ok(answer)) return !had;
+    if (answer && answer.status === 403) throw new LeftAlone('rights');
     // Another build was first: its row is read, and this build's entries are added to it.
-    if (!answer || answer.status !== 412) throw refused('saving the list', answer);
-    sent = had ? had.etag : null;
+    taken = !had && !!answer && answer.status === 400 && codeOf(answer) === '0x8004f115';
+    if (!taken && (!answer || answer.status !== 412)) throw refused('saving the list', answer);
   }
   throw new Error('other builds kept changing the list');
 }
 
+// Publishes this one web resource, once, and reads back that it holds all this run has to say.
+async function publish(requests, place, say) {
+  const answer = await postPublishXml(requests, `<importexportxml><webresources><webresource>{${place.id}}</webresource></webresources></importexportxml>`);
+  if (!saysPublished(answer)) throw refused('publishing the list', answer);
+  const live = await readPublished(requests, place);
+  const { record } = ok(live) && live.body && typeof live.body.content === 'string' ? parseRecord(jsonOf(live.body.content), place) : {};
+  if (!record || withCreations(record, say) !== record) throw new Error('the published list did not read back whole');
+}
+
+// The requests of the record, each timed against LIMIT_MS on the host's clock. `create` goes through the solution's client, whose header puts the new
+// row in the solution in the same request.
+function timedRequests({ sdk, provision, ports }, state) {
+  const [plain, inSolution] = [requestClientOf(provision), requestClientOf(sdk)];
+  const timed = (send) => async (...args) => {
+    if ((state.spentMs || 0) >= LIMIT_MS) throw new LeftAlone('slow');
+    const from = ports.clock.now();
+    try { return await send(...args); } finally { state.spentMs = (state.spentMs || 0) + Math.max(0, ports.clock.now() - from); }
+  };
+  return { get: timed((...args) => plain.get(...args)), patch: timed((...args) => plain.patch(...args)), post: timed((...args) => plain.post(...args)), create: timed((...args) => inSolution.post(...args)) };
+}
+
 /**
  * Bring the record up to what this build has created. Never throws.
- * @param {object} [at] `{ claim: true }` right before the app's create is sent, `{ claim: false }` when it made nothing, `{ app }` right after the
- *   service answered it
+ * @param {object} [at] `{ claim: true }` right before the app's create is sent, `{ claim: false }` when it made nothing, `{ last: true }` when the
+ *   run ends: what was saved is then published
  */
-async function saveCreations(callInputs, attemptState, { claim, app = null } = {}) {
-  const { spec, opts, sdk, provision, ports, has } = callInputs;
+async function saveCreations(callInputs, attemptState, { claim, last = false } = {}) {
+  const { spec, provision, ports, has } = callInputs;
   const state = creationsOf(attemptState.createdTables);
-  const requests = requestClientOf(provision);
-  if (state.leftAlone || !requests || typeof requests.post !== 'function' || typeof requests.patch !== 'function') return;
+  const client = requestClientOf(provision);
+  if (state.leftAlone || !client || typeof client.post !== 'function' || typeof client.patch !== 'function') return;
   if (claim !== undefined) state.claim = claim;
-  if (app) { state.app = guid(app); state.appMade = true; }
   try {
+    const requests = timedRequests(callInputs, state);
     const { uuid } = ports.entropy;
     if (!state.run) state.run = String(uuid()).toLowerCase();
-    if (!state.place) state.place = await placeOf(callInputs, attemptState);
+    if (!state.place) state.place = await placeOf(callInputs, attemptState, requests);
     const appName = spec.app ? appUniqueName(spec) : null;
     if (!state.app) {
       // The app the preflight found - not once this run has sent a create of its own: that create's id is noted there before it is answered.
@@ -128,8 +165,14 @@ async function saveCreations(callInputs, attemptState, { claim, app = null } = {
       if (!state.app && appName && !has('app-shell')) state.app = guid(await familiesOf(provision).discovery.findArtifact('app', { uniqueName: appName }));
     }
     const say = { run: state.run, at: new Date(ports.clock.now()).toISOString(), appName, created: state.created, app: state.app, appMade: state.appMade === true, claim: state.claim };
-    await write({ sdk, provision }, state.place, say);
+    const published = await write(requests, state.place, say);
     state.saved = state.created.length;
+    // A write of an earlier checkpoint of this run is owed its publish as well, whatever the two layers hold by now.
+    state.unpublished = !published || state.unpublished === true;
+    if (last && state.unpublished) {
+      await publish(requests, state.place, say);
+      state.unpublished = false;
+    }
     state.open = !state.app && appName !== null && state.created.length > 0;
     state.problem = null;
   } catch (err) {
@@ -137,6 +180,9 @@ async function saveCreations(callInputs, attemptState, { claim, app = null } = {
     state.problem = String((err && err.message) || err);
   }
 }
+
+/** The app this run's own create made, once the service answered it: the record is told at the run's end. */
+function madeApp({ createdTables }, id) { Object.assign(creationsOf(createdTables), { app: guid(id), appMade: true }); }
 
 /**
  * Before the app's create is sent, and what to do when it fails: a create refused with no row left behind takes the claim back, so that the next
@@ -157,14 +203,20 @@ async function claimForApp(callInputs, attemptState, create) {
   }
 }
 
-/** The last checkpoint of a run, finished or stopped: what is still to be said, and the one warning when it could not be. */
-async function finishCreations(callInputs, attemptState) {
+/**
+ * The last checkpoint of a run, finished or stopped: what is still to be said, its publish, and the one warning when that could not be. `send` false: the
+ * run ended on a stop after which nothing may be sent, so what is open stays so, and is warned of.
+ */
+async function finishCreations(callInputs, attemptState, { send = true } = {}) {
   const state = creationsOf(attemptState.createdTables);
   const appKnown = !!attemptState.result.created.app;
-  if (state.saved !== state.created.length || (state.open && appKnown) || state.problem) await saveCreations(callInputs, attemptState);
+  if (state.saved !== state.created.length || (state.open && appKnown) || state.problem || state.unpublished) {
+    if (send) await saveCreations(callInputs, attemptState, { last: true });
+    else state.problem = state.problem || 'the build stopped before it was written and published';
+  }
   if (!state.problem || state.warned || typeof callInputs.opts.warn !== 'function') return;
   state.warned = true;
-  callInputs.opts.warn(`The list of what the app builder created in solution "${attemptState.sol.uniqueName}" could not be brought up to date: ${state.problem}. The app itself is not affected; a later clean-up can prove less and may ask more.`);
+  callInputs.opts.warn(`The list of what the app builder created in solution "${attemptState.sol.uniqueName}"${state.place ? ` (web resource ${state.place.name})` : ''} may be incomplete: ${state.problem}. The app itself is not affected; what is missing from the list counts as not known in a later clean-up, which may then ask about it.`);
 }
 
-module.exports = { claimForApp, finishCreations, saveCreations };
+module.exports = { claimForApp, finishCreations, madeApp, saveCreations };

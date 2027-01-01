@@ -75,8 +75,8 @@ async function appShellPhase(callInputs, attemptState) {
     // re-run sees only by the id its workspace recorded (features/app/unfinished-app.js), the pages phase would find no sitemap
     // and halt, and a build without --publish would never publish it. Pinned in sdk-opt-ins.test.js.
     const createApp = async (createDef, carriesStepAsk) => {
-      // The solution's creation record is told of the app twice: that it is about to be made, and, once it is, its id (creation-record.js).
-      const { claimForApp, saveCreations } = require('./creation-record.js');
+      // The solution's creation record is told that the app is about to be made, and at the end of the run of its id (creation-record.js).
+      const { claimForApp, madeApp } = require('./creation-record.js');
       const pushed = requireSuccessfulPush(await explainAppPushWarnings(requests, await claimForApp(callInputs, attemptState, () => appWriters.create(createDef, carriesStepAsk)), createDef.name), `app ${createDef.name}`, opts.warn);
       // Join the solution straight after the push, before the hidden-table pin, its read-back and the
       // publish that follows it can fail. A re-run finds the app and takes this step's reuse branch, which
@@ -87,7 +87,7 @@ async function appShellPhase(callInputs, attemptState) {
       // app's own solution would be incomplete. Add the sitemap (componenttype 62) explicitly.
       await ensureSitemapInSolution(provision, sol, createDef.uniqueName);
       noteCreation(attemptState.createdTables, 'app', pushed.id, createDef.uniqueName);
-      await saveCreations(callInputs, attemptState, { app: pushed.id });
+      madeApp(attemptState, pushed.id);
       await pinTables(pushed.id, true);
       return pushed.id;
     };

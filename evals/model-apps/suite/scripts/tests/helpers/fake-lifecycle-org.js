@@ -357,7 +357,8 @@ function createLifecycleOrg(options = {}) {
   });
 
   // The system tables of this org: column security's two only when the test asked for them (FIELD_SECURITY_TABLES).
-  const systemTables = { ...SYSTEM_TABLES, ...(options.fieldSecurity ? FIELD_SECURITY_TABLES : {}), ...(options.configuration ? CONFIGURATION_TABLES : {}) };
+  const systemTables = { ...SYSTEM_TABLES, ...(options.fieldSecurity ? FIELD_SECURITY_TABLES : {}), ...(options.configuration ? CONFIGURATION_TABLES : {}),
+    ...(options.webResourceLayers ? { webresource: { ...SYSTEM_TABLES.webresource, layered: true } } : {}) };
   const tableInfo = (logical) => {
     const system = systemTables[logical];
     if (system) return { logical, ...system };
@@ -521,6 +522,7 @@ function createLifecycleOrg(options = {}) {
     // A <dashboard> envelope publishes a type-0 dashboard only; one naming a form of a table leaves it alone (not measured). That is
     // the conservative direction for a test: no production path can pass by relying on a dashboard envelope publishing a form.
     for (const id of dashboards) { const row = rowsOf('systemforms').get(id); if (row && Number(row.data.type) === 0) publishRow(row); }
+    if (options.webResourceLayers) for (const id of names('webresources', 'webresource').map(bare)) { const row = rowsOf('webresourceset').get(id); if (row) publishRow(row); }
     for (const id of sitemaps) { const row = rowsOf('sitemaps').get(id); if (row) publishRow(row); }
     for (const id of apps) {
       const app = rowsOf('appmodules').get(id);
@@ -845,6 +847,8 @@ function createLifecycleOrg(options = {}) {
     // A dashboard is a form of no table: the platform stores `objecttypecode` "none" for it.
     if (set === 'systemforms' && Number(data.type) === 0 && !data.objecttypecode) data.objecttypecode = 'none';
     const id = bare(data[info.id] || randomUUID());
+    // The name of a web resource is checked before its id, for a create that comes after the other (live-verified); two at once meet the id.
+    if (set === 'webresourceset' && options.webResourceLayers && [...rowsOf(set).values()].some((other) => lc(other.data.name) === lc(data.name))) return failure(400, '0x8004f115', 'A webresource with the same name already exists.');
     if (rowsOf(set).has(id)) return failure(412, '0x80040237', 'A record with matching key values already exists.');
     // A second app under a unique name another app has - a draft no publish has shown yet included - is refused; one under another unique name is
     // made, whatever its display name (live-verified: HTTP 400 with this code, its message the number alone).
@@ -878,8 +882,11 @@ function createLifecycleOrg(options = {}) {
       if (!(options.createPublishesDashboardCaptions ?? CREATE_PUBLISHES_DASHBOARD_CAPTIONS)) { row.published.formxml = withBlankCaptions(row.published.formxml); row.createdContent = clone(row.data); }
       row.publishedVersion = row.version;
     }
-    // A view's, a chart's and a site map's create publishes the row as it is (see the header).
-    if (['savedqueries', 'savedqueryvisualizations', 'sitemaps'].includes(set)) {
+    // A view's, a chart's and a site map's create publishes the row as it is (see the header). So does a web resource's (live-verified on 9.2.26112): from
+    // then on a PATCH changes its saved layer alone, `If-Match` is held to the published version, which every save and publish moves, and only a
+    // publish that names it copies the saved content. `webResourceLayers: true` models that; without it a web resource is one row, as the recordings
+    // made before hold it.
+    if (['savedqueries', 'savedqueryvisualizations', 'sitemaps', ...(options.webResourceLayers ? ['webresourceset'] : [])].includes(set)) {
       row.published = clone(row.data);
       row.publishedVersion = row.version;
     }
@@ -931,7 +938,8 @@ function createLifecycleOrg(options = {}) {
     // neither layer. Before the first saved edit the two tokens are one, so either spelling is accepted there. The older model
     // (formCreateUnpublished) answers the saved token on the plain read, so its precondition stays the saved token.
     const formToken = set === 'systemforms' && isTableForm(row) && !legacyForms && row.published ? row.publishedVersion : null;
-    const current = (tag) => tag === etagOf(formToken || (dashboard ? row.publishedVersion : row.version));
+    const layeredFile = set === 'webresourceset' && options.webResourceLayers;
+    const current = (tag) => tag === etagOf(formToken || (dashboard || layeredFile ? row.publishedVersion : row.version));
     if (ifMatch && ifMatch[1] !== '*' && !current(ifMatch[1])) return failure(412, '0x80060882', "The version of the existing record doesn't match the RowVersion property provided.");
     // The window after a create closes with the next save (modelled; see the header).
     if (dashboard && row.createdContent) { row.published = row.createdContent; delete row.createdContent; }
@@ -939,6 +947,7 @@ function createLifecycleOrg(options = {}) {
     // Activating a flow that was a draft makes its backing table too (see createRow).
     if (set === 'workflows' && options.processFlowTables && body.statecode === 1 && Number(row.data.category) === 4 && row.data.uniquename) processFlowTable(String(row.data.uniquename).toLowerCase());
     if (set === 'roles') row.data._modifiedby_value = IDS.user;
+    if (layeredFile) row.publishedVersion = nextVersion();
     row.version = nextVersion();
     row.data.versionnumber = row.version;
     // A table has ONE default form of each type: making a form the default takes the flag off the one that had it (the teardown's
@@ -1237,8 +1246,7 @@ function createLifecycleOrg(options = {}) {
     const unpublished = /^\/([A-Za-z_]\w*)\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)$/.exec(p);
     if (method === 'GET' && unpublished) {
       const { info } = checkRead(unpublished[1], query, 'unpublished', p).schema;
-      // A web resource is stored as one row here: its saved read answers the row a plain read does. (Live, one never published is answered by the
-      // saved read only; no model of that is needed by what reads it.)
+      // A web resource is stored as one row here, its saved read answering what a plain read does, unless `webResourceLayers` is set (see createRow).
       if (!info.layered && unpublished[1] !== 'webresourceset') throw new Unmodelled(`${unpublished[1]} has no unpublished layer (${p})`);
     // Live-verified: HTTP 400 for a site map (its RetrieveUnpublishedMultiple is answered). The code was not recorded.
     if (unpublished[1] === 'sitemaps') return failure(400, '0x80040216', 'RetrieveUnpublished is not answered for a site map.');
@@ -1433,8 +1441,9 @@ function createLifecycleOrg(options = {}) {
         // published layer the plain collection read answers. The older model (`formCreateUnpublished`) keeps the saved row it answered.
         const dashboardPublished = set === 'systemforms' && Number(row.data.type) === 0 && !!row.published;
         const formPublished = set === 'systemforms' && isTableForm(row) && !legacyForms && !!row.published;
-        const data = set === 'appmodules' || dashboardPublished || formPublished ? row.published : row.data;
-        const shaped = shape(row, data, query, info, { saved: !dashboardPublished && !formPublished });
+        const filePublished = set === 'webresourceset' && !!options.webResourceLayers && !!row.published;
+        const data = set === 'appmodules' || dashboardPublished || formPublished || filePublished ? row.published : row.data;
+        const shaped = shape(row, data, query, info, { saved: !dashboardPublished && !formPublished && !filePublished });
         if (info.layered && !listOf(query.$select || '').includes('componentstate')) delete shaped.componentstate;
         // `dashboardCaptionWindowReads`: the window after a create closes by itself once that many plain reads have answered it.
         if (dashboardPublished && row.createdContent && options.dashboardCaptionWindowReads) {
@@ -1822,6 +1831,8 @@ function createLifecycleOrg(options = {}) {
     // A systemform is unpublished while its published content differs from its saved one, whatever the tokens say: an app's publish
     // equalises a held form's or dashboard's tokens without publishing its content (see the header). Every column counts but the
     // ones a write or a publish stamps on its own.
+    // The saved layer of a row falls back to its published one, as the service was seen to do to web resources by itself.
+    loseSaved: (set, id) => { const row = rowsOf(set).get(bare(id)); row.data = clone(row.published); row.publishedVersion = nextVersion(); row.version = nextVersion(); row.data.versionnumber = row.version; },
     unpublished: () => [...sets].flatMap(([set, rows]) => (isLayered(set) ? [...rows.values()].filter((row) => row.publishedVersion !== row.version
       || (set === 'systemforms' && row.published && [...new Set([...Object.keys(row.data), ...Object.keys(row.published)])]
         .some((k) => !['versionnumber', 'publishedon', 'modifiedon'].includes(k) && JSON.stringify(row.published[k] ?? null) !== JSON.stringify(row.data[k] ?? null)))).map((row) => `${set} ${row.data.name || row.id}`) : [])),

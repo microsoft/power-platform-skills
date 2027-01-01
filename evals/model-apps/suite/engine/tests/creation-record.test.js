@@ -1,9 +1,10 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// The creation record's writer (engine/build/writer/creation-record.js) over a store that keeps rows and versions as the service does: what
-// it records and for which app, what two builds at once leave behind, and what it does with a row that is not its own or that it cannot write.
+// The creation record's writer (engine/build/writer/creation-record.js) over a store that keeps rows, layers and versions as the service was
+// measured to: what it records and for which app, what two builds at once leave behind, what is left when the service loses a saved change,
+// and what it does with a row that is not its own or that it cannot write.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { claimForApp, finishCreations, saveCreations } = require('../../../../../plugins/model-apps/engine/build/writer/creation-record.js');
+const { claimForApp, finishCreations, madeApp, saveCreations } = require('../../../../../plugins/model-apps/engine/build/writer/creation-record.js');
 const { noteCreation, noteAppJudged, noteAppCreated } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
 const { sha256Hex } = require('../../../../../plugins/model-apps/engine/support/sha256.js');
 
@@ -12,11 +13,16 @@ const ORG = guid(1);
 const SOLUTION = guid(2);
 
 // One environment: `rows` by id, `sent` every request. `before(method, path)` runs before a request is answered and may answer it itself.
+// A web resource as measured: its create puts the content in both layers; a PATCH changes the saved one alone, and its If-Match is held to the
+// PUBLISHED version, which only a publish moves with the content; a second create of the id is refused 412 while the first is still out, and 400
+// 0x8004f115 (the name) once it is there. `lose()`: the saved layer falls back to the published one, as 21 of 32 did within minutes.
 function environment({ organization = ORG, before = () => undefined } = {}) {
   const rows = new Map();
   const sent = [];
   let version = 0;
-  const env = { rows, sent, before, apps: new Map() };
+  const next = () => `W/"${version += 1}"`;
+  const env = { rows, sent, before, apps: new Map(), published: [] };
+  env.lose = () => { for (const row of rows.values()) Object.assign(row, { saved: row.live, savedVersion: next(), version: row.savedVersion }); };
   const answer = async (view, method, path, body, options) => {
     sent.push({ method, path, view });
     const early = await env.before(method, path);
@@ -24,15 +30,29 @@ function environment({ organization = ORG, before = () => undefined } = {}) {
     if (path === '/WhoAmI()') return { status: 200, body: { OrganizationId: organization } };
     if (path.startsWith('/solutions?')) return { status: 200, body: { value: [{ solutionid: SOLUTION }] } };
     const id = (/^\/webresourceset\(([^)]+)\)/.exec(path) || [])[1];
-    if (method === 'GET' && id) return rows.has(id) ? { status: 200, body: { ...rows.get(id) } } : { status: 404, body: { error: { code: '0x80040217' } } };
+    if (method === 'GET' && id) {
+      const row = rows.get(id);
+      if (!row) return { status: 404, body: { error: { code: '0x80040217' } } };
+      const saved = path.includes('RetrieveUnpublished()');
+      return { status: 200, body: { webresourceid: id, name: row.name, webresourcetype: 3, ismanaged: row.ismanaged, content: saved ? row.saved : row.live, '@odata.etag': saved ? row.savedVersion : row.version } };
+    }
+    if (method === 'POST' && path === '/PublishXml') {
+      const ids = [...body.ParameterXml.matchAll(/<webresource>([^<]+)<\/webresource>/g)].map((m) => m[1].replace(/[{}]/g, '').toLowerCase());
+      env.published.push(body.ParameterXml);
+      for (const one of ids) { const row = rows.get(one); const at = next(); Object.assign(row, { live: row.saved, version: at, savedVersion: at }); }
+      return { status: 204, body: undefined };
+    }
     if (method === 'POST' && path === '/webresourceset') {
-      if (rows.has(body.webresourceid)) return { status: 412, body: { error: { code: '0x80040237' } } };
-      rows.set(body.webresourceid, { ismanaged: false, ...body, '@odata.etag': `W/"${version += 1}"` });
+      if (rows.has(body.webresourceid)) return env.atOnce ? { status: 412, body: { error: { code: '0x80040237' } } } : { status: 400, body: { error: { code: '0x8004f115', message: 'A webresource with the same name already exists.' } } };
+      const at = next();
+      rows.set(body.webresourceid, { ismanaged: false, name: body.name, webresourceid: body.webresourceid, displayname: body.displayname, saved: body.content, live: body.content, version: at, savedVersion: at });
       return { status: 204, body: undefined };
     }
     if (method === 'PATCH' && id) {
-      if (options.headers['If-Match'] !== rows.get(id)['@odata.etag']) return { status: 412, body: { error: { code: '0x80060882' } } };
-      Object.assign(rows.get(id), body, { '@odata.etag': `W/"${version += 1}"` });
+      const row = rows.get(id);
+      if (options.headers['If-Match'] !== row.version) return { status: 412, body: { error: { code: '0x80060882' } } };
+      // The published version moves with every save too (two writers with one version: one of them is refused), its content does not.
+      Object.assign(row, { saved: body.content, savedVersion: next(), version: next() });
       return { status: 204, body: undefined };
     }
     throw new Error(`not modelled: ${method} ${path}`);
@@ -40,14 +60,14 @@ function environment({ organization = ORG, before = () => undefined } = {}) {
   const client = (view) => ({ get: (p, o) => answer(view, 'GET', p, undefined, o), post: (p, b, o) => answer(view, 'POST', p, b, o), patch: (p, b, o) => answer(view, 'PATCH', p, b, o) });
   env.sdk = { dataverse: client('solution') };
   env.provision = { dataverse: client('plain'), findArtifact: async (_, { uniqueName }) => env.apps.get(uniqueName) || null };
-  env.record = () => { assert.equal(rows.size, 1, 'one record in the solution'); return JSON.parse(Buffer.from([...rows.values()][0].content, 'base64').toString('utf8')); };
+  env.record = () => { assert.equal(rows.size, 1, 'one record in the solution'); return JSON.parse(Buffer.from([...rows.values()][0].saved, 'base64').toString('utf8')); };
   env.entries = () => Object.fromEntries(env.record().entries.map((e) => [`${e.kind} ${e.name}`, e.app]));
   return env;
 }
 
 let runs = 100;
 // One build invocation of the app `appName`, as the driver uses the writer.
-function build(env, { appName = 'contoso_tasks', phases = ['data-model', 'app-shell'], judged = null } = {}) {
+function build(env, { appName = 'contoso_tasks', phases = ['data-model', 'app-shell'], judged = null, now = () => Date.UTC(2026, 9, 1) } = {}) {
   const createdTables = new Set();
   noteAppJudged(createdTables, { id: judged, approved: true });
   const warnings = [];
@@ -56,13 +76,13 @@ function build(env, { appName = 'contoso_tasks', phases = ['data-model', 'app-sh
     spec: { solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' }, app: { name: 'Tasks', uniqueName: appName } },
     opts: { warn: (m) => warnings.push(m) },
     sdk: env.sdk, provision: env.provision, has: (phase) => phases.includes(phase),
-    ports: { clock: { now: () => Date.UTC(2026, 9, 1) }, entropy: { uuid: () => run }, hash: { sha256Hex } },
+    ports: { clock: { now }, entropy: { uuid: () => run }, hash: { sha256Hex } },
   };
   const state = { createdTables, sol: callInputs.spec.solution, solutionId: SOLUTION, result: { created: {} } };
   return {
     warnings,
     made: (kind, id, name, more) => noteCreation(createdTables, kind, id, name, more),
-    save: (at) => saveCreations(callInputs, state, at),
+    save: () => saveCreations(callInputs, state),
     // `killed`: the run ends while the create is out. `fails`: what the create is answered with instead.
     async createApp(id, { killed = false, fails = null } = {}) {
       const sent = claimForApp(callInputs, state, async () => {
@@ -70,18 +90,20 @@ function build(env, { appName = 'contoso_tasks', phases = ['data-model', 'app-sh
         if (fails) throw fails;
         if (killed) await new Promise(() => {});
       });
-      if (killed) { for (let i = 0; i < 50; i += 1) await null; return; }
+      if (killed) { for (let i = 0; i < 80; i += 1) await null; return; }
       await sent;
       noteCreation(createdTables, 'app', id, appName);
-      await saveCreations(callInputs, state, { app: id });
+      madeApp(state, id);
       state.result.created.app = id;
     },
     findApp(id) { state.result.created.app = id; },
-    finish: () => finishCreations(callInputs, state),
+    finish: (how) => finishCreations(callInputs, state, how),
   };
 }
+const METHODS = (sent) => sent.map(({ method, path }) => `${method} ${path === '/PublishXml' ? 'publish' : path.includes('RetrieveUnpublished') ? 'saved' : path.startsWith('/webresourceset') ? 'record' : path.replace(/[?(].*/, '')}`);
+const READ = ['GET record', 'GET saved'];
 
-test('a first build: the record joins the solution with its first write, names every create under the app, and is never published', async () => {
+test('a first build: the record joins the solution with its first write, names every create under the app, and is published alone, once, at the end', async () => {
   const env = environment();
   const b = build(env);
   b.made('table', guid(11), 'contoso_task');
@@ -91,26 +113,90 @@ test('a first build: the record joins the solution with its first write, names e
   assert.deepEqual(env.entries(), { 'table contoso_task': null, 'lookup contoso_task_project': null }, 'before the app exists its id is not known');
   b.made('flow', guid(13), 'new_taskflow');
   await b.createApp(guid(21).toUpperCase());
-  const { length } = env.sent;
   await b.finish();
-  assert.equal(env.sent.length, length, 'nothing is left to say when the run ends');
   assert.deepEqual(env.entries(), { 'table contoso_task': guid(21), 'lookup contoso_task_project': guid(21), 'flow new_taskflow': guid(21), 'app contoso_tasks': guid(21) });
   assert.deepEqual([env.record().organization, env.record().solution], [ORG, SOLUTION]);
   assert.ok(env.record().entries.every((e) => !('claim' in e)));
-  assert.deepEqual(env.sent.filter((r) => r.method !== 'GET').map((r) => `${r.method} ${r.view}`), ['POST solution', 'PATCH plain', 'PATCH plain'], 'made through the solution\u2019s client; no publish');
-  assert.equal(env.sent.length, 7, 'WhoAmI, then a read and a write at each of three checkpoints');
+  assert.deepEqual(METHODS(env.sent), ['GET /WhoAmI', 'GET record', 'POST record', ...READ, 'PATCH record', ...READ, 'PATCH record', 'POST publish', 'GET record']);
+  assert.equal(env.sent.find((r) => r.method === 'POST').view, 'solution', 'made through the solution\u2019s client');
+  assert.deepEqual(env.published, [`<importexportxml><webresources><webresource>{${[...env.rows.keys()][0]}}</webresource></webresources></importexportxml>`], 'this one web resource and nothing else');
+  const [row] = env.rows.values();
+  assert.equal(row.live, row.saved);
+  const { length } = env.sent;
+  await b.finish();
+  assert.equal(env.sent.length, length, 'nothing is left to say');
   assert.deepEqual(b.warnings, []);
 });
 
-test('a table added to an app that exists is named under it by one read and one write', async () => {
+test('the version is read before the content: what another build writes in between is not lost', async () => {
+  const env = environment();
+  const first = build(env, { judged: guid(20) });
+  first.made('table', guid(11), 'contoso_task');
+  await first.save();
+  const other = build(env, { appName: 'contoso_notes', judged: guid(22) });
+  other.made('table', guid(12), 'contoso_note');
+  const b = build(env, { judged: guid(20) });
+  b.made('table', guid(13), 'contoso_team');
+  let between = true;
+  env.before = async (method, path) => {
+    if (!between || !path.includes('RetrieveUnpublished')) return undefined;
+    between = false; // after the version, before the content
+    await other.save();
+    return undefined;
+  };
+  await b.save();
+  assert.deepEqual(env.entries(), { 'table contoso_task': guid(20), 'table contoso_note': guid(22), 'table contoso_team': guid(20) });
+});
+
+test('a saved change the service loses on its own: this run writes it again, and what a finished build left cannot fall back', async () => {
+  const env = environment();
+  const first = build(env, { judged: guid(21) });
+  first.made('table', guid(11), 'contoso_task');
+  await first.save();
+  await first.finish();
+  const b = build(env, { judged: guid(21) });
+  b.made('table', guid(12), 'contoso_note');
+  await b.save();
+  env.lose();
+  assert.deepEqual(env.entries(), { 'table contoso_task': guid(21) }, 'the loss as measured');
+  b.findApp(guid(21));
+  await b.finish();
+  env.lose();
+  assert.deepEqual(env.entries(), { 'table contoso_task': guid(21), 'table contoso_note': guid(21) });
+  assert.deepEqual([...first.warnings, ...b.warnings], []);
+});
+
+test('a table added to an app that exists is named under it at once', async () => {
   const env = environment();
   const b = build(env, { judged: guid(21) });
   b.made('table', guid(11), 'contoso_task');
   await b.save();
+  assert.deepEqual(env.entries(), { 'table contoso_task': guid(21) });
   b.findApp(guid(21));
   await b.finish();
-  assert.deepEqual(env.entries(), { 'table contoso_task': guid(21) });
-  assert.deepEqual(env.sent.map((r) => r.method), ['GET', 'GET', 'POST']);
+  // Made whole by its create, which is in both layers, so there is nothing to publish.
+  assert.deepEqual(METHODS(env.sent), ['GET /WhoAmI', 'GET record', 'POST record']);
+  const c = build(env, { judged: guid(21) });
+  c.made('table', guid(12), 'contoso_note');
+  const from = env.sent.length;
+  await c.save();
+  c.findApp(guid(21));
+  await c.finish();
+  assert.deepEqual(METHODS(env.sent.slice(from)), ['GET /WhoAmI', ...READ, 'PATCH record', ...READ, 'POST publish', 'GET record']);
+});
+
+test('what this run saved is published at its end also when somebody published it in between', async () => {
+  const env = environment();
+  const first = build(env, { judged: guid(21) });
+  first.made('table', guid(11), 'contoso_task');
+  await first.save();
+  const b = build(env, { judged: guid(21) });
+  b.made('table', guid(12), 'contoso_note');
+  await b.save();
+  for (const row of env.rows.values()) row.live = row.saved;
+  await b.finish();
+  assert.equal(env.published.length, 1);
+  assert.deepEqual(b.warnings, []);
 });
 
 test('a data stage before its app: the build whose own create makes the app names it, one that finds an app does not', async () => {
@@ -125,7 +211,9 @@ test('a data stage before its app: the build whose own create makes the app name
   finds.findApp(guid(20));
   await finds.finish();
   assert.deepEqual(env.entries(), { 'table contoso_task': null, 'table contoso_note': guid(20) });
-  await build(env).createApp(guid(21));
+  const makes = build(env);
+  await makes.createApp(guid(21));
+  await makes.finish();
   assert.deepEqual(env.entries(), { 'table contoso_task': guid(21), 'table contoso_note': guid(20), 'app contoso_tasks': guid(21) });
 });
 
@@ -144,6 +232,7 @@ test('an app made again under the same name takes nothing from the one before it
   first.made('table', guid(11), 'contoso_task');
   await first.save();
   await first.createApp(guid(21));
+  await first.finish();
   const killed = build(env);
   killed.made('table', guid(12), 'contoso_note');
   await killed.save();
@@ -152,20 +241,10 @@ test('an app made again under the same name takes nothing from the one before it
   again.made('table', guid(13), 'contoso_team');
   await again.save();
   await again.createApp(guid(23));
+  await again.finish();
   assert.deepEqual(env.record().entries.map((e) => [e.name, e.app]), [
     ['contoso_task', guid(21)], ['contoso_tasks', guid(21)], ['contoso_note', null], ['contoso_team', guid(23)], ['contoso_tasks', guid(23)],
   ]);
-});
-
-test('a create the service refused leaves its app\u2019s id nowhere', async () => {
-  const env = environment();
-  const b = build(env);
-  b.made('table', guid(11), 'contoso_task');
-  await b.save();
-  await b.createApp(guid(29), { killed: true });
-  b.made('flow', guid(13), 'new_taskflow');
-  await b.finish();
-  assert.deepEqual(env.entries(), { 'table contoso_task': null, 'flow new_taskflow': null });
 });
 
 test('a create that was refused and made no app leaves the way open for the next build; one that may have made it does not', async () => {
@@ -177,42 +256,51 @@ test('a create that was refused and made no app leaves the way open for the next
     b.made('table', guid(11), 'contoso_task');
     await b.save();
     await assert.rejects(b.createApp(guid(29), { fails }), fails);
+    b.made('flow', guid(13), 'new_taskflow');
     await b.finish();
-    await build(env).createApp(guid(21));
+    assert.deepEqual(env.entries(), { 'table contoso_task': null, 'flow new_taskflow': null }, 'the id of an app that was not made is nowhere');
+    const next = build(env);
+    await next.createApp(guid(21));
+    await next.finish();
     assert.equal(env.entries()['table contoso_task'], named ? guid(21) : null, `${fails.message}, ${exists ? 'a row' : 'no row'}`);
   }
 });
 
-test('two first builds at once, of two apps in one solution: one row, and neither loses an entry of the other', async () => {
-  const env = environment();
-  const [a, b] = [build(env, { appName: 'contoso_tasks' }), build(env, { appName: 'contoso_notes' })];
-  a.made('table', guid(11), 'contoso_task');
-  b.made('table', guid(12), 'contoso_note');
-  // Both have read that there is no record before either writes one.
-  const asked = [];
-  env.before = (method, path) => (asked.length < 2 && method === 'GET' && path.startsWith('/webresourceset')
-    ? new Promise((go) => { asked.push(go); if (asked.length === 2) asked.forEach((answer) => answer(undefined)); }) : undefined);
-  await Promise.all([a.save(), b.save()]);
-  assert.deepEqual(env.entries(), { 'table contoso_task': null, 'table contoso_note': null });
-  await Promise.all([a.createApp(guid(21)), b.createApp(guid(22))]);
-  await Promise.all([a.finish(), b.finish()]);
-  assert.deepEqual(env.entries(), { 'table contoso_task': guid(21), 'table contoso_note': guid(22), 'app contoso_tasks': guid(21), 'app contoso_notes': guid(22) });
-  assert.ok(env.sent.filter((r) => r.method === 'POST').length === 2, 'both sent the first create');
-  assert.deepEqual([...a.warnings, ...b.warnings], []);
+test('two first builds of two apps in one solution, at once or one shortly after the other: one row, and neither loses an entry of the other', async () => {
+  for (const atOnce of [true, false]) {
+    const env = environment();
+    env.atOnce = atOnce; // 412 on the id while the other create is out, 400 on the name once it is there
+    const [a, b] = [build(env, { appName: 'contoso_tasks' }), build(env, { appName: 'contoso_notes' })];
+    a.made('table', guid(11), 'contoso_task');
+    b.made('table', guid(12), 'contoso_note');
+    // Both have read that there is no record before either writes one.
+    const asked = [];
+    env.before = (method, path) => (asked.length < 2 && method === 'GET' && path.startsWith('/webresourceset')
+      ? new Promise((go) => { asked.push(go); if (asked.length === 2) asked.forEach((answer) => answer({ status: 404, body: {} })); }) : undefined);
+    await Promise.all([a.save(), b.save()]);
+    assert.equal(METHODS(env.sent).filter((m) => m === 'POST record').length, 2, 'both sent the first create');
+    assert.deepEqual(env.entries(), { 'table contoso_task': null, 'table contoso_note': null });
+    await Promise.all([a.createApp(guid(21)), b.createApp(guid(22))]);
+    await Promise.all([a.finish(), b.finish()]);
+    env.lose();
+    assert.deepEqual(env.entries(), { 'table contoso_task': guid(21), 'table contoso_note': guid(22), 'app contoso_tasks': guid(21), 'app contoso_notes': guid(22) });
+    assert.deepEqual([...a.warnings, ...b.warnings], []);
+  }
 });
 
 test('a record that is not this build\u2019s to write stays byte for byte, with one warning', async () => {
   const seed = async () => { const env = environment(); const b = build(env); b.made('table', guid(11), 'contoso_task'); await b.save(); return env; };
+  const put = (row, text) => { row.saved = row.live = Buffer.from(text).toString('base64'); };
   const cases = {
-    damaged: (row) => { row.content = Buffer.from('{ "format": "model-apps-creation-record", "entries": [').toString('base64'); },
-    'an entry not whole': (row, record) => { delete record.entries[0].run; row.content = Buffer.from(JSON.stringify(record)).toString('base64'); },
-    newer: (row, record) => { row.content = Buffer.from(JSON.stringify({ ...record, version: 2 })).toString('base64'); },
-    'another solution\u2019s': (row, record) => { row.content = Buffer.from(JSON.stringify({ ...record, solution: guid(3) })).toString('base64'); },
+    damaged: (row) => put(row, '{ "format": "model-apps-creation-record", "entries": ['),
+    'an entry not whole': (row, record) => { delete record.entries[0].run; put(row, JSON.stringify(record)); },
+    newer: (row, record) => put(row, JSON.stringify({ ...record, version: 2 })),
+    'another solution\u2019s': (row, record) => put(row, JSON.stringify({ ...record, solution: guid(3) })),
     managed: (row) => { row.ismanaged = true; },
   };
   for (const [name, change] of Object.entries(cases)) {
     const env = await seed();
-    const row = [...env.rows.values()][0];
+    const [row] = env.rows.values();
     change(row, env.record());
     const before = { ...row };
     const b = build(env);
@@ -222,9 +310,26 @@ test('a record that is not this build\u2019s to write stays byte for byte, with 
     await b.createApp(guid(21));
     await b.finish();
     assert.deepEqual(row, before, name);
-    assert.equal(env.sent.slice(from).filter((r) => r.path.startsWith('/webresourceset')).length, 1, `${name}: read once, then left alone`);
+    assert.deepEqual(METHODS(env.sent.slice(from)), ['GET /WhoAmI', ...READ], `${name}: read once, then left alone`);
     assert.equal(b.warnings.length, 1, name);
     assert.match(b.warnings[0], /left as it is|left as it was/);
+  }
+});
+
+test('a name that another web resource has, and an account that may not write one, end it with one warning and no second try', async () => {
+  for (const [answer, words] of [
+    [{ status: 400, body: { error: { code: '0x8004f115' } } }, /another web resource has the name/],
+    [{ status: 403, body: { error: { code: '0x80040220' } } }, /may not create or change web resources/],
+  ]) {
+    const env = environment({ before: (method, path) => (method === 'POST' && path === '/webresourceset' ? answer : undefined) });
+    const b = build(env);
+    b.made('table', guid(11), 'contoso_task');
+    await b.save();
+    await b.createApp(guid(21));
+    await b.finish();
+    assert.equal(METHODS(env.sent).filter((m) => m === 'POST record').length, 1);
+    assert.deepEqual([b.warnings.length, env.rows.size], [1, 0]);
+    assert.match(b.warnings[0], words);
   }
 });
 
@@ -240,12 +345,12 @@ test('a copy that came in with an import is another row: this organization start
   assert.equal(here.rows.size, 2);
   const own = [...here.rows.values()].find((r) => r !== copy);
   assert.notEqual(own.name, copy.name);
-  assert.deepEqual(JSON.parse(Buffer.from(own.content, 'base64')).entries.map((e) => e.name), ['contoso_note']);
+  assert.deepEqual(JSON.parse(Buffer.from(own.saved, 'base64')).entries.map((e) => e.name), ['contoso_note']);
 });
 
 test('a write that fails is tried again at the next checkpoint, and warned of once only when the run ends without it', async () => {
   let refuse = true;
-  const env = environment({ before: (method) => (refuse && method === 'POST' ? { status: 403, body: { error: { code: '0x80040220' } } } : undefined) });
+  const env = environment({ before: (method) => (refuse && method === 'POST' ? { status: 500, body: {} } : undefined) });
   const b = build(env);
   b.made('table', guid(11), 'contoso_task');
   await b.save();
@@ -264,7 +369,48 @@ test('a write that fails is tried again at the next checkpoint, and warned of on
   await c.finish();
   await c.finish();
   assert.equal(c.warnings.length, 1);
-  assert.match(c.warnings[0], /The app itself is not affected/);
+  assert.match(c.warnings[0], /may be incomplete.*The app itself is not affected/);
+});
+
+test('a publish that is refused, or after which the list does not read back, is one warning: the list may be incomplete', async () => {
+  for (const spoil of [() => ({ status: 500, body: { error: { code: '0x80071151' } } }), () => ({ status: 204, body: undefined })]) {
+    const env = environment({ before: (method, path) => (path === '/PublishXml' ? spoil() : undefined) });
+    const b = build(env);
+    b.made('table', guid(11), 'contoso_task');
+    await b.save();
+    await b.createApp(guid(21));
+    await b.finish();
+    assert.equal(METHODS(env.sent).filter((m) => m === 'POST publish').length, 1, 'sent once');
+    await b.finish();
+    assert.equal(b.warnings.length, 1);
+    assert.match(b.warnings[0], /may be incomplete/);
+  }
+});
+
+test('a run that ends on a stop after which nothing may be sent sends nothing for it, and says that the list may be incomplete', async () => {
+  const env = environment();
+  const b = build(env, { judged: guid(21) });
+  b.made('table', guid(11), 'contoso_task');
+  await b.save();
+  b.made('flow', guid(13), 'new_taskflow');
+  const { length } = env.sent;
+  await b.finish({ send: false });
+  assert.deepEqual([env.sent.length, b.warnings.length], [length, 1]);
+  assert.match(b.warnings[0], /may be incomplete: the build stopped/);
+});
+
+test('the record never holds a build up: once its requests have taken twenty seconds together, no more are sent', async () => {
+  let at = 0;
+  const env = environment({ before: (method) => { at += method === 'GET' ? 1000 : 25000; return undefined; } });
+  const b = build(env, { now: () => at });
+  b.made('table', guid(11), 'contoso_task');
+  await b.save();
+  const { length } = env.sent;
+  await b.createApp(guid(21));
+  await b.finish();
+  assert.equal(env.sent.length, length);
+  assert.equal(b.warnings.length, 1);
+  assert.match(b.warnings[0], /took too long/);
 });
 
 test('a lost answer to the first create is not a second record', async () => {
@@ -272,7 +418,7 @@ test('a lost answer to the first create is not a second record', async () => {
   const env = environment();
   const b = build(env);
   b.made('table', guid(11), 'contoso_task');
-  const post = env.sdk.dataverse.post;
+  const { post } = env.sdk.dataverse;
   env.sdk.dataverse.post = async (...args) => { const answer = await post(...args); if (lose) { lose = false; throw new Error('Request failed: ECONNRESET'); } return answer; };
   await b.save();
   await b.finish();
@@ -280,20 +426,15 @@ test('a lost answer to the first create is not a second record', async () => {
   assert.deepEqual(b.warnings, []);
 });
 
-test('writes that others keep winning end after three tries; a version the service never takes ends after one', async () => {
+test('writes that others keep winning end after three tries', async () => {
   const busy = environment();
   const seed = build(busy);
   seed.made('table', guid(11), 'contoso_task');
   await seed.save();
-  const [row] = busy.rows.values();
-  let moves = true;
-  busy.before = (method) => { if (method !== 'PATCH') return undefined; if (moves) row['@odata.etag'] += 'x'; return { status: 412, body: {} }; };
-  for (const [name, move, tries] of [['others win', true, 3], ['the version is not taken', false, 1]]) {
-    moves = move;
-    const b = build(busy);
-    b.made('table', guid(12), 'contoso_note');
-    const from = busy.sent.length;
-    await b.save();
-    assert.equal(busy.sent.slice(from).filter((r) => r.method === 'PATCH').length, tries, name);
-  }
+  busy.before = (method) => (method === 'PATCH' ? { status: 412, body: {} } : undefined);
+  const b = build(busy);
+  b.made('table', guid(12), 'contoso_note');
+  const from = busy.sent.length;
+  await b.save();
+  assert.equal(busy.sent.slice(from).filter((r) => r.method === 'PATCH').length, 3);
 });

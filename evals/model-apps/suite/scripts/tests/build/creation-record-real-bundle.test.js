@@ -24,11 +24,11 @@ const second = specOf('Second', [table('project'), table('note')]);
 const recordRows = (org) => org.find('webresourceset', (w) => /_buildrecord_/.test(w.name));
 const forRecord = (org, from) => org.since(from).filter((r) => {
   const [row] = recordRows(org);
-  return row && (r.path.includes(row.webresourceid) || (r.method === 'POST' && /^\/webresourceset/.test(r.path) && /buildrecord/.test(JSON.stringify(r.body || ''))));
-}).map((r) => r.method);
+  return row && (r.path.includes(row.webresourceid) || (r.method === 'POST' && /^\/(webresourceset|PublishXml)/.test(r.path) && JSON.stringify(r.body || '').includes(row.webresourceid)));
+}).map((r) => (r.path === '/PublishXml' ? 'publish' : r.method));
 
 test('what builds of two apps made in one solution, each under its app; a rebuild sends nothing for it', async () => {
-  const org = createLifecycleOrg();
+  const org = createLifecycleOrg({ webResourceLayers: true });
   const harness = createLifecycleHarness(org, makeTempDir('creation-record-'));
   const build = async (spec) => {
     const step = await harness.measure(() => harness.build(spec, { sampleData: false }));
@@ -40,22 +40,25 @@ test('what builds of two apps made in one solution, each under its app; a rebuil
   };
   const from = org.mark();
   await build(first);
-  assert.deepEqual(forRecord(org, from), ['GET', 'POST', 'GET', 'PATCH', 'GET', 'PATCH'], 'after the tables, right before the app, right after it');
+  assert.deepEqual(forRecord(org, from), ['GET', 'POST', 'GET', 'GET', 'PATCH', 'GET', 'GET', 'PATCH', 'publish', 'GET'], 'after the tables, right before the app, and at the end');
 
   const again = await build(first);
   assert.deepEqual(forRecord(org, again.mark), [], 'nothing was made, so nothing is read or written');
 
   const more = await build(grown);
-  assert.deepEqual(forRecord(org, more.mark), ['GET', 'PATCH'], 'the app is known from the start');
+  assert.deepEqual(forRecord(org, more.mark), ['GET', 'GET', 'PATCH', 'GET', 'GET', 'publish', 'GET'], 'the app is known from the start');
   await build(second);
 
   const [row, ...others] = recordRows(org);
   assert.deepEqual(others, []);
   const members = org.find('solutioncomponents', (c) => c.objectid === row.webresourceid);
   assert.equal(members.length, 1, 'it is in the solution');
-  assert.ok(!org.requests.some((r) => /PublishXml/.test(r.path) && JSON.stringify(r.body).includes(row.webresourceid)), 'and never published');
+  const publishes = org.requests.filter((r) => r.path === '/PublishXml' && JSON.stringify(r.body).includes(row.webresourceid));
+  assert.ok(publishes.length === 3 && publishes.every((r) => (JSON.stringify(r.body).match(/<\w+>\{?[0-9a-f-]{36}/g) || []).length === 1 && !/<entities>|<appmodules>/.test(JSON.stringify(r.body))), 'published once a build that wrote it, by itself');
+  assert.ok(!org.requests.some((r) => /PublishAllXml/.test(r.path)));
+  org.loseSaved('webresourceset', row.webresourceid);
   const appId = (name) => org.find('appmodules', (a) => a.name === name)[0].appmoduleid;
-  const { entries } = JSON.parse(Buffer.from(row.content, 'base64').toString('utf8'));
+  const { entries } = JSON.parse(Buffer.from(recordRows(org)[0].content, 'base64').toString('utf8'));
   assert.deepEqual(entries.map((e) => [e.kind, e.name, e.app]), [
     ['table', 'contoso_project', appId('First')],
     ['app', 'contoso_first', appId('First')],

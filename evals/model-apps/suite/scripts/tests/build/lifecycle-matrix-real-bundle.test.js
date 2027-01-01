@@ -110,7 +110,7 @@ const BUILD_WRITES = {
   'POST contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple': 1, // sample data: the parent row first
   'POST contoso_tasks/Microsoft.Dynamics.CRM.CreateMultiple': 1, // sample data: then the child that binds it
   'POST webresourceset': 5, // the script, the table icon, the generated app icon, the page manifest, the creation record once the tables are made
-  'PATCH webresourceset': 2, // the creation record: right before the app is created, and right after it
+  'PATCH webresourceset': 2, // the creation record: right before the app is created, and at the end
   'POST savedqueries': 3, // views
   'PATCH savedqueries': 4, // the default-view enrichment of the two tables with columns to show (Active and Inactive each)
   'POST savedqueryvisualizations': 1, // chart
@@ -134,7 +134,7 @@ const BUILD_WRITES = {
   'POST roles/Microsoft.Dynamics.CRM.ReplacePrivilegesRole': 1, // its privileges, converged
   'POST roles/Microsoft.Dynamics.CRM.AddPrivilegesRole': 1, // the grant on Basic User, added
   'POST AddSolutionComponent': 17, // each component the build creates or reuses that the solution does not already hold — the generative page among them, which no other add brings
-  'POST PublishXml': 12, // see BUILD_PUBLISHES
+  'POST PublishXml': 13, // see BUILD_PUBLISHES
 };
 // What each publish of the first build names, in order (an app or a page id is `app` / `page`, a web resource `webresource`).
 const BUILD_PUBLISHES = [
@@ -149,6 +149,7 @@ const BUILD_PUBLISHES = [
   'webresource', // the page manifest
   'app', // the app after the sitemap finalize put the page in its navigation
   'contoso_project contoso_task app', // the publish phase: the tables of the spec's forms, views and charts, with the app
+  'webresource', // the creation record, alone, as the run ends
 ];
 
 // The rebuild of the UNCHANGED spec. It is not free: each line is a write the current build still sends when nothing changed, and

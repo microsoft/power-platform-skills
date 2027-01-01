@@ -12,7 +12,7 @@ const { hasConfigurationDefinitions } = require('../../contract/configuration-ar
 const { provisionFieldSecurityProfiles } = require('./field-security-steps.js');
 const { settleHaltDebts } = require('./halt-debts.js');
 const { takePorts } = require('../../support/required-ports.js');
-const { columnsMade, creationsOf, runStopped } = require('../../transport/write-outcome.js');
+const { causeChain, columnsMade, creationsOf, runStopped } = require('../../transport/write-outcome.js');
 const { securityPhase } = require('./security.js');
 // A session's own place for what a build does with a write of it that was refused (transport/sdk-session.js REFUSED_WRITES; registered, so nothing is loaded for it).
 const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes');
@@ -95,8 +95,11 @@ async function driveBuildSteps(steps, callInputs, attemptState) {
     if (hasCreations(attemptState)) await require('./creation-record.js').finishCreations(callInputs, attemptState);
   } catch (err) {
     settleHaltDebts(err, attemptState.owed);
-    // What the attempt made before it stopped - unless the stop says that nothing may be sent after it.
-    if (hasCreations(attemptState) && !runStopped(attemptState.createdTables) && !(err && err.stopsServiceWrites === true)) await require('./creation-record.js').finishCreations(callInputs, attemptState);
+    // What the attempt made before it stopped - unless the stop says that nothing may be sent or published after it.
+    if (hasCreations(attemptState)) {
+      const ends = runStopped(attemptState.createdTables) || causeChain(err).some((e) => e.stopsServiceWrites === true || e.code === 'APP_PIN_UNCONFIRMED');
+      await require('./creation-record.js').finishCreations(callInputs, attemptState, { send: !ends });
+    }
     if (attemptState.refusedEdits && attemptState.refusedEdits.length) await require('../../features/tables/new-metadata-lag.js').dropRefusedEdits(callInputs.provision, attemptState.refusedEdits);
     throw err;
   } finally {

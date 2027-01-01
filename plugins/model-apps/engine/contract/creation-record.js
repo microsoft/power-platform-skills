@@ -1,7 +1,8 @@
 'use strict';
 // The creation record: a web resource in the solution that lists what builds created in it - tables, the links between them, process flows
 // and apps - each by the id the service answered its create with. This module is its shape and its rules, with no request and no clock.
-// The writer is build/writer/creation-record.js; nothing reads the record to decide anything.
+// The writer is build/writer/creation-record.js; nothing reads the record to decide anything. Who comes to read it takes an entry for what it says, and
+// a missing one for "not known": a list can lack entries for reasons no one sees (see the writer), so it never says whose a thing is NOT.
 //
 //   { "format": "model-apps-creation-record", "version": 1, "about": "<what it is, for whoever opens it>",
 //     "organization": "<organization id>", "solution": "<solution id>",
