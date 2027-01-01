@@ -5,6 +5,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { spawnSync } = require('node:child_process');
+const { pbkdf2 } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { promisify } = require('node:util');
+const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { installVirtualClock } = require('../helpers/virtual-clock.js');
 
 const realNow = Date.now;
@@ -54,6 +59,44 @@ test('a process that waits for an answer keeps real time: its deadline is cleare
   assert.strictEqual(seen.fired, false);
   assert.deepStrictEqual(seen.waits, [{ ms: 2000, skipped: true }]);
   assert.ok(seen.backoffRealMs < 1000, `${seen.backoffRealMs} ms`);
+});
+
+// Node 26 opens a file, and reads or writes a small one whole, in one job of its thread pool that its list of active resources leaves out. Every thread of the pool is taken first, so that the
+// file waits behind them, for a long time as the clock counts.
+test('a file being read or written keeps real time, also where Node does not list it: a deadline armed beside it never fires', async () => {
+  const file = path.join(makeTempDir('virtual-clock-'), 'a.txt');
+  fs.writeFileSync(file, 'text');
+  const ways = {
+    'fs.promises.readFile': () => fs.promises.readFile(file, 'utf8'), 'fs.readFile': () => promisify(fs.readFile)(file, 'utf8'),
+    'fs.promises.writeFile': () => fs.promises.writeFile(file, 'text'), 'fs.writeFile': () => promisify(fs.writeFile)(file, 'text'),
+    'fs.promises.appendFile': () => fs.promises.appendFile(file, 'text'), 'fs.appendFile': () => promisify(fs.appendFile)(file, 'text'),
+  };
+  const missed = [];
+  for (const [name, use] of Object.entries(ways)) {
+    const fired = await withClock({}, async () => {
+      let over = false;
+      const deadline = setTimeout(() => { over = true; }, 60000);
+      const others = Array.from({ length: Number(process.env.UV_THREADPOOL_SIZE) || 4 }, () => promisify(pbkdf2)('a', 'b', 400000, 32, 'sha256'));
+      const text = await use();
+      clearTimeout(deadline);
+      await Promise.all(others);
+      if (/read/.test(name)) assert.strictEqual(text, 'text', name);
+      return over;
+    });
+    if (fired) missed.push(name);
+  }
+  assert.deepStrictEqual(missed, []);
+  // A failure is an end too, and the clock goes on after it.
+  await withClock({}, async (clock) => {
+    await assert.rejects(fs.promises.readFile(`${file}.not-there`), { code: 'ENOENT' });
+    await new Promise((resolve) => { fs.readFile(`${file}.not-there`, () => resolve()); });
+    assert.throws(() => fs.readFile(file), { code: 'ERR_INVALID_ARG_TYPE' });
+    await new Promise((resolve) => { setTimeout(resolve, 5000); });
+    assert.deepStrictEqual(clock.waits(), [{ ms: 5000, skipped: true }]);
+  });
+  const { readFile } = fs.promises;
+  await withClock({}, async () => assert.notStrictEqual(fs.promises.readFile, readFile));
+  assert.strictEqual(fs.promises.readFile, readFile, 'uninstall gives it back');
 });
 
 test('an interval keeps firing on the virtual clock, and uninstall gives back the real timers and Date', async () => {
