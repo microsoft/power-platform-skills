@@ -100,7 +100,7 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
       // The forms the build switched off are switched on again FIRST, as in the handler this one stands in for (engine/teardown/apply.js).
       // The last-Main-form refusal of its delete is passed on for the run to settle (lastMainFormRefused above).
       async del(sdk, item) {
-        if (item.switchesBackOn) await switchOtherMainFormsOn(sdk, item.entity, item.id);
+        if (item.switchesBackOn) await switchOtherMainFormsOn(sdk, item.entity, item.id, item.switchesBackOn);
         return holdThenDelete(sdk, 'form', item.id, `form ${item.id}`, (err) => lastMainFormRefused(err, item));
       },
       receipt: resolvedDelete,

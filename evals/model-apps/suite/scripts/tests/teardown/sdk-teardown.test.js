@@ -683,21 +683,24 @@ test('runTeardown reports ok=false and records the app step when a deleteAppCasc
 
 // No form is ever made the default, and only one kind is switched on: those the build itself switched off (`deactivateOtherMainForms`), on a table that goes
 // with them (`switchesBackOn`, engine/teardown/preflight.js), so that ours is not the last one on.
-test('form teardown changes no other form, but for those its own build switched off on a table that goes too, which are on again BEFORE ours goes', async () => {
+test('form teardown changes no other form, but for one its own build switched off on a table that goes too, which is on again BEFORE ours goes', async () => {
   const calls = [];
+  const [OURS, FIRST, SECOND] = ['1', '2', '3'].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+  const states = { [OURS]: 1, [FIRST]: 0, [SECOND]: 0 };
   const sdk = {
-    queryRecords: async (e) => { calls.push(['queryRecords', e]); return [{ formid: 'ours', formactivationstate: 1, isdefault: true }, { formid: 'stock', formactivationstate: 0, isdefault: false }]; },
+    dataverse: { get: async () => ({ status: 200, headers: {}, body: { value: Object.entries(states).map(([formid, formactivationstate]) => ({ formid, name: 'F', formactivationstate, isdefault: formid === OURS })) } }) },
     updateRecord: async (e, id, data) => { calls.push(['updateRecord', id, data]); },
     deleteRemoteArtifact: async (t, id) => { calls.push(['delete', id]); },
   };
-  await KIND_HANDLERS.form.del(sdk, { id: 'ours', name: 'F', entity: 'new_x', isMain: true });
-  assert.deepEqual(calls.splice(0), [['delete', 'ours']], 'only our form is touched');
-  await KIND_HANDLERS.form.del(sdk, { id: 'ours', name: 'F', entity: 'new_x', isMain: true, switchesBackOn: true });
-  assert.ok(calls.some((c) => c[0] === 'updateRecord' && c[1] === 'stock' && c[2].formactivationstate === 1), 'the deactivated stock form is reactivated');
-  assert.deepEqual(calls.filter((c) => c[0] === 'updateRecord'), [['updateRecord', 'stock', { formactivationstate: 1 }]], 'and nothing else is written');
-  const reIdx = calls.findIndex((c) => c[0] === 'updateRecord');
-  const delIdx = calls.findIndex((c) => c[0] === 'delete');
-  assert.ok(reIdx !== -1 && reIdx < delIdx, 'before our form is deleted');
+  const switched = [];
+  await KIND_HANDLERS.form.del(sdk, { id: OURS, name: 'F', entity: 'new_x', isMain: true });
+  assert.deepEqual(calls.splice(0), [['delete', OURS]], 'only our form is touched');
+  await KIND_HANDLERS.form.del(sdk, { id: OURS, name: 'F', entity: 'new_x', isMain: true, switchesBackOn: switched });
+  assert.deepEqual(calls.splice(0), [['updateRecord', FIRST, { formactivationstate: 1 }], ['delete', OURS]], 'one form is enough, and nothing else is written');
+  assert.deepEqual(switched, [{ id: FIRST, name: 'F', table: 'new_x', published: false }], 'and it is noted, to be switched off again when the table stays');
+  states[SECOND] = 1;
+  await KIND_HANDLERS.form.del(sdk, { id: OURS, name: 'F', entity: 'new_x', isMain: true, switchesBackOn: switched });
+  assert.deepEqual([calls, switched.length], [[['delete', OURS]], 1], 'none when another one is on');
 });
 
 test('form teardown of a non-main form does not touch systemform default/activation', async () => {

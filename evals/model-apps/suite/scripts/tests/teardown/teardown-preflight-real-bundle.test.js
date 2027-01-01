@@ -282,3 +282,30 @@ test('of two forms of ours that are the only ones on, one stays: the default one
     assert.deepEqual(stateOf(world.org), before);
   }
 });
+
+const IN_USE = { error: { code: '0x8004f01f', message: 'The component cannot be deleted because it is referenced by 2 other components.' } };
+test('forms switched on for a table that is then not deleted are switched off again, exactly those; one that can not be is named', async (t) => {
+  const form = { entity: 'contoso_ticket', name: 'Desk ticket', layout: 'auto', columns: ['contoso_name'], deactivateOtherMainForms: true };
+  for (const [what, refused, stopped] of [['the table is refused', false, false], ['the run stops before it', false, true], ['the switch-off is refused', true, false]]) {
+    await t.test(what, async () => {
+      const world = await built(specOf({ forms: [form], views: [{ entity: 'contoso_ticket', name: 'My tickets', columns: ['contoso_name'] }] }));
+      // A colleague's form, switched off by hand after the build: nothing tells it from one that the build switched off.
+      world.org.seedRow('systemforms', { objecttypecode: 'contoso_ticket', type: 2, name: 'Colleague', formactivationstate: 0, isdefault: false, formxml: '<form/>', ismanaged: false }, { published: true });
+      const before = stateOf(world.org, 'contoso_ticket');
+      assert.deepEqual([before.Information[0], before.Colleague[0]], [0, 0]);
+      world.org.answer = (req) => (req.method === 'DELETE' && (stopped ? /^\/savedqueries/ : /^\/EntityDefinitions/).test(at(req)) ? json(IN_USE, 400)
+        : refused && req.method === 'PATCH' && /"formactivationstate":0/.test(String(req.body)) ? json({ error: { code: '0x8004F661', message: 'You must have at least one active Main form.' } }, 400) : undefined);
+      const { result, writes, text } = await teardown(world);
+      assert.equal(result.ok, false);
+      assert.equal(Boolean(result.survivors), stopped);
+      assert.ok(!writes.some((one) => /isdefault/.test(one)));
+      const after = stateOf(world.org, 'contoso_ticket');
+      const on = ['Information', 'Colleague'].filter((name) => after[name][0] === 1);
+      const switched = writes.filter((one) => /^PATCH \/systemforms.*"formactivationstate":1/.test(one));
+      assert.equal(switched.length, 1, 'one form that is on is enough');
+      assert.equal(on.length, refused ? 1 : 0);
+      const named = (text.match(/form "[^"]*" of contoso_ticket \([^)]*\) was switched off before this teardown.*could not be switched off again/g) || []).map((one) => /"([^"]*)"/.exec(one)[1]);
+      assert.deepEqual(named, on);
+    });
+  }
+});

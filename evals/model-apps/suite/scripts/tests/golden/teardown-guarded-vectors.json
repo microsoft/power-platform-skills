@@ -752,26 +752,29 @@
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
     "isMain": true,
-    "switchesBackOn": true
+    "switchesBackOn": [
+     {
+      "id": "00000000-0000-4000-8000-0000000000b2",
+      "name": "F",
+      "table": "contoso_project",
+      "published": false
+     }
+    ]
    },
    "case": "fetch ok, delete ok",
    "calls": [
     [
-     "queryRecords",
-     "systemform",
-     {
-      "select": [
-       "formid",
-       "formactivationstate"
-      ],
-      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
-      "top": 50
-     }
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
+    ],
+    [
+     "dataverse.get",
+     "/systemforms?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
     ],
     [
      "updateRecord",
      "systemform",
-     "other",
+     "00000000-0000-4000-8000-0000000000b2",
      {
       "formactivationstate": 1
      }
@@ -802,26 +805,29 @@
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
     "isMain": true,
-    "switchesBackOn": true
+    "switchesBackOn": [
+     {
+      "id": "00000000-0000-4000-8000-0000000000b2",
+      "name": "F",
+      "table": "contoso_project",
+      "published": false
+     }
+    ]
    },
    "case": "fetch not found",
    "calls": [
     [
-     "queryRecords",
-     "systemform",
-     {
-      "select": [
-       "formid",
-       "formactivationstate"
-      ],
-      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
-      "top": 50
-     }
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
+    ],
+    [
+     "dataverse.get",
+     "/systemforms?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
     ],
     [
      "updateRecord",
      "systemform",
-     "other",
+     "00000000-0000-4000-8000-0000000000b2",
      {
       "formactivationstate": 1
      }
@@ -846,26 +852,29 @@
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
     "isMain": true,
-    "switchesBackOn": true
+    "switchesBackOn": [
+     {
+      "id": "00000000-0000-4000-8000-0000000000b2",
+      "name": "F",
+      "table": "contoso_project",
+      "published": false
+     }
+    ]
    },
    "case": "fetch fails",
    "calls": [
     [
-     "queryRecords",
-     "systemform",
-     {
-      "select": [
-       "formid",
-       "formactivationstate"
-      ],
-      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
-      "top": 50
-     }
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
+    ],
+    [
+     "dataverse.get",
+     "/systemforms?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
     ],
     [
      "updateRecord",
      "systemform",
-     "other",
+     "00000000-0000-4000-8000-0000000000b2",
      {
       "formactivationstate": 1
      }
@@ -892,26 +901,29 @@
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
     "isMain": true,
-    "switchesBackOn": true
+    "switchesBackOn": [
+     {
+      "id": "00000000-0000-4000-8000-0000000000b2",
+      "name": "F",
+      "table": "contoso_project",
+      "published": false
+     }
+    ]
    },
    "case": "fetch fails with a non-error",
    "calls": [
     [
-     "queryRecords",
-     "systemform",
-     {
-      "select": [
-       "formid",
-       "formactivationstate"
-      ],
-      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
-      "top": 50
-     }
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
+    ],
+    [
+     "dataverse.get",
+     "/systemforms?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
     ],
     [
      "updateRecord",
      "systemform",
-     "other",
+     "00000000-0000-4000-8000-0000000000b2",
      {
       "formactivationstate": 1
      }
@@ -938,26 +950,29 @@
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
     "isMain": true,
-    "switchesBackOn": true
+    "switchesBackOn": [
+     {
+      "id": "00000000-0000-4000-8000-0000000000b2",
+      "name": "F",
+      "table": "contoso_project",
+      "published": false
+     }
+    ]
    },
    "case": "delete conflict",
    "calls": [
     [
-     "queryRecords",
-     "systemform",
-     {
-      "select": [
-       "formid",
-       "formactivationstate"
-      ],
-      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
-      "top": 50
-     }
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
+    ],
+    [
+     "dataverse.get",
+     "/systemforms?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
     ],
     [
      "updateRecord",
      "systemform",
-     "other",
+     "00000000-0000-4000-8000-0000000000b2",
      {
       "formactivationstate": 1
      }
@@ -987,26 +1002,29 @@
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
     "isMain": true,
-    "switchesBackOn": true
+    "switchesBackOn": [
+     {
+      "id": "00000000-0000-4000-8000-0000000000b2",
+      "name": "F",
+      "table": "contoso_project",
+      "published": false
+     }
+    ]
    },
    "case": "delete last main form",
    "calls": [
     [
-     "queryRecords",
-     "systemform",
-     {
-      "select": [
-       "formid",
-       "formactivationstate"
-      ],
-      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
-      "top": 50
-     }
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
+    ],
+    [
+     "dataverse.get",
+     "/systemforms?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
     ],
     [
      "updateRecord",
      "systemform",
-     "other",
+     "00000000-0000-4000-8000-0000000000b2",
      {
       "formactivationstate": 1
      }
@@ -1041,26 +1059,29 @@
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
     "isMain": true,
-    "switchesBackOn": true
+    "switchesBackOn": [
+     {
+      "id": "00000000-0000-4000-8000-0000000000b2",
+      "name": "F",
+      "table": "contoso_project",
+      "published": false
+     }
+    ]
    },
    "case": "delete history not deleted",
    "calls": [
     [
-     "queryRecords",
-     "systemform",
-     {
-      "select": [
-       "formid",
-       "formactivationstate"
-      ],
-      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
-      "top": 50
-     }
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
+    ],
+    [
+     "dataverse.get",
+     "/systemforms?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
     ],
     [
      "updateRecord",
      "systemform",
-     "other",
+     "00000000-0000-4000-8000-0000000000b2",
      {
       "formactivationstate": 1
      }
@@ -2531,16 +2552,8 @@
    "kind": "form",
    "calls": [
     [
-     "queryRecords",
-     "systemform",
-     {
-      "select": [
-       "formid",
-       "formactivationstate"
-      ],
-      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
-      "top": 50
-     }
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
     ],
     [
      "fetchArtifact",
@@ -2569,21 +2582,17 @@
    "kind": "form",
    "calls": [
     [
-     "queryRecords",
-     "systemform",
-     {
-      "select": [
-       "formid",
-       "formactivationstate"
-      ],
-      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
-      "top": 50
-     }
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
+    ],
+    [
+     "dataverse.get",
+     "/systemforms?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
     ],
     [
      "updateRecord",
      "systemform",
-     "other",
+     "00000000-0000-4000-8000-0000000000b2",
      {
       "formactivationstate": 1
      }
@@ -2615,21 +2624,17 @@
    "kind": "form",
    "calls": [
     [
-     "queryRecords",
-     "systemform",
-     {
-      "select": [
-       "formid",
-       "formactivationstate"
-      ],
-      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
-      "top": 50
-     }
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
+    ],
+    [
+     "dataverse.get",
+     "/systemforms?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
     ],
     [
      "updateRecord",
      "systemform",
-     "other",
+     "00000000-0000-4000-8000-0000000000b2",
      {
       "formactivationstate": 1
      }
@@ -2661,16 +2666,12 @@
    "kind": "form",
    "calls": [
     [
-     "queryRecords",
-     "systemform",
-     {
-      "select": [
-       "formid",
-       "formactivationstate"
-      ],
-      "filter": "objecttypecode eq 'contoso_project' and type eq 2",
-      "top": 50
-     }
+     "dataverse.get",
+     "/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
+    ],
+    [
+     "dataverse.get",
+     "/systemforms?$select=formid,name,isdefault,formactivationstate,componentstate&$filter=objecttypecode eq 'contoso_project' and type eq 2"
     ],
     [
      "fetchArtifact",

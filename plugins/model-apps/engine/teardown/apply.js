@@ -1012,12 +1012,12 @@ function createTeardownApply(ports) {
         // intended form (null if absent -> nothing to delete; throws on a residual (entity,type,name) collision
         // -> teardown halts fail-closed rather than delete an arbitrary form).
         const id = await resolveExistingFormId(sdk, { entityLogicalName: target.entity, name: target.name, formType: target.formType, formId: target.formId }, { tableNotInCache: 'fail', pinNotThere: (id) => pinnedFormGone(sdk, id) }); // the table is the runner's to prove (tableProvenGone)
-        return id ? [{ id, name: target.name, entity: target.entity, isMain: target.isMain, ...(target.switchesBackOn ? { switchesBackOn: true } : {}) }] : [];
+        return id ? [{ id, name: target.name, entity: target.entity, isMain: target.isMain, ...(target.switchesBackOn ? { switchesBackOn: target.switchesBackOn } : {}) }] : [];
       },
       async del(sdk, item) {
         // No other form is changed, but for the ones this app's build switched off on a table that goes with them (stock-main-form.js). A form that a
         // table that stays needs is kept (preflight.js) and never comes here.
-        if (item.switchesBackOn) await switchOtherMainFormsOn(sdk, item.entity, item.id);
+        if (item.switchesBackOn) await switchOtherMainFormsOn(sdk, item.entity, item.id, item.switchesBackOn);
         try {
           await sdk.deleteRemoteArtifact('form', item.id);
         } catch (err) {
@@ -1414,6 +1414,10 @@ function createTeardownApply(ports) {
     const deferredForms = [];
     // The tables this run deleted, or found already gone: lower-cased logical names.
     const tablesGone = new Set();
+    // The main forms this run switched on for the delete of their table (stock-main-form.js). The run around the steps switches those of a table that stays
+    // off again, however the steps end (run.js).
+    const switchedOn = [];
+    Object.assign(holder, { switchedOn, tablesGone });
     const provenGone = goneTables(plan, spec); // of a table whose find failed: whether a read then proved it gone, by logical name (tableProvenGone)
     for (const table of facts.gone) provenGone.set(table, true); // proven before the first step, by the same read (preflight.js goneTable)
     const settleDeferredForms = async () => {
@@ -1481,7 +1485,7 @@ function createTeardownApply(ports) {
         try {
           const prepared = pageResolutions.get(step);
           if (prepared && prepared.error) throw prepared.error;
-          const asked = facts.switchesBackOn.has(step) ? { ...step, target: { ...step.target, switchesBackOn: true } } : step;
+          const asked = facts.switchesBackOn.has(step) ? { ...step, target: { ...step.target, switchesBackOn: switchedOn } } : step;
           resolved = prepared ? prepared.resolved : stillGone(step, await guard.effect('read', () => findStep(sdk, asked, handler, provenGone)), provenGone);
         } catch (resolveErr) {
           // Resolving forms/charts/views filters by an entity's typecode; if that entity was never created (partial build) or is already gone, Dataverse answers 400
