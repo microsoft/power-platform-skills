@@ -13,7 +13,7 @@ const ENGINE = path.join(__dirname, '..', '..', 'plugins', 'model-apps', 'engine
 const engine = (file) => require(path.join(ENGINE, ...file.split('/')));
 const SCHEMA = require('./manifest-schema.json');
 
-const CONTRACT = { name: 'app-builder-hosting', major: 1, minor: 0 };
+const CONTRACT = { name: 'app-builder-hosting', major: 1, minor: 1 };
 // The bounds of the contract for what a host shows and keeps. The engine has no such numbers; it owns only the last limit below.
 const HOST_LIMITS = { approvalSeconds: 900, warnings: 50, warningCharacters: 1000, listEntries: 100 };
 const CODE_ROLES = ['engine', 'sdk', 'compiler'];

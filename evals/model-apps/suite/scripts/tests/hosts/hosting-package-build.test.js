@@ -102,8 +102,8 @@ test('a manifest is held to the contract, in its form and beyond it', () => {
     [(m) => { artifact(m, 'notices').id = 'engine'; }, /two artifacts are called engine/],
     [(m) => { artifact(m, 'notices').file = 'ENGINE/engine.js'; }, /two artifacts are the file engine\/engine\.js/],
     [(m) => { m.operations.push({ ...op(m, 'spec.lint'), id: 'app.extend.plan' }); }, /app\.extend\.plan is an operation of the host, never of the package/],
-    [(m) => { m.contract.minor = 1; m.operations.push({ ...op(m, 'spec.lint'), id: 'run.follow' }); }, /run\.follow is an operation of the host/],
-    [(m) => { m.operations.push({ ...op(m, 'spec.lint'), id: 'app.publish' }); }, /app\.publish is no operation of contract 1\.0/],
+    [(m) => { m.contract.minor += 1; m.operations.push({ ...op(m, 'spec.lint'), id: 'run.follow' }); }, /run\.follow is an operation of the host/],
+    [(m) => { m.operations.push({ ...op(m, 'spec.lint'), id: 'app.publish' }); }, /app\.publish is no operation of contract 1\.1/],
     [(m) => { m.operations = m.operations.filter((o) => o.id !== 'app.plan'); }, /app\.plan is missing/],
     [(m) => { m.operations.push(op(m, 'spec.lint')); }, /spec\.lint is listed twice/],
     [(m) => { op(m, 'data.add').kind = 'read'; }, /data\.add: its kind is not what the engine declares/],
@@ -125,7 +125,7 @@ test('a manifest is held to the contract, in its form and beyond it', () => {
     [(m) => { m.requires = ['capability:resume']; }, /capability:resume/],
   ]) assert.match(with_(change), said);
   // What a later minor adds and does not require is passed over, and what is known is still held to the engine.
-  const later = (m) => { m.contract.minor = 1; m.operations.push({ ...op(m, 'spec.lint'), id: 'app.publish' }); };
+  const later = (m) => { m.contract.minor += 1; m.operations.push({ ...op(m, 'spec.lint'), id: 'app.publish' }); };
   assert.equal(with_(later), '');
   assert.match(with_((m) => { later(m); m.requires = ['operation:app.publish']; }), /requires operation:app\.publish/);
   assert.match(with_((m) => { later(m); op(m, 'app.build').state = 'callable'; }), /app\.build: its state is not/);

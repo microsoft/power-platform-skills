@@ -3,7 +3,7 @@
   "contract": {
     "name": "app-builder-hosting",
     "major": 1,
-    "minor": 0
+    "minor": 1
   },
   "cases": [
     {
@@ -100,11 +100,19 @@
         "spec.render"
       ],
       "state": "partly",
-      "missing": "a finding has a code and a path, and no useful text yet; `normalized` is not answered yet",
+      "missing": "a finding says in fixed words what is wrong and what to do, but not every check has words of its own yet: the others are answered with a general sentence and the place. `normalized` is not answered yet",
       "tests": [
         {
           "file": "evals/model-apps/suite/scripts/tests/hosts/hosting-package-schema.test.js",
           "test": "real answers of a spec that is wrong in many ways, and of one a hosted build would refuse, fit it"
+        },
+        {
+          "file": "evals/model-apps/suite/engine/tests/finding-text.test.js",
+          "test": "the rule and the place are the ones of the mistake: repeated messages, names that read like messages, and keys that are somebody's own"
+        },
+        {
+          "file": "evals/model-apps/suite/engine/tests/finding-text.test.js",
+          "test": "every rule the gates name has words, every rule with words is named, and the messages that name none are the listed ones"
         }
       ]
     },
@@ -140,7 +148,7 @@
         "data.plan"
       ],
       "state": "partly",
-      "missing": "shown for data.plan: a plan with a read that was refused, failed or was cut is undecided and has no approval. The other plans are not open",
+      "missing": "shown for data.plan, which is open, and for the teardown preview, which is built and not open. app.plan is not open, and nothing is shown for it",
       "tests": [
         {
           "file": "evals/model-apps/suite/scripts/tests/build/data-plan-live.test.js",
@@ -149,6 +157,10 @@
         {
           "file": "evals/model-apps/suite/scripts/tests/build/data-plan-live.test.js",
           "test": "a later page of the rows: read when it comes, not decided when it fails, leaves the environment or answers a row nothing asked for"
+        },
+        {
+          "file": "evals/model-apps/suite/scripts/tests/teardown/teardown-plan-hosted.test.js",
+          "test": "no read that is refused, fails, is cut off, malformed or contradicts itself ends in a digest, and each is named"
         }
       ]
     },
@@ -227,8 +239,13 @@
       "appliesTo": [
         "app.teardown.plan"
       ],
-      "state": "open",
-      "missing": "no operation it applies to is open yet: app.teardown.plan"
+      "state": "partly",
+      "missing": "the preview is built, and shown here with its cell open; as shipped the cell is closed, and an app with a table stays undecided, since nothing proves who made the table. There is no choice yet of what to take as well or to leave",
+      "tests": [
+        {
+          "file": "evals/model-apps/suite/scripts/tests/teardown/teardown-plan-hosted.test.js"
+        }
+      ]
     },
     {
       "id": "C47",
@@ -238,7 +255,7 @@
         "data.add"
       ],
       "state": "partly",
-      "missing": "a row with a status reason that exists is not planned yet; the plan stops at its table",
+      "missing": "the plan is held to the real step, and a status reason that exists is planned. The step does not look a reason up itself, so a host has to hand it the ones that were approved, and a hosted data.add is not open",
       "tests": [
         {
           "file": "evals/model-apps/suite/scripts/tests/build/data-plan-live.test.js"
