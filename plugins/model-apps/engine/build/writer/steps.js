@@ -84,7 +84,12 @@ const BUILD_STEPS = Object.freeze([
 // Whether the invocation's own creates made something the solution's creation record lists; a run that made nothing loads and sends nothing for it.
 const hasCreations = ({ createdTables }) => createdTables instanceof Set && creationsOf(createdTables).created.length > 0;
 
+// The workspace's note that the record is saved and not published, where the host keeps one and there is one: a finished build that made nothing publishes it then.
+const savedRecordOf = ({ ports, opts }, { sol }) => (ports && ports.unpublishedRecord && opts.env
+  ? ports.unpublishedRecord.open({ workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env, solution: sol.uniqueName }) : undefined);
+
 async function driveBuildSteps(steps, callInputs, attemptState) {
+  let owed;
   try {
     for (const { id, run } of steps) {
       const pending = run(callInputs, attemptState);
@@ -93,6 +98,7 @@ async function driveBuildSteps(steps, callInputs, attemptState) {
       if (id === 'data-model' && hasCreations(attemptState)) await require('./creation-record.js').saveCreations(callInputs, attemptState);
     }
     if (hasCreations(attemptState)) await require('./creation-record.js').finishCreations(callInputs, attemptState);
+    else if ((owed = savedRecordOf(callInputs, attemptState))) await require('./creation-record.js').publishSaved(callInputs, attemptState, owed);
   } catch (err) {
     settleHaltDebts(err, attemptState.owed);
     // What the attempt made before it stopped - unless the stop says that nothing may be sent or published after it.

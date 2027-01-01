@@ -4,7 +4,7 @@
 // and what it does with a row that is not its own or that it cannot write.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { claimForApp, finishCreations, madeApp, saveCreations } = require('../../../../../plugins/model-apps/engine/build/writer/creation-record.js');
+const { claimForApp, finishCreations, madeApp, publishSaved, saveCreations } = require('../../../../../plugins/model-apps/engine/build/writer/creation-record.js');
 const { noteCreation, noteAppJudged, noteAppCreated } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
 const { sha256Hex } = require('../../../../../plugins/model-apps/engine/support/sha256.js');
 
@@ -21,7 +21,7 @@ function environment({ organization = ORG, before = () => undefined } = {}) {
   const sent = [];
   let version = 0;
   const next = () => `W/"${version += 1}"`;
-  const env = { rows, sent, before, apps: new Map(), published: [] };
+  const env = { rows, sent, before, apps: new Map(), published: [], waits: [], notes: new Map() };
   env.lose = () => { for (const row of rows.values()) Object.assign(row, { saved: row.live, savedVersion: next(), version: row.savedVersion }); };
   const answer = async (view, method, path, body, options) => {
     sent.push({ method, path, view });
@@ -61,6 +61,9 @@ function environment({ organization = ORG, before = () => undefined } = {}) {
   env.sdk = { dataverse: client('solution') };
   env.provision = { dataverse: client('plain'), findArtifact: async (_, { uniqueName }) => env.apps.get(uniqueName) || null };
   env.record = () => { assert.equal(rows.size, 1, 'one record in the solution'); return JSON.parse(Buffer.from([...rows.values()][0].saved, 'base64').toString('utf8')); };
+  // One workspace's note, as engine/state/unpublished-record.js keeps it.
+  env.note = { keep: (place) => { env.notes.set('note', { organization: place.organization, solution: place.solution }); return true; }, drop: () => env.notes.delete('note'), read: () => env.notes.get('note') || null };
+  env.live = () => JSON.parse(Buffer.from([...rows.values()][0].live, 'base64').toString('utf8')).entries.map((e) => e.name);
   env.entries = () => Object.fromEntries(env.record().entries.map((e) => [`${e.kind} ${e.name}`, e.app]));
   return env;
 }
@@ -74,9 +77,12 @@ function build(env, { appName = 'contoso_tasks', phases = ['data-model', 'app-sh
   const run = guid(runs += 1);
   const callInputs = {
     spec: { solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' }, app: { name: 'Tasks', uniqueName: appName } },
-    opts: { warn: (m) => warnings.push(m) },
+    opts: { warn: (m) => warnings.push(m), env: 'https://contoso.crm.dynamics.com' },
     sdk: env.sdk, provision: env.provision, has: (phase) => phases.includes(phase),
-    ports: { clock: { now }, entropy: { uuid: () => run }, hash: { sha256Hex } },
+    ports: {
+      clock: { now, sleep: async (ms) => { env.waits.push(ms); if (env.whileWaiting) env.whileWaiting(); } }, entropy: { uuid: () => run }, hash: { sha256Hex },
+      leases: { workspaceOf: () => 'workspace' }, unpublishedRecord: { open: () => env.note },
+    },
   };
   const state = { createdTables, sol: callInputs.spec.solution, solutionId: SOLUTION, result: { created: {} } };
   return {
@@ -98,6 +104,8 @@ function build(env, { appName = 'contoso_tasks', phases = ['data-model', 'app-sh
     },
     findApp(id) { state.result.created.app = id; },
     finish: (how) => finishCreations(callInputs, state, how),
+    // A finished build that created nothing, where the workspace has the note.
+    finishIdle: (solutionId = SOLUTION) => publishSaved(callInputs, { ...state, solutionId }, env.note),
   };
 }
 const METHODS = (sent) => sent.map(({ method, path }) => `${method} ${path === '/PublishXml' ? 'publish' : path.includes('RetrieveUnpublished') ? 'saved' : path.startsWith('/webresourceset') ? 'record' : path.replace(/[?(].*/, '')}`);
@@ -316,10 +324,10 @@ test('a record that is not this build\u2019s to write stays byte for byte, with 
   }
 });
 
-test('a name that another web resource has, and an account that may not write one, end it with one warning and no second try', async () => {
+test('a name that another web resource has ends it with one warning and no second try; an account that may not write one is told nothing, as nothing follows', async () => {
   for (const [answer, words] of [
-    [{ status: 400, body: { error: { code: '0x8004f115' } } }, /another web resource has the name/],
-    [{ status: 403, body: { error: { code: '0x80040220' } } }, /may not create or change web resources/],
+    [{ status: 400, body: { error: { code: '0x8004f115' } } }, [/another web resource has the name/]],
+    [{ status: 403, body: { error: { code: '0x80040220' } } }, []],
   ]) {
     const env = environment({ before: (method, path) => (method === 'POST' && path === '/webresourceset' ? answer : undefined) });
     const b = build(env);
@@ -328,11 +336,10 @@ test('a name that another web resource has, and an account that may not write on
     await b.createApp(guid(21));
     await b.finish();
     assert.equal(METHODS(env.sent).filter((m) => m === 'POST record').length, 1);
-    assert.deepEqual([b.warnings.length, env.rows.size], [1, 0]);
-    assert.match(b.warnings[0], words);
+    assert.deepEqual([b.warnings.length, env.rows.size], [words.length, 0]);
+    words.forEach((w, i) => assert.match(b.warnings[i], w));
   }
 });
-
 test('a copy that came in with an import is another row: this organization starts its own', async () => {
   const [here, there] = [environment(), environment({ organization: guid(9) })];
   for (const env of [here, there]) { const b = build(env); b.made('table', guid(11), 'contoso_task'); await b.save(); }
@@ -369,24 +376,99 @@ test('a write that fails is tried again at the next checkpoint, and warned of on
   await c.finish();
   await c.finish();
   assert.equal(c.warnings.length, 1);
-  assert.match(c.warnings[0], /may be incomplete.*The app itself is not affected/);
+  assert.match(c.warnings[0], /^The app builder's list of what it created in solution "ContosoTasks" \(web resource \w+\) could not be completed \(a request for it got no answer\); that does not affect your app and needs nothing from you\.$/);
 });
 
-test('a publish that is refused, or after which the list does not read back, is one warning: the list may be incomplete', async () => {
-  for (const spoil of [() => ({ status: 500, body: { error: { code: '0x80071151' } } }), () => ({ status: 204, body: undefined })]) {
-    const env = environment({ before: (method, path) => (path === '/PublishXml' ? spoil() : undefined) });
-    const b = build(env);
-    b.made('table', guid(11), 'contoso_task');
-    await b.save();
-    await b.createApp(guid(21));
-    await b.finish();
-    assert.equal(METHODS(env.sent).filter((m) => m === 'POST publish').length, 1, 'sent once');
-    await b.finish();
-    assert.equal(b.warnings.length, 1);
-    assert.match(b.warnings[0], /may be incomplete/);
+// A second build of the app of guid(21), with one new table saved and not yet published; `before` answers from here on.
+async function withSavedTable(before) {
+  const env = environment();
+  const first = build(env, { judged: guid(21) });
+  first.made('table', guid(11), 'contoso_task');
+  await first.save();
+  await first.finish();
+  const b = build(env, { judged: guid(21) });
+  b.made('table', guid(12), 'contoso_note');
+  await b.save();
+  b.findApp(guid(21));
+  assert.equal(env.notes.size, 1, 'noted at once: the run may be killed before its end');
+  env.before = before;
+  return { env, b, from: env.sent.length };
+}
+const LOCKED = { status: 429, body: { error: { code: '0x80071151', message: 'Cannot start another [Publish] because there is a previous [PublishAll] running.' } } };
+
+test('a publish refused while somebody publishes is sent once more, ten seconds later, after a look whether what was saved is still there', async () => {
+  let refusals = 1;
+  const { env, b, from } = await withSavedTable((method, path) => (path === '/PublishXml' && (refusals -= 1) >= 0 ? LOCKED : undefined));
+  env.whileWaiting = env.lose;
+  await b.finish();
+  assert.deepEqual(METHODS(env.sent.slice(from)), [...READ, 'POST publish', ...READ, 'PATCH record', 'POST publish', 'GET record'], 'what was lost while it waited is written again');
+  assert.deepEqual(env.waits, [10000]);
+  assert.deepEqual([env.live(), b.warnings, env.notes.size], [['contoso_task', 'contoso_note'], [], 0]);
+});
+
+test('refused twice it is left, with one sentence; the next build that makes nothing publishes it, and the one after that sends nothing', async () => {
+  const { env, b } = await withSavedTable((method, path) => (path === '/PublishXml' ? LOCKED : undefined));
+  await b.finish();
+  await b.finish();
+  assert.equal(b.warnings.length, 1);
+  assert.match(b.warnings[0], /^The app builder's list of what it created in solution "ContosoTasks" \(web resource \w+\) is saved but not published \(something else was being published\); that does not affect your app, and the next build from this folder publishes it\.$/);
+  assert.deepEqual([env.live(), env.notes.size, env.waits], [['contoso_task'], 1, [10000]], 'one wait, also when the build starts again');
+
+  const still = build(env, { judged: guid(21) });
+  await still.finishIdle();
+  assert.deepEqual([env.live(), env.notes.size, still.warnings], [['contoso_task'], 1, []], 'still refused: it stays owed, and is not said again');
+
+  env.before = () => undefined;
+  const next = build(env, { judged: guid(21) });
+  const from = env.sent.length;
+  await next.finishIdle();
+  assert.deepEqual(METHODS(env.sent.slice(from)), [...READ, 'POST publish', 'GET record']);
+  assert.deepEqual([env.live(), env.notes.size, next.warnings], [['contoso_task', 'contoso_note'], 0, []]);
+  const { length } = env.sent;
+  await build(env).finishIdle();
+  assert.equal(env.sent.length, length);
+});
+
+test('what the note speaks of may be settled or gone: then it is dropped, and nothing is published', async () => {
+  const cases = {
+    'somebody published it': [(env) => { for (const row of env.rows.values()) row.live = row.saved; }, READ],
+    'somebody deleted it': [(env) => env.rows.clear(), ['GET record']],
+    'it is managed now': [(env) => { for (const row of env.rows.values()) row.ismanaged = true; }, READ],
+    'the solution was made again': [() => {}, [], guid(3)],
+  };
+  for (const [name, [change, sent, solutionId]] of Object.entries(cases)) {
+    const { env, from } = await withSavedTable();
+    env.before = () => undefined;
+    change(env);
+    const b = build(env, { judged: guid(21) });
+    await b.finishIdle(solutionId);
+    assert.deepEqual([METHODS(env.sent.slice(from)), env.notes.size, b.warnings], [sent, 0, []], name);
   }
 });
 
+test('a build that makes something publishes what an earlier one left, also from another folder', async () => {
+  const { env, b } = await withSavedTable((method, path) => (path === '/PublishXml' ? LOCKED : undefined));
+  await b.finish();
+  env.notes.clear();
+  env.before = () => undefined;
+  const other = build(env, { judged: guid(21) });
+  other.made('table', guid(13), 'contoso_team');
+  await other.save();
+  other.findApp(guid(21));
+  await other.finish();
+  assert.deepEqual(env.live(), ['contoso_task', 'contoso_note', 'contoso_team']);
+});
+
+test('a publish that fails otherwise, or after which the list does not read back, is sent once and is one warning; one this account may not send is none', async () => {
+  for (const [answer, warnings, owed] of [[{ status: 500, body: { error: { code: '0x80040216' } } }, 1, 1], [{ status: 204, body: undefined }, 1, 1], [{ status: 403, body: { error: { code: '0x80040220' } } }, 0, 0]]) {
+    const { env, b, from } = await withSavedTable((method, path) => (path === '/PublishXml' ? answer : undefined));
+    await b.finish();
+    await b.finish();
+    assert.deepEqual([METHODS(env.sent.slice(from)).filter((m) => m === 'POST publish').length, env.waits], [answer.status === 403 ? 1 : 2, []], 'once each time the run asks for it, with no wait');
+    assert.deepEqual([b.warnings.length, env.notes.size], [warnings, owed]);
+    if (warnings) assert.match(b.warnings[0], /is saved but not published/);
+  }
+});
 test('a run that ends on a stop after which nothing may be sent sends nothing for it, and says that the list may be incomplete', async () => {
   const env = environment();
   const b = build(env, { judged: guid(21) });
@@ -396,7 +478,7 @@ test('a run that ends on a stop after which nothing may be sent sends nothing fo
   const { length } = env.sent;
   await b.finish({ send: false });
   assert.deepEqual([env.sent.length, b.warnings.length], [length, 1]);
-  assert.match(b.warnings[0], /may be incomplete: the build stopped/);
+  assert.match(b.warnings[0], /could not be completed \(the build stopped first\)/);
 });
 
 test('the record never holds a build up: once its requests have taken twenty seconds together, no more are sent', async () => {

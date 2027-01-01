@@ -230,7 +230,8 @@ The durable `<app>_pagemanifest` web resource carries page semantics across down
 `<prefix>_buildrecord_<8 hex digits>` (shown as "App builder: list of what it created"), with the ids of the tables, lookups, N:N
 relationships, process flows and apps whose create the service acknowledged, each with the app it was made for. It is evidence for a later
 removal and no more: no app uses it, a build goes on without it, and no command reads it yet. A teardown leaves it behind. It is published when the
-build ends, by itself. It can lack entries, so a missing one means "not known", never "not ours".
+build ends, by itself; where somebody else's publish stands in the way, once more after ten seconds, and else by the next build from that
+workspace, even one that changes nothing. It can lack entries, so a missing one means "not known", never "not ours".
 See `engine/contract/creation-record.js` and `engine/build/writer/creation-record.js`.
 
 **Existing button state (`commandStates[]`, run 2 only):** a full build with `--publish` reads every

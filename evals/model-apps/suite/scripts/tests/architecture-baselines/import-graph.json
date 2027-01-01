@@ -637,6 +637,7 @@
       "engine/state/page-ownership-records.js": 0,
       "engine/state/page-publish-records.js": 0,
       "engine/state/record-lease.js": 0,
+      "engine/state/unpublished-record.js": 0,
       "engine/state/web-resource-records.js": 0,
       "engine/state/workspace-binding.js": 0,
       "engine/state/workspace-manifest.js": 0,

@@ -221,6 +221,13 @@ function nodeWriterPorts() {
       }
       return require('../../engine/state/first-build-tables.js').openFirstBuildTables({ ...node, account: require('./first-build-account.js') }, opts);
     } }),
+    // One look at the disk tells a build that made nothing that no publish of the creation record is owed; it then loads nothing for it. The name is unpublished-record.js fileOf's.
+    unpublishedRecord: Object.freeze({ open: (opts) => {
+      if (!opts.create) {
+        try { files.lstat(files.join(opts.workspaceDir, `creation-record-unpublished.${String(opts.solution).toLowerCase()}.json`)); } catch { return undefined; }
+      }
+      return require('../../engine/state/unpublished-record.js').openUnpublishedRecord(node, opts);
+    } }),
     // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),

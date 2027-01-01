@@ -3,9 +3,13 @@
 // what the environment then holds as made by it, and a build that makes nothing sends nothing for it and leaves it alone.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
+const { nodePorts } = require('../../../../../../plugins/model-apps/scripts/host/node/ports.js');
+const { fileOf, openUnpublishedRecord } = require('../../../../../../plugins/model-apps/engine/state/unpublished-record.js');
 
 const table = (name) => ({ schemaName: `contoso_${name}`, displayName: name, pluralName: `${name}s`, primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] });
 const specOf = (app, tables, more = {}) => ({
@@ -68,4 +72,34 @@ test('what builds of two apps made in one solution, each under its app; a rebuil
     ['app', 'contoso_second', appId('Second')],
   ], 'the table the second app only uses stays the first app\u2019s');
   assert.deepEqual([entries[3].table, entries[3].column], ['contoso_task', 'contoso_projectid']);
+});
+
+test('a record an earlier build saved and could not publish is published by the next build from its workspace, which makes nothing; the one after that sends nothing', async () => {
+  const org = createLifecycleOrg({ webResourceLayers: true });
+  const harness = createLifecycleHarness(org, makeTempDir('creation-record-owed-'));
+  const build = async () => {
+    const step = await harness.measure(() => harness.build(first, { sampleData: false }));
+    if (step.error) throw step.error;
+    assert.equal(step.value.result.ok, true, JSON.stringify(step.value.result.error || step.value.result.errors));
+    return forRecord(org, step.mark);
+  };
+  await build();
+  const noteFile = path.join(harness.workspaceDir, fileOf('ContosoRecord'));
+  assert.equal(fs.existsSync(noteFile), false, 'published, so nothing is owed');
+
+  // What such a build leaves: one more entry in the saved layer, and the note.
+  const [row] = recordRows(org);
+  const { organization, solution, entries, ...rest } = JSON.parse(Buffer.from(row.content, 'base64').toString('utf8'));
+  const added = { ...entries[0], id: '00000000-0000-4000-8000-00000000000a', name: 'contoso_late' };
+  const res = await harness.client.patch(`${org.origin}/api/data/v9.2/webresourceset(${row.webresourceid})`, { content: Buffer.from(JSON.stringify({ ...rest, organization, solution, entries: [...entries, added] })).toString('base64') });
+  assert.ok(res.status >= 200 && res.status < 300);
+  const note = openUnpublishedRecord(nodePorts(), { workspaceDir: harness.workspaceDir, environment: org.origin, solution: 'ContosoRecord' });
+  assert.equal(note.keep({ organization, solution }), true);
+  assert.equal(openUnpublishedRecord(nodePorts(), { workspaceDir: harness.workspaceDir, environment: 'https://fabrikam.crm.dynamics.com', solution: 'ContosoRecord' }).read(), null, 'another environment\u2019s note says nothing');
+
+  assert.deepEqual(await build(), ['GET', 'GET', 'publish', 'GET']);
+  assert.equal(fs.existsSync(noteFile), false);
+  org.loseSaved('webresourceset', row.webresourceid);
+  assert.match(Buffer.from(recordRows(org)[0].content, 'base64').toString('utf8'), /contoso_late/, 'it is what is published');
+  assert.deepEqual(await build(), []);
 });
