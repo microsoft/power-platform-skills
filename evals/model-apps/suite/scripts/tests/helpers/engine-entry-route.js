@@ -10,7 +10,7 @@
 //     abort signal), answer a token named for the audience it was asked for, so a request carrying another audience's token is visible
 //     on the wire;
 //   - the sign-in check sends its WhoAmI through the engine bootstrap's request, answered by the same organisation (as
-//     host/dataverse-auth.js preflightAuth does over the command's own transport); the provisioned languages are [1033];
+//     host/dataverse-auth.js preflightAuth does over the command's own transport); the provisioned languages are [1033], unless a test names others (`languages`);
 //   - an apply whose spec grants reads its grant admission's facts on the command's own transport too, before the root exists
 //     (engine/build/grant-admission.js): those GETs alone are answered (by `answer`, then the organisation) and kept in `admissionReads`.
 // What the command would make itself (its SDK, its HTTP client) stays the build-command harness's double, which notes or throws.
@@ -41,7 +41,7 @@ const tokenFor = (audience) => `token-for-${String(audience).replace(/[^a-z0-9.]
  * @param {{ org?: object, answer?: (req: object, text: string|undefined) => (object|null|Promise<object|null>) }} [options]
  *   `answer`: answers a request before the organisation does (null to let it)
  */
-function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
+function engineEntryOver(t, { org = makeOrg(), answer = null, languages = [1033] } = {}) {
   const wire = [];
   const bridge = inMemoryHttps(async (req) => {
     const text = req.body === undefined ? undefined : req.body.toString('utf8');
@@ -96,7 +96,7 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
     ...realAuth,
     dataverseRequest: async (env, method, apiPath, body, options) => { if (method === 'GET' && isAdmissionRead(apiPath, org)) return admissionRead(env, apiPath, options); if (apiPath !== 'WhoAmI' || !ROUTES.admits(apiPath)) throw new Error(`${method} ${apiPath} is not the command's to send on the engine route`); signIn.push('WhoAmI'); return whoAmI(env); },
     preflightAuth: async (env, deps) => { signIn.push('auth'); await deps.request(env, 'GET', 'WhoAmI', null, { includeHeaders: true, ...(deps.transport || {}) }); return { ok: true }; },
-    readProvisionedLanguages: async () => { languageReads.push('provisioned'); return [1033]; },
+    readProvisionedLanguages: async () => { languageReads.push('provisioned'); return [...languages]; },
   };
   // The command over the real body, with the engine host's module answered by the fixture loaded over the socket. The result main() prints
   // is kept, and the process exit that follows it is thrown the way the harness's sandbox throws it (helpers/cli-harness.js): the real
@@ -139,8 +139,8 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
 const PUBLISH = ['--publish', '--non-interactive'];
 
 // One run from main() on the engine route, the product's own selection for an apply; `result` settled.
-async function mainRun(t, spec, { argv = PUBLISH, folder, modules, orgOf = makeOrg(), answer = null } = {}) {
-  const route = engineEntryOver(t, { org: orgOf, answer });
+async function mainRun(t, spec, { argv = PUBLISH, folder, modules, orgOf = makeOrg(), answer = null, languages } = {}) {
+  const route = engineEntryOver(t, { org: orgOf, answer, languages });
   const started = route.main(spec, { argv, ...(folder ? { folder } : {}), ...(modules ? { modules } : {}) });
   const settled = await started.result;
   return { route, ...started, settled };

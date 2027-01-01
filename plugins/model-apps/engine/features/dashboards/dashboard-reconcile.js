@@ -93,7 +93,7 @@ const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 const identity = () => require('../../contract/creates-identity.js');
 const { rootCreateAcknowledged: storeRootCreateAcknowledged, dashboardCreateAcknowledged } = require('../../managed/binding-facts.js');
 const { CREATION_RECORD_UNSETTLED, PUBLICATION_UNVERIFIED, PUBLICATION_REFUSED } = require('../../managed/managed-feature-contract.js');
-const { readSystemFormPublication, readSystemFormRootPresence, systemFormRootLayerSha256, dashboardLayerHashes, dashboardProofLanguage, dashboardInSeveralLanguages } = require('../../managed/systemform-published.js');
+const { readSystemFormPublication, readSystemFormRootPresence, systemFormRootLayerSha256, dashboardLayerHashes, dashboardProofLanguage } = require('../../managed/systemform-published.js');
 const { normalizeLanguageCode } = require('../../contract/app-spec.js');
 const { LAYER_READERS } = require('../../managed/layer-readers.js');
 
@@ -1107,6 +1107,9 @@ async function resolveDashboard(s, committed, pending) {
     throw stop('dashboard-unreadable', `dashboard "${key}" changed while it was read; nothing was sent, run again`);
   }
 
+  // Before any part is compared with the spec: what was changed is not judged as the spec's or not while it could go live with what is owed.
+  if (!pending && owes(committed)) owedRules().refuseChangedWhileOwed(s, pub, committed);
+
   const components = live.components || [];
   const occurrences = new Map();
   components.forEach((c, i) => occurrences.set(bareId(c.id), [...(occurrences.get(bareId(c.id)) || []), i]));
@@ -1240,11 +1243,10 @@ async function withIntended(s, r) {
   return { ...r, tileLanguages, intended, captionEdits, ...(createDraft ? { createDraft } : {}) };
 }
 
-/**
- * Whether the committed group owes a publish its proof was not made in the language of this build for. What is owed is a hash in that other language (or, for
- * an earlier release's proof, in all of them), so it is paid before the dashboard is proved again in this one: afterwards nothing could say what was owed.
- */
-const owesInAnotherLanguage = (group, languageCode) => !!group && !!group.publication && group.publication.state === 'owed' && !provedIn(group, languageCode);
+// What a publish still owed means for a dashboard (owed-dashboard.js), loaded only where one is: whether its saved row changed since it was proved, and is live.
+const owes = (group) => !!group && !!group.publication && group.publication.state === 'owed';
+const owedRules = () => require('./owed-dashboard.js').createOwedRules({ projectDashboard, preservationMatches, committedProjectionInput, savedSnapshot, stop, provedIn });
+const owesInAnotherLanguage = (group, languageCode) => owes(group) && !provedIn(group, languageCode);
 
 /** A dashboard no id names that is not there: it is created under its catalog id, every tile a catalog child of it. */
 function resolveCreate(s, id, pending) {
@@ -1291,10 +1293,6 @@ function planDashboard(s, resolution, committed) {
     // a read never makes a debt. Otherwise the group is (re)bound without a content write.
     // A proof that is not one in this build's language is recorded again, which writes only the binding store.
     if (!r.pending && recorded && rootSame && declared && committed.proof.savedSha256 === savedSha && provedIn(committed, s.languageCode)) return { noop: true };
-    // A publish is owed, and the saved row is not the one it was proved of: what was proved stays what is owed, so the publish below finds the change and stops
-    // over it. Proved again now, a caption somebody changed in another language since would pass for proved, and go live. In one language the hash owed says it.
-    const owedIn = !r.pending && committed && committed.publication && committed.publication.state === 'owed' ? dashboardProofLanguage(committed) : null;
-    if (owedIn !== null && declared && committed.proof.savedSha256 !== savedSha && dashboardInSeveralLanguages(r.pub, owedIn)) return { noop: true };
   }
   const tiles = plannedTiles(r);
   const children = r.entries.map((e) => ({ kind: TILE_KIND, key: e.tileKey, namespaceParentId: r.id, id: e.controlId, associationSha256: associationOf(e.tileKey, e.component.type, e.place) }));
@@ -1624,7 +1622,7 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
   let publication = notNeeded;
   if (plannedPub && plannedPub.state === 'owed') {
     publication = live ? notNeeded : { scope, state: 'owed', desiredSha256: desiredSha, dispatchToken: null };
-  } else if (committed && committed.publication && committed.publication.state === 'owed' && !live) {
+  } else if (owes(committed) && !live && !(committed.proof.savedSha256 !== savedSha && owedRules().layersAgreeWhole(s, pub, committed))) {
     // What an earlier release's proof owes was hashed as that release compares the layers; owed of the same saved row, it is taken over as this proof does.
     const owed = committed.publication.desiredSha256;
     publication = { ...committed.publication, desiredSha256: owed === dashboardLayerHashes(pub, dashboardProofLanguage(committed)).savedSha256 ? desiredSha : owed };

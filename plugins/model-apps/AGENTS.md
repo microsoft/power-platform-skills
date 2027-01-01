@@ -4094,7 +4094,10 @@ language and no more, and a publish ships every caption saved. So for a dashboar
 agree in every language the published read carries (`whollyPublished`): a changed saved row is never published, a translation somebody
 saved after the proof included, and a debt is taken for paid without a send only when the second holds. A publish owed by a proof in
 ANOTHER language than this build's is paid before the dashboard is settled (`owesInAnotherLanguage`); while it cannot be, nothing of the
-dashboard is settled, as the new proof could not say what is owed. That comparison is the
+dashboard is settled, as the new proof could not say what is owed. A saved row that changed since the proof while its publish is
+owed stops the build before anything is recorded or sent, whatever the spec declares (`owed-dashboard.js`, `refuseChangedWhileOwed`): proved
+again it would pass for the build's. It does not stop where the change is live already (`layersAgreeWhole`): both layers read the same, or the
+change shows on both and what the published read leaves out is what was proved. Then the dashboard is proved afresh, and nothing is owed. That comparison is the
 PUBLICATION VIEW only: it decides whether a publish is live, and no certification, binding or proof uses it.
 Live, an adopted form's saved read also gave a base-language sub-grid caption that its published read, under the
 SAME `@odata.etag`, did not, so no publish of its table confirmed. When every unconfirmed read's saved hash still

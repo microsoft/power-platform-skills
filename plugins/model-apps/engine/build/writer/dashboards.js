@@ -228,7 +228,12 @@ async function dashboardsPhase(callInputs, attemptState) {
             return !!(pub && pub.withheld);
           };
           // Owed in another language than this build's: paid first, in the language it was proved in, and while it is owed nothing of the dashboard is settled.
-          if (bound && !bound.pending && owesInAnotherLanguage(bound.committed, provision.languageCode) && await payOwed(bound.committed.root.id)) {
+          const payFirst = async () => {
+            let unchanged = true;
+            try { unchanged = await require('../../features/dashboards/owed-dashboard.js').savedAsLastProved(requestClientOf(workspaceScope.currentSdk), bound.committed); } catch { /* not read: the publish reads it again, and says so */ }
+            return unchanged && await payOwed(bound.committed.root.id);
+          };
+          if (bound && !bound.pending && owesInAnotherLanguage(bound.committed, provision.languageCode) && await payFirst()) {
             result.created.dashboards[dash.name] = bound.committed.root.id;
             return;
           }

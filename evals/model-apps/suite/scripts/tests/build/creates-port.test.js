@@ -445,6 +445,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 813 with engine/features/dashboards/dashboard-false-refusals.js, the second look at a dashboard an earlier release refused: a lazy edge, taken only for
 // such an entry of the record - no stable-identity module.
 // 814 with engine/contract/status-reason-texts.js, which status reason a text names: a lazy edge, taken only for a spec that declares some - no stable-identity module.
+// 815 with engine/features/dashboards/owed-dashboard.js, what a publish still owed means for a dashboard somebody changed since: a lazy edge, taken only where
+// one is owed - no stable-identity module.
 const TODAYS_ROUTE = { modules: 816, sha256: '85958d4a4952e25f54a6245d81d455a9cb4dae00066ab1cfd65c90a78a83d857' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {

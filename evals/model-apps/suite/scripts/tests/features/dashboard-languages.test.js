@@ -513,8 +513,9 @@ async function owing({ english = 'Plan', lost = false } = {}) {
   let live = null;
   let alone = false;
   // The caption of the service's own, until the build's rename sends it back and the row holds it.
-  const both = (own) => (xml) => cells(xml, (labels) => (/languagecode="1033"/.test(labels) && !own() ? labels : labels.replace(/<label [^>]*languagecode="1033" \/>/, '') + caption(ENGLISH, own() || english)));
-  const wire = wireReadBy({ saved: both(() => draft), published: (xml) => { const shown = both(() => live)(xml); return alone ? cells(shown, (labels) => labels.replace(/<label [^>]*languagecode="1031" \/>/, '')) : shown; } });
+  // Each tab and section has the empty caption the service gives it in the base language alone.
+  const both = (own) => (xml) => cells(empty(xml, GERMAN), (labels) => (/languagecode="1033"/.test(labels) && !own() ? labels : labels.replace(/<label [^>]*languagecode="1033" \/>/, '') + caption(ENGLISH, own() || english)));
+  const wire = wireReadBy({ saved: both(() => draft), published: (xml) => { const shown = both(() => live)(xml); return alone ? cells(shown, (labels) => labels.replace(alone === GERMAN ? /<label [^>]*languagecode="1033" \/>/ : /<label [^>]*languagecode="1031" \/>/, '')) : shown; } });
   const d = await declaredBuild([GERMAN, ENGLISH], GERMAN, wire);
   // The environment does not answer: from now on (`now`), or from the dashboard's membership on, after which only its publish is left (`publish`).
   let silent = null;
@@ -536,7 +537,7 @@ async function owing({ english = 'Plan', lost = false } = {}) {
   assert.match(d.row().formxml, /description="Plan" languagecode="1031"/);
   const published = async () => JSON.parse((await wire.request({ method: 'GET', url: `${ORIGIN}/api/data/v9.2/systemforms(${d.group().root.id})?$select=formxml`, headers: {} })).body).formxml;
   assert.match(await published(), /description="Karte" languagecode="1031"/);
-  return { ...d, tries, answers: (now) => { silent = now ? null : 'now'; }, published, showEnglishAlone: () => { alone = true; }, change: (text) => { draft = text; }, publishInMaker: async () => { live = draft; await wire.request({ method: 'POST', url: `${ORIGIN}/api/data/v9.2/PublishXml`, headers: {}, body: JSON.stringify({ ParameterXml: `<importexportxml><dashboards><dashboard>${d.group().root.id}</dashboard></dashboards></importexportxml>` }) }); } };
+  return { ...d, tries, answers: (now) => { silent = now ? null : 'now'; }, published, showEnglishAlone: (now = true) => { alone = now; }, showGermanAlone: () => { alone = GERMAN; }, change: (text) => { draft = text; }, publishInMaker: async () => { live = draft; await wire.request({ method: 'POST', url: `${ORIGIN}/api/data/v9.2/PublishXml`, headers: {}, body: JSON.stringify({ ParameterXml: `<importexportxml><dashboards><dashboard>${d.group().root.id}</dashboard></dashboards></importexportxml>` }) }); } };
 }
 
 test('a publish owed in German is sent and confirmed before an English build settles the dashboard, which is the same in English on both layers', async () => {
@@ -602,4 +603,85 @@ test('a publish in German whose answer was lost is settled as it was sent, not b
   const { error, sent } = await d.tries({ as: ENGLISH });
   assert.match(String(error && error.message), /may have been sent and is not proved ended/);
   assert.deepEqual([sent, d.group().publication.state, d.group().proofSchema], [[], 'unconfirmed', 'dashboard-v1;1031']);
+});
+
+// What was proved and what is owed, as the store has it.
+const kept = (d) => { const g = d.group(); return [g.proof, g.publication, g.originalDeclaration || null, g.declaration || null]; };
+const DECLARATIONS = {
+  'the id of the dashboard is added to it': (d) => { d.dashboard.dashboardId = d.group().root.id; },
+  'a tile is renamed in it': (d) => { d.dashboard.tiles[0].name = 'Lageplan'; },
+};
+for (const [what, redeclare] of Object.entries(DECLARATIONS)) {
+  for (const as of [GERMAN, ENGLISH]) {
+    test(`a caption drafted in another language does not go live with what is owed when the spec changes too (${what}): builds in ${as} stop, and nothing of the spec is recorded`, async () => {
+      const d = await owing();
+      d.change('Maker draft');
+      redeclare(d);
+      const before = kept(d);
+      for (const build of ['the first', 'the next']) {
+        const { error, sent } = await d.tries({ as });
+        assert.match(String(error && error.message), /has a saved change this build did not make and that is not published/, build);
+        assert.deepEqual([sent, kept(d)], [[], before], build);
+      }
+      d.change(null);
+      const next = await d.tries({ as });
+      assert.equal(next.error, null);
+      assert.match(await d.published(), new RegExp(`description="${d.dashboard.tiles[0].name}" languagecode="${as === ENGLISH && /renamed/.test(what) ? '1033' : '1031'}"`));
+      assert.doesNotMatch(await d.published(), /Maker draft/);
+      assert.deepEqual((await d.tries({ as })).sent, []);
+    });
+  }
+}
+
+for (const [shown, hide] of [['both languages', () => {}], ['German alone', (d) => d.showGermanAlone()]]) {
+  for (const as of [GERMAN, ENGLISH]) {
+    for (const redeclare of [null, DECLARATIONS['the id of the dashboard is added to it']]) {
+      test(`a dashboard renamed and published in Maker while its publish is owed is settled as it is by a build in ${as}, for an account shown ${shown}${redeclare ? ', the spec changed too' : ''}`, async () => {
+        const d = await owing();
+        d.row().name = 'Umbenannt';
+        await d.publishInMaker();
+        hide(d);
+        if (redeclare) redeclare(d);
+        for (const build of ['the first', 'the next']) {
+          const { error, sent } = await d.tries({ as });
+          assert.deepEqual([error, sent], [null, []], build);
+        }
+        assert.deepEqual([d.row().name, d.group().publication.state === 'owed', d.group().proofSchema], ['Umbenannt', false, `dashboard-v1;${as}`]);
+      });
+    }
+  }
+}
+
+test('a dashboard renamed and not published while its publish is owed stays protected, build after build', async () => {
+  const d = await owing();
+  d.row().name = 'Umbenannt';
+  const before = kept(d);
+  for (const as of [GERMAN, ENGLISH, GERMAN]) {
+    const { error, sent } = await d.tries({ as });
+    assert.match(String(error && error.message), /has a saved change this build did not make and that is not published/);
+    assert.deepEqual([sent, kept(d)], [[], before]);
+  }
+});
+
+test('a published layer this account is shown in part, or cannot read, does not count as agreeing with the saved one', async () => {
+  // The draft is in a language the published read leaves out, so the two read alike in what it shows.
+  const d = await owing();
+  await d.publishInMaker();
+  d.showGermanAlone();
+  d.change('Maker draft');
+  const before = kept(d);
+  for (const build of ['the first', 'the next']) {
+    const { error, sent } = await d.tries();
+    assert.match(String(error && error.message), /as far as this account is shown.*run the build once as a user who reads the language it was made in/, build);
+    assert.deepEqual([sent, kept(d)], [[], before], build);
+  }
+  // Renamed and published, and the published layer not answered.
+  const r = await owing();
+  r.row().name = 'Umbenannt';
+  await r.publishInMaker();
+  const held = kept(r);
+  r.answers(false);
+  const { error, sent } = await r.tries();
+  assert.ok(error);
+  assert.deepEqual([sent, kept(r)], [[], held]);
 });

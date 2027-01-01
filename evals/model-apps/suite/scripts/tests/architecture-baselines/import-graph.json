@@ -313,6 +313,7 @@
       "engine/features/dashboards/dashboard-recovery-workspace.js": 0,
       "engine/features/dashboards/declared-dashboard-io.js": 0,
       "engine/features/dashboards/hand-ins.js": 0,
+      "engine/features/dashboards/owed-dashboard.js": 0,
       "engine/features/dashboards/text-digest.js": 0,
       "engine/features/dashboards/tiles.js": 0,
       "engine/features/forms/artifact-intent.js": 0,

@@ -958,7 +958,9 @@ itself, and these do not count as a difference:
   dashboard is compared in the language of the build, whoever reads it.
 - A publish makes every saved caption live, in all languages. If someone changes a caption of a declared dashboard
   in any language after the build proved it, and its publish is still to be sent, the build does not send it and
-  stops. Publish that change in Power Apps, or undo it there and save. Then run the build again. If you build in
+  stops, also when the spec changed. Publish that change in Power Apps, or undo it there and save. Then run the
+  build again. If the message comes again after you published the change, your account is not shown all languages
+  of the dashboard: run the build once as a user who reads the language of the change. If you build in
   another language while a publish is still to be sent, the build sends that publish first.
 - The build writes each tile that it adds to a dashboard with its caption in the language of the build only. In
   an organization with more than one language, the platform adds a caption of its own in another language: the
