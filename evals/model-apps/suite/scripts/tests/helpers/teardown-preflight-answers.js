@@ -28,7 +28,16 @@ function withPreflightAnswers(sdk) {
       return own.get(path, ...rest);
     },
   };
-  return new Proxy(sdk, { get: (target, key) => (key === 'dataverse' ? client : Reflect.get(target, key, target)) });
+  // The solution step reads `ismanaged` with the solution (engine/teardown/apply.js): a stand-in that answers its SDK's find of it has an unmanaged one.
+  // Not async, as above: every other query keeps its promise turns.
+  const queryRecords = (table, options, ...rest) => {
+    if (table === 'solution' && options && [].concat(options.select).includes('ismanaged') && typeof sdk.resolveArtifact === 'function') {
+      const uniqueName = /^uniquename eq '(.*)'$/.exec(options.filter)[1].replace(/''/g, "'");
+      return Promise.resolve(sdk.resolveArtifact('solution', { uniqueName })).then((found) => (found || []).map(({ id, name }) => ({ solutionid: id, uniquename: name, ismanaged: false })));
+    }
+    return typeof sdk.queryRecords === 'function' ? sdk.queryRecords(table, options, ...rest) : Promise.resolve([]);
+  };
+  return new Proxy(sdk, { get: (target, key) => (key === 'dataverse' ? client : key === 'queryRecords' && (sdk.queryRecords || sdk.resolveArtifact) ? queryRecords : Reflect.get(target, key, target)) });
 }
 /** A runner (runTeardown, teardownModelApp) whose stand-in SDK answers them. */
 // `sdk` is read when the runner reads it, never before (teardown-helper-reads.test.js counts on that).

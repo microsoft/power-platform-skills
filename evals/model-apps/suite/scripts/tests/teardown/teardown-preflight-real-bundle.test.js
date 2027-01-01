@@ -240,6 +240,13 @@ test('a table that one answer does not know and the list of tables has is not go
   assert.equal(refused.result.ok, false);
   assert.deepEqual(refused.writes, []);
   assert.equal(asked, 4, 'a bounded number of times');
+  // Nor is it when its definition answers 404: a gateway gives one too.
+  const answer = world.org.answer;
+  world.org.answer = (req) => (req.method === 'GET' && at(req).startsWith("/EntityDefinitions(LogicalName='contoso_note')?$select=LogicalName,IsCustomEntity") ? json({ error: { code: '0x80060888', message: 'not found' } }, 404) : undefined);
+  const missed = await teardown(world);
+  assert.match(missed.result.errors[0].message, /its definition is not found, and the list of tables has it/);
+  assert.deepEqual(missed.writes, []);
+  world.org.answer = answer;
   refusals = 2; // the answers of the seconds after a delete: they go back and forth
   const { result, text } = await teardown(world);
   assert.equal(result.ok, true, JSON.stringify(result.errors));
@@ -337,6 +344,29 @@ test('a flow whose switch-off got no answer is switched on again when the delete
       const again = await teardown(world);
       assert.match(again.result.errors[0].message, /was off before this teardown.*an earlier teardown may have switched it off.*[Ss]witch it on in Power Apps/);
       assert.equal(flow().statecode, 0);
+    });
+  }
+});
+
+test('the solution step deletes only a solution that it reads as unmanaged, whatever was true before the run', async (t) => {
+  for (const [what, change, ok, says] of [
+    ['installed as managed meanwhile', (row) => { row.ismanaged = true; }, true, /solution ContosoDesk \(.*installed as managed.*would also remove its tables and their rows.*Power Apps.*\)/],
+    ['an answer without the flag', null, false, /solution ContosoDesk.*does not say whether it is managed.*is kept/],
+  ]) {
+    await t.test(what, async () => {
+      const world = await built(specOf());
+      let deleting = false;
+      const solution = world.org.find('solutions', (one) => one.uniquename === 'ContosoDesk')[0];
+      world.org.answer = async (req, real) => {
+        if (req.method === 'DELETE' && !deleting) { deleting = true; if (change) change(solution); }
+        if (change || !deleting || req.method !== 'GET' || !/\/solutions\?/.test(req.url)) return undefined;
+        return json({ value: JSON.parse((await real()).body).value.map(({ ismanaged, ...row }) => row) });
+      };
+      const { result, writes, text } = await teardown(world);
+      assert.equal(result.ok, ok, JSON.stringify(result.errors));
+      assert.ok(writes.some((one) => /^DELETE \/EntityDefinitions/.test(one)), 'the steps before it ran');
+      assert.deepEqual(writes.filter((one) => /solution/i.test(one)), []);
+      assert.match(text, says);
     });
   }
 });

@@ -70,7 +70,7 @@ const MEASURED = {
       'emit:1:ok@37 emit:2:start@38 delete:genPage:11111111-1111-4111-8111-111111111111@38',
       'delete:genPage:22222222-2222-4222-8222-222222222222@40 emit:2:ok@43 emit:3:start@44 resolve:webResource@44',
       'delete:webresource:wr-icon@46 emit:3:ok@48 emit:4:start@49 resolve:webResource@49 delete:webresource:wr-manifest@51',
-      'emit:4:ok@53 emit:5:start@54 resolve:solution@54 delete:solution@56 emit:5:ok@58 answer@61',
+      'emit:4:ok@53 emit:5:start@54 resolve:solution@54 delete:solution@57 emit:5:ok@59 answer@62',
     ].join(' ').split(' '),
     result: {"ok":true,"dryRun":false,"deleted":{"app":["33333333-3333-4333-8333-333333333333"],"genpage":["11111111-1111-4111-8111-111111111111","22222222-2222-4222-8222-222222222222"],"webResource":["wr-icon","wr-manifest"],"solution":["sol-1"]},"skipped":[],"errors":[]},
     events: ["app module \"Contoso Pages\"","app module \"Contoso Pages\" (1 deleted)","generative pages proven for this app","generative pages proven for this app (2 deleted)","web resource contoso_pages_icon (generated app icon)","web resource contoso_pages_icon (generated app icon) (1 deleted)","web resource contoso_pages_pagemanifest (page manifest)","web resource contoso_pages_pagemanifest (page manifest) (1 deleted)","solution ContosoPages","solution ContosoPages (1 deleted)"],
@@ -88,8 +88,8 @@ const MEASURED = {
       'delete:genPage:22222222-2222-4222-8222-222222222222@44',
       'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@46 emit:2:ok@51 emit:3:start@52',
       'resolve:webResource@52 delete:webresource:wr-icon@54 emit:3:ok@56 emit:4:start@57 resolve:webResource@57',
-      'delete:webresource:wr-manifest@59 emit:4:ok@61 emit:5:start@62 resolve:solution@62 delete:solution@64 emit:5:ok@66',
-      'answer@69',
+      'delete:webresource:wr-manifest@59 emit:4:ok@61 emit:5:start@62 resolve:solution@62 delete:solution@65 emit:5:ok@67',
+      'answer@70',
     ].join(' ').split(' '),
     result: {"ok":true,"dryRun":false,"deleted":{"app":["33333333-3333-4333-8333-333333333333"],"genpage":["11111111-1111-4111-8111-111111111111","22222222-2222-4222-8222-222222222222"],"webResource":["wr-icon","wr-manifest"],"solution":["sol-1"]},"skipped":[],"errors":[]},
     events: ["app module \"Contoso Pages\"","app module \"Contoso Pages\" (1 deleted)","generative pages proven for this app","generative pages proven for this app (2 deleted)","web resource contoso_pages_icon (generated app icon)","web resource contoso_pages_icon (generated app icon) (1 deleted)","web resource contoso_pages_pagemanifest (page manifest)","web resource contoso_pages_pagemanifest (page manifest) (1 deleted)","solution ContosoPages","solution ContosoPages (1 deleted)"],
@@ -108,8 +108,8 @@ const MEASURED = {
       'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@40',
       'delete:genPage:22222222-2222-4222-8222-222222222222@47',
       'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@49 emit:2:ok@58 emit:3:start@59',
-      'resolve:webResource@59 delete:webresource:wr-icon@61 emit:3:ok@63 emit:4:start@64 resolve:solution@64 delete:solution@66',
-      'emit:4:ok@68 emit:5:start@69 resolve:webResource@69 delete:webresource:wr-manifest@71 emit:5:ok@73 answer@76',
+      'resolve:webResource@59 delete:webresource:wr-icon@61 emit:3:ok@63 emit:4:start@64 resolve:solution@64 delete:solution@67',
+      'emit:4:ok@69 emit:5:start@70 resolve:webResource@70 delete:webresource:wr-manifest@72 emit:5:ok@74 answer@77',
     ].join(' ').split(' '),
     result: {"ok":true,"dryRun":false,"deleted":{"app":["33333333-3333-4333-8333-333333333333"],"genpage":[],"webResource":["wr-icon","wr-manifest"],"solution":["sol-1"]},"skipped":[],"errors":[]},
     events: ["app module \"Contoso Pages\"","app module \"Contoso Pages\" (1 deleted)","generative pages proven for this app","generative pages proven for this app (0 deleted, 2 gone after its delete answered (a read proved them gone))","web resource contoso_pages_icon (generated app icon)","web resource contoso_pages_icon (generated app icon) (1 deleted)","solution ContosoPages","solution ContosoPages (1 deleted)","web resource contoso_pages_pagemanifest (page manifest)","web resource contoso_pages_pagemanifest (page manifest) (1 deleted)"],
@@ -120,7 +120,7 @@ const MEASURED = {
       'query:webresource@0 get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@1 emit:1:start@6',
       'resolve:app@6 delete:app@8 emit:1:ok@11 emit:2:start@12 emit:2:skip@12 emit:3:start@13 resolve:webResource@13',
       'delete:webresource:wr-icon@15 emit:3:ok@17 emit:4:start@18 resolve:webResource@18 delete:webresource:wr-manifest@20',
-      'emit:4:ok@22 emit:5:start@23 resolve:solution@23 delete:solution@25 emit:5:ok@27 answer@30',
+      'emit:4:ok@22 emit:5:start@23 resolve:solution@23 delete:solution@26 emit:5:ok@28 answer@31',
     ].join(' ').split(' '),
     result: {"ok":true,"dryRun":false,"deleted":{"app":["33333333-3333-4333-8333-333333333333"],"webResource":["wr-icon","wr-manifest"],"solution":["sol-1"]},"skipped":["generative pages proven for this app"],"errors":[]},
     events: ["app module \"Contoso Pages\"","app module \"Contoso Pages\" (1 deleted)","generative pages proven for this app","generative pages proven for this app (not found)","web resource contoso_pages_icon (generated app icon)","web resource contoso_pages_icon (generated app icon) (1 deleted)","web resource contoso_pages_pagemanifest (page manifest)","web resource contoso_pages_pagemanifest (page manifest) (1 deleted)","solution ContosoPages","solution ContosoPages (1 deleted)"],
@@ -130,6 +130,8 @@ const MEASURED = {
 
 // The turns are counted from the run's first read of its own: before it come the answers of the preflight (engine/teardown/preflight.js), which this
 // test's stand-in gives in this many turns.
+// The marks after `delete:solution` are one turn later than they were first measured: the stand-in answers the solution's find with `ismanaged` out of its
+// SDK's own find (helpers/teardown-preflight-answers.js), one promise further.
 const PREFLIGHT_TURNS = 16;
 const afterPreflight = (marks) => marks.map((mark) => mark.replace(/@(\d+)$/, (_, turn) => `@${turn - PREFLIGHT_TURNS}`));
 

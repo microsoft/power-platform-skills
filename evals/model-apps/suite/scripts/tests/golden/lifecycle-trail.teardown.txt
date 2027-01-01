@@ -83,7 +83,7 @@
   1x GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_project'&$select=MetadataId -> 200
   1x GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_task'&$select=MetadataId -> 200
   1x GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_tag_contoso_task'&$select=MetadataId -> 200
-  1x GET /solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoKitchen'&$top=1 -> 200
+  1x GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoKitchen'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_icon'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_project.js'&$top=1 -> 200

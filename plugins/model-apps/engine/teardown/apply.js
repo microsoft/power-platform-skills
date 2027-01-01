@@ -97,6 +97,7 @@ const { createPageOwnershipRecords } = require('../state/page-ownership-records.
 const { takePorts } = require('../support/required-ports.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../features/app/app-sitemap-dangling.js');
 const { flowEnds } = require('./flow-ends.js');
+const { MANAGED_RISK, MANAGED_SOLUTION } = require('./preflight.js');
 const { guardedHandlers, tableProvenGone, goneTables, findStep, stillGone, foundAfterAll, pinnedFormGone } = require('./guarded.js');
 const { switchOtherMainFormsOn } = require('./stock-main-form.js');
 const deleteRuleRow = (...args) => require('./rule-delete.js').deleteRuleRow(...args); // only a teardown with a business rule loads it
@@ -1260,8 +1261,14 @@ function createTeardownApply(ports) {
         if (isRestrictedSolution(target.uniqueName)) {
           return { items: [], skipReason: 'restricted system solution' };
         }
-        const items = await familiesOf(sdk).discovery.resolveArtifact('solution', { uniqueName: target.uniqueName });
-        return (items || []).map((x) => ({ id: x.id, name: x.name }));
+        // The find the SDK's own resolveArtifact sends, with one column more, which that does not hand on. A solution that is not read as unmanaged is never
+        // deleted: deleting a managed one uninstalls it with its tables and their rows - one that held a single column took the whole table (measured live).
+        // The run has asked before its first step (preflight.js) and was refused then; this is for one installed or changed since.
+        const [row] = await familiesOf(sdk).records.queryRecords('solution', { select: ['solutionid', 'uniquename', 'ismanaged'], filter: `uniquename eq '${odataLit(target.uniqueName)}'`, top: 1 }) || [];
+        if (!row) return [];
+        if (row.ismanaged === true) return { items: [], skipReason: MANAGED_SOLUTION };
+        if (row.ismanaged !== false) throw new Error(`the answer does not say whether it is managed, so it is kept. ${MANAGED_RISK} Run the teardown again`);
+        return [{ id: String(row.solutionid), name: String(row.uniquename) }];
       },
       del: (sdk, item) => sdk.deleteSolution(item.id),
     },

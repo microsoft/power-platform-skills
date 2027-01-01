@@ -284,12 +284,15 @@ const PARTS = Object.freeze({
   form: { id: 'formid', text: ['formxml'], read: (client, table, name, what) => rowsOf(client, `/systemforms${SAVED}?$select=formid,formxml&$filter=objecttypecode eq ${odataFilterLiteral(table)} and name eq ${odataFilterLiteral(name)} and type ne ${MAIN}`, what, (row) => isId(row.formid)) },
 });
 
+// Measured live: deleting a managed solution that held one column of a table removed the whole table.
+const MANAGED_RISK = 'Deleting a managed solution would also remove its tables and their rows.';
+const MANAGED_SOLUTION = `kept \u2014 it is installed as managed here. ${MANAGED_RISK} Whoever wants that uninstalls it in Power Apps (Solutions)`;
 const UNINSTALL = 'A teardown removes what a build made, not an installed product. Nothing was deleted. To remove it, uninstall its solution in Power Apps (Solutions).';
 
 async function managedSolution(client, { target }) {
   if (isRestrictedSolution(target.uniqueName)) return null; // never deleted (the solution handler)
   const rows = await rowsOf(client, `/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq ${odataFilterLiteral(target.uniqueName)}`, `whether solution '${target.uniqueName}' is an installed product`, (row) => isId(row.solutionid) && isYesNo(row.ismanaged));
-  return rows.some((row) => row.ismanaged) ? `Solution '${target.uniqueName}' is installed here as a managed solution. ${UNINSTALL}` : null;
+  return rows.some((row) => row.ismanaged) ? `Solution '${target.uniqueName}' is installed here as a managed solution. ${MANAGED_RISK} ${UNINSTALL}` : null;
 }
 
 // In both layers: an app is in the saved one before it is published, and either row may be the one that says it is managed.
@@ -441,4 +444,4 @@ function refusedLines(plan, { step, message }, emit) {
 // A run that reads nothing (a dry run with no connection) knows none of it.
 const NOTHING_READ = Object.freeze({ refusal: null, kept: new Map(), notes: new Map(), switchesBackOn: new Set(), gone: new Set() });
 
-module.exports = { preflightTeardown, refusedLines, flowNote, mainFormsIn, NOTHING_READ };
+module.exports = { preflightTeardown, refusedLines, flowNote, mainFormsIn, MANAGED_RISK, MANAGED_SOLUTION, NOTHING_READ };

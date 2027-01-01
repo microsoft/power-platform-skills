@@ -50,6 +50,11 @@ function recordingSdk(failAt, live, failMessage = 'HTTP 503: Service Unavailable
       const row = `${args[0]}:${args[1].name || args[1].uniqueName}`;
       return live.includes(row) ? [{ id: row, name: args[1].name || args[1].uniqueName }] : [];
     }
+    // The solution step reads `ismanaged` with the solution it finds.
+    if (prefix === '' && name === 'queryRecords' && args[0] === 'solution') {
+      const uniqueName = /^uniquename eq '(.*)'$/.exec(args[1].filter)[1];
+      return live.includes(`solution:${uniqueName}`) ? [{ solutionid: `solution:${uniqueName}`, uniquename: uniqueName, ismanaged: false }] : [];
+    }
     // The preflight's reads (engine/teardown/preflight.js): no managed app or solution, and every table a custom one.
     if (prefix === 'dataverse.' && name === 'get') {
       const table = /^\/EntityDefinitions\(LogicalName='([^']+)'\)/.exec(args[0]);

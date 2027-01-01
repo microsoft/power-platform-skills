@@ -1526,7 +1526,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   because Dataverse refuses to delete an activated process. **Before the first step, `engine/teardown/preflight.js` settles what would
   otherwise be found out half way**, by the same code for the dry run (`preview.js`, `app.teardown.plan`) and the run
   (`runTeardownSteps`): (1) the solution and the app of the spec's names are asked for `ismanaged`, each on its own and the app in both
-  layers; a managed one refuses the run — deleting a managed solution uninstalls the product with its data; (2) on a table that
+  layers; a managed one refuses the run — deleting a managed solution uninstalls the product with its data (measured live: one that held a
+  single column of a table took the whole table). The solution step asks once more, in the find it makes anyway, and never deletes a solution
+  that it does not read as `ismanaged: false`: managed is a skip, and the run stays `ok`; no answer to it fails the step; (2) on a table that
   STAYS (`existing: true`, not declared, not custom, or managed) no other form is switched on or made the default: a Main form of the spec
   that is the default or the last active one, saved or published, is kept, with every step whose part its FormXML names (web
   resource, role, relationship, quick view, view, chart) and the tables those need, each as a `(kept — …)` skip, and the solution with

@@ -173,8 +173,8 @@ const RULES = [
     const id = WEB_RESOURCES[m[1]];
     return rows(id && !st.gone.has(`/webresourceset(${id})`) ? [{ webresourceid: id, name: m[1] }] : []);
   }],
-  [/^GET \/solutions\?\$select=solutionid,uniquename&\$filter=uniquename eq '(\w+)'&\$top=1$/,
-    (m, req, st) => rows(m[1] === SOLUTION_UNIQUE_NAME && !st.gone.has(`/solutions(${SOLUTION})`) ? [{ solutionid: SOLUTION, uniquename: SOLUTION_UNIQUE_NAME }] : [])],
+  [/^GET \/solutions\?\$select=solutionid,uniquename(,ismanaged)?&\$filter=uniquename eq '(\w+)'&\$top=1$/,
+    (m, req, st) => rows(m[2] === SOLUTION_UNIQUE_NAME && !st.gone.has(`/solutions(${SOLUTION})`) ? [{ solutionid: SOLUTION, uniquename: SOLUTION_UNIQUE_NAME, ...(m[1] ? { ismanaged: false } : {}) }] : [])],
   [/^DELETE (\/(?:RelationshipDefinitions|EntityDefinitions|webresourceset|solutions)\(\S+\))$/, (m, req, st) => { st.gone.add(m[1]); return noContent(); }],
 ];
 
@@ -218,8 +218,8 @@ const TABLE_DELETE = (table) => `DELETE https://contoso.crm.dynamics.com/api/dat
 const RELATIONSHIP_DELETE = (id) => `DELETE https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions(${id})`;
 // The op as the product route sends it: Node is handed the WHATWG-parsed href, which percent-encodes the `$filter` value's
 // apostrophes (the same bytes the retired older route put on the wire: the two routes' below-socket transcripts were compared before it was removed).
-const SOLUTION_LOOKUP = "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename&$filter=uniquename%20eq%20%27ContosoOracle%27&$top=1";
-const SOLUTION_LOOKUP_LINE = "GET /solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoOracle'&$top=1";
+const SOLUTION_LOOKUP = "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cismanaged&$filter=uniquename%20eq%20%27ContosoOracle%27&$top=1";
+const SOLUTION_LOOKUP_LINE = "GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoOracle'&$top=1";
 
 // Each scenario: what it starts from (`setup`), how the environment answers (`answer`), the command line, an optional cancel
 // point, and the facts its author expects whatever is recorded (record-route-oracle.js checks them against every run).

@@ -241,7 +241,7 @@ test('REAL BUNDLE: the next run finishes in an environment of another base langu
   assert.deepStrictEqual(result.errors, [], lines.join('\n'));
   assert.strictEqual(result.ok, true);
   assert.deepStrictEqual([...state.tables], []);
-  assert.strictEqual(tableReads(sent).length, 2);
+  assert.strictEqual(tableReads(sent).length, 3, 'one more than without a form: whether its table stays is asked before the first delete');
 });
 
 // Right after a table is made, or deleted, the answers go back and forth for some seconds (live), so one good answer outweighs the bad ones after it.
