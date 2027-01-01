@@ -13,6 +13,8 @@
 // faulted route). The baseline stores each part's digest (fixtures/publish-route-trace.base.json). On a rebuild,
 // the leased push guard's pre-read runs one extra SDK cache-age check, with no extra network request or file write. The plan asks Windows who
 // its user is while it loads, and the wait for that answer has a limit: one timer, its only wait (host/windows-folder-acl.js ASKED EARLY).
+// The modules of the five builds and of the plan were recorded again since a build loads the verify command only when it verifies, and an apply much of the
+// rest beside its sign-in: 18 modules fewer in a build and 21 in the plan, none new, each of the others before the same request as it was; every other part is the base's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');

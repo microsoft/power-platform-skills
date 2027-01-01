@@ -24,8 +24,9 @@ const selections = [];
 const routeReads = [];
 const noted = (key) => { if (typeof key === 'string' && key.includes('BUILD_ROUTE')) routeReads.push(key); };
 // Listing the whole environment (Object.keys, as host/process-runner.js does to find PATH without regard to case) asks for each name's
-// descriptor in turn; that is not a look-up of the name, so a descriptor asked for by a listing is not counted.
-const ENUMERATING = /^\s*at Object\.(keys|entries|values|getOwnPropertyDescriptors) \(/;
+// descriptor in turn; that is not a look-up of the name, so a descriptor asked for by a listing is not counted. Node 20 and 22 name the frame
+// `Function.keys (<anonymous>)`, Node 24 and later `Object.keys (<anonymous>)`.
+const ENUMERATING = /^\s*at (?:Object|Function)\.(keys|entries|values|getOwnPropertyDescriptors) \(/;
 // Nor is copying the whole environment for a program of Windows (host/process-runner.js withPathFirst: `{ ...env }`, for the whoami an apply starts
 // beside its sign-in), which reads every name there is and looks at none.
 const COPYING = /^\s*at withPathFirst \(/;

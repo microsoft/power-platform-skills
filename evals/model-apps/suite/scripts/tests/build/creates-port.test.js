@@ -283,8 +283,11 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // stores.refusedViewCreates) is likewise a set of forwarders there (sdk-build.js nodeWriterPorts) that require stable-view-refusal.js
 // only when a stable view create calls them, so that edge is gated too. The command line's offline plan is made over ports and a receipt guard
 // of its own (scripts/host/build-plan-ports.js offlineWriterPorts, offlineCreateGuard), which hold the same forwarders: the refused view
-// creates' store, and the three create modules the guard's binding loads for a workspace that holds a receipt.
+// creates' store, and the three create modules the guard's binding loads for a workspace that holds a receipt. The apply the command line makes
+// itself loads, beside its sign-in, what the engine host's make loads after it (build-model-app.js LOADED_BESIDE_SIGN_IN), so the command names those modules
+// too; they are reached on the engine route only, whose one edge this walk cuts.
 const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
+  ...['workspace-configuration-memory.js', 'configuration-create-bindings.js', 'configuration-protected.js', 'build-root-bases.js', 'build-protected-hookup.js', 'build-root-leases.js'].map((to) => ['build-model-app.js', to]),
   ['sdk-build.js', 'creates-stable-build.js'], ['sdk-build.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['sdk-build.js', 'stable-view-refusal.js'],
   ['engine/build/writer/forms.js', 'creates-catalog.js'], ['engine/build/writer/dashboards.js', 'creates-catalog.js'], ['engine/build/writer/business-rules.js', 'creates-catalog.js'], ['engine/build/writer/business-process-flows.js', 'creates-catalog.js'],
   ['engine/build/writer/business-rules.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['engine/build/writer/business-process-flows.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
