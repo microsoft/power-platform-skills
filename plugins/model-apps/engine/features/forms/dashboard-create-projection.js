@@ -90,6 +90,12 @@ function withoutServiceCaptions(xml, lcid) {
   return out;
 }
 
+/** Whether a saved dashboard whose create sent its captions in `lcid` shows a caption the service added in another language. */
+function captionedByService(xml, lcid) {
+  const own = `languagecode="${lcid}"`;
+  return addedCellCaptions(xml, String(lcid)).length > 0 || (containerCaptions(xml) || []).some((e) => xml.slice(e.start, e.end).split(own).join('').includes('languagecode='));
+}
+
 // `lcid`: the language a saved row is read in; undefined for the create as sent.
 function projection({ name, description, formxml, type, tablet }, lcid) {
   if (typeof name !== 'string' || typeof formxml !== 'string') return null;
@@ -144,4 +150,4 @@ function missingSavedField(saved, { tablet }) {
   return saved.objecttypecode === null || saved.objecttypecode === undefined ? 'objecttypecode' : null;
 }
 
-module.exports = { sentDashboardDigest, savedDashboardLanguage, missingSavedField, isPublishedIn };
+module.exports = { sentDashboardDigest, savedDashboardLanguage, missingSavedField, isPublishedIn, captionedByService };

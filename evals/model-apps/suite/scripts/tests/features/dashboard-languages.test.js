@@ -18,7 +18,7 @@ const { createPublicationBarrier } = require('../../../../../../plugins/model-ap
 const { createAttemptSendObserver } = require('../../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
 const { openManagedBindings } = require('../../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 const { readerFor, isolatedReaderFor } = require('../../../../../../plugins/model-apps/scripts/verify-model-app.js');
-const { verifyDeclaredDashboard } = require('../../../../../../plugins/model-apps/engine/features/dashboards/declared-dashboard-io.js');
+const { verifyDeclaredDashboard, unmarkedLanguage } = require('../../../../../../plugins/model-apps/engine/features/dashboards/declared-dashboard-io.js');
 const { parseDashboardDecision, applyDashboardDecision } = require('../../../../../../plugins/model-apps/scripts/host/dashboard-create-journal.js');
 const { sentDashboardDigest, savedDashboardLanguage } = require('../../../../../../plugins/model-apps/engine/features/forms/dashboard-create-projection.js');
 
@@ -89,30 +89,33 @@ const spec = () => ({
 // published read carries the base language alone for a user who reads that one (measured), and for a user who reads the other one both, each
 // empty caption in the user's language (`user`: modelled on the published reads measured for such a user, not measured for a new dashboard).
 // `createPublishesDashboardCaptions`: the fake's own (platform-labels.js), whether the create publishes the captions or a publish has to.
-function germanOrganization({ user = GERMAN, ...options } = {}) {
-  const org = createLifecycleOrg({ baseLanguage: GERMAN, ...options });
+// `language`: the base language, and the one the build writes; an English organization here has no other, so the service adds nothing.
+function germanOrganization({ user = GERMAN, language = GERMAN, ...options } = {}) {
+  const org = createLifecycleOrg({ baseLanguage: language, ...options });
   const wire = [];
   const edits = [];
-  const added = (xml) => withTileCaption(withContainers(xml.replace(/<labels><label description="" languagecode="\d+" \/><\/labels>/g, ''), [user]), 'Contacts', ENGLISH);
+  const faults = [];
+  const added = (xml) => (language === GERMAN ? withTileCaption(withContainers(xml.replace(/<labels><label description="" languagecode="\d+" \/><\/labels>/g, ''), [user]), 'Contacts', ENGLISH) : xml);
   const request = async (req) => {
     const where = decodeURIComponent(new URL(req.url).pathname + new URL(req.url).search).replace(/^\/api\/data\/v9\.\d/, '');
     const body = typeof req.body === 'string' && req.body.startsWith('{') ? JSON.parse(req.body) : {};
     wire.push({ method: req.method, where, body });
+    for (const fault of faults) { const answer = fault({ method: req.method, where, body }); if (answer) return answer; }
     const res = await org.request(req);
     if (req.method !== 'GET' || !/^\/systemforms\(/.test(where) || !/formxml/.test(where) || res.statusCode !== 200) return res;
     const row = JSON.parse(res.body);
     const saved = where.includes('RetrieveUnpublished');
     if (typeof row.formxml === 'string' && /FD2A7985/i.test(row.formxml)) {
       row.formxml = added(row.formxml);
-      if (!saved && user === GERMAN) row.formxml = row.formxml.replace(/<label [^>]*languagecode="1033" \/>/g, '');
+      if (!saved && user === GERMAN && language === GERMAN) row.formxml = row.formxml.replace(/<label [^>]*languagecode="1033" \/>/g, '');
       for (const edit of edits) row.formxml = edit(row.formxml, saved);
     }
     return { ...res, body: JSON.stringify(row) };
   };
   const harness = createLifecycleHarness({ ...org, request }, makeTempDir('dash-language-'));
-  const settle = { publicationSettle: { sleep: async () => {} }, languageCode: GERMAN };
+  const settle = { publicationSettle: { sleep: async () => {} }, languageCode: language };
   const build = async () => { const at = wire.length; const step = await harness.measure(() => harness.build(spec(), settle)); return { ...step, sent: wire.slice(at) }; };
-  return { org, harness, build, edits };
+  return { org, harness, build, edits, faults };
 }
 const said = (step) => `${step.error ? step.error.message : ''}${JSON.stringify(step.value || null)}`;
 const posts = (step, matches) => step.sent.filter((r) => r.method === 'POST' && matches(r)).length;
@@ -181,6 +184,65 @@ for (const keep of [false, true]) {
   });
 }
 
+// The two reads of the record's check of one dashboard: its root fields, in both layers (engine/managed/systemform-published.js).
+const checks = (step) => step.sent.filter((r) => r.method === 'GET' && /^\/systemforms\(.*istabletenabled$/.test(r.where));
+
+test('a dashboard the maker kept is judged by one pair of reads: what the published layer answers after them sends no publish', async () => {
+  const env = germanOrganization({ createPublishesDashboardCaptions: true });
+  await stopped(env, { keep: true });
+  env.edits.length = 0;
+  let published = 0;
+  env.edits.push((xml, saved) => { if (saved) return xml; published += 1; return published === 1 ? xml : maker(xml); });
+  const next = await env.build();
+  assert.deepEqual([counts(next), checks(next).length], [{ created: 0, published: 0, added: 1 }, 2]);
+});
+
+test('a dashboard the maker kept stays kept when the solution refuses it, and the build is as it was', async () => {
+  const env = germanOrganization({ createPublishesDashboardCaptions: true });
+  await stopped(env, { keep: true });
+  env.edits.length = 0;
+  const before = record(env);
+  env.faults.push(({ method, where, body }) => method === 'POST' && where === '/AddSolutionComponent' && Number(body.ComponentType) === 60
+    && { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80048542', message: 'The component cannot be added.' } }) });
+  const next = await env.build();
+  if (next.error) throw next.error;
+  assert.deepEqual(record(env), before);
+  assert.equal(next.value.result.created.dashboards[BOARD], before.id, 'it is still the dashboard the build uses');
+});
+
+test('a dashboard held since an earlier build refused it, and deleted since, is not made again on the word of that hold', async () => {
+  const env = germanOrganization();
+  await stopped(env, { keep: false });
+  env.edits.length = 0;
+  const before = record(env);
+  const res = await env.org.request({ url: `${env.org.API}/systemforms(${before.id})`, method: 'DELETE', headers: {} });
+  assert.ok(res.statusCode < 300);
+  const next = await env.build();
+  assert.deepEqual([counts(next).created, record(env)], [0, before]);
+});
+
+for (const keep of [false, true]) {
+  const what = keep ? 'kept by the maker' : 'held';
+  test(`in an organization of English alone a dashboard ${what} is not looked at again, whatever it reads as now`, async () => {
+    const env = germanOrganization({ language: ENGLISH, createPublishesDashboardCaptions: true });
+    await stopped(env, { keep });
+    env.edits.length = 0;
+    const before = record(env);
+    const next = await env.build();
+    assert.deepEqual([checks(next).length, counts(next), record(env)], [0, { created: 0, published: 0, added: 0 }, before]);
+  });
+
+  test(`a dashboard ${what} that reads as sent, with no caption of the service in another language, was not refused for one: it stays`, async () => {
+    const env = germanOrganization({ createPublishesDashboardCaptions: true });
+    await stopped(env, { keep });
+    env.edits.length = 0;
+    env.edits.push((xml) => xml.replace(/<label [^>]*languagecode="1033" \/>/g, ''));
+    const before = record(env);
+    const next = await env.build();
+    assert.deepEqual([counts(next), record(env)], [{ created: 0, published: 0, added: 0 }, before]);
+  });
+}
+
 test('a dashboard the maker kept whose published layer still reads otherwise stays kept, and the build is as it was', async () => {
   const env = germanOrganization({ createPublishesDashboardCaptions: false });
   await stopped(env, { keep: true });
@@ -198,6 +260,80 @@ const declared = () => ({
   name: 'Ops', key: 'ops', reconcile: 'declared', description: 'Täglich',
   tiles: [{ key: 'map', type: 'iframe', url: 'https://contoso.example/map', name: 'Karte' }],
 });
+async function declaredBuild(languages) {
+  const wire = createManagedWire();
+  const dir = makeTempDir('dash-language-declared-');
+  const dashboard = declared();
+  const build = async () => {
+    const barrier = createPublicationBarrier();
+    const sendObserver = createAttemptSendObserver();
+    const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, languageCode: GERMAN });
+    const at = wire.log.length;
+    await runSdkBuild({
+      solution: { uniqueName: SOLUTION, displayName: 'Contoso Tafel', publisherPrefix: 'contoso' },
+      app: { name: 'Tafeln', uniqueName: APP },
+      dashboards: [dashboard],
+      appShell: { areas: [{ label: 'Arbeit', groups: [{ label: 'Tafeln', subAreas: [{ dashboard: 'Ops', title: 'Ops' }] }] }] },
+    }, { sdk, apply: true, publish: false, workspaceDir: dir, appDir: dir, env: ORIGIN, warn: () => {}, phases: ['dashboards'], publicationBarrier: barrier, sendObserver, provisionedLanguages: async () => languages });
+    return { sdk, log: wire.log.slice(at) };
+  };
+  const group = () => openManagedBindings({ workspaceDir: dir, environment: ORIGIN, appUniqueName: APP, solutionUniqueName: SOLUTION }).readGroup('dashboard', 'ops').committed;
+  // The proof of an earlier release: the same record, without the language it was made in.
+  const forgetLanguage = () => {
+    const file = fs.readdirSync(dir).filter((f) => f.startsWith('managed-bindings.')).map((f) => path.join(dir, f))[0];
+    const text = fs.readFileSync(file, 'utf8');
+    assert.ok(text.includes(group().proofSchema));
+    fs.writeFileSync(file, text.split(group().proofSchema).join('dashboard-v1'));
+  };
+  const { sdk } = await build();
+  const judged = async (buildLanguage) => {
+    const live = await readerFor(sdk, APP, { isolatedReader: isolatedReaderFor(ORIGIN, { httpClient: clientOver(wire) }) }).declaredDashboard(group().root.id);
+    return verifyDeclaredDashboard({ dashboard, group: group(), art: live.artifact, languageCode: live.languageCode, buildLanguage }).map((i) => i.code);
+  };
+  const row = () => wire.saved.get(group().root.id);
+  return { build, group, forgetLanguage, judged, row };
+}
+const CHANGED = ['dashboard-kept-content-changed'];
+const toJapanese = (xml) => xml.replace('description="Karte" languagecode="1031"', 'description="Karte" languagecode="1041"');
+
+test('a declared dashboard whose only caption was moved to another language is changed', async () => {
+  const d = await declaredBuild([GERMAN]);
+  d.row().formxml = toJapanese(d.row().formxml);
+  assert.deepEqual(await d.judged(GERMAN), CHANGED);
+});
+
+test('a proof without its language is taken for one in the language of the build only where every tile is captioned in that one alone', async () => {
+  const d = await declaredBuild([GERMAN]);
+  d.forgetLanguage();
+  assert.deepEqual(await d.judged(GERMAN), []);
+  assert.deepEqual(await d.judged(undefined), CHANGED, 'the language of the build is not known');
+  d.row().formxml = toJapanese(d.row().formxml);
+  assert.deepEqual(await d.judged(GERMAN), CHANGED, 'a caption moved to another language');
+});
+
+test('the language of the build is asked for only where another one than the reader\'s could be meant', () => {
+  const group = { proofSchema: 'dashboard-v1', consumerState: { tiles: {}, seedIds: [] }, proof: { semanticSha256: 'x', preservationSha256: 'y' } };
+  const tile = (...captions) => ({ n: 'cell', c: [{ n: 'labels', c: captions.map((l) => ({ n: 'label', a: [['description', 'Map'], ['languagecode', String(l)]] })) }, { n: 'control', a: [['id', `{${captions.join('')}}`]] }] });
+  const asked = (...tiles) => unmarkedLanguage(group, { name: 'Ops', bag: { n: 'form', c: tiles } }, undefined);
+  assert.equal(asked(tile(ENGLISH)), null, 'an English dashboard that was changed');
+  assert.equal(asked(tile(GERMAN)), GERMAN);
+  assert.equal(asked(tile(GERMAN), tile(ENGLISH)), null);
+  assert.equal(asked(tile(GERMAN, ENGLISH)), null);
+});
+
+test('a proof without its language in an organization of two is not guessed at; the next build records it again, and changes nothing', async () => {
+  const d = await declaredBuild([GERMAN, ENGLISH]);
+  d.forgetLanguage();
+  assert.deepEqual(await d.judged(GERMAN), CHANGED);
+  const { log } = await d.build();
+  assert.deepEqual(await d.judged(GERMAN), []);
+  const again = await d.build();
+  const writes = (calls) => calls.filter((c) => c.method !== 'GET').map((c) => c.path);
+  assert.deepEqual(writes(log), writes(again.log), 'what a build that changes nothing sends: the membership of the dashboard');
+  assert.ok(!writes(log).some((p) => /systemforms|PublishXml/i.test(p)));
+  assert.ok(again.log.length < log.length, 'and it is settled then');
+});
+
 for (const [label, languages] of [['German alone', [GERMAN]], ['German and English', [GERMAN, ENGLISH]]]) {
   test(`verify passes a declared dashboard as its German build proved it, in an organization of ${label}, and still sees an edit`, async () => {
     const wire = createManagedWire();

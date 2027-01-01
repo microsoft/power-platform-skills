@@ -102,6 +102,12 @@ const { LAYER_READERS } = require('../../managed/layer-readers.js');
 const KIND = 'dashboard';
 const TILE_KIND = 'dashboard-tile';
 const PROOF_SCHEMA = 'dashboard-v1';
+// Both hashes of a proof are made in the language of the build (strippedManagedCell takes the caption in it out; the name is read in it), so the
+// proof says which when it is not the default one: `dashboard-v1;1031`. A plain `dashboard-v1` is a proof in 1033, or one an earlier release made in
+// any language. The store takes the text as it is, in every release, so a workspace is still read by an earlier one.
+const proofSchemaIn = (languageCode) => (!languageCode || normalizeLanguageCode(languageCode) === DEFAULT_LCID ? PROOF_SCHEMA : `${PROOF_SCHEMA};${normalizeLanguageCode(languageCode)}`);
+/** The language the proof of a committed group says it was made in, or null when it says none. */
+const proofLanguageOf = (group) => normalizeLanguageCode((/^dashboard-v1;(\d+)$/.exec((group && group.proofSchema) || '') || [])[1]);
 const { OWNED_PARAMS, lc, isDeclaredDashboard, dashboardKey, validateDeclaredDashboard } = require('../../contract/dashboard-reconcile.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { outcomeUnknown } = require('../../transport/write-outcome.js');
@@ -265,7 +271,7 @@ function projectionSha256(root, tiles) {
 // The cell attributes a declared tile authors: its spans. The semantic projection compares them.
 const AUTHORED_CELL_ATTRS = new Set(['colspan', 'rowspan']);
 // The label a tile's name is read from when a READER names no language (verify and download read with an SDK made without one).
-// A read only: a proof recorded in another language then does not match here, and declared-dashboard-io.js tries the languages of the tiles.
+// A read only: a proof made in another language then does not match here, and declared-dashboard-io.js reads it in its own.
 // A settle never uses it: it refuses without a resolved language (settleDeclaredDashboard, dashboardAdapter).
 const DEFAULT_LCID = 1033;
 
@@ -1290,7 +1296,8 @@ function planDashboard(s, resolution, committed) {
     // A true no-op: the committed group already says what is there and what the spec declares. Whether the published
     // layer is behind the saved one does not matter here: only debt the group already owes is published (below), and
     // a read never makes a debt. Otherwise the group is (re)bound without a content write.
-    if (!r.pending && recorded && rootSame && declared && committed.proof.savedSha256 === savedSha) return { noop: true };
+    // A proof that does not say it was made in this build's language is recorded again, which writes only the binding store.
+    if (!r.pending && recorded && rootSame && declared && committed.proof.savedSha256 === savedSha && committed.proofSchema === proofSchemaIn(s.languageCode)) return { noop: true };
   }
   const tiles = plannedTiles(r);
   const children = r.entries.map((e) => ({ kind: TILE_KIND, key: e.tileKey, namespaceParentId: r.id, id: e.controlId, associationSha256: associationOf(e.tileKey, e.component.type, e.place) }));
@@ -1301,7 +1308,7 @@ function planDashboard(s, resolution, committed) {
   const managedTypes = new Map(r.entries.map((e) => [e.controlId, e.component.type]));
   const expected = {
     proofVersion: 1,
-    proofSchema: PROOF_SCHEMA,
+    proofSchema: proofSchemaIn(s.languageCode),
     rootId: r.id,
     baseProofSha256: committed ? committed.proof.semanticSha256 : null,
     sentProjectionSha256: projectionSha256(declaredRoot(r), tiles),
@@ -1651,7 +1658,7 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
       seedIds,
     },
     publication,
-    proofSchema: PROOF_SCHEMA,
+    proofSchema: proofSchemaIn(s.languageCode),
   };
 }
 
@@ -1927,6 +1934,8 @@ module.exports = {
   KIND,
   TILE_KIND,
   PROOF_SCHEMA,
+  DEFAULT_LCID,
+  proofLanguageOf,
   OWNED_PARAMS,
   isDeclaredDashboard,
   dashboardKey,

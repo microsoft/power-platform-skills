@@ -2,8 +2,8 @@
 // The dashboards phase and a dashboard's tiles. Moved from host/sdk-build.js unchanged.
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
-const { dashboardNameKey } = require('../../contract/app-spec.js');
-const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
+const { dashboardNameKey, normalizeLanguageCode } = require('../../contract/app-spec.js');
+const { requireSuccessfulPush, localizedLabelLcidsInSpec } = require('../../features/tables/entity-provision.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
 const { recoverRecordedDashboard } = require('../../features/dashboards/dashboard-plain-publication.js');
 const { refusal } = require('../../transport/retry-policy.js');
@@ -18,6 +18,11 @@ const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = requ
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { isDeclaredDashboardOn, storeIncarnations } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+// Whether the build writes another language than 1033, or the spec states a label in one: only then can an earlier build have refused a dashboard
+// over a caption the service added in another language (dashboard-plain-publication.js `otherLanguages`). Asks the environment nothing.
+const namesOtherLanguages = (spec, opts) => [normalizeLanguageCode(opts.preResolvedLanguageCode || opts.languageCode || spec.languageCode), ...localizedLabelLcidsInSpec(spec).map(({ lcid }) => lcid)]
+  .some((lcid) => lcid && Number(lcid) !== 1033);
+
 // Dashboard tile control class ids (DashboardAdapter TILE_CLASS_ID). chart and list share the grid
 // control id; ChartGridMode (Chart vs Grid) disambiguates them.
 const TILE_CLASS_ID = {
@@ -116,7 +121,7 @@ async function dashboardsPhase(callInputs, attemptState) {
     const creations = stores.dashboardCreations.openDashboardCreations({ workspaceDir: opts.workspaceDir, environment: opts.env, appUniqueName: spec.app ? appUniqueName(spec) : '', solutionUniqueName: sol && sol.uniqueName, warn: opts.warn });
     // The create, publication and solution add of the plain dashboards this build creates, licensed only by the record entry its create pin writes
     // and reads back before the create leaves, under the build lease (host/dashboard-plain-publication.js, host/dashboard-create-journal.js).
-    const plainPub = openPlainDashboardPublication({ workspaceDir: leases.workspaceOf(opts), environment: opts.env, appUniqueName: spec.app ? appUniqueName(spec) : '', solutionUniqueName: sol && sol.uniqueName, barrier: owed.barrier, dataverse: requestClientOf(provision), warn: opts.warn, markIncomplete, settle: opts.publicationSettle, buildLease: owed.buildLease, leaseOk: () => leases.isBuildActive(owed.buildLease, leases.workspaceOf(opts), appUniqueName(spec)), creations, members: (ids) => dashboardsInSolution(provision, sol.uniqueName, ids), add: (id) => provision.addSolutionComponent({ componentId: id, componentType: COMPONENT_TYPE.dashboard, solutionUniqueName: sol.uniqueName }), ...(callInputs.bound ? { ordinary: callInputs.bound.ordinary ? callInputs.bound.ordinary() : null, retained: (id, name) => (spec.dashboards || []).some((d) => isDeclaredDashboardOn(d) && dashboardNameKey(d.name) === dashboardNameKey(name)) || (bindingGroups && bindingGroups.store ? bindingGroups.store.snapshot().units() : []).some((u) => u.family === 'dashboard' && ([u.group && u.group.root && u.group.root.id, u.attempt && u.attempt.root && u.attempt.root.id, u.attempt && u.attempt.expected && u.attempt.expected.rootId].some((x) => x && String(x).replace(/[{}]/g, '').toLowerCase() === String(id).toLowerCase()) || [u.group && u.group.originalDeclaration && u.group.originalDeclaration.name, u.attempt && u.attempt.declaration && u.attempt.declaration.name].some((n) => typeof n === 'string' && n && dashboardNameKey(n) === dashboardNameKey(name)))) } : {}) });
+    const plainPub = openPlainDashboardPublication({ workspaceDir: leases.workspaceOf(opts), environment: opts.env, appUniqueName: spec.app ? appUniqueName(spec) : '', solutionUniqueName: sol && sol.uniqueName, barrier: owed.barrier, dataverse: requestClientOf(provision), warn: opts.warn, markIncomplete, settle: opts.publicationSettle, buildLease: owed.buildLease, leaseOk: () => leases.isBuildActive(owed.buildLease, leases.workspaceOf(opts), appUniqueName(spec)), creations, otherLanguages: () => namesOtherLanguages(spec, opts), members: (ids) => dashboardsInSolution(provision, sol.uniqueName, ids), add: (id) => provision.addSolutionComponent({ componentId: id, componentType: COMPONENT_TYPE.dashboard, solutionUniqueName: sol.uniqueName }), ...(callInputs.bound ? { ordinary: callInputs.bound.ordinary ? callInputs.bound.ordinary() : null, retained: (id, name) => (spec.dashboards || []).some((d) => isDeclaredDashboardOn(d) && dashboardNameKey(d.name) === dashboardNameKey(name)) || (bindingGroups && bindingGroups.store ? bindingGroups.store.snapshot().units() : []).some((u) => u.family === 'dashboard' && ([u.group && u.group.root && u.group.root.id, u.attempt && u.attempt.root && u.attempt.root.id, u.attempt && u.attempt.expected && u.attempt.expected.rootId].some((x) => x && String(x).replace(/[{}]/g, '').toLowerCase() === String(id).toLowerCase()) || [u.group && u.group.originalDeclaration && u.group.originalDeclaration.name, u.attempt && u.attempt.declaration && u.attempt.declaration.name].some((n) => typeof n === 'string' && n && dashboardNameKey(n) === dashboardNameKey(name)))) } : {}) });
     // A declared dashboard (dashboards[].reconcile "declared", its flag on) is one managed group, settled and then published through
     // its own scope (host/dashboard-reconcile.js) on every run, a run that changes nothing included: the publish step is also where
     // an earlier run's owed or uncertain publication of it is paid or confirmed. One create catalog for the run's declared

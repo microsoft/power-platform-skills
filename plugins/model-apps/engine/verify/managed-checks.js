@@ -10,7 +10,8 @@ const { compileFormIntent } = require('../features/forms/artifact-intent.js');
 const { TIMELINE_CLASS_ID } = require('../contract/form-timeline.js');
 const { isDeclaredForm, formLayoutKey, verifyDeclaredForm } = require('../features/forms/form-layout-reconcile.js');
 const { committedDeclaration } = require('../features/dashboards/dashboard-reconcile.js');
-const { verifyDeclaredDashboard } = require('../features/dashboards/declared-dashboard-io.js');
+const { verifyDeclaredDashboard, unmarkedLanguage } = require('../features/dashboards/declared-dashboard-io.js');
+const { resolveLanguageCode } = require('../features/tables/language-code.js');
 const { verifyDeclaredRule, declaredRulesByKey } = require('../features/process-flows/declared-rule-io.js');
 const { verifyDeclaredBpf, declaredBpfsByKey } = require('../features/process-flows/declared-bpf-io.js');
 const { declaredFeatureOn } = require('../contract/declared-features.js');
@@ -103,8 +104,9 @@ async function verifyManagedForm(spec, f, g, read, { add, unverified, formIdenti
 // fresh read of the bound dashboard. `read.declaredDashboard(id)` answers { artifact, languageCode }: the language is the reading SDK's,
 // as the build's proof used its SDK's. A group that keeps no original declaration or no tile state proves nothing verify can check, so
 // it is listed as unverified, never passed. A publication still in flight (dispatching or unconfirmed) is checked on the saved
-// dashboard and listed as unverified too: the published layer it will show is not known yet.
-async function verifyManagedDashboard(d, g, read, { add, unverified }) {
+// dashboard and listed as unverified too: the published layer it will show is not known yet. `buildLanguage()` answers the language the
+// build writes in, or null; it is asked only for a proof of an earlier release that cannot be read without it (unmarkedLanguage).
+async function verifyManagedDashboard(d, g, read, { add, unverified, buildLanguage }) {
   const name = `${g.key} (${g.root.id})`;
   if (!read || typeof read.declaredDashboard !== 'function') { unverified.push(`managed:dashboard ${g.key} (this reader cannot read a dashboard by id)`); return; }
   if (!committedDeclaration(g) || !g.consumerState || !g.proof) { unverified.push(`managed:dashboard ${g.key} (the managed group keeps no original declaration or proof to check)`); return; }
@@ -117,7 +119,9 @@ async function verifyManagedDashboard(d, g, read, { add, unverified }) {
     add('managed-dashboard', name, false, String((error && error.message) || error));
     return;
   }
-  const issues = verifyDeclaredDashboard({ dashboard: d, group: g, art: live && live.artifact, languageCode: live && live.languageCode });
+  const asRead = { art: live && live.artifact, languageCode: live && live.languageCode };
+  const language = unmarkedLanguage(g, asRead.art, asRead.languageCode) !== null ? await buildLanguage() : undefined;
+  const issues = verifyDeclaredDashboard({ dashboard: d, group: g, ...asRead, buildLanguage: language });
   add('managed-dashboard', name, issues.length === 0, issues.map((i) => `${i.code}: ${i.message}`).join('; '));
 }
 // One committed rule group the spec still declares, held to its last proof and its declaration (verifyDeclaredRule) over a fresh read of
@@ -228,7 +232,10 @@ function registerManaged(ctx) {
           continue;
         }
         if (g.family === 'dashboard' && declaredDashboards.has(g.key)) {
-          await verifyManagedDashboard(declaredDashboards.get(g.key), g, read, { add, unverified });
+          await verifyManagedDashboard(declaredDashboards.get(g.key), g, read, {
+            add, unverified,
+            buildLanguage: () => resolveLanguageCode({ provision: typeof read.queryRecords === 'function' ? { queryRecords: (...args) => read.queryRecords(...args) } : undefined, spec, languageCode: opts.preResolvedLanguageCode || opts.languageCode, undetermined: () => null }),
+          });
           continue;
         }
         if (g.family === 'rule' && declaredRules.has(g.key)) {

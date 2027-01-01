@@ -305,6 +305,7 @@
       "engine/features/configuration/configuration-value-entrance.js": 0,
       "engine/features/configuration/connection-reference-create.js": 0,
       "engine/features/dashboards/dashboard-create-reopen.js": 0,
+      "engine/features/dashboards/dashboard-false-refusals.js": 0,
       "engine/features/dashboards/dashboard-lookup.js": 0,
       "engine/features/dashboards/dashboard-plain-publication.js": 0,
       "engine/features/dashboards/dashboard-reconcile.js": 0,
