@@ -438,7 +438,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 812 with engine/features/tables/sample-row-reads.js, the reads it shares with unkeyed-sample-rows.js (already on the route), moved out of that - no stable-identity module.
 // 813 with engine/features/tables/inactive-sample-rows.js, the look for sample rows to add with an inactive status reason: a lazy edge, taken only for a spec
 // that has a status reason of that state - no stable-identity module.
-const TODAYS_ROUTE = { modules: 813, sha256: '10eff4b0038f2d8d4f75fe6f28611af8b232220a90cab5f11434058775ada5ab' };
+// 814 with engine/state/unavailable-rules.js, the record of business rules the environment cannot host: a lazy edge, taken only for a spec with business rules -
+// no stable-identity module.
+const TODAYS_ROUTE = { modules: 814, sha256: '9e26f595fa43143a4339bf73792e9216578147cd26bf12c78fa70f42c84a6268' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
