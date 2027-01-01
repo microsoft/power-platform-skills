@@ -131,15 +131,15 @@ s43 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.D
 log   [31/61] ⊘ status reason contoso_project: In Review (exists — reuse)
 log
 log+ ▶ sample-data
-s44 GET /EntityDefinitions(LogicalName='contoso_project')?$select=EntitySetName,PrimaryIdAttribute #-
-  <- s44 200 #bd995d65c2dc
+s44 GET /EntityDefinitions(LogicalName='contoso_project')?$select=EntitySetName,PrimaryIdAttribute,TableType,IsActivity #-
+  <- s44 200 #8cc3c77efe92
 s45 GET /contoso_projects?$select=contoso_name,contoso_projectid&$filter=contoso_name eq 'Apollo' #-
-  <- s45 200 #756ae560c2a6
+  <- s45 200 #da4a4477ca1e
 log   [32/61] ⊘ 1 record(s) -> contoso_project (exists — reuse)
-s46 GET /EntityDefinitions(LogicalName='contoso_task')?$select=EntitySetName,PrimaryIdAttribute #-
-  <- s46 200 #ef0ea8972a37
+s46 GET /EntityDefinitions(LogicalName='contoso_task')?$select=EntitySetName,PrimaryIdAttribute,TableType,IsActivity #-
+  <- s46 200 #25206f507a43
 s47 GET /contoso_tasks?$select=contoso_title,contoso_taskid&$filter=contoso_title eq 'Kickoff' #-
-  <- s47 200 #be4a31bacfcd
+  <- s47 200 #2b88d44a7852
 log   [33/61] ⊘ 1 record(s) -> contoso_task (exists — reuse)
 s48 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 #-
   <- s48 200 #71c536b8f196
@@ -1064,4 +1064,4 @@ file create app/.maker-workspace/apply-snapshot.lock #f4cf4e936329
 file remove app/.maker-workspace/apply-snapshot.lock
 file remove app/.maker-workspace/app-build.<hash1>.lock
 settled: returned
-end value ok=true #a9c70787886c
+end value ok=true #f7fea451dbda

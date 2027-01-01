@@ -147,6 +147,20 @@ const countingWrites = (onWrite, post = null) => (transport) => {
   return view;
 };
 
+// A transport view whose reads and creates go through `rows()` (keyed-sample-rows.js keyedRows) while a step has one: it puts the rows' ids on an insert, and answers for one that was refused because rows are there.
+// It is the innermost view, so the others hear one insert and one answer. Every verb is called on the transport itself, as countingWrites does.
+const keyedInserts = (rows) => (transport) => {
+  const view = Object.create(transport);
+  for (const v of ['get', ...WRITE_VERBS]) {
+    Object.defineProperty(view, v, {
+      enumerable: true,
+      configurable: true,
+      get: () => (typeof transport[v] === 'function' ? (...args) => { const own = rows(); return own && own[v] ? own[v](args, transport) : transport[v](...args); } : transport[v]),
+    });
+  }
+  return view;
+};
+
 // The SDK a sample-data phase seeds through: a view of `sdk` whose transport is `wrap(transport)` (sdk.withTransport), so the step can
 // count its writes and read its lookup (above). The view is part of the seeding path - without it a re-run cannot match a row stored
 // under another spelling, and could take one row for another - so an SDK that cannot make one (no withTransport, or one that throws
@@ -209,4 +223,4 @@ function selfReferenceWaves(entityLogical, records, labelFor) {
   return waves;
 }
 
-module.exports = { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView, selfReferenceWaves, SAMPLE_DATA_MATCH_AMBIGUOUS, SAMPLE_DATA_VIEW_UNAVAILABLE };
+module.exports = { keyedInserts, countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView, selfReferenceWaves, SAMPLE_DATA_MATCH_AMBIGUOUS, SAMPLE_DATA_VIEW_UNAVAILABLE };

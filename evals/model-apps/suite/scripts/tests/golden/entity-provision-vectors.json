@@ -1709,7 +1709,7 @@
    "warnings": [],
    "waits": [],
    "stderr": [
-    "WARNING: the 2 sample row(s) for contoso_customer have no key, so a later build cannot match them. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it. Sample rows that are already in the table are not found by it: remove those first, or all of them are added a second time.\n"
+    "WARNING: the 2 sample row(s) for contoso_customer have no key, so a later build cannot match them. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it. Sample rows that are already in the table are not found by it: remove those first, or they can be added a second time.\n"
    ],
    "answer": {
     "entitySetFor": "<function>",
@@ -1807,7 +1807,7 @@
    "warnings": [],
    "waits": [],
    "stderr": [
-    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: First remove the rows that are in the table, if nobody needs them (while they are there, all of them are added a second time); then give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
+    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: first remove the rows of contoso_customer, if nobody needs them, with an account that reads every row (while they are there, they can be added a second time); then give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
    ],
    "answer": {
     "entitySetFor": "<function>",
@@ -1837,12 +1837,12 @@
    "warnings": [],
    "waits": [],
    "stderr": [
-    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: First remove the rows that are in the table, if nobody needs them (while they are there, all of them are added a second time); then give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
+    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: first remove the rows of contoso_ticket, then of contoso_customer, if nobody needs them, with an account that reads every row (while they are there, they can be added a second time); then give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
    ],
    "answer": {
     "threw": {
      "<error>": "BuildHalt",
-     "message": "sample rows of contoso_ticket have to be added, and they bind to sample rows of contoso_customer that are not added: contoso_customer already has 3 rows and its sample rows have no key, so nothing says which row is the parent. No sample row of contoso_ticket was written. Run it without --sample-data to leave the tables as they are. To have all of them added, contoso_customer has to be empty first: remove its rows, if nobody needs them, and run the same command again. A row of another table that refers to a removed one loses that link, or keeps it from being removed.",
+     "message": "sample rows of contoso_ticket have to be added, and they bind to sample rows of contoso_customer that are not added: contoso_customer already has 3 rows and its sample rows have no key, so nothing says which row is the parent. No sample row of contoso_ticket was written. Run it without --sample-data to leave the tables as they are. To have all of them added, contoso_customer has to be empty first: remove the rows of contoso_ticket, then of contoso_customer, if nobody needs them, with an account that reads every row, and run the same command again. A row of any other table that refers to a removed one loses that link, which no build sets again, or keeps it from being removed.",
      "cause": "<undefined>",
      "code": "SAMPLE_DATA_PARENT_NOT_ADDED",
      "name": "BuildHalt",
@@ -1891,7 +1891,7 @@
    "warnings": [],
    "waits": [],
    "stderr": [
-    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: First remove the rows that are in the table, if nobody needs them (while they are there, all of them are added a second time); then give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n",
+    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: first remove the rows of contoso_ticket, then of contoso_customer, if nobody needs them, with an account that reads every row (while they are there, they can be added a second time); then give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n",
     "WARNING: the 1 sample row(s) for contoso_ticket are already there (found by contoso_name) and were left as they are: they bind to sample rows without a key, which this build cannot match.\n"
    ],
    "answer": {

@@ -12,7 +12,7 @@
 // `enabledKinds`. Those same rules keep the request small.
 //
 // WHAT AN APPROVAL IS BOUND TO is `approval`, whole: the environment, the app and its solution, and for each table its id, key and owner, the
-// option values used with their live labels, the status reasons with their live values and states, the rows to add as they would be sent, and the ids of those already there. It is in the
+// option values used with their live labels, the status reasons with their live values and states, what becomes of a row that was renamed, the rows to add as they would be sent, and the ids of those already there. It is in the
 // answer only when `status` is 'ready', so an answer with anything undecided has nothing to approve. The engine signs nothing: the host
 // binds its own receipt to it, and plans again before it writes. No schema can say that a list lost an entry, so before it is answered the approval is
 // compared with the plan it was made from (build/live-data-approval.js); one that is not the whole plan is a failure.
@@ -33,6 +33,7 @@ const STATUS_REASONS = R.list(R.object({
   reason: R.authored, label: R.text, value: R.scalar, state: R.count,
   differs: R.list(R.object({ what: R.engine(['value', 'state']), spec: R.scalar }, { always: ['what', 'spec'] })),
 }, { always: ['reason', 'label', 'value', 'state', 'differs'] }));
+const RENAMED = Object.freeze(['adopt', 'add', 'stop']);
 const REASONS = Object.freeze(['forbidden', 'failed', 'partial', 'limit', 'ambiguous', 'no-key', 'value', 'refused', 'no-bulk']);
 
 module.exports = {
@@ -109,9 +110,10 @@ module.exports = {
           state: R.engine(DECIDED),
           key: R.authored,
           id: R.guid,
+          renamed: R.engine(RENAMED), // of a missing row that a build added before and somebody gave another key since: left as it is and counted as added, added again, or the step stops
           send: R.record,
           parents: R.list(R.object({ lookup: R.authored, table: R.authored, row: R.count }, { always: ['lookup', 'table', 'row'] })),
-        }, { always: ['row', 'state', 'key'], only: { by: 'state', of: { present: ['id'], missing: ['send', 'parents'] } } })),
+        }, { always: ['row', 'state', 'key'], only: { by: 'state', of: { present: ['id'], missing: ['renamed', 'send', 'parents'] } } })),
       }, { always: ['table', 'tableId', 'entitySet', 'owner', 'key', 'options', 'rows'] })),
     }, { always: ['environment', 'app', 'solution', 'tables'] }),
   }, { always: ['status', 'tables'], only: { by: 'status', of: { ready: ['approval'] } } }),

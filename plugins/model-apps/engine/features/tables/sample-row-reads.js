@@ -1,7 +1,8 @@
 'use strict';
 // What the two parts of the sample rows without a key, and below them, share (unkeyed-sample-rows.js, keyed-sample-rows.js): the reads of a table and of its rows by their key, what an answer that
 // does not say is, in words, and which refusal of an insert is a duplicate's. It decides nothing of what is added.
-const { sampleRowsResolved } = require('../../contract/app-spec.js');
+const { sampleRecordsFor, sampleRowsResolved } = require('../../contract/app-spec.js');
+const { topoOrderEntities } = require('../../contract/_graph.js');
 const { sampleRowKeyToDeclare } = require('../../contract/sample-row-key.js');
 const { odataLit, odataFilterLiteral } = require('../../contract/odata.js');
 const { requestClientOf, failureChain, answerFailure } = require('../../transport/dataverse-requests.js');
@@ -97,6 +98,8 @@ const written = (stage, table) => (stage === 'run' ? 'Nothing was written.' : `N
 
 // Why a read was no answer, in words, and the stop it is.
 const whyUnread = ({ thrown, status, why }, otherwise) => (thrown ? (thrown && thrown.message) || String(thrown) : why || (status >= 200 && status < 300 ? otherwise : `HTTP ${status}`));
+// What helps after such a read: a right this account does not have is not there on the next run either.
+const readAgain = ({ thrown, status }) => ((status || (thrown && thrown.statusCode)) === 403 ? 'This account is not allowed to read that: run the command with one that is' : 'Run the command again once the environment answers');
 function unreadHalt(message, { thrown, status }, why) {
   return new BuildHalt(message, {
     phase: 'sample-data', code: 'SAMPLE_DATA_STATE_UNREAD', recoverable: true,
@@ -111,7 +114,7 @@ function unread(table, failure, stage, what, below = table, ownIds = false) {
     : what === 'parents' ? `the sample rows of ${table} are the ones this spec's other rows bind to (${why}).`
     : `${table} already has rows (${why}). ${ownIds ? 'Its sample rows are added only while it is empty.' : 'Its sample rows have no key, so adding them could add them a second time.'}`;
   return unreadHalt(`could not read whether ${read} ${written(stage, below)} `
-    + 'Run the command again once the environment answers, or run it without --sample-data.', failure, why);
+    + `${readAgain(failure)}, or run it without --sample-data.`, failure, why);
 }
 
 /**
@@ -129,11 +132,21 @@ const isHiddenRow = (row) => Boolean(row) && row.status === 403 && lower((answer
 /** Whether an insert was answered with a refusal: not one after which it may have run (408, 425, a 5xx, or an earlier send that was not answered), nor the service's limits (429). */
 const answeredRefusal = (refused) => Boolean(refused) && refused.earlierAmbiguous === false && refused.status >= 400 && refused.status < 500 && ![408, 425, 429].includes(refused.status);
 
-// Rows without a key are added only to an empty table, so that is the one way to have them all. `hidden`: this account does not see every row, so another one has to remove them.
-const toHaveAll = (table, hidden = false) => `To have all of them added, ${table} has to be empty first: remove its rows, if nobody needs them${hidden ? ', with an account that reads every row' : ''}, and run the same command again. A row of another table that refers to a removed one loses that link, or keeps it from being removed.`;
+/**
+ * The tables whose sample rows have to go before those of table `e` are added anew, in the order in which they can be removed: those whose rows bind to them, through another table too, then `e`. Left there, such rows keep
+ * no link to the new ones, and to an account that is not shown them they look as if they had to be added again.
+ */
+function tablesToEmpty(spec, e) {
+  const gone = new Set([lower(e.schemaName)]);
+  const order = topoOrderEntities(spec); // parents first
+  for (const child of order) if (parentsOf(sampleRecordsFor(spec, child)).some((b) => gone.has(lower(b.entity)))) gone.add(lower(child.schemaName));
+  return order.filter((x) => gone.has(lower(x.schemaName))).map((x) => x.schemaName).reverse();
+}
+// Rows without a key are added only to an empty table, so that is the one way to have them all.
+const toHaveAll = (spec, e) => `To have all of them added, ${e.schemaName} has to be empty first: remove the rows of ${tablesToEmpty(spec, e).join(', then of ')}, if nobody needs them, with an account that reads every row, and run the same command again. A row of any other table that refers to a removed one loses that link, which no build sets again, or keeps it from being removed.`;
 // What a stop at rows that are there, or may be, says after what it found: first what adds nothing, then how to have all of them. It names no key they do not have: with one, all of them would be added again.
-const leaveOrEmpty = (e, problem, hidden = false) => `Run it without --sample-data to leave the tables as they are. ${[sampleRowKeyToDeclare(e, problem), toHaveAll(e.schemaName, hidden)].filter(Boolean).join(' ')}`;
+const leaveOrEmpty = (spec, e, problem) => `Run it without --sample-data to leave the tables as they are. ${[sampleRowKeyToDeclare(e, problem), toHaveAll(spec, e)].filter(Boolean).join(' ')}`;
 
 const parentsOf = (records) => records.flatMap((row) => [].concat((row && row.$parent) || [], (row && row.$parents) || [])).filter((b) => b && b.entity);
 
-module.exports = { keyOf, runEnded, goesOn, ok, tableOf, tableListPath, listedTable, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, toHaveAll, leaveOrEmpty, parentsOf };
+module.exports = { keyOf, runEnded, goesOn, ok, tableOf, tableListPath, listedTable, ownFacts, presentIds, lookUpRows, written, whyUnread, readAgain, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, tablesToEmpty, toHaveAll, leaveOrEmpty, parentsOf };

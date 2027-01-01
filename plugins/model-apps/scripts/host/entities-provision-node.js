@@ -73,7 +73,7 @@ function entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, p
         const made = (logical) => Object.values(dataModel.entities).some((t) => t && t.metadataId && t.logicalName === logical);
         await require('../../engine/features/tables/inactive-sample-rows.js').refuseInactiveSampleRows({ spec, provision, settled: settledRows, made, seeding: true, captured: dataModel.statusReasonValues });
       }
-      return provisionSampleData({ sdk, provision, runner, spec, dataModel, unkeyed, whoAmI });
+      return provisionSampleData({ sdk, provision, runner, spec, dataModel, unkeyed, whoAmI: identity ? whoAmI : Object.assign(() => whoAmI(), { sends: true }) });
     },
   };
 }

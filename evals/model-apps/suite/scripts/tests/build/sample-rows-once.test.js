@@ -8,70 +8,19 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
-const { withStderrLines } = require('../helpers/stderr-lines.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
+const { table, lookup, spec, below, json, refusal, RESET, pathOf, isInsert, isCount, isAnchorRead, isReread, targets, maker, through } = require('../helpers/sample-maker.js');
 
 const { createAzHttpClient } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js'));
 const { makeRunner, provisionSampleData } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'entity-provision.js'));
 const { provisionEntities } = require(path.join(PLUGIN_ROOT, 'scripts', 'provision-entities.js'));
-const { createEngine } = require(path.join(PLUGIN_ROOT, 'engine', 'index.js'));
 const { anchorIdOf, rowIdOf, sampleGroupDigests, identityReader, rowsThere, anchorRefusal, decideRefused, rowsToRemove, decideUnkeyedSampleRows } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'unkeyed-sample-rows.js'));
 const { groupThere } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'sample-row-ids.js'));
 
 const LIMIT = { timeout: 240000 };
 const NO_KEY = [{ contoso_note: 'first' }, { contoso_note: 'second' }];
-const table = (name, label) => ({
-  schemaName: name, displayName: label, pluralName: `${label}s`, primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' },
-  columns: [{ schemaName: 'contoso_note', displayName: 'Note', type: 'Text', maxLength: 50 }],
-});
-const lookup = (referenced, referencing, name) => ({ type: 'OneToMany', referenced, referencing, lookup: { schemaName: name, displayName: 'Parent' } });
-const spec = (rows, { app = 'Logs', entries } = {}) => ({
-  schemaVersion: 2,
-  solution: { uniqueName: 'contoso', displayName: 'Contoso', publisherPrefix: 'contoso' },
-  app: { name: app },
-  entities: [table('contoso_log', 'Log'), table('contoso_entry', 'Entry')],
-  relationships: [lookup('contoso_log', 'contoso_log', 'contoso_above'), lookup('contoso_log', 'contoso_entry', 'contoso_logref')],
-  ...(rows || entries ? { sampleData: { ...(rows ? { contoso_log: rows } : {}), ...(entries ? { contoso_entry: entries } : {}) } } : {}),
-  appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'contoso_log', title: 'Logs' }] }] }] },
-});
-const below = (note) => ({ $parent: { entity: 'contoso_log', match: { contoso_note: note } } });
-
-const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-const refusal = (statusCode, code) => json(statusCode, { error: { code, message: 'refused' } });
-const RESET = { error: 'socket hang up', code: 'ECONNRESET' };
-const pathOf = (req) => decodeURIComponent(req.url).replace(/^.*\/v9\.\d/, '');
-const isInsert = (req) => req.method === 'POST' && pathOf(req) === '/contoso_logs/Microsoft.Dynamics.CRM.CreateMultiple';
-const isCount = (req) => req.method === 'GET' && pathOf(req) === '/contoso_logs?$select=contoso_logid&$count=true';
-const isAnchorRead = (req) => req.method === 'GET' && /^\/contoso_logs\([^)]+\)\?\$select=contoso_logid$/.test(pathOf(req));
-// The one read of the table after the refusal: its ids and nothing else.
-const isReread = (req) => req.method === 'GET' && pathOf(req) === '/contoso_logs?$select=contoso_logid';
-const targets = (req) => JSON.parse(req.body).Targets;
-
-// One maker: a workspace of their own over `org`. `on(req)` may answer a request, or a promise of one, in the environment's place.
-function maker(org, observer) {
-  let on = () => null;
-  const sent = [];
-  const request = async (req) => {
-    sent.push(req);
-    return (await on(req)) || org.request(req);
-  };
-  const harness = createLifecycleHarness({ ...org, request }, makeTempDir('rows-once-'), observer ? { observer } : {});
-  return async (s, answer = () => null) => {
-    on = answer;
-    sent.length = 0;
-    const lines = [];
-    const out = await withStderrLines(lines, () => harness.build(s, { verify: false, sleep: async () => {} })).catch((thrown) => ({ thrown }));
-    const stop = out.thrown || (out.result && (out.result.errors || [])[0]) || null;
-    return {
-      ok: Boolean(out.result && out.result.ok), code: (stop && (stop.code || (stop.cause && stop.cause.code))) || null, message: String((stop && (stop.message || stop.error)) || ''), log: out.log || [],
-      records: (out.result && out.result.created && out.result.created.records) || {},
-      writes: sent.filter((r) => r.method !== 'GET').map(pathOf), inserts: sent.filter(isInsert).map(targets), gets: sent.filter((r) => r.method === 'GET').map(pathOf),
-      said: lines.filter((l) => l.startsWith('WARNING: ')).map((l) => l.split('. ')[0]), told: lines.filter((l) => l.startsWith('WARNING: ')).at(-1),
-    };
-  };
-}
 const OWN = 'aaaaaaaa-0000-4000-8000-000000000001';
 const OTHER = 'bbbbbbbb-0000-4000-8000-000000000002';
 const rowsOf = (org) => org.find('contoso_logs', () => true);
@@ -95,8 +44,10 @@ function assertThere(r, org, n) {
 }
 // One that lost to other rows, or to rows that are not all there, or could not be read again (`saw`: what it found): its rows are left out.
 const STATED_IDS = 'the ids the spec states for its sample rows do not show whose rows are there';
-const TO_HAVE_ALL = 'To have all of them added, contoso_log has to be empty first: remove its rows, if nobody needs them, and run the same command again. A row of another table that refers to a removed one loses that link, or keeps it from being removed.';
-const NOT_ALL_SAID = (n, saw) => `WARNING: the ${n} sample row(s) for contoso_log were not added: another build added sample rows to contoso_log first. ${saw} The table was left as it is. ${TO_HAVE_ALL}\n`;
+// `below`: the tables whose sample rows refer to those of contoso_log go first.
+const toHaveAll = (...below) => `To have all of them added, contoso_log has to be empty first: remove the rows of ${[...below, 'contoso_log'].join(', then of ')}, if nobody needs them, with an account that reads every row, and run the same command again. A row of any other table that refers to a removed one loses that link, which no build sets again, or keeps it from being removed.`;
+const TO_HAVE_ALL = toHaveAll();
+const NOT_ALL_SAID = (n, saw, ...below) => `WARNING: the ${n} sample row(s) for contoso_log were not added: another build added sample rows to contoso_log first. ${saw} The table was left as it is. ${toHaveAll(...below)}\n`;
 const NOT_ALL_STEP = (n) => `${n} record(s) -> contoso_log (not added: another build added sample rows to contoso_log first, and these are not known to be all there)`;
 const notFound = (at) => `Not found: sampleData['contoso_log'] ${at.map((i) => `[${i}]`).join(', ')}.`;
 const FOUND = (n, of, at) => `Read again, this account finds ${n} of the ${of} sample rows in contoso_log, by the ids a build of this spec gives them. ${notFound(at)}`;
@@ -113,7 +64,7 @@ function assertGoesOn(r, org, n, saw, apps = 1) {
 function assertStops(r, of, saw) {
   assert.deepEqual([r.ok, r.code, r.inserts.length], [false, 'SAMPLE_DATA_ROWS_NOT_THERE', 1], r.message);
   assert.equal(r.message.replace(/^sample-data failed: /, ''), `sample rows of ${of} have to be added, and they bind to sample rows of contoso_log that this build did not add: another build added sample rows to contoso_log first. ${saw} `
-    + `A build binds rows only to sample rows it knows to be this spec's and all there, so no sample row of ${of} was added. Another build may still be adding them: let it finish, then run the same command again. If it stops here too, or leaves these rows out while some are missing: ${TO_HAVE_ALL} Or run it without --sample-data to leave the tables as they are.`);
+    + `A build binds rows only to sample rows it knows to be this spec's and all there, so no sample row of ${of} was added. Another build may still be adding them: let it finish, then run the same command again. If it stops here too, or leaves these rows out while some are missing: ${of === 'contoso_log' ? TO_HAVE_ALL : toHaveAll(of)} Or run it without --sample-data to leave the tables as they are.`);
 }
 const LEFT_STEP = (n) => `${n} record(s) -> contoso_log (left out: the table already has sample rows another build added, and this build cannot tell whether these rows are there)`;
 // A build that found the table filled by another insert: healthy, told, with no row and no id of its own, after the one insert the service refused.
@@ -299,7 +250,7 @@ test('rows another build added first that are not all there are left out, with w
     assert.deepEqual([free.attempts, notes(free.org), free.r.said.length], [[], held, 2]);
     const bound = await lose({ rows, theirs, entries: CHILDREN });
     assertStops(bound.r, 'contoso_entry', saw);
-    assert.deepEqual([bound.attempts, notes(bound.org), bound.children(), bound.r.told], [[], held, [], NOT_ALL_SAID(rows.length, saw)]);
+    assert.deepEqual([bound.attempts, notes(bound.org), bound.children(), bound.r.told], [[], held, [], NOT_ALL_SAID(rows.length, saw, 'contoso_entry')]);
   }
 
   // Child rows that are there already are not still to be added: found by their key, or without one in a table that has rows.
@@ -449,10 +400,10 @@ const plain = async (org, row) => assert.equal((await org.request({ method: 'POS
 // The stop after a lost answer, and what the same command does next: what the words say of that run is what it is seen to do.
 const LOST = ({ of = 'contoso_log', n, known = false, bound = '', done = '', named = '' }) => `sample-data failed: The insert of ${n} sample row(s) for ${of} got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the ${of} table. It was not sent again. `
   + `Run the same command again first. If the ${of} table is empty then, that build adds its ${n} sample row(s)${bound}. `
-  + (known ? `If all ${n} are there, it leaves them as they are, and finds them by the ids they were sent with where rows of another table still have to be added below them. If only some of them are there, or only other rows, it adds none to ${of}`
+  + (known ? `If all ${n} are there, it leaves them as they are, and finds them by the ids they were sent with where rows of another table still have to be added below them. If only some of them are there, or only other rows, it adds none to ${of}, so some can still be missing`
     : 'If the table has rows, it adds none to it, since it cannot tell whether they are this spec\'s')
-  + `, and stops if rows still to be added bind to them. ${done}Remove rows only if that build stops because of them, or leaves out rows you need: then remove the sample rows of the table it names, if nobody needs them, and run the command once more. `
-  + 'A row of another table that refers to a removed one loses that link, or keeps it from being removed.' + named;
+  + `, and stops only if rows of another table still have to be added below them. ${done}Remove rows only if that build stops because of them, or leaves out rows you need: then remove the sample rows of the table it names, if nobody needs them, and run the command once more. `
+  + 'A row of any other table that refers to a removed one loses that link, which no build sets again, or keeps it from being removed.' + named;
 test('after a lost answer the maker is told to run the same command again, and that run does what was said, whichever rows are there', LIMIT, async () => {
   const child = [{ contoso_note: 'c', ...below('first') }];
   const ENTRIES = /^\/contoso_entrys\/Microsoft\.Dynamics\.CRM\.CreateMultiple$/;
@@ -489,6 +440,20 @@ test('after a lost answer the maker is told to run the same command again, and t
     const last = await build(s);
     assert.deepEqual([last.ok, rowsOf(org).length, org.find('contoso_entrys', () => true).length], [true, rows.length, entries.length], `${what}: ${last.message}`);
   }
+});
+
+test('the words after a lost answer hold for rows that refer to one another too, and a read this account has no right to sends nobody to run the same again', LIMIT, async () => {
+  const org = createLifecycleOrg(), build = maker(org);
+  let sent = 0;
+  const stopped = await build(spec([{ contoso_note: 'first' }, { contoso_note: 'second', ...below('first') }]), async (req) => { if (!isInsert(req) || (sent += 1) > 1) return null; await org.request(req); return RESET; });
+  assert.match(stopped.message, /If only some of them are there, or only other rows, it adds none to contoso_log, so some can still be missing, and stops only if rows of another table still have to be added below them\./);
+  const next = await build(spec([{ contoso_note: 'first' }, { contoso_note: 'second', ...below('first') }]));
+  assert.deepEqual([next.ok, notes(org)], [true, ['first']], 'the later row is missing, and the build goes on');
+  assert.match(next.told, /If some are missing, a later build does not add them either\./);
+  // Child rows to be looked up, with an account that may not read their table.
+  const refused = await build(spec([{ contoso_note: 'first' }], { entries: [{ contoso_name: 'E', ...below('first') }] }), (req) => (req.method === 'GET' && /^\/contoso_entrys\?/.test(pathOf(req)) ? refusal(403, '0x80040220') : null));
+  assert.equal(refused.code, 'SAMPLE_DATA_STATE_UNREAD');
+  assert.ok(refused.message.endsWith(' This account is not allowed to read that: run the command with one that is, or run it without --sample-data.'), refused.message);
 });
 
 test('parents whose insert ran although its answer was lost are known by their ids to the next build, which adds the child rows below them, after one read more', LIMIT, async () => {
@@ -544,7 +509,7 @@ for (const commitFirst of [true, false]) {
       assert.equal(children().length, 3, `${entry}: ${r.message}`);
       assert.deepEqual([r.ok, childrenOf(org), answered.statusCode], [true, BOUND, commitFirst ? 200 : 412], `${entry}: ${r.message}`);
       if (commitFirst && entry === 'the build') {
-        assert.ok(r.said.includes(THERE_SAID(3, 'contoso_entry')), r.said.join('\n'));
+        assert.ok(r.said.includes('WARNING: 3 of the 3 sample row(s) for contoso_entry were added just before this build got to them, by another build or by an insert whose answer was lost'), r.said.join('\n'));
         assert.deepEqual(r.records.contoso_entry.map((id) => children().find((c) => c.contoso_entryid === id).contoso_name), ['E0', 'E1', 'E2']);
       }
       const again = await build(s);
@@ -553,14 +518,12 @@ for (const commitFirst of [true, false]) {
   });
 }
 
-test('child rows whose insert was refused and that are not all found stop the build, which says so; run again it adds what is missing, and a renamed row is never added twice', LIMIT, async () => {
+test('of child rows whose insert was refused, only those that are not there are sent again, and a renamed row is never added twice', LIMIT, async () => {
   // The spec has one more child row since: the late insert holds the others.
   const { org, build, late, children } = await childHeld(NAMED.slice(0, 2));
   const more = spec(NO_KEY, { entries: NAMED });
   const r = await build(more, async (req) => { if (isEntryInsert(req)) await late(); return null; });
-  assert.deepEqual([r.ok, r.code, children().length], [false, 'SAMPLE_DATA_ROWS_NOT_THERE', 2], r.message);
-  assert.match(r.message, /^sample-data failed: Dataverse refused the 3 sample row\(s\) this build sent for contoso_entry as duplicates of rows that are there, and added none of them\. 2 of them are there now\. Not found: 'E2'\. Run the same command again: it adds the rows that are not there\. If it stops here again, this account may not be shown a row that is there: /);
-  assert.deepEqual([(await build(more)).ok, childrenOf(org)], [true, BOUND]);
+  assert.deepEqual([r.ok, childrenOf(org)], [true, BOUND], r.message);
   // Renamed by a maker: it still has the id, so the service refuses another one.
   const [row] = org.find('contoso_entrys', (d) => d.contoso_name === 'E0');
   assert.equal((await org.request({ method: 'PATCH', url: `${org.origin}/api/data/v9.2/contoso_entrys(${row.contoso_entryid})`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contoso_name: 'Mine' }) })).statusCode, 204);
@@ -644,17 +607,21 @@ test('a sample row a maker renamed, further below rows without a key, is still t
   }
 });
 
-test('a renamed sample row that has another sample row\'s name now, or that this account is not shown, stops the build with words that help; two names swapped are two rows', LIMIT, async () => {
+test('a renamed sample row that has another sample row\'s name now is that row, and the first is added again, with words that help where the other one is missed; two names swapped are two rows; a row under the id that no read shows stops the build', LIMIT, async () => {
   const { levels, names, change, world, counted } = twoBelow();
-  // Its new name is another sample row's: one row would stand for two, so the build stops and says which; what it says helps.
+  // Its new name is another sample row's, which is then there. The first is added once, under its next id, also where the build runs again.
   const other = await world();
   await change(other.org, 'DELETE', 'S1');
   await change(other.org, 'PATCH', 'S0', { contoso_name: 'S1' });
-  const stop = await counted(other.build, levels(TWO, TWO));
-  assert.deepEqual([stop.code, names(other.org)], ['SAMPLE_DATA_ROWS_NOT_THERE', ['S1']], stop.message);
-  assert.equal(stop.message, "sample-data failed: Dataverse refused the 1 sample row(s) this build sent for contoso_free as duplicates of rows that are there, and added none of them. The row a build added for 'S0' now has the contoso_name 'S1', which is another sample row's. The same command again stops here too: "
-    + 'give that row its contoso_name back, or give the sample row \'S1\' another contoso_name in the App Spec. Or run the command without --sample-data.');
-  assert.deepEqual([(await counted(other.build, levels(TWO, [TWO[0], { ...TWO[1], contoso_name: 'S9' }]))).ok, other.org.find('contoso_frees', () => true).map((d) => [d.contoso_name, d.contoso_note]).sort()], [true, [['S1', 's0'], ['S9', 's1']]], 'each row once, the right one added');
+  const TAKEN = "WARNING: row(s) that a build added to contoso_free have another sample row's contoso_name now: the one added as 'S0' is now 'S1'. Each counts as the sample row it is named like, and 'S0' was added again. "
+    + 'If you miss the other sample row, give that row in the table a contoso_name no sample row has, and run the same command again.\n';
+  for (const [sent, told] of [[[['S0'], ['S0']], TAKEN], [[], '']]) {
+    const r = await counted(other.build, levels(TWO, TWO));
+    assert.deepEqual([r.ok, r.sent, String(r.told || '').includes("another sample row's contoso_name") ? r.told : ''], [true, sent, told], r.message);
+    assert.deepEqual(other.org.find('contoso_frees', () => true).map((d) => [d.contoso_name, d.contoso_note]).sort(), [['S0', 's0'], ['S1', 's0']]);
+  }
+  await change(other.org, 'PATCH', 'S1', { contoso_name: 'Mine' });
+  assert.deepEqual([(await counted(other.build, levels(TWO, TWO))).ok, other.org.find('contoso_frees', () => true).map((d) => [d.contoso_name, d.contoso_note]).sort()], [true, [['Mine', 's0'], ['S0', 's0'], ['S1', 's1']]], 'what the warning says adds the other one');
   // Two names swapped are two rows found by their names: nothing is sent.
   const swapped = await world();
   await change(swapped.org, 'PATCH', 'S0', { contoso_name: 'T' });
@@ -662,14 +629,14 @@ test('a renamed sample row that has another sample row\'s name now, or that this
   await change(swapped.org, 'PATCH', 'T', { contoso_name: 'S1' });
   const same = await counted(swapped.build, levels(TWO, TWO));
   assert.deepEqual([same.ok, same.sent, names(swapped.org)], [true, [], ['S0', 'S1']], same.message);
-  // A row under the id that is not shown stays a stop, and a read that fails is one to run again.
+  // A row under the id that is shown only by itself stays a stop, and a read that fails is one to run again.
   const isById = (req) => req.method === 'GET' && /^\/contoso_frees\?.*\$filter=contoso_freeid eq /.test(pathOf(req));
   for (const [answer, code] of [[json(200, { value: [] }), 'SAMPLE_DATA_ROWS_NOT_THERE'], [refusal(400, '0x80040216'), 'SAMPLE_DATA_STATE_UNREAD']]) {
     const hidden = await world();
     await change(hidden.org, 'PATCH', 'S0', { contoso_name: 'Mine' });
     const r = await counted(hidden.build, levels(TWO, TWO), (req) => (isById(req) ? answer : null));
     assert.deepEqual([r.code, names(hidden.org)], [code, ['Mine', 'S1']], r.message);
-    if (code === 'SAMPLE_DATA_ROWS_NOT_THERE') assert.match(r.message, /refused the 1 sample row\(s\) this build sent for contoso_free .* Not found: 'S0'\. Run the same command again: it adds the rows that are not there\. If it stops here again, this account may not be shown a row that is there: run it with an account that reads every row of contoso_free, or without --sample-data\./);
+    if (code === 'SAMPLE_DATA_ROWS_NOT_THERE') assert.match(r.message, /refused the sample rows of contoso_free 6 times or more because rows are there, .* Not added: 'S0'\. Let the other build finish, then run the same command again\./);
     assert.deepEqual([(await counted(hidden.build, levels(TWO, TWO))).ok, names(hidden.org)], [true, ['Mine', 'S1']], 'an account that reads every row ends well');
   }
 });
@@ -683,11 +650,11 @@ test('where sample rows without a key are in the table, or may be, no message le
   const stop = await build(s);
   assert.equal(stop.code, 'SAMPLE_DATA_PARENT_NOT_ADDED');
   assert.doesNotMatch(stop.message, KEY);
-  assert.ok(stop.message.endsWith(` Nothing was written. Run it without --sample-data to leave the tables as they are. ${TO_HAVE_ALL}`), stop.message);
+  assert.ok(stop.message.endsWith(` Nothing was written. Run it without --sample-data to leave the tables as they are. ${toHaveAll('contoso_entry')}`), stop.message);
   // The same rows with nothing below them are left out, and that warning gives a key only with the words for the rows that are there.
   const left = await build(spec(NO_KEY));
   assert.equal(left.ok, true, left.message);
-  assert.ok(left.told.endsWith(' If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: First remove the rows that are in the table, if nobody needs them (while they are there, all of them are added a second time); then give every row a unique contoso_name, '
+  assert.ok(left.told.endsWith(' If all of them are there, nothing has to be done. If some are missing, a later build does not add them either. To have all of them there, and found by later builds: first remove the rows of contoso_log, if nobody needs them, with an account that reads every row (while they are there, they can be added a second time); then give every row a unique contoso_name, '
     + 'or declare a single-column alternate key on a text column and give every row a unique value in it.\n'), left.told);
   // What the stop says to do: one copy of each row, and the child.
   for (const row of rowsOf(org)) await org.request({ method: 'DELETE', url: `${org.origin}/api/data/v9.2/contoso_logs(${row.contoso_logid})`, headers: {} });
@@ -699,7 +666,7 @@ test('where sample rows without a key are in the table, or may be, no message le
   const unsure = await other(s, async (req) => { if (isInsert(req)) { await hidden.request(req); return null; } return unseen(req); });
   assert.equal(unsure.code, 'SAMPLE_DATA_PARENT_NOT_ADDED', unsure.message);
   assert.doesNotMatch(unsure.message, KEY);
-  assert.match(unsure.message, /If another build is adding them, let it finish, then run the same command again\. This account may not read every row of contoso_log: run it with one that may\. That build adds the rows of contoso_entry if it can tell that the rows of contoso_log are this spec's and all there, and else it stops too\. Run it without --sample-data to leave the tables as they are\. To have all of them added, contoso_log has to be empty first: remove its rows, if nobody needs them, with an account that reads every row, and/);
+  assert.match(unsure.message, /If another build is adding them, let it finish, then run the same command again\. This account may not read every row of contoso_log: run it with one that may\. That build adds the rows of contoso_entry if it can tell that the rows of contoso_log are this spec's and all there, and else it stops too\. Run it without --sample-data to leave the tables as they are\. To have all of them added, contoso_log has to be empty first: remove the rows of contoso_entry, then of contoso_log, if nobody needs them, with an account that reads every row, and/);
   // An account that reads every row, as it says: this spec's rows are known, and somebody else's are not.
   const known = await other(s);
   assert.deepEqual([known.ok, notes(hidden), hidden.find('contoso_entrys', () => true).length], [true, ['first', 'second'], 1], known.message);
@@ -721,16 +688,16 @@ test('the messages about rows an account is not shown, or that are not all there
   const left = await world();
   const told = await left.build(spec(NO_KEY), asHidden(left.org, (req) => left.org.request(req)));
   assert.equal(told.ok, true, told.message);
-  assert.ok(told.told.includes(`. This account may not read every row of contoso_log: look in the table with one that may. ${MAY_MISS}First remove the rows that are in the table, if nobody needs them, with an account that reads every row (while they are there`), told.told);
+  assert.ok(told.told.includes(`. This account may not read every row of contoso_log: look in the table with one that may. ${MAY_MISS}first remove the rows of contoso_log, if nobody needs them, with an account that reads every row (while they are there`), told.told);
   const reads = await left.build(spec(NO_KEY));
-  assert.deepEqual([reads.ok, notes(left.org), reads.told.includes(`the table already has 2 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. ${MAY_MISS}First remove`)], [true, ['first', 'second'], true], reads.told);
+  assert.deepEqual([reads.ok, notes(left.org), reads.told.includes(`the table already has 2 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. ${MAY_MISS}first remove`)], [true, ['first', 'second'], true], reads.told);
   await empty(left.org);
   for (let again = 0; again < 2; again += 1) assert.deepEqual([(await left.build(spec(named(NO_KEY)))).ok, notes(left.org)], [true, ['first', 'second']]);
   // The stop where a part is not shown to be there: the same again, then look; then what it says for each of the two findings.
   const part = await world();
   const stop = await part.build(spec(SEVERAL), asHidden(part.org, (req) => part.org.request(req)));
   assert.ok(stop.message.endsWith(' Another build may still be adding them: let it finish, then run the same command again. If it stops here again, look with an account that reads every row whether all sample rows of contoso_log are there. If they are, run the same command with that account: it leaves them as they are and goes on. '
-    + `If some are missing, no build adds them while the table has rows. ${TO_HAVE_ALL.replace('if nobody needs them,', 'if nobody needs them, with an account that reads every row,')} Or run it without --sample-data to leave the tables as they are.`), stop.message);
+    + `If some are missing, no build adds them while the table has rows. ${TO_HAVE_ALL} Or run it without --sample-data to leave the tables as they are.`), stop.message);
   assert.equal((await part.build(spec(SEVERAL), asHidden(part.org))).code, 'SAMPLE_DATA_ROWS_NOT_THERE');
   const some = await part.build(spec(SEVERAL));
   assert.deepEqual([some.ok, notes(part.org), some.told.includes(`the table already has 1 row. This build cannot tell`), some.told.includes(MAY_MISS)], [true, ['first'], true, true], some.told);
@@ -802,18 +769,21 @@ test('rows of a table that is not Standard are never sent a second time below pa
   stopped(r, org, 'an earlier attempt');
 });
 
-test('two keys have one id exactly when Dataverse was measured to take them as one value, whichever column the rows are found by', async () => {
+test('two keys have one id when they differ in letter case only, whichever column the rows are found by, and the ids are a contract between versions', async () => {
   const { MEASURED, KEPT_APART } = require('../helpers/measured-names.js');
-  const { keyedRows } = require('../../../../../../plugins/model-apps/engine/features/tables/keyed-sample-rows.js');
-  const rows = await keyedRows(null, { e: table('contoso_log', 'Log'), facts: new Map(), made: { id: 'contoso_logid', tableType: 'Standard', metadataId: OWN }, who: async () => ({ OrganizationId: OTHER }) });
-  const idOf = (matchOn, value) => { const body = { [matchOn]: value }; rows.giveIds({ matchOn, records: [{ body }] }); return body.contoso_logid; };
+  const { keyedIdOf } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'keyed-sample-rows.js'));
+  const idOf = (column, value) => keyedIdOf({ organizationId: OTHER, metadataId: OWN, table: 'contoso_log' }, column, value);
   const [composed, apart] = KEPT_APART;
   for (const column of ['contoso_name', 'contoso_note']) {
-    for (const [one, other, equal] of [...MEASURED, KEPT_APART, [`Caf\u00e9 ${composed} `, `CAFE ${composed}`, true], [`${composed}${apart}`, `${apart}${composed}`, false]]) {
+    for (const [one, other, equal] of [...MEASURED.map(([a, b, same]) => [a, b, same && a.toLowerCase() === b.toLowerCase()]), KEPT_APART, [`Caf\u00e9 ${composed}`, `CAF\u00c9 ${composed}`, true], [`Caf\u00e9 ${composed}`, `Cafe ${composed}`, false],
+      ['Caf\u00e9', 'Caf\u00e8', false], ['\u041c\u043e\u0439', '\u041c\u041e\u0418\u0306', true], [`${composed}${apart}`, `${apart}${composed}`, false]]) {
       assert.equal(idOf(column, one) === idOf(column, other), equal, `${column}: ${JSON.stringify(one)} and ${JSON.stringify(other)}`);
     }
   }
   assert.notEqual(idOf('contoso_name', 'a'), idOf('contoso_note', 'a'), 'a value of another column is another key');
+  // Keys the fold takes nothing from but letter case, and one it takes an accent from.
+  assert.deepEqual(['C one', 'ALPHA-1', '\u041c\u043e\u0439 \u0444\u0430\u0439\u043b', '\ud55c\uad6d', 'Caf\u00e9'].map((key) => idOf('contoso_name', key)),
+    ['487879aa-5c42-8910-bb01-abfc0440b7c3', '94f390b9-a442-8eb6-b071-2eacfd9170fc', 'e7ca7737-9276-8cc6-9f9c-3e96dcd8ca52', '1f424102-d521-8f9b-8d44-b15f330ed710', 'e4b95a4d-1475-8e00-b449-72cc01fb3175']);
 });
 
 test('a key replaced by one Dataverse keeps apart is another row, and is added beside the first', LIMIT, async () => {
@@ -828,6 +798,57 @@ test('a key replaced by one Dataverse keeps apart is another row, and is added b
     assert.equal((await build(with_(apart))).ok, true, column);
   }
 });
+
+// In a language that tells accents apart, a key that differs by one is another row: it takes no id of the other.
+{
+  const ACCENT = 'Caf\u00e9', side = (name) => ({ contoso_name: name, ...below('first') });
+  const first = tree(['contoso_side', 'contoso_log', [side('Cafe')]]), second = tree(['contoso_side', 'contoso_log', [side(ACCENT)]], ['contoso_free', 'contoso_side', [{ contoso_name: 'G', $parent: { entity: 'contoso_side', match: { contoso_name: ACCENT } } }]]);
+  for (const [what, renamed, emptied, hidden] of [['renamed', 'Zed', false, false], ['renamed, its parents removed', 'Zed', true, false], ['its parents removed', null, true, false], ['its parents removed, not shown', null, true, true]]) {
+    test(`in a language that tells accents apart, a key that differs by one is added beside the other row. The other one: ${what}`, LIMIT, async () => {
+      const org = createLifecycleOrg(), build = maker(org), sides = () => org.find('contoso_sides', () => true);
+      assert.equal((await build({ ...first, entities: second.entities, relationships: second.relationships })).ok, true);
+      const [{ contoso_sideid: old }] = sides();
+      const send = async (method, at, body) => assert.equal((await org.request({ method, url: `${org.origin}/api/data/v9.2/${at}`, headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) })).statusCode, 204);
+      if (renamed) await send('PATCH', `contoso_sides(${old})`, { contoso_name: renamed });
+      if (emptied) for (const row of rowsOf(org)) await send('DELETE', `contoso_logs(${row.contoso_logid})`);
+      // There the lookup answers the rows with the very letters asked for.
+      const strict = (req) => {
+        const at = pathOf(req);
+        if (req.method !== 'GET' || !/^\/contoso_sides\?.*\$filter=/.test(at)) return null;
+        const keys = [...at.matchAll(/contoso_name eq '([^']*)'/g)].map(([, name]) => name.toLowerCase()), byId = [...at.matchAll(/contoso_sideid eq ([-0-9a-f]{36})/g)].map(([, id]) => id);
+        return json(200, { value: sides().filter((row) => (keys.includes(row.contoso_name.toLowerCase()) || byId.includes(row.contoso_sideid)) && !(hidden && row.contoso_sideid === old)).map(({ contoso_sideid, contoso_name }) => ({ contoso_sideid, contoso_name })) });
+      };
+      for (const sent of [1, 0]) {
+        const writes = [];
+        const r = await build(second, (req) => { if (req.method === 'POST' && /^\/contoso_sides\//.test(pathOf(req))) writes.push(req); return strict(req); });
+        assert.deepEqual([r.ok, writes.length, sides().map((row) => row.contoso_name).sort()], [true, sent, [renamed || 'Cafe', ACCENT].sort()], `${what}: ${r.message}`);
+        assert.deepEqual(org.find('contoso_frees', () => true).map((row) => sides().find((s) => s.contoso_sideid === row._contoso_sideref_value).contoso_name), [ACCENT], what);
+      }
+    });
+  }
+  for (const emptied of [false, true]) {
+    test(`in such a language a row somebody renamed to a name that differs by an accent from another sample row's is still itself: both are there, and the build finishes${emptied ? ', also when its parents were removed' : ''}`, LIMIT, async () => {
+      const org = createLifecycleOrg(), build = maker(org), sides = () => org.find('contoso_sides', () => true);
+      const send = async (method, at, body) => assert.equal((await org.request({ method, url: `${org.origin}/api/data/v9.2/${at}`, headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) })).statusCode, 204);
+      const s = tree(['contoso_side', 'contoso_log', [side('X'), side(ACCENT)]], ['contoso_free', 'contoso_side', [{ contoso_name: 'G', $parent: { entity: 'contoso_side', match: { contoso_name: ACCENT } } }]]);
+      assert.equal((await build({ ...s, sampleData: { contoso_log: s.sampleData.contoso_log, contoso_side: [side('X')] } })).ok, true);
+      await send('PATCH', `contoso_sides(${sides()[0].contoso_sideid})`, { contoso_name: 'Cafe' });
+      if (emptied) for (const row of rowsOf(org)) await send('DELETE', `contoso_logs(${row.contoso_logid})`);
+      const strict = (req) => {
+        const at = pathOf(req);
+        if (req.method !== 'GET' || !/^\/contoso_sides\?.*\$filter=contoso_name eq /.test(at)) return null;
+        const keys = [...at.matchAll(/contoso_name eq '([^']*)'/g)].map(([, name]) => name.toLowerCase());
+        return json(200, { value: sides().filter((row) => keys.includes(row.contoso_name.toLowerCase())).map(({ contoso_sideid, contoso_name }) => ({ contoso_sideid, contoso_name })) });
+      };
+      for (let again = 0; again < 2; again += 1) {
+        const r = await build(s, strict);
+        assert.deepEqual([r.ok, sides().map((row) => row.contoso_name).sort()], [true, ['Cafe', ACCENT].sort()], r.message);
+        assert.ok(r.told.includes("are there already with another contoso_name: 'X' is now 'Cafe'."), r.told);
+        assert.deepEqual(org.find('contoso_frees', () => true).map((row) => sides().find((p) => p.contoso_sideid === row._contoso_sideref_value).contoso_name), [ACCENT]);
+      }
+    });
+  }
+}
 
 test('child rows of a table whose kind cannot be read are not sent without their ids', LIMIT, async () => {
   const org = createLifecycleOrg();
@@ -1088,29 +1109,6 @@ test('a row that is not the first is the duplicate when somebody removed the fir
   assert.deepEqual([single.ok, single.inserts.length, single.said.length, single.said.some((l) => l.includes('were not added'))], [false, 1, 2, false], single.message);
 });
 
-// The same through the other two entries that add sample rows: each over its own HTTP client, with `on(req)` as maker's.
-async function through(entry, org, s, on) {
-  const sent = [];
-  const lines = [];
-  const http = createAzHttpClient(org.origin, { getToken: () => 'rows-once-token-0123456789', sleep: async () => {}, request: async (req) => { sent.push(req); return (await on(req)) || org.request(req); } });
-  const make = async (extra) => { const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('rows-once-')), instanceUrl: org.origin, httpClient: http, ...extra }); await sdk.initWorkspace(); return sdk; };
-  const [sdk, provision] = [await make({ solutionUniqueName: s.solution.uniqueName }), await make({})];
-  let ok, stop = null;
-  await withStderrLines(lines, async () => {
-    if (entry === 'provision-entities') {
-      const { solution, entities, relationships, sampleData } = s;
-      ok = (await provisionEntities({ solution, entities, relationships, sampleData }, { apply: true, sampleData: true }, { sdk, provision })).ok;
-    } else {
-      const { sampleData, ...rest } = s;
-      const environment = { sampleRows: () => sampleData, emit: () => {}, line: (text) => lines.push(String(text)),
-        withSampleRun: (work) => work({ origin: org.origin, sdk, provision, dataModel: { entities: {}, statusReasonValues: {} }, seeded: null, records: {} }) };
-      const answer = await createEngine({ environment }, { profile: 'local', capabilities: ['environment'], diagnostics: 'full', services: {} }).run({ op: 'data.add', input: { spec: rest } });
-      ok = answer.ok || JSON.stringify(answer.error);
-      stop = answer.ok ? null : { code: (answer.error.cause || answer.error).code, message: answer.error.message };
-    }
-  }).catch((thrown) => { stop = thrown; });
-  return { ok, code: stop && stop.code, message: String((stop && stop.message) || ''), inserts: sent.filter(isInsert).map(targets), writes: sent.filter((r) => r.method !== 'GET').map(pathOf), gets: sent.filter((r) => r.method === 'GET').map(pathOf), said: lines.join('') };
-}
 test('data.add and provision-entities count the rows of a build that came first as the build does, and bind child rows to them', LIMIT, async () => {
   for (const entry of ['data.add', 'provision-entities']) {
     const org = createLifecycleOrg();
@@ -1379,6 +1377,23 @@ test('after a lost insert into a table that is not Standard the maker is told to
 
 // The words a server has for a duplicate id in the first insert after a column was added (live-verified), and for others of the kind.
 const SQL = (number) => json(400, { error: { code: '0x80073002', message: ` Sql error: The operation attempted to insert a duplicate value for an attribute with a unique constraint. CRM ErrorCode: -2147012606 Sql ErrorCode: -2146232060 Sql Number: ${number}` } });
+test('the number of a SQL error is the one its message ends with, whatever a row\'s own value spells', LIMIT, async () => {
+  // A duplicate key's message quotes the value, and a maker can have named a row so.
+  const quoting = (value, number) => json(400, { error: { code: '0x80073002', message: ` Sql error: Cannot insert duplicate key. The duplicate key value is (Sql Number: ${value}). CRM ErrorCode: -2147012606 Sql ErrorCode: -2146232060 Sql Number: ${number}` } });
+  const bare = (message) => json(400, { error: { code: '0x80073002', message } });
+  for (const [what, rows, answer, ok] of [
+    ['another number quoted', NO_KEY, quoting(1205, 2627), true], ['another number quoted, rows with a name', NAMED_TWO, quoting(1205, 2627), true],
+    ['the duplicate\'s number quoted', NAMED_TWO, quoting(2627, 547), false], ['nothing but the quoted number', NAMED_TWO, bare('The value (Sql Number: 2627) cannot be stored.'), false],
+    ['the quoted number, and a number that ends like it', NAMED_TWO, bare('The value (Sql Number: 2627) at 12627'), false], ['the number without the service\'s other two', NAMED_TWO, bare('Cannot store Sql Number: 2627'), false],
+  ]) {
+    const org = createLifecycleOrg(), build = maker(org);
+    await build(spec(null));
+    const r = await build(spec(rows), async (req) => { if (!isInsert(req)) return null; await org.request(req); return answer; });
+    assert.deepEqual([r.ok, r.inserts.length, notes(org)], [ok, 1, ['first', 'second']], `${what}: ${r.message}`);
+    if (!ok) assert.match(r.message, /HTTP 400/, what);
+  }
+});
+
 test('an id that is there, told as a SQL error right after a column was added, is the same duplicate; the same words with no row under the ids are another rule\'s', LIMIT, async () => {
   const keyed = CHILDREN.map((row, i) => ({ ...row, contoso_name: `E${i}` }));
   for (const [what, set, held] of [['rows without a key', '/contoso_logs/', isInsert], ['rows with a key below them', '/contoso_entrys/', isEntryInsert]]) {
@@ -1389,7 +1404,7 @@ test('an id that is there, told as a SQL error right after a column was added, i
     let sent = 0;
     const r = await build(s, async (req) => { if (!held(req)) return null; sent += 1; if (sent > 1) return null; await org.request(late); assert.equal((await org.request(req)).statusCode, 412, set); return SQL(2627); });
     assert.deepEqual([r.ok, sent, notes(org), childrenOf(org)], [true, 1, ['first', 'second'], BOUND], `${what}: ${r.message}`);
-    assert.ok(r.said.includes(set === '/contoso_logs/' ? THERE_SAID(2) : THERE_SAID(3, 'contoso_entry')), r.said.join('\n'));
+    assert.ok(r.said.includes(set === '/contoso_logs/' ? THERE_SAID(2) : 'WARNING: 3 of the 3 sample row(s) for contoso_entry were added just before this build got to them, by another build or by an insert whose answer was lost'), r.said.join('\n'));
   }
   // Another row has the value of an alternate key, say: no row is there under the ids, so the build ends on the refusal, as it always did.
   for (const [what, held, answer, read] of [

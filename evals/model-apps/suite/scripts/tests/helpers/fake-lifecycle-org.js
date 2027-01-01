@@ -1295,6 +1295,8 @@ function createLifecycleOrg(options = {}) {
       for (const target of body.Targets || []) {
         const record = { ...target };
         delete record['@odata.type'];
+        // A row that states its id takes one of the fake's own too, unused: what an org makes after it then has the same ids whether or not the rows state theirs, so a recording of a later download or teardown says what those do.
+        if (Object.keys(record).some((key) => key.toLowerCase() === infoOfSet(createMultiple[1]).id)) randomUUID();
         const res = createRow(createMultiple[1], record, headers);
         if (res.statusCode >= 300) { restoreState(saved); return res; }
         ids.push(/\(([^)]+)\)$/.exec(res.headers['odata-entityid'])[1]);

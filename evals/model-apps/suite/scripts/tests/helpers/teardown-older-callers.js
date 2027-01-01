@@ -76,6 +76,7 @@ const WHY = Object.freeze({
   'helpers/read-recording.js': 'reads a schedule recording (helpers/read-recording.js, from the schedule replays)',
   'helpers/teardown-plan-effects-child.js': 'the teardown-plan effects child (over the app-read replay)',
   'helpers/publish-once-env.js': 'the publish-once build environment (helpers/publish-once-env.js, over the lifecycle harness); it builds and never tears down',
+  'helpers/sample-maker.js': 'the makers of the sample-row tests (helpers/sample-maker.js, over the lifecycle harness); they build and never tear down',
   'helpers/cli-sdk-host-probe.js': 'the command line\'s SDK-connection probe (helpers/cli-sdk-host-probe.js): a download over the lifecycle harness and a teardown plan, in a process of its own',
   'helpers/publish-refresh-runs.js': 'the refused-refresh publish runs (helpers/publish-refresh-runs.js, over the publish-once build environment): a build, an app create and a teardown\'s reset publish',
   'helpers/publish-fault-world.js': 'the builds with one answer spoiled (helpers/publish-fault-world.js, over the lifecycle harness\'s spec and organisation); it builds and never tears down',

@@ -62,11 +62,11 @@ const unkeyed = (row, { blank = false, unusable = false, miscased = null } = {})
   + 'single-column text alternate key that every row fills, so a later build cannot match this row: a build adds these rows only while the table is empty.'
   + `${miscased ? ` It writes the column as '${miscased}': a row's columns are read by their logical name, exactly, so write it ${miscased.toLowerCase()}.` : ''}`
   + `${unusable ? ' A multi-column alternate key, or one on a lookup or non-text column, cannot be used to find a sample row.' : ''} `
-  + 'Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it. Sample rows that are already in the table are not found by it: remove those first, or all of them are added a second time.';
+  + 'Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it. Sample rows that are already in the table are not found by it: remove those first, or they can be added a second time.';
 test('a row with no key that states its own id is said to have one, which no later build looks for', () => {
   const said = (...ids) => validateAppSpec(spec(ids.map((id) => ({ contoso_count: 1, ...(id ? { Contoso_TicketId: id } : {}) })))).warnings.filter((w) => w.startsWith(AT(0)));
   const id = (n) => `0000000${n}-0000-4000-8000-000000000001`;
-  assert.deepEqual(said(id(1), id(2)), [unkeyed(0).replace('cannot match this row', 'does not look for this row, nor for the id it states').replace('all of them are added a second time', 'the next build stops at them')]);
+  assert.deepEqual(said(id(1), id(2)), [unkeyed(0).replace('cannot match this row', 'does not look for this row, nor for the id it states').replace('they can be added a second time', 'the next build stops at them')]);
   assert.deepEqual(said(id(1), null), [unkeyed(0)], 'only one of them');
 });
 // The fold the same-text findings name: the environment's collation cannot be read, so the default one's is assumed.
@@ -509,7 +509,7 @@ test('the auto-number lint says a build adds rows with no key only to an empty t
   const warned = lintAppSpec(numbered([{ contoso_count: 1 }, { contoso_count: 2 }])).warnings.filter((w) => /auto-numbered/.test(w));
   assert.deepEqual(warned, ["sampleData['contoso_ticket']: contoso_ticket's primary column is auto-numbered, so its 2 sample row(s) carry no name a re-run could find them by, "
     + 'and no single-column text alternate key every row fills: a build adds them only while the table is empty, and leaves them out once it has rows. Declare a single-column alternate key on a text column '
-    + '(a natural key) and give every row a unique value in it. Sample rows that are already in the table are not found by it: remove those first, or all of them are added a second time.']);
+    + '(a natural key) and give every row a unique value in it. Sample rows that are already in the table are not found by it: remove those first, or they can be added a second time.']);
   assert.deepEqual(lintAppSpec(numbered([{ contoso_code: 'A' }, { contoso_code: 'B' }], key('contoso_code'))).warnings.filter((w) => /auto-numbered/.test(w)), []);
   // A key the build may find the rows by, once it reads the undeclared column's type: validation says so, and the lint does not say otherwise.
   assert.deepEqual(lintAppSpec(numbered([{ contoso_ref: 'A' }, { contoso_ref: 'B' }], key('contoso_ref'))).warnings.filter((w) => /auto-numbered/.test(w)), []);
@@ -731,7 +731,7 @@ test('an alternate key on a column the spec does not declare is no key: the rows
   const nameless = accountSpec([{ numberofemployees: 3 }, { numberofemployees: 4 }]);
   const finding = "sampleData['account'][0]: this row has no name value, so a later build cannot find account's sample rows by name. Its alternate key on numberofemployees tells the rows apart, but the spec "
     + 'does not declare numberofemployees, so its type is not known: a build reads the type, and finds the rows by numberofemployees if it is a text column. Otherwise a build adds these rows only while the '
-    + "table is empty. Declare numberofemployees among account's columns, with its type: a text column's key finds the rows. Or give every row a unique name. Sample rows that are already in the table are not found by it: remove those first, or all of them are added a second time.";
+    + "table is empty. Declare numberofemployees among account's columns, with its type: a text column's key finds the rows. Or give every row a unique name. Sample rows that are already in the table are not found by it: remove those first, or they can be added a second time.";
   assert.deepEqual(validateAppSpec(nameless, { profile: 'deploy' }).warnings, [finding]);
   assert.deepEqual(groupOf(nameless), { matchOn: undefined });
   // Two of its values that are one to Dataverse are refused: were the column a text one, the second row would be, partway through the build.
@@ -750,9 +750,9 @@ test('names that repeat do not stop a build when a key on an undeclared column, 
   const pair = "sampleData['account'][1]: name value 'Alpha' and row 0's 'Alpha' are the same, so a later build cannot find account's sample rows by name.";
   const undeclared = `${pair} Its alternate key on numberofemployees tells the rows apart, but the spec does not declare numberofemployees, so its type is not known: a build reads the type, and finds `
     + 'the rows by numberofemployees if it is a text column. Otherwise a build adds these rows only while the table is empty. Declare numberofemployees among account\'s columns, with its type: a text '
-    + "column's key finds the rows. Or give every row a unique name. Sample rows that are already in the table are not found by it: remove those first, or all of them are added a second time.";
+    + "column's key finds the rows. Or give every row a unique name. Sample rows that are already in the table are not found by it: remove those first, or they can be added a second time.";
   const whole = `${pair} Its alternate key on numberofemployees tells the rows apart, but numberofemployees is not a text column (Integer), so no row can be found by it. A build adds these rows `
-    + 'only while the table is empty. Give every row a unique name, or declare a single-column alternate key on a text column and give every row a unique value in it. Sample rows that are already in the table are not found by it: remove those first, or all of them are added a second time.';
+    + 'only while the table is empty. Give every row a unique name, or declare a single-column alternate key on a text column and give every row a unique value in it. Sample rows that are already in the table are not found by it: remove those first, or they can be added a second time.';
   const rows = [{ name: 'Alpha', numberofemployees: 3 }, { name: 'Alpha', numberofemployees: 4 }];
   const integer = accountSpec(rows);
   integer.entities[0].columns = [{ schemaName: 'numberofemployees', displayName: 'Employees', type: 'Integer' }];

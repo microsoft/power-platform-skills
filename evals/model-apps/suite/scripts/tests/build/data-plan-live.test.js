@@ -153,7 +153,8 @@ function insertsOf(approval, org) {
   })));
 }
 const sentRows = (inserts) => inserts.flatMap((r) => r.body.Targets.map((target) => {
-  const { '@odata.type': _type, ...row } = target;
+  // The id the step makes of the row's key is no part of the plan: it needs the organization's id (approval `renamed`).
+  const { '@odata.type': _type, contoso_projectid: _project, contoso_taskid: _task, ...row } = target;
   return { set: r.path.split('/')[1], row };
 }));
 const sorted = (rows) => rows.map((r) => JSON.stringify([r.set, Object.entries(r.row).sort()])).sort();
@@ -420,7 +421,7 @@ test('rows to add to a table of the platform are planned by whether it takes the
   let asks = [];
   const defined = (change, messages = json(200, { value: [] }), { extra = {} } = {}) => async (rows) => {
     asks = [];
-    const real = JSON.parse((await env.org.request({ method: 'GET', url: `${ORIGIN}/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId,IsManaged,LogicalName,EntitySetName,PrimaryIdAttribute`, headers: {} })).body);
+    const real = JSON.parse((await env.org.request({ method: 'GET', url: `${ORIGIN}/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId,IsManaged,TableType,LogicalName,EntitySetName,PrimaryIdAttribute`, headers: {} })).body);
     const { status, tables: [first], approval } = planned(await env.plan(specOf({ contoso_project: rows.map((n) => ({ contoso_name: n, ...extra })) }), { answer: (asked) => {
       if (asked.startsWith('/sdkmessagefilters')) { asks.push(asked); return messages; }
       return asked.startsWith("/EntityDefinitions(LogicalName='contoso_project')?") ? json(200, { ...real, IsCustomEntity: true, IsActivity: false, ...change }) : null;
@@ -488,6 +489,38 @@ test('a plan says nothing of rows without a key, whether the step then adds them
   await undecided('every row there');
   const again = await env.step(spec);
   assert.deepEqual([again.said, again.inserts, codes()], [null, [], [1, 2]]);
+});
+
+test('the approval says what becomes of a row that was renamed since a build added it, and the step does that', { timeout: 240000 }, async () => {
+  for (const [what, set, renamed, count] of [['a standard table', {}, 'adopt', 2], ['an activity table', { IsActivity: true }, 'add', 3], ['an elastic one', { TableType: 'Elastic' }, 'add', 3]]) {
+    const env = await world();
+    Object.assign(env.org.metadata.tables.get('contoso_project'), set);
+    const spec = specOf(ROWS());
+    assert.equal((await env.step(spec)).said, null);
+    const old = env.org.find('contoso_projects', (d) => d.contoso_name === 'Alpha')[0].contoso_projectid;
+    for (const t of env.org.find('contoso_tasks', () => true)) await env.org.request({ method: 'DELETE', url: `${ORIGIN}/api/data/v9.2/contoso_tasks(${t.contoso_taskid})`, headers: {} });
+    await env.org.request({ method: 'PATCH', url: `${ORIGIN}/api/data/v9.2/contoso_projects(${old})`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contoso_name: 'Mine' }) });
+    const result = planned(await env.plan(spec));
+    // Whether an activity table of a build takes rows in bulk is not known, so there is no approval that could say it; the step adds the row all the same.
+    if (set.IsActivity) assert.deepEqual([result.status, result.tables[0].undecided, result.approval], ['undecided', [{ what: 'rows', why: 'no-bulk' }], undefined], what);
+    else assert.deepEqual([result.status, states(result).contoso_project, result.approval.tables.map((t) => t.rows.map((r) => r.renamed))], ['ready', ['missing', 'present'], [[renamed, undefined], ['adopt', 'adopt']]], what);
+    assert.equal((await env.step(spec)).said, null, what);
+    assert.equal(env.org.find('contoso_projects', () => true).length, count, what);
+    const bound = env.org.find('contoso_tasks', (d) => d.contoso_name === 'T1')[0];
+    assert.equal(Object.values(bound).includes(old), renamed === 'adopt', what);
+  }
+});
+
+test('a row that states its own id and was renamed is met again under that id: the approval says that the step stops at it, and it does', { timeout: 240000 }, async () => {
+  const env = await world(), spec = specOf(ROWS()), id = 'aaaaaaaa-0000-4000-8000-000000000001';
+  spec.sampleData.contoso_project[0].contoso_projectid = id;
+  delete spec.sampleData.contoso_task;
+  assert.equal((await env.step(spec)).said, null);
+  await env.org.request({ method: 'PATCH', url: `${ORIGIN}/api/data/v9.2/contoso_projects(${id})`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contoso_name: 'Mine' }) });
+  const result = planned(await env.plan(spec));
+  assert.deepEqual([result.status, result.approval.tables[0].rows.map((r) => [r.state, r.renamed])], ['ready', [['missing', 'stop'], ['present', undefined]]]);
+  assert.notEqual((await env.step(spec)).said, null);
+  assert.equal(env.org.find('contoso_projects', () => true).length, 2, 'nothing was added');
 });
 
 test('the approval holds the live option values and labels the rows use', { timeout: 240000 }, async () => {
@@ -693,7 +726,7 @@ test('a later page of the rows: read when it comes, not decided when it fails, l
 
 test('a table whose definition names no set or id its rows can be read by is not decided, and the others are', { timeout: 240000 }, async () => {
   const env = await world();
-  const definition = JSON.parse((await env.org.request({ method: 'GET', url: `${ORIGIN}/api/data/v9.2/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged`, headers: {} })).body);
+  const definition = JSON.parse((await env.org.request({ method: 'GET', url: `${ORIGIN}/api/data/v9.2/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,TableType,IsActivity`, headers: {} })).body);
   for (const odd of [{ EntitySetName: 'contoso_projects/extra' }, { EntitySetName: 123 }, { EntitySetName: 'EntityDefinitions' }, { PrimaryIdAttribute: 'a b' }, { PrimaryIdAttribute: ['contoso_projectid'] }, { LogicalName: 'contoso_task' }]) {
     const result = planned(await env.plan(specOf(ROWS()), { answer: (p) => (p.startsWith("/EntityDefinitions(LogicalName='contoso_project')?") ? json(200, { ...definition, ...odd }) : null) }));
     assert.deepEqual([result.tables[0].undecided, states(result).contoso_project], [[{ what: 'table', why: 'partial' }], UNDECIDED], JSON.stringify(odd));
@@ -884,7 +917,7 @@ function counting(rowsPage) {
     const named = /LogicalName='([a-z0-9_]+)'/.exec(url);
     if (url.startsWith('/solutions?')) return one([{ solutionid: '00000000-0000-4000-8000-000000000001', uniquename: 'ContosoTasks' }]);
     if (url.startsWith('/solutioncomponents?') || url.includes('/Attributes')) return one([]);
-    if (named) return { status: 200, body: { LogicalName: named[1], EntitySetName: `${named[1]}s`, PrimaryIdAttribute: `${named[1]}id`, MetadataId: '00000000-0000-4000-8000-000000000002', IsManaged: false, IsCustomEntity: true, IsActivity: false } };
+    if (named) return { status: 200, body: { LogicalName: named[1], EntitySetName: `${named[1]}s`, PrimaryIdAttribute: `${named[1]}id`, MetadataId: '00000000-0000-4000-8000-000000000002', IsManaged: false, IsCustomEntity: true, TableType: 'Standard', IsActivity: false } };
     return { status: 200, body: rowsPage(url, reads) };
   };
   return { client: { get, chain: () => ({ apiUrl: (at) => `${ORIGIN}/api/data/v9.0${at}`, get, getAbsolute: get, release() {} }) }, reads: () => reads };

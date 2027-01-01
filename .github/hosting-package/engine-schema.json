@@ -4145,6 +4145,13 @@
              "type": "string",
              "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
             },
+            "renamed": {
+             "enum": [
+              "adopt",
+              "add",
+              "stop"
+             ]
+            },
             "send": {
              "type": "object",
              "additionalProperties": {
@@ -4207,6 +4214,27 @@
              "else": {
               "properties": {
                "id": false
+              }
+             }
+            },
+            {
+             "if": {
+              "properties": {
+               "state": {
+                "enum": [
+                 "missing"
+                ]
+               }
+              }
+             },
+             "then": {
+              "required": [
+               "renamed"
+              ]
+             },
+             "else": {
+              "properties": {
+               "renamed": false
               }
              }
             },

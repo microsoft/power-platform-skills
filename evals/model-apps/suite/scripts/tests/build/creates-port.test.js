@@ -447,6 +447,7 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // engine/teardown/rule-delete.js, the re-send of a rule's delete, beside the rest of the teardown - no stable-identity module.
 // 815 with what verify says of the parts on a form: engine/verify/form-content-checks.js, engine/features/forms/form-parts.js (the parts and how they are read) and
 // engine/features/forms/form-writes.js (what a build sent for its forms). Lazy edges: the last is taken only by a build that a verify follows - no stable-identity module.
+// 813 with engine/features/tables/named-since.js, which keyed-sample-rows.js (already on the route) asks for rows added before they had a name - no stable-identity module.
 const TODAYS_ROUTE = { modules: 816, sha256: '85958d4a4952e25f54a6245d81d455a9cb4dae00066ab1cfd65c90a78a83d857' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {

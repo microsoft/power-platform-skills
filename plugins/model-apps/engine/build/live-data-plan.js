@@ -25,6 +25,7 @@ const { nextPageOf, rowsAt } = require('../transport/data-plan-reads.js');
 const { idText } = require('../transport/insert-outcome.js');
 const { buildSeedGroup } = require('../features/tables/entity-provision.js');
 const { keyFoldOf, selfReferenceWaves, SAMPLE_DATA_MATCH_AMBIGUOUS } = require('../features/tables/sample-key-answers.js');
+const { takesKeyedIds } = require('../features/tables/keyed-sample-rows.js');
 const { goesOn, idStatedTwice, lookUpRows, runEnded, sampleKeyTables, sampleKeyTypes, tableOf, withSampleKeyTypes } = require('../features/tables/unkeyed-sample-rows.js');
 const { judgeLabel, readChoiceAttributes } = require('../features/tables/filter-labels.js');
 const { securedBeforeSeed } = require('../features/tables/field-security.js');
@@ -342,7 +343,7 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   if (records.length > MAX_SAMPLE_ROWS_PER_TABLE) return answered(notDecided('rows', 'limit')); // the hosting profile refuses it before the run
   let found;
   try {
-    found = await tableOf(reader, logical, 'MetadataId,IsManaged,IsCustomEntity,IsActivity');
+    found = await tableOf(reader, logical, 'MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity');
   } catch { found = { unread: {} }; }
   if (found === null) {
     facts.exists = false;
@@ -352,7 +353,7 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   }
   const { definition } = found;
   if (found.unread) return answered(notDecided('table', reader.why()));
-  if (definition.LogicalName !== logical || !isGuid(definition.MetadataId) || typeof definition.IsManaged !== 'boolean' || rowsAt(definition) === null) return answered(notDecided('table', 'partial'));
+  if (definition.LogicalName !== logical || !isGuid(definition.MetadataId) || typeof definition.IsManaged !== 'boolean' || typeof definition.TableType !== 'string' || typeof definition.IsActivity !== 'boolean' || rowsAt(definition) === null) return answered(notDecided('table', 'partial'));
   facts.exists = true;
 
   const whose = await ownerOf({ e: tableRows.e, definition, solution, reader });
@@ -428,6 +429,10 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   if (read.unread) return answered(notDecided('rows', read.unread.why || reader.why()));
   about = copyOf({ tableId: definition.MetadataId, entitySet: found.set, owner: facts.owner, key: facts.key, statusReasons: facts.statusReasons });
   const keyOf = (row) => String(group.records[row].body[facts.key]);
+  // What the step does when a build added this row before and somebody gave it another key since. In a standard table that is no activity table it meets the row again under the id made of its key, and takes it for the row
+  // (keyed-sample-rows.js). A row that states its own id is refused under that one, and the step stops: such an id says nothing of which row it is. Whether there is such a row takes the organization's id and reads by id to
+  // tell, which are none of this plan's reads, so the approval holds what the step does then.
+  const renamedOf = (body) => (Object.keys(body).some((column) => lower(column) === lower(found.id)) ? 'stop' : takesKeyedIds({ tableType: definition.TableType, activity: definition.IsActivity }) ? 'adopt' : 'add');
   read.ids.forEach((id, i) => { if (id !== undefined) { rows[i].state = 'present'; chosen.set(i, { key: keyOf(i), id }); } });
   if (idStatedTwice(e, records, table, read.ids)) { facts.stops.push('rows-refused'); return answered('refused'); }
 
@@ -454,7 +459,7 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
       rows[row].state = 'missing';
       if (state !== 0 && !facts.stops.includes('status-inactive')) facts.stops.push('status-inactive');
       const { body, binds } = group.records[row];
-      chosen.set(row, copyOf({ key: keyOf(row), send: body, parents: binds.map((b) => ({ lookup: b.navProperty, table: b.parentEntity, row: b.parentIndex })) }));
+      chosen.set(row, copyOf({ key: keyOf(row), renamed: renamedOf(body), send: body, parents: binds.map((b) => ({ lookup: b.navProperty, table: b.parentEntity, row: b.parentIndex })) }));
       sentOptions.push(...copyOf(options));
       for (const option of options) used.set(`${option.column}=${option.value}`, option);
     }
@@ -466,7 +471,8 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
       const { body, binds } = group.records[row];
       const key = String(body[facts.key]);
       if (state === 'present') return { row, state, key, id: read.ids[row] };
-      return { row, state, key, send: body, parents: binds.map((b) => ({ lookup: b.navProperty, table: b.parentEntity, row: b.parentIndex })) };
+      const { renamed } = chosen.get(row) || {}; // none for a row that is not decided, and then nothing of this is answered
+      return { row, state, key, renamed, send: body, parents: binds.map((b) => ({ lookup: b.navProperty, table: b.parentEntity, row: b.parentIndex })) };
     }),
   });
 }

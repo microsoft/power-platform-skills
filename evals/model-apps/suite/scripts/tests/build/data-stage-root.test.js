@@ -71,9 +71,10 @@ function makeSpec({ protectedConfiguration = true, version = '1.2.0.0' } = {}) {
 // The org, every request the entry sent, in order, as the transport received it (path with its query), and the sample rows it
 // stored. The fake answers the contact table's column read (the existing table is not modelled column by column), answers the
 // sample phase's lookup of contacts by their key (`$filter=fullname eq '<value>'`) from the rows it stored, and stores each
-// CreateMultiple target under the next id of a fixed series. `lose` commits the first matching write and then answers it 503, as a
+// CreateMultiple target under the id it states. `lose` commits the first matching write and then answers it 503, as a
 // gateway that dropped the answer does: 'customApi' the Custom API create, 'solutionVersion' the solution version PATCH.
-const CONTACT_ID = (n) => `11111111-2222-3333-4444-${String(n).padStart(12, '0')}`;
+// The row states the id it goes in under, which the build works out from its key, the table and the organization (a version 8 UUID).
+const SAMPLE_ID = (env) => { const [id] = [...env.contacts.keys()]; assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/); return id; };
 function environment({ lose = null } = {}) {
   const log = [];
   const contacts = new Map();
@@ -95,7 +96,7 @@ function environment({ lose = null } = {}) {
       }
       if (method === 'POST' && where === '/contacts/Microsoft.Dynamics.CRM.CreateMultiple') {
         const ids = body.Targets.map((target) => {
-          const id = CONTACT_ID(contacts.size + 1);
+          const id = target.contactid;
           contacts.set(id, target);
           return id;
         });
@@ -138,7 +139,8 @@ async function build(env, spec) {
   const result = await runEntry('build-model-app.js', {
     argv: ['--env', env.org.origin, '--spec', `@${specPath}`, '--apply', '--non-interactive', '--stage', 'data', '--allow-destructive', '--sample-data'],
     request: (req) => env.org.request(req),
-    auth: { preflightAuth: async () => ({ ok: true }) },
+    // The sign-in check's own identity read, which the command always sends and the rows' ids take the organization from.
+    auth: { preflightAuth: async (url, deps) => { await deps.request(url, 'GET', 'WhoAmI', null, { includeHeaders: true, token: TOKEN, ...(deps.transport || {}) }); return { ok: true }; } },
     requires: STUBS,
   });
   const requests = env.log.slice(mark);
@@ -146,7 +148,8 @@ async function build(env, spec) {
   return {
     ...result,
     requests,
-    reads: requests.filter((r) => r.method === 'GET').length,
+    reads: requests.filter((r) => r.method === 'GET' && !/^\/WhoAmI/.test(r.path)).length,
+    signIns: requests.filter((r) => /^\/WhoAmI/.test(r.path)).length,
     reach: { configuration: [...engineReach.configuration], managedCreate: engineReach.managedCreate },
     writes: requests.filter((r) => r.method !== 'GET').map((r) => named(env, r)),
     // The temp folder, as `<workspace>/`, so the progress line compares whole.
@@ -224,8 +227,8 @@ const CUSTOM_API_CREATE = write('POST', '/customapis?$select=customapiid&$expand
   CREATE_HEADERS, { ...CUSTOM_API, CustomAPIRequestParameters: [PARAMETER], CustomAPIResponseProperties: [PROPERTY] });
 // The solution membership of each child (the deep insert's solution header adds only the root).
 const MEMBER = (env, id, table) => write('POST', '/AddSolutionComponent', HEADERS, { ComponentId: id, ComponentType: typeOf(env, table), SolutionUniqueName: SOLUTION, AddRequiredComponents: false });
-const SAMPLE_CREATE = write('POST', '/contacts/Microsoft.Dynamics.CRM.CreateMultiple', HEADERS, { Targets: [{ '@odata.type': 'Microsoft.Dynamics.CRM.contact', fullname: 'Probe', lastname: 'Probe' }] });
-const SAMPLE_ROW = { '@odata.type': 'Microsoft.Dynamics.CRM.contact', fullname: 'Probe', lastname: 'Probe' };
+const SAMPLE_CREATE = (env) => write('POST', '/contacts/Microsoft.Dynamics.CRM.CreateMultiple', HEADERS, { Targets: [{ '@odata.type': 'Microsoft.Dynamics.CRM.contact', fullname: 'Probe', lastname: 'Probe', contactid: SAMPLE_ID(env) }] });
+const SAMPLE_ROW = (env) => ({ '@odata.type': 'Microsoft.Dynamics.CRM.contact', fullname: 'Probe', lastname: 'Probe', contactid: SAMPLE_ID(env) });
 
 // The rows a cold protected run leaves: the solution at its new version, both items at their derived ids, all four in the solution.
 const CONFIGURED = (env, { members = 'all' } = {}) => ({
@@ -290,7 +293,7 @@ test('data stage, cold, with protected configuration: the configuration scope an
     stderr: succeeded(5, [SOLUTION_PHASE(5), TABLE(5, 3), '  [4/5] ✓ configuration\n', SAMPLE(5)], 3),
     payload: {
       ok: true,
-      created: CREATED(CONTACT_ID(1), { configuration: outcome({
+      created: CREATED(SAMPLE_ID(env), { configuration: outcome({
         saved: [{ kind: 'environmentVariable', key: 'contoso_ApiBase', id: ENV_VAR_ID, action: 'create' }, { kind: 'customApi', key: 'contoso_Calc', id: CUSTOM_API_ID, action: 'create' }],
         managedBindings: [{ kind: 'environmentVariable', key: 'contoso_ApiBase', id: ENV_VAR_ID, origin: 'created' },
           { kind: 'customApi', key: 'contoso_Calc', id: CUSTOM_API_ID, childIds: { 'request:a': PARAMETER_ID, 'response:r': PROPERTY_ID }, origin: 'created' }],
@@ -301,16 +304,18 @@ test('data stage, cold, with protected configuration: the configuration scope an
     },
   });
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, ENV_VAR_CREATE, CUSTOM_API_CREATE,
-    MEMBER(env, PARAMETER_ID, 'customapirequestparameter'), MEMBER(env, PROPERTY_ID, 'customapiresponseproperty'), SAMPLE_CREATE]);
+    MEMBER(env, PARAMETER_ID, 'customapirequestparameter'), MEMBER(env, PROPERTY_ID, 'customapiresponseproperty'), SAMPLE_CREATE(env)]);
   // 70 over the SDK before, +1: the custom API's create asks the environment's languages (`RetrieveProvisionedLanguages()`) for its labels,
   // +1: the sample phase looks the row up by its key (fullname) before it inserts,
   // -3: the collection names of platform tables are known and not asked for (engine/transport/dataverse-shim.js KNOWN_SET_NAMES).
   assert.equal(run.reads, 69);
+
+  assert.equal(run.signIns, 1, 'the identity is asked for once, by the sign-in check');
   assertToken(run);
   // Reach: the configuration write gate answered send-once for the version PATCH and the two creates; the managed create
   // set screened the 4 requests admitted inside its sets.
   assert.deepEqual(run.reach, { configuration: ['PATCH', 'POST', 'POST'], managedCreate: 4 });
-  assert.deepEqual(inventory(env), { ...CONFIGURED(env), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
+  assert.deepEqual(inventory(env), { ...CONFIGURED(env), contacts: { [SAMPLE_ID(env)]: SAMPLE_ROW(env) } });
   assert.deepEqual(bindings(env), COMMITTED);
   assert.deepEqual(env.org.unexpected, []);
 });
@@ -328,7 +333,7 @@ test('data stage, warm: a rerun in the same app folder writes nothing, finds the
     stderr: succeeded(5, [SOLUTION_PHASE(5), TABLE(5, 3), '  [4/5] ✓ configuration\n', '\n▶ sample-data\n  [5/5] ⊘ 1 record(s) -> contact (exists — reuse)\n'], 2, 3),
     payload: {
       ok: true,
-      created: CREATED(CONTACT_ID(1), { configuration: outcome({
+      created: CREATED(SAMPLE_ID(env), { configuration: outcome({
         unchanged: [{ kind: 'environmentVariable', key: 'contoso_ApiBase', id: ENV_VAR_ID }, { kind: 'customApi', key: 'contoso_Calc', id: CUSTOM_API_ID }],
       }) }),
       skipped: SKIPPED,
@@ -341,10 +346,12 @@ test('data stage, warm: a rerun in the same app folder writes nothing, finds the
   // 52 over the SDK before, +1: the custom API's comparison asks the environment's languages, as the cold run's create does,
   // +1: the sample row's lookup by its key, -3: the platform tables' collection names, as in the cold run.
   assert.equal(run.reads, 51);
+
+  assert.equal(run.signIns, 1, 'the identity is asked for once, by the sign-in check');
   assertToken(run);
   // Reach: each item is compared by reads, which neither gate answers; with nothing to create no create set is screened.
   assert.deepEqual(run.reach, { configuration: [], managedCreate: 0 });
-  assert.deepEqual(inventory(env), { ...CONFIGURED(env), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
+  assert.deepEqual(inventory(env), { ...CONFIGURED(env), contacts: { [SAMPLE_ID(env)]: SAMPLE_ROW(env) } });
   // The binding store is left byte for byte as the cold run wrote it.
   assert.equal(bindingFile(env), store);
   assert.deepEqual(env.org.unexpected, []);
@@ -356,13 +363,15 @@ test('data stage without protected configuration: the version write enters the c
   assertPrinted(env, run, {
     exitCode: 0,
     stderr: succeeded(4, [SOLUTION_PHASE(4), TABLE(4, 3), SAMPLE(4)], 2),
-    payload: { ok: true, created: CREATED(CONTACT_ID(1)), skipped: SKIPPED, configurationVersion: VERSION_SAVED },
+    payload: { ok: true, created: CREATED(SAMPLE_ID(env)), skipped: SKIPPED, configurationVersion: VERSION_SAVED },
   });
-  assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, SAMPLE_CREATE]);
+  assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, SAMPLE_CREATE(env)]);
   assert.equal(run.reads, 9);
+
+  assert.equal(run.signIns, 1, 'the identity is asked for once, by the sign-in check');
   assertToken(run);
   assert.deepEqual(run.reach, { configuration: ['PATCH'], managedCreate: 0 });
-  assert.deepEqual(inventory(env), { ...PRISTINE(), solutions: [{ ...PRISTINE().solutions[0], version: '1.2.0.0' }], contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
+  assert.deepEqual(inventory(env), { ...PRISTINE(), solutions: [{ ...PRISTINE().solutions[0], version: '1.2.0.0' }], contacts: { [SAMPLE_ID(env)]: SAMPLE_ROW(env) } });
   assert.equal(bindingFile(env), null);
   assert.deepEqual(env.org.unexpected, []);
 });
@@ -373,13 +382,15 @@ test('data stage with no configuration at all (control): no gate is entered, and
   assertPrinted(env, run, {
     exitCode: 0,
     stderr: succeeded(3, [SOLUTION_PHASE(3, null), TABLE(3, 2), SAMPLE(3)], 1),
-    payload: { ok: true, created: CREATED(CONTACT_ID(1)), skipped: SKIPPED },
+    payload: { ok: true, created: CREATED(SAMPLE_ID(env)), skipped: SKIPPED },
   });
-  assert.deepEqual(writesWithoutToken(run), [SAMPLE_CREATE]);
+  assert.deepEqual(writesWithoutToken(run), [SAMPLE_CREATE(env)]);
   assert.equal(run.reads, 7);
+
+  assert.equal(run.signIns, 1, 'the identity is asked for once, by the sign-in check');
   assertToken(run);
   assert.deepEqual(run.reach, { configuration: [], managedCreate: 0 });
-  assert.deepEqual(inventory(env), { ...PRISTINE(), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
+  assert.deepEqual(inventory(env), { ...PRISTINE(), contacts: { [SAMPLE_ID(env)]: SAMPLE_ROW(env) } });
   assert.equal(bindingFile(env), null);
   assert.deepEqual(env.org.unexpected, []);
 });
@@ -394,6 +405,8 @@ test('data stage, a lost solution version answer: one PATCH, the build halts unk
   assertPrinted(env, run, { exitCode: 1, stderr: `${PROGRESS}\n▶ solution\n  [1/4] ⊘ solution ContosoSol (exists — reuse)\n  [2/4] ✗ solution version ContosoSol — ${why}\nsolution failed: ${why}\n` });
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH]);
   assert.equal(run.reads, 4);
+
+  assert.equal(run.signIns, 1, 'the identity is asked for once, by the sign-in check');
   assertToken(run);
   assert.deepEqual(run.reach, { configuration: ['PATCH'], managedCreate: 0 });
   // The PATCH landed (the answer, not the write, was lost); nothing else was written.
@@ -411,6 +424,8 @@ test('data stage, a lost create answer: the run stops inside both gates before t
   // One Custom API create (the transport does not resend a create whose answer was lost); no membership, no sample data.
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, ENV_VAR_CREATE, CUSTOM_API_CREATE]);
   assert.equal(run.reads, 44);
+
+  assert.equal(run.signIns, 1, 'the identity is asked for once, by the sign-in check');
   assertToken(run);
   // Both gates answered: the version PATCH and the two creates send-once; the create set screened the two creates it admitted.
   assert.deepEqual(run.reach, { configuration: ['PATCH', 'POST', 'POST'], managedCreate: 2 });

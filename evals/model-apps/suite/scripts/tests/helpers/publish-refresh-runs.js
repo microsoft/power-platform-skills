@@ -102,14 +102,21 @@ const elide = (text) => String(text).replace(GUID, 'G');
 // The lookup of a chart by its name also asks for the chart's published description, which the builds the recordings were made on did not
 // (engine/build/writer/charts.js findDescribedChart): the same one request, so it is compared as they sent it.
 const CHART_LOOKUP = '/savedqueryvisualizations?$select=savedqueryvisualizationid';
-const asRecorded = (where) => String(where).replace(`${CHART_LOOKUP},description&`, () => `${CHART_LOOKUP}&`);
+// So does the SDK's own read of a table whose sample rows it adds, for whether the table takes them under ids of their names (engine/features/tables/keyed-sample-rows.js).
+const asRecorded = (where) => String(where).replace(`${CHART_LOOKUP},description&`, () => `${CHART_LOOKUP}&`).replace(',TableType,IsActivity', '');
 // A build that gives roles access to tables reads those tables' ids once when the grants end (engine/build/writer/grant-recreated.js), which the
 // builds the recordings were made on did not: that one read is left out, and a second would be compared.
 const TABLE_IDS = /^\/EntityDefinitions\?\$select=LogicalName,MetadataId&\$filter=/;
 const isTableIdsLine = (line) => { const m = /^\w+ GET (.*)$/.exec(line); return !!m && TABLE_IDS.test(m[1]); }; // the same read in a trace: `wire GET <where>`
+// The ids of sample rows are made of the organization too. The build command has it from its sign-in check; the harness's build has no such check, so it asks right before its first rows. That one read is left out as well, and no other: a
+// teardown and a rebuild that adds no rows ask who they are for reasons of their own.
+const IDENTITY = /^\/WhoAmI\(\)$/;
+const ROWS = /\/Microsoft\.Dynamics\.CRM\.CreateMultiple$/;
 function sinceRecorded(sent) {
-  const at = sent.findIndex((r) => r.method === 'GET' && TABLE_IDS.test(r.where));
-  return at < 0 ? sent : sent.filter((_, i) => i !== at);
+  const added = [sent.findIndex((r) => r.method === 'GET' && TABLE_IDS.test(r.where))];
+  const rows = sent.findIndex((r) => r.method === 'POST' && ROWS.test(r.where));
+  if (rows >= 0) added.push(sent.slice(0, rows).findLastIndex((r) => r.method === 'GET' && IDENTITY.test(r.where)));
+  return sent.filter((_, i) => !added.includes(i));
 }
 function observed(env, mark, state) {
   return {

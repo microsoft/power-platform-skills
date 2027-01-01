@@ -87,7 +87,7 @@ const SERVED = {
     ['appmodules', { value: [{ appmoduleid: ROW_ID }] }],
   ],
   'data.plan': [
-    [COLUMNS_OF, { LogicalName: 'contoso_task', EntitySetName: 'contoso_tasks', PrimaryIdAttribute: 'contoso_taskid', MetadataId: TABLE_ID, IsManaged: false, IsCustomEntity: true, IsActivity: false }],
+    [COLUMNS_OF, { LogicalName: 'contoso_task', EntitySetName: 'contoso_tasks', PrimaryIdAttribute: 'contoso_taskid', MetadataId: TABLE_ID, IsManaged: false, IsCustomEntity: true, TableType: 'Standard', IsActivity: false }],
     ['solutions', { value: [{ solutionid: SOLUTION_ID, uniquename: 'ContosoTasks' }] }],
     ['solutioncomponents', { value: [{ objectid: TABLE_ID }] }],
     ['contoso_tasks', { value: [{ contoso_taskid: ROW_ID, contoso_name: 'A' }] }],
