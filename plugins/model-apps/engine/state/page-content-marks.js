@@ -9,10 +9,22 @@
 const { canonicalJson } = require('../contract/canonical.js');
 const { sha256Hex } = require('../support/sha256.js');
 const { decodeBase64 } = require('../support/base64.js');
+const { isPlainJson } = require('../contract/page-content.js');
 
 // Each field, and what a message calls it.
 const FIELDS = Object.freeze({ source: 'source', name: 'name', dataSources: 'data sources', model: 'model', connectorBindings: 'connector bindings', actionBindings: 'Custom API bindings', runtime: 'compiled output' });
 const SHA256 = /^[0-9a-f]{64}$/;
+// The mark of a value no page is ever taken to hold, for no SHA-256 is it: a field that held someone else's value, or a record that cannot be read.
+const NO_PAGES_VALUE = '0'.repeat(64);
+// The fields a command sets beside the source.
+const SETTINGS = Object.freeze(['name', 'dataSources', 'model', 'connectorBindings', 'actionBindings']);
+// The flags of an upload that give each of them.
+const GIVEN_BY = Object.freeze({ name: ['name', 'name-file'], dataSources: ['data-sources', 'clear-data-sources'], model: ['model'], connectorBindings: ['connectors'], actionBindings: ['actions'] });
+// What keeps a setting as the page has it, in a later upload: its flag left out, as the end of a sentence; '' for none of them.
+const leftOut = (keys, given = {}) => {
+  const flags = keys.filter((key) => GIVEN_BY[key]).map((key) => `--${GIVEN_BY[key].find((flag) => given[flag] !== undefined) || GIVEN_BY[key][0]}`);
+  return flags.length ? `${flags.join(' and ')} left out` : '';
+};
 const nothingIn = (value) => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
 
 // `fields` is a page as a create is given it (features/pages/content.js createdFieldsOf) or as the SDK reads it; `hash` a host's own SHA-256 of a text.
@@ -33,4 +45,33 @@ const marksDiffering = (sent, now) => namesOf(keysDiffering(sent, now));
 const areMarks = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === Object.keys(FIELDS).length
   && Object.keys(FIELDS).every((key) => Object.prototype.hasOwnProperty.call(value, key) && (value[key] === null || (typeof value[key] === 'string' && SHA256.test(value[key]))));
 
-module.exports = { contentMarks, keysDiffering, namesOf, marksDiffering, areMarks };
+// The marks of the settings `keys` of a page's `fields` - those that have a value there, unless named. The ONE place that says when two values of a setting are the same.
+const settingsMarks = (fields, keys = SETTINGS.filter((key) => fields[key] !== undefined), hash = sha256Hex) => {
+  const marks = contentMarks(fields, hash);
+  return Object.fromEntries(keys.map((key) => [key, marks[key]]));
+};
+
+// The same as a file holds them. A field that is not there is one nothing is known of; null is a field known to be empty; and anything else that is no hash, or
+// marks that are no object at all, is a record that cannot be read: it is kept as a value no page holds, never taken for "nothing known", which would let any value pass.
+function readSettings(value) {
+  const readable = value && typeof value === 'object' && !Array.isArray(value);
+  const known = readable ? SETTINGS.filter((key) => Object.prototype.hasOwnProperty.call(value, key)) : SETTINGS;
+  return Object.fromEntries(known.map((key) => [key, readable && (value[key] === null || (typeof value[key] === 'string' && SHA256.test(value[key]))) ? value[key] : NO_PAGES_VALUE]));
+}
+
+// The settings in the `config.json` a download writes (features/pages/page-folder.js), as marks; `text` is the file's. It holds every setting but the page's name:
+//   {"dataSources":["account"],"model":"","actionBindings":[{...}]}      a key it does not have is a setting the page does not have
+function settingsOfConfig(text) {
+  let config;
+  try { config = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (error) { throw new Error(`it is not JSON (${error.message})`); }
+  if (!config || typeof config !== 'object' || Array.isArray(config) || !isPlainJson(config)) throw new Error('it is not a JSON object');
+  if ('dataSources' in config && !(Array.isArray(config.dataSources) && config.dataSources.every((name) => typeof name === 'string'))) throw new Error('its dataSources are not a list of names');
+  if ('model' in config && typeof config.model !== 'string') throw new Error('its model is not a text');
+  for (const key of ['connectorBindings', 'actionBindings']) if (key in config && !Array.isArray(config[key])) throw new Error(`its ${key} are not a list`);
+  return settingsMarks(config, SETTINGS.filter((key) => key !== 'name'));
+}
+
+// A list of marks and one more, which is not added twice.
+const withOne = (list = [], marks) => (list.some((one) => JSON.stringify(one) === JSON.stringify(marks)) ? list : [...list, marks]);
+
+module.exports = { withOne, contentMarks, keysDiffering, namesOf, marksDiffering, areMarks, NO_PAGES_VALUE, SETTINGS, GIVEN_BY, leftOut, settingsMarks, readSettings, settingsOfConfig };

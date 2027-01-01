@@ -95,7 +95,7 @@ function markUnfinished(codeFile, record, page, source) {
   const sent = [page.source, source].find((text) => typeof text === 'string' && sha256(text) === record.sourceSha256);
   const hash = sent === undefined ? record.sourceSha256 : pageHash(sent);
   try {
-    writeMarker(codeFile, { pageId: record.pageId, appId: record.appId, ...(marker || { deployedSha256: hash, localSha256: hash, source: sent !== undefined && sent === page.source ? 'upload' : 'upload-unverified' }), unfinished: 'place', sent: record.sent });
+    writeMarker(codeFile, { pageId: record.pageId, appId: record.appId, ...(marker || { deployedSha256: hash, localSha256: hash, source: sent !== undefined && sent === page.source ? 'upload' : 'upload-unverified', settings: record.sent }), unfinished: 'place', sent: record.sent });
     return null;
   } catch (e) {
     return `could not be written (${(e && e.message) || e})`;
