@@ -697,8 +697,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   **A build never switches on a rule it knows to be broken.** One that is off and wanted on is read first, whatever the spec says of it now (its content and the types: two requests). A create an earlier version
   prepared is sent only as it was recorded (the store holds its proof, and a prepared attempt is not dropped); when its values would stop records it stays a Draft, is named with what to do, and the build goes on.
   One that is there and ON stays as it is; the build reads it only when the spec gives it a value that was always written as text, and says what to do. These reads never touch the workspace, where a maker's own
-  edit of the rule may be. Verify reads every undeclared rule that is to run (`verify/rule-value-checks.js`, one request; a declared rule's content and the types are read already) and fails on a value of
-  another type; in the verify a build ends with it is a warning. The words are `faultText`'s everywhere, and each way they name is followed to its end in the tests.
+  edit of the rule may be. Verify reads every undeclared rule that is to run (`verify/rule-value-checks.js`, one request; a declared rule's content and the types are read already) and fails on a value that stops
+  records; one that only sets nothing is a warning, and in the verify a build ends with both are. The words are `faultText`'s everywhere, and each way they name is followed to its end in the tests.
   **Business rules are environment-gated, and the gate has two forms** (`sdk-build.js`, the `business-rules` loop; `skipIf` is the whole decision). An environment that does not declare the
   bound `CreateProcessWithWfomJson` member answers `BUSINESS_RULE_API_UNAVAILABLE`. A **production environment** — the common case — declares the member but has it switched off, and
   answers the FIRST create with HTTP 400 `0x80040216` ("An unexpected error occurred.") whatever the rule says; nothing is created. Both are the same skip: one warning naming the code, the

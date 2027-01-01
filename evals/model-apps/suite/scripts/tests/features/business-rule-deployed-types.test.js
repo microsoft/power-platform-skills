@@ -276,3 +276,15 @@ test('a rule that would be created and is not there is missing; one this version
   const text = await verifyOver(wire, specWith([setTo('new_rate', '12.5')]), { deployed: { new_rate: 'String' } });
   assert.deepEqual(text.checks.map((c) => c.present), [false]);
 });
+for (const [name, shape] of PATHS) {
+  test(`${name} whose action only sets nothing is a warning of verify on its own, and one that stops records fails it`, async () => {
+    const rule = shape(setTo('new_price', '5'));
+    const { wire, dir } = await green(specWith([rule]));
+    const alone = await verifyOver(wire, specWith([rule]), { dir });
+    assert.ok(alone.checks.every((c) => c.present), JSON.stringify(alone.checks));
+    assert.deepEqual(alone.checks.filter((c) => c.warning).map((c) => c.warning), ["the action SetFieldValue on 'new_price' sets nothing: it holds a currency amount, written as text, which the platform ignores. Set the column another way; the rule harms nothing as it is"]);
+    const both = shape({ ...setTo('new_price', '5'), name: 'Both', actions: [...setTo('new_price', '5').actions, ...setTo('new_rate', '1').actions] });
+    const b = await madeBefore(both);
+    assert.ok((await verifyOver(b.wire, specWith([both]), { dir: b.dir })).checks.some((c) => !c.present && /sets nothing.*records of new_ticket it applies to could not be saved/.test(c.detail)));
+  });
+}

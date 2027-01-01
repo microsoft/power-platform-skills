@@ -26,8 +26,8 @@ function ruleValueChecks({ spec, read, opts = {}, columnRows, readChoices }) {
     return told ? `${told.off ? '' : 'left out by the build: '}${told.why}` : '';
   }
   /**
-   * Why a rule that is NOT there is one no build creates, as the spec and the environment show. '' when a build would create it, so that it is missing. On its own verify cannot tell a rule a build left out from one somebody deleted:
-   * it says only that a build does not create it.
+   * Why a rule that is NOT there is one no build creates, as the spec and the environment show. '' when a build would create it, so that it
+   * is missing. On its own verify cannot tell a rule a build left out from one somebody deleted: it says only that a build does not create it.
    */
   async function notCreatedWhy(rule) {
     const { columns } = await columnsOf(rule);
@@ -38,8 +38,9 @@ function ruleValueChecks({ spec, read, opts = {}, columnRows, readChoices }) {
     const left = newRuleProblems(rule, ruleValues(rule, columns));
     return left ? `is not there, and this version leaves such a rule out because ${left.why}. ${left.advice}` : '';
   }
-  // The verify command fails on it. The verify a build ends with says it as a warning: the build neither caused the fault nor repairs it, and
-  // a build that would end red for it could not finish for any other change either.
+  // The verify command fails on a value that stops records from being saved. One that only sets nothing is a warning: a build makes that rule
+  // itself, and nobody can correct it yet. In the verify a build ends with both are warnings: the build neither caused the fault nor repairs
+  // it, and a build that would end red for it could not finish for any other change either.
   // `fail(why)` is the caller's: it adds the failed check under its own kind.
   function report(found, { rule, kind, name, isActive, wantActive, fail }, { checks, unverified }) {
     for (const text of found.unsure) unverified.push(`${kind}:${name} (${text}: whether records of ${lower(rule.entity)} can be saved while it is on is not known; create one to see)`);
@@ -48,7 +49,7 @@ function ruleValueChecks({ spec, read, opts = {}, columnRows, readChoices }) {
     const breaks = found.faults.some((f) => f.effect === 'breaks');
     if (!breaks && !isActive) return false; // off, which its state check says
     const text = `${isActive ? '' : 'switched off, so it does not run. Switched on: '}${said(rule, found.faults, isActive)}`;
-    if (opts.insideBuild) checks.push({ kind, name, present: true, detail: '', warning: text });
+    if (opts.insideBuild || !breaks) checks.push({ kind, name, present: true, detail: '', warning: text });
     else fail(text);
     return true;
   }

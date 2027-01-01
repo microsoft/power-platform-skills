@@ -299,15 +299,16 @@ picked by its row id. Nothing else about the button changes, and a row is never 
   in `verify`, with what to do. A rule that is there already is never touched for this.
 - **Some actions cannot be written yet.** `SetFieldValue` on a decimal, floating point, date or yes/no
   column, and `SetDefaultValue` on a decimal, floating point or date column, would stop records from
-  being saved, so a build leaves such a rule out too. On a currency or choice column (and a yes/no default) the rule is created and sets nothing. Text, whole
-  numbers and lookups work, and so does every condition.
+  being saved, so a build leaves such a rule out too. On a currency or choice column (and a yes/no
+  default) the rule is created and sets nothing. Text, whole numbers and lookups work, and so does
+  every condition.
 - **A lookup's `value` names a record:** `{ "table": "account", "id": "<the id of the record>" }`,
-  with an optional `label`, for `Equals`, `DoesNotEqual` and the actions that set a value. `ContainsData` and `DoesNotContainData` work on a lookup without a value.
+  with an optional `label`, for `Equals`, `DoesNotEqual` and the actions that set a value.
+  `ContainsData` and `DoesNotContainData` work on a lookup without a value.
 - **`dataType`** (optional) — `String` · `Memo` · `Picklist` · `State` · `Status` · `Boolean` ·
   `Integer` · `Double` · `Decimal` · `Money`. It counts only where the type of the column is not known
   (the spec lists it without `type` and it could not be read), or on a `State`, `Status` or `BigInt`
-  column. Where it says something else than the column, the column
-  decides, with a warning.
+  column. Where it says something else than the column, the column decides, with a warning.
 - Every `field` must be a column on the rule's own `entity` (its own columns, its primary name, or a
   lookup a relationship creates). A rule naming a column that does not exist is accepted by the
   platform and then simply **never fires**, so this is validated up front.
