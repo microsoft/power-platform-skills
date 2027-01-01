@@ -141,11 +141,11 @@ const proofReads = (app) => [PUBLISHED_SITEMAP(app.sitemapId), SAVED_SITEMAP(app
 // sitemap); then the generated web resources and the solution (the collection names of those tables are known, so
 // none is read). On the guarded route (helpers/guarded-route.js) the page manifest is planned after the last
 // step, so its read comes after the solution's.
-// Before any of its steps a teardown asks whether its app (both layers) and its solution are managed (engine/teardown/preflight.js).
-const PREFLIGHT_READS = ['GET appmodules', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET solutions'];
+// Before any of its steps, and after its look for the app's pages, a teardown asks whether its app and its solution are managed (engine/teardown/preflight.js).
+const PREFLIGHT_READS = ['GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET solutions'];
 function readsAfterPreflight(reads) {
-  assert.deepEqual(reads.slice(0, 3), PREFLIGHT_READS);
-  return reads.slice(3);
+  assert.deepEqual(reads.slice(1, 3), PREFLIGHT_READS);
+  return [reads[0], ...reads.slice(3)];
 }
 const ORDINARY_READS = [
   'GET webresourceset', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodules',

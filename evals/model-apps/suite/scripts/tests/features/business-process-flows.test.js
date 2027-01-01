@@ -707,18 +707,20 @@ test('teardown resolves a flow through bpfFilter and deactivates before deleting
   const handler = KIND_HANDLERS.businessProcessFlows;
   const queries = [];
   const ops = [];
+  const W1 = '00000000-0000-4000-8000-0000000000f1';
   const sdk = {
-    queryRecords: async (e, o) => { queries.push([e, o]); return [{ workflowid: 'w1', statecode: 1 }]; },
-    updateRecord: async (e, id, patch) => { ops.push(['update', id, patch]); },
+    queryRecords: async (e, o) => { queries.push([e, o]); return [{ workflowid: W1, statecode: 1 }]; },
+    // The switch-off is a request of the engine's own: its answer carries the version the switching on again would be held to (engine/teardown/flow-ends.js).
+    dataverse: { patch: async (at, patch) => { ops.push(['update', /^\/workflows\((.+)\)\?/.exec(at)[1], patch]); return { status: 200, headers: {}, body: { '@odata.etag': 'W/"1"' } }; } },
     deleteRecord: async (e, id) => { ops.push(['delete', id]); },
   };
   const items = await handler.resolve(sdk, { entity: 'new_ticket', name: 'Ticket Handling' });
   assert.match(String(queries[0][1].filter), /category eq 4 and type eq 1 and businessprocesstype eq 0/);
-  assert.deepStrictEqual(items, [{ id: 'w1', name: 'Ticket Handling', statecode: 1 }]);
+  assert.deepStrictEqual(items, [{ id: W1, name: 'Ticket Handling', statecode: 1 }]);
 
   await handler.del(sdk, items[0]);
   // Dataverse refuses to delete an ACTIVATED process, and the error names neither the flow nor why.
-  assert.deepStrictEqual(ops, [['update', 'w1', { statecode: 0, statuscode: 1 }], ['delete', 'w1']]);
+  assert.deepStrictEqual(ops, [['update', W1, { statecode: 0, statuscode: 1 }], ['delete', W1]]);
   assert.strictEqual(handler.tolerateNotFound, true, 'an already-gone flow is "deleted"');
 });
 

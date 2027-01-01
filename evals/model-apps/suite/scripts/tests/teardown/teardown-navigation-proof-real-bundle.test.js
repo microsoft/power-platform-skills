@@ -402,9 +402,9 @@ const REFUSED_SAVED_LAYER = (req) => (req.method === 'GET' && req.path.startsWit
 // A bundle whose deletes are guarded (compat `guardedDeletesOf`) fetches each page once before its one delete, so it has its own
 // sequence and golden; today's bundle keeps the sequence above, byte for byte.
 const PUBLISHED_SCENARIOS = [
-  ['its published navigation names both pages', { published: true }, { requests: 42, guarded: 55, ok: true }],
-  ['its published navigation names one page and its saved navigation, which is read for the other, names both', { published: true, xml: navigation(entry(PAGE_A)), answer: savedLayer(navigation(entry(PAGE_A), entry(PAGE_B))) }, { requests: 46, guarded: 59, ok: true }],
-  ['its published navigation names one page and its saved navigation cannot be read', { published: true, xml: navigation(entry(PAGE_A)), answer: REFUSED_SAVED_LAYER }, { requests: 21, guarded: 17, ok: false }],
+  ['its published navigation names both pages', { published: true }, { requests: 41, guarded: 54, ok: true }],
+  ['its published navigation names one page and its saved navigation, which is read for the other, names both', { published: true, xml: navigation(entry(PAGE_A)), answer: savedLayer(navigation(entry(PAGE_A), entry(PAGE_B))) }, { requests: 45, guarded: 58, ok: true }],
+  ['its published navigation names one page and its saved navigation cannot be read', { published: true, xml: navigation(entry(PAGE_A)), answer: REFUSED_SAVED_LAYER }, { requests: 20, guarded: 16, ok: false }],
 ];
 
 test('REAL BUNDLE: published teardown pins the SDK identity proofs, unchanged navigation reads and every conditional write', async (t) => {

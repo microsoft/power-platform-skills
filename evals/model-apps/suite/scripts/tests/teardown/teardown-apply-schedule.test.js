@@ -128,13 +128,17 @@ const MEASURED = {
   },
 };
 
-// The turns are counted from the run's first read of its own: before it come the answers of the preflight (engine/teardown/preflight.js), which this
-// test's stand-in gives in this many turns.
+// Between the look at the workspace's records and the first step come the answers of the preflight (engine/teardown/preflight.js), which this test's stand-in gives
+// in this many turns; the app is found for them, so its find is their first mark. Everything after is counted without them.
 // The marks after `delete:solution` are one turn later than they were first measured: the stand-in answers the solution's find with `ismanaged` out of its
 // SDK's own find (helpers/teardown-preflight-answers.js), one promise further.
-// The same holds for the app, two turns: its find is answered out of the SDK's own find, which the stand-in makes for the preflight - the first mark.
-const PREFLIGHT_TURNS = 18;
-const afterPreflight = ([first, ...marks]) => (assert.match(first, /^resolve:app@/), marks).map((mark) => mark.replace(/@(\d+)$/, (_, turn) => `@${turn - PREFLIGHT_TURNS}`));
+// The same holds for the app, two turns: its find is answered out of the SDK's own find.
+const PREFLIGHT_TURNS = 14;
+const afterPreflight = (marks) => {
+  const look = marks.findIndex((mark) => mark.startsWith('resolve:app@'));
+  assert.ok(look >= 0, 'the first look finds the app');
+  return [...marks.slice(0, look), ...marks.slice(look + 1).map((mark) => mark.replace(/@(\d+)$/, (_, turn) => `@${turn - PREFLIGHT_TURNS}`))];
+};
 
 for (const [name, world] of Object.entries(CASES)) {
   test(`without pageReaders the apply's sends, lines and answer keep their turns: ${name}`, async () => {

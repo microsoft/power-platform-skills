@@ -58,7 +58,7 @@ async function bothPlans(t, name, options = {}) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const recorded = await recordPlan(name, { builds: BUILDS, root, ...(options.workspace ? { workspace: options.workspace } : {}) });
   if (recorded.skipped) return { skipped: recorded.skipped };
-  const answering = hostAnswering(recorded.sent, recorded.sent.filter(options.asked || (() => true)));
+  const answering = hostAnswering(recorded.sent.filter(options.asked || (() => true)));
   const { answer, warnings } = await runPlanInNode(answering, recorded, { diagnostics: 'full', ...(options.records ? { records: options.records(recorded) } : {}) });
   return { root, recorded, answering, answer, warnings };
 }
@@ -118,7 +118,8 @@ for (const name of ['no-workspace', 'no-workspace-navigated']) {
 test('a record retired between the listing and its read is skipped, as the command line skips it', async (t) => {
   let retired = null;
   const ran = await bothPlans(t, 'pages', {
-    asked: (sent) => isPreflightRead(sent.url), // with no page to look up, only what every plan asks (engine/teardown/preflight.js)
+    // With no page to look up: the page manifest, and what every plan asks (engine/teardown/preflight.js).
+    asked: (sent) => sent.url.includes('_pagemanifest') || isPreflightRead(sent.url),
     records: (recorded) => (port) => Object.freeze({
       ...port,
       read: (name) => {

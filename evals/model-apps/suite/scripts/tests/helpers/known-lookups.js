@@ -63,6 +63,9 @@ function withoutFirstLook(requests, textOf = (request) => request) {
   if (asked < 2 || !requests.slice(from, from + asked).every(isOne)) throw new Error(`the preflight's reads are not there together:\n${text()}`);
   return [...requests.slice(0, from), ...requests.slice(from + asked)];
 }
+/** A text that names a find of the app or the solution by its step, as it was before the step asked whether the one it finds is managed. */
+const findAsBefore = (line) => line.replace('$select=appmoduleid,name,appmoduleidunique,ismanaged&', '$select=appmoduleid,name,appmoduleidunique&')
+  .replace(/(\/solutions\?\$select=solutionid,uniquename),ismanaged(&.*&\$top=1)/, '$1$2');
 /**
  * A list of texts that name requests, in any order, as a teardown sent them before it had a first look: without that look's reads, which must be exactly `looks`
  * many, and with the finds of the app and of the solution as they were, before they asked whether theirs is managed. For each of `tables`, the read and the write
@@ -73,9 +76,7 @@ function asBeforeFirstLook(lines, looks, tables = []) {
   const taken = lines.filter(isPreflightRead);
   if (taken.length !== looks) throw new Error(`${taken.length} reads of the first look, not ${looks}:\n${taken.join('\n')}`);
   const handed = tables.flatMap((table) => [`GET /systemforms?$select=formid,formactivationstate,isdefault&$filter=objecttypecode eq '${table}' and type eq 2&$top=50`, 'PATCH /systemforms(G)']);
-  return [...handed, ...lines].filter((line) => !isPreflightRead(line)).map((line) => line
-    .replace('$select=appmoduleid,name,appmoduleidunique,ismanaged&', '$select=appmoduleid,name,appmoduleidunique&')
-    .replace(/(\/solutions\?\$select=solutionid,uniquename),ismanaged(&.*&\$top=1)/, '$1$2'));
+  return [...handed, ...lines].filter((line) => !isPreflightRead(line)).map(findAsBefore);
 }
 /** A teardown-plan record of today without those reads. */
 function recordWithoutPreflight(record) {
@@ -117,4 +118,4 @@ function callsWithout(calls, isTaken) {
   return calls.filter((call) => numbers.get(call.o) !== null).map((call) => (numbers.has(call.o) ? { ...call, o: numbers.get(call.o) } : call));
 }
 
-module.exports = { withoutFirstLook, asBeforeFirstLook, callsWithoutPreflight, isPreflightRead, recordWithoutPreflight, firstReadOf, refusedAtFirstRead, isKnownLookup, withoutKnownLookups, recordWithoutKnownLookups, callsWithoutKnownLookups };
+module.exports = { withoutFirstLook, asBeforeFirstLook, findAsBefore, callsWithoutPreflight, isPreflightRead, recordWithoutPreflight, firstReadOf, refusedAtFirstRead, isKnownLookup, withoutKnownLookups, recordWithoutKnownLookups, callsWithoutKnownLookups };

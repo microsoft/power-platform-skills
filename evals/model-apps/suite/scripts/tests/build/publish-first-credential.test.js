@@ -30,6 +30,10 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require(`${PLUGIN}/script
 const { requestClientOf } = require(`${PRODUCT}/transport/dataverse-requests.js`);
 const answers = () => require(`${PRODUCT}/transport/governed-answer.js`);
 const { withoutLeadQuery } = require('../helpers/lead-query.js');
+const { asBeforeFirstLook, findAsBefore } = require('../helpers/known-lookups.js');
+// The first look of the kitchen sink's teardown (engine/teardown/preflight.js), which the recorded builds did not have: its app, its solution and its two tables.
+// They made another main form of each of the two the default again, which a teardown no longer does.
+const LOOKS = [4, ['contoso_project', 'contoso_task']];
 const PARENT = withoutLeadQuery(require('../fixtures/publish-first-credential/parent.json'));
 
 const GP = Symbol.for('power-platform-skills.model-apps.governed-publish');
@@ -209,7 +213,10 @@ test('app create --publish ends as before', async () => {
   await sameAsBefore('create', (body, mode) => runs.tracedCreate(body, mode));
 });
 test('a teardown\'s reset publish and its retries end as before', async () => {
-  await sameAsBefore('teardown', (body, mode) => runs.tracedTeardown(body, mode));
+  await sameAsBefore('teardown', async (body, mode) => {
+    const run = await runs.tracedTeardown(body, mode);
+    return { ...run, requests: asBeforeFirstLook(run.requests, ...LOOKS).sort() };
+  });
 });
 // A rebuild after one view was edited: the rebuild saves the edit, so it owes that table's publish before the app, and its publish of the
 // tables before the app is refused 401 with each body. The SDK is then handed the reconciled targets, and its publish of them meets the
@@ -333,8 +340,9 @@ test('denied reset publication preserves the parent\'s ordered reset reads, retr
     for (const body of BODY_NAMES) {
       const label = `${mode}, ${body}`;
       const run = await runs.orderedTeardown(body, mode);
-      const window = runs.resetOrder(run.trace);
-      assert.ok(window, `${label}: the reset is in the trace`);
+      const order = runs.resetOrder(run.trace);
+      assert.ok(order, `${label}: the reset is in the trace`);
+      const window = order.map(findAsBefore); // the solution's find, which follows the reset
       // Each default view the reset reads is named by its own identity, never one placeholder for all.
       const views = new Set(window.flatMap((l) => l.match(/\{view [^}]+\}/g) || []));
       assert.ok(views.size >= 4, `${label}: ${[...views].join(', ')}`);
