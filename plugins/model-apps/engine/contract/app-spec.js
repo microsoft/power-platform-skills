@@ -4756,8 +4756,9 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     });
   }
   validateRoleGrants(spec, errors, grantTableFindings);
-  // Two tables Dataverse gives one collection name (collection-name.js). Nothing a teardown has to know.
-  if (profile !== 'structural') { const { sharedCollectionNames, sharedCollectionNameWarning } = require('./collection-name.js'); warnings.push(...sharedCollectionNames(spec.entities).map(sharedCollectionNameWarning)); }
+  // Two tables Dataverse gives one collection name (collection-name.js): one of the two always ends in "e" (Box and Boxe), so for other specs the rule is not
+  // loaded. Nothing a teardown has to know.
+  if (profile !== 'structural' && (spec.entities || []).some((e) => e && /e$/i.test(String(e.schemaName)))) { const { sharedCollectionNames, sharedCollectionNameWarning } = require('./collection-name.js'); warnings.push(...sharedCollectionNames(spec.entities).map(sharedCollectionNameWarning)); }
   return { ok: errors.length === 0, errors, warnings };
 }
 
