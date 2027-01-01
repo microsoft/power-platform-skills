@@ -406,13 +406,12 @@ test('metadata checks preserve one command-bar presence check per table without 
 });
 
 test('readerFor retains table-level command resolution without a per-control reader', async () => {
-  for (const rows of [[], [{ id: 'bar-1' }]]) {
+  for (const rows of [[], [{ appactionid: 'bar-1', type: 0 }]]) {
     const calls = [];
-    const { sdk } = recordingSdk(() => assert.fail('command-bar presence makes no metadata read'));
-    sdk.resolveArtifact = async (...args) => { calls.push(args); return rows; };
+    const { sdk } = recordingSdk((path) => { calls.push(path); return { status: 200, body: { value: rows } }; });
     const read = readerFor(sdk, 'contoso_app', {});
     assert.strictEqual(Object.hasOwn(read, 'commandButtons'), false);
-    assert.strictEqual(await read.commandBar('NEW_O'), rows.length !== 0);
-    assert.deepStrictEqual(calls, [['command', { entity: 'new_o' }]]);
+    assert.deepStrictEqual(await read.commandBar('NEW_O'), rows.length ? rows : false);
+    assert.deepStrictEqual(calls, ["/appactions?$select=appactionid,type,buttonlabeltext,onclickeventjavascriptfunctionname&$filter=contextvalue eq 'new_o'"], 'one read of the command rows, and no metadata');
   }
 });

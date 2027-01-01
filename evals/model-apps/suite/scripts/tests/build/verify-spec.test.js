@@ -4428,8 +4428,8 @@ test('#845: an unsettled binding in the group leaves the unattributed members un
 });
 
 test('#845 controls: a wholly bound or pinned group with distinct ids, a unique view, a legacy namesake and a repeated key keep their reads, request for request', async () => {
-  const byId = (id) => ({ select: ['savedqueryid', 'returnedtypecode', 'layoutxml', 'fetchxml'], filter: `savedqueryid eq ${id}`, top: 1 });
-  const byName = { select: ['savedqueryid', 'layoutxml', 'fetchxml'], filter: "returnedtypecode eq 'contoso_item' and name eq 'Twin'", top: 1 };
+  const byId = (id) => ({ select: ['savedqueryid', 'returnedtypecode', 'layoutxml', 'fetchxml', 'statecode'], filter: `savedqueryid eq ${id}`, top: 1 });
+  const byName = { select: ['savedqueryid', 'layoutxml', 'fetchxml', 'statecode'], filter: "returnedtypecode eq 'contoso_item' and name eq 'Twin'", top: 1 };
   const rows = [twinRow(TW1, ['contoso_a']), twinRow(TW2, ['contoso_b'])];
   for (const [what, views, managedManifest, reads, unverified] of [
     ['bound', [twinView('a', ['contoso_a']), twinView('b', ['contoso_b'])], boundTo([['a', TW1], ['b', TW2]]), [byId(TW1), byId(TW2)], []],

@@ -10,7 +10,8 @@ const SORTED_TESTS_DIR = require('node:path').resolve(__dirname, '..'); // scrip
 // whose read reported more rows than it answered (the SDK's non-enumerable `hasMore`) pin the undecided outcomes; one pass, derived
 // from a recorded one with each field-security and date-behaviour answer turned around and its report taken from the code before
 // the move, pins the outcomes of those kinds no test recorded. One record's report was changed since: its form has three
-// fields less than its automatic layout, which verify has said since it looks at what is on a form (form-subgrid-placement.test.js#30).
+// fields less than its automatic layout, which verify has said since it looks at what is on a form (form-subgrid-placement.test.js#30). Since verify says when a view is switched off, the recorded
+// reads of one view ask for its `statecode` too; no recorded answer has one, and no report changed.
 //
 // The pass is read-only: the recorded read answers only the members the pass looked at when it was recorded, so a pass that
 // reaches for any other member fails here, and every member a recorded pass called is a read.

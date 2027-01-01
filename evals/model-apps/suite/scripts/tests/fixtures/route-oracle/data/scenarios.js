@@ -104,7 +104,7 @@ const scenarios = {
     cwd: '<run>/app',
     reach: {
       ...org.REACH_WITNESS,
-      sdk: [...org.REACH_WITNESS.sdk, 'findColumns'],
+      modules: [...org.REACH_WITNESS.modules, { file: 'engine/verify/setting-reads.js', exports: ['readVerifyColumns'] }],
     },
     setup: org.setupSpec(dataSpec()),
     answer: org.answerWith({}),

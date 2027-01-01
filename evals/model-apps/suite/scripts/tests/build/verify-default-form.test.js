@@ -70,7 +70,7 @@ test('readerFor supplies sibling form default state through the real reader seam
   const calls = [];
   const sdk = {
     findTables: async () => [{ logicalName: 'new_project' }],
-    findColumns: async () => [],
+    dataverse: { get: async () => ({ status: 200, headers: {}, body: { value: [] } }) },
     queryRecords: async (set, opts) => {
       calls.push({ set, opts });
       if (set !== 'systemform') return [];

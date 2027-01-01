@@ -135,8 +135,8 @@ function registerViews(ctx) {
     let readError = null;
     try {
       rows = who
-        ? await read.queryRecords('savedquery', { select: ['savedqueryid', 'returnedtypecode', 'layoutxml', 'fetchxml'], filter: `savedqueryid eq ${odataGuid(who.id)}`, top: 1 })
-        : await read.queryRecords('savedquery', { select: ['savedqueryid', 'layoutxml', 'fetchxml'], filter: `returnedtypecode eq '${odataLit(String(v.entity).toLowerCase())}' and name eq '${odataLit(v.name)}'`, top: 1 });
+        ? await read.queryRecords('savedquery', { select: ['savedqueryid', 'returnedtypecode', 'layoutxml', 'fetchxml', 'statecode'], filter: `savedqueryid eq ${odataGuid(who.id)}`, top: 1 })
+        : await read.queryRecords('savedquery', { select: ['savedqueryid', 'layoutxml', 'fetchxml', 'statecode'], filter: `returnedtypecode eq '${odataLit(String(v.entity).toLowerCase())}' and name eq '${odataLit(v.name)}'`, top: 1 });
     } catch (error) {
       readError = error;
     }
@@ -317,7 +317,7 @@ function registerViews(ctx) {
       let rows;
       let failure = '';
       try {
-        rows = await read.queryRecords('savedquery', { select: ['savedqueryid', 'returnedtypecode', 'layoutxml', 'fetchxml'], filter: `savedqueryid eq ${odataGuid(mem.preferred)}`, top: 1 });
+        rows = await read.queryRecords('savedquery', { select: ['savedqueryid', 'returnedtypecode', 'layoutxml', 'fetchxml', 'statecode'], filter: `savedqueryid eq ${odataGuid(mem.preferred)}`, top: 1 });
       } catch (error) {
         failure = String((error && error.message) || error);
       }

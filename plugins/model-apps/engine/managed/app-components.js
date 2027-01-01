@@ -863,9 +863,9 @@ async function appEntityComponentsFor(sdk, appUnique, wanted, query) {
     if (!layer.ok) return layer;
     const rows = await appComponentRows(sdk, layer.appModuleIdUnique, 1, { query });
     const ids = new Set(rows.map((row) => guidKey(row.objectid)).filter(Boolean));
-    const metadataId = async (logical) => {
-      const row = await tableMetadata(requestClientOf(sdk), logical, 'MetadataId', { allowMissing: true });
-      if (!row) return null;
+    const quickCreate = new Map(), metadataId = async (logical) => { // the same answer says whether quick create is on
+      const row = await tableMetadata(requestClientOf(sdk), logical, 'MetadataId,IsQuickCreateEnabled', { allowMissing: true });
+      if (!row) return null; quickCreate.set(String(logical).toLowerCase(), row.IsQuickCreateEnabled);
       if (!row.MetadataId) throw componentError('APP_TABLE_UNRESOLVED', `could not resolve table '${logical}' (no MetadataId)`);
       return guidKey(row.MetadataId);
     };
@@ -875,7 +875,7 @@ async function appEntityComponentsFor(sdk, appUnique, wanted, query) {
       if (id && ids.has(id)) present.push(logical);
     }
     const entityId = await metadataId('entity');
-    return { ok: true, present, placeholder: !!(entityId && ids.has(entityId)) };
+    return { ok: true, present, placeholder: !!(entityId && ids.has(entityId)), quickCreate };
   } catch (error) {
     return { ok: false, reason: reasonOf(error).slice(0, 200) };
   }

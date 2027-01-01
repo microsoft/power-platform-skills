@@ -19,6 +19,16 @@ const { measure } = require('../helpers/memory-budget.js');
 const GP_OVERVIEW = '13ecbc57-a3a4-4132-b0a2-a6c6b12691e8';
 const GP_DETAIL   = '5c0a4889-45fd-46ea-91a8-ff876914d644';
 
+// The Dataverse client of an SDK stub whose tables all have these columns: verify reads the columns of a table with a request of its own.
+// Each is a text column, recommended, that can be created, read and updated.
+const columnsClient = (names, { onRead = () => {} } = {}) => ({
+  get: async (path) => {
+    const table = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\/Attributes\?/.exec(path);
+    if (table) onRead(table[1]);
+    return { status: 200, headers: {}, body: { value: table ? names.map((LogicalName) => ({ LogicalName, AttributeType: 'String', RequiredLevel: { Value: 'Recommended', CanBeChanged: true }, IsValidForCreate: true, IsValidForRead: true, IsValidForUpdate: true })) : [] } };
+  },
+});
+
 // SDK stub that provides enough surface for readerFor (appId resolution, sitemap, webresource).
 // `sitemap` when provided causes stubSdk to route appmodulecomponent + sitemap queries appropriately
 // so fetchSitemap returns { ok:true, xml, ids }.
@@ -151,10 +161,6 @@ test('readerFor base readers normalize exact identities for tables, relationship
       calls.push({ method: 'findTables', logical });
       return [{ logicalName: 'NEW_ACCOUNT' }, { logicalName: 'new_contact' }];
     },
-    findColumns: async (logical) => {
-      calls.push({ method: 'findColumns', logical });
-      return [{ logicalName: `${logical}_name` }];
-    },
     queryRecords: async () => [],
     fetchEntityMetadata: async (logical) => {
       calls.push({ method: 'fetchEntityMetadata', logical });
@@ -163,6 +169,8 @@ test('readerFor base readers normalize exact identities for tables, relationship
     dataverse: {
       get: async (p) => {
         calls.push({ method: 'dataverse.get', path: p });
+        if (p.startsWith("/EntityDefinitions(LogicalName='new_account')/Attributes?")) return { status: 200, body: { value: [{ LogicalName: 'new_account_name', RequiredLevel: { Value: 'None' } }] } };
+        if (p.startsWith('/appactions?')) return { status: 200, body: { value: /contextvalue eq 'new_account'$/.test(p) ? [{ appactionid: 'cmd-1', type: 0 }] : [] } };
         if (p.includes('/ManyToOneRelationships')) {
           return { status: 200, body: { value: [
             { SchemaName: 'new_Parent_Child', ReferencedEntity: 'new_parent', ReferencingAttribute: 'new_parentid' },
@@ -175,10 +183,6 @@ test('readerFor base readers normalize exact identities for tables, relationship
         return { status: 200, body: { value: [] } };
       },
     },
-    resolveArtifact: async (kind, identity) => {
-      calls.push({ method: 'resolveArtifact', kind, identity });
-      return [{ id: 'cmd-1' }];
-    },
     retrieveSetting: async (name, opts) => {
       calls.push({ method: 'retrieveSetting', name, opts });
       return { value: '2' };
@@ -187,15 +191,18 @@ test('readerFor base readers normalize exact identities for tables, relationship
   const reader = readerFor(sdk, 'contoso_app', {});
 
   assert.deepStrictEqual(await reader.findTable('NEW_ACCOUNT'), { logicalName: 'NEW_ACCOUNT' });
-  assert.deepStrictEqual(await reader.findColumns('new_account'), [{ logicalName: 'new_account_name' }]);
+  assert.deepStrictEqual(await reader.findColumns('new_account'), [{
+    logicalName: 'new_account_name', schemaName: 'new_account_name', displayName: '', attributeType: 'Unknown', isCustom: false,
+    requiredLevel: { Value: 'None' }, isValidForCreate: null, isValidForRead: null, isValidForUpdate: null,
+  }]);
   const relRows = await reader.entityRelationships('NEW_CHILD');
   assert.deepStrictEqual(relRows.map((r) => r.schemaName), ['new_Parent_Child', 'new_lower', 'new_named']);
   assert.strictEqual(relRows[0].referencingEntity, 'new_child', 'the queried table is the referencing end of a ManyToOne row');
-  assert.strictEqual(await reader.commandBar('NEW_ACCOUNT'), true);
+  assert.deepStrictEqual(await reader.commandBar('NEW_ACCOUNT'), [{ appactionid: 'cmd-1', type: 0 }]);
+  assert.strictEqual(await reader.commandBar('new_child'), false, 'a table without a command row has no command bar');
   assert.deepStrictEqual(await reader.retrieveSetting('NLGridSearchSetting'), { value: '2' });
   assert.ok(calls.some((c) => c.method === 'findTables'));
   assert.ok(calls.some((c) => c.method === 'dataverse.get' && /ManyToOneRelationships/.test(c.path)));
-  assert.ok(calls.some((c) => c.method === 'resolveArtifact' && c.identity.entity === 'new_account'));
   assert.ok(calls.some((c) => c.method === 'retrieveSetting' && c.opts && Object.keys(c.opts).length === 0));
 });
 
@@ -889,7 +896,7 @@ async function verifyOlderSpec(specObject, harnessOptions = {}) {
     sdkFactory: () => ({
       initWorkspace: async () => {},
       findTables: async () => { reads.push('tables'); return [{ logicalName: 'new_ticket' }]; },
-      findColumns: async (name) => { reads.push(`columns ${name}`); return [{ logicalName: 'new_name' }, { logicalName: 'new_ref' }, { logicalName: 'new_status' }]; },
+      dataverse: columnsClient(['new_name', 'new_ref', 'new_status'], { onRead: (name) => reads.push(`columns ${name}`) }),
       queryRecords: async (set) => (set === 'appmodule' ? [{ appmoduleid: '11111111-2222-3333-4444-555555555555' }] : []),
       fetchEntityMetadata: async () => ({ Relationships: [] }),
       resolveArtifact: async () => [],
@@ -2463,7 +2470,7 @@ async function verifyTwins(rows) {
     sdkFactory: () => ({
       initWorkspace: async () => {},
       findTables: async () => [{ logicalName: 'new_ticket' }],
-      findColumns: async () => [{ logicalName: 'new_name' }],
+      dataverse: columnsClient(['new_name']),
       queryRecords: async (set, q) => {
         if (set === 'appmodule') return [{ appmoduleid: '11111111-2222-3333-4444-555555555555' }];
         if (set !== 'savedquery' || !/name eq 'Twin'/.test(q.filter)) return [];
@@ -2530,7 +2537,7 @@ async function verifyViewsCli(specObject, rows) {
     sdkFactory: () => ({
       initWorkspace: async () => {},
       findTables: async () => [{ logicalName: 'new_ticket' }],
-      findColumns: async () => [{ logicalName: 'new_name' }, { logicalName: 'new_code' }],
+      dataverse: columnsClient(['new_name', 'new_code']),
       queryRecords: async (set, q) => {
         if (set === 'appmodule') return [{ appmoduleid: '11111111-2222-3333-4444-555555555555' }];
         if (set !== 'savedquery') return [];

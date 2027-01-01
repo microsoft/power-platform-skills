@@ -204,7 +204,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml%2Cstatecode&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",
@@ -229,7 +229,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml%2Cstatecode&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",
@@ -254,7 +254,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml%2Cstatecode&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",
@@ -266,7 +266,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml%2Cstatecode&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",
@@ -278,7 +278,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml%2Cstatecode&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",
@@ -290,7 +290,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml%2Cstatecode&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",
@@ -329,7 +329,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml%2Cstatecode&$filter=returnedtypecode%20eq%20'new_customer'%20and%20name%20eq%20'Active%20Customers'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",

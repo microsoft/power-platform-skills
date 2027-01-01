@@ -140,14 +140,14 @@ function expectedTrace({ theme, until }) {
   const reads = [
     get('/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity'),
     APP_IDS,
-    get("/EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute"),
+    get("/EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate"),
     APP_IDS,
     // The theme check's app-id lookup (verify-model-app.js readerFor appTheme).
     ...(theme ? [get(`/appmodules?$select=appmoduleid&$filter=uniquename eq '${APP}'&$top=1`)] : []),
     COMPONENTS(1),
-    get("/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId"),
+    get("/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId,IsQuickCreateEnabled"),
     COMPONENTS(62, '&$top=1'),
-    get("/EntityDefinitions(LogicalName='entity')?$select=MetadataId", 404),
+    get("/EntityDefinitions(LogicalName='entity')?$select=MetadataId,IsQuickCreateEnabled", 404),
     get('/sitemaps?$select=sitemapxml&$filter=sitemapid eq <sitemaps "Reach">&$top=1'),
   ];
   if (!theme) return reads;
