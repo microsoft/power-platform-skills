@@ -41,8 +41,10 @@ async function world({ tableList, stale = () => false, spec = SPEC, words = (ans
     const named = /^\/EntityDefinitions\(LogicalName='(new_\w+)'\)/.exec(at);
     if (named && method === 'DELETE') return state.tables.delete(named[1]) ? { status: 204, headers: {}, body: {} } : odata(404, '0x80040217', `Could not find an entity with specified entity logicalname: ${named[1]}`);
     if (named && !state.tables.has(named[1])) return odata(404, '0x80060888', `EntityMetadata With Id = LogicalName='${named[1]}' does not exist.`);
-    if (method === 'GET' && stale(at)) return at === LIST ? listOf([]) : notInCache('new_item');
+    if (method === 'GET' && stale(at)) return at === LIST ? listOf([]) : at.startsWith('/EntityDefinitions?') ? { status: 200, headers: {}, body: { value: ['account', 'new_order'].map((t) => ({ LogicalName: t, SchemaName: t, EntitySetName: `${t}s`, IsCustomEntity: t !== 'account' })) } } : notInCache('new_item');
     if (at === LIST) return state.tables.has('new_item') ? listOf(['new_item']) : tableList ? tableList() : listOf([]);
+    const other = /^\/EntityDefinitions\?.*LogicalName eq '(new_\w+)'/.exec(at);
+    if (other) return listOf([...state.tables].filter((t) => t === other[1]));
     if (method === 'GET' && at.startsWith('/EntityDefinitions?')) {
       return { status: 200, headers: {}, body: { value: [...state.tables, 'account'].map((t) => ({ LogicalName: t, SchemaName: t, EntitySetName: `${t}s`, IsCustomEntity: t !== 'account' })) } };
     }
@@ -98,10 +100,11 @@ test('REAL BUNDLE: a teardown that kept the table of a failed rule and deleted a
     'skip chart "Items by name" (new_Item) (not found)',
     'skip view "Open items" (new_Item) (not found)',
     'skip view "All items" (new_Item) (not found)',
-    'skip table new_Item (not found)',
     'ok table new_Order (1 deleted)',
+    'skip table new_Item (not found)',
   ]);
-  assert.strictEqual(tableReads(again.sent).length, 1, 'one read of the table that is gone, whatever hung on it');
+  assert.strictEqual(tableReads(again.sent).length, 2, 'two reads of the table that is gone, whatever hung on it: one to believe it, one at the end');
+  assert.deepStrictEqual(again.sent.filter((r) => /^DELETE/.test(r) && r.includes('new_item')), [], 'and no delete of it');
 });
 
 for (const [what, tableList] of [
@@ -133,7 +136,6 @@ const isTableRead = (at) => at === LIST;
 const LATER = /answered earlier in this run that table 'new_item' does not exist, and now that it is there/;
 for (const [what, stale, at] of [
   ['the next find of one of its views is answered', (r) => /^\/savedqueryvisualizations/.test(r) || isTableRead(r), 'view "Open items" (new_Item)'],
-  ['the list of tables holds it', (r) => /^\/savedquer(yvisualizations|ies)\?/.test(r) || isTableRead(r), 'table new_Item'],
 ]) {
   test(`REAL BUNDLE: a table read as gone and found after all stops the run there, and is kept: ${what}`, async () => {
     const { state, run, fake } = await world({ stale });
@@ -146,6 +148,73 @@ for (const [what, stale, at] of [
     assert.deepStrictEqual([fake.rows('savedqueries').length, fake.rows('savedqueryvisualizations').length], [2, 1], 'and nothing of it');
   });
 }
+
+// Every answer about the table that is there comes from such a server, the list of every table too: its chart and views were passed over, so no DELETE of it
+// is sent, and the list is read once more at the end of the run.
+const STALE_ALL = (r) => /^\/savedquer(yvisualizations|ies)\?/.test(r) || (/^\/EntityDefinitions\?/.test(r));
+const touched = (sent) => sent.filter((r) => /^DELETE/.test(r) && !r.includes(RULE_ID) && !r.includes("'new_order'"));
+test('REAL BUNDLE: a table read as gone is never deleted, and one that is there at the end of the run fails it; the next run finishes', async () => {
+  const spec = { ...SPEC, solution: { uniqueName: 'ContosoApp', friendlyName: 'Contoso', publisherPrefix: 'new' }, relationships: [ORDER_ITEMS] };
+  let lists = 0;
+  let healed = false;
+  const { state, run, fake } = await world({ spec, stale: (r) => !healed && STALE_ALL(r) && !(r === LIST && (lists += 1) > 1) });
+  state.ruleDeletes = [];
+  const { result, sent, lines } = await run();
+  assert.deepStrictEqual(touched(sent), [], lines.join('\n'));
+  assert.strictEqual(result.ok, false);
+  assert.deepStrictEqual(result.survivors.map((r) => r.step), ['table new_Item'], lines.join('\n'));
+  assert.match(result.errors.at(-1).message, LATER);
+  assert.match(result.errors.at(-1).message, /Run the teardown again/);
+  assert.deepStrictEqual([...state.tables], ['new_item'], 'the rest of the app is gone');
+  assert.deepStrictEqual([fake.rows('savedqueries').length, fake.rows('savedqueryvisualizations').length], [2, 1]);
+  assert.ok(lines.some((l) => /^skip solution ContosoApp \(not attempted/.test(l)), lines.join('\n'));
+  assert.strictEqual(tableReads(sent).length, 2, 'one read to believe it, one at the end');
+
+  healed = true;
+  const again = await run();
+  assert.deepStrictEqual(again.result.errors, [], again.lines.join('\n'));
+  assert.deepStrictEqual([...state.tables], []);
+  assert.deepStrictEqual([fake.rows('savedqueries').length, fake.rows('savedqueryvisualizations').length], [0, 0]);
+});
+
+test('REAL BUNDLE: nothing of a table read as gone to the end of the run is deleted', async () => {
+  const { state, run, fake } = await world({ stale: STALE_ALL });
+  state.ruleDeletes = [];
+  const { sent, lines } = await run();
+  assert.deepStrictEqual(touched(sent), [], lines.join('\n'));
+  assert.ok(lines.includes('skip table new_Item (not found)'), lines.join('\n'));
+  assert.deepStrictEqual([fake.rows('savedqueries').length, fake.rows('savedqueryvisualizations').length], [2, 1]);
+});
+
+test('REAL BUNDLE: a last look that does not say fails the run, and deletes nothing', async () => {
+  let lists = 0;
+  const { state, run } = await world({ tableList: () => ((lists += 1) > 2 ? odata(503, '0x80072321', 'Service Unavailable') : listOf([])) });
+  state.tables.delete('new_item');
+  state.ruleDeletes = [];
+  lists = 1;
+  const { result, sent } = await run();
+  assert.match(result.errors.at(-1).message, /could not be read again/);
+  assert.deepStrictEqual(touched(sent), []);
+});
+
+test('REAL BUNDLE: a business rule found on a table read as gone stops the run before its delete', async () => {
+  const spec = { ...SPEC, businessRules: [{ name: 'Lock items', entity: 'new_Item' }, { name: 'Lock closed orders', entity: 'new_Item' }] };
+  const { state, run } = await world({ spec, stale: (r) => (/^\/workflows/.test(r) && /Lock items/.test(r)) || r === LIST });
+  state.ruleDeletes = [];
+  const { result, sent, lines } = await run();
+  assert.match(result.errors.at(-1).message, LATER, lines.join('\n'));
+  assert.deepStrictEqual(sent.filter((r) => /^DELETE/.test(r)), []);
+  assert.strictEqual(state.rule, true);
+});
+
+test('REAL BUNDLE: a business rule whose find says the table is not known, of a table that is listed, is no rule passed over: its table is kept', async () => {
+  const { state, run } = await world({ stale: (r) => /^\/workflows/.test(r) });
+  state.ruleDeletes = [];
+  const { result, lines } = await run();
+  assert.strictEqual(result.ok, false, lines.join('\n'));
+  assert.ok(lines.some((l) => /^skip table new_Order \(kept/.test(l)), lines.join('\n'));
+  assert.ok(state.tables.has('new_order') && state.rule);
+});
 
 test('REAL BUNDLE: a default view found on a table read as gone stops the run before its relationship and the table are deleted', async () => {
   const spec = { ...SPEC, relationships: [ORDER_ITEMS] };
@@ -168,7 +237,7 @@ test('REAL BUNDLE: the next run finishes in an environment of another base langu
   assert.deepStrictEqual(result.errors, [], lines.join('\n'));
   assert.strictEqual(result.ok, true);
   assert.deepStrictEqual([...state.tables], []);
-  assert.strictEqual(tableReads(sent).length, 1);
+  assert.strictEqual(tableReads(sent).length, 2);
 });
 
 // Right after a table is made, or deleted, the answers go back and forth for some seconds (live), so one good answer outweighs the bad ones after it.
@@ -191,15 +260,15 @@ test('REAL BUNDLE: a form find that says the table is not known is no proof by i
   assert.deepStrictEqual([...state.tables], ['new_order', 'new_item']);
 });
 
-test('REAL BUNDLE: no relationship of a table read as gone is deleted before the table is settled', async () => {
+test('REAL BUNDLE: no relationship of a table read as gone is deleted', async () => {
   // The table that was read as gone is the one looked up, whose default views the plan does not reset.
   const spec = { ...SPEC, relationships: [{ ...ORDER_ITEMS, referenced: 'new_Item', referencing: 'new_Order', lookup: { schemaName: 'new_ItemId', displayName: 'Item' } }] };
   const stale = (r) => /^\/savedquer(yvisualizations|ies)\?.*name eq/.test(r) || isTableRead(r);
   const { state, run } = await world({ spec, stale });
   state.ruleDeletes = [];
   const { result, sent, lines } = await run();
-  assert.deepStrictEqual(result.survivors.map((r) => r.step), ['table new_Item'], lines.join('\n'));
+  assert.deepStrictEqual(result.errors, [], lines.join('\n'));
   assert.deepStrictEqual(sent.filter((r) => /RelationshipDefinitions/.test(r)), [], 'the relationship is not even looked up');
-  assert.ok(result.skipped.some((l) => /^relationship .*not attempted/.test(l)), result.skipped.join('\n'));
+  assert.ok(lines.some((l) => /^skip relationship .*\(not found\)/.test(l)), lines.join('\n'));
   assert.ok(state.tables.has('new_item'));
 });

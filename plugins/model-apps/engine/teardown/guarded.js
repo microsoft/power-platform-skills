@@ -158,56 +158,67 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
 // (its words in the environment's base language, so the code is what is read) and not with an empty list. Nothing of such a table is left to delete, and a
 // teardown that stopped after it deleted the table could never be finished if that stopped it. But the same answer is given for a while for a table made a
 // moment ago, so it is believed only when the list of tables, filtered to its name, is whole and empty (sample-row-reads.js listedTable). `known` (goneTables)
-// keeps each table's answer for the run, so what hangs on one table costs one read, and a run that finds every table there none.
+// keeps each table's answer for the run, so what hangs on one table costs one read (and one more at the end, findStep), and a run that finds every table there none.
 async function tableProvenGone(sdk, table, err, known) {
   if (!table || serviceCodeOf(err) !== '0x80041102') return false;
+  const client = sdk && requestClientOf(sdk);
+  if (!client) return false; // a stand-in that cannot be asked
   if (!known.has(table)) {
     const { tableListPath, listedTable } = require('../features/tables/sample-row-reads.js'); // only a teardown that met such an answer loads it
-    const client = sdk && requestClientOf(sdk);
-    known.set(table, Boolean(client) && listedTable(await client.get(tableListPath(table)).catch(() => null), table).absent === true);
+    known.set(table, listedTable(await client.get(tableListPath(table)).catch(() => null), table).absent === true);
   }
   return known.get(table);
 }
 
-// What a run was told of the tables of failed finds: logical name -> whether it is proven gone. A table proven gone is settled by its own step, which reads
-// the list of every table before its delete. Until then no relationship of it is deleted either: its steps are moved behind the last table step, where they
-// find nothing if the table is gone, and are never reached if it is found after all. A finding comes before every relationship step, so only steps still to
-// come move. (A relationship from a table to itself is there already.)
+// What a run was told of the tables of failed finds: logical name -> whether it is proven gone. That proof is good for passing its forms, charts and views over,
+// and for nothing else: both of its answers can come from a server that has not caught up, and the table's delete would take them all with it. So nothing of such
+// a table is deleted: its relationships are passed over where they come, and the table's own step is moved behind everything but the solution, where the list is
+// read once more (findStep). A finding comes before every table and relationship step, so only steps still to come move.
 function goneTables(plan, spec) {
   const known = new Map();
+  const relationships = new Set();
   const prefix = spec && spec.solution && spec.solution.publisherPrefix;
-  const relationshipsOf = (table) => new Set(((spec && spec.relationships) || []).filter((r) => r && [r.referenced, r.referencing, r.entity1, r.entity2].some((name) => String(name).toLowerCase() === table))
-    .map((r) => (r.type === 'ManyToMany' ? manyToManySchemaName(r, prefix) : relationshipSchemaName(r, prefix))));
+  const hangsOn = (r, table) => r && [r.referenced, r.referencing, r.entity1, r.entity2].some((name) => String(name).toLowerCase() === table);
   return Object.freeze({
     has: (table) => known.has(table),
     get: (table) => known.get(table),
+    passesOver: (step) => step.kind === 'relationship' && relationships.has(step.target.schemaName),
     set(table, gone) {
       known.set(table, gone);
-      const last = plan.findLastIndex((step) => step.kind === 'table');
-      if (!gone || last < 0) return;
-      const names = relationshipsOf(table);
-      const waits = (step, i) => i < last && step.kind === 'relationship' && names.has(step.target.schemaName);
-      plan.splice(0, last + 1, ...plan.slice(0, last + 1).filter((step, i) => !waits(step, i)), ...plan.filter(waits));
+      if (!gone) return;
+      for (const r of (spec && spec.relationships) || []) if (hangsOn(r, table)) relationships.add(r.type === 'ManyToMany' ? manyToManySchemaName(r, prefix) : relationshipSchemaName(r, prefix));
+      const own = (step) => step.kind === 'table' && step.target.logical === table;
+      const solution = (step) => step.kind === 'solution';
+      plan.splice(0, plan.length, ...plan.filter((step) => !own(step) && !solution(step)), ...plan.filter(own), ...plan.filter(solution));
     },
   });
 }
-// Both of those answers can still come from a server that has not caught up. So a table counts as gone only until a later read of the run finds it: then its
-// forms, charts and views may have been passed over while they are there, and the run stops, before the table is deleted with them; a run again reads them all.
+// A table counts as gone only until a later read of the run finds it: then its forms, charts and views may have been passed over while they are there, and the run
+// stops (`stopsTeardown`: whatever the step's kind) before anything more is deleted; a run again reads them all.
 // The other way round, a table one of its own finds was answered for is there: after that it is never taken for gone, and not asked about. Right after a table
 // is made or deleted these answers go back and forth for some seconds (live: up to 3.4 s after a create, 4.6 s after a delete).
-//   foundAfterAll(table)       the error to stop with (`stopsTeardown`: whatever the step's kind);
-//   stillGone(step, found, known)    what the step's own find answered, handed on, or that error thrown: a form, view or chart find of the table that is answered at
-//                                    all, and a table step whose list of tables holds it, or does not say (its item's `seen`; one the spec reuses is not read).
-const foundAfterAll = (table) => Object.assign(new Error(`Dataverse answered earlier in this run that table '${table}' does not exist, and now that it is there, so its forms, views and charts may have been passed over`), { stopsTeardown: true });
+const stopsWith = (words) => Object.assign(new Error(words), { stopsTeardown: true });
+const foundAfterAll = (table) => stopsWith(`Dataverse answered earlier in this run that table '${table}' does not exist, and now that it is there, so its forms, views and charts may have been passed over, and the table is kept. Run the teardown again`);
 const FOUND_BY_TABLE = new Set(['form', 'view', 'chart', 'businessRules', 'businessProcessFlows']); // a form with a pinned id is found by that
+// What a step finds to delete: its handler's own find, handed on as it is, but for a table read as gone - see goneTables. That one's own step deletes nothing
+// whatever the list says.
+function findStep(sdk, step, handler, known) {
+  if (known.passesOver(step)) return [];
+  return step.kind === 'table' && known.get(step.target.logical) === true ? lastLook(sdk, step.target.logical) : handler.resolve(sdk, step.target);
+}
+async function lastLook(sdk, table) {
+  const { tableListPath, listedTable } = require('../features/tables/sample-row-reads.js');
+  const listed = listedTable(await requestClientOf(sdk).get(tableListPath(table)), table);
+  if (listed.absent) return [];
+  throw listed.row ? foundAfterAll(table) : stopsWith(`whether table '${table}', which Dataverse answered earlier in this run does not exist, is there could not be read again, so it is kept. Run the teardown again once the environment answers`);
+}
+// What a step's find answered, handed on, or the error that stops the run: a find of a form, view or chart by its table that is answered at all says the table
+// is there; of a rule or flow, only its row does.
 function stillGone(step, found, known) {
-  const { entity, logical, existing } = step.target || {};
-  const table = step.kind === 'table' ? logical : entity;
-  if (table && FOUND_BY_TABLE.has(step.kind) && !step.target.formId && !known.has(table)) known.set(table, false);
-  if (known.get(table) !== true) return found;
-  if (['form', 'view', 'chart'].includes(step.kind)) throw foundAfterAll(table);
-  if (step.kind === 'table' && existing !== true && !(Array.isArray(found) && found.every((item) => item.seen === false))) throw foundAfterAll(table);
+  const { entity, formId } = step.target || {};
+  if (!entity || !FOUND_BY_TABLE.has(step.kind)) return found;
+  if (!formId && !known.has(entity)) known.set(entity, false);
+  if (known.get(entity) === true && (['form', 'view', 'chart'].includes(step.kind) || !Array.isArray(found) || found.length)) throw foundAfterAll(entity);
   return found;
 }
-
-module.exports = { guardedHandlers, tableProvenGone, goneTables, stillGone, foundAfterAll };
+module.exports = { guardedHandlers, tableProvenGone, goneTables, findStep, stillGone, foundAfterAll };

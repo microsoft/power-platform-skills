@@ -1256,7 +1256,8 @@ The rule holds by construction, through one run guard (`engine/teardown/run-guar
   `kept: [{}]`) is unresolved. "Undeletable" and foreign come only from a signal positively identified for that operation.
   One failed listing says that nothing is there: Dataverse does not know the step's table (`0x80041102`), and the list
   of tables filtered to its name is whole and empty (`listedTable`; nothing else is a proof, and no answer's words are read). An earlier run deleted the table, and its views
-  and charts with it. A later read of the run that finds the table stops the run before the table, or a relationship of it, is deleted.
+  and charts with it. That proof passes them over and deletes nothing: no delete of the table or of a relationship of it is sent. Its step comes last,
+  before the solution, and reads the list once more; a table that is there, or a later find of the run that is answered, stops the run, and a run again reads it all.
 - **One id, one attempt.** A run-wide id map is consulted by every handler. A second resolution of an id is "already
   handled".
 - **Only an acknowledged delete consumes evidence.** Pending-create evidence is consumed only by a delete this run sent

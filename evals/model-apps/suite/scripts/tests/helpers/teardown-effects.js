@@ -78,7 +78,7 @@ const PURE = new Map([
   ['guardedDeletesOf', 'reads a symbol the compat SDK set on itself (engine/transport/push-result.js); calls nothing on it, sends nothing'],
   ['guardedDeletes', 'the run\'s marks port: guardedDeletesOf handed in by the binding (engine/teardown/run.js); calls nothing on the SDK, sends nothing'],
   ['stillGone', 'judges what the find of a step already answered against the tables read as gone; no I/O'],
-  ['goneTables', 'keeps what a read said of a table, and moves relationship steps still to come behind the tables in the plan; no I/O'],
+  ['goneTables', 'keeps what a read said of a table, and moves the step of a table read as gone behind the rest of the plan; no I/O'],
   ['foundAfterAll', 'makes the error a step stops with; no I/O'],
   ['createPageOwnershipRecords', 'makes the record functions over the ports it is handed, reading and writing nothing itself; what it returns is a sink'],
 ]);
