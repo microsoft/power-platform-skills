@@ -12,11 +12,19 @@
 // so a 60 s answer deadline armed beside a request is never fired while that request can still be answered.
 // https://nodejs.org/api/process.html#processgetactiveresourcesinfo
 //
+// One kind of work is missing from that list: since Node 26, readFile, writeFile and appendFile, each with a callback or a promise, do the open, and all of a small file, in one job
+// of the thread pool (ReadFileJob in Node's lib/internal/fs/promises.js), which getActiveResourcesInfo does not name; no other call of node:fs was found to (26.13, 26.15). A run that
+// reads one small file after another looked idle, and the clock moved to a lease's 60 s heartbeat. So those six are counted here while they run (`filesOpen`). Jobs of node:crypto and node:zlib are in no Node's list
+// and are not counted; a run that waits on those alone says so by `busy`.
+// https://github.com/nodejs/node/blob/v26.x/lib/internal/fs/promises.js
+//
 // Waits made through node:timers/promises or a synchronous Atomics.wait are not seen and stay real.
 //
 // `maxSkippedMs`: the most time the process may skip in all. Waited out, a back-off that grew from 8 s to an hour, or a retry that never
 // stops, ran into its test's timeout; skipped, it passes in no time. So a caller says how much waiting its run is known to take, and past
 // that the clock drops every timer still armed (none may keep the process alive) and throws, which fails the test that waits.
+const fs = require('node:fs');
+
 const SETTLE = 3;
 const POLL_MS = 1;
 // The waits worth reporting: a throttle's backoff is a second or more, while the product's short pauses (a 100 ms lock retry, the
@@ -33,6 +41,9 @@ function installVirtualClock({ busy = () => false, maxSkippedMs = Infinity } = {
   // to the parent: 'PipeWrap'). Open them now, so the baseline holds them and a run's first line of output does not hold the clock.
   void process.stdout;
   void process.stderr;
+  let filesOpen = 0;
+  const realFiles = [fs, fs.promises].flatMap((on) => ['readFile', 'writeFile', 'appendFile'].map((name) => [on, name, on[name]]));
+  for (const [on, name, run] of realFiles) on[name] = on === fs.promises ? countedPromise(run) : countedCallback(run);
   const baseline = counts();
   const pending = new Map();
   const waits = [];
@@ -44,8 +55,28 @@ function installVirtualClock({ busy = () => false, maxSkippedMs = Infinity } = {
     for (const type of process.getActiveResourcesInfo()) if (type !== 'Timeout') by[type] = (by[type] || 0) + 1;
     return by;
   }
+  // The product gets what Node gives: the very promise, and the callback in its place. Only its end is watched.
+  function countedPromise(run) {
+    return function counted(...args) {
+      const done = () => { filesOpen -= 1; };
+      const promise = run.apply(this, args);
+      filesOpen += 1;
+      promise.then(done, done);
+      return promise;
+    };
+  }
+  function countedCallback(run) {
+    return function counted(...args) {
+      const callback = args[args.length - 1];
+      if (typeof callback !== 'function') return run.apply(this, args); // refused by Node, in its own words
+      args[args.length - 1] = function done(...answer) { filesOpen -= 1; return callback.apply(this, answer); };
+      const answer = run.apply(this, args);
+      filesOpen += 1;
+      return answer;
+    };
+  }
   function idle() {
-    if (busy()) return false;
+    if (filesOpen > 0 || busy()) return false;
     const by = counts();
     return Object.keys(by).every((type) => by[type] <= (baseline[type] || 0));
   }
@@ -124,6 +155,7 @@ function installVirtualClock({ busy = () => false, maxSkippedMs = Infinity } = {
     skippedMs: () => offset,
     uninstall() {
       Object.assign(global, real);
+      for (const [on, name, run] of realFiles) on[name] = run;
       if (poller) real.clearTimeout(poller);
       poller = null;
     },

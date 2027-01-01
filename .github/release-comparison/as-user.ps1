@@ -1,6 +1,6 @@
 # Runs one part of the comparison as an ordinary user made for this job, and ends with its exit code:
 # Windows PowerShell (5.1): its commands for local users are its own.
-#   as-user.ps1 -Kind cross|surface|pcf|controls -Part <part>/<parts>
+#   as-user.ps1 -Kind cross|surface|pcf|rows|controls -Part <part>/<parts>
 # A hosted runner's own account is the machine's built-in Administrator, whose access lists Windows writes in another way and the plugin reads by
 # another program; the reviewed differences are those of an ordinary account, as makers have. The password is drawn here, is used for this one start, and is never
 # printed or kept: the user and the machine are gone when the job ends.
@@ -21,6 +21,7 @@ $arguments = @(switch ($Kind) {
     'cross' { "cross-version.js", '--shard', $Part }
     'surface' { 'surface.js', '--plugin', 'model-apps', '--shard', $Part }
     'pcf' { 'surface.js', '--plugin', 'pcf', '--shard', $Part }
+    'rows' { 'rows.js', '--shard', $Part }
     'controls' { 'controls.js' }
 })
 $arguments = @("$tool\$($arguments[0])") + @($arguments | Select-Object -Skip 1) + @('--head', $env:HEAD, '--jobs', '4')

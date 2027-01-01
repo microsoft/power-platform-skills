@@ -33,7 +33,7 @@ test('every reviewed list is one of valid rows, each with a reason that is used'
   const valid = (entries) => differential.validateApproved({ entries }).filter((p) => !/names an unknown scenario/.test(p));
   assert.deepEqual([valid(lists.windowsEntries()), valid(lists.linuxEntries(differential).entries), lists.linuxEntries(differential).problems], [[], [], []]);
   assert.deepEqual(unknownIn(lists.linuxEntries(differential).entries), []);
-  for (const name of ['windows', 'linux', 'specs']) {
+  for (const name of ['windows', 'linux', 'specs', 'rows']) {
     const { reasons, rows } = lists.reviewed(name);
     assert.deepEqual([...new Set(rows.map(([reason]) => reason))].sort(), Object.keys(reasons).sort(), name);
   }
@@ -73,6 +73,38 @@ test('specs only the released version accepts are one group for each thing said,
   const other = groups.map((g, i) => (i ? g : { ...g, ids: ['a', 'd'] }));
   assert.deepEqual([held(other), held([{ ...groups[0], ids: ['a', 'b', 'd'] }, ...groups.slice(1)])], [[2, 1, 0], [2, 1, 0]], 'the same words of as many other specs, or of one more, are red');
   assert.deepEqual([held(groups.slice(1)), held(groups, { ...list, reasons: {} })], [[2, 0, 1], [3, 0, 3]], 'a row of nothing and a row without its reason are said');
+});
+
+test('sample rows: what another version leaves needs a reason for exactly that, and rows added twice are red whatever a list says', () => {
+  const { catalogue, differencesOf, verdictOf: verdict, redsOf, saysOf } = require(path.join(TOOL, 'rows.js'));
+  const verdictOf = (runs, held) => verdict(runs, held, { commands: new Map([['s', ['same']]]) });
+  const { rowScenarios } = require(path.join(TOOL, 'lib', 'row-scenarios.js'));
+  const step = (more) => ({ id: 'same', exit: 0, stopped: null, says: ['done'], server: ['contoso_log: a'], wrong: [], ...more });
+  const run = (was, is, more = {}) => [{ id: 's', released: { id: 's', label: 'P', problems: [], steps: [step(was)] }, tested: { id: 's', label: 'T', problems: [], steps: [step(is)], ...more } }];
+  const reasons = { meant: { why: 'planted by this test', affected: 'no one', changelog: null, test: 'this one' } };
+  const reds = (runs, rows = [], held = reasons) => { const v = verdictOf(runs, { reasons: rows.length ? held : {}, rows }); return [...v.invalid, ...redsOf(v)]; };
+  const twice = { server: ['contoso_log: a x2'], wrong: ['a sample row was added 2 times: a'] };
+  const [ONE, TWO] = ['contoso_log: a', 'contoso_log: a x2'];
+  // What explains that lines are there no longer, and others are now.
+  const row = (was, is, at = 's/same') => [['meant', [at], 'server', was, null], ['meant', [at], 'server', null, is]];
+  assert.deepEqual([reds(run({}, {})), reds(run(twice, {}), row(TWO, ONE))], [[], []], 'nothing differs; what the released version doubled and this one does not');
+  assert.deepEqual(differencesOf(run(twice, {})[0].released, run(twice, {})[0].tested), [{ at: 's/same', part: 'server', released: TWO, tested: null }, { at: 's/same', part: 'server', released: null, tested: ONE }]);
+  assert.equal(differencesOf(run({ says: ['a', 'b', 'b'] }, { says: ['b', 'a', 'b'] })[0].released, run({}, { says: ['b', 'a', 'b'] })[0].tested).length, 1, 'the same lines in another order');
+  for (const [title, found, said] of [
+    ['added twice, explained', reds(run({}, twice), row(ONE, TWO)), /^never right: s\/same: a sample row was added 2 times/], ['added twice by both versions', reds(run(twice, twice)), /^never right: /],
+    ['no reason', reds(run(twice, {})), /^not reviewed: server of s\/same: no longer: contoso_log: a x2\n/], ['a reason for another value', reds(run(twice, {}), row('contoso_log: a x3', ONE)), /^not reviewed: .*\n.*explains nothing/s],
+    ['a reason in no words', reds(run(twice, {}), row(TWO, ONE), { meant: { why: '?' } }), /has no reason/], ['a scenario that is gone', reds(run({}, {}), row(TWO, ONE, 'gone/same')), /explains nothing/],
+    ['a command that is not there', reds(run({}, {}, { steps: [] })), /^T s: its commands were "", and the scenario has "same"/], ['one that is not the scenario\'s', reds(run({ id: 'other' }, { id: 'other' })), /^P s: its commands were "other".*\nT s: its commands were "other"/],
+    ['a line said once more than was reviewed', reds(run({}, { server: [ONE, TWO, TWO] }), [['meant', ['s/same'], 'server', null, TWO]]), /^not reviewed: server of s\/same: now: contoso_log: a x2$/], ['a line reviewed twice and said once', reds(run({}, { server: [ONE, TWO] }), [['meant', ['s/same', 's/same'], 'server', null, TWO]]), /^list: meant explains nothing/], ['a crash of the released version', reds(run({ stopped: 'it crashed' }, {})), /^never right: P s\/same: it crashed/],
+  ]) assert.match(found.join('\n'), said, title);
+  assert.deepEqual([verdictOf(run({}, {}, { problems: ['the fake does not model it'] }), {}).invalid.length, verdictOf([{ id: 's', released: run({}, {})[0].released }], {}).invalid.length], [1, 1], 'what was not measured');
+  const offered = verdictOf(run(twice, { says: ['other'] }), { reasons, rows: row('contoso_log: a x3', ONE) }).offered;
+  assert.deepEqual(offered.map(({ row: [, places, part], was }) => [places, part, was]), [[['s/same'], 'says', []], [['s/same'], 'says', []], [['s/same'], 'server', ['meant']]], 'a value that moved on is offered with the reason its place had');
+  assert.deepEqual(saysOf({ stderr: '  [1/2] table contoso_log\n  [2/2] 2 record(s) -> contoso_log\nWARNING: row 11111111-2222-4333-8444-555555555555\n', stdout: '{"ok":true,"created":{"records":{"contoso_log":["x","y"]}}}' }).map((line) => line.replace(/row .*/, 'row')), ['2 record(s) -> contoso_log', 'WARNING: row', '{"ok":true,"records":{"contoso_log":2}}']);
+  const ids = rowScenarios().map((s) => s.id);
+  const all = ids.map((id) => ({ id, ...Object.fromEntries([['released', 'P'], ['tested', 'T']].map(([side, label]) => [side, { id, label, problems: [], steps: catalogue().get(id).map((one) => step({ id: one })) }])) }));
+  assert.deepEqual([verdict(all, {}).invalid, verdict(all.slice(1), {}).invalid, verdict(all.slice(1), {}, { whole: false }).invalid], [[], [`${ids[0]} did not run`], []], 'a whole run is every scenario');
+  assert.deepEqual([new Set(ids).size, lists.reviewed('rows').rows.flatMap(([, places]) => places).filter((at) => !ids.includes(at.split('/')[0]))], [ids.length, []]);
 });
 
 test('a spec is judged as each command judges it', () => {
@@ -334,9 +366,11 @@ test('the parts of a run are put together and judged only when they are one whol
   const parts = (line) => ({ exit: 0, timedOut: false, requests: [], unmatched: 0, tokens: [], retries: [], spawns: [], waits: [], stdout: [line], stderr: [], fileOps: [], files: {}, problems: [] });
   const recorded = (line, id) => ({ recording: { format: differential.FORMAT, platform: process.platform, scenarios: { [id]: { ...parts(line), origins: { marked: parts(line), texts: {} } } } } });
   // Held to lists of its own: those of the checkout are about another run.
-  const NONE = { cells: [], specs: { reasons: {}, rows: [] }, windows: [] };
-  const run = ({ line = 'a', head = said, lists: held = NONE } = {}) => {
-    write('judged/verdict.json', { mode: 'release', versions: { T: { commit: 'c' }, P: { commit: lists.released.commit } }, expected: { cells: ['P>T s c'], controls: { cells: ['one'] }, surface: 2, pcf: 2 }, controls: { cells: { one: 'held' } } });
+  const NONE = { cells: [], specs: { reasons: {}, rows: [] }, windows: [], rows: { reasons: {}, rows: [] } };
+  const run = ({ line = 'a', exit = 0, head = said, lists: held = NONE } = {}) => {
+    write('judged/verdict.json', { mode: 'release', versions: { T: { commit: 'c' }, P: { commit: lists.released.commit } }, expected: { cells: ['P>T s c'], controls: { cells: ['one'] }, surface: 2, pcf: 2, rows: 2 }, controls: { cells: { one: 'held' } } });
+    for (const label of ['P', 'T']) write(`judged/rows-c-merged/rows/${label}-s.json`, { id: 's', label, problems: [], steps: [{ id: 'one', exit: label === 'T' ? exit : 0, stopped: null, wrong: [] }] });
+    write('judged/rows-c-merged/rows.json', { scenarios: ['s'] });
     write('judged/cross-c-merged/summary.json', { cells: [{ cell: 'P>T s c', result: 'WORKS', verdict: 'ok', reasons: [], differences: [], refusal: null, stopped: null }] });
     for (const [name, value] of [['specs', specs], ['specs-released', said], ['specs-head', head]]) write(`judged/specs-c-merged/${name}.json`, value);
     for (const [which, name, id] of [['surface', 'model-apps', 'preview'], ['pcf', 'pcf', 'pcf-preview']]) {
@@ -344,17 +378,18 @@ test('the parts of a run are put together and judged only when they are one whol
       write(`judged/${which}-c-merged/${name}-recordings.json`, { sides: [recorded('a', id), recorded(which === 'surface' ? line : 'a', id)] });
     }
     const tree = { plugin: PLUGIN_ROOT, pcf: path.join(REPO_ROOT, 'plugins', 'pcf') };
-    return rejudge(path.join(root, 'judged'), { versions: () => ({ P: { ...tree, commit: lists.released.commit }, T: tree, helper: () => differential }), lists: held });
+    return rejudge(path.join(root, 'judged'), { versions: () => ({ P: { ...tree, commit: lists.released.commit }, T: tree, helper: () => differential }), lists: held, commands: new Map([['s', ['one']]]) });
   };
   assert.deepEqual([await run(), await run({ line: 'b' }), await run({ head: { ...said, verify: { ...said.verify, crashed: { s1: 'x is undefined' } } } })], [0, 1, 1], 'a good run; one more line; a crash');
   const rows = { ...NONE, windows: lists.entriesOf([['meant', ['preview'], 'stdout', 'removed', 'a', 1], ['meant', ['preview'], 'stdout', 'added', 'b', 1]], { meant: { why: 'planted by this test', affected: 'no one', changelog: null, test: 'this one' } }, 1) };
   assert.deepEqual([await run({ line: 'b', lists: rows }), await run({ lists: rows }), await run({ lists: { ...NONE, cells: [{ cell: 'P>T s d', says: 'x', why: 'planted by this test' }] } })], [0, 1, 1], 'rows that explain the run, rows that explain nothing in it, and a cell it does not have');
+  assert.deepEqual([await run({ exit: 1 }), await run({ exit: 1, lists: { ...NONE, rows: { reasons: { meant: { why: 'planted by this test' } }, rows: [['meant', ['s/one'], 'exit', 0, 1]] } } })], [1, 0], 'a scenario with sample rows that ends otherwise, and the row that explains it');
   assert.equal(await run(), 0);
   await assert.rejects(run({ head: { ...said, verify: { ...said.verify, judged: 0 } } }), /INCOMPLETE: the judge "verify"/);
   const good = lists.readJson(path.join(root, 'judged', 'verdict-again.json'));
   const reds = (more) => redsOf({ ...good, specs: { ...good.specs, problems: [] }, ...more }).length > 0;
   const cell = (...x) => ({ cells: { 'P>T s c': x } });
-  assert.deepEqual([{}, { cells: {} }, { controls: {} }, { controls: { cells: { one: 'missed' } } }, { specs: undefined }, { surface: undefined }, cell('INVALID', 'INVALID', '', null), cell(null, 'ok', '', null), cell(), cell('FAILS', 'FAIL', '', 'crashed'), cell('REFUSES', 'GAP', '', null), cell('REFUSES', 'GAP', 'reviewed', null)].map(reds), [false, true, true, true, true, true, true, true, true, true, true, false], 'what is not there, or did nothing, is red');
+  assert.deepEqual([{}, { cells: {} }, { controls: {} }, { controls: { cells: { one: 'missed' } } }, { specs: undefined }, { surface: undefined }, { rows: undefined }, cell('INVALID', 'INVALID', '', null), cell(null, 'ok', '', null), cell(), cell('FAILS', 'FAIL', '', 'crashed'), cell('REFUSES', 'GAP', '', null), cell('REFUSES', 'GAP', 'reviewed', null)].map(reds), [false, true, true, true, true, true, true, true, true, true, true, true, false], 'what is not there, or did nothing, is red');
   const own = { ...good, specs: { ...good.specs, problems: [] }, expected: { ...good.expected, cells: ['P>T s c', 'P>P s c'] } };
   assert.deepEqual([null, 'timed out'].map((stopped) => redsOf({ ...own, cells: { ...good.cells, 'P>P s c': ['FAILS', 'FAIL', '', stopped] } }).length), [0, 1], 'a stop of the released version alone is red too, and its own failure is not this version\'s');
 });

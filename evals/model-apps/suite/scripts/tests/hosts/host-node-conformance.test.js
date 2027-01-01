@@ -1286,7 +1286,8 @@ for (const asNodeRequestClient of [false, true]) {
     // [path, how it ends, the call's own overrides, what it settles as]
     const paths = [
       ['success', 'ok', {}, 'reply'],
-      ['deadline', 'silent', { deadlineMs: Date.now() + 300 }, 'no-answer timeout'],
+      // Counted from its own send: the cases before it can take longer than that on a slow machine, and a deadline that is over is not sent at all.
+      ['deadline', 'silent', { get deadlineMs() { return Date.now() + 300; } }, 'no-answer timeout'],
       ['idle', 'silent', { idleMs: 200 }, 'no-answer timeout'],
       ['cancel', 'silent', {}, 'no-answer cancelled'],
       ['socket error', 'reset', {}, 'no-answer reset'],
