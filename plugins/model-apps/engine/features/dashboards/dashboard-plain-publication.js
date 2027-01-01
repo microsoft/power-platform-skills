@@ -223,8 +223,8 @@ function createDashboardPlainPublication(ports) {
    *   claimed(id)                      whether the record holds, keeps or gave up `id`: never adopted by pin, older record or name
    *   create(dash, artId, push)        the guarded create, its publication and its solution add; answers the id
    *   leftover()                       [label, hold] for entries whose name the spec no longer has
-   * `otherLanguages()`, asked only for an entry it decides about: the build writes, or the spec states, another language than 1033 (writer/dashboards.js). Without one no entry was refused over
-   * a caption of the service in another language, so none is looked at again.
+   * `otherLanguages()`, asked only for an entry a build refused or the maker kept: whether another language than the one the build writes can be in play (writer/dashboards.js; true, false or a
+   * promise of one). Without one no entry was refused over a caption of the service in another language, so none is looked at again.
    */
   function openPlainDashboardPublication({ workspaceDir, environment, appUniqueName, solutionUniqueName, barrier, dataverse, warn, markIncomplete, settle, buildLease, leaseOk = () => false, recordLease, creations, members, add, ordinary, retained, otherLanguages = () => false } = {}) {
     const invocation = invocationOf(buildLease);
@@ -477,7 +477,7 @@ function createDashboardPlainPublication(ports) {
       if (journal.isRevoked(e.name, e.id)) return { hold: held(e, revokedHold(e, 'an earlier write of it failed in this invocation')) };
       const now = dash && !isDeclared(dash) ? (0, dashboardJournal.declarationOf)(dash) : (dash ? 'declared' : 'absent');
       // Refused or kept over captions of the service alone (dashboard-false-refusals.js)? One proof decides; without it, what was decided stands.
-      const again = e.held && (e.held.reason === 'conflict' || (e.held.reason === 'kept' && e.mem !== 'done')) && otherLanguages() && e.state === 'created' && e.sha256 !== undefined && now === e.decl && leaseOk() && gated();
+      const again = e.held && (e.held.reason === 'conflict' || (e.held.reason === 'kept' && e.mem !== 'done')) && e.state === 'created' && e.sha256 !== undefined && now === e.decl && leaseOk() && gated() && await otherLanguages();
       const refused = again ? await require('./dashboard-false-refusals.js').falselyRefused(dataverse, e) : null;
       if (e.held && e.held.reason === 'kept') {
         const why = refused && refused.published ? await require('./dashboard-false-refusals.js').joinSolution(e, { members, add }) : null;
