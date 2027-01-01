@@ -5,6 +5,7 @@ const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(v
 const { FORM_TYPE_CODE, FORM_GUID_RE } = require('../../contract/app-spec.js');
 const { odataLit } = require('../../contract/odata.js');
 const { refusal } = require('../../support/refusal.js');
+const { hasMoreOf } = require('../../support/query-completeness.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // Resolve the id of an EXISTING deployed form to reconcile, disambiguating by TYPE (form names are unique
@@ -18,7 +19,7 @@ const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's me
 //     matches ONLY the Main form; same-named Quick View / Card siblings never block it. >1 match (two forms
 //     share entity+type+name) throws an ACTIONABLE error telling the author to pin forms[].formId - we
 //     refuse to guess rather than reconcile an arbitrary form (fail-closed).
-async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent' } = {}) {
+async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent', pinNotThere = null } = {}) {
   if (def.formId) {
     if (!FORM_GUID_RE.test(String(def.formId))) throw refusal(`form "${def.name}": formId '${def.formId}' is not a valid GUID`);
     const rows = await familiesOf(provision).records.queryRecords('systemform', { select: ['formid', 'objecttypecode', 'type', 'name'], filter: `formid eq ${odataGuid(def.formId)}`, top: 1 });
@@ -26,6 +27,9 @@ async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent
     // A pinned id names an EXISTING form to reconcile. If it's ABSENT this is a stale/wrong pin, NOT a
     // create trigger - returning null would drop to the create path and mint a NEW form on EVERY rerun
     // (the pin stays in the spec), silently accumulating duplicate forms. Fail loud instead.
+    // `pinNotThere(formId)` (the teardown, which makes nothing) is asked for a second answer, by the row's saved layer: a pinned form an earlier run deleted
+    // is then null, nothing to delete, as a form found by its name is. No other form is looked for in its place.
+    if (!row && pinNotThere && Array.isArray(rows) && hasMoreOf(rows) !== true && (await pinNotThere(def.formId)) === true) return null;
     if (!row) throw refusal(`form "${def.name}": pinned formId ${def.formId} does not exist on this environment \u2014 remove the pin to create a new form, or correct the id`);
     // The pin must point at the SAME (table, type, name) the spec intends. reconcileForm blindly pushes the
     // spec layout onto whatever id it gets, so a wrong pin (a Quick View id under formType:"Main", a form on

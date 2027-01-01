@@ -31,13 +31,15 @@ const listOf = (tables, more = {}) => ({ status: 200, headers: {}, body: { ...mo
 const inSpanish = (answer) => (answer && answer.body && answer.body.error ? { ...answer, body: { error: { ...answer.body.error, message: 'La entidad no se ha encontrado.' } } } : answer);
 
 // `tableList`: what the filtered list of a table that is gone answers, instead of an empty one. `stale(at)`: whether a server that has not caught up
-// answers the read `at` of a table that IS there as if it were not. `words`: how an answer is worded.
-async function world({ tableList, stale = () => false, spec = SPEC, words = (answer) => answer } = {}) {
+// answers the read `at` of a table that IS there as if it were not. `words`: how an answer is worded. `forms(at)`: an answer of its own for the GET `at`.
+async function world({ tableList, stale = () => false, spec = SPEC, words = (answer) => answer, forms = () => null } = {}) {
   const fake = createFakeDataverse({ entities: { new_order: { attributes: { new_name: 'String' } }, new_item: { attributes: { new_name: 'String' } } } });
   const state = { tables: new Set(['new_order', 'new_item']), rule: true, ruleDeletes: [LOST], sent: [] };
   const answer = (method, url) => {
     const at = decodeURIComponent(url.replace(/\+/g, ' ')).replace(/^.*\/api\/data\/v[\d.]+/, '');
     state.sent.push(`${method} ${at}`);
+    const own = method === 'GET' ? forms(at) : null;
+    if (own) return own;
     const named = /^\/EntityDefinitions\(LogicalName='(new_\w+)'\)/.exec(at);
     if (named && method === 'DELETE') return state.tables.delete(named[1]) ? { status: 204, headers: {}, body: {} } : odata(404, '0x80040217', `Could not find an entity with specified entity logicalname: ${named[1]}`);
     if (named && !state.tables.has(named[1])) return odata(404, '0x80060888', `EntityMetadata With Id = LogicalName='${named[1]}' does not exist.`);
@@ -270,5 +272,76 @@ test('REAL BUNDLE: no relationship of a table read as gone is deleted', async ()
   assert.deepStrictEqual(result.errors, [], lines.join('\n'));
   assert.deepStrictEqual(sent.filter((r) => /RelationshipDefinitions/.test(r)), [], 'the relationship is not even looked up');
   assert.ok(lines.some((l) => /^skip relationship .*\(not found\)/.test(l)), lines.join('\n'));
+  assert.ok(state.tables.has('new_item'));
+});
+
+// A form the spec pins by its id. Deleted by an earlier run that stopped after it (or by hand), its pin names nothing: that is all the first read says, and
+// it must not stop every run after it. The row's saved layer, which every row has, answers the same before it counts as gone.
+const PINNED = '6f3c1b2a-0000-4000-8000-00000000f001';
+const SIBLING = '6f3c1b2a-0000-4000-8000-00000000f002';
+const pinnedSpec = (more = []) => ({ ...SPEC, forms: [{ name: 'Item', entity: 'new_Item', formId: PINNED }, ...more] });
+const savedForm = (at) => /^\/systemforms\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)/.test(at);
+const publishedForm = (at) => /^\/systemforms\?/.test(at);
+// Puts `answer(at)` before the environment's own for the forms; `null` passes the read on.
+async function pinnedWorld(answer, spec = pinnedSpec()) {
+  const w = await world({ spec, forms: answer });
+  w.state.ruleDeletes = [];
+  await w.fake.httpClient.post(`${ORG}/systemforms`, { formid: SIBLING, name: 'Item', objecttypecode: 'new_item', type: 2, formxml: '<form/>' });
+  return w;
+}
+const rowsOf = (ids, more = {}) => ({ status: 200, headers: {}, body: { ...more, value: ids.map((formid) => ({ formid, objecttypecode: 'new_item', type: 2, name: 'Item' })) } });
+const PINNED_STEP = 'form "Item" (new_Item)';
+
+test('REAL BUNDLE: a pinned form that an earlier run deleted does not stop the next one, and its namesake is not touched', async () => {
+  const { state, run, fake } = await pinnedWorld((at) => (publishedForm(at) || savedForm(at) ? rowsOf([]) : null));
+  const { result, sent, lines } = await run();
+  assert.deepStrictEqual(result.errors, [], lines.join('\n'));
+  assert.ok(lines.includes(`skip ${PINNED_STEP} (not found)`), lines.join('\n'));
+  assert.deepStrictEqual([...state.tables], [], 'the run goes on to the end');
+  const reads = sent.filter((r) => r.startsWith('GET /systemforms') && r.includes(PINNED));
+  assert.deepStrictEqual(reads.map((r) => savedForm(r.slice(4))), [false, true], 'one read more, and only for such a form');
+  assert.deepStrictEqual(sent.filter((r) => /^DELETE \/systemforms/.test(r)), [], 'no other form is deleted in its place');
+  assert.strictEqual(fake.rows('systemforms').length, 1);
+});
+
+for (const [what, answer] of [
+  ['its saved layer still has it', (at) => (savedForm(at) ? rowsOf([PINNED]) : null)],
+  ['the read of its saved layer is denied', (at) => (savedForm(at) ? odata(403, '0x80040220', 'Principal user is missing prvReadSystemForm privilege') : null)],
+  ['its saved layer is not answered whole', (at) => (savedForm(at) ? rowsOf([], { '@Microsoft.Dynamics.CRM.morerecords': true }) : null)],
+  ['a 404', (at) => (savedForm(at) ? odata(404, '0x80060888', 'Resource not found for the segment') : null)],
+  ['the first list is not whole', (at) => (savedForm(at) ? rowsOf([]) : publishedForm(at) ? rowsOf([], { '@Microsoft.Dynamics.CRM.morerecords': true }) : null)],
+]) {
+  test(`REAL BUNDLE: a pinned form still stops the run when nothing proves it gone: ${what}`, async () => {
+    const { state, run } = await pinnedWorld((at) => answer(at) || (publishedForm(at) ? rowsOf([]) : null));
+    const { result, lines } = await run();
+    assert.deepStrictEqual((result.survivors || []).map((r) => r.step), [PINNED_STEP], lines.join('\n'));
+    assert.match(result.errors.at(-1).message, /pinned formId 6f3c1b2a-0000-4000-8000-00000000f001 does not exist/);
+    assert.deepStrictEqual([...state.tables], ['new_order', 'new_item']);
+  });
+}
+
+test('REAL BUNDLE: a pin that names a form of another table still stops the run', async () => {
+  const other = { status: 200, headers: {}, body: { value: [{ formid: PINNED, objecttypecode: 'account', type: 2, name: 'Item' }] } };
+  const { run } = await pinnedWorld((at) => (publishedForm(at) ? other : null));
+  const { result } = await run();
+  assert.deepStrictEqual(result.survivors.map((r) => r.step), [PINNED_STEP]);
+  assert.match(result.errors.at(-1).message, /belongs to table 'account'/);
+});
+
+test('REAL BUNDLE: a pinned form of a table that is gone is passed over too, before and after another form of it', async () => {
+  const spec = { ...SPEC, forms: [{ name: 'Item', entity: 'new_Item', formId: PINNED }, { name: 'Item two', entity: 'new_Item' }, { name: 'Item three', entity: 'new_Item', formId: SIBLING }] };
+  const { state, run } = await pinnedWorld((at) => (savedForm(at) || (publishedForm(at) && /formid eq/.test(at)) ? rowsOf([]) : null), spec);
+  state.tables.delete('new_item');
+  const { result, lines } = await run();
+  assert.deepStrictEqual(result.errors, [], lines.join('\n'));
+  assert.deepStrictEqual([...state.tables], []);
+});
+
+test('REAL BUNDLE: a pinned form that is there after its table was read as gone stops the run', async () => {
+  const spec = { ...SPEC, forms: [{ name: 'Item two', entity: 'new_Item' }, { name: 'Item', entity: 'new_Item', formId: PINNED }] };
+  const { state, run } = await pinnedWorld((at) => (publishedForm(at) ? (/formid eq/.test(at) ? rowsOf([PINNED]) : notInCache('new_item')) : at === LIST ? listOf([]) : null), spec);
+  const { result, sent } = await run();
+  assert.match(result.errors.at(-1).message, LATER);
+  assert.deepStrictEqual(sent.filter((r) => /^DELETE \/(systemforms|EntityDef)/.test(r)), []);
   assert.ok(state.tables.has('new_item'));
 });
