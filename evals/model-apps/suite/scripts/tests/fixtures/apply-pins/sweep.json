@@ -5370,7 +5370,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "fd82d8c39e6109ef5abf47d7da2c5c2abd9c8e6af5a319e165708ea2b72deea5"
+  "digest": "e17f83e908f87c9f866392a29d0a3434e05a76135a928701e7210dab9d05bb72"
  },
  "creation-record-publish~reset": {
   "end": {
@@ -5400,7 +5400,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "fd82d8c39e6109ef5abf47d7da2c5c2abd9c8e6af5a319e165708ea2b72deea5"
+  "digest": "e17f83e908f87c9f866392a29d0a3434e05a76135a928701e7210dab9d05bb72"
  },
  "creation-record-publish~429-retry-after": {
   "end": {

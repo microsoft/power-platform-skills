@@ -233,6 +233,12 @@ test('an edit is in the service only when it is saved and published', () => {
   for (const wrong of [held({ 'row appmodules 1': both({ name: 'A', description: 'd' }, { name: 'A', description: 'before' }) }), held({ 'row savedqueries 2': both({ name: 'V', layoutxml: 'old' }, { name: 'V', layoutxml: 'new' }) }), held({ 'page file 3': page('<b>Kitchen</b>') }), held({ 'page published 4': { files: [page('<b>Kitchen</b>')] } }), held({}, ['table t']), { ...held(), inventory: { ...state().inventory, columns: {} } }]) assert.equal(lost(wrong), 1);
 });
 
+test('a census leaves out the solution\u2019s creation record, which only one of two versions may keep, and nothing else of its kind', () => {
+  const id = '61c9a73c-0000-8000-a000-000000000001';
+  const census = (name) => judge.census({ ...state(), inventory: { ...state().inventory, solutionComponents: [`S 61 ${id}`, 'S 61 other'] }, contents: { [`row webresourceset ${id}`]: { content: { saved: { name } } } } });
+  const counted = (c) => [c['solution components of type 61'], Object.keys(c).some((k) => k.startsWith('webresourceset '))];
+  assert.deepEqual([counted(census('contoso_buildrecord_61c9a73c')), counted(census('contoso_buildrecord.js'))], [[1, false], [2, true]]);
+});
 test('beside its control a cell is red for what is lost, and one reviewed entry covers one refusal and no crash', () => {
   const works = { cell: 'P>T s c', result: 'WORKS', reasons: [], notes: [], refusal: null, stopped: null, outcome: { census: { 'table t': 1 }, foreign: [], writes: 1 } };
   const refuses = { ...works, result: 'REFUSES', refusal: { code: 'X', text: 'no' } };

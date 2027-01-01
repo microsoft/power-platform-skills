@@ -40,6 +40,9 @@ const matches = (patterns, rel) => patterns.some((p) => p.test(rel));
 
 // The row sets whose rows a maker knows by name, so two rows of one name on one table are a duplicate. (A type-0 form is a dashboard.)
 const NAMED_SETS = new Set(['appmodules', 'sitemaps', 'savedqueries', 'savedqueryvisualizations', 'systemforms', 'webresourceset', 'roles', 'workflows', 'appactions', 'solutions', 'publishers', 'aiskillconfigs', 'msdyn_aimodels']);
+// The solution's creation record, `<prefix>_buildrecord_<8 digits of its id>`: it lists what builds of a version that keeps one created, so an app the version before
+// built has none, or a shorter one, and no command reads it. A cell is not held to it.
+const isCreationRecord = (key, entry) => /^row webresourceset /.test(key) && /^\w+_buildrecord_[0-9a-f]{8}$/.test(((entry.content && entry.content.saved) || {}).name || '');
 /** How many artifacts of each name the environment holds, by a key without ids: `systemforms contoso_project "Project"` -> 1. */
 function census(state) {
   const out = {};
@@ -49,7 +52,9 @@ function census(state) {
   for (const [table, keys] of Object.entries(state.inventory.keys)) for (const k of keys) add(`key ${table}.${k}`);
   for (const r of state.inventory.relationships) add(`relationship ${r}`);
   for (const s of state.inventory.optionSets) add(`option set ${s}`);
+  const records = new Set();
   for (const [key, entry] of Object.entries(state.contents || {})) {
+    if (isCreationRecord(key, entry)) { records.add(key.split(' ')[2].toLowerCase()); continue; }
     const row = /^row (\S+) /.exec(key);
     if (row && NAMED_SETS.has(row[1])) {
       const saved = entry.content.saved || {};
@@ -60,7 +65,7 @@ function census(state) {
     else if (/^page message /.test(key)) add('page messages');
   }
   const kinds = {};
-  for (const line of state.inventory.solutionComponents) { const [, type] = line.split(' '); kinds[type] = (kinds[type] || 0) + 1; }
+  for (const line of state.inventory.solutionComponents) { const [, type, id] = line.split(' '); if (records.has(String(id).toLowerCase())) continue; kinds[type] = (kinds[type] || 0) + 1; }
   for (const [type, n] of Object.entries(kinds)) out[`solution components of type ${type}`] = n;
   for (const [i, ticket] of ((state.rows && state.rows.tickets) || []).entries()) add(`ticket ${i} note "${ticket[1].contoso_note}"`);
   return out;

@@ -36,7 +36,8 @@ const APP = '<appmodules><appmodule>G</appmodule></appmodules>';
 async function build(env, publish, spec = SPEC) {
   try { return (await env.harness.build(spec, { publish, verify: false, sleep: async () => {} })).result; } catch (halt) { return { halt }; }
 }
-const idsIn = (env) => Object.fromEntries(MADE.map((set) => [set, env.org.find(set, () => true).map((row) => JSON.stringify([row.name || row.uniquename || row.contoso_name || row.sitemapname, row.querytype, row.type])).sort()]));
+// The creation record's name ends in digits of an id drawn from the environment's.
+const idsIn = (env) => Object.fromEntries(MADE.map((set) => [set, env.org.find(set, () => true).map((row) => JSON.stringify([row.name || row.uniquename || row.contoso_name || row.sitemapname, row.querytype, row.type]).replace(/(_buildrecord_)[0-9a-f]{8}/, '$1<id>')).sort()]));
 // The creates sent, by collection: the service may answer a repeated one as if nothing happened, so they are counted where they are sent.
 const creates = (env, from, to) => env.wire.slice(from, to).filter((r) => r.method === 'POST').map((r) => /^\/(\w+)(\/Microsoft\.Dynamics\.CRM\.CreateMultiple)?(\?|$)/.exec(r.where)).filter((m) => m && MADE.includes(m[1])).map((m) => m[1]).sort();
 const keys = (env) => MADE.flatMap((set) => env.org.find(set, () => true).map((row) => row[Object.keys(row).find((k) => /^(publisherid|solutionid|savedqueryid|savedqueryvisualizationid|formid|webresourceid|contoso_logid|appmoduleid|sitemapid)$/.test(k))])).filter(Boolean).sort();

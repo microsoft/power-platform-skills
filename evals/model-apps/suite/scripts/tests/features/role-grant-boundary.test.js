@@ -886,7 +886,9 @@ function grantRequest({ method, path }) {
   const one = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=LogicalName,(MetadataId,)?Privileges$/.exec(path);
   return one ? `${one[2] ? 'definition' : 'prepare'} ${one[1]}` : undefined;
 }
-const grantRequests = (sent) => sent.map(grantRequest).filter(Boolean);
+// The solution's creation record asks who the caller is too, for the organization, right before its first read of itself (by an id that is a version 8 UUID), or before the solution's id in a run without a solution step.
+const ofRecord = (q) => q !== undefined && /^\/webresourceset\([0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a/.test(q.path);
+const grantRequests = (sent) => sent.filter((q, i) => !(q.path === '/WhoAmI()' && sent.slice(i + 1, i + 4).some(ofRecord))).map(grantRequest).filter(Boolean);
 const PERSONAS = ['Dispatcher', 'Planner', 'Auditor', 'Clerk', 'Driver'];
 const personasSpec = (names, extra = {}) => personaSpec({ personas: names.map((persona) => ({ persona, jobs: [{ name: 'Work', privileges: [{ entity: 'new_ticket', access: ['read'] }] }], ...(extra[persona] || {}) })) });
 const keysOf = (names) => names.map((n) => `grant:role:${n.toLowerCase()}@root/new_ticket/read=user`);

@@ -181,6 +181,7 @@ test('a teardown deletes the one generated icon its lookup answers ($top=1) — 
 // publish no longer brackets itself with re-reads of the app, its sitemap and its layer (rebuild -1 /appmodules(), -3 and -1
 // RetrieveUnpublishedMultiple, -2 /appmodulecomponents, -1 /sitemaps()).
 const ALONE = {
+  // With the creation record of the solution: who the build runs as, which this harness was not told, 4 and 2 reads, the create, 2 saves and its publish.
   build: {
     'GET /appmodulecomponents': 5,
     'GET /appmodules': 4,
@@ -201,7 +202,10 @@ const ALONE = {
     'GET /solutions': 2,
     'GET /systemforms': 1,
     'GET /webresourceset': 3,
-    'GET /webresourceset()': 2,
+    'GET /webresourceset()': 6,
+    'GET /webresourceset()/Microsoft.Dynamics.CRM.RetrieveUnpublished()': 2,
+    'GET /WhoAmI()': 1,
+    'PATCH /webresourceset()': 2,
     'POST /AddAppComponents': 1,
     'POST /AddSolutionComponent': 4,
     'POST /appmodules': 1,
@@ -209,10 +213,10 @@ const ALONE = {
     'POST /appsettings': 1,
     'POST /EntityDefinitions': 1,
     'POST /publishers': 1,
-    'POST /PublishXml': 5,
+    'POST /PublishXml': 6,
     'POST /sitemaps': 1,
     'POST /solutions': 1,
-    'POST /webresourceset': 2,
+    'POST /webresourceset': 3,
   },
   rebuild: {
     // The rebuild's app update re-adds the app's components unpublished; before that action the bundled SDK reads the app row's token

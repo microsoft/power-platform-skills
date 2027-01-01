@@ -45,8 +45,9 @@ for (const [label, command, direct, workspace] of [['a workspace beside the spec
     const [want, got] = await Promise.all([runs[command], runs[direct]]);
     assert.equal(want.exit, 0, want.stderr);
     assert.equal(got.exit, 0, got.stderr || got.stdout);
-    assert.equal(want.sends.length, 73);
-    assert.equal(want.writes, 27);
+    // Ten of them for the solution's creation record: 6 reads, its create, 2 saves and its publish.
+  assert.equal(want.sends.length, 83);
+    assert.equal(want.writes, 31);
     assert.deepEqual(got.sends, want.sends);
     assert.deepEqual(got.marks, want.marks);
     assert.deepEqual(got.tree, want.tree);

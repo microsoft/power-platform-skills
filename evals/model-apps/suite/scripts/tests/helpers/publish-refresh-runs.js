@@ -42,7 +42,11 @@ if (typeof hooks.armPreflight === 'function') {
     return arm(carrier, rule, installed);
   };
 }
-const { environment, publishesSince, scopes, build, ORDER } = require('./publish-once-env.js');
+// The solution's creation record is left out of these runs: they are held, request by request and credential by credential, to the build before the change they
+// are about, which kept none. Its own tests say what it sends; after a sign-in that lapsed it asks for one more credential, and says that it got no answer.
+const RECORD = require.resolve('../../../../../../plugins/model-apps/engine/build/writer/creation-record.js');
+const none = async () => {};
+require.cache[RECORD] = { id: RECORD, filename: RECORD, loaded: true, exports: { claimForApp: (callInputs, attemptState, create) => create(), finishCreations: none, madeApp: () => {}, publishSaved: none, saveCreations: none } };const { environment, publishesSince, scopes, build, ORDER } = require('./publish-once-env.js');
 const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS } = require('./lifecycle-harness.js');
 const { createApp } = require('../../../../../../plugins/model-apps/scripts/apps.js');
 

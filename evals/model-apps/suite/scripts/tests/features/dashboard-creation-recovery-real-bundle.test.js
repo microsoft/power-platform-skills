@@ -704,7 +704,7 @@ const FIRST_BUILD_WRITES = {
   'POST publishers': 1, 'POST solutions': 1,
   'POST systemforms': 1, // the dashboard
   'POST AddSolutionComponent': 4, // the dashboard, the app icon, the app and its site map
-  'POST webresourceset': 1, // the generated app icon
+  'POST webresourceset': 2, // the generated app icon, and the solution's creation record, which a build that makes its app and no table writes once, whole
   // The dashboard's own publish (host/dashboard-plain-publication.js): its captions read blank in the window after the create, the
   // default model of the doubles; then the solution's, the app's and the site map's.
   'POST PublishXml': 4,
@@ -715,7 +715,8 @@ const FIRST_BUILD_WRITES = {
 // +2 over the bundled SDK that read 45: its dashboard fetch reads the row by id (`systemforms(<id>)?$select=formid`) before and after
 // RetrieveUnpublished, so a row deleted between the two is told from one never made.
 // -7: the collection names of platform tables are known, so none of them is asked (engine/transport/dataverse-shim.js KNOWN_SET_NAMES).
-const FIRST_BUILD_READS = 40;
+// +3 for the creation record: which organization this is, which these builds are not told, and that there is no record yet, before the app's create and at the end.
+const FIRST_BUILD_READS = 43;
 const UNCHANGED_REBUILD_WRITES = { 'PATCH sitemaps': 1, 'POST AddAppComponents': 1, 'POST PublishXml': 2 };
 // The bundled SDK reads three more before an unchanged rebuild's app update re-adds the app's components (an unpublished update that
 // adds components): the app row's token and, as it matches, the app's current layer and its components — then sends the action as
