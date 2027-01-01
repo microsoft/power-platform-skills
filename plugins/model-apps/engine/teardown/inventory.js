@@ -18,7 +18,7 @@
 //   facts    name -> { rows, complete, why } of each list (transport/teardown-inventory-reads.js), every row with the columns asked for, and `gaps`,
 //            `sitemaps`, `inside`, `columns`, `lookups`, `choices`, `caller`, `roles`, `roleUse` and `layerNames` as inventory-discover.js answers them. Without `usage`, `uses` says
 //            whose use to read; without `dependents`, `asks` says whose dependents.
-//   covers, provesOrigin, publishIsTold   inventory-coverage.js
+//   covers, provesOrigin   inventory-coverage.js
 
 const { SDK_ROLE_MARKER, dashboardNameKey } = require('../contract/app-spec.js');
 const { concreteVersion } = require('../contract/row-version.js');
@@ -53,7 +53,7 @@ const nameOf = ({ target: t }) => t.columnLogical || t.logical || t.name || t.sc
 const tableOf = ({ target: t }) => low(t.entity || t.entityLogical || t.entityLogicalName) || undefined;
 
 /** The decision (see the header): { items, uses, asks, gaps, other, layers, evidenceOf }, the items in the order of `plan` (plan.js planTeardown). */
-function decideInventory(plan, spec, facts, { covers, provesOrigin, publishIsTold }) {
+function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
   const gaps = [...(facts.gaps || [])];
   const cache = {};
   const records = (name, column) => {
@@ -513,8 +513,7 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin, publishIsTol
   const pendingOn = (table) => LISTED_INSIDE.flatMap(({ part, kind, id: column, on }) => [...records(part, column).byId].filter(([, row]) => low(row[on]) === table && row.componentstate !== 0)
     .map(([id, row]) => ({ kind, id, name: row.name, version: versionOf(row) })));
   const judgeMainForms = (table) => {
-    const { state, needs, releases } = successionOf(table);
-    if (releases && !publishIsTold) return raise(needs, 'undecided', 'publish-unproven');
+    const { state, needs } = successionOf(table);
     if (state === 'none' || state === 'unsafe') return raise(needs, 'keep', state === 'none' ? 'last-main-form' : 'no-other-form');
     return (state === 'unread' || state === 'open') && raise(needs, 'undecided', state === 'open' ? 'needed-by-undecided' : 'dependents-unread');
   };

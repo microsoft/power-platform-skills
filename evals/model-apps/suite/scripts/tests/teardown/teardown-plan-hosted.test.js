@@ -3,8 +3,8 @@
 // removing one app would remove and keep, asked through the public entry over a fake Dataverse that answers the filters it is sent.
 //
 // The hosting cell is closed, and nothing proves yet that a build made a table or relationship (engine/teardown/inventory-coverage.js), so each is
-// undecided; the engine here has the cell on, and takes that, what a table's answer covers and what a publish releases for proven except where a
-// test says otherwise.
+// undecided; the engine here has the cell on, and takes that, and what a table's answer covers, for proven except where a test says
+// otherwise.
 //
 // Proved here: what is removed and changed is what the command line's teardown removes and changes, in its order, and where the two differ; whatever is
 // used by something that stays is kept, with what needs it; every read that is refused, fails, is cut off, malformed or contradicts itself leaves the
@@ -35,7 +35,7 @@ const engines = new Map();
 // The engine with the cell on, `covers` as the list of what a table's answer covers, and the origin of everything proven (null: as it is shipped).
 const opened = (covers) => {
   const key = JSON.stringify(covers);
-  if (!engines.has(key)) engines.set(key, registeredEngine({ hostingOn: ['app.teardown.plan'], ...(covers ? { plant: { 'teardown/inventory-coverage.js': `module.exports = { TABLE_ANSWER_COVERS: Object.freeze(${key}), provesOrigin: () => true, PUBLISH_IS_TOLD: true };` } } : {}) }));
+  if (!engines.has(key)) engines.set(key, registeredEngine({ hostingOn: ['app.teardown.plan'], ...(covers ? { plant: { 'teardown/inventory-coverage.js': `module.exports = { TABLE_ANSWER_COVERS: Object.freeze(${key}), provesOrigin: () => true };` } } : {}) }));
   return engines.get(key);
 };
 
@@ -333,15 +333,15 @@ test('a part of a product keeps the table; a rule\'s copy that no rule explains 
   assert.equal(brief(await answered(env), 'business-rule'), 'undecided: rule-copy-unclear');
 });
 
-test('a publish of a table that stays names and binds the pending changes it would release, and is not approved while they cannot all be told', async () => {
+test('a publish of a table that stays names and binds the pending changes it would release, and always says that it releases more than can be listed', async () => {
   const setup = () => onRetained({ isDefault: true, others: [['Plain', { formactivationstate: 0 }]] });
   const quiet = await answered(setup().env);
   const form = (result) => result.items.find((item) => item.kind === 'form');
-  assert.deepEqual([quiet.status, form(quiet).releases], ['ready', []]);
+  assert.deepEqual([quiet.status, form(quiet).releases, form(quiet).releasesMore], ['ready', [], true], 'said also when none can be listed');
   const { env } = setup();
   const view = env.org.viewOn('contoso_ticket', 'Draft of mine', { componentstate: 1 });
   const first = await answered(env);
-  assert.deepEqual([first.status, form(first).releases], ['ready', [{ kind: 'view', id: view, name: 'Draft of mine' }]]);
+  assert.deepEqual([first.status, form(first).releases, form(first).releasesMore], ['ready', [{ kind: 'view', id: view, name: 'Draft of mine' }], true]);
   assert.notEqual(first.approval.digest, quiet.approval.digest);
   env.org.lists.views.at(-1)['@odata.etag'] = 'W/"9996"';
   assert.notEqual((await answered(env)).approval.digest, first.approval.digest, 'another change of the same view');
@@ -350,10 +350,14 @@ test('a publish of a table that stays names and binds the pending changes it wou
   own.env.org.lists.forms.find((row) => row.formid === own.others[0]).componentstate = 1;
   assert.deepEqual(form(await answered(own.env)).releases, [{ kind: 'form', id: own.others[0], name: 'Plain' }]);
   // No publish, nothing to release.
-  assert.equal(form(await answered(onRetained({ isDefault: true, others: [['Plain', {}]] }).env)).releases, undefined);
-  // As it is shipped: a pending change of the table's own definition is in no list.
+  const without = form(await answered(onRetained({ isDefault: true, others: [['Plain', {}]] }).env));
+  assert.deepEqual([without.releases, without.releasesMore], [undefined, undefined]);
+  // As it is shipped too: that a pending change of the table itself is in no list leaves nothing undecided.
   const shipped = await answered(setup().env, { covers: null });
-  assert.deepEqual([shipped.status, shipped.approval, brief(shipped, 'form')], ['undecided', undefined, 'undecided: publish-unproven']);
+  assert.deepEqual([shipped.status, brief(shipped, 'form'), form(shipped).releasesMore], ['ready', 'removed', true]);
+  // What could be listed has to be: a list that was not read whole is no answer.
+  const cut = await preview(setup().env, { answer: (url) => (/savedqueries/.test(url) ? { status: 403, body: { error: { code: '0x80040220', message: 'no' } } } : undefined) });
+  assert.deepEqual([cut.result.status, cut.result.approval], ['undecided', undefined]);
 });
 
 // An N:N of contoso_ticket: the spec's own with contoso_customer, or another maker's with `other`.
@@ -483,7 +487,7 @@ test('a row that the removal itself changes first is not held to the version rea
   const versionsOf = async ({ spec, org }, kind) => {
     const get = async (at) => org.answer(`${ROOT}${at.slice(1)}`);
     const dataverse = { get, chain: () => ({ get, apiUrl: (at) => `${ROOT}${at.slice(1)}`, release: () => {} }) };
-    const { decided } = await discoverInventory(planTeardown(spec), spec, dataverse, { solutionId: org.ids.solution, appId: org.ids.app, covers: COVERED, provesOrigin: () => true, publishIsTold: true });
+    const { decided } = await discoverInventory(planTeardown(spec), spec, dataverse, { solutionId: org.ids.solution, appId: org.ids.app, covers: COVERED, provesOrigin: () => true });
     return decided.items.filter((item) => item.kind === kind).flatMap((item) => item.effects).map(({ action, id, version }) => [action, id, version]);
   };
   const env = teardownOrg();

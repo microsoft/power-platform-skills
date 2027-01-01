@@ -307,8 +307,9 @@ that is managed, reused by the spec or not in the solution is kept. A lookup bet
 **A change to something that stays is an effect of its own**, held to the same rules: the form that is switched on or made the default in place of
 those that go, one for each table and once. A form that was switched on is in force only after a `publish` of its table, which puts every other saved
 change of that table in force too, so that is an effect as well, and `releases` names the forms, views and charts with such a change, which the digest
-binds by their versions. A pending change of the table itself, of a column or a label is in no list that was tried, so for now a removal that needs a
-publish is undecided (`publish-unproven`). The command line does more there, and less: it switches on every other main form of
+binds by their versions. A pending change of the table itself or of a column can be read nowhere (of labels, only that of a choice), so `releasesMore` is always there beside
+`releases`, also when that list is empty: a host shows on the card that every other saved change of the table goes live with it, other people's too, and
+that those of the table and its columns cannot be listed. The digest covers it. The command line does more there, and less: it switches on every other main form of
 the table and makes the first the default, whoever's they are, and publishes nothing.
 
 **For the removal that is to replay the effects**, each measured: the delete of an app leaves its navigation, which has an effect of its own; a rule must

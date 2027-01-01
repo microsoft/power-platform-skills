@@ -37,7 +37,7 @@ const batches = (values, size) => Array.from({ length: Math.ceil(values.length /
  * @param {ReadonlyArray<object>} plan the steps (plan.js planTeardown)
  * @param {object} spec the migrated spec, with its app and solution
  * @param {object} dataverse the read session's client
- * @param {{ solutionId: string, appId: string, covers: ReadonlyArray<string>, provesOrigin: (kind: string, id: string) => boolean, publishIsTold: boolean }} options
+ * @param {{ solutionId: string, appId: string, covers: ReadonlyArray<string>, provesOrigin: (kind: string, id: string) => boolean }} options
  *   the solution and app the host named; and inventory-coverage.js's
  * @returns {Promise<{ refusal: object } | { facts: object, decided: object }>} `refusal`: solutionRefusal's or appRefusal's, and then nothing more was
  *   read; `decided`: decideInventory's, over all of it

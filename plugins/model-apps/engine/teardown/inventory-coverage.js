@@ -19,8 +19,8 @@ const TABLE_ANSWER_COVERS = Object.freeze(['columns', 'forms', 'views', 'charts'
 // there too. Nothing that this preview reads proves it yet, so none is, and each is undecided (`origin-unproven`) until it is.
 const provesOrigin = () => false;
 
-// Whether the lists that are read tell everything a publish of a table releases. Its views, forms and charts are listed with their state; that a
-// change of the table itself, a column or a label is pending is in no read that was tried. So a removal that needs such a publish is not decided.
-const PUBLISH_IS_TOLD = false;
+// A PUBLISH OF A TABLE releases every saved change of it, whoever's. Its views, forms and charts are listed with their state; that a change of the table
+// itself or a column is pending is in no read that was tried (only a choice's label is): each answers the new value, before the publish and after it (live-verified). So no
+// list is the whole of it, and a removal that needs such a publish says so each time (`releasesMore`, beside `releases`), for the person who approves it.
 
-module.exports = { TABLE_ANSWER_COVERS, provesOrigin, PUBLISH_IS_TOLD };
+module.exports = { TABLE_ANSWER_COVERS, provesOrigin };
