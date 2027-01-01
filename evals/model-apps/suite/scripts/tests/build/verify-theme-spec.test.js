@@ -136,18 +136,19 @@ const APP_SETTINGS = (which) => [
 ];
 const THEME_FILE = "name eq 'contoso_/apptheme/0123456789abcdef.xml'";
 
-function expectedTrace({ theme, until }) {
+// `command`: the verify command's own reader, which asks for more columns in two of them (engine/verify/setting-reads.js).
+function expectedTrace({ theme, until, command = false }) {
   const reads = [
     get('/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity'),
     APP_IDS,
-    get("/EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable"),
+    get(`/EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute${command ? ',RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable' : ''}`),
     APP_IDS,
     // The theme check's app-id lookup (verify-model-app.js readerFor appTheme).
     ...(theme ? [get(`/appmodules?$select=appmoduleid&$filter=uniquename eq '${APP}'&$top=1`)] : []),
     COMPONENTS(1),
-    get("/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId,IsQuickCreateEnabled"),
+    get(`/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId${command ? ',IsQuickCreateEnabled' : ''}`),
     COMPONENTS(62, '&$top=1'),
-    get("/EntityDefinitions(LogicalName='entity')?$select=MetadataId,IsQuickCreateEnabled", 404),
+    get("/EntityDefinitions(LogicalName='entity')?$select=MetadataId", 404),
     get('/sitemaps?$select=sitemapxml&$filter=sitemapid eq <sitemaps "Reach">&$top=1'),
   ];
   if (!theme) return reads;
@@ -221,7 +222,7 @@ describe('verify command line with an app theme', () => {
       const expected = CASES[name];
       const env = await caseEnvironment(name);
       const run = await verifyCli(env);
-      assert.deepEqual(run.trace, expectedTrace({ theme: expected.theme, until: name }));
+      assert.deepEqual(run.trace, expectedTrace({ theme: expected.theme, until: name, command: true }));
       assert.equal(run.stdout, expected.stdout);
       assert.equal(run.stderr, expected.stderr);
       assert.equal(run.exitCode, expected.exitCode);

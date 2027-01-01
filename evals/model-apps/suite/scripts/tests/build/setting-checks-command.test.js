@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
-// The warnings of engine/verify/setting-checks.js as a maker gets them: from the verify command (verify-model-app.js main) and from the build command with
-// `--verify`, over the vendored SDK and the fake environment. Each difference is made by itself, and what its words say a build does about it is held to what
+// The warnings of engine/verify/setting-checks.js as a maker gets them from the verify command (verify-model-app.js main), and that a build with `--verify`
+// sends nothing for them and says none, over the vendored SDK and the fake environment. Each difference is made by itself, and what its words say a build does about it is held to what
 // the next build does. features/setting-checks-verify.test.js has the rules.
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const test = require('node:test');
@@ -34,7 +34,7 @@ const attribute = (org, name) => org.metadata.tables.get('contoso_project').Attr
 // `stays`: a build leaves it. `asks`: the next build needs the maker's word for it.
 const CHANGES = {
   // Two buttons of this app call the one function: the numbers are said, and no button is named.
-  'a button was taken away': { change: (org) => org.rowsOf('appactions').delete(escalate(org).id), says: /^command-button:contoso_project\.Project\.escalate \(1 button of the command bar calls it, and the App Spec has 2 buttons; /, stays: true, late: true },
+  'a button was taken away': { change: (org) => org.rowsOf('appactions').delete(escalate(org).id), says: /^command-button:contoso_project\.Project\.escalate \(1 button of the command bar calls it, and the App Spec has 2 buttons; /, stays: true },
   'a view was switched off': { change: (org) => inBoth(view(org), (d) => Object.assign(d, { statecode: 1, statuscode: 2 })), says: /^view-active:contoso_project\.Open Projects \(the view is switched off/, stays: true },
   'a form was switched off': { change: (org) => inBoth(form(org), (d) => { d.formactivationstate = 0; }), says: /^form-active:contoso_project\.Project \(the form is switched off/, stays: true },
   'a form was given to everyone': { change: (org) => inBoth(form(org), (d) => { d.formxml = d.formxml.replace(/<DisplayConditions[\s\S]*?<\/DisplayConditions>/i, ''); }), says: /^form-roles:contoso_project\.Project \(the form is offered to everyone, and the App Spec offers it to 'Kitchen Planner'/ },
@@ -107,7 +107,7 @@ for (const [what, { change, says, stays, asks }] of Object.entries(CHANGES)) {
 }
 
 // What a build never writes, and what an answer leaves open: two builds change nothing of it, and verify promises nothing about it.
-//   change(org)   made after the build; meet(req)  an answer given before the environment's own
+//   change(org)   made after the build; meet(req)  an answer given before the environment's own, which is not among the requests counted
 const ofBar = (req) => /\/appactions\?/.test(req.url) && /contextvalue/.test(decodeURIComponent(req.url));
 const json = (body, statusCode = 200) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const NO_ACCESS = json({ error: { code: '0x80040220', message: 'No access.' } }, 403);
@@ -124,9 +124,17 @@ const LEFT_ALONE = {
     spec: (s) => Object.assign(s.commands[0], { children: [{ label: 'Ghost', library: 'contoso_project.js', function: 'Project.ghost' }] }),
   },
   'a fallback form written as 1': { change: (org) => inBoth(form(org), (d) => { d.formxml = d.formxml.replace(/FallbackForm="true"/i, 'FallbackForm="1"'); }) },
-  'a command bar of more than one page, its second refused': {
-    meet: (org, real, req) => (ofBar(req) ? inner(org, real, req, (body) => { body.value.length = 1; body['@odata.nextLink'] = more(org); }) : /skiptoken=p1/.test(req.url) ? NO_ACCESS : null),
-    open: ['command-button:contoso_project (not compared: its buttons could not be read in full)'], more: 1,
+  'a command bar of more than one page': {
+    meet: (org, real, req) => (ofBar(req) && !/top=1/.test(req.url) ? inner(org, real, req, (body) => { body.value.length = 1; body['@odata.nextLink'] = more(org); }) : null),
+    open: ['command-button:contoso_project (not compared: the read of its settings: its answer was not one complete list)'], more: 1,
+  },
+  'a caller who may not read what a button calls': {
+    meet: (org, real, req) => (ofBar(req) && /expand/.test(req.url) ? NO_ACCESS : null),
+    open: ['command-button:contoso_project (not compared: the read of its settings: it was answered HTTP 403)'],
+  },
+  'a caller who may not read the settings of columns': {
+    meet: (org, real, req) => (/IsCustomizable/.test(req.url) ? NO_ACCESS : null),
+    open: ['column-settings:contoso_project (not compared: the read of its settings: it was answered HTTP 403)'],
   },
 };
 for (const [what, { spec: add = () => {}, change = () => {}, meet, open = [], more: pages = 0 }] of Object.entries(LEFT_ALONE)) {
@@ -140,16 +148,22 @@ for (const [what, { spec: add = () => {}, change = () => {}, meet, open = [], mo
     if (meet) tap.meet = async (req) => meet(org, tap.real, req);
     const report = await verifyCommand(harness, org, spec);
     assert.deepEqual([report.ok, report.said, report.open], [true, [], open], report.text);
-    if (!meet) assert.equal(report.reads, READS + pages);
+    assert.equal(report.reads, READS + pages);
   });
 }
 
-test('the verify command: a list of columns that is not whole, or has an error beside it, proves nothing and is said as the SDK says it', { timeout: 120000 }, async () => {
+test('the verify command: a list of columns that is not whole, or has an error beside it, ends the run in the words it always had', { timeout: 120000 }, async (t) => {
   const spec = appSpec();
   const { org, harness, tap } = await builtApp(spec);
   for (const [part, words] of [[{ '@Microsoft.Dynamics.CRM.morerecords': true }, /a page that says more rows exist .* refusing to return partial results/], [{ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, /a page with an error beside its rows; refusing to return partial results/]]) {
     tap.meet = async (req) => (/Attributes\?\$select=[^&]*IsCustomAttribute/.test(decodeURIComponent(req.url)) && /contoso_project/.test(req.url) ? inner(org, tap.real, req, (body) => Object.assign(body, part)) : null);
-    await assert.rejects(verifyCommand(harness, org, spec), words);
+    const now = await verifyCommand(harness, org, spec).catch((error) => error);
+    // The same command with the reader it had before: the wider reads left out.
+    const plain = t.mock.method(require(path.join(PLUGIN_ROOT, 'engine', 'verify', 'setting-reads.js')), 'withSettings', (reader) => ({ reader, seen: null }));
+    const before = await verifyCommand(harness, org, spec).catch((error) => error);
+    plain.mock.restore();
+    assert.match(before.message, words);
+    assert.deepEqual([now.message, now.code, now.statusCode], [before.message, before.code, before.statusCode]);
   }
 });
 
@@ -176,10 +190,10 @@ test('the verify command: the level of the primary column, and a button of anoth
   assert.match(said.join('\n'), /\(the button that calls Project\.escalate takes it from contoso_projecticon\.svg, and the App Spec from contoso_project\.js; a build does not change/);
 });
 
-// `late`: a build may have made it itself, and a read right after the publish can still be the old one.
-test('the build command says of these only what it never writes: what it has just set or made can still be read from before', { timeout: 300000 }, async (t) => {
+// A build may have just written any of it, and a read right after its publish can still be the old one.
+test('a build with --verify sends no wider read and says nothing of these', { timeout: 300000 }, async (t) => {
   const spec = appSpec();
-  for (const [what, { change, says, stays, late }] of Object.entries(CHANGES)) {
+  for (const [what, { change }] of Object.entries(CHANGES)) {
     const org = createLifecycleOrg({ origin: ENVIRONMENT });
     let done = false;
     // At the first publish after the roles of the form are written: the last thing of these the build sets.
@@ -187,11 +201,10 @@ test('the build command says of these only what it never writes: what it has jus
       if (!done && /PublishXml/.test(req.url) && form(org) && /<Role /i.test(form(org).data.formxml)) { done = true; await org.request({ url: req.url, method: req.method, headers: req.headers, body: req.body && String(req.body) }); change(org); return { statusCode: 204, headers: {}, body: '' }; }
       return null;
     };
-    const { settled, run } = await mainRun(t, spec, { argv: ['--publish', '--non-interactive', '--verify'], orgOf: org, answer, modules: { './host/verify-spec.js': host('verify-spec.js') } });
+    const { settled, run, route } = await mainRun(t, spec, { argv: ['--publish', '--non-interactive', '--verify'], orgOf: org, answer, modules: { './host/verify-spec.js': host('verify-spec.js') } });
     assert.equal(done, true, what);
     assert.equal(settled.exitCode, 0, `${what}: ${run.cli.stderrText()}`);
-    const said = (run.printed.payload.verify.warnings || []).filter((line) => WARNINGS.test(line));
-    assert.equal(said.length, stays && !late ? 1 : 0, `${what}: ${said.join()}`);
-    if (stays && !late) assert.match(said[0], says);
+    assert.deepEqual((run.printed.payload.verify.warnings || []).filter((line) => WARNINGS.test(line)), [], what);
+    assert.deepEqual(route.wire.filter((sent) => sent.method === 'GET' && /IsCustomizable|OnClickEventJavaScriptWebResourceId\(|IsQuickCreateEnabled/.test(sent.url)).map((sent) => sent.url), [], what);
   }
 });

@@ -29,7 +29,7 @@ function registerAppShell(ctx) {
   const sitemapXml = once(async () => (await read.sitemapXml()) || '');
   plan.section(async ({ add }) => {
   const xml = await sitemapXml();
-  seen.sitemap = xml;
+  if (seen) seen.sitemap = xml;
   // AB#6726727: a rebuild KEEPS a nav entry's icon that changed in the designer since the spec's
   // baseline while the spec did not (sitemap-merge.js), and its own --verify must not fail on that.
   // Such a failing icon check is accepted only when the build's rule (keepsLiveValue) holds for the
@@ -150,7 +150,6 @@ function registerAppShell(ctx) {
       } else {
         // Case-insensitive: Dataverse does not guarantee the casing of a resolved logical name.
         const present = new Set((res.present || []).map((n) => String(n).toLowerCase()));
-        for (const [logical, on] of res.quickCreate || []) seen.quickCreate.set(logical, on);
         for (const logical of sitemapEntities) add('app-table-component', logical, present.has(logical));
         // The known corruption: a table pinned as an `entity` INSTANCE pins the `entity` METADATA
         // table itself, so the row points at no real table. Those rows are junk, they accumulate

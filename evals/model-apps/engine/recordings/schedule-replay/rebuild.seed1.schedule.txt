@@ -257,16 +257,16 @@
 256 a1 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62 #- o13
 257 a1 POST /PublishXml #4ca801f3acbb o1
 258 a1 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity #- o1
-259 a1 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable #- o1
-259 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable #- o1
+259 a1 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #- o1
+259 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #- o1
 261 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o3
-260 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml,statecode&$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'&$top=1 #- o1
+260 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'&$top=1 #- o1
 258 a1 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o2
 263 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o2
 263 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o2
-259 a1 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable #- o1
-267 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml,statecode&$filter=returnedtypecode eq 'contoso_task' and name eq 'Open Tasks'&$top=1 #- o1
-268 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml,statecode&$filter=returnedtypecode eq 'contoso_task' and name eq 'My Open Tasks'&$top=1 #- o1
+259 a1 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #- o1
+267 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_task' and name eq 'Open Tasks'&$top=1 #- o1
+268 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_task' and name eq 'My Open Tasks'&$top=1 #- o1
 262 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus #- o1
 263 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o2
 263 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o4
@@ -285,10 +285,10 @@
 284 a1 GET /systemforms(<id>)?$select=formid #- o19
 285 a1 GET /systemforms?$select=formid,formxml&$filter=formid eq <id>&$top=1 #- o2
 273 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #- o2
-287 a1 GET /systemforms?$select=formid,isdefault,formxml,formactivationstate&$filter=formid eq <id>&$top=1 #- o1
+287 a1 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <id>&$top=1 #- o1
 286 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml #- o2
 281 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #- o2
-290 a1 GET /systemforms?$select=formid,isdefault,formxml,formactivationstate&$filter=formid eq <id>&$top=1 #- o2
+290 a1 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <id>&$top=1 #- o2
 291 a1 GET /WhoAmI #- o2
 289 a1 GET /savedqueryvisualizations?$select=primaryentitytypecode&$filter=savedqueryvisualizationid eq <id>&$top=1 #- o1
 292 a1 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveFilteredForms(EntityLogicalName=@e,FormType=@t,User=@u)?@e='contoso_task'&@t=2&@u={'@odata.id':'systemusers(<id>)'} #- o1
@@ -296,15 +296,15 @@
 294 a1 GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2&$top=250 #- o1
 291 a1 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #- o1
 295 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #- o3
-298 a1 GET /systemforms?$select=formid,isdefault,formxml,formactivationstate&$filter=formid eq <id>&$top=1 #- o3
+298 a1 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <id>&$top=1 #- o3
 296 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 #- o3
 291 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #- o3
 299 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #- o3
-300 a1 GET /systemforms?$select=formid,isdefault,formxml,formactivationstate&$filter=formid eq <id>&$top=1 #- o4
+300 a1 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <id>&$top=1 #- o4
 297 a1 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute #- o2
 304 a1 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #- o1
 303 a1 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 #- o2
-301 a1 GET /appactions?$select=appactionid,type,buttonlabeltext,onclickeventjavascriptfunctionname&$expand=OnClickEventJavaScriptWebResourceId($select=name)&$filter=contextvalue eq 'contoso_project' #- o1
+301 a1 GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 #- o2
 307 a1 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #- o3
 302 a1 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 #- o2
 308 a1 GET /roles?$select=roleid,description,ismanaged&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id>&$top=5 #- o1
@@ -315,13 +315,13 @@
 310 a1 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o4
 315 a1 GET /appmodules(<id>)/appmoduleroles_association?$select=roleid #- o1
 313 a1 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id> #- o1
-314 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId,IsQuickCreateEnabled #- o1
-318 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId,IsQuickCreateEnabled #- o1
+314 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId #- o1
+318 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId #- o1
 317 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privileges #- o1
-319 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId,IsQuickCreateEnabled #- o1
+319 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId #- o1
 317 a1 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id> #- o2
-321 a1 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId,IsQuickCreateEnabled #- o1
+321 a1 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId #- o1
 322 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges #- o1
-323 a1 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId,IsQuickCreateEnabled #- o1
+323 a1 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId #- o1
 324 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,Privileges #- o1
 326 a1 GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,Privileges #- o1

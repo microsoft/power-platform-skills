@@ -500,9 +500,9 @@ test('the shared table verifier keeps published-layer, missing-table and placeho
       calls.push({ set, options });
       return set === 'appmodule' ? [{ appmoduleidunique: PUBLISHED }] : [{ objectid: TASK, componenttype: 1 }];
     },
-    dataverse: { get: async (url) => url.includes("'task'") ? { status: 200, body: { MetadataId: TASK, IsQuickCreateEnabled: true } } : { status: 404, body: null } },
+    dataverse: { get: async (url) => url.includes("'task'") ? { status: 200, body: { MetadataId: TASK } } : { status: 404, body: null } },
   };
-  assert.deepEqual(await appEntityComponentsFor(sdk, 'contoso_app', ['task', 'email']), { ok: true, present: ['task'], placeholder: false, quickCreate: new Map([['task', true]]) });
+  assert.deepEqual(await appEntityComponentsFor(sdk, 'contoso_app', ['task', 'email']), { ok: true, present: ['task'], placeholder: false });
   assert.equal(calls[0].set, 'appmodule');
   assert.equal(calls[1].options.paginate, true);
   assert.ok(calls[1].options.filter.includes(PUBLISHED));

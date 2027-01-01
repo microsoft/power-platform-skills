@@ -135,8 +135,8 @@ function registerViews(ctx) {
     let readError = null;
     try {
       rows = who
-        ? await read.queryRecords('savedquery', { select: ['savedqueryid', 'returnedtypecode', 'layoutxml', 'fetchxml', 'statecode'], filter: `savedqueryid eq ${odataGuid(who.id)}`, top: 1 })
-        : await read.queryRecords('savedquery', { select: ['savedqueryid', 'layoutxml', 'fetchxml', 'statecode'], filter: `returnedtypecode eq '${odataLit(String(v.entity).toLowerCase())}' and name eq '${odataLit(v.name)}'`, top: 1 });
+        ? await read.queryRecords('savedquery', { select: ['savedqueryid', 'returnedtypecode', 'layoutxml', 'fetchxml'], filter: `savedqueryid eq ${odataGuid(who.id)}`, top: 1 })
+        : await read.queryRecords('savedquery', { select: ['savedqueryid', 'layoutxml', 'fetchxml'], filter: `returnedtypecode eq '${odataLit(String(v.entity).toLowerCase())}' and name eq '${odataLit(v.name)}'`, top: 1 });
     } catch (error) {
       readError = error;
     }
@@ -149,7 +149,7 @@ function registerViews(ctx) {
       unverified.push(`view-content:${viewName} (several views on ${String(v.entity).toLowerCase()} have this name, and this one (${namesakeKey}) has neither a managed binding nor a viewId, so which of the rows it is cannot be told)`);
       return;
     }
-    if (row) seen.views.push({ entity: String(v.entity).toLowerCase(), name: v.name, active: row.statecode });
+    if (row && seen) seen.views.push({ entity: String(v.entity).toLowerCase(), name: v.name, id: row.savedqueryid });
     if (row) for (const c of await viewContentChecks(v, ordinal, row)) add(c.kind, viewName, c.present, c.detail);
   };
 
@@ -318,7 +318,7 @@ function registerViews(ctx) {
       let rows;
       let failure = '';
       try {
-        rows = await read.queryRecords('savedquery', { select: ['savedqueryid', 'returnedtypecode', 'layoutxml', 'fetchxml', 'statecode'], filter: `savedqueryid eq ${odataGuid(mem.preferred)}`, top: 1 });
+        rows = await read.queryRecords('savedquery', { select: ['savedqueryid', 'returnedtypecode', 'layoutxml', 'fetchxml'], filter: `savedqueryid eq ${odataGuid(mem.preferred)}`, top: 1 });
       } catch (error) {
         failure = String((error && error.message) || error);
       }
@@ -341,7 +341,7 @@ function registerViews(ctx) {
         continue;
       }
       sinkOf(mem).add('view', mem.label, true, '');
-      seen.views.push({ entity: table, name: mem.v.name, active: row.statecode });
+      if (seen) seen.views.push({ entity: table, name: mem.v.name, id: row.savedqueryid });
       for (const c of await viewContentChecks(mem.v, mem.ordinal, row)) sinkOf(mem).add(c.kind, mem.label, c.present, keyedDetail(mem.v, c.present, c.detail));
       identity.set(mem.ordinal, { key: mem.key, id: mem.preferred, by: `the view at its stable id (${mem.preferred})`, source: 'stable id' });
     }

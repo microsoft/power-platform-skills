@@ -438,8 +438,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 812 with engine/features/tables/sample-row-reads.js, the reads it shares with unkeyed-sample-rows.js (already on the route), moved out of that - no stable-identity module.
 // 815 with what verify says of the parts on a form: engine/verify/form-content-checks.js, engine/features/forms/form-parts.js (the parts and how they are read) and
 // engine/features/forms/form-writes.js (what a build sent for its forms). Lazy edges: the last is taken only by a build that a verify follows - no stable-identity module.
-// 816 with engine/verify/setting-reads.js, the two reads verify makes itself where the SDK's leave out what it compares: a lazy edge of every verify - no stable-identity module.
-// 817 with engine/verify/setting-checks.js, which judges what a verify has read of buttons, views, forms, links, tables and columns: the same - no stable-identity module.
+// 817 with the verify command's wider reads and what it says of them: engine/verify/setting-reads.js and engine/verify/setting-checks.js, lazy edges of
+// that command which a build never takes - no stable-identity module.
 const TODAYS_ROUTE = { modules: 817, sha256: '6c253b45ef628d33a8135ea8b52cd52a76bda911ebe1095488730ebc99ad4aa5' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {

@@ -10,7 +10,7 @@ const { usesCommandStates, normalizeCommandStates } = require('../contract/comma
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerCommands(ctx) {
-  const { spec, read, opts, plan, ranPhases, seen } = ctx;
+  const { spec, read, opts, plan, ranPhases } = ctx;
   const { contentState: webResourceContentState } = ctx.ports.webResources;
 
   // Commands (existence) - a spec can declare a command bar that didn't build and still pass verify
@@ -21,7 +21,7 @@ function registerCommands(ctx) {
     plan.each([...cmdEntities], async ({ add }, entities) => {
     for (const entity of entities) {
       let present = false;
-      try { const rows = await read.commandBar(entity); present = !!rows; if (present) seen.bars.set(entity, rows); } catch { present = false; }
+      try { present = !!(await read.commandBar(entity)); } catch { present = false; }
       add('command', `${entity} command bar`, present);
     }
     });

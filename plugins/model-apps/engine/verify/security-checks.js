@@ -72,7 +72,7 @@ function registerSecurity(ctx) {
         row = (rows || []).find((r) => r.ismanaged !== true && (r.description || '') === SDK_ROLE_MARKER);
       }
     } catch { row = undefined; }
-    if (row) seen.roles.set(roleName.toLowerCase(), row);
+    if (row && seen) seen.roles.set(roleName.toLowerCase(), row);
     add('role', roleName, row, row ? '' : 'persona security role not found (or its business unit could not be resolved)');
 
     if (row && p.appAccess !== false && typeof read.appRoleIds === 'function') {

@@ -31,7 +31,7 @@ async function readOrNull(read) {
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerEntities(ctx) {
-  const { spec, read, plan, opts, seen } = ctx;
+  const { spec, read, plan, opts } = ctx;
 
   // Entities + their declared columns.
   plan.each(spec.entities || [], async ({ add, unverified, checks }, entities) => {
@@ -41,7 +41,6 @@ function registerEntities(ctx) {
     add('entity', e.schemaName, tbl);
     if (tbl) {
       const rows = (await read.findColumns(logical)) || [];
-      seen.columns.set(logical, rows);
       const cols = new Set(rows.map((c) => String(c.logicalName || c).toLowerCase()));
       for (const c of e.columns || []) add('column', `${e.schemaName}.${c.schemaName}`, cols.has(String(c.schemaName).toLowerCase()));
       // A present column is also held to its declared type, from the rows just read for its existence - no further request. A type

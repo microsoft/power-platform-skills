@@ -672,14 +672,14 @@ test('the reader reaches every other SDK member unchanged — methods keep their
       this.dataverse = { get: async () => ({ status: 200, body: { value: [] } }) };
     }
     async queryRecords(set) { this.calls.push(`query:${set}`); return []; }
-    async findTables(search) { this.calls.push(`tables:${search}`); return [{ logicalName: 'new_t' }]; }
+    async findColumns(logical) { this.calls.push(`columns:${logical}`); return [{ logicalName: 'a' }]; }
   }
   const sdk = new FakeSdk();
   const read = readerFor(sdk, 'new_app', {});
-  assert.deepStrictEqual(await read.findTable('new_t'), { logicalName: 'new_t' });
+  assert.deepStrictEqual(await read.findColumns('new_t'), [{ logicalName: 'a' }]);
   await read.queryRecords('role', {});
   await read.queryRecords('role', {});
-  assert.deepStrictEqual(sdk.calls, ['tables:', 'query:role', 'query:role'], 'the calls landed on the SDK itself, not on a copy');
+  assert.deepStrictEqual(sdk.calls, ['columns:new_t', 'query:role', 'query:role'], 'the calls landed on the SDK itself, not on a copy');
 });
 
 // --- the real SDK bundle behind the reader ---------------------------------------------------------------

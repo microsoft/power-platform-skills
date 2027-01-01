@@ -197,9 +197,10 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   it, `build/writer/steps.js` puts it on the attempt's own sessions; nothing is read for it, and it can fail without touching the write). A part one of those requests carried fails when it is gone; it only warns
   when a later one no longer carried it or got no clear answer. A part the build left out never fails. `form-parts.js` reads both the requests and the
   form, so a part has one key. **What is there and is otherwise than the spec states only warns** (`engine/verify/setting-checks.js`): a button missing by
-  the function it calls, a view or form switched off, a form's roles, a link's address, quick create, a column's required level and permissions. It asks
-  nothing: the families keep what they read in `ctx.seen`, and it judges that after the pass. What "the next build sets back" is asked of the writers' own rules
-  (`contract/column-types.js`, `features/commands/commands-by-entity.js`). Inside a build only a view or form switched off is said. Verify checks form-wide cell/control ID uniqueness,
+  the function it calls, a view or form switched off, a form's roles, a link's address, quick create, a column's required level and permissions. Only the
+  verify command says it: its reader asks for more columns in the same requests (`engine/verify/setting-reads.js`), and takes that answer only from one complete page;
+  otherwise the old read is sent and decides, so a wider read never fails a check. A build's own verify sends what it always sent. What "the next build sets back" is
+  asked of the writers' own rules (`contract/column-types.js`, `features/commands/commands-by-entity.js`). Verify checks form-wide cell/control ID uniqueness,
   including auto forms, and the tab and section **labels** a layout authors, each in the language the build wrote
   it: a string label in the build's authoring language — the language the build was handed (its `--language-code`,
   which `verify-model-app.js` takes too, and, for the build's own `--verify`, what its SDK was made for), else the

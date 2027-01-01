@@ -136,7 +136,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
       const tables = await catalog();
       return (tables || []).find((x) => String(x.logicalName).toLowerCase() === l) || null;
     },
-    findColumns: (logical) => require('./setting-reads.js').readVerifyColumns(requestClientOf(sdk), logical),
+    findColumns: async (logical) => familiesOf(sdk).discovery.findColumns(logical),
     // Grid data visualization (preview) for one column. Passed straight through - including the raw
     // 404 the SDK emits on an environment where the preview is not provisioned, which verify-spec
     // interprets (it must stay distinguishable from the legitimate 'None' answer).
@@ -164,10 +164,13 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // Used when the typed collection on one side cannot see the holder (a 1:N is not in the
     // parent's ManyToMany list). The SchemaName key is case-sensitive; the helper falls back.
     relationshipHolder: async (schemaName, candidates) => findRelationshipHolder(requestClientOf(sdk), schemaName, { candidates }),
-    // commandBar(entity): the command rows of the table, or false when it has none - the identity the build and the teardown use
-    // (resolveArtifact('command', { entity })), here with every row instead of the first. A failed read reads as absent
-    // (fail-closed for a read-only check).
-    commandBar: (entity) => require('./setting-reads.js').readCommandRows(requestClientOf(sdk), entity),
+    // commandBar(entity): truthy when a command bar (appaction set) exists for the entity - the identity
+    // the build/teardown use (resolveArtifact('command', { entity })). Best-effort - a resolve failure
+    // reads as absent (fail-closed for a read-only check).
+    commandBar: async (entity) => {
+      const items = await familiesOf(sdk).discovery.resolveArtifact('command', { entity: String(entity).toLowerCase() });
+      return !!(items && items[0] && items[0].id);
+    },
     // webResource(name): the web resource of that name as a plain read answers it (its published layer), with its content - the same read
     // the build makes before it reuses one - or null when there is none:
     //   GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_/scripts/form.js'&$top=1
@@ -232,15 +235,15 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // reader: the same reader is reused across verifies, and the row can change between them.
     // verifySpec memoizes the promise for a single pass. The dashboard published/draft bracket
     // stays its own read.
-    formRow: async (_entity, formId) => {
+    formRow: async (_entity, formId, more = []) => {
       const rows = await recordQuery('systemform', {
-        select: ['formid', 'isdefault', 'formxml', 'formactivationstate'],
+        select: ['formid', 'isdefault', 'formxml', ...more],
         filter: `formid eq ${odataGuid(formId)}`,
         top: 1,
       });
       const row = rows && rows[0];
-      if (!row) return null;
-      const ofAnother = String(row.formid).toLowerCase() !== odataGuid(formId).toLowerCase(); return { isDefault: row.isdefault === true, formxml: row.formxml || null, active: row.formactivationstate, ...(ofAnother ? { ofAnother } : {}) };
+      if (more.length && rows && rows.hasMore === true) return undefined; if (!row) return null; // `more`: the columns of a wider read (setting-reads.js), which takes no list cut short
+      const ofAnother = String(row.formid).toLowerCase() !== odataGuid(formId).toLowerCase(); return { isDefault: row.isdefault === true, formxml: row.formxml || null, ...(more.length ? { active: row.formactivationstate } : {}), ...(ofAnother ? { ofAnother } : {}) };
     },
     // formDefaultState(entity, formId): a Main form's actual default flag. Kept for a reader that
     // is asked for the flag alone. Errors propagate as a fail-closed finding.
@@ -441,9 +444,9 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     sitemapXml: async () => { const r = await memoSitemap(); return r.ok ? r.xml : ''; },
     // The app's TABLE components, so verify can tell "the sitemap shows this table" from
     // "the app module actually contains it". Memoized per wanted-set - one live read per verify run.
-    appEntityComponents: (wanted) => {
+    appEntityComponents: (wanted, readTable) => {
       const key = (wanted || []).join(',');
-      if (!appComponentsP.has(key)) appComponentsP.set(key, appEntityComponentsFor(sdk, appUnique, wanted, scheduled));
+      if (!appComponentsP.has(key)) appComponentsP.set(key, appEntityComponentsFor(sdk, appUnique, wanted, scheduled, readTable));
       return appComponentsP.get(key);
     },
     appMainForms: (unique, tables, { strict = false } = {}) => {
