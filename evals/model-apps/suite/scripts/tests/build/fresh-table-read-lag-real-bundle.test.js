@@ -188,7 +188,8 @@ async function preflightRun(label, s, status, narrowFaults) {
       sequence.push(`narrow ${status}`);
       return status === 400 ? lagAnswer() : { statusCode: status, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040216', message: 'Service unavailable' } }) };
     }
-    if (r.method === 'GET' && /\/EntityDefinitions\?/.test(url)) sequence.push('broad');
+    // The list that asks who has a collection name carries no label, so it costs none (live-verified: both languages kept in 4 of 4 creates right after it).
+    if (r.method === 'GET' && /\/EntityDefinitions\?/.test(url) && !/\?\$select=LogicalName,EntitySetName,CreatedOn&/.test(url)) sequence.push('broad');
     if (r.method === 'POST' && /\/EntityDefinitions$/.test(url)) sequence.push(`create ${Object.keys(labelsOf(r.body)).join('+')}`);
     return original(r);
   };

@@ -2,8 +2,8 @@
 // When the build takes each managed settlement it is handed (scripts/host/sdk-build.js nodeWriterDefaults): the declared form's reconcile
 // and the declared dashboard's settle were taken by their feature parts when those loaded, with the writer, so a library export replaced
 // after the writer has loaded — before the build, or at its first POST — does not reach the build, which settles with the export as
-// it stood when the writer loaded. Recorded from the build before the parts were handed their settlements: the same sends, the same
-// POSTs, the replacement never called. (The declared rule's and process flow's settlements were looked up where the part used them,
+// it stood when the writer loaded. Recorded from the build before the parts were handed their settlements: the same sends (and one since:
+// the read of collection names (engine/features/tables/collection-names.js)), the same POSTs, the replacement never called. (The declared rule's and process flow's settlements were looked up where the part used them,
 // and still are: writer-settlement-defaults.test.js.)
 require('../helpers/own-temp-folder.js');
 const test = require('node:test');
@@ -42,8 +42,8 @@ const DASHBOARD = orgSpec({ minimumPluginVersion: '2.21.0', createIdentity: 'sta
 const LANGUAGES = { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ RetrieveProvisionedLanguages: [1033] }) };
 
 const CASES = [
-  { name: 'a declared form', file: 'form-layout-reconcile', method: 'reconcileDeclaredForm', app: FORM, sends: 62, posts: 18 },
-  { name: 'a declared dashboard', file: 'dashboard-reconcile', method: 'settleDeclaredDashboard', app: DASHBOARD, sends: 63, posts: 19 },
+  { name: 'a declared form', file: 'form-layout-reconcile', method: 'reconcileDeclaredForm', app: FORM, sends: 63, posts: 18 },
+  { name: 'a declared dashboard', file: 'dashboard-reconcile', method: 'settleDeclaredDashboard', app: DASHBOARD, sends: 64, posts: 19 },
 ];
 
 for (const c of CASES) {

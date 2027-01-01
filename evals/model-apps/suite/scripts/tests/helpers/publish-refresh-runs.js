@@ -107,9 +107,12 @@ const asRecorded = (where) => String(where).replace(`${CHART_LOOKUP},description
 // builds the recordings were made on did not: that one read is left out, and a second would be compared.
 const TABLE_IDS = /^\/EntityDefinitions\?\$select=LogicalName,MetadataId&\$filter=/;
 const isTableIdsLine = (line) => { const m = /^\w+ GET (.*)$/.exec(line); return !!m && TABLE_IDS.test(m[1]); }; // the same read in a trace: `wire GET <where>`
+// So is the one read of the collection names before a build's first write (engine/features/tables/collection-names.js). Its credential and every outcome are
+// compared as they are.
+const NAMES = /^\/EntityDefinitions\?\$select=LogicalName,EntitySetName,CreatedOn&\$filter=/;
 function sinceRecorded(sent) {
-  const at = sent.findIndex((r) => r.method === 'GET' && TABLE_IDS.test(r.where));
-  return at < 0 ? sent : sent.filter((_, i) => i !== at);
+  const left = new Set([TABLE_IDS, NAMES].map((read) => sent.findIndex((r) => r.method === 'GET' && read.test(r.where))));
+  return sent.filter((_, i) => !left.has(i));
 }
 function observed(env, mark, state) {
   return {

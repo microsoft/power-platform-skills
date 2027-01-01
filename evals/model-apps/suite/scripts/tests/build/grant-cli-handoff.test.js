@@ -47,7 +47,7 @@ const grantsOf = (seen) => seen.filter((r) => r.method !== 'GET' && GRANT.test(r
 // Every other request is sent only after the one before it was answered, so its place, and every write's, is compared exactly.
 const CONCURRENT = Object.freeze([
   { why: 'checkCollisions', chains: [[7], [8]] },
-  { why: 'app-asset enumeration', chains: [[37], [38], [39]] },
+  { why: 'app-asset enumeration', chains: [[38], [39], [40]] },
 ]);
 
 // `lines` with each concurrent group put in the recorded order when, and only when, its place holds exactly the group's reads, each
@@ -79,7 +79,7 @@ test('the concurrent groups of the cold apply are its side-by-side reads, and ev
   }
   assert.match(EXPECTED[7], /^GET \/api\/data\/v9\.0\/solutions\?/);
   assert.match(EXPECTED[8], /^GET \/api\/data\/v9\.0\/appmodules\?/);
-  assert.deepEqual([37, 38, 39].map((i) => EXPECTED[i].split('?')[0]), ['GET /api/data/v9.0/systemforms', 'GET /api/data/v9.0/savedqueries', 'GET /api/data/v9.0/savedqueryvisualizations']);
+  assert.deepEqual([38, 39, 40].map((i) => EXPECTED[i].split('?')[0]), ['GET /api/data/v9.0/systemforms', 'GET /api/data/v9.0/savedqueries', 'GET /api/data/v9.0/savedqueryvisualizations']);
 
   // Every order a group can arrive in is accepted.
   const orders = (chains) => (chains.every((c) => !c.length) ? [[]] : chains.flatMap((c, k) => (c.length
@@ -88,7 +88,7 @@ test('the concurrent groups of the cold apply are its side-by-side reads, and ev
     for (const second of orders(CONCURRENT[1].chains)) {
       const lines = [...EXPECTED];
       lines.splice(7, 2, ...first.map((i) => EXPECTED[i]));
-      lines.splice(37, 3, ...second.map((i) => EXPECTED[i]));
+      lines.splice(38, 3, ...second.map((i) => EXPECTED[i]));
       assert.deepEqual(inDeclaredOrder(lines), EXPECTED, `${first} ${second}`);
     }
   }

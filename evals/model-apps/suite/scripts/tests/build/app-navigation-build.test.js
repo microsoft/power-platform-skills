@@ -645,23 +645,23 @@ const GOLDEN = {
   // page the build creates, after the page is written and recorded — in each sequence below that writes pages. Recaptured with that change and nothing else in a sequence moved.
   // The publish phase's publishArtifact now carries the write witness as its last argument (no options, then the witness), so it can
   // tell a publish that was never sent from one that was; recaptured with that and nothing else: no call is added, removed or moved.
-  applyNewBesidePages: { calls: 30, sha: '9391d264190f73e91c8fcf0da6c8fcedbe141857fedc129fc6f1309ae13dade2' },
+  applyNewBesidePages: { calls: 31, sha: 'd035a66a6d8a8eb506d62cdd2b0eedde597e038f2fea13e6b397624025f902dd' },
   // An EXISTING app now takes a changed name and description, so its fetched copy is read once more to compare them: one `getArtifact`
   // (a read of the workspace copy — no request to the environment) after the sitemap write. Captured again with the fake's deployed
   // app carrying the spec's own header; no other call of the sequence differs, and a new app's is exactly what it was. Its publish
   // carries the write witness (see applyNewBesidePages).
-  applyExistingBesidePages: { calls: 31, sha: 'dd3d32a0323555db00cf15266b17c8bad82dc560f653a02d0dc981337176dc1e' },
+  applyExistingBesidePages: { calls: 32, sha: '333f0b4eb18ff060d4c51e891fe2e169523a16d9ea4177d756975fe70c1cbd31' },
   // The same one added read (see above), here before the app step's own push of its sitemap and header; the publish carries the write witness.
-  applyExistingAppStep: { calls: 24, sha: 'ed69612eb8cce43094e8e012fcc6b080d64b80254ce564ef06dcac52aa16dca8' },
+  applyExistingAppStep: { calls: 25, sha: '75fca664e9e083992c1fad8ff946d6087aa663a976d7b26b3e9a1716d6d5acbb' },
   // An EXISTING app whose navigation is pages only — the whole build of it, and its dry run — captured on 2.17.0 with these fakes, before a NEW
   // app of pages only could be built: that build's order (pages first) must leave every request of an app that exists as it was.
   // Its pages joining the solution are the only requests added since (see above); its publish carries the write witness (see above).
-  applyExistingPagesOnly: { calls: 35, sha: 'eccc7b19590487b11a7e7251d2463e171e0678858d0b70752a66d05672f9b063' },
-  applyExistingPagesInTwoAreas: { calls: 35, sha: '10bb7b8af9c3f78711e2ac81b109ab7574fd4f1c2c46b8cba720dc6f2e921291' },
-  applyExistingPagesBesideEmpty: { calls: 32, sha: 'fc9e92af84ca030fc412bc88a972a89b3686ee640eedfa84edf52e3bd5fff33e' },
+  applyExistingPagesOnly: { calls: 36, sha: 'ca111e03b90ecf0b5e4054d47d90317f961373a1c125f223c62f800a23e500e0' },
+  applyExistingPagesInTwoAreas: { calls: 36, sha: '9b64bdc581dc1787e6b5646834d1ce888becb70bcc142e5abf40da1c770f1636' },
+  applyExistingPagesBesideEmpty: { calls: 33, sha: '21f7d6b6ab8f4e5fa19429ab71f04b661389087539e752d3cfe8be0520dfdaf0' },
   dryExistingPagesOnly: { calls: 2, sha: '4234a3bee2b8281a5346821c9eae1218743fae1213c841574d43e43b08e23698' },
   // A NEW app whose navigation is pages only, built by creating its pages first (no earlier release built one): every request of that order.
-  applyNewPagesOnly: { calls: 26, sha: 'd061c6447aadc8645249fa60d1bcd865c6429fdd3ff3ae7f16960b29ea3446c9' },
+  applyNewPagesOnly: { calls: 27, sha: '4dc872589b101c9376ff386bc95ccd71ac5ac1a5e23656e0b2529bb9bd6bfdd7' },
 };
 
 // What was asked of the environment. The app step's lookup that finds no app is followed by a listing of the workspace's own files, for an app an
@@ -724,7 +724,7 @@ test('a new app whose navigation is pages only is built with exactly these reque
     const env = pagesEnvironment({ existing: false });
     await runSdkBuild(specFor(shape), { sdk: env.sdk, apply: true, env: 'https://contoso.example', appDir, genpage: pageBackend(), phases: withPages });
     assert.deepStrictEqual(asked(env.calls).map(([name, kind]) => (name === 'queryRecords' || name === 'findArtifact' || name === 'createArtifact' || name === 'pushArtifact' ? `${name}(${kind})` : name)), [
-      'findArtifact(app)', 'queryRecords(solution)', 'queryRecords(publisher)', 'createSolution', 'queryRecords(organization)', 'dataverse.get', 'createTable',
+      'findArtifact(app)', 'dataverse.get', 'queryRecords(solution)', 'queryRecords(publisher)', 'createSolution', 'queryRecords(organization)', 'dataverse.get', 'createTable',
       'queryRecords(webresource)', 'createWebResource', 'addSolutionComponent', 'findArtifact(app)',
       // The page table's component type is read before the first page is written; each page joins the solution once it is written and recorded.
       'queryRecords(webresource)', 'dataverse.get', 'createWebResource', 'queryRecords(solution)', 'addSolutionComponent', 'addSolutionComponent', 'updateWebResource', 'addSolutionComponent', 'addSolutionComponent', 'addSolutionComponent',

@@ -23,6 +23,8 @@ test('sample data through the engine: the phase\'s own steps, lines, inserts and
   assert.ok(!vectors.plans.securedWithDataModel.viaOp.steps.some((s) => s.label === 'secured columns before sample data'));
   for (const scenario of vectors.scenarios) {
     assert.deepEqual(scenario.viaOp, scenario.direct, scenario.name);
+    // Before the phase it asks once who has the collection names, and not where the build did so already.
+    assert.deepEqual(scenario.names, scenario.dataModelInRun ? { reads: 0, first: false } : { reads: 1, first: true }, scenario.name);
     assert.deepEqual(scenario.held.viaOp, scenario.held.direct, `${scenario.name}: the environment holds the same rows`);
   }
   const s = byName(vectors);

@@ -62,7 +62,7 @@ module.exports = {
       const line = (text) => ports.environment.line(text);
       const call = phaseCall({ spec, sdk, provision, dataModelInRun, seeded, origin, line });
       // A build asked already, before it made its tables.
-      if (!dataModelInRun) await checkCollectionNames({ spec, makesTables: false, addsRows: true, provision, warn: (text) => line(`${text}\n`) });
+      if (!dataModelInRun) await checkCollectionNames({ spec, makesTables: false, addsRows: true, provision, alone: true, warn: (text) => line(`${text}\n`) });
       await sampleDataPhase(call, { runner: steps, result: { created: { records: own } }, dataModel });
       Object.assign(records, own);
       // Counts only: the ids stay in the host's `records`, which may hold as many as there are rows.

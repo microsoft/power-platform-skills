@@ -140,14 +140,14 @@ test('the build reads the privilege map by the documented all-tables route, exac
   }
 });
 
-test('the stock command line\'s persona apply reads the privilege map as requests 7 (v9.2, admission) and 59 (v9.0, before the replacement)', () => {
+test('the stock command line\'s persona apply reads the privilege map as requests 7 (v9.2, admission) and 60 (v9.0, before the replacement)', () => {
   const sent = recordedRoutes([STOCK_CLI]);
   // One record per request string, in order: request n (one-based) is sent[n - 1].
   assert.equal(sent.length, require(STOCK_CLI).requests.length);
   const MAP = { verb: 'GET', segments: [{ name: 'EntityDefinitions', key: null }], query: [['$select', 'LogicalName,Privileges']] };
   assert.deepEqual(recordOf(sent[6]), { ...MAP, version: 'v9.2' }, 'request 7');
-  assert.deepEqual(recordOf(sent[58]), { ...MAP, version: 'v9.0' }, 'request 59');
-  assert.deepEqual(recordOf(sent[59]).segments.map((s) => s.name), ['roles', 'Microsoft.Dynamics.CRM.ReplacePrivilegesRole'], 'request 60 replaces the privileges');
+  assert.deepEqual(recordOf(sent[59]), { ...MAP, version: 'v9.0' }, 'request 60');
+  assert.deepEqual(recordOf(sent[60]).segments.map((s) => s.name), ['roles', 'Microsoft.Dynamics.CRM.ReplacePrivilegesRole'], 'request 61 replaces the privileges');
   // The comma is accepted literally or percent-encoded, and nothing else differs.
   assert.deepEqual(recordOf({ method: 'GET', route: '/EntityDefinitions?$select=LogicalName,Privileges' }), recordOf({ method: 'GET', route: '/EntityDefinitions?$select=LogicalName%2CPrivileges' }));
 });

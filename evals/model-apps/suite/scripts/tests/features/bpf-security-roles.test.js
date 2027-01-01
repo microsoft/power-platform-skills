@@ -702,9 +702,9 @@ test('an unchanged rebuild of a persona with a process flow sends no privilege w
   assert.deepStrictEqual(privilegeWrites(again), []);
   assert.ok(again.result.created.bpfRoleGrants[FLOW.name], 'the flow is still reported as given to the persona');
   // The tables read by name at admission, and the flow's read back by its id, are what the SDK works its requests out from, and are not read
-  // once more for a role that holds it all: with two tables, as many reads as 2.30.0 made of the same rebuild, and the one of the tables' ids
-  // when the grants end.
-  assert.strictEqual(again.sent.filter((r) => r.method === 'GET').length, 25, again.sent.map((r) => `${r.method} ${r.path}`).join('\n'));
+  // once more for a role that holds it all: with two tables, as many reads as 2.30.0 made of the same rebuild, the one of the tables' ids
+  // when the grants end, and the one of the collection names before it makes a table.
+  assert.strictEqual(again.sent.filter((r) => r.method === 'GET').length, 26, again.sent.map((r) => `${r.method} ${r.path}`).join('\n'));
 });
 
 test('a role that holds the persona\'s set but not its flow\'s access is only given that access, with no key', async () => {

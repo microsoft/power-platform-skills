@@ -66,6 +66,10 @@
         "arg2.warn": "lent"
       }
     },
+    "environment.checkCollectionNames": {
+      "args": 2,
+      "lent": {}
+    },
     "environment.checkLegacyConfigurationPair": {
       "args": null,
       "lent": {}

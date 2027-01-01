@@ -1380,12 +1380,17 @@ function createLifecycleOrg(options = {}) {
     if (typed) {
       const kind = typed[1];
       if (kind === 'entity') return { id: bare(c.entityid || c.MetadataId), type: 1 };
+      // An instance of a table made here adds that table, whatever id it says (live-verified).
+      if (!SYSTEM_TABLES[kind] && metadata.tables.has(kind)) return { id: bare(metadata.tables.get(kind).MetadataId), type: 1 };
       const info = SYSTEM_TABLES[kind];
       if (!info || !APP_COMPONENT_TYPES[kind]) throw new Unmodelled(`an app component of type ${kind}`);
       return { id: bare(c[info.id]), type: APP_COMPONENT_TYPES[kind] };
     }
     const ref = /^([A-Za-z_]\w*)\(([^)]+)\)$/.exec(String(c['@odata.id'] || ''));
     if (!ref) throw new Unmodelled(`an app component ${JSON.stringify(c)}`);
+    // By a collection name that several tables have the newest is added, whatever the id says (live-verified).
+    const named = [...metadata.tables.values()].filter((t) => t.EntitySetName === ref[1]).sort((a, b) => Date.parse(a.CreatedOn) - Date.parse(b.CreatedOn));
+    if (named.length > 1) return { id: bare(named.at(-1).MetadataId), type: 1 };
     const info = infoOfSet(ref[1]);
     return { id: bare(ref[2]), type: (info && APP_COMPONENT_TYPES[info.logical]) || 1 };
   }

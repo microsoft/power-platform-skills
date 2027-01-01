@@ -415,7 +415,7 @@ const provisionDocument = () => ({
 });
 const provisionWorld = () => ({ environment: {
   emit: () => {},
-  checkLocalizedLabelLanguages: async () => {},
+  checkLocalizedLabelLanguages: async () => {}, checkCollectionNames: async () => {},
   provisionSolution: async () => {},
   provisionDataModel: async () => ({
     entities: { cto_ticket: { logicalName: 'cto_ticket', entitySetName: 'cto_tickets', metadataId: '00000000-0000-4000-8000-000000000002' } },
