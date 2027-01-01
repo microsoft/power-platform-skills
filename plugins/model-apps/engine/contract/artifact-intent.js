@@ -434,7 +434,7 @@ function compileFormIntent(spec, formSpec, opts) {
         // reachable through the API - only the form placement is withheld.
         if (NON_FORM_RENDERABLE_TYPES.has(c.type)) continue;
         // Dataverse refuses to save a Quick Create form that holds a File column (400 0x80040203, live), and the build stopped there with a form
-        // nobody had laid out. Its answer for an Image column was not measured, so that one is still placed; so is a File an explicit layout lists.
+        // nobody had laid out. It takes an Image column there (live), so that one is placed; so is a File an explicit layout lists, which the check of the spec warns of.
         if (refusedOnForm(formType, c.type)) continue;
         cells.push(autoCell(c.schemaName.toLowerCase(), { isRequired: c.required === true }));
       }

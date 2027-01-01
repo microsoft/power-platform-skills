@@ -154,6 +154,10 @@ test('the check of the spec, which a build prints too, names the File columns a 
   assert.deepStrictEqual(said({ formType: 'QuickCreate' }), ["form 'Item': Dataverse does not take a File column on a Quick Create form, so the generated layout leaves out new_Contract, new_Scan. Users add the file on the Main form, once the row is saved."]);
   assert.deepStrictEqual(said({ formType: 'QuickCreate' }, []), []);
   for (const form of [{ formType: 'Main' }, {}, { formType: 'QuickCreate', tabs: [{ label: 'General', sections: [{ label: 'D', fields: ['new_name'] }] }] }]) assert.deepStrictEqual(said(form), [], JSON.stringify(form));
+  // One the author lists is left to them, and said before anything is written: Dataverse refuses the form after the tables.
+  const listed = (formType, ...fields) => said({ formType, layout: 'explicit', tabs: [{ label: 'General', sections: [{ label: 'D', fields }] }] });
+  assert.deepStrictEqual(listed('QuickCreate', 'new_name', { name: 'new_Scan', readOnly: true }), ["form 'Item': field 'new_scan' is a File column, which Dataverse does not take on a Quick Create form, so the build stops when it saves this form, after the tables. Leave it out: users add the file on the Main form, once the row is saved."]);
+  assert.deepStrictEqual(listed('Main', 'new_name', 'new_Scan'), []);
 });
 
 test('NON_FORM_RENDERABLE_TYPES is keyed by App Spec type name, matching entity.columns[].type', () => {
