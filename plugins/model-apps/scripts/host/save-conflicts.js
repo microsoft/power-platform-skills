@@ -1,6 +1,6 @@
 'use strict';
 // The files of the saves the service refused (engine/features/app/save-conflict.js has what they are for): <workspace>/save-conflicts, one file per
-// conflict, and the SDK's workspace copy each is about. A build that meets no conflict asks once whether the folder is there, and does nothing else.
+// conflict, and the SDK's workspace copy each is about. A build that meets no conflict only asks whether the folder is there.
 //
 // The SDK keeps an artifact's copy in <workspace>/<folder>/<id>.json and what it knows of it beside, in .metadata:
 //   .metadata/apps/<id>.meta.json   { "etag": "W/\"5357\"", "languageCode": 1033, "projectionVersion": 9, "siblingEtags": { ... }, ... }
@@ -54,7 +54,8 @@ function saveConflictStore(workspaceDir) {
       store.remove(aside);
       return ours ? null : { kept: null };
     },
-    displaced: (type) => everything().filter((name) => DISPLACED.test(name) && DISPLACED.exec(name)[1] === type).sort().map((name) => withText({ name, id: DISPLACED.exec(name)[2] })).filter((one) => one.text !== null),
+    // By the name alone, as far as it says: a copy of another artifact is not read, so one that cannot be read is no matter of this build.
+    displaced: (type, id) => everything().filter((name) => { const at = DISPLACED.exec(name); return at && at[1] === type && (id === undefined || at[2].toLowerCase() === String(id).toLowerCase()); }).sort().map((name) => withText({ name, id: DISPLACED.exec(name)[2] })).filter((one) => one.text !== null),
   });
   return store;
 }

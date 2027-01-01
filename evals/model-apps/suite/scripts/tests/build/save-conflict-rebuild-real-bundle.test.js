@@ -320,6 +320,18 @@ test('only the copy that was written down is moved away: one that another build 
   assert.deepEqual([fs.existsSync(copy), kept()], [false, ['newest']]);
 });
 
+test('a copy of another artifact that cannot be read stops nobody who knows its own id', (t) => {
+  const dir = makeTempDir('save-conflict-aside-');
+  const [mine, other] = [randomUUID(), randomUUID()];
+  fs.mkdirSync(path.join(dir, 'save-conflicts'));
+  for (const id of [mine, other]) fs.writeFileSync(path.join(dir, 'save-conflicts', `app.${id}.${randomUUID()}.copy`), id);
+  const read = fs.readFileSync;
+  t.mock.method(fs, 'readFileSync', (file, ...rest) => { if (String(file).includes(other)) throw Object.assign(new Error('EACCES'), { code: 'EACCES' }); return read(file, ...rest); });
+  const store = saveConflictStore(dir);
+  assert.deepEqual(store.displaced('app', mine.toUpperCase()).map((one) => one.text), [mine]);
+  assert.throws(() => store.displaced('app', other), { code: 'EACCES' });
+});
+
 test('a copy that stands aside stops the build that is about to use it, by name, and no other', async () => {
   const at = world();
   await at.build(spec());

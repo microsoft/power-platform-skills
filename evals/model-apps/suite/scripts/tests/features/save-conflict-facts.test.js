@@ -159,7 +159,7 @@ function records({ texts = [], keep = (text) => text, approved, ours = { descrip
   const store = {
     list: () => [...files].map(([name, text]) => ({ name, type: 'app', id: 'a1', text })),
     add: (type, id, text) => { const name = `added-${files.size}`; files.set(name, keep(text)); return name; },
-    remove: (name) => files.delete(name), fileOf: (name) => name, header: () => ({ version: at.version }), moveAway: () => { at.moved += 1; return other; }, displaced: () => aside.map((id) => ({ name: `${id}.copy`, id, text: '{}' })),
+    remove: (name) => files.delete(name), fileOf: (name) => name, header: () => ({ version: at.version }), moveAway: () => { at.moved += 1; return other; }, displaced: (type, id) => aside.filter((one) => id === undefined || one.toLowerCase() === id.toLowerCase()).map((one) => ({ name: `${one}.copy`, id: one, text: '{}' })),
   };
   const sdk = { getArtifact: async () => at.ours, fetchArtifact: async () => ({}), diffArtifact: async () => ({ changes: Object.keys(at.ours).filter((key) => JSON.stringify(theirs[key]) !== JSON.stringify(at.ours[key])).map((key) => ({ pointer: `/${key}`, type: 'modified', oldValue: theirs[key], newValue: at.ours[key] })) }) };
   at.guard = () => createSaveConflicts(store, { environment: 'https://contoso.crm.dynamics.com', approved: at.approved, sha256Hex: (text) => createHash('sha256').update(text).digest('hex'), clearFolder: 'clear it', flags, warn: warn === undefined ? (text) => at.warned.push([text, files.size]) : warn }).guard(sdk, 'app', 'a1', { key: 'app:desk', label: 'The app', about: {} });
@@ -254,15 +254,24 @@ test('an edited copy of the app that the fetch kept is taken before this run edi
   }
 });
 
-test('a run looks for the folder of the records once, at its first use, and knows one it has made itself', async () => {
+test('a run looks for the folder of the records at every use until it is there: another build of the workspace may have made it meanwhile', async () => {
   let looks = 0;
-  const run = { spec: { app: { uniqueName: 'desk' } }, opts: { apply: true, env: 'https://contoso.crm.dynamics.com' }, provision: {}, ports: { saveConflicts: { any: () => { looks += 1; return false; }, open: () => ({ takeCopy: async () => true, refuseDisplaced: () => {}, waiting: () => [{ id: 'v1', about: { table: 'cnf_loan' } }] }) }, leases: { workspaceOf: () => 'folder' } } };
+  let there = false;
+  const run = { spec: { app: { uniqueName: 'desk' } }, opts: { apply: true, env: 'https://contoso.crm.dynamics.com' }, provision: {}, ports: { saveConflicts: { any: () => { looks += 1; return there; }, open: () => ({ takeCopy: async () => true, refuseDisplaced: () => {}, waiting: () => [{ id: 'v1', about: { table: 'cnf_loan' } }] }) }, leases: { workspaceOf: () => 'folder' } } };
   setupSaveConflicts(run);
   assert.equal(looks, 0);
-  for (let i = 0; i < 2; i++) { await run.saveConflicts.app('a1', 'Desk').check(); run.saveConflicts.refuseDeclared('v1', 'Active'); await run.saveConflicts.takeWaitingApp('a1', 'Desk'); assert.deepEqual(run.saveConflicts.waitingViews('cnf_loan'), []); }
-  assert.equal(looks, 1);
-  assert.equal(await run.saveConflicts.takeView({ code: 'LOCAL_EDITS_WOULD_BE_LOST', type: 'view', id: 'v1' }, 'cnf_loan'), true);
-  assert.deepEqual([run.saveConflicts.waitingViews('cnf_loan'), looks], [['v1'], 1]);
+  await run.saveConflicts.takeWaitingApp('a1', 'Desk');
+  run.saveConflicts.refuseDeclared('v1', 'Active');
+  assert.deepEqual([run.saveConflicts.waitingViews('cnf_loan'), looks], [[], 3]);
+  // Another app's build meets a conflict of a view both use, and takes the server's copy: this run must not save over it.
+  there = true;
+  assert.throws(() => run.saveConflicts.refuseDeclared('v1', 'Active'), { code: 'save-conflict' });
+  assert.deepEqual([run.saveConflicts.waitingViews('cnf_loan'), looks], [['v1'], 4], 'and once it is there, that is known');
+  // One this run has made itself is there without a look.
+  const own = { ...run, ports: { ...run.ports, saveConflicts: { ...run.ports.saveConflicts, any: () => { throw new Error('no look'); } } } };
+  setupSaveConflicts(own);
+  assert.equal(await own.saveConflicts.takeView({ code: 'LOCAL_EDITS_WOULD_BE_LOST', type: 'view', id: 'v1' }, 'cnf_loan'), true);
+  assert.deepEqual(own.saveConflicts.waitingViews('cnf_loan'), ['v1']);
 });
 
 test('an unfinished app being finished keeps its own way with a refused save, and is held to a waiting conflict all the same', async () => {

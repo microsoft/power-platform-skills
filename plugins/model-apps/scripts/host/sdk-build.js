@@ -221,7 +221,7 @@ function nodeWriterPorts() {
       }
       return require('../../engine/state/first-build-tables.js').openFirstBuildTables({ ...node, account: require('./first-build-account.js') }, opts);
     } }),
-    // One look at the folder for a build that meets no conflict; the module is loaded for one that does.
+    // One stat of the folder each time a save could meet a conflict; the module is loaded for a build that does.
     saveConflicts: Object.freeze({
       any: (workspaceDir) => require('../../engine/features/app/save-conflict-note.js').hasFolder(files, workspaceDir),
       open: (...args) => require('./save-conflicts.js').openSaveConflicts(...args),

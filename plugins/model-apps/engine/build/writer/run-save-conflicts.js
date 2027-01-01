@@ -18,16 +18,16 @@ function setupSaveConflicts(run) {
   let opened = null;
   const conflicts = () => opened || (opened = port.open({ workspaceDir, environment: opts.env, approved: opts.authorizedOverwrite, warn: opts.warn, flags: opts.allowDestructive === true ? '--allow-destructive ' : '' }));
   const possible = !!(port && workspaceDir && opts.env);
-  // Looked at once in a run, at its first use: a build that meets no conflict asks the disk no more than that.
-  let there = null;
+  // Looked at again at each use while there is none: the build of another app in this workspace may write down a conflict of a view both use at any
+  // moment. One look is one stat of the folder, and nothing is read or loaded for it.
+  let there = false;
   const any = () => {
     if (!possible) return false;
-    if (there !== null) return there;
+    if (there) return true;
     try { there = port.any(workspaceDir); return there; } catch (error) {
       throw require('../../features/app/save-conflict.js').folderUnreadable(`save-conflicts in ${workspaceDir}`, error);
     }
   };
-  const isWaiting = (id) => any() && conflicts().waiting('view').some((one) => String(one.id).toLowerCase() === String(id).toLowerCase());
 
   // One guard per save, whose three calls do nothing until there is a conflict.
   const guardOf = (type, id, about) => {
@@ -52,8 +52,9 @@ function setupSaveConflicts(run) {
   run.saveConflicts = Object.freeze({
     /** A view the spec declares goes another way than the default views' columns, where nothing checks it against a waiting conflict yet. */
     refuseDeclared(id, name) {
-      if (any()) conflicts().refuseDisplaced('view', (other) => String(other).toLowerCase() === String(id).toLowerCase());
-      if (!isWaiting(id)) return;
+      if (!any()) return;
+      conflicts().refuseDisplaced('view', id);
+      if (!conflicts().waiting('view').some((one) => String(one.id).toLowerCase() === String(id).toLowerCase())) return;
       throw new BuildHalt(`Take the view "${name}" out of the spec's views and run the same command again: that build settles the change of this default view (${id}) that an earlier save met, or shows it. Then declare the view again. It was not changed: a view the spec declares itself cannot be checked against that change yet.`, { phase: 'views', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
     },
     // A 412 while an unfinished app is being finished is that guard's (features/app/unfinished-app.js): it keeps the change, and the next run asks. A
@@ -66,7 +67,7 @@ function setupSaveConflicts(run) {
     /** After a fetch that kept an edited copy, because the server has not moved: this run's edits would go over it. Only where a conflict may wait. */
     takeWaitingApp: async (id, name) => any() && (await take('app', id, { name })),
     /** The default views of `table` a conflict is waiting for. Stops for one of them whose copy stands aside; where its table cannot be told, it may be one. */
-    waitingViews: (table) => (any() ? (conflicts().refuseDisplaced('view', (id, copy) => !copy || !copy.entityLogicalName || String(copy.entityLogicalName).toLowerCase() === table), conflicts()).waiting('view').filter((one) => one.about.table === table).map((one) => one.id) : []),
+    waitingViews: (table) => (any() ? (conflicts().refuseDisplaced('view', undefined, (copy) => !copy || !copy.entityLogicalName || String(copy.entityLogicalName).toLowerCase() === table), conflicts()).waiting('view').filter((one) => one.about.table === table).map((one) => one.id) : []),
     /** Whether `error` is the SDK's refusal to replace a view's edited copy, and the copy was put aside. */
     takeView: async (error, table) => isKept(error, 'view') && (await take('view', error.id, { table })),
     takeViewCopy: (id, table) => take('view', id, { table }),

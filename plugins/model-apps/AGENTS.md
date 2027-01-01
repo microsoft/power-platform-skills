@@ -1051,7 +1051,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   - A default view saved again after a conflict is held, and its publication accounted for, as the enrichment's own (`default-view-enrich-step.js`).
   - Only ENOENT means that there is no folder of records; any other error stops before the save.
   - A record goes only after a save that was checked against it. A third writer is one more 412, one more record and one more stop, never a retry in the same run.
-  - A build without a conflict asks once whether the folder exists: no hash, no disk write, no extra request. A dry run names what waits (`waitingNote`).
+  - A build without a conflict only asks the disk whether the folder exists, at each place a save could meet one, since another build of the workspace may make it at any moment: no hash, no disk write, no extra request. A dry run names what waits (`waitingNote`).
   - Views and forms the spec declares still keep the edited copy (`LOCAL_EDITS_WOULD_BE_LOST` on the next run); a host without the `saveConflicts` port does so for the app and the default views as well.
   **A navigation Dataverse would refuse stops the build before it writes anything.** A new app is created in the
   app-shell phase with the navigation the spec gives it MINUS its page entries (`appDef` with `omitUnbuiltPages`: a page

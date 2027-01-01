@@ -10,7 +10,7 @@
 //
 // WHO made the unsaved edit is never decided, so a copy an older version left behind is taken in the same way (`takeCopy`).
 //
-// Nothing here runs without a conflict: a build that meets none asks once whether the folder of these records exists (host/save-conflicts.js).
+// Nothing here runs without a conflict: a build that meets none only asks the disk whether the folder of these records exists (host/save-conflicts.js).
 //
 // One record is one file, made exclusively and never changed: <workspace>/save-conflicts/<type>.<id>.<random>.json
 //   { "version": 1, "environment": "https://contoso.crm.dynamics.com", "type": "app", "id": "<guid>", "about": { "name": "Loan Desk", "table": null },
@@ -30,7 +30,7 @@ const folderUnreadable = (folder, error) => new BuildHalt(`Free the folder ${fol
 /**
  * @param {object} store scripts/host/save-conflicts.js: folder, list(type, id?) -> [{ name, type, id, text }], add(type, id, text) -> name, remove(name),
  *   header(type, id) -> { version, parser, language } of the workspace copy or null, moveAway(type, id, accept) -> null when the copy was the
- *   accepted one and is gone, else { kept } with the file it is kept in, or null when it stands in its place again; displaced(type) -> [{ name, id, text }]
+ *   accepted one and is gone, else { kept } with the file it is kept in, or null when it stands in its place again; displaced(type, id?) -> [{ name, id, text }]
  *   of such files; fileOf(name) -> the file as a message names it
  * @param {{ environment: string, approved?: Set<string>, sha256Hex: (text: string) => string, clearFolder: string, warn?: Function, flags?: string }} context
  *   `flags`: what else the run that meets a stop was given and needs again, as it is typed ('--allow-destructive ')
@@ -78,20 +78,19 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
   }
 
   /**
-   * Stops a run that is about to use an artifact (`uses(id, copy)`) whose copy was moved away and is not back in its place, and names the file. One that is
+   * Stops a run that is about to use an artifact (its `id`, or `uses(copy)` where no id is known yet) whose copy was moved away and is not back in its place, and names the file. One that is
    * written down is done with: the run that moved it was interrupted. The copies of other artifacts are another build's matter.
    */
-  function refuseDisplaced(type, uses) {
+  function refuseDisplaced(type, id, uses = () => true) {
     const left = [];
-    for (const { name, id, text } of read(() => store.displaced(type))) {
+    for (const { name, id: one, text } of read(() => store.displaced(type, id))) {
       let copy = null;
       try { copy = JSON.parse(text); } catch { /* somebody's all the same */ }
-      if (!uses(id, copy)) continue;
-      if (copy && recordsOf(type, id).some((one) => canonical(one.local) === canonical(copy))) store.remove(name); else left.push(name);
+      if (!uses(copy)) continue;
+      if (copy && recordsOf(type, one).some((record) => canonical(record.local) === canonical(copy))) store.remove(name); else left.push(name);
     }
     if (left.length) throw unusable(left, 'another copy of the same may stand in its place by now');
   }
-  const sameId = (id) => (other) => String(other).toLowerCase() === String(id).toLowerCase();
 
   /**
    * What saving the workspace copy now would lose: { lost, dropped, approval, names }, or null when no conflict is waiting for the artifact. A save that
@@ -131,7 +130,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     let [checked, dropped] = [[], []];
     return Object.freeze({
       async check() {
-        refuseDisplaced(type, sameId(id));
+        refuseDisplaced(type, id);
         const verdict = await judge(sdk, type, id, key);
         [checked, dropped] = verdict ? [verdict.names, verdict.dropped] : [[], []];
         if (verdict && verdict.lost.length && !approved.has(verdict.approval)) throw lossHalt(label, verdict);
