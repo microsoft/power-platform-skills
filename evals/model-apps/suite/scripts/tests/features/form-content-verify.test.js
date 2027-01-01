@@ -182,6 +182,8 @@ test('a sub-grid only autoSubgrids adds is a warning, and the fields of a layout
 
 // What a build's own verify is handed: what the requests that left carried, and how each was answered. `send(body, answer, more)` is one of them.
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';
+// A refusal as the plugin's HTTP client hands it on: with its own account of the sends of that write (transport/http-client.js HTTP_SEND_HISTORY).
+const refused = (status, earlierAmbiguous = false) => ({ status, body: Object.defineProperty({ error: { code: '0x80040203' } }, Symbol.for('power-platform-skills.http-send-history'), { value: { sends: 1, earlierAmbiguous } }) });
 function ledger() {
   const writes = createFormWrites();
   const def = {};
@@ -210,7 +212,7 @@ test('in a build: only FormXML the service saved counts, by the id the request o
   assert.equal(keys(), undefined);
   for (const write of [
     [{ isdefault: true }], [{ name: 'Ticket', description: 'x' }], // the form was made the default, or renamed
-    [{ formxml: WHOLE }, { status: 403 }], [{ formxml: WHOLE }, null], [{ formxml: WHOLE }, { status: 202 }],
+    [{ formxml: WHOLE }, refused(403)], [{ formxml: WHOLE }, null], [{ formxml: WHOLE }, { status: 202 }],
     [{ formxml: WHOLE }, { status: 204 }, { url: `${API}/systemforms(${CARD})` }], [{ formxml: WHOLE }, { status: 204 }, { url: `${API}/savedqueries(${ID})` }],
     [{ formxml: WHOLE }, { status: 200 }, { verb: 'get' }],
   ]) assert.equal(keys(write), undefined, JSON.stringify(write[2] || write[1] || write[0]).slice(0, 80));
@@ -221,7 +223,7 @@ test('in a build: only FormXML the service saved counts, by the id the request o
     [{ formxml: WHOLE }, { status: 204, headers: { 'OData-EntityId': `${API}/systemforms(${ID})` } }, post],
   ]) assert.deepEqual(keys(write), [GRID_KEY], JSON.stringify(write[2] || {}));
   assert.deepEqual(keys([{ formxml: WHOLE }], [{ formxml: without.grid }]), [], 'the last one saved');
-  assert.deepEqual(keys([{ formxml: WHOLE }], [{ formxml: without.grid }, { status: 400 }]), [GRID_KEY], 'a refused one changes nothing');
+  assert.deepEqual(keys([{ formxml: WHOLE }], [{ formxml: without.grid }, refused(400)]), [GRID_KEY], 'a refused one changes nothing');
 });
 
 test('a write is handed back as it is, and nothing that fails while it is noted reaches it', async () => {
@@ -235,6 +237,13 @@ test('a write is handed back as it is, and nothing that fails while it is noted 
       assert.equal(writes.of(0) && Boolean(writes.of(0).unreadable), body === broken ? true : body && answer && (await Promise.resolve(answer).catch(() => null)) ? false : undefined);
     }
   }
+});
+
+test('an answer that cannot be listened to is handed back too, and takes the verdict', () => {
+  const { writes } = ledger();
+  const answer = Object.defineProperty(Promise.resolve({ status: 204 }), 'then', { get() { throw new Error('no'); } });
+  assert.equal(writes.hear('patch', [`${API}/systemforms(${ID})`, { formxml: WHOLE }], answer), answer);
+  assert.equal(writes.of(0).unreadable, true);
 });
 
 test('in a build: what it sent and verify cannot read takes the verdict, and nothing else', async () => {
@@ -257,10 +266,11 @@ test('in a build: what it left out never fails, and is said once: here only wher
 test('in a build: a part that a later write of its own no longer carried, or may have replaced, is named in a warning and does not fail', async () => {
   const later = (...args) => judge({ first: without.grid, inline: true, writes: writesFor(WHOLE, ({ send }) => { for (const write of args) send(...write); }) });
   only(await later([{ formxml: without.grid }]), 'warned', /the sub-grid of new_task was sent and is not on the form: when this build wrote the form again later, it was no longer there/);
-  for (const lost of [null, { status: 500 }, { status: 412 }, { status: 408 }]) only(await later([{ formxml: WHOLE }, lost]), 'warned', /the sub-grid of new_task was sent .* got no clear answer and may have replaced it/);
+  // The last three: refused now, and sent before with no clear answer, or with no account of that.
+  for (const lost of [null, { status: 500 }, refused(412), refused(408), refused(429, true), { status: 429 }, { status: 403, body: 'no' }]) only(await later([{ formxml: WHOLE }, lost]), 'warned', /the sub-grid of new_task was sent .* got no clear answer and may have replaced it/);
   only(await later([{ formxml: WHOLE }, null], [{ formxml: WHOLE }]), 'failed', NAMES.grid); // the one after it was saved
   only(await later([{ formxml: WHOLE }]), 'failed', NAMES.grid); // its roles or its order, which carry the whole form
-  only(await later([{ formxml: WHOLE }, { status: 403 }]), 'failed', NAMES.grid);
+  for (const status of [400, 403, 429]) only(await later([{ formxml: WHOLE }, refused(status)]), 'failed', NAMES.grid);
 });
 
 test('in a build: a published answer that is late is asked for again, at most three times, and never fails', async () => {

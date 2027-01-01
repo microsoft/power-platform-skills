@@ -32,7 +32,6 @@ const { makeThrottleBudget, waitDoesNotFit } = require('../transport/throttle-bu
 const { finalOutcomesOf } = require('../support/push-facts.js');
 const { DESTRUCTIVE_APPROVAL_FILE } = require('./apply-approvals.js');
 const { destructivePreflight } = require('./apply-preflight.js');
-const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes'); // transport/sdk-session.js: the session's own place for what a build keeps of its writes
 // Loaded at the first call that needs them, as the entry loaded them.
 const { commandStateMode, createCommandStatePublicationObserver } = lazyFunctions(() => require('../features/commands/command-state-run.js'));
 const { specTables } = lazyFunctions(() => require('../managed/table-publish.js'));
@@ -221,8 +220,9 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // A --stage data apply (STAGES.data) excludes the pages phase, so it must not trigger.
   const appliedPagesPhase = opts.apply && (opts.phases || PHASES).includes('pages');
   const mustVerifyPages = hasImplementedPages && appliedPagesPhase;
-  // A verify at the end of this invocation (below) judges what the build sent for its forms: only then does anything listen to the sessions, each attempt anew.
-  const listening = opts.apply && deps.verify && (opts.verify || mustVerifyPages) ? [deps.sdk, deps.provisionSdk].map((session) => session && session[REFUSED_WRITES]).filter(Boolean) : [];
+  // A verify at the end of this invocation (below) judges what the build sent for its forms, so each attempt is handed a list of its own to keep that in. The writer
+  // puts it on the sessions it runs over (build/writer/steps.js): on the command's route those are opened in the attempt's lease, and are not known here.
+  const verifyFollows = Boolean(opts.apply && deps.verify && (opts.verify || mustVerifyPages));
   let formWrites;
   let r;
   // How many waits the HTTP client has been refused by the budget (engine/transport/throttle-budget.js, `declined`): the count at the start of a run of the phases says whether one happened in it.
@@ -254,11 +254,10 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
           throw halt;
         }
       }
-      if (listening.length) formWrites = require('../features/forms/form-writes.js').createFormWrites();
-      for (const slot of listening) slot.formWrites = formWrites;
+      if (verifyFollows) formWrites = require('../features/forms/form-writes.js').createFormWrites();
       r = await runBuild(spec, {
         publicationBarrier,
-        ...(bindingGroups ? { bindingGroups } : {}),
+        ...(bindingGroups ? { bindingGroups } : {}), ...(formWrites ? { formWrites } : {}),
         ...(deps.sendObserver ? { sendObserver: deps.sendObserver } : {}), ...(deps.publicationSettle ? { publicationSettle: deps.publicationSettle } : {}), // a test's read-back pacing (sdk-build.js)
         // The client's workflow effect gate the test seam's old host hands (host/deferred-workflow-gate.js), bound to this store.
         ...(deps.workflowEffectGate ? { workflowEffectGate: deps.workflowEffectGate } : {}),
@@ -433,8 +432,6 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       if (journal) journal.close({ status: 'halt', phase: halted && halted.phase, code: halted && halted.code, recoverable: !!(halted && halted.recoverable), message: String((halted && halted.message) || halted), ...counts });
       if (rooted) await deps.complete({ r: null, thrown: { error: halted } }); // the root ends; a failed end is recorded on the halt
       throw halted;
-    } finally {
-      for (const slot of listening) slot.formWrites = null;
     }
   }
   // #559: a dry run closes with what an apply would DO (build-console.js printDryRunSummary).

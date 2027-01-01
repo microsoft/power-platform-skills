@@ -396,7 +396,7 @@ function planFor(spec, opts) {
 
 return planFor;
 }
-// A session's own place for what a build keeps of its writes; `formWrites` there is what a verify to follow is handed, put there by build/apply-body.js, or nothing.
+// A session's own place for what a build keeps of its writes; `formWrites` there is what a verify to follow is handed, put there by steps.js, or nothing.
 const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes');
 const formWritesOf = (session) => (session && session[REFUSED_WRITES] ? session[REFUSED_WRITES].formWrites : null);
 

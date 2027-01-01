@@ -1,5 +1,6 @@
 'use strict';
-// What one run of a build sends for its forms, for the verify it ends with. Loaded, and kept, only where a verify follows (build/apply-body.js). Pure.
+// What one run of a build sends for its forms, for the verify it ends with. Made, for each attempt, only where a verify follows (build/apply-body.js),
+// and kept on the attempt's own sessions while it runs (build/writer/steps.js). Pure.
 
 // A write of a form as the session's client is handed it, and the body of it: an object, or its JSON text. E.g.
 //   POST  https://<org>/api/data/v9.0/systemforms                     { "formid": "<id>", "name": "Ticket", "formxml": "<form>...</form>", ... }
@@ -10,10 +11,18 @@ function formBodyOf(body) {
   const { formid, formxml } = (typeof body === 'string' ? JSON.parse(body) : body) || {};
   return { formid, formxml: formxml === undefined ? undefined : String(formxml) };
 }
-// What an answer says of the write: these refusals came before it ran; any other that is no success - a conflict, a timeout, a server's error, none at all -
-// leaves open whether it did.
+// What an answer says of the write. These refusals came before that send of it ran - but the client may have sent the same write before, and an earlier send whose answer
+// was lost may have run. So a refusal counts only with the client's own account of its sends, which it keeps on the body of a failure (transport/http-client.js
+// HTTP_SEND_HISTORY):   { sends: 2, earlierAmbiguous: true }
+// No account, or one that is in doubt, and any other answer that is no success - a conflict, a timeout, a server's error, none at all - leaves open whether it ran.
+const SEND_HISTORY = Symbol.for('power-platform-skills.http-send-history');
 const REFUSED = new Set([400, 401, 403, 404, 413, 429]);
-const outcomeOf = (answer) => { const status = answer && answer.status; return [200, 201, 204].includes(status) ? 'saved' : REFUSED.has(status) ? 'refused' : 'lost'; };
+function outcomeOf(answer) {
+  const { status, body } = answer || {};
+  if ([200, 201, 204].includes(status)) return 'saved';
+  const sends = body !== null && typeof body === 'object' ? body[SEND_HISTORY] : undefined;
+  return REFUSED.has(status) && sends && sends.earlierAmbiguous === false ? 'refused' : 'lost';
+}
 // A create that left the id to the service: { formid } in the answer, or   OData-EntityId: https://<org>/api/data/v9.0/systemforms(<id>)
 function createdIdOf(answer) {
   const headers = (answer && answer.headers) || {};
@@ -59,7 +68,7 @@ function createFormWrites() {
     heard,
     hear: (verb, args, answer) => {
       const answered = heard(verb, args);
-      if (answered) Promise.resolve(answer).then(answered, () => answered(undefined));
+      if (answered) note(() => { Promise.resolve(answer).then(answered, () => answered(undefined)); });
       return answer;
     },
     leftOut: (def, part, name, why, said) => { if (!left.has(def)) left.set(def, []); left.get(def).push({ part, name, why, said }); },

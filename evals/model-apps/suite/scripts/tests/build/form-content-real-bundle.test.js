@@ -7,6 +7,9 @@ const path = require('node:path');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec } = require('../helpers/lifecycle-harness.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { mainRun, ENVIRONMENT } = require('../helpers/engine-entry-route.js');
+const verifySpecModule = require('../../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { BUILD_STEPS } = require('../../../../../../plugins/model-apps/engine/build/writer/steps.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { requestClientOf } = require('../../../../../../plugins/model-apps/engine/transport/dataverse-requests.js');
 const { readFormParts } = require('../../../../../../plugins/model-apps/engine/features/forms/form-parts.js');
@@ -167,12 +170,84 @@ function atPublish(change) {
   return made;
 }
 
-test('a part this build sent, and the service said was saved, that neither layer has: the build ends red', { timeout: 120000 }, async () => {
-  const { harness } = atPublish((org) => { const row = formRow(org, 'Task'); if (row && row.published && [row.data, row.published].every((layer) => QUICK_VIEW.test(layer.formxml))) takeOut(row, QUICK_VIEW); });
-  const { result } = await harness.build(appSpec());
-  assert.equal(result.verify.ok, false);
-  assert.deepEqual(result.verify.missing.map((line) => line.split(' (')[0]), ['form-content:contoso_task.Task']);
-  assert.match(result.verify.missing[0], /although this build sent it: the quick view on contoso_projectid/);
+// The build command from its own entry, over an in-memory socket (helpers/engine-entry-route.js): it opens the sessions of each attempt in that attempt's lease,
+// so this is what shows that the check is there for a maker. Every other build of this file is handed its sessions (helpers/lifecycle-harness.js).
+const HANDLERS = /<events>[\s\S]*?<\/events>/i;
+async function commandBuild(t, { argv = ['--verify'], when = () => false } = {}) {
+  const orgOf = createLifecycleOrg({ origin: ENVIRONMENT });
+  let taken = 0;
+  const answer = async (req) => {
+    const row = formRow(orgOf, 'Project');
+    if (/PublishXml/.test(req.url) && row && row.published && [row.data, row.published].every((layer) => HANDLERS.test(layer.formxml)) && when(row)) { takeOut(row, HANDLERS); taken += 1; }
+    return null;
+  };
+  const { settled, run } = await mainRun(t, appSpec(), { argv: ['--publish', '--non-interactive', ...argv], orgOf, answer, modules: { './host/verify-spec.js': verifySpecModule } });
+  return { exit: settled.exitCode, verify: run.printed.payload.verify, text: run.cli.stderrText(), taken };
+}
+test('the build command: a handler it saved and that is gone from both layers fails the build; one gone before its last write of the form is a warning', { timeout: 180000 }, async (t) => {
+  const healthy = await commandBuild(t);
+  assert.deepEqual([healthy.exit, healthy.verify.ok, healthy.verify.warnings, healthy.verify.unverified], [0, true, undefined, undefined], healthy.text);
+
+  // The roles are the last thing the build writes on that form.
+  const last = (row) => /<Role /i.test(row.data.formxml);
+  const gone = await commandBuild(t, { when: last });
+  assert.ok(gone.taken > 0);
+  assert.deepEqual([gone.exit, gone.verify.ok, gone.verify.missing.length], [1, false, 1], gone.text);
+  assert.match(gone.verify.missing[0], /^form-content:contoso_project\.Project \(missing although this build sent it: the onload handler Project\.onLoad/);
+  assert.match(gone.text, /✗ form-content: contoso_project\.Project/);
+
+  const earlier = await commandBuild(t, { when: (row) => !last(row) });
+  assert.ok(earlier.taken > 0);
+  assert.deepEqual([earlier.exit, earlier.verify.ok, earlier.verify.warnings.length], [0, true, 3], earlier.text); // one for each of the three handlers
+  assert.match(earlier.verify.warnings[0], /the onload handler Project\.onLoad .* was sent and is not on the form: when this build wrote the form again later/);
+});
+
+test('the build command keeps a list for an attempt that a verify follows, and none without it', { timeout: 120000 }, async (t) => {
+  assert.deepEqual(await keptBy(() => commandBuild(t, { argv: [] })), []);
+  const kept = await keptBy(() => commandBuild(t));
+  assert.equal(kept.length, 1);
+  assert.deepEqual(appSpec().forms.map((form, i) => Boolean(kept[0].of(i))), appSpec().forms.map(() => true), 'each form it made');
+});
+
+test('an attempt that ends takes its own list off the sessions, not the one of another attempt', () => {
+  const SLOT = Symbol.for('power-platform-skills.model-apps.refused-writes');
+  const step = BUILD_STEPS.find(({ run }) => run.name === 'freshTableReadsStep');
+  const session = { [SLOT]: { retry: null, formWrites: null } };
+  const start = (formWrites) => { const attempt = {}; step.run({ apply: true, opts: { formWrites }, sdk: session, provision: session, ports: {} }, attempt); return attempt; };
+  const [one, two] = [createFormWrites(), createFormWrites()];
+  const first = start(one);
+  assert.equal(session[SLOT].formWrites, one);
+  const second = start(two);
+  first.endRefusals();
+  assert.equal(session[SLOT].formWrites, two);
+  second.endRefusals();
+  assert.equal(session[SLOT].formWrites, null);
+});
+
+test('a write the service refuses after an earlier send of it was left in doubt may have replaced the form; one it only refused did not', { timeout: 120000 }, async () => {
+  for (const [first, uncertain] of [[503, true], [429, false]]) {
+    let row = null;
+    let sends = 0;
+    const observer = { transport: (request) => async (...args) => {
+      const { url, path: at, method } = args[0] || {};
+      if (!row || method !== 'PATCH' || !String(url || at).includes(row.id)) return request(...args);
+      sends += 1;
+      if (sends === 1 && first === 503) await request(...args);
+      return { statusCode: sends === 1 ? first : 429, headers: {}, body: JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit.' } }) };
+    } };
+    const { org, harness, root } = world(observer);
+    await harness.build(appSpec(), { verify: false });
+    row = formRow(org, 'Project');
+    const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(path.join(root, 'b')), instanceUrl: org.origin, httpClient: harness.client });
+    const kept = createFormWrites();
+    kept.bind(0, {}, row.id);
+    kept.heard('patch', [`/systemforms(${row.id})`, { formxml: row.data.formxml }])({ status: 204 });
+    sdk[Symbol.for('power-platform-skills.model-apps.refused-writes')].formWrites = kept;
+    const { status } = await requestClientOf(sdk).patch(`/systemforms(${row.id})`, { formxml: row.data.formxml });
+    assert.equal(status, 429);
+    assert.ok(sends > 1, 'the client sent it again');
+    assert.equal(kept.of(0).uncertain, uncertain, `first answered ${first}`);
+  }
 });
 
 // What `run` keeps of its form writes: a build makes one list for each of its attempts that a verify follows.

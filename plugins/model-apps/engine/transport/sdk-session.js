@@ -68,7 +68,7 @@ const REQUIRED = ['makeError', 'loadCompiler', 'parseUrl', 'redact', 'listLegacy
 // The key of a recorder's tap (dataverse-requests.js openRecorder); a registered symbol, so this module imports nothing more for it.
 const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
 // The key of a view's governed raw publish (`governing`, below): registered, so the build reads it without requiring this module.
-const GOVERNED_PUBLISH = Symbol.for('power-platform-skills.model-apps.governed-publish'), REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes'); // the second: the build's reply handler for writes refused because of new metadata, (build/writer/steps.js), and what it keeps of its form writes (build/apply-body.js)
+const GOVERNED_PUBLISH = Symbol.for('power-platform-skills.model-apps.governed-publish'), REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes'); // the second: the build's reply handler for writes refused because of new metadata, (build/writer/steps.js), and what it keeps of its form writes (the same)
 // The transport of ONE metadata create (hearing), over the transport `base` its connection already sends through: a Proxy over an empty object of its own, so it holds nothing of `base`
 // and no Proxy invariant ties the two. While the SDK checks it (`withTransport` asks for get, post, patch and delete as functions, and put, postRaw, patchRaw as absent or functions) it
 // answers the four as forwarders and nothing else, so the check reads nothing of `base`. Once `open`, each member is read from `base` when the SDK reads it - one read, in the order the

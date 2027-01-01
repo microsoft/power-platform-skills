@@ -193,8 +193,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   form has them; a field of an automatic layout only warns. Both layers must answer for the form, and the published one is read again before a
   failure, so an unreadable or foreign answer, and two published answers that differ, are "not compared". **Alone, verify judges the spec as it is now**,
   so it may fail an app whose earlier build left a named part out. **The verify a build ends with judges only the forms whose XML that build sent and the
-  service saved**: where a verify follows, the session hands each write, as it leaves, to `features/forms/form-writes.js` (`build/apply-body.js` puts it
-  there; nothing is read for it, and it can fail without touching the write). A part one of those requests carried fails when it is gone; it only warns
+  service saved**: where a verify follows, the session hands each write, as it leaves, to `features/forms/form-writes.js` (`build/apply-body.js` makes
+  it, `build/writer/steps.js` puts it on the attempt's own sessions; nothing is read for it, and it can fail without touching the write). A part one of those requests carried fails when it is gone; it only warns
   when a later one no longer carried it or got no clear answer. A part the build left out never fails. `form-parts.js` reads both the requests and the
   form, so a part has one key. Verify checks form-wide cell/control ID uniqueness,
   including auto forms, and the tab and section **labels** a layout authors, each in the language the build wrote
