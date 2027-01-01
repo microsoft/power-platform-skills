@@ -448,8 +448,8 @@ const flowDouble = (over = {}) => ({
 // The check before a save of the app, over one record of an earlier refused save.
 const conflictHalt = (text) => haltOf(() => require('../../../../../../plugins/model-apps/engine/features/app/save-conflict.js').createSaveConflicts(
   { list: () => [{ name: LABEL, text }], fileOf: (name) => name, header: () => null, displaced: () => [] },
-  { environment: ENV, sha256Hex: (whole) => require('node:crypto').createHash('sha256').update(whole).digest('hex'), clearFolder: '' },
-).guard({ getArtifact: async () => ({ name: 'Now' }), diffArtifact: async () => ({ changes: [{ pointer: '/name', type: 'modified', oldValue: 'There', newValue: 'Now' }] }) }, 'app', APP, { key: 'app:contoso_app', label: LABEL, about: {} }).check());
+  { environment: ENV, sha256Hex: (whole) => require('node:crypto').createHash('sha256').update(whole).digest('hex') },
+).guard({ getArtifact: async () => ({ name: 'Now' }), diffArtifact: async () => ({ changes: [{ pointer: '/name', type: 'modified', oldValue: 'There', newValue: 'Now' }] }) }, 'app', APP, { key: 'app:contoso_app', label: () => LABEL, about: {} }).check());
 
 // Each row raises one halt. `make({ failure })` — `failure` is the error a `by-failure` halt wraps, absent for a halt with none or for the refusal the production
 // code itself makes — returns the halt. `quotes` says the halt's message holds the label (the control: its words alone read as transient).

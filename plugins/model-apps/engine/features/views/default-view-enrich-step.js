@@ -86,10 +86,11 @@ async function enrichTableDefaultViews(sdk, logical, cols, run) {
 // Answers the record of it, as the SDK's enrichment answers one, or null when the view is gone or holds the columns already. A save whose outcome is not
 // known, or that the workspace did not record, holds the table exactly as the enrichment's own does, and leaves the conflict waiting.
 async function saveWaitingView(sdk, logical, id, cols, run) {
-  const guard = run.conflicts.defaultView(id, logical);
+  const guard = run.conflicts.defaultView(id, logical, cols);
   try {
     await familiesOf(sdk).session.fetchArtifact('view', id);
   } catch (error) {
+    if (await run.conflicts.takeView(error, logical)) return saveWaitingView(sdk, logical, id, cols, run);
     // Dataverse's own "does not exist" only: HTTP 404 with { "error": { "code": "0x80040217", "message": "savedquery With Id = ... Does Not Exist" } }.
     // https://learn.microsoft.com/power-apps/developer/data-platform/reference/web-service-error-codes
     if (!error || error.statusCode !== 404 || serviceCodeOf(error) !== '0x80040217') throw error;
@@ -122,6 +123,18 @@ async function saveWaitingView(sdk, logical, id, cols, run) {
   }
   guard.settled();
   return record;
+}
+
+/**
+ * A table whose default views this build leaves alone: an edit an earlier build could not save is not made any more, and no record of it has to wait. Says what it was.
+ */
+async function leaveDefaultViews(logical, conflicts) {
+  for (const id of conflicts.waitingViews(logical)) {
+    const guard = conflicts.defaultView(id, logical);
+    await conflicts.takeViewCopy(id, logical);
+    await guard.check();
+    guard.settled();
+  }
 }
 
 async function enrichOnce(sdk, logical, cols, run) {
@@ -167,7 +180,7 @@ async function enrichOnce(sdk, logical, cols, run) {
     // treat a completed publish phase as paying an earlier attempt's debt (`owedPaid`): every attempt that gets past this step has
     // saved each table's default views again, so it owes, and publishes, the same tables.
     for (const pushed of record.results || []) {
-      const guard = conflicts && pushed ? conflicts.defaultView(pushed.id, logical) : null;
+      const guard = conflicts && pushed ? conflicts.defaultView(pushed.id, logical, cols) : null;
       if (guard && guard.isRefused(pushed.error)) throw await guard.refused(pushed.error);
       requireSuccessfulPush(pushed, `default view ${pushed && pushed.id} of ${logical}`);
     }
@@ -190,4 +203,4 @@ async function enrichOnce(sdk, logical, cols, run) {
   return again.length ? [...again, ...(record.updated || [])] : record.updated;
 }
 
-module.exports = { enrichTableDefaultViews, holdDefaultViews };
+module.exports = { enrichTableDefaultViews, leaveDefaultViews, holdDefaultViews };

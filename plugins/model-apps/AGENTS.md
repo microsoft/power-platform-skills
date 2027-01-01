@@ -1030,8 +1030,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   **A save refused with 412** (`engine/features/app/save-conflict.js`; the app's texts and navigation, and the columns of a
   table's default views). The SDK keeps the edited copy after such a refusal and never replaces it once the server has moved, so the
   same command used to stop at that copy for ever. Now, and only after a proved 412, the build writes `<workspace>/save-conflicts/<type>.<id>.<random>.json`
-  — what it had read (the base) and the copy it could not save — reads it back, moves exactly that copy away and takes the
-  server's. The next run edits the fresh copy and, before it saves, asks `save-conflict-facts.js` whether the save would lose a
+  — what it had read (the base) and the copy it could not save — and stops. The copy stays. The next run reads the record back, moves exactly that copy
+  away, takes the server's, edits that and, before it saves, asks `save-conflict-facts.js` whether the save would lose a
   change made on the server since the base, or a part of the unsaved edit. Nothing lost: it saves. A save that changes nothing on the
   server saves too, and one warning says which part of the unsaved edit it dropped. Anything else lost: `save-conflict`, with
   every change, its values whole, and an approval (`--authorize "overwrite:app:<unique name>@<12 hex>"`, `overwrite:default-view:<table>/<view id>@…`) bound
@@ -1042,6 +1042,11 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     somebody cleared or deleted stays so, whatever this run would put there). `sitemap-merge.js` matches a moved
     entry by its target to carry it over; its answer never stands for "unchanged". Entries that cannot be told apart (a repeated target, one
     deleted and made again, no name) compare their whole parent.
+  - The refused run never takes the edited copy away: the build of another app that looked for records just before this one was written still meets it when it reads the
+    shared default view (`LOCAL_EDITS_WOULD_BE_LOST`), stops there and then finds the record. The SDK reads, edits and saves a default view in one call, so there is no place
+    in between for a second look. What is left: a build in that call while ANOTHER run takes the copy (it has to be refused, stop, be started again and reach its views meanwhile).
+  - An unchanged build saves a default view's columns too. Refused, its copy holds no edit and the SDK has replaced it: the record then says that these columns were there (`unchanged`).
+  - What keeps a default view as it is, is `"enrichDefaultViews": false` on its table (the spec has no place for a width), and the stop says so (`keep`). The record goes then (`leaveDefaultViews`).
   - Two apps in one folder can share a view: the copy is moved by a rename and judged afterwards, never compared and then overwritten.
     One that is not the recorded copy goes back by a link, which never replaces another. Where that fails its file (`.copy` beside the
     records) stays, and only a build that is about to use that artifact stops and names it (`refuseDisplaced`); nothing puts it back later.

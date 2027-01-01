@@ -41,7 +41,7 @@ function setupSaveConflicts(run) {
       refused: (...args) => open().refused(...args),
     });
   };
-  const appGuard = (id, name) => guardOf('app', id, { key: `app:${appUniqueName(spec)}`, label: `The app "${name}"`, about: { name } });
+  const appGuard = (id, name) => guardOf('app', id, { key: `app:${appUniqueName(spec)}`, label: () => `The app "${name}"`, about: { name } });
   // A copy an earlier run left with an edit it never sent: written down, and replaced by the server's.
   const take = async (type, id, about) => {
     if (!possible) return false;
@@ -55,12 +55,14 @@ function setupSaveConflicts(run) {
       if (!any()) return;
       conflicts().refuseDisplaced('view', id);
       if (!conflicts().waiting('view').some((one) => String(one.id).toLowerCase() === String(id).toLowerCase())) return;
-      throw new BuildHalt(`Take the view "${name}" out of the spec's views and run the same command again: that build settles the change of this default view (${id}) that an earlier save met, or shows it. Then declare the view again. It was not changed: a view the spec declares itself cannot be checked against that change yet.`, { phase: 'views', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
+      throw new BuildHalt(`Take the view "${name}" out of the spec's views and run the same command again: that build settles the change of this default view that an earlier save met, or shows it. Then declare the view again. It was not changed: a view the spec declares itself cannot be checked against that change yet.`, { phase: 'views', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
     },
     // A 412 while an unfinished app is being finished is that guard's (features/app/unfinished-app.js): it keeps the change, and the next run asks. A
     // conflict that waits is checked there as well.
     app: (id, name, finishing = false) => Object.freeze({ ...appGuard(id, name), ...(finishing ? { isRefused: () => false } : {}) }),
-    defaultView: (id, table) => guardOf('view', id, { key: `default-view:${table}/${String(id).toLowerCase()}`, label: `A default view of ${table} (${id})`, about: { table } }),
+    /** `cols`: the columns this build saves. */
+    defaultView: (id, table, cols) => guardOf('view', id, { key: `default-view:${table}/${String(id).toLowerCase()}`, label: (name) => `The default view ${name ? `"${name}"` : id} of ${table}`, about: { table }, ...(cols ? { unchanged: (copy) => ({ ...copy, columns: cols }) } : {}),
+      keep: `To keep the view as it is, put "enrichDefaultViews": false on the table ${table} in the spec and run the same command again (a build then leaves the columns of both default views of this table alone, and new ones have to be added in Power Apps)` }),
     takeApp: (id, name) => take('app', id, { name }),
     /** Whether `error` is the SDK's refusal to replace the app's edited copy, and the copy was put aside: the server's is there then. */
     takeKeptApp: async (error, id, name) => isKept(error, 'app') && (await take('app', id, { name })),

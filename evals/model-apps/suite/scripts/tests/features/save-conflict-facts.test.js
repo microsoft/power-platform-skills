@@ -162,7 +162,9 @@ function records({ texts = [], keep = (text) => text, approved, ours = { descrip
     remove: (name) => files.delete(name), fileOf: (name) => name, header: () => ({ version: at.version }), moveAway: () => { at.moved += 1; return other; }, displaced: (type, id) => aside.filter((one) => id === undefined || one.toLowerCase() === id.toLowerCase()).map((one) => ({ name: `${one}.copy`, id: one, text: '{}' })),
   };
   const sdk = { getArtifact: async () => at.ours, fetchArtifact: async () => ({}), diffArtifact: async () => ({ changes: Object.keys(at.ours).filter((key) => JSON.stringify(theirs[key]) !== JSON.stringify(at.ours[key])).map((key) => ({ pointer: `/${key}`, type: 'modified', oldValue: theirs[key], newValue: at.ours[key] })) }) };
-  at.guard = () => createSaveConflicts(store, { environment: 'https://contoso.crm.dynamics.com', approved: at.approved, sha256Hex: (text) => createHash('sha256').update(text).digest('hex'), clearFolder: 'clear it', flags, warn: warn === undefined ? (text) => at.warned.push([text, files.size]) : warn }).guard(sdk, 'app', 'a1', { key: 'app:desk', label: 'The app', about: {} });
+  at.conflicts = () => createSaveConflicts(store, { environment: 'https://contoso.crm.dynamics.com', approved: at.approved, sha256Hex: (text) => createHash('sha256').update(text).digest('hex'), flags, warn: warn === undefined ? (text) => at.warned.push([text, files.size]) : warn });
+  at.guard = () => at.conflicts().guard(sdk, 'app', 'a1', { key: 'app:desk', label: () => 'The app', about: {} });
+  at.take = () => at.conflicts().takeCopy(sdk, 'app', 'a1', {});
   return at;
 }
 const waiting = JSON.stringify({ version: 1, environment: 'https://contoso.crm.dynamics.com', type: 'app', id: 'a1', base: { description: 'One.' }, local: { description: 'Ours.' } });
@@ -209,8 +211,7 @@ test('a stop prints every change, whole, and every approval the next run needs',
 });
 
 test('a copy of another build that could not go back is named in the stop', async () => {
-  const stop = await records({ other: { kept: 'app.a1.other.copy' } }).guard().refused(new Error('412'));
-  assert.match(stop.message, /the copy it had is kept in app\.a1\.other\.copy/);
+  await assert.rejects(records({ other: { kept: 'app.a1.other.copy' } }).take(), (stop) => stop.code === 'version-conflict' && /^Run the same command again: .* The copy it had is kept in app\.a1\.other\.copy\.$/.test(stop.message));
 });
 
 test('a save that changes nothing there goes on, whatever it lacks of the unsaved edit, and says what was dropped', async () => {
@@ -305,11 +306,28 @@ test('a save settles the records it was checked against, and no other', async ()
   assert.deepEqual([...at.files.keys()], ['meanwhile']);
 });
 
-test('the copy is given up only for a record that reads back as it was written', async () => {
-  for (const [keep, moved, said] of [[(text) => text, 1, /^Run the same command again: it reads/], [(text) => text.replace('Ours.', 'Our'), 0, /did not read back as it was written/]]) {
-    const at = records({ keep });
-    const stop = await at.guard().refused(new Error('412'));
-    assert.deepEqual([at.moved, stop.code], [moved, 'version-conflict']);
-    assert.match(stop.message, said);
-  }
+test('a refused save is written down and its copy stays; the next run gives the copy up only for a record that reads back as it was written', async () => {
+  const at = records();
+  const stop = await at.guard().refused(new Error('412'));
+  assert.deepEqual([at.files.size, at.moved, stop.code], [1, 0, 'version-conflict']);
+  assert.match(stop.message, /^Run the same command again: it reads/);
+  assert.equal(await at.take(), true);
+  assert.deepEqual([at.files.size, at.moved], [1, 1], 'and is not written down twice');
+  const torn = records({ keep: (text) => text.replace('Ours.', 'Our') });
+  await assert.rejects(torn.take(), /did not read back as it was written/);
+  assert.equal(torn.moved, 0);
+  // Nothing is lost where it cannot be written down: the copy stays.
+  assert.match((await torn.guard().refused(new Error('412'))).message, /^Run the same command again: it reads/);
+  assert.equal(torn.moved, 0);
+});
+
+test('an entry that came, went or moved is said as that', async () => {
+  const nav = (...groups) => app(groups).siteMap;
+  const base = nav(group('g1', entry('a')), group('g2', entry('b')));
+  const record = JSON.stringify({ ...JSON.parse(waiting), base: { siteMap: base }, local: { siteMap: base } });
+  for (const [theirs, line] of [
+    [nav(group('g1', entry('a'), entry('new')), group('g2', entry('b'))), 'the navigation entry "new": added there, in the group "g1", this build would leave it out'],
+    [nav(group('g1'), group('g2', entry('b'))), 'the navigation entry "a": taken out there (it was in the group "g1"), this build would save it again, in the group "g1"'],
+    [nav(group('g1'), group('g2', entry('b'), entry('a'))), 'the navigation entry "a": moved there from the group "g1" to the group "g2", this build would save it in the group "g1"'],
+  ]) await assert.rejects(records({ texts: [record], theirs: { siteMap: theirs }, ours: { siteMap: base } }).guard().check(), (stop) => { assert.ok(stop.message.includes(`\n  - ${line}`), stop.message); return !/not there/.test(stop.message); });
 });

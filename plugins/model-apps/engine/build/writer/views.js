@@ -4,7 +4,7 @@
 
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 const { createdViewIds } = require('../../managed/app-components.js');
-const { enrichTableDefaultViews } = require('../../features/views/default-view-enrich-step.js');
+const { enrichTableDefaultViews, leaveDefaultViews } = require('../../features/views/default-view-enrich-step.js');
 const { typedOutcomesOf } = require('../../contract/typed-outcomes.js');
 const { markFreshTable } = require('../../transport/retry-policy.js');
 const { approvalKey } = require('../../contract/declared-reconcile.js');
@@ -101,8 +101,11 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
   {
     const authorViewIds = createdViewIds(result.created);
     for (const e of spec.entities || []) {
-      if (!enrichesDefaultViews(spec, e)) continue;
       const logical = e.schemaName.toLowerCase();
+      if (!enrichesDefaultViews(spec, e)) {
+        if (conflicts.waitingViews(logical).length) await leaveDefaultViews(logical, conflicts);
+        continue;
+      }
       const cols = defaultViewColumns(spec, e);
       // Only a table this BUILD created - by an acknowledged create, in this attempt or an earlier one of the same invocation (`createdTables`); a table found, or found after a create whose answer was lost, is not - is
       // marked: a view saved moments after the table was created can be refused because the server that validates it does not have the table yet, which a run again rides out (retry-policy.js, markFreshTable). For

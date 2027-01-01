@@ -83,14 +83,14 @@ test('an edit that the fetch kept in the copy of a waiting view is written down 
     list: () => [...files].map(([name, text]) => ({ name, type: 'view', id: VIEW, text })), add: (type, id, text) => { files.set('second', text); return 'second'; },
     remove: (name) => files.delete(name), fileOf: (name) => name, header: () => ({ version: 1 }), displaced: () => [], moveAway: () => { copy = null; return null; },
   };
-  const conflicts = createSaveConflicts(store, { environment: ENV, sha256Hex: (text) => require('node:crypto').createHash('sha256').update(text).digest('hex'), clearFolder: '' });
+  const conflicts = createSaveConflicts(store, { environment: ENV, sha256Hex: (text) => require('node:crypto').createHash('sha256').update(text).digest('hex') });
   const sent = [];
   const sdk = {
     fetchArtifact: async () => { copy ||= structuredClone(server); }, getArtifact: async () => structuredClone(copy), updateElement: async (type, id, pointer, value) => { copy.columns = structuredClone(value); },
     diffArtifact: async () => ({ changes: copy.columns[0].width === 300 ? [] : [{ pointer: '/columns/0/width', type: 'modified', oldValue: 300, newValue: copy.columns[0].width }] }),
     pushArtifact: async () => { sent.push(copy.columns[0].width); return { saved: true }; }, enrichDefaultViews: async () => ({ updated: [], results: [], pendingPublish: [] }),
   };
-  const run = { ...enrichRun(createPublicationBarrier(), null), conflicts: { waitingViews: () => [VIEW], defaultView: (id) => conflicts.guard(sdk, 'view', id, { key: 'default-view:account', label: 'The view', about: {} }), takeView: async () => false, takeViewCopy: (id) => conflicts.takeCopy(sdk, 'view', id, { table: 'account' }) } };
+  const run = { ...enrichRun(createPublicationBarrier(), null), conflicts: { waitingViews: () => [VIEW], defaultView: (id) => conflicts.guard(sdk, 'view', id, { key: 'default-view:account', label: () => 'The view', about: {} }), takeView: async () => false, takeViewCopy: (id) => conflicts.takeCopy(sdk, 'view', id, { table: 'account' }) } };
   await assert.rejects(enrichTableDefaultViews(sdk, 'account', [{ name: 'name', width: 200 }], run), /the column name: width: 475 in the edit that was not saved/);
   assert.deepEqual([sent, files.size], [[], 2]);
 });
