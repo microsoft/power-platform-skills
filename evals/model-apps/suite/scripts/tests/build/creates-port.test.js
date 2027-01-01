@@ -285,6 +285,7 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // of its own (scripts/host/build-plan-ports.js offlineWriterPorts, offlineCreateGuard), which hold the same forwarders: the refused view
 // creates' store, and the three create modules the guard's binding loads for a workspace that holds a receipt.
 const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
+  ['engine/build/writer/refused-creates.js', 'creates-local.js'], ['engine/build/writer/refused-creates.js', 'bpf-settlement.js'], // only for a store that holds a create Dataverse refused: of a kind with a local draft, and of a flow
   ['sdk-build.js', 'creates-stable-build.js'], ['sdk-build.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['sdk-build.js', 'stable-view-refusal.js'],
   ['engine/build/writer/forms.js', 'creates-catalog.js'], ['engine/build/writer/dashboards.js', 'creates-catalog.js'], ['engine/build/writer/business-rules.js', 'creates-catalog.js'], ['engine/build/writer/business-process-flows.js', 'creates-catalog.js'],
   ['engine/build/writer/business-rules.js', 'rule-settlement.js'], ['app-spec.js', 'rule-settlement.js'], ['declared-rule-io.js', 'rule-settlement.js'], ['engine/build/writer/business-process-flows.js', 'bpf-settlement.js'], ['app-spec.js', 'bpf-settlement.js'], ['declared-bpf-io.js', 'bpf-settlement.js'], ['dashboard-reconcile.js', 'creates-identity.js'], ['dashboard-recovery-workspace.js', 'creates-local.js'], ['dashboard-create-reopen.js', 'creates-local.js'], ['ordinary-view-continuation.js', 'creates-local.js'], ['verify-model-app.js', 'configuration-protected.js'],
@@ -436,7 +437,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 811 with engine/features/tables/keyed-sample-rows.js, the ids of sample rows with a key below rows without one: a lazy edge, taken only when such rows are
 // added - no stable-identity module.
 // 812 with engine/features/tables/sample-row-reads.js, the reads it shares with unkeyed-sample-rows.js (already on the route), moved out of that - no stable-identity module.
-const TODAYS_ROUTE = { modules: 812, sha256: '5da543153a13c897a88c98b0035a847657a12a31fb726089266cef4d310bf71a' };
+// 814 with engine/build/writer/refused-creates.js, which lets go of a create Dataverse refused in an earlier build, and engine/contract/rule-settlement.js, whose key
+// of a rule it asks: a lazy edge, taken only when the store holds such an attempt - no stable-identity module.
+const TODAYS_ROUTE = { modules: 814, sha256: 'a864dace0042c55f178aa6e5b96c6c63cacffb434f1bc1862cfba7562f9f1456' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

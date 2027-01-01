@@ -791,6 +791,61 @@ test('retireUnsentAttempt refuses an attempt that may have been sent: marked sen
   assert.equal(open(dir).readGroup('rule', 'account/hide').pending.token, rule);
 });
 
+// The way out of a create Dataverse refused (build/writer/refused-creates.js): the store lets go of that attempt alone, and of none that may have landed.
+test('only the attempt of a create that the service refused is released, with its own effects', () => {
+  const sent = (name, { family = 'form', counts = [1, 1], acknowledged = false, lost = false } = {}) => {
+    const store = open(makeTempDir('mb-refused-'));
+    const workflow = family === 'rule';
+    const [key, id, kind] = workflow ? ['account/hide', RULE, 'business-rule'] : [FORM_KEY, FORM, 'form'];
+    const proof = expected(id, [], workflow ? 'rule-v1' : 'form-v1');
+    let effect = null;
+    const token = store.prepareAttempt({ family, key, baseGeneration: null, root: { kind, key, id }, knownScopes: workflow ? [] : [TABLE], declarationSha256: H('e'), ...(workflow ? {} : { publication: { scope: TABLE, state: 'owed' } }) });
+    store.markSending(token, proof, { observed: true });
+    if (workflow) {
+      const create = store.recordWorkflowEffect({ attemptToken: token, baseGeneration: null, family, key, rowId: id, effect: 'create', request: { method: 'POST', shape: 'rule-create' }, desiredSha256: H('7') });
+      store.markEffectDispatching(create.token, 'dispatch-create');
+      effect = create.token;
+    }
+    for (let i = 0; i < counts[0]; i += 1) store.noteAttemptDispatch(token);
+    if (lost) store.noteEffectOutcome(effect, 'unconfirmed');
+    for (let i = 0; i < counts[1]; i += 1) store.noteAttemptNotStarted(token);
+    if (effect && !lost) store.noteEffectOutcome(effect, 'unconfirmed');
+    if (acknowledged) store.noteSaved(token, { proof: { savedSha256: H('1') }, acknowledgedRoot: true });
+    return { name, store, token, family, key };
+  };
+  // A workflow's table publish is counted in the same window, after its refused create.
+  for (const { store, token, family, key } of [sent('a form'), sent('a form sent twice, refused twice', { counts: [2, 2] }), sent('a rule', { family: 'rule' }), sent('a rule and its publish', { family: 'rule', counts: [2, 1] }), sent('a rule and its publish, both refused', { family: 'rule', counts: [2, 2] })]) {
+    store.releaseRefusedCreate({ token });
+    assert.equal(store.readGroup(family, key).pending, null);
+    assert.deepEqual(JSON.parse(fileText(store)).workflowEffects, [], 'its effects go with it');
+    assert.equal(codeOf(() => store.releaseRefusedCreate({ token })), CODES.conflict, 'once');
+  }
+  for (const { name, store, token } of [
+    sent('no answer at all', { counts: [1, 0] }),
+    sent('one send of two without an answer', { counts: [2, 1] }),
+    sent('nothing counted', { counts: [0, 0] }),
+    sent('a rule whose create has no answer', { family: 'rule', counts: [1, 0] }),
+    sent('a rule whose create has no answer, and whose publish was refused', { family: 'rule', counts: [2, 1], lost: true }),
+    sent('a rule with more than its create answered', { family: 'rule', counts: [3, 2] }),
+    sent('an acknowledged create', { acknowledged: true }),
+  ]) {
+    const before = fileText(store);
+    assert.equal(codeOf(() => store.releaseRefusedCreate({ token })), CODES.pending, name);
+    assert.equal(fileText(store), before, name);
+  }
+  // A change of a group that is there is no create.
+  const store = open(makeTempDir('mb-refused-group-'));
+  settleForm(store, [['name', CTRL_A]]);
+  const { token } = prepareForm(store);
+  store.markSending(token, expected(FORM), { observed: true });
+  store.noteAttemptDispatch(token);
+  store.noteAttemptNotStarted(token);
+  const { createRefused } = require('../../../../../../plugins/model-apps/engine/managed/binding-facts.js');
+  const { attempts, workflowEffects } = store.snapshot().envelope;
+  assert.equal(createRefused(attempts.find((x) => x.token === token), workflowEffects), false, 'a build passes it by before it reads anything');
+  assert.equal(codeOf(() => store.releaseRefusedCreate({ token })), CODES.pending);
+});
+
 test('the same unsent workflow effect asked for again is the same record; a different one, or one that may have started, is refused', () => {
   const dir = makeTempDir('mb-effect-reuse-');
   const store = open(dir);

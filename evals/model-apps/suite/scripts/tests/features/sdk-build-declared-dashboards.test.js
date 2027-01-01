@@ -1135,14 +1135,15 @@ test('removed owed: a run without the dashboards phase fences the owed dashboard
 });
 
 // A root an earlier run created and left unsettled, its captions never published: its publish lost and not applied (uncertain), held at the send boundary
-// (owed), or its create retained as a pending attempt. A plain entry that names it, by its id or by its declared name, must not
+// (owed), or its create, whose answer was lost, retained as a pending attempt. A plain entry that names it, by its id or by its declared name, must not
 // make a second dashboard in its place.
 async function retainedRoot(kind) {
   const wire = wireWithIdReads();
   const dir = makeTempDir('declared-dash-');
   let opts = {};
   if (kind === 'uncertain') wire.script((e) => e.method === 'POST' && e.path === 'PublishXml', { error: new Error('lost unapplied publication'), unapplied: true });
-  if (kind === 'pending') wire.script((e) => e.method === 'POST' && e.path === 'systemforms', { statusCode: 400, body: { error: { code: '0x80040216', message: 'create rejected after dispatch' } }, unapplied: true });
+  if (kind === 'pending') wire.script((e) => e.method === 'POST' && e.path === 'systemforms', { error: new Error('lost unapplied create'), unapplied: true });
+  if (kind === 'refused') wire.script((e) => e.method === 'POST' && e.path === 'systemforms', { statusCode: 400, body: { error: { code: '0x80040216', message: 'create rejected after dispatch' } }, unapplied: true });
   if (kind === 'owed') {
     // Hold the new root's scope the moment it is created, so its first publish is definitely not sent.
     const barrier = createPublicationBarrier();
@@ -1160,8 +1161,7 @@ async function retainedRoot(kind) {
   const id = committed ? committed.root.id : (pending.root && pending.root.id) || pending.expected.rootId;
   if (kind === 'uncertain') assert.equal(committed.publication.state, 'unconfirmed');
   if (kind === 'owed') assert.equal(committed.publication.state, 'owed');
-  if (kind === 'pending') assert.equal(committed, null);
-  if (kind === 'pending') assert.equal(wire.published.has(id), false);
+  if (kind === 'pending' || kind === 'refused') assert.deepEqual([committed, wire.published.has(id)], [null, false]);
   // A create that landed published its identity and token, its captions still blank (the window model): what was saved is not what is published.
   else assert.notEqual(wire.published.get(id).formxml, wire.saved.get(id).formxml);
   return { wire, dir, id, saved: [...wire.saved.keys()] };
@@ -1189,6 +1189,17 @@ for (const kind of ['uncertain', 'owed', 'pending']) {
     });
   }
 }
+
+// One Dataverse refused is not there and holds nothing: a plain entry of its name is made, once (build/writer/refused-creates.js).
+test('a plain entry of the name of a dashboard whose declared create was refused is made once, and the build ends well', async () => {
+  await withDashboards(true, async () => {
+    const w = await retainedRoot('refused');
+    const r = await buildWith(w.wire, w.dir, makeSpec({ declared: false }));
+    assert.equal(r.err, undefined, r.err && chainText(r.err));
+    assert.equal(r.calls.filter((c) => c.method === 'POST' && c.path === 'systemforms').length, 1);
+    assert.deepEqual([w.wire.saved.size, storeOf(w.dir).readGroup('dashboard', KEY).pending], [w.saved.length + 1, null]);
+  });
+});
 
 test('verify: a declared dashboard held to a deleted dashboardId fails, and a namesake is never taken in its place', async () => {
   await withDashboards(true, async () => {

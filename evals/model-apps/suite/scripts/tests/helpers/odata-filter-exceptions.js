@@ -22,6 +22,9 @@ module.exports = {
   "engine/build/writer/plan.js": { why: "artifactIdentityQuery builds the complete filter with escaped values.", sites: [
     ["SDK","filter:","q.filter"],
   ] },
+  "engine/build/writer/refused-creates.js": { why: "The complete filter of a refused create's name comes from its kind's builder, which quotes the name and the table.", sites: [
+    ["URL","","encodeURIComponent(filter)"],
+  ] },
   "engine/build/writer/security.js": { why: "roleBuClause builds the complete business-unit clause using a GUID.", sites: [
     ["SDK","'","roleBuClause(bu)"],
   ] },
