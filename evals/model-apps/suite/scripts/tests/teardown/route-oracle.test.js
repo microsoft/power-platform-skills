@@ -180,7 +180,7 @@ const FAULTS = {
   // Two sends trade places: the two relationship deletes go out in the other order.
   'reordered-sends': {
     code: kit.swapProductUrls('/RelationshipDefinitions(0a7c1e00-0000-4000-8000-000000000031)', '/RelationshipDefinitions(0a7c1e00-0000-4000-8000-000000000032)'),
-    diff: /^\s*\+ +\d+ .*"op":"DELETE [^"]*\/RelationshipDefinitions\(0a7c1e00-0000-4000-8000-000000000032\)","call":1,"attempt":1,"offer":36,/m,
+    diff: /^\s*\+ +\d+ .*"op":"DELETE [^"]*\/RelationshipDefinitions\(0a7c1e00-0000-4000-8000-000000000032\)","call":1,"attempt":1,"offer":35,/m,
   },
   // A transport policy input changes: the time a write may wait.
   'changed-timeout': {

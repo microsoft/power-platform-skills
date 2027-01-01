@@ -120,11 +120,15 @@ function portable(run) {
 // always made (the app's is now sent by the engine's own client, which hands the query on as it is written), and so another answer to that one find (`value` holds the answer's digest). Everything else of them is compared as it is.
 const SOLUTION_FIND = ['/solutions?$select=solutionid%2Cuniquename&', '/solutions?$select=solutionid%2Cuniquename%2Cismanaged&'];
 const APP_FIND = '?$select=appmoduleid%2Cname%2Cappmoduleidunique&';
-function withManagedAsked(recorded, ran) {
+// Where the app's delete is refused for good, whether the app is gone was asked by its name and is asked by its id now.
+const REFUSED_FOR_GOOD = new Set(['batch-throttled', 'batch-deadlock']);
+const BY_ID = `/appmodules(${ID(1)})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=appmoduleid,name,appmoduleidunique,ismanaged`;
+function withManagedAsked(recorded, ran, name) {
   // Only the first find of the app is the step's; a later one is the SDK's own, which proves the app gone.
   const askedIn = (entries, appUrl) => {
     const app = entries.findIndex(({ url }) => typeof url === 'string' && url.includes(APP_FIND));
-    return entries.map((entry, i) => (i === app ? { ...entry, url: appUrl(entry.url.replace(APP_FIND, '?$select=appmoduleid,name,appmoduleidunique,ismanaged&')) }
+    const last = REFUSED_FOR_GOOD.has(name) ? entries.findLastIndex(({ url }) => typeof url === 'string' && url.includes(APP_FIND)) : -1;
+    return entries.map((entry, i) => (i === last && last > app ? { ...entry, url: entry.url.replace(/\/appmodules\/.*$/, () => BY_ID) } : i === app ? { ...entry, url: appUrl(entry.url.replace(APP_FIND, '?$select=appmoduleid,name,appmoduleidunique,ismanaged&')) }
       : typeof entry.url === 'string' && entry.url.includes(SOLUTION_FIND[0]) ? { ...entry, url: entry.url.replace(...SOLUTION_FIND) } : entry));
   };
   const calls = askedIn(recorded.calls, (url) => url.replaceAll('%20', ' '));
@@ -165,7 +169,7 @@ describe('teardown scenarios on the engine route', { concurrency: 2, skip }, () 
       // They are older than the preflight's reads too (engine/teardown/preflight.js).
       const now = portable(run);
       const ran = { ...now, requests: withoutFirstLook(now.requests, (req) => req.url), calls: callsWithoutPreflight(now.calls) };
-      assert.deepEqual(differences(withManagedAsked(recorded, ran), ran), [], `${name}: the run differs from its expected run`);
+      assert.deepEqual(differences(withManagedAsked(recorded, ran, name), ran), [], `${name}: the run differs from its expected run`);
     });
   }
 
