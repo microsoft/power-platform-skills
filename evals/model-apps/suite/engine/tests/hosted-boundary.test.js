@@ -81,7 +81,7 @@ const COLUMNS_OF = "EntityDefinitions(LogicalName='contoso_task')";
 // What the environment answers an operation that reads one: [path under the SDK's API root, body], each asked for once.
 const SERVED = {
   'data.plan': [
-    [COLUMNS_OF, { LogicalName: 'contoso_task', EntitySetName: 'contoso_tasks', PrimaryIdAttribute: 'contoso_taskid', MetadataId: TABLE_ID, IsManaged: false }],
+    [COLUMNS_OF, { LogicalName: 'contoso_task', EntitySetName: 'contoso_tasks', PrimaryIdAttribute: 'contoso_taskid', MetadataId: TABLE_ID, IsManaged: false, IsCustomEntity: true, IsActivity: false }],
     ['solutions', { value: [{ solutionid: SOLUTION_ID, uniquename: 'ContosoTasks' }] }],
     ['solutioncomponents', { value: [{ objectid: TABLE_ID }] }],
     ['contoso_tasks', { value: [{ contoso_taskid: ROW_ID, contoso_name: 'A' }] }],

@@ -406,7 +406,8 @@ test('a row that writes its status as numbers is judged by both: the status it w
   const INACTIVE = ['stops', ['status-inactive'], []];
   const undecided = (why) => ['undecided', [], [{ what: 'values', why }]];
   for (const [wrote, wanted] of [
-    [{ statecode: 1 }, INACTIVE], [{ statuscode: 2 }, INACTIVE], [{ statuscode: 2, statecode: 1 }, INACTIVE],
+    [{ statecode: 1 }, INACTIVE], // measured: taken, and the row is added as an active one without a word
+    [{ statuscode: 2 }, INACTIVE], [{ statuscode: 2, statecode: 1 }, INACTIVE],
     [{ statuscode: 2, statecode: 0 }, INACTIVE], // measured: refused as well
     [{ statuscode: 7, statecode: 1 }, undecided('value')], // not measured: nobody knows whether the row would be refused, or added as active
     [{ statuscode: 9 }, undecided('partial')], [{ statuscode: 9, statecode: 0 }, undecided('partial')], [{ statuscode: 10 }, undecided('partial')], [{ statecode: 5 }, undecided('value')],
@@ -417,40 +418,37 @@ test('a row that writes its status as numbers is judged by both: the status it w
     assert.equal(approval !== undefined, status === 'ready');
   }
 });
-// A key over the status is judged by the status each row would have, whatever the spec calls it: Dataverse compares the numbers.
-test('rows that are one under a key over the status, once each has its live status, stop the plan; what is not known of one is not decided', { timeout: 240000 }, async () => {
-  const keyed = (...columns) => (s) => {
-    s.entities[0].alternateKeys = [{ schemaName: 'contoso_statuskey', displayName: 'Status', columns: ['contoso_code', ...columns] }];
+// Dataverse makes no alternate key over a status or a state (400 0x80040203), so one a spec declares holds no row back: the rows are added side by side (live).
+test('a key over the status, which cannot exist, says nothing of the rows', { timeout: 240000 }, async () => {
+  const keyed = (column) => (s) => {
+    declaring()(s);
+    s.entities[0].alternateKeys = [{ schemaName: 'contoso_statuskey', displayName: 'Status', columns: ['contoso_code', column] }];
     s.entities[0].columns.push({ schemaName: 'contoso_code', displayName: 'Code', type: 'Text', maxLength: 20 });
   };
-  const env = await world({ built: specOf(undefined, keyed('statuscode')) });
-  const live = reasonsThere(ACTIVE, { value: 7, state: 0, labels: ['In Review', 'En revue'] }, { value: 8, state: 0, labels: ['Checked'] });
-  const ask = async (rows, { columns = ['statuscode'], reasons = [], at = env } = {}) => {
-    const spec = specOf({ contoso_project: rows.map(([code, statusReason], i) => ({ contoso_name: `Row ${i}`, contoso_code: code, ...(statusReason ? { statusReason } : {}) })) }, (s) => { declaring(...reasons)(s); keyed(...columns)(s); });
-    const { status, tables: [first], approval } = planned(await at.plan(spec, { answer: live }));
-    assert.equal(approval !== undefined, status === 'ready');
-    return [status, first.stops, first.rows.map((r) => r.why || r.state)];
+  const env = await world({ built: specOf(undefined, (s) => { keyed('statuscode')(s); delete s.entities[0].alternateKeys; }) });
+  const live = reasonsThere(ACTIVE, { value: 7, state: 0, labels: ['In Review', 'En revue'] });
+  for (const column of ['statuscode', 'statecode']) {
+    for (const reasons of [['In Review', 'En revue'], ['In Review', 'in review'], ['In Review', null], [null, null]]) {
+      const spec = specOf({ contoso_project: reasons.map((statusReason, i) => ({ contoso_name: `Row ${i}`, contoso_code: 'Q', ...(statusReason ? { statusReason } : {}) })) }, keyed(column));
+      const { status, tables: [first] } = planned(await env.plan(spec, { answer: live }));
+      assert.deepEqual([status, first.stops, first.undecided, first.rows.map((r) => r.state)], ['ready', [], [], ['missing', 'missing']], `${column} ${reasons}`);
+    }
+  }
+});
+// The step adds rows with CreateMultiple alone. An appointment has none (live: 400 0x80040800), and the definition says only whether the table is a custom one and no activity, which all have it.
+test('rows to add to a table that is not shown to take them in bulk are not decided; where every row is there, nothing has to be added', { timeout: 240000 }, async () => {
+  const env = await world({ built: specOf({ contoso_project: [{ contoso_name: 'Alpha' }] }) });
+  const defined = (change) => async (rows) => {
+    const real = JSON.parse((await env.org.request({ method: 'GET', url: `${ORIGIN}/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId,IsManaged,LogicalName,EntitySetName,PrimaryIdAttribute`, headers: {} })).body);
+    const { status, tables: [first], approval } = planned(await env.plan(specOf({ contoso_project: rows.map((n) => ({ contoso_name: n })) }), { answer: (asked) => (asked.startsWith("/EntityDefinitions(LogicalName='contoso_project')?") ? json(200, { ...real, IsCustomEntity: true, IsActivity: false, ...change }) : null) }));
+    return [status, first.undecided, first.rows.map((r) => r.why || r.state), approval !== undefined];
   };
-  const REFUSED = ['stops', ['rows-refused'], ['missing', 'missing']];
-  const READY = ['ready', [], ['missing', 'missing']];
-  const UNSURE = ['undecided', [], ['value', 'value']];
-  for (const [name, rows, wanted, options] of [
-    ['one option in two languages', [['Q', 'In Review'], ['Q', 'En revue']], REFUSED],
-    ['the same, with the state in the key', [['Q', 'In Review'], ['Q', 'En revue']], REFUSED, { columns: ['statuscode', 'statecode'] }],
-    ['two options', [['Q', 'In Review'], ['Q', 'Checked']], READY],
-    ['two options of one state, and only the state in the key', [['Q', 'In Review'], ['Q', 'Checked']], REFUSED, { columns: ['statecode'] }],
-    ['two codes', [['Q', 'In Review'], ['R', 'En revue']], READY],
-    ['codes a text column may take for one', [['Q', 'In Review'], ['q', 'En revue']], UNSURE],
-    ['no status in both', [['Q'], ['Q']], REFUSED],
-    ['no status in one: the table\'s own may be the other\'s', [['Q', 'Checked'], ['Q']], UNSURE],
-    // What the spec declares of the reason says nothing of the key.
-    ['declared under another state', [['Q', 'In Review'], ['R', 'In Review']], READY, { reasons: [{ label: 'In Review', state: 'Inactive' }] }],
-    ['declared under another case', [['Q', 'in review'], ['R', 'in review']], READY, { reasons: [{ label: 'In Review', state: 'Active' }] }],
-  ]) assert.deepEqual(await ask(rows, options), wanted, name);
-  // A row that is there has the status it has by now, which the plan does not read.
-  const built = await world({ built: specOf({ contoso_project: [{ contoso_name: 'Row 0', contoso_code: 'Q' }] }, keyed('statuscode')) });
-  assert.deepEqual(await ask([['Q', 'Checked'], ['Q', 'In Review']], { at: built }), ['undecided', [], ['present', 'value']]);
-  assert.deepEqual(await ask([['Q', 'Checked'], ['R', 'In Review']], { at: built }), ['ready', [], ['present', 'missing']]);
+  const UNSHOWN = [{ what: 'rows', why: 'no-bulk' }];
+  for (const change of [{ IsCustomEntity: false }, { IsActivity: true }, { IsCustomEntity: undefined }, { IsActivity: undefined }]) {
+    assert.deepEqual(await defined(change)(['Alpha', 'Beta']), ['undecided', UNSHOWN, ['present', 'no-bulk'], false], JSON.stringify(change));
+    assert.deepEqual(await defined(change)(['Alpha']), ['nothing', [], ['present'], false], JSON.stringify(change));
+  }
+  assert.deepEqual(await defined({})(['Alpha', 'Beta']), ['ready', [], ['present', 'missing'], true]);
 });
 
 // Rows whose only key is on a column the spec does not declare, and that turns out to be no text one, have no key. The step adds them to an empty table, counts another
@@ -813,7 +811,7 @@ function counting(rowsPage) {
     const named = /LogicalName='([a-z0-9_]+)'/.exec(url);
     if (url.startsWith('/solutions?')) return one([{ solutionid: '00000000-0000-4000-8000-000000000001', uniquename: 'ContosoTasks' }]);
     if (url.startsWith('/solutioncomponents?') || url.includes('/Attributes')) return one([]);
-    if (named) return { status: 200, body: { LogicalName: named[1], EntitySetName: `${named[1]}s`, PrimaryIdAttribute: `${named[1]}id`, MetadataId: '00000000-0000-4000-8000-000000000002', IsManaged: false } };
+    if (named) return { status: 200, body: { LogicalName: named[1], EntitySetName: `${named[1]}s`, PrimaryIdAttribute: `${named[1]}id`, MetadataId: '00000000-0000-4000-8000-000000000002', IsManaged: false, IsCustomEntity: true, IsActivity: false } };
     return { status: 200, body: rowsPage(url, reads) };
   };
   return { client: { get, chain: () => ({ apiUrl: (at) => `${ORIGIN}/api/data/v9.0${at}`, get, getAbsolute: get, release() {} }) }, reads: () => reads };

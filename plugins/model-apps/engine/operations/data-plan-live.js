@@ -29,7 +29,7 @@ const STATUS_REASONS = R.list(R.object({
   reason: R.authored, label: R.requested, value: R.requested, state: R.requested,
   differs: R.list(R.object({ what: R.engine(['value', 'state']), spec: R.scalar })),
 }));
-const REASONS = Object.freeze(['forbidden', 'failed', 'partial', 'limit', 'ambiguous', 'no-key', 'value', 'refused']);
+const REASONS = Object.freeze(['forbidden', 'failed', 'partial', 'limit', 'ambiguous', 'no-key', 'value', 'refused', 'no-bulk']);
 
 module.exports = {
   id: 'data.plan',
