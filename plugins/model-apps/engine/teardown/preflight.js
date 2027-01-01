@@ -466,7 +466,8 @@ function refusedLines(plan, { step, message }, emit) {
   return { labels, errors: [{ step: step.label, message }] };
 }
 // A run whose page step could not be read stops there, before its first delete (apply.js), and a dry run has failed by then: neither asks anything more.
-const pagesRead = (pageResolutions) => [...pageResolutions.values()].every((one) => 'resolved' in one);
+// Only what stops both says so: a page step that failed without an error (a falsy throw) lets the run go on, which then must have looked.
+const pagesRead = (pageResolutions) => ![...pageResolutions.values()].some((one) => one.error || one.reason);
 // A run that reads nothing (a dry run with no connection) knows none of it.
 const NOTHING_READ = Object.freeze({ refusal: null, kept: new Map(), notes: new Map(), apps: new Set(), gone: new Set() });
 
