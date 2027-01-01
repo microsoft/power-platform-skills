@@ -197,7 +197,7 @@
   1x PATCH /systemforms(<id>) #e39def73 -> 204
   1x POST /PublishXml #1b71745d -> 204
   1x POST /SaveSettingValue #9bbb6c67 -> 204
-  1x POST /appmodules(<id>)/appmoduleroles_association/$ref #f07e5c5f -> 400
+  1x POST /appmodules(<id>)/appmoduleroles_association/$ref #f07e5c5f -> 204
 ## after the last publish
   1x GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId -> 200

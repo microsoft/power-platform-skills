@@ -666,7 +666,7 @@ s233 GET /roleprivilegescollection?$select=roleid,privilegeid,privilegedepthmask
 s234 GET /privileges?$select=privilegeid,name&$filter=privilegeid eq 5e5b1ce0-0000-4000-8000-000000000001 or privilegeid eq 5e5b1ce0-0000-4000-8000-000000000002 or privilegeid eq 5e5b1ce0-0000-4000-8000-000000000003 or privilegeid eq 5e5b1ce0-0000-4000-8000-000000000004 #-
   <- s234 200 #bc6adac63544
 s235 POST /appmodules(bb7cadaa-4a1b-45ce-a8a4-f0c45e654339)/appmoduleroles_association/$ref #0a74617b7bba
-  <- s235 400 #0c34c099e4a3
+  <- s235 204 #01ba4719c80b
 log   [55/58] ✓ security role "Kitchen Planner"
 s236 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #-
   <- s236 200 #20574a442957

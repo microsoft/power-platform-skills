@@ -160,7 +160,7 @@ const REBUILD_WRITES = {
   'PATCH sitemaps': 1, // the sitemap of an existing app is rewritten by the pages finalize, byte for byte
   'POST AddAppComponents': 1, // ...and the push re-adds the app's components
   'POST SaveSettingValue': 1, // the new look setting is saved again
-  'POST appmodules/appmoduleroles_association/$ref': 1, // re-associated; the platform refuses the duplicate and the build reads that as "already linked"
+  'POST appmodules/appmoduleroles_association/$ref': 1, // linked again: the service answers 204, and the build needs no read to know
   'POST PublishXml': 4, // see REBUILD_PUBLISHES
 };
 const REBUILD_PUBLISHES = [

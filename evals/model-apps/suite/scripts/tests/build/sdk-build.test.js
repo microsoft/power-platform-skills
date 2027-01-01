@@ -473,8 +473,8 @@ function mockSdk(opts = {}) {
     configureRowSummary: async (promptSpec, opts) => { calls.push({ name: 'configureRowSummary', args: [promptSpec, opts] }); return { modelId: 'model-' + promptSpec.entityLogicalName, aiSkillConfigId: 'skill-' + promptSpec.entityLogicalName }; },
     // Security authoring. createPersonaRole echoes a RoleResult; opts.roleConflict simulates the SEC-1
     // fail-closed (a hand-built same-name role) so the security phase's BuildHalt is testable. opts.rolesExist
-    // marks the reused path. associateRecords records the app<->role link; opts.associateDuplicate simulates a
-    // re-run's duplicate-$ref rejection so ensureAppAvailableToRole's idempotent swallow is testable.
+    // marks the reused path. associateRecords records the app<->role link (a link
+    // the service refuses: app-role-link.test.js, over the real SDK).
     createPersonaRole: async (spec) => {
       calls.push({ name: 'createPersonaRole', args: [spec] });
       if (opts.roleConflict) throw new Error(`A role named '${spec.persona}' already exists in this business unit and was not created by the SDK`);
@@ -482,7 +482,7 @@ function mockSdk(opts = {}) {
       const privs = [...(spec.jobs || []).flatMap((j) => j.privileges || []), ...(spec.additionalPrivileges || [])];
       return { roleId: `role-${spec.persona}`, name: spec.persona, reused: !!opts.rolesExist, appliedPrivileges: privs.map((p) => ({ entity: p.entity, privilegeName: `prv-${p.entity}`, privilegeType: (p.access || [])[0] || 'Read', scope: p.scope || 'user' })), assignedTeams: (spec.assignTo && spec.assignTo.teams) || [], assignedUsers: (spec.assignTo && spec.assignTo.users) || [] };
     },
-    associateRecords: async (e, id, o) => { calls.push({ name: 'associateRecords', args: [e, id, o] }); if (opts.associateDuplicate) { const err = new Error('HTTP 400 from /appmodules(x)/appmoduleroles_association/$ref: A record with matching key values already exists.'); err.statusCode = 400; err.cause = { error: { code: '0x80060891', message: 'duplicate' } }; throw err; } if (opts.associateFail) { const err = new Error('HTTP 400 from ...: bad request'); err.statusCode = 400; err.cause = { error: { code: '0x80040203', message: 'invalid argument' } }; throw err; } },
+    associateRecords: async (e, id, o) => { calls.push({ name: 'associateRecords', args: [e, id, o] }); if (opts.associateFail) { const err = new Error('HTTP 400 from ...: bad request'); err.statusCode = 400; err.cause = { error: { code: '0x80040203', message: 'invalid argument' } }; throw err; } },
     disassociateRecords: async (e, id, rel, targetId) => { calls.push({ name: 'disassociateRecords', args: [e, id, rel, targetId] }); if (opts.dissociateGone) { const err = new Error('HTTP 404 from ...: does not exist'); err.statusCode = 404; throw err; } },
     deleteSecurityRole: async (id) => { calls.push({ name: 'deleteSecurityRole', args: [id] }); },
   };
@@ -5788,16 +5788,6 @@ test('rebuild writes: a membership read that fails leaves every re-assert in pla
   const res = await runSdkBuild(makeSpec(), { sdk, apply: true, phases: ['solution', 'data-model', 'views', 'charts', 'forms'] });
   assert.strictEqual(res.ok, true);
   assert.strictEqual(find(calls, 'addSolutionComponent').length, 3, 'view, chart and form are added as before');
-});
-
-test('security phase: a duplicate app<->role association (realistic 400 + 0x80060891) is swallowed', async () => {
-  const route = personaRoute();
-  const refused = [];
-  route.state.refuse = (req) => (route.state.sentRoles && isRoleLink(req) && refused.push(req) ? answer(400, 'A record with matching key values already exists.', '0x80060891') : null);
-  const run = await route.build(); // must NOT halt
-  assert.ok(run.result, run.error && run.error.message);
-  assert.ok(run.result.created.roles['Ticket Agent']);
-  assert.ok(refused.length >= 1, 'the association was sent, and refused');
 });
 
 test('security phase: a NON-duplicate association failure HALTS the build (not mistaken for idempotency)', async () => {

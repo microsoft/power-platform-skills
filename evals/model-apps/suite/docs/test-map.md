@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1348 stamped files.
+1349 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -20,7 +20,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 120 | 11 | 8 | 5 | 0 | 144 |
-| features | 120 | 5 | 2 | 10 | 0 | 137 |
+| features | 121 | 5 | 2 | 10 | 0 | 138 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 100 | 3 | 0 | 10 | 0 | 113 |
 | hosts | 135 | 4 | 16 | 8 | 0 | 163 |
@@ -948,6 +948,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - behaviour
     - `scripts/tests/features/ai-app-features-real-bundle.test.js`
     - `scripts/tests/features/ai-preflight.test.js`
+    - `scripts/tests/features/app-role-link.test.js`
     - `scripts/tests/features/app-roles.test.js`
     - `scripts/tests/features/app-theme-port-lock.test.js`
     - `scripts/tests/features/app-theme-real-bundle.test.js`
