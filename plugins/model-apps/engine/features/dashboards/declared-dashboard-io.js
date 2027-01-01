@@ -58,7 +58,8 @@ function dashboardProofIssues(group, art, languageCode, buildLanguage = null) {
 /**
  * The language to try for a proof that says none and is not the dashboard's in the reader's language, or null: the one language every tile of the
  * dashboard has its text in, and no tile another. The hashes do not hold that language, so it is no evidence alone - a caption moved to another
- * language looks the same - and counts only where the build is known to write in it.
+ * language looks the same - and counts only where the build is known to write in it. What is left is a proof of an earlier release whose only
+ * caption somebody moved to another language, in a folder that is since built in that very language: that one still passes as unchanged.
  */
 function unmarkedLanguage(group, art, languageCode) {
   if (proofLanguageOf(group) !== null || !issuesInLanguage(group, art, languageCode).length) return null;

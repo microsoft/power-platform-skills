@@ -91,7 +91,7 @@
               "key": "status board",
               "id": "G2"
             },
-            "proofSchema": "dashboard-v1",
+            "proofSchema": "dashboard-v1;1033",
             "records": [
               {
                 "formatVersion": 1,
@@ -207,7 +207,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -234,7 +234,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 1,
@@ -318,7 +318,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -345,7 +345,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 1,
@@ -394,7 +394,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -421,7 +421,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 1,
@@ -531,7 +531,7 @@
               "key": "status board",
               "id": "G2"
             },
-            "proofSchema": "dashboard-v1",
+            "proofSchema": "dashboard-v1;1033",
             "records": [
               {
                 "formatVersion": 1,
@@ -678,7 +678,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -705,7 +705,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 1,
@@ -754,7 +754,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -781,7 +781,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 1,
@@ -858,7 +858,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -885,7 +885,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 1,
@@ -971,7 +971,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -998,7 +998,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 1,
@@ -1047,7 +1047,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -1074,7 +1074,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 1,
@@ -1151,7 +1151,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -1178,7 +1178,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 1,
@@ -1264,7 +1264,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -1291,7 +1291,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 0,
@@ -1340,7 +1340,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -1367,7 +1367,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 1,
@@ -1476,7 +1476,7 @@
               "key": "status board",
               "id": "G2"
             },
-            "proofSchema": "dashboard-v1",
+            "proofSchema": "dashboard-v1;1033",
             "records": [
               {
                 "formatVersion": 1,
@@ -1592,7 +1592,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -1619,7 +1619,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1317
+              "used": 1322
             },
             "sendWindow": {
               "possible": 1,
@@ -1708,7 +1708,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -1741,7 +1741,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1467
+              "used": 1472
             },
             "sendWindow": {
               "possible": 1,
@@ -1790,7 +1790,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -1817,7 +1817,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 1,
@@ -1901,7 +1901,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -1928,7 +1928,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 0,
@@ -1977,7 +1977,7 @@
             },
             "expected": {
               "proofVersion": 1,
-              "proofSchema": "dashboard-v1",
+              "proofSchema": "dashboard-v1;1033",
               "rootId": "G2",
               "baseProofSha256": null,
               "sentProjectionSha256": "H2",
@@ -2004,7 +2004,7 @@
             },
             "completionReserve": {
               "bytes": 262538,
-              "used": 1282
+              "used": 1287
             },
             "sendWindow": {
               "possible": 1,

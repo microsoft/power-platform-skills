@@ -88,8 +88,9 @@ Before any dashboard is looked up by name, each entry is decided once (a retry i
    One exception to 2 and 3 (`dashboard-false-refusals.js`): earlier releases gave a `conflict`, and asked for `keep`, over captions the service
    had added in another language. Only where the build writes, or the spec states, another language than 1033, and only for a confirmed create of
    the declaration the spec still has, both layers are read once. When the saved one is what the create sent and shows such a caption, a
-   `conflict` goes on with step 7 on that proof, and a `kept` one whose published layer is the same is added to the solution and its entry
-   retired; no publish and no create is ever sent for it. In every other case, a dashboard that is gone included, the entry and its keys stay.
+   `conflict` goes on with step 7 on that proof, and a `kept` one whose published layer is the same is added to the solution. It stays `kept`,
+   with `mem: done`, so it is the dashboard of that name whatever it is called later, and is not looked at again; no publish and no create is
+   ever sent for it. In every other case, a dashboard that is gone included, the entry and its keys stay.
 4. The spec's declaration differs from `decl` (changed, removed, now declared) ⇒ held `suspended`.
 5. No build lease or no gated transport ⇒ hold.
 6. Read both layers of the id. Both answer "does not exist" (`0x80040217`) for a `created` entry ⇒ a proven deletion: the entry leaves and the

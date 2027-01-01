@@ -49,6 +49,16 @@ function withPersonaReads(name, golden) {
   return { ...record, requests, sockets: [`${requests.length} × adapter GET contoso.crm.dynamics.com`] };
 }
 
+// A dashboard's proof now says the language it was made in. The case's store is written by today's build, so its copy in the work folder says it
+// too; what the download asks and answers over it is the golden's.
+function withProofLanguage(name, golden) {
+  if (name !== 'managed-dashboard') return golden;
+  const [store, held] = Object.entries(golden.files).find(([file]) => file.startsWith('store/managed-bindings.'));
+  const parts = held.text.split('"dashboard-v1"');
+  assert.equal(parts.length, 2, 'the store holds one dashboard proof');
+  return { ...golden, files: { ...golden.files, [store]: { ...held, text: parts.join('"dashboard-v1;1033"') } } };
+}
+
 let root;
 test.before(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'download-oracle-test-')); });
 test.after(() => { fs.rmSync(root, { recursive: true, force: true }); });
@@ -61,7 +71,7 @@ for (const name of Object.keys(CASES)) {
     if (ran.skipped) { t.skip(ran.skipped); return; }
     const want = APPROVED[name] ? approvedRecord(name, golden(name), golden(APPROVED[name].twin)).record : golden(name);
     // The goldens are the download before the session knew the platform tables' collection names: today's sends all but those lookups.
-    assert.equal(recordText(ran.record), recordText(withPersonaReads(name, recordWithoutKnownLookups(want))));
+    assert.equal(recordText(ran.record), recordText(withProofLanguage(name, withPersonaReads(name, recordWithoutKnownLookups(want)))));
   });
 }
 

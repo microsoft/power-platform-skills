@@ -170,7 +170,9 @@ for (const keep of [false, true]) {
     env.edits.length = 0;
     const next = await env.build();
     passes(next, 'the next build');
-    assert.deepEqual([counts(next).created, counts(next).added, record(env)], [0, 1, null]);
+    assert.deepEqual([counts(next).created, counts(next).added], [0, 1]);
+    const entry = record(env);
+    assert.deepEqual(entry && [entry.held.reason, entry.mem], keep ? ['kept', 'done'] : null, 'the choice of the maker stands, and the solution has it');
   });
 
   test(`a dashboard ${what} that somebody did change stays as it is: not published, not added, and the key given before still counts`, async () => {
@@ -183,6 +185,21 @@ for (const keep of [false, true]) {
     assert.equal(/keep:dashboard-create:/.test(said(next)), !keep, keep ? 'nothing is asked again' : 'the choice is given again');
   });
 }
+
+test('a dashboard the maker kept stays the one the build uses once it is in the solution: renamed, nothing is made, added or read for it again', async () => {
+  const env = germanOrganization({ createPublishesDashboardCaptions: true });
+  await stopped(env, { keep: true });
+  env.edits.length = 0;
+  passes(await env.build(), 'the build that adds it');
+  const before = record(env);
+  const renamed = await env.org.request({ url: `${env.org.API}/systemforms(${before.id})`, method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Tafel (neu)' }) });
+  assert.ok(renamed.statusCode < 300);
+  const next = await env.build();
+  if (next.error) throw next.error;
+  assert.deepEqual([counts(next), checks(next).length, record(env)], [{ created: 0, published: 0, added: 0 }, 0, before]);
+  assert.equal(next.value.result.created.dashboards[BOARD], before.id);
+  assert.equal(env.org.find('systemforms', (f) => Number(f.type) === 0).length, 1, 'one dashboard');
+});
 
 // The two reads of the record's check of one dashboard: its root fields, in both layers (engine/managed/systemform-published.js).
 const checks = (step) => step.sent.filter((r) => r.method === 'GET' && /^\/systemforms\(.*istabletenabled$/.test(r.where));
@@ -260,14 +277,14 @@ const declared = () => ({
   name: 'Ops', key: 'ops', reconcile: 'declared', description: 'Täglich',
   tiles: [{ key: 'map', type: 'iframe', url: 'https://contoso.example/map', name: 'Karte' }],
 });
-async function declaredBuild(languages) {
+async function declaredBuild(languages, language = GERMAN) {
   const wire = createManagedWire();
   const dir = makeTempDir('dash-language-declared-');
   const dashboard = declared();
   const build = async () => {
     const barrier = createPublicationBarrier();
     const sendObserver = createAttemptSendObserver();
-    const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, languageCode: GERMAN });
+    const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, languageCode: language });
     const at = wire.log.length;
     await runSdkBuild({
       solution: { uniqueName: SOLUTION, displayName: 'Contoso Tafel', publisherPrefix: 'contoso' },
@@ -309,6 +326,28 @@ test('a proof without its language is taken for one in the language of the build
   assert.deepEqual(await d.judged(undefined), CHANGED, 'the language of the build is not known');
   d.row().formxml = toJapanese(d.row().formxml);
   assert.deepEqual(await d.judged(GERMAN), CHANGED, 'a caption moved to another language');
+});
+
+test('the proof of an English build says so, and is never read in another language', () => {
+  const tile = { n: 'cell', c: [{ n: 'labels', c: [{ n: 'label', a: [['description', 'Map'], ['languagecode', '1031']] }] }, { n: 'control', a: [['id', '{1}']] }] };
+  const group = (proofSchema) => ({ proofSchema, consumerState: { tiles: {}, seedIds: [] }, proof: { semanticSha256: 'x', preservationSha256: 'y' } });
+  const art = { name: 'Ops', bag: { n: 'form', c: [tile] } };
+  assert.equal(unmarkedLanguage(group('dashboard-v1;1033'), art, undefined), null, 'its caption was moved to German: changed, and no language is tried');
+  assert.equal(unmarkedLanguage(group('dashboard-v1'), art, undefined), GERMAN, 'a proof of an earlier release does not say');
+});
+
+test('an English build records the language of its proof, and leaves a proof of an earlier release as it is', async () => {
+  const d = await declaredBuild([ENGLISH], ENGLISH);
+  assert.equal(d.group().proofSchema, 'dashboard-v1;1033');
+  d.forgetLanguage();
+  const at = d.group();
+  const { log } = await d.build();
+  assert.deepEqual(d.group(), at, 'not written again');
+  assert.deepEqual(await d.judged(ENGLISH), []);
+  const marked = await declaredBuild([ENGLISH], ENGLISH);
+  const again = await marked.build();
+  const shape = (calls) => calls.map((c) => `${c.method} ${c.path.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, '<id>')}`);
+  assert.deepEqual(shape(log), shape(again.log), 'and nothing more is asked for it');
 });
 
 test('the language of the build is asked for only where another one than the reader\'s could be meant', () => {

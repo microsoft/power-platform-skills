@@ -3551,7 +3551,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   artifact and the reading SDK's language) and runs `verifyDeclaredDashboard` (`managed-dashboard` check):
   the helper's one read-only `projectDashboard` over `committedProjectionInput(group)`, certified only when
   root and seed are valid, no managed tile is `missing` or `duplicated`, and BOTH hashes equal the proof's
-  (read in the language the proof was made in, which its `proofSchema` says when it is not 1033: `dashboard-v1;1031`. A proof
+  (read in the language the proof was made in, which its `proofSchema` says: `dashboard-v1;1031`. A proof
   of an earlier release says none; it is then also read in the build's language, but only when every tile has its text in that
   one language alone. The next build of a non-1033 language records such a proof again, writing only the binding store),
   plus the spec's `canonicalDeclaration` equal to the group's `originalDeclaration`. A group with no original

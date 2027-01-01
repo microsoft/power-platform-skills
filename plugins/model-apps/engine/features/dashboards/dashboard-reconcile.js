@@ -103,9 +103,11 @@ const KIND = 'dashboard';
 const TILE_KIND = 'dashboard-tile';
 const PROOF_SCHEMA = 'dashboard-v1';
 // Both hashes of a proof are made in the language of the build (strippedManagedCell takes the caption in it out; the name is read in it), so the
-// proof says which when it is not the default one: `dashboard-v1;1031`. A plain `dashboard-v1` is a proof in 1033, or one an earlier release made in
-// any language. The store takes the text as it is, in every release, so a workspace is still read by an earlier one.
-const proofSchemaIn = (languageCode) => (!languageCode || normalizeLanguageCode(languageCode) === DEFAULT_LCID ? PROOF_SCHEMA : `${PROOF_SCHEMA};${normalizeLanguageCode(languageCode)}`);
+// proof says which: `dashboard-v1;1031`. A plain `dashboard-v1` is one an earlier release made, in any language. The store takes the text as it is,
+// in every release, so a workspace is still read by an earlier one.
+const proofSchemaIn = (languageCode) => `${PROOF_SCHEMA};${normalizeLanguageCode(languageCode) || DEFAULT_LCID}`;
+// Whether a committed proof can stay as it is for a build in `languageCode`: it says that language, or it says none and is read in 1033 anyway.
+const provedIn = (group, languageCode) => group.proofSchema === proofSchemaIn(languageCode) || (group.proofSchema === PROOF_SCHEMA && proofSchemaIn(languageCode) === proofSchemaIn(DEFAULT_LCID));
 /** The language the proof of a committed group says it was made in, or null when it says none. */
 const proofLanguageOf = (group) => normalizeLanguageCode((/^dashboard-v1;(\d+)$/.exec((group && group.proofSchema) || '') || [])[1]);
 const { OWNED_PARAMS, lc, isDeclaredDashboard, dashboardKey, validateDeclaredDashboard } = require('../../contract/dashboard-reconcile.js');
@@ -1296,8 +1298,8 @@ function planDashboard(s, resolution, committed) {
     // A true no-op: the committed group already says what is there and what the spec declares. Whether the published
     // layer is behind the saved one does not matter here: only debt the group already owes is published (below), and
     // a read never makes a debt. Otherwise the group is (re)bound without a content write.
-    // A proof that does not say it was made in this build's language is recorded again, which writes only the binding store.
-    if (!r.pending && recorded && rootSame && declared && committed.proof.savedSha256 === savedSha && committed.proofSchema === proofSchemaIn(s.languageCode)) return { noop: true };
+    // A proof that is not one in this build's language is recorded again, which writes only the binding store.
+    if (!r.pending && recorded && rootSame && declared && committed.proof.savedSha256 === savedSha && provedIn(committed, s.languageCode)) return { noop: true };
   }
   const tiles = plannedTiles(r);
   const children = r.entries.map((e) => ({ kind: TILE_KIND, key: e.tileKey, namespaceParentId: r.id, id: e.controlId, associationSha256: associationOf(e.tileKey, e.component.type, e.place) }));

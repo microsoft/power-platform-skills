@@ -477,12 +477,13 @@ function createDashboardPlainPublication(ports) {
       if (journal.isRevoked(e.name, e.id)) return { hold: held(e, revokedHold(e, 'an earlier write of it failed in this invocation')) };
       const now = dash && !isDeclared(dash) ? (0, dashboardJournal.declarationOf)(dash) : (dash ? 'declared' : 'absent');
       // Refused or kept over captions of the service alone (dashboard-false-refusals.js)? One proof decides; without it, what was decided stands.
-      const again = e.held && ['kept', 'conflict'].includes(e.held.reason) && otherLanguages() && e.state === 'created' && e.sha256 !== undefined && now === e.decl && leaseOk() && gated();
+      const again = e.held && (e.held.reason === 'conflict' || (e.held.reason === 'kept' && e.mem !== 'done')) && otherLanguages() && e.state === 'created' && e.sha256 !== undefined && now === e.decl && leaseOk() && gated();
       const refused = again ? await require('./dashboard-false-refusals.js').falselyRefused(dataverse, e) : null;
       if (e.held && e.held.reason === 'kept') {
         const why = refused && refused.published ? await require('./dashboard-false-refusals.js').joinSolution(e, { members, add }) : null;
         if (why) tell(`${label(e)} (${e.id}) is used as it is, and could not be added to solution '${solutionUniqueName}' (${why}). The next build tries again.`);
-        if (why === '' && !(creations && creations.idsOf(e.name))) write(e, undefined);
+        // The choice stands: the entry names the dashboard for good, whatever it is called later. Only that the solution has it is noted.
+        if (why === '') write(e, journal.next(e, { mem: 'done' }));
         return { use: e.id };
       }
       if (e.held && e.held.reason === 'older') {
