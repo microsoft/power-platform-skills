@@ -127,6 +127,130 @@ function validateDeclaredRule(rule, opts) {
   return errors;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// How a business rule's literal value is typed: one rule for the spec check and for both of the build's compilers
+// (build/writer/business-rules.js, features/process-flows/rule-settlement.js).
+//
+// A rule stores each literal with a type code, and the platform evaluates the rule on EVERY create and update of the table. A literal
+// whose code is not the column's makes those saves fail - also for records the rule does not match - so the code follows the column,
+// never only what the author wrote. Live-measured, every kind below: the same rule with String ('14') refused the record, and with the
+// column's code it worked.
+
+// The platform's WorkflowAttributeType, a numeric string, by the spec's `dataType` token.
+const WORKFLOW_ATTRIBUTE_TYPE = {
+  boolean: '0', customer: '1', datetime: '2', decimal: '3', float: '4', double: '4', integer: '5',
+  lookup: '6', money: '7', owner: '8', partylist: '9', picklist: '10', key: '11', state: '12',
+  status: '13', string: '14', memo: '14', uniqueidentifier: '15', entitynamereference: '16',
+  entity: '17', entitycollection: '18', multiselectpicklist: '23',
+};
+// Unknown tokens fall back to String rather than being forwarded. The spec check already restricts `dataType` to
+// BUSINESS_RULE_DATA_TYPES, so this is unreachable from a valid spec; an unmapped token would be an out-of-domain code on the wire.
+function workflowAttributeType(dataType) {
+  return WORKFLOW_ATTRIBUTE_TYPE[String(dataType || 'String').toLowerCase()] || '14';
+}
+
+// The code of a column's values, by the spec's column type, with the words a maker reads and the `dataType` that says the same (a date
+// has none). A column type that is not here (BigInt, MultiChoice, a state or status column, a file) was never measured: its
+// values go as they always did, with a note that says so.
+const TEXT = { code: '14', words: 'text', token: 'String' };
+const COLUMN_VALUES = {
+  Text: TEXT, Memo: TEXT, AutoNumber: TEXT,
+  Integer: { code: '5', words: 'a whole number', token: 'Integer' },
+  Decimal: { code: '3', words: 'a decimal number', token: 'Decimal' },
+  Double: { code: '4', words: 'a floating point number', token: 'Double' },
+  Money: { code: '7', words: 'a currency amount', token: 'Money' },
+  Boolean: { code: '0', words: 'yes or no', token: 'Boolean' },
+  Choice: { code: '10', words: 'a choice', token: 'Picklist' },
+  DateTime: { code: '2', words: 'a date', token: null },
+};
+const columnValuesOf = (type) => (Object.hasOwn(COLUMN_VALUES, String(type)) ? COLUMN_VALUES[type] : null);
+
+// The operators whose literal keeps the column's type on the wire. With any other the SDK writes the literal as text whatever it is
+// given, and for a choice column it refuses the rule once the literal says it is a choice - so such a condition stays as it was.
+const EQUALITY = ['Equals', 'DoesNotEqual'];
+const ORDER = ['IsGreaterThan', 'IsGreaterThanEqualTo', 'IsLessThan', 'IsLessThanEqualTo'];
+const OPERATORS = { 0: EQUALITY, 10: EQUALITY, 2: [...EQUALITY, ...ORDER, 'On', 'NotOn'], 3: [...EQUALITY, ...ORDER], 4: [...EQUALITY, ...ORDER], 5: [...EQUALITY, ...ORDER], 7: [...EQUALITY, ...ORDER] };
+const keepsType = (code, operator) => code === '14' || OPERATORS[code].includes(operator);
+
+const listOf = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []);
+const PRESENCE = new Set(['ContainsData', 'DoesNotContainData']);
+
+/**
+ * What the spec says of a table's columns: logical name -> { type }, the spec's column type, or null where the spec lists a column of a
+ * table that is already there without a type (only the environment knows it then). A column with two declarations of different types
+ * is null too: the build makes one of them and keeps it.
+ */
+function declaredColumnTypes(spec, table) {
+  const types = new Map();
+  const declare = (name, type) => {
+    if (typeof name !== 'string' || !name) return;
+    const key = lc(name);
+    types.set(key, { type: types.has(key) && types.get(key).type !== type ? null : type });
+  };
+  for (const r of listOf(spec && spec.relationships)) {
+    if (r.type === 'OneToMany' && lc(r.referencing) === lc(table) && r.lookup) declare(r.lookup.schemaName, 'Lookup');
+  }
+  for (const entity of listOf(spec && spec.entities).filter((e) => lc(e.schemaName) === lc(table))) {
+    if (entity.primaryAttribute) declare(entity.primaryAttribute.schemaName, 'Text');
+    for (const c of listOf(entity.columns)) declare(c.schemaName, c.type || (entity.existing === true ? null : 'Text'));
+  }
+  return types;
+}
+
+/** Every literal of a rule, in order: { node, what, operator }. Nodes whose operator or action takes no value are left out. */
+function ruleLiterals(rule) {
+  const out = [];
+  for (const c of listOf(rule && rule.conditions)) if (!PRESENCE.has(c.operator)) out.push({ node: c, what: `the condition on '${c.field}'`, operator: c.operator });
+  for (const a of listOf(rule && rule.actions)) {
+    if (a.type === 'SetFieldValue' || a.type === 'SetDefaultValue') out.push({ node: a, what: `the action ${a.type} on '${a.field}'`, operator: null });
+    if (a.type === 'Recommendation') for (const p of listOf(a.applyActions)) out.push({ node: p, what: `the recommendation's change of '${p.field}'`, operator: null });
+  }
+  return out;
+}
+
+const asAuthored = (node) => ({ code: workflowAttributeType(node.dataType), text: String(node.value) });
+
+/**
+ * One literal as it is sent: { code, text }, and `note` when the maker should know something about it.
+ * @param {object} node - a condition, a SetFieldValue / SetDefaultValue action or an apply-action
+ * @param {{type: string|null}|undefined} column - its column (declaredColumnTypes); undefined when nothing is known of it
+ * @param {string|null} operator - a condition's operator; null for an action
+ */
+function literalFor(node, column, operator) {
+  const authored = asAuthored(node);
+  const type = column && column.type;
+  if (!type) return authored;
+  const values = columnValuesOf(type);
+  if (!values) {
+    return { ...authored, note: `which type of value a ${type} column needs here is not known, so the value is sent as ${node.dataType ? `dataType "${node.dataType}" says` : 'text'}. If it does not fit, records of the table can not be saved while the rule is on: create one record after the build to check` };
+  }
+  if (operator !== null && !keepsType(values.code, operator)) {
+    return { ...authored, note: `'${operator}' compares text, and the column holds ${values.words}. Records of the table may not be savable while the rule is on: use ${OPERATORS[values.code].join(', ')} instead` };
+  }
+  const literal = { ...authored, code: values.code };
+  if (node.dataType !== undefined && authored.code !== values.code) {
+    literal.note = `dataType "${node.dataType}" does not fit the column, which holds ${values.words}. The column decides; ${values.token ? `write dataType "${values.token}" or leave it out` : 'leave dataType out'}`;
+  }
+  return literal;
+}
+
+/**
+ * The literals of one rule as its columns type them, for a compiler: `node => { code, text }`, asked with the nodes of `rule` itself. They
+ * are kept beside the rule, never in it: a declared rule is recorded and compared as the maker wrote it, and a value type written INTO
+ * the declaration would read as an edit of a deployed rule. A compiler that is given none writes `asAuthored`.
+ */
+function ruleValues(rule, columns) {
+  const judged = new Map(ruleLiterals(rule).map(({ node, operator }) => [node, literalFor(node, columns.get(lc(node.field)), operator)]));
+  return (node) => judged.get(node) || asAuthored(node);
+}
+
+/** The notes about a rule's values that the spec alone can give, each a whole sentence part after the rule's label. */
+function ruleValueNotes(spec, rule) {
+  const columns = declaredColumnTypes(spec, rule.entity);
+  return ruleLiterals(rule).map(({ node, what, operator }) => ({ what, ...literalFor(node, columns.get(lc(node.field)), operator) }))
+    .filter((x) => x.note).map((x) => `${x.what}: ${x.note}`);
+}
+
 module.exports = {
   LOGICS,
   lc,
@@ -134,4 +258,11 @@ module.exports = {
   ruleKey,
   ruleShapeErrors,
   validateDeclaredRule,
+  workflowAttributeType,
+  asAuthored,
+  declaredColumnTypes,
+  ruleLiterals,
+  literalFor,
+  ruleValues,
+  ruleValueNotes,
 };

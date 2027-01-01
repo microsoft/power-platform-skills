@@ -67,7 +67,7 @@ const { isDeclaredForm, formLayoutKey } = require('./form-layout-reconcile.js');
 const { validateConfiguration } = require('./configuration-artifacts.js');
 const { validateAppTheme } = require('./app-theme.js');
 const { validateCommandStates } = require('./command-state-contract.js');
-const { validateDeclaredRule, ruleKey } = require('./rule-settlement.js');
+const { validateDeclaredRule, ruleKey, ruleValueNotes } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
 const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, reportSampleRowKey, sampleRowKeyFinding, sentKeyValue, textKeyColumns, sampleKeyAsk } = require('./sample-row-key.js');
@@ -688,18 +688,10 @@ const BUSINESS_RULE_BOOLEAN_ACTIONS = new Set(['SetVisibility', 'LockUnlock', 'S
 // in the App Spec because `valueType` in the SDK means something else (Value vs Field vs Lookup),
 // and only `Value` is supported - so exposing that name would invite a distinction authors cannot use.
 //
-// This list has NO counterpart in the bundle any more, and nothing pins it. It used to mirror the
-// XAML compiler's literal-type map, which this SDK uptake deleted along with the compiler.
-//
-// MEASURED against the replacement JSON path: `dataType` is IGNORED. Across all ten tokens below -
-// and a made-up one - on both the condition path and the SetFieldValue action path, the serializer
-// emits WorkflowAttributeType String ("14") every time:
-//   let r = valueType==='Lookup' ? ... : valueType==='Clear' ? (valueWorkflowType ?? String)
-//                                    : WorkflowAttributeType.String
-// So this is a curated closed set kept for two reasons only: it catches a typo at the spec gate, and
-// it keeps the surface forward-compatible if the SDK starts honouring the field. Do NOT add a token
-// on the assumption a test will validate it against the SDK - no such test can exist while there is
-// nothing to validate against. `business-rules.test.js` instead pins the measured no-op.
+// A curated closed set, so a typo is caught here. It is needed only for a column the spec lists without
+// its type: where the spec declares the type, the value takes it (rule-settlement.js ruleValues) and a `dataType`
+// that says something else is a warning. The SDK honours the type on a condition and types every action
+// value as String; `business-rules.test.js` pins both.
 const BUSINESS_RULE_DATA_TYPES = ['String', 'Memo', 'Picklist', 'State', 'Status', 'Boolean', 'Integer', 'Double', 'Decimal', 'Money'];
 // Only entity scope is supported. A form-scoped rule needs `processtriggerscope 1` plus a form id,
 // which cannot be resolved before the forms phase has run.
@@ -3701,6 +3693,8 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         errors.push(`${label}: condition dataType '${c.dataType}' is not supported \u2014 must be one of ${BUSINESS_RULE_DATA_TYPES.join('|')}`);
       }
     }
+
+    for (const note of ruleValueNotes(spec, r)) warnings.push(`${label}: ${note}`);
 
     if (!Array.isArray(r.actions) || !r.actions.length) {
       errors.push(`${label}: actions[] is required (a rule that does nothing is not worth deploying)`);

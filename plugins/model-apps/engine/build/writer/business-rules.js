@@ -3,9 +3,11 @@
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
+const { asAuthored } = require('../../contract/rule-settlement.js');
 const { requireSuccessfulPush, errorCodeChain } = require('../../features/tables/entity-provision.js');
 const { mayHaveWritten } = require('../../support/push-facts.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
+const { isApproved } = require('../../contract/declared-reconcile.js');
 const { refusal } = require('../../transport/retry-policy.js');
 const { HTTP_SEND_HISTORY } = require('../../transport/http-client.js');
 const { outcomeLeftOpen } = require('../../transport/write-outcome.js');
@@ -101,40 +103,11 @@ function isBusinessRuleMemberUrl(url, parse) {
 // because `valueType` already means that other thing here. See BUSINESS_RULE_DATA_TYPES in
 // app-spec.js.
 //
-// `dataType` is NO LONGER decorative on the CONDITION path, and that changed under us in the SDK
-// uptake. The previous bundle consulted `valueWorkflowType` only for `valueType: 'Clear'` and
-// hard-typed every ordinary literal as `WorkflowAttributeType.String`; the current bundle uses the
-// field for ALL value types, VERBATIM, with no name -> enum mapping of its own
-// (`... : e.valueWorkflowType ?? WorkflowAttributeType.String`).
-//
-// `WorkflowAttributeType` is a NUMERIC-STRING enum - `{ Boolean:'0' ... Money:'7', Picklist:'10',
-// String:'14' ... }` - so passing the App Spec's human token would put an out-of-domain value on the
-// wire. MEASURED against the vendored bundle before this mapping existed, the condition literal
-// carried `"String"`, `"Money"`, and even `"NotAWorkflowType"` straight through, while the SDK's own
-// fallback for the same field is `'14'`. Note this hit EVERY rule, not only ones that authored a
-// `dataType`, because the default below is the token `'String'` rather than the enum value.
-//
-// LIVE-MEASURED that this fails SILENTLY rather than loudly: a build carrying the raw tokens
-// deployed all four probe rules with 0 failures and activated them. The platform does not reject the
-// value, so nothing upstream of a user noticing the rule never fires would surface it - and
-// `--verify` cannot, because it checks existence, duplicate count and statecode, never the rule's
-// WFOM.
-//
-// The ACTION path still types every literal as String on the SDK side, so it is unaffected - the
-// asymmetry is deliberate and pinned in business-rules.test.js.
-const WORKFLOW_ATTRIBUTE_TYPE = {
-  boolean: '0', customer: '1', datetime: '2', decimal: '3', float: '4', double: '4', integer: '5',
-  lookup: '6', money: '7', owner: '8', partylist: '9', picklist: '10', key: '11', state: '12',
-  status: '13', string: '14', memo: '14', uniqueidentifier: '15', entitynamereference: '16',
-  entity: '17', entitycollection: '18', multiselectpicklist: '23',
-};
-// Unknown tokens fall back to String rather than being forwarded. The spec gate already restricts
-// `dataType` to BUSINESS_RULE_DATA_TYPES, so this is unreachable from a valid spec; forwarding an
-// unmapped token would reopen exactly the out-of-domain write this mapping exists to close.
-function workflowAttributeType(dataType) {
-  return WORKFLOW_ATTRIBUTE_TYPE[String(dataType || 'String').toLowerCase()] || '14';
-}
-function businessRuleDef(rule) {
+// Each literal's type is its COLUMN's (contract/rule-settlement.js ruleValues, which
+// `literalOf` is): a condition is written with exactly the code given here, and a code that is not the
+// column's makes every save of the table fail while the rule is on. The ACTION path of the SDK still
+// types every literal as String whatever it is given; the asymmetry is pinned in business-rules.test.js.
+function businessRuleDef(rule, literalOf = asAuthored) {
   const ids = (prefix) => { let n = 0; return () => `${prefix}${++n}`; };
   const clauseId = ids('c');
   const actionId = ids('a');
@@ -157,14 +130,14 @@ function businessRuleDef(rule) {
         field: String(c.field).toLowerCase(),
         operator: c.operator,
         valueType: 'Value',
-        ...(valueless(c.operator) ? {} : { value: String(c.value), valueWorkflowType: workflowAttributeType(c.dataType) }),
+        ...(valueless(c.operator) ? {} : { value: literalOf(c).text, valueWorkflowType: literalOf(c).code }),
       })),
       trueBranch: (rule.actions || []).map((a) => {
         const node = { id: actionId(), type: a.type, displayName: a.label || `${a.type} ${a.field}`, field: String(a.field).toLowerCase() };
         if (a.type === 'SetVisibility') node.visible = a.visible;
         else if (a.type === 'LockUnlock') node.lock = a.lock;
         else if (a.type === 'SetBusinessRequired') node.required = a.required;
-        else if (a.type === 'SetFieldValue') { node.value = String(a.value); node.valueType = 'Value'; node.valueWorkflowType = workflowAttributeType(a.dataType); }
+        else if (a.type === 'SetFieldValue') { node.value = literalOf(a).text; node.valueType = 'Value'; node.valueWorkflowType = literalOf(a).code; }
         return node;
       }),
       falseBranch: [],
@@ -210,6 +183,12 @@ async function businessRulesPhase(callInputs, attemptState) {
     // adopted, or one an earlier run created that this run only proved: only a create this invocation sent and saw answered counts.
     let businessRulesCreated = 0;
     let businessRulesSwitchedOff = false;
+    // The values of a rule that is about to be created, typed by their columns. Made at first use: a build that creates no rule loads and reads nothing for it.
+    let typer = null;
+    const valuesOf = (rule) => {
+      typer = typer || require('../../features/process-flows/rule-column-types.js').createRuleTyper({ spec, client: requestClientOf(provision), warn: opts.warn });
+      return typer(rule);
+    };
     // A rule is skipped only for this ONE reason; anything else still halts. Matching is on the
     // SDK's documented `code`, never on `err.name` - the bundle is minified, so the class name is a
     // rebuild-unstable string (`Xe`, which is really the base SdkError), and matching it would
@@ -330,7 +309,10 @@ async function businessRulesPhase(callInputs, attemptState) {
         const before = store.readGroup('rule', key);
         try {
           out = await settleDeclaredRule({
+            // Typed where the rule may be compiled or compared: a bound one is neither, unless its adoption is approved.
+            literalOf: before.committed && !isApproved(featureCtx.authorizedAdoption, 'rule', approvalId) ? undefined : await valuesOf(rule),
             rule,
+            warn: opts.warn,
             sdk: provision,
             store,
             catalog: ruleCatalog,
@@ -496,7 +478,7 @@ async function businessRulesPhase(callInputs, attemptState) {
       // was created (refusedCreateWroteNothing); read by the step's skipIf, which is synchronous and cannot read the service itself.
       let refusedRuleWroteNothing = false;
       await runner.run('business-rules', `business rule "${rule.name}" on ${rule.entity}`, async () => {
-        const def = businessRuleDef(rule);
+        const def = businessRuleDef(rule, await valuesOf(rule));
         const art = await provision.createArtifact('businessRule', def);
         // The condition tree is a nested object, so it goes on through the generic element surface
         // rather than the create payload - mirroring how the SDK's own workflow test authors one.
