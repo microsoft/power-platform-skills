@@ -71,3 +71,13 @@ test('docs record the uploaded hash, not a readback the service may have rewritt
     assert.match(text, /upload-unverified/, `${name} must name the unverified marker source`);
   }
 });
+
+// An upload writes what it is given: a recipe that gives the page's model or tables out of habit writes them over what someone else set, or the maker has just kept.
+test('no update step of the skill gives the page\'s model or its tables by itself, and each says when to', () => {
+  for (const [name, text, updates] of [['SKILL', skill, 2], ['edit-flow', editFlow, 1], ['verify-flow', verifyFlow, 1]]) {
+    const recipes = [...text.replace(/\r\n/g, '\n').matchAll(/genpage-upload\.js" \`\n((?: +--.*\n)+)/g)].map(([, flags]) => flags).filter((flags) => flags.includes('--page-id'));
+    assert.strictEqual(recipes.length, updates, name);
+    for (const flags of recipes) assert.doesNotMatch(flags, /--model|--data-sources/, `${name}: ${flags}`);
+  }
+  for (const text of [skill, editFlow]) assert.match(text, /Give `--model` and `--data-sources` on an update only when it changes them/);
+});

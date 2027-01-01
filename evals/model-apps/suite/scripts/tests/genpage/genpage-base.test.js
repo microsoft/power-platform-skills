@@ -21,6 +21,8 @@ const {
   deployedCopyPath,
 } = require('../../../../../../plugins/model-apps/scripts/host/genpage-base.js');
 
+const { settingsOfConfig } = require('../../../../../../plugins/model-apps/engine/state/page-content-marks.js');
+
 const dirs = [];
 test.after(() => {
   for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
@@ -196,6 +198,27 @@ test('the marks of what was sent are kept with an unfinished page or an owed pub
   }
 });
 
+// Off (a value that cannot be read dropped): nothing is known of the setting, and any value on the page passes.
+test('settings in a marker: not there is not known, null is empty, and what cannot be read is a value no page holds', () => {
+  const file = path.join(tmp(), 'page.tsx');
+  const hash = 'a'.repeat(64);
+  const none = '0'.repeat(64);
+  writeMarker(file, { pageId: PAGE_ID, deployedSha256: hash, localSha256: hash, source: 'upload' });
+  const body = JSON.parse(fs.readFileSync(markerPath(file), 'utf8'));
+  assert.ok(!('settings' in body), 'nothing known, nothing written');
+  const read = (more) => { fs.writeFileSync(markerPath(file), JSON.stringify({ ...body, ...more })); const { settings, settingsSent } = readMarker(file); return { settings, settingsSent }; };
+  assert.deepStrictEqual(read({}).settings, undefined);
+  assert.deepStrictEqual(read({ settings: { model: hash, dataSources: null, other: 'x' } }).settings, { dataSources: null, model: hash });
+  for (const bad of ['gpt', 7, hash.toUpperCase(), [], {}]) assert.deepStrictEqual(read({ settings: { model: bad, name: hash } }).settings, { name: hash, model: none }, JSON.stringify(bad));
+  for (const bad of [null, 'x', [], 7]) assert.deepStrictEqual(read({ settings: bad }).settings, { name: none, dataSources: none, model: none, connectorBindings: none, actionBindings: none }, JSON.stringify(bad));
+  writeMarker(file, readMarker(file));
+  assert.strictEqual(readMarker(file).settings.model, none, 'written again, it is still no page\'s');
+  // A lost write that cannot be read vouches for nothing.
+  const write = { source: hash, settings: { model: hash } };
+  assert.deepStrictEqual(read({ settingsSent: [write, null, { source: 'x', settings: {} }, { source: hash }] }).settingsSent, [write]);
+  assert.deepStrictEqual(read({ settingsSent: 'x' }).settingsSent, undefined);
+});
+
 test('compareWithMarker distinguishes absent, other-page, and hash drift', () => {
   const deployed = pageHash('deployed');
   const local = pageHash('local');
@@ -333,6 +356,43 @@ test('record writes a marker from the file, and --deployed-sha256 binds the obse
   assert.strictEqual(bad.ok, false);
   assert.match(bad.payload.error, /deployed-sha256/);
   assert.strictEqual(readMarker(file).deployedSha256, observed, 'a rejected hash must not replace the marker');
+});
+
+test('record takes the settings from the download the file is in, or from the marker, and never guesses', async () => {
+  const id = PAGE_ID.toLowerCase();
+  const marks = (config) => settingsOfConfig(JSON.stringify(config));
+  const page = (folder) => { const dir = path.join(tmp(), folder); fs.mkdirSync(dir); const file = path.join(dir, 'page.tsx'); fs.writeFileSync(file, PAGE); return { file, config: path.join(dir, 'config.json') }; };
+  const record = async (file, ...more) => { const { ok, payload } = await runCli(['record', '--page-id', PAGE_ID, '--file', file, ...more]); return ok ? readMarker(file).settings : payload.error; };
+  const theirs = { dataSources: ['account'], model: 'their-model' };
+
+  // The folder of a download, whatever the case of its name, and named from inside it.
+  const down = page(PAGE_ID.toUpperCase());
+  fs.writeFileSync(down.config, `\uFEFF${JSON.stringify(theirs)}`);
+  writeMarker(down.file, { pageId: id, deployedSha256: pageHash(PAGE), localSha256: pageHash(PAGE), source: 'upload', settings: { name: pageHash('x'), model: pageHash('x') }, recordedAt: '2020-01-01T00:00:00.000Z' });
+  const back = process.cwd();
+  process.chdir(path.dirname(down.file));
+  try { assert.deepStrictEqual(await record('page.tsx'), marks(theirs), 'whole: the name the marker held is not kept'); } finally { process.chdir(back); }
+  // An upload since: the marker is newer than the download.
+  const uploaded = { model: pageHash('uploaded') };
+  writeMarker(down.file, { ...readMarker(down.file), settings: uploaded, recordedAt: new Date(Date.now() + 60000).toISOString() });
+  assert.deepStrictEqual(await record(down.file), uploaded);
+
+  // A file kept elsewhere: a config.json beside it is not a download's.
+  const own = page('src');
+  fs.writeFileSync(own.config, '{"model":"the project\'s"}');
+  assert.deepStrictEqual(await record(own.file), undefined);
+
+  // One that cannot be used is said, and the marker stays.
+  writeMarker(down.file, { ...readMarker(down.file), recordedAt: '2020-01-01T00:00:00.000Z' });
+  const before = fs.readFileSync(markerPath(down.file), 'utf8');
+  for (const [text, said] of [['{', /not JSON/], ['[]', /not a JSON object/], ['{"dataSources":"account"}', /not a list of names/], ['{"model":7}', /not a text/], ['{"actionBindings":{}}', /actionBindings are not a list/]]) {
+    fs.writeFileSync(down.config, text);
+    assert.match(await record(down.file), said);
+  }
+  fs.rmSync(down.config);
+  fs.linkSync(own.config, down.config);
+  assert.match(await record(down.file), /not a plain file/);
+  assert.strictEqual(fs.readFileSync(markerPath(down.file), 'utf8'), before);
 });
 
 // A page needs no app, and a first page is created before the app that holds it (apps.js create takes its id): `record` then has no app to name.

@@ -366,7 +366,7 @@
     "stdout": "{\"ok\":true,\"pageId\":\"<new id>\",\"updated\":false}\n",
     "stderr": "",
     "files": {
-      ".page.tsx.genpage-base.json": "2548a3e90e6e7c642926e44e7bd0dd89d380c90c31806b580a300f5f3a853958"
+      ".page.tsx.genpage-base.json": "2586ecc2ce9e4ecb5119a41bbe2434af477bbc660b956bc91f485c8ead831e19"
     },
     "requests": [
       {
@@ -785,7 +785,7 @@
     "stdout": "{\"ok\":true,\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"appId\":\"22222222-2222-4222-8222-222222222222\",\"updated\":true}\n",
     "stderr": "",
     "files": {
-      ".page.tsx.genpage-base.json": "31ecafef2880d01338947d281c21b8f00eda8be72d8b75da5fe247e77202401a"
+      ".page.tsx.genpage-base.json": "65856c18f5ff880a2a51b87b62024bfd9fc29b1fa962bda434f52ce0c93a6b43"
     },
     "requests": [
       {
@@ -1900,7 +1900,7 @@
     "stdout": "{\"ok\":true,\"pageId\":\"<new id>\",\"updated\":false}\n",
     "stderr": "",
     "files": {
-      ".page.tsx.genpage-base.json": "2548a3e90e6e7c642926e44e7bd0dd89d380c90c31806b580a300f5f3a853958"
+      ".page.tsx.genpage-base.json": "2586ecc2ce9e4ecb5119a41bbe2434af477bbc660b956bc91f485c8ead831e19"
     },
     "requests": [
       {
@@ -2282,7 +2282,7 @@
     "stdout": "{\"ok\":true,\"pageId\":\"<new id>\",\"updated\":false}\n",
     "stderr": "",
     "files": {
-      ".page.tsx.genpage-base.json": "2548a3e90e6e7c642926e44e7bd0dd89d380c90c31806b580a300f5f3a853958"
+      ".page.tsx.genpage-base.json": "2586ecc2ce9e4ecb5119a41bbe2434af477bbc660b956bc91f485c8ead831e19"
     },
     "requests": [
       {

@@ -1180,7 +1180,7 @@ function createGenpageBackend(host) {
         const continued = args[TURN_CONTINUATION];
         // A run that finishes what an earlier upload left: what it holds the page to (finishing-page.js heldBy); `owed: true` when that was an update whose publish is owed: with something to write, this one is held to what it writes;
         // `replace: true` to write over whatever the page holds instead of stopping; and `onSend(marks)`, told what is about to be sent. Not part of a turn's request.
-        const { finishing } = args;
+        const { finishing, known } = args;
         const turnReq = !turnRequested(args) ? null : continued !== undefined ? continuedTurnOf(id, args, continued) : await turnRequestOf('update', id, args);
         if (turnReq) args = turnReq.args;
         const fields = contentFieldsOf(args);
@@ -1209,6 +1209,7 @@ function createGenpageBackend(host) {
         // `newTurn.id` is documented as the SDK's to mint ("do not author it"); what the SDK checks, in the vendored GenPageAdapter's
         // `validate` and `normalize`, is only that it is a GUID - it keeps one it is given, and derives the message ids from its digits.
         const turn = { ...turnOf({ prompt: args.prompt, agentMessage: args.agentMessage }, fields.name || baseline.name), id: turnReq ? turnReq.turnId : String(newTurnId()).toLowerCase() };
+        if (known && !(turnReq && turnReq.held && turnHeldIn(baseline.conversation, turn))) finishingPage().heldToKnown(known, planEdits(fields, baseline), baseline, id, sha256Of, { ordinary: true, turnOpen: Boolean(turnReq && turnReq.held) });
         // A caller's turn id is bound here - before the shortcuts below, so a retry of the same request that finds the page already holding its content answers with the same turn.
         const turnOut = turnReq ? { turn: (await turnReq.bind(id, turn)).turn } : {};
         const warnings = [];

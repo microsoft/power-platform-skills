@@ -46,9 +46,15 @@ function asRecorded(sent) {
   for (let i = 1; i < out.length; i += 1) if (PAIR[1].test(out[i - 1]) && PAIR[0].test(out[i])) { [out[i - 1], out[i]] = [out[i], out[i - 1]]; i += 1; }
   return out;
 }
+// The base marker also says what is known of the page's settings (engine/state/genpage-base.js), which the earlier build's did not; the rest of it is as it was.
+const withoutSettings = (files = {}) => Object.fromEntries(Object.entries(files).map(([name, text]) => {
+  if (!name.endsWith('.genpage-base.json') || !JSON.parse(text).settings) return [name, text];
+  const { settings, ...rest } = JSON.parse(text);
+  return [name, `${JSON.stringify(rest, null, 2)}\n`];
+}));
 const run = (name, env, options = {}) => {
   const answer = runScenario(ROOT, scenario(name), path.join(work, String((runs += 1))), { prior: PRIOR, env, ...options });
-  return { ...answer, sent: asRecorded(answer.sent) };
+  return { ...answer, files: withoutSettings(answer.files), sent: asRecorded(answer.sent) };
 };
 
 // The earlier builds this build's provenance names, as a later build that judged them equivalent would list them: the same entries with `compileEquivalent: true`.

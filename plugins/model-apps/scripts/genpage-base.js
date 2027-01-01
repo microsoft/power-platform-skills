@@ -5,7 +5,7 @@
 //   node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>]
 //        [--deployed-sha256 <hash>]
 //   node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]
-// `check --keep` keeps what someone changed on a page whose publish an upload still owes: the next upload is held to the page as it is now (engine/state/genpage-base.js keepPage).
+// `check --keep` keeps what someone changed on the page since this maker's last upload or download: the next upload is held to the page as it is now (engine/state/genpage-base.js keepPage).
 //
 // `record` without `--deployed-sha256` is the post-download case: the file IS the deployed page,
 // so both hashes are the file's. `--deployed-sha256` binds a chosen local file to the hash `check`
@@ -31,7 +31,7 @@ const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { writeFileSafe } = require('./host/safe-fs.js');
 const {
   pageHash,
-  writeMarker, keepPage,
+  writeMarker, keepPage, recordedSettings,
   readPlainText,
   markerPath,
 } = require('./host/genpage-base.js');
@@ -80,7 +80,7 @@ function record(flags, emit) {
       ...(flags['app-id'] ? { appId: flags['app-id'] } : {}),
       deployedSha256,
       localSha256,
-      source: 'download',
+      source: 'download', settings: recordedSettings({ codeFile: flags.file, pageId: flags['page-id'], deployedSha256 }),
     });
     return emit(true, {
       ok: true,
