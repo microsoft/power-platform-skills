@@ -14,6 +14,7 @@ const { makeRunner, relationshipsInCreateOrder } = require('./entity-provision.j
 const { idStatedTwice, idTwiceNote, sampleKeyTables, unkeyedSampleTables } = require('../../support/lazy-functions.js').lazyFunctions(() => require('./unkeyed-sample-rows.js'));
 const { quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, sampleKeyNote } = require('../../contract/app-spec.js');
 const { statesOwnIds } = require('../../contract/sample-row-key.js');
+const { inactiveStatusRows } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../contract/sample-row-values.js'));
 
 // Count the total steps in the plan for makeRunner's [n/total] narration.
 function computeTotal(input, opts) {
@@ -201,8 +202,8 @@ function assembleResult(spec, dataModel, sampleResult) {
   };
 }
 
-/** Whether a run of `document` adds sample rows without a key, or with one on an undeclared column, or two that state one id, which the environment's checkSampleRows decides on before the first write. */
-const checksSampleRows = (document, sampleData) => Boolean(sampleData && document.sampleData && sampleKeyTables(document).some((t) => t.ask || (t.problem && t.problem.kind === 'unkeyed') || idStatedTwice(t.e, t.records, t.table)));
+/** Whether a run of `document` adds sample rows without a key, with one on an undeclared column, two that state one id, or some with an inactive status reason, which the environment's checkSampleRows decides on before the first write. */
+const checksSampleRows = (document, sampleData) => Boolean(sampleData && document.sampleData && sampleKeyTables(document).some((t) => t.ask || (t.problem && t.problem.kind === 'unkeyed') || idStatedTwice(t.e, t.records, t.table) || inactiveStatusRows(document, t.e, t.records).length > 0));
 
 /**
  * The run over the operation's ports, each method read once here (takePorts).

@@ -92,7 +92,7 @@ async function judgedEverywhere(spec, findings, what) {
   assert.deepEqual([ran.plan, ran.add], [stop, stop], `${what}: data.plan and data.add`);
   assert.equal(ran.log.length, findings.length ? 0 : 2, `${what}: ${ran.log}`);
 }
-const refusal = (row, column, what, said, advice, also = '') => `sampleData['contoso_task'][${row}]: ${column} is ${what}, ${said}. Dataverse would refuse the row partway through the run, after tables or other rows were written. ${advice}${also}`;
+const refusal = (row, column, what, said, advice, also = '') => `sampleData['contoso_task'][${row}]: ${column} is ${what}, ${said}. Dataverse would refuse the row partway through the run, after tables or other rows were written. A row that is there already is not written again, so there this value never reaches the column. ${advice}${also}`;
 const WRITE_A_NUMBER = 'Write a number without quotes, or leave the column out of the row.';
 
 test('text, or only spaces, in a number column is refused with its table, row and column wherever the rows are to be added, and said wherever they are not', async () => {
@@ -150,11 +150,12 @@ const ANY = NUMBERS.map(([type]) => type);
 const NONE = [];
 const TEXT = ['Integer', 'Double'];
 const MEASURED = [
+  ['1,5', ['Double']], ['5%', NONE], ['2026-01-01', NONE], ['1/2', NONE], ['1:30', NONE],
   ['12', TEXT], [' 12 ', TEXT], ['+5', TEXT], ['1,000', ['Double']], ['1.5', ['Double']], ['1e5', ['Double']], ['.5', ['Double']], ['12.', ['Double']], [null, ANY], [12, ANY],
   ...['', ' ', '  ', '\t', '\n', '\u00a0', 'abc', '12 pcs', 'n/a', '-', 'true', 'false', 'null', 'USD 12', '12d', '12L', 'one', '$12', '(5)', '0x1F', '1 000', '1.000,5', '\uff11\uff12', '\u0661\u0662', 'NaN', 'Infinity', '-INF', true].map((v) => [v, NONE]),
 ];
 test('every value measured live is refused before anything is written exactly where Dataverse refuses it', () => {
-  assert.equal(MEASURED.length, 38);
+  assert.equal(MEASURED.length, 43);
   for (const [type, what] of NUMBERS) for (const [value, taken] of MEASURED) {
     const { errors } = validateAppSpec(specOf(named([{ contoso_effort: 3 }, { contoso_effort: value }]), { type }), { profile: 'deploy' });
     if (taken.includes(type)) assert.deepEqual(errors, [], `${type} ${JSON.stringify(value)}`);
@@ -168,16 +169,34 @@ test('a number written as text says what is wrong with it for its column, and ne
     ['Money', '12', "and it does not take '12', which is text"], ['Decimal', '-1.50', "and it does not take '-1.50', which is text"], ['BigInt', '9007199254740991', "and it does not take '9007199254740991', which is text"],
     ['BigInt', '9007199254740993', "and it does not take '9007199254740993', which is text", LOSES], ['Decimal', '12345678901.1234567891', "and it does not take '12345678901.1234567891', which is text", LOSES],
     ['Double', '', 'and its value here is empty text'], ['Double', '$12', "and '$12' is not a plain number"], ['Integer', '1,000', "and '1,000' is not a plain whole number"], ['Integer', true, 'and true is not a number'],
+    ['Integer', '5%', "and '5%' is not a plain whole number"], ['Integer', '2026-01-01', "and '2026-01-01' is not a plain whole number"], ['Double', '5%', "and '5%' is not a plain number"], ['Double', '1:30', "and '1:30' is not a plain number"],
   ]) {
     const what = NUMBERS.find(([t]) => t === type)[1];
     await judgedEverywhere(specOf(named([{ contoso_effort: value }]), { type }), [refusal(0, 'contoso_effort', `${what} (${type})`, said, advice)], `${type} ${JSON.stringify(value)}`);
   }
 });
 
+// Dataverse takes a comma in a floating point column and drops it (live: "1,000" is stored as 1000, "1,5" as 15), so a wrong value can be stored without a
+// word. Such a spec builds today, so it is said and not refused.
+test('text with a comma in a floating point column is said with the number it may be read as, and still built', () => {
+  const said = (row, type = 'Double', options = {}) => {
+    const { errors, warnings } = validateAppSpec(specOf(named([{ contoso_effort: 3 }, ...[].concat(row)]), { type }), { profile: 'deploy', ...options });
+    assert.deepEqual(errors, []);
+    return warnings;
+  };
+  const warning = (value, read, also = '') => `sampleData['contoso_task'][1]: contoso_effort is a floating point number column (Double), and '${value}' has a comma. Dataverse takes it without a word, and it may be read as ${read}. Write a number without quotes.${also}`;
+  assert.deepEqual(said({ contoso_effort: '1,5' }), [warning('1,5', 15)]);
+  assert.deepEqual(said({ contoso_effort: '1,5' }, 'Double', { sampleDataNotLoaded: true }), [warning('1,5', 15)], 'also where the rows are not loaded');
+  assert.deepEqual(said([{ contoso_effort: '-1,234.5' }, { contoso_effort: '2,5' }]), [warning('-1,234.5', -1234.5, ' The same goes for row 2.')]);
+  assert.deepEqual(said([{ contoso_effort: '1.5' }, { contoso_effort: 1.5 }, { contoso_note: '1,5' }]), []);
+  const refused = validateAppSpec(specOf(named([{ contoso_effort: '1,5' }])), { profile: 'deploy' });
+  assert.deepEqual([refused.errors.length, refused.warnings], [1, []], 'a whole number column refuses it');
+});
+
 // What was not measured is not refused: a spec that may build today goes on being sent.
 test('a value Dataverse takes, or that was not measured, is accepted everywhere and sent unchanged', async () => {
   const numbers = [0, 7.5, -3, null, false, { a: 1 }];
-  const values = { Integer: ['12', ' 12 ', '+5', '-3', '007', '5%', '2026-01-01', ...numbers], Double: ['12', '1,000', '1.5', '-3.5', '1e5', '1.5E-3', '.5', '12.', '5%', '2026-01-01', ...numbers], Decimal: numbers, Money: numbers, BigInt: numbers };
+  const values = { Integer: ['12', ' 12 ', '+5', '-3', '007', ...numbers], Double: ['12', '1.5', '-3.5', '1e5', '1.5E-3', '.5', '12.', '#5', '1_000', ...numbers], Decimal: numbers, Money: numbers, BigInt: numbers };
   for (const [type] of NUMBERS) {
     const spec = specOf(named(values[type].map((v) => ({ contoso_effort: v }))), { type });
     await judgedEverywhere(spec, [], type);

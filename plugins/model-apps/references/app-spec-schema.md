@@ -1364,7 +1364,9 @@ the same order, were served with the `isdefault` form *last*.
   for this app; creating an app is exact, but existing members are never removed automatically.
 - **`--verify`** checks the stored order (`form-order`) and the order the platform serves the user
   running verify (`form-order-served`, read with the public `RetrieveFilteredForms` function). When
-  that user may not open the first form, the check is reported as not applicable, not as a pass.
+  that user is not served the first form, verify asks once more at its end (two more reads a table, on
+  every verify by a user the form is hidden from), since a form published a moment ago can take a short time to be served. A check that still cannot be made is listed as
+  `unverified`, not as a pass.
 
 ### Explicit layout — tabs, form-columns, sections
 
@@ -1670,6 +1672,10 @@ the text *"Error loading control"* on every record. The `auto` layout therefore 
 columns** — the column is still created and still readable/writable through the API, it just is not
 placed. An explicit layout still honours a BigInt you list by name (you may be pairing it with a
 custom control), but the spec validator emits a warning.
+
+**A `File` column cannot go on a Quick Create form**: Dataverse refuses to save the form. The `auto` layout of a
+`QuickCreate` form leaves `File` columns out, and the spec check names them; do not list one in an explicit layout of such a form (the spec check warns: the build would stop at that form, after the tables). Users add the file
+on the Main form once the row is saved.
 
 ## pages[] (optional — generative pages / genux)  [schemaVersion 2]
 ```jsonc
@@ -2188,7 +2194,8 @@ set a custom status with `statusReason`. All are topologically inserted and boun
 - **A number column takes a number.** Write it without quotes, or leave the column out (`null` does the same). What Dataverse refuses in an `Integer`,
   `BigInt`, `Decimal`, `Double` or `Money` column is refused before anything is written, naming the table, the row and the column: any text in a
   `Decimal`, `Money` or `BigInt` column (`"12"` too), and text that is no plain number (`"lots"`, `"$12"`, `""`) or `true` in every one. An `Integer`
-  column takes `"12"` and not `"1,000"` or `"1.5"`; a `Double` column takes all three.
+  column takes a plain whole number (`"12"`) and no other text; a `Double` column takes `"1.5"` too, and not `"5%"`, `"1/2"`, `"1:30"` or a date.
+  Text with a comma is a warning there: Dataverse takes it and drops the comma, so `"1,5"` may be stored as 15.
 - **A lookup column takes no plain value.** `"new_customerid": "Northwind"` is refused before anything is written, since Dataverse refuses such a
   row (one with `null` or an object under the lookup's lower-case name as well, and one with text or `null` in a `Customer` column): bind the parent with `$parent`, or, for a row that is already in the environment, write
   `"new_CustomerId@odata.bind": "/new_customers(<row id>)"`, whose name before `@` is the lookup's `schemaName` exactly as the relationship writes it.
@@ -2257,7 +2264,12 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   would be ambiguous, so `validateAppSpec` **rejects** it rather than silently picking the first
   declared relationship and asserting something false about the data.
 - **`statusReason`** must match a declared `statusReasons[]` label on the entity; the engine resolves
-  it to the right `statecode` + `statuscode` (so "Completed orders with Passed/Pending QA" just work).
+  it to the right `statecode` + `statuscode`. Use a reason of the **Active** state: Dataverse refuses to add a row in the Inactive
+  state (a `statuscode` of the row's own too, and it passes over `statecode: 1` alone), so deactivate it in the app after the build; it is then left as it is. A build that has to add such a row
+  stops: before it writes anything when its table is there, and otherwise, in a first build, after the tables and before the first sample row. The check of
+  the spec warns of it beforehand. What counts is the state the code has in the environment, not the one the spec gives it. Sometimes the build cannot tell:
+  when rows are found by a key on a column the spec does not declare, or when the environment does not answer, Dataverse refuses the row instead, after the tables
+  were written.
   The status option value is captured during the **data-model** phase — if you set `statusReason` on
   a sample row, **don't `--skip data-model`** in the same run (the build halts loudly rather than
   silently inserting a default status). Re-running *with* `data-model` is safe: status reasons are

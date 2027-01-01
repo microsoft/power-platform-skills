@@ -3,7 +3,7 @@
 // does not say is, in words, and which refusal of an insert is a duplicate's. It decides nothing of what is added.
 const { sampleRowsResolved } = require('../../contract/app-spec.js');
 const { sampleRowKeyToDeclare } = require('../../contract/sample-row-key.js');
-const { odataLit } = require('../../contract/odata.js');
+const { odataLit, odataFilterLiteral } = require('../../contract/odata.js');
 const { requestClientOf, failureChain, answerFailure } = require('../../transport/dataverse-requests.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { RETRY, retryPolicyFor } = require('../../transport/retry-policy.js');
@@ -31,9 +31,22 @@ async function tableOf(client, logical, also = null) {
   return { set: table.body.EntitySetName, id: table.body.PrimaryIdAttribute, metadataId: table.body.MetadataId, ...(also === null ? {} : { definition: table.body }) };
 }
 
+// Whether a table is there, by the list of tables filtered to its name (lower case), and by nothing else: a table Dataverse does not have is 200 with no row (live),
+//   GET /EntityDefinitions?$select=LogicalName&$filter=LogicalName eq 'contoso_item'   ->   { "value": [] }
+// and only that whole, empty list is the proof that it is not there. A 404 of its definition is none: a gateway gives one too, and which of them is the platform's word
+// for a missing table only its message says, in the environment's base language.
+const tableListPath = (logical) => `/EntityDefinitions?$select=LogicalName&$filter=LogicalName eq ${odataFilterLiteral(logical)}`;
+// { absent: true }, { row } of the table, or {} for an answer that says neither.
+function listedTable(answer, logical) {
+  if (!ok(answer) || answer.status !== 200 || !Array.isArray(answer.body.value) || goesOn(answer.body)) return {};
+  const [row, ...more] = answer.body.value;
+  if (row === undefined) return { absent: true };
+  return !more.length && row && lower(row.LogicalName) === logical ? { row } : {};
+}
+
 const ownFacts = (table) => ({ set: table.set, id: table.id, metadataId: table.metadataId, tableType: table.definition.TableType });
 
-// The ids of a keyed group's rows, in their order, when every one is in its table already: `{ ids, own }`, `ids` null when one is not, `found` each row's or undefined, and `own` what was read of the table (ownFacts); null when there is no table.
+// The ids of a keyed group's rows, in their order, when every one is in its table already: `{ ids, own }`, `ids` null when one is not, `found` each row's or undefined (see lookUpRows for `named`), and `own` what was read of the table (ownFacts); null when there is no table.
 // The lookup is the seeding step's own - `<key> eq '<value>' or ...`, read under the key's fold, one row to a sample row and two that could
 // be it refused (sample-key-answers.js) - so what is called there here is what that step would have found. Asked a part at a time, since
 // Dataverse takes a request line of 32 KB at most:
@@ -46,16 +59,18 @@ async function presentIds(provision, { e, logical, table: name }, records, spec,
   const own = ownFacts(table);
   const read = await lookUpRows(client, table, keyFoldOf({ matchOn: column, records: sampleRowsResolved(e, records, spec).map((body) => ({ body })) }, name));
   if (read.unread) return read;
-  return read.ids.every((id) => typeof id === 'string' && id) ? { ...read, found: read.ids, own } : { ids: null, found: read.ids, own };
+  return { ...read, ids: read.ids.every((id) => typeof id === 'string' && id) ? read.ids : null, found: read.ids, own };
 }
 
-// Each row's id by that lookup, in their order: undefined for one that is not there. The hosted plan of the sample rows
+// Each row's id by that lookup, in their order: undefined for one that is not there - or whose answer does not say its id, and then `named` is false: whether every
+// row of the answer says its id and its key. The hosted plan of the sample rows
 // (build/live-data-plan.js) asks it of every keyed group, through a client that throws for a page it cannot call whole.
 async function lookUpRows(client, table, keyFold) {
   const { column } = keyFold;
   const view = foldedKeyAnswers(() => keyFold)(client);
   const values = [...keyFold.byValue.keys()];
   const ids = new Map();
+  let named = true;
   for (let from = 0; from < values.length;) {
     let filter = '';
     for (; from < values.length; from += 1) {
@@ -66,13 +81,16 @@ async function lookUpRows(client, table, keyFold) {
     let page = await view.get(`/${table.set}?$select=${table.id},${column}&$filter=${filter}`);
     for (;;) {
       if (!ok(page) || !Array.isArray(page.body.value)) return { unread: { status: page && page.status } };
-      for (const row of page.body.value) ids.set(String(row[column]), row[table.id]);
+      for (const row of page.body.value) {
+        ids.set(String(row[column]), row[table.id]);
+        named = named && typeof row[table.id] === 'string' && row[table.id] !== '' && ![undefined, null, ''].includes(row[column]);
+      }
       const next = page.body['@odata.nextLink'];
       if (!next) break;
       page = await view.getAbsolute(next);
     }
   }
-  return { ids: keyFold.valueOfRow.map((value) => ids.get(value)) };
+  return { ids: keyFold.valueOfRow.map((value) => ids.get(value)), named };
 }
 
 const written = (stage, table) => (stage === 'run' ? 'Nothing was written.' : `No sample row of ${table} was written.`);
@@ -118,4 +136,4 @@ const leaveOrEmpty = (e, problem, hidden = false) => `Run it without --sample-da
 
 const parentsOf = (records) => records.flatMap((row) => [].concat((row && row.$parent) || [], (row && row.$parents) || [])).filter((b) => b && b.entity);
 
-module.exports = { keyOf, runEnded, goesOn, ok, tableOf, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, toHaveAll, leaveOrEmpty, parentsOf };
+module.exports = { keyOf, runEnded, goesOn, ok, tableOf, tableListPath, listedTable, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, toHaveAll, leaveOrEmpty, parentsOf };

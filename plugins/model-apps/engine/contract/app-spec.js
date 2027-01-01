@@ -2737,6 +2737,10 @@ function validateFormFieldOptions(f, entityByLower, errors, warnings, unknownKey
     }
   }
 
+  // What the auto layout of a Quick Create form leaves out (artifact-intent.js refusedOnForm), said so that the maker does not look for it there.
+  const files = f.formType === 'QuickCreate' && !explicit ? ((entity && entity.columns) || []).filter((c) => c && c.type === 'File').map((c) => c.schemaName) : [];
+  if (files.length) warnings.push(`${label}: Dataverse does not take a File column on a Quick Create form, so the generated layout leaves out ${files.join(', ')}. Users add the file on the Main form, once the row is saved.`);
+
   // An explicit layout that names a BigInt column produces a broken control on a live record. It is a
   // warning, not an error: the author asked for it by name and may be pairing it with a custom control.
   if (explicit) {
@@ -2750,7 +2754,7 @@ function validateFormFieldOptions(f, entityByLower, errors, warnings, unknownKey
           const nm = String((entry && typeof entry === 'object' ? entry.name : entry) || '').toLowerCase();
           if (nm && columnType(nm) === 'BigInt') {
             warnings.push(`${label}: field '${nm}' is a BigInt column \u2014 Big Integer has no Unified Interface form control, so it will render "Error loading control" on every record. Keep it off the form (it stays readable through the API).`);
-          }
+          } else if (nm && f.formType === 'QuickCreate' && columnType(nm) === 'File') warnings.push(`${label}: field '${nm}' is a File column, which Dataverse does not take on a Quick Create form, so the build stops when it saves this form, after the tables. Leave it out: users add the file on the Main form, once the row is saved.`);
         }
       }
     }

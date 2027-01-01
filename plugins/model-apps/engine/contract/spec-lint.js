@@ -4,7 +4,7 @@
 // gate; warnings teach. Bakes in the modeling lessons hit live - notably the
 // relationship schema-name vs lookup-name collision Dataverse rejects.
 const { relationshipSchemaName, relationshipFor, invalidChoiceSampleTokens, sampleRowKeyResolved, isPlatformIconRef, labelText, derivedPluralName, appMembershipWarnings, subgridPlacementProblems, subgridDuplicateProblems, subgridUnknownKeys } = require('./app-spec.js');
-const { compileFormIntent, formFieldLogicals, NON_FORM_RENDERABLE_TYPES } = require('./artifact-intent.js');
+const { compileFormIntent, formFieldLogicals, NON_FORM_RENDERABLE_TYPES, refusedOnForm } = require('./artifact-intent.js');
 const { normalizeSpecShape } = require('./spec-shape.js');
 const { resolveSurfaces, unresolvedSurfaceMessage } = require('./surface-resolver.js');
 const { nearestName } = require('./nearest-name.js');
@@ -265,6 +265,8 @@ function lintAppSpec(spec) {
         const what = `Form ${f.entity} '${f.name || ''}': fieldOptions['${key}'] sets ${flags.join(' and ')}`;
         if (col && NON_FORM_RENDERABLE_TYPES.has(col.type)) {
           W(`${what} on a ${col.type} column, which has no form control, so the auto layout leaves it off the form and the build never applies it.`);
+        } else if (col && refusedOnForm(formType, col.type)) {
+          W(`${what} on a ${col.type} column, which Dataverse does not take on a Quick Create form, so the auto layout leaves it off the form and the build never applies it. Put the option on the Main form.`);
         } else if (col) {
           W(`${what} on a ${col.type} column, a type the auto layout does not place, so the build never applies it. List '${key}' in an explicit layout to place it${keepsRest}.`);
         } else {

@@ -11,21 +11,21 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1348 stamped files.
+1352 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 56 | 4 | 0 | 62 |
-| build | 315 | 63 | 10 | 39 | 1 | 428 |
+| build | 316 | 63 | 10 | 39 | 1 | 429 |
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 120 | 11 | 8 | 5 | 0 | 144 |
-| features | 120 | 5 | 2 | 10 | 0 | 137 |
+| features | 121 | 5 | 2 | 10 | 0 | 138 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 100 | 3 | 0 | 10 | 0 | 113 |
 | hosts | 135 | 4 | 16 | 8 | 0 | 163 |
 | support | 51 | 4 | 8 | 1 | 0 | 64 |
-| teardown | 34 | 7 | 5 | 2 | 0 | 48 |
+| teardown | 36 | 7 | 5 | 2 | 0 | 50 |
 
 ## By area
 
@@ -475,6 +475,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/create-stable-identities.test.js`
     - `scripts/tests/build/creates-identity.test.js`
     - `scripts/tests/build/grant-cli-handoff.test.js`
+    - `scripts/tests/build/inactive-sample-rows.test.js`
     - `scripts/tests/build/managed-bindings.test.js`
     - `scripts/tests/build/managed-create-batch.test.js`
     - `scripts/tests/build/missing-app-parts.test.js`
@@ -1004,6 +1005,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/features/sdk-build-declared-forms.test.js`
     - `scripts/tests/features/sdk-build-declared-rules.test.js`
     - `scripts/tests/features/sdk-build-form-page-embeds.test.js`
+    - `scripts/tests/features/unavailable-rules.test.js`
     - `scripts/tests/features/verify-dashboard-custom-control.test.js`
     - `scripts/tests/features/verify-role-membership.test.js`
     - `scripts/tests/features/view-filter-labels.test.js`
@@ -1531,8 +1533,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/teardown/teardown-navigation-proof-real-bundle.test.js`
     - `scripts/tests/teardown/teardown-never-published-real-bundle.test.js`
     - `scripts/tests/teardown/teardown-page-readers.test.js`
+    - `scripts/tests/teardown/teardown-rerun-gone-table.test.js`
     - `scripts/tests/teardown/teardown-resume.test.js`
     - `scripts/tests/teardown/teardown-row-summary-removal.test.js`
+    - `scripts/tests/teardown/teardown-rule-resend.test.js`
     - `scripts/tests/teardown/teardown-run-guard.test.js`
   - guard
     - `scripts/tests/teardown/teardown-older-callers.test.js`
