@@ -38,6 +38,11 @@ test('everything a run notes is in one file, a line each, and a later run reads 
   assert.deepEqual(later.answer, [1, true, null, ['made-here.1.jsonl', 'made-here.2.jsonl']]);
 });
 
+test('a note whose file is removed is gone, in a process that had read it too', () => {
+  const config = makeTempDir('notes-');
+  assert.deepEqual(inProcess(config, 'account.keep(note("a")); const before = !!account.read(note("a")); fs.rmSync(folder.folderPath(), { recursive: true }); return [before, account.read(note("a"))];').answer, [true, null]);
+});
+
 test('a line a stopped run left half written, and one that is no note, vouch for nothing; the lines beside them do', () => {
   const config = makeTempDir('notes-');
   fs.mkdirSync(folderIn(config), { recursive: true });

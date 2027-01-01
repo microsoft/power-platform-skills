@@ -13,7 +13,7 @@ const accounts = require('./private-account-folder.js');
 const MEMBERS = ['environment', 'app', 'id'];
 const keyOf = (identity) => JSON.stringify(MEMBERS.map((member) => identity[member]));
 
-// dir -> the notes in it, read once: a teardown asks of every record in a workspace, which may hold 65,536. One another process adds later is not seen, which vouches
+// dir -> the notes in it, each with the file that holds it, read once: a teardown asks of every record in a workspace, which may hold 65,536. One another process adds later is not seen, which vouches
 // for less, never for more.
 const known = new Map();
 function notes() {
@@ -21,12 +21,12 @@ function notes() {
   if (!known.has(dir)) {
     let names = [];
     try { names = fs.readdirSync(dir); } catch (e) { if (e.code !== 'ENOENT') throw e; }
-    const found = new Set();
+    const found = new Map();
     for (const name of names.filter((n) => accounts.JOURNAL.test(n))) {
       for (const line of fs.readFileSync(path.join(dir, name), 'utf8').split('\n').slice(0, -1)) {
         let note;
         try { note = JSON.parse(line); } catch { continue; }
-        if (note && MEMBERS.every((member) => typeof note[member] === 'string')) found.add(keyOf(note));
+        if (note && MEMBERS.every((member) => typeof note[member] === 'string')) found.set(keyOf(note), path.join(dir, name));
       }
     }
     known.set(dir, found);
@@ -34,8 +34,11 @@ function notes() {
   return known.get(dir);
 }
 
-/** The note of `identity`, or null when there is none. Throws when that is not known. */
-const read = (identity) => (notes().has(keyOf(identity)) ? identity : null);
+/** The note of `identity`, or null when there is none: a note whose file is gone is gone with it. Throws when that is not known. */
+function read(identity) {
+  const file = notes().get(keyOf(identity));
+  return file && fs.existsSync(file) ? identity : null;
+}
 
 /** Notes `identity`, on the disk when this returns; one that is noted stays as it is. Throws when it could not be. */
 function keep(identity) {
@@ -54,7 +57,7 @@ function keep(identity) {
   } finally {
     fs.closeSync(fd);
   }
-  notes().add(keyOf(identity));
+  notes().set(keyOf(identity), journal.file);
 }
 
 /** This build will make an app or a page: what its first note needs is made ready while it goes on. */
