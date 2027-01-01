@@ -67,7 +67,7 @@ const { isDeclaredForm, formLayoutKey } = require('./form-layout-reconcile.js');
 const { validateConfiguration } = require('./configuration-artifacts.js');
 const { validateAppTheme } = require('./app-theme.js');
 const { validateCommandStates } = require('./command-state-contract.js');
-const { validateDeclaredRule, ruleKey, ruleValueFindings } = require('./rule-settlement.js');
+const { validateDeclaredRule, ruleKey, ruleValueNotes } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
 const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, reportSampleRowKey, sampleRowKeyFinding, sentKeyValue, textKeyColumns, sampleKeyAsk } = require('./sample-row-key.js');
@@ -2820,9 +2820,6 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // Where a granted table that is no table logical name goes, by the same arrangement: a build refuses it, but 2.30.0 accepted it and stopped only at its security
   // phase, after it had made the tables and the app - so the structural profile and read-only verification (`grantTables: 'warn'`) take it as a warning.
   const grantTableFindings = profile === 'structural' || opts.grantTables === 'warn' ? warnings : errors;
-  // Where a business rule's text on a lookup, and a declared recommendation without its acceptanceText, goes, by the same arrangement: a build refuses it, but a release
-  // before the check accepted it and stopped in its rules phase, after it had made the tables - so the structural profile, read-only verification and a download take it as a warning.
-  const ruleValueErrors = profile === 'structural' || opts.ruleValues === 'warn' || opts.reconstructed === true ? warnings : errors;
   if (!VALIDATION_PROFILES.includes(profile)) {
     return { ok: false, errors: [`unknown validation profile '${profile}' (valid: ${VALIDATION_PROFILES.join(', ')})`], warnings };
   }
@@ -3697,9 +3694,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       }
     }
 
-    const values = ruleValueFindings(spec, r);
-    warnings.push(...values.notes.map((note) => `${label}: ${note}`));
-    ruleValueErrors.push(...values.errors.map((error) => `${label}: ${error}`));
+    for (const note of ruleValueNotes(spec, r)) warnings.push(`${label}: ${note}`);
 
     if (!Array.isArray(r.actions) || !r.actions.length) {
       errors.push(`${label}: actions[] is required (a rule that does nothing is not worth deploying)`);

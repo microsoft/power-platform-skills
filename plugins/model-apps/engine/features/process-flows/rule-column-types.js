@@ -54,13 +54,13 @@ function createRuleTyper({ spec, client, warn = () => {}, madeThisRun = () => fa
       if (note) warn(`business rule "${rule.name}" on ${table}: ${what}: ${note}`);
     }
     const isLive = (column) => column && column.type === 'Choice' && !(column.own && madeThisRun(table));
-    const named = ruleLiterals(rule).filter(({ node, operator }) => isLive(columns.get(lower(node.field))) && literalFor(node, { type: 'Choice' }, operator).problem); // with no options to look in, a label is the one problem
+    const named = ruleLiterals(rule).filter(({ node, operator }) => isLive(columns.get(lower(node.field))) && literalFor(node, { type: 'Choice' }, operator).cannot); // with no options to look in, a label is the one problem
     if (named.length && !choices.has(table)) choices.set(table, await optionsOf(table));
     const live = named.length ? choices.get(table) : null;
     const seen = new Map(columns);
     for (const { node } of named) {
       const column = lower(node.field);
-      seen.set(column, { type: 'Choice', named: live.columns && live.columns.get(column), unreadable: live.why || 'the environment does not show its options' });
+      seen.set(column, { type: 'Choice', ...(live.columns && live.columns.get(column)), unreadable: live.why || 'the environment does not show its options' });
     }
     return ruleValues(rule, seen);
   };

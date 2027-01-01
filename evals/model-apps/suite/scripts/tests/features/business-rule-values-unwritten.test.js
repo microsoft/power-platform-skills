@@ -60,7 +60,7 @@ for (const [path, shape] of PATHS) {
       assert.match(lines.join('\n'), /1 business rule was left out:\n {2}\u2298 new_ticket: A rule \u2014 records of new_ticket it applies to could not be saved/);
       const [note, ...more] = notesOf(rule);
       assert.deepEqual(more, []);
-      assert.ok(note.includes(`${why}. So a build does not create it. Take the action out of it`), note);
+      assert.ok(note.includes(`${why}. A build does not create this rule. Take the action out of it`), note);
       // Verify names it with the reason, in the build and on its own, and never as missing.
       for (const opts of [{ insideBuild: true, environmentSkipped: b.out.skipped }, {}]) {
         const v = await verifyOver(b.wire, specWith([rule, other]), { dir: b.dir, ...opts });
@@ -227,13 +227,13 @@ for (const [path, shape] of PATHS) {
     ]) {
       const w = createWorkflowWire();
       answerOptions(w, options);
-      const stopped = await build(specWith([byLabel('Closed')]), { wire: w });
-      assert.match(textOf(stopped.err), said);
-      assert.equal(stopped.creates.length, 0);
+      const without = await green(specWith([byLabel('Closed')]), { wire: w });
+      assert.match(without.out.skipped.rulesLeftOut[0].why, said);
+      assert.equal(without.creates.length, 0);
     }
     const dark = createWorkflowWire();
     dark.script((e) => /PicklistAttributeMetadata/.test(e.path), { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } });
-    assert.match(textOf((await build(specWith([byLabel('Closed')]), { wire: dark })).err), /"Closed" could not be looked up among the options of the column \(HTTP 403\): write the number of the option/);
+    assert.match((await green(specWith([byLabel('Closed')]), { wire: dark })).out.skipped.rulesLeftOut[0].why, /"Closed" could not be looked up among the options of the column \(HTTP 403\): write the number of the option/);
     const number = await green(specWith([byLabel('100000001')]));
     assert.equal(optionReads(number), 0, 'a number is taken as it is');
   });

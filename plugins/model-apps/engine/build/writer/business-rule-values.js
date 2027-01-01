@@ -1,8 +1,7 @@
 'use strict';
-// What the business-rules phase does about a rule whose values this version cannot write right (engine/contract/rule-settlement.js
-// newRuleFaults): a new one that would stop records of its table from being saved is left out and named, and one that is there is
-// left as it is, with what to do. Nothing here writes.
-const { declaredColumnTypes, ruleLiterals, ruleValues, newRuleFaults, faultText, leftOutAdvice, storedRuleAdvice } = require('../../contract/rule-settlement.js');
+// What the business-rules phase does about a rule it cannot write right (engine/contract/rule-settlement.js newRuleProblems): a new one is
+// left out and named, and the build goes on; one that is there is left as it is, with what to do. Nothing here writes.
+const { declaredColumnTypes, ruleLiterals, ruleValues, newRuleFaults, faultText, newRuleProblems, storedRuleAdvice } = require('../../contract/rule-settlement.js');
 const { createRuleTyper, storedFaultsOf } = require('../../features/process-flows/rule-column-types.js');
 const { businessRuleFilter } = require('../../features/process-flows/business-rule-filter.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
@@ -18,18 +17,17 @@ function createRuleValueSteps({ spec, provision, warn = () => {}, result, runner
 
   /** Leave a rule out that is not there yet: true when it was. The reason goes to the step, the result and the end of the build. */
   function leaveOut(rule, literalOf) {
-    const faults = newRuleFaults(rule, literalOf).filter((f) => f.effect === 'breaks');
-    if (!faults.length) return false;
-    const why = `${said(faults, lower(rule.entity))}. ${leftOutAdvice(rule)}`;
-    (result.skipped.rulesLeftOut = result.skipped.rulesLeftOut || []).push({ rule: `${lower(rule.entity)}|${rule.name}`, why });
-    runner.skip('business-rules', `${labelOf(rule)} (left out \u2014 ${said(faults, lower(rule.entity))})`);
+    const left = newRuleProblems(rule, literalOf);
+    if (!left) return false;
+    (result.skipped.rulesLeftOut = result.skipped.rulesLeftOut || []).push({ rule: `${lower(rule.entity)}|${rule.name}`, why: `${left.why}. ${left.advice}` });
+    runner.skip('business-rules', `${labelOf(rule)} (left out \u2014 ${left.why})`);
     return true;
   }
   /** The same for a declared rule: only when nothing of it is bound or may have been sent, and no rule of its name is there. */
   async function leaveOutDeclared(rule, { committed, pending, effects }) {
     if (committed || (pending && (effects || []).some((e) => e && e.attemptToken === pending.token && e.state !== 'definitely-unsent'))) return false;
     const literalOf = await valuesOf(rule);
-    if (!newRuleFaults(rule, literalOf).some((f) => f.effect === 'breaks')) return false;
+    if (!newRuleProblems(rule, literalOf)) return false;
     const there = await readFresh(lower(rule.entity), () => familiesOf(provision).records.queryRecords('workflow', { select: ['workflowid'], filter: businessRuleFilter(rule.name, lower(rule.entity)), paginate: true }));
     return Array.isArray(there) && !there.length && leaveOut(rule, literalOf);
   }

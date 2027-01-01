@@ -687,7 +687,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   spec-check warning). A column listed without a type on a table that was there is read once per table, only when a rule on it is created (`features/process-flows/rule-column-types.js`); unread, or of a kind nobody
   measured, its values go as before, with a warning. The code is kept beside the rule, never in it: a declared rule's hash and edits compare what the maker wrote. A declared create an earlier version prepared
   is sent only as it was recorded (the store holds its proof). A choice named by its label takes the number the ENVIRONMENT gives that label (one request per table, only when a rule that is created names one);
-  two options with the label, or none, stop the rule, never a guess.
+  with two options of that label, or none, the rule is left out, never guessed.
   **What the SDK cannot write** is one switch, `BUNDLED_SDK.typesActionValues` in the same file: the vendored SDK writes every ACTION value as text, which for some columns stops records from being saved
   (`breaks`) and for others sets nothing (`never`). While it is false, a new rule that `breaks` is left out (`build/writer/business-rule-values.js`): named in the spec check, at the end of the build
   (`printRulesLeftOut`) and in `result.skipped.rulesLeftOut`, and `unverified` for verify with the same reason, never missing. One that is there stays; the build reads it (two requests, only when the spec gives it
@@ -2360,7 +2360,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
 - **`scripts/verify-model-app.js` → `scripts/host/verify-spec.js`** — read-only reconcile of the App Spec
   against what actually deployed; exits non-zero and lists anything missing, catching silent partial
   builds. It validates the spec first under the `deploy` profile, with eight compatibility downgrades
-  (`relationshipCollisions: 'warn'`, `columnValues: 'warn'`, `fieldOptionKeys: 'warn'`, `primaryAttributeKeys: 'warn'`, `viewKeys: 'warn'`, `declaredKeyCollisions: 'warn'`, `sampleDataKeys: 'warn'`, `grantTables: 'warn'` and `ruleValues: 'warn'`): a spec an earlier release accepted and built — a 1:N and an N:N
+  (`relationshipCollisions: 'warn'`, `columnValues: 'warn'`, `fieldOptionKeys: 'warn'`, `primaryAttributeKeys: 'warn'`, `viewKeys: 'warn'`, `declaredKeyCollisions: 'warn'`, `sampleDataKeys: 'warn'` and `grantTables: 'warn'`): a spec an earlier release accepted and built — a 1:N and an N:N
   that share a schema name, an AutoNumber column with no format, a `required` that is not `true`, `false` or `"recommended"`, a key a form's
   `fieldOptions` entry does not take, a key a table's `primaryAttribute` does not take, a key a `views[]` entry or one of its filters does not take, two declared views (or two declared charts) with one name on one table, two of a table's sample rows whose key is one value to Dataverse's collation, or is repeated exactly where 2.30.0 accepted it, a privilege on what is no table logical name — is verified, with a warning that names the fix, and is never refused before anything is read (the
   build, the lint and the provisioning gate keep these as errors). **Every `WARNING:` line it prints on stderr — those findings, the spec's other warnings, and a page

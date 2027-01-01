@@ -233,13 +233,13 @@ function optionText(text, { named, unreadable }) {
   if (numbers.length === 1) return { text: String(numbers[0]) };
   return { problem: numbers.length ? `is the label of more than one option (${numbers.join(', ')}): write the number of the one you mean` : 'is no option of the column: write the label of one, or its number' };
 }
-/** `named` over options given as [{ value, labels }]: the numbers of those with a label, each once. */
-const optionsNamed = (options) => (label) => [...new Set(options.filter((o) => o.labels.includes(label)).map((o) => o.value))];
+/** A choice column's options, given as [{ value, labels }]: `numbers`, and `named(label)`, the numbers of those with a label, each once. */
+const optionsNamed = (options) => ({ numbers: options.map((o) => o.value), named: (label) => [...new Set(options.filter((o) => o.labels.includes(label)).map((o) => o.value))] });
 function declaredOptions(column, spec) {
   const { normalizeChoiceOptions } = require('./schema-feature-contract.js');
   const shared = column.globalChoice && listOf(spec.globalChoices).find((g) => lc(g.name) === lc(column.globalChoice));
   const options = Array.isArray(column.options) && column.options.length ? column.options : shared && shared.options;
-  return Array.isArray(options) ? optionsNamed(normalizeChoiceOptions(options).map(({ value, label }) => ({ value, labels: appSpec().labelAliases(label) }))) : null;
+  return Array.isArray(options) ? optionsNamed(normalizeChoiceOptions(options).map(({ value, label }) => ({ value, labels: appSpec().labelAliases(label) }))) : {};
 }
 
 const listOf = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []);
@@ -264,7 +264,7 @@ function declaredColumnTypes(spec, table) {
     if (entity.primaryAttribute) declare(entity.primaryAttribute.schemaName, 'Text');
     for (const c of listOf(entity.columns)) {
       const type = c.type || (entity.existing === true ? null : 'Text');
-      declare(c.schemaName, type, type === 'Choice' ? { named: declaredOptions(c, spec), own: !c.globalChoice } : undefined);
+      declare(c.schemaName, type, type === 'Choice' ? { ...declaredOptions(c, spec), own: !c.globalChoice } : undefined);
     }
   }
   return types;
@@ -292,20 +292,19 @@ function recordFor(node, column, operator) {
   const authored = asAuthored(node);
   if (operator !== null && !EQUALITY.includes(operator)) {
     const said = `'${operator}' compares text, and the column holds a record. Use Equals or DoesNotEqual with a record, or ContainsData or DoesNotContainData without a value`;
-    return authored.record ? { ...authored, refused: said } : { ...authored, note: `${said}; records of the table may not be savable while the rule is on` };
+    return authored.record ? { ...authored, cannot: said } : { ...authored, note: `${said}; records of the table may not be savable while the rule is on` };
   }
   if (!authored.record) {
     const ask = operator === null ? '' : ', or ask only whether the lookup has a value (ContainsData, DoesNotContainData)';
-    return { ...authored, refused: `a lookup holds a record, and ${JSON.stringify(node.value)} does not name one. Write the value as ${RECORD_FORM}${ask}` };
+    return { ...authored, cannot: `a lookup holds a record, and ${JSON.stringify(node.value)} does not name one. Write the value as ${RECORD_FORM}${ask}` };
   }
   const tables = column.table ? [column.table] : column.type === 'Customer' ? ['account', 'contact'] : null;
-  return tables && !tables.includes(authored.record.entityType) ? { ...authored, refused: `the lookup points at ${tables.join(' or ')}, not at ${authored.record.entityType}` } : authored;
+  return tables && !tables.includes(authored.record.entityType) ? { ...authored, cannot: `the lookup points at ${tables.join(' or ')}, not at ${authored.record.entityType}` } : authored;
 }
 
 /**
- * One literal as it is sent: { code, text }, `note` when the maker should know something about it, and `problem` when its text is no
- * value of the column - the build does not create a rule with such a value (unfitValue). `stops` is the same for an operator, and `refused` for a value no version ever
- * created a rule with: the spec check stops at it.
+ * One literal as it is sent: { code, text }, `note` when the maker should know something about it, and `cannot` when no rule can be created
+ * with it: why, as a sentence after the literal's name. A build leaves a new rule with such a value out (newRuleProblems).
  * @param {object} node - a condition, a SetFieldValue / SetDefaultValue action or an apply-action
  * @param {{type: string|null}|undefined} column - its column (declaredColumnTypes); undefined when nothing is known of it
  * @param {string|null} operator - a condition's operator; null for an action
@@ -315,11 +314,11 @@ function literalFor(node, column, operator) {
   const type = column && column.type;
   if (!type) return authored;
   if (RECORD_COLUMNS.has(type)) return recordFor(node, column, operator);
-  if (authored.record) return { ...authored, refused: `the column holds ${(columnValuesOf(type) || { words: `what a ${type} column holds` }).words}, not a record` };
+  if (authored.record) return { ...authored, cannot: `the column holds ${(columnValuesOf(type) || { words: `what a ${type} column holds` }).words}, not a record` };
   const values = columnValuesOf(type);
   // A choice, a state and a status are only ever compared for equality: the SDK refuses a rule that does anything else with one.
   if (operator !== null && !EQUALITY.includes(operator) && ['10', '12', '13'].includes(values ? values.code : authored.code)) {
-    return { ...authored, stops: `'${operator}' does not work on a choice: use Equals, DoesNotEqual, ContainsData or DoesNotContainData` };
+    return { ...authored, cannot: `'${operator}' does not work on a choice: use Equals, DoesNotEqual, ContainsData or DoesNotContainData` };
   }
   if (!values) {
     return { ...authored, note: `which type of value a ${type} column needs here is not known, so the value is sent as ${node.dataType ? `dataType "${node.dataType}" says` : 'text'}. If it does not fit, records of the table can not be saved while the rule is on: create one record after the build to check` };
@@ -327,8 +326,11 @@ function literalFor(node, column, operator) {
   if (operator !== null && !keepsType(values.code, operator)) {
     return { ...authored, note: `'${operator}' compares text, and the column holds ${values.words}. Records of the table may not be savable while the rule is on: use ${OPERATORS[values.code].join(', ')} instead` };
   }
-  const read = values.code === '14' ? {} : textFor(authored.text, values.code, column, operator !== null);
-  const literal = { ...authored, code: values.code, ...read };
+  const { text = authored.text, problem } = values.code === '14' ? {} : textFor(authored.text, values.code, column, operator !== null);
+  const literal = { ...authored, code: values.code, text, ...(problem ? { cannot: `"${node.value}" ${problem}` } : {}) };
+  if (values.code === '10' && !problem && column.numbers && !column.numbers.includes(Number(text)) && column.named(authored.text.trim()).length) {
+    literal.note = `"${node.value}" is the label of an option and the number of none, and is sent as a number: write the number of the option`;
+  }
   if (node.dataType !== undefined && authored.code !== values.code) {
     literal.note = `dataType "${node.dataType}" does not fit the column, which holds ${values.words}. The column decides; ${values.token ? `write dataType "${values.token}" or leave it out` : 'leave dataType out'}`;
   }
@@ -345,12 +347,10 @@ function ruleValues(rule, columns) {
   return (node) => judged.get(node) || asAuthored(node);
 }
 
-/** Why this rule cannot be created with these literals (ruleValues): its first value that is none of its column's, or null. A rule that is there already is never asked. */
+/** The first value no rule can be created with, for a create that can no longer be left out (rule-settlement.js stageCreate); null when there is none. */
 function unfitValue(rule, literalOf) {
-  const bad = ruleLiterals(rule).find(({ node }) => literalOf(node).problem || literalOf(node).refused || literalOf(node).stops);
-  if (!bad) return null;
-  const { problem, refused, stops } = literalOf(bad.node);
-  return !problem ? `${bad.what}: ${refused || stops}. Nothing of this rule was sent` : `${bad.what}: "${bad.node.value}" ${problem}. Nothing of this rule was sent: as it is, no record of ${lc(rule.entity)} could be saved while the rule is on`;
+  const bad = ruleLiterals(rule).find(({ node }) => literalOf(node).cannot);
+  return bad ? `${bad.what}: ${literalOf(bad.node).cannot}. Nothing of this rule was sent` : null;
 }
 
 // What the SDK this plugin carries does with the type of an ACTION's value. `false`: it writes every one as text, whatever it is given. The
@@ -403,8 +403,28 @@ function faultText({ effect, what, words, condition }, table) {
   if (effect === 'never') return `${what} sets nothing: it holds ${words}, written as text, which the platform ignores`;
   return `${condition ? `no record of ${table} could` : `records of ${table} it applies to could not`} be saved while this rule is on: ${what} holds ${words}, written as text`;
 }
-// What to do about a rule this build does not create. A declared rule cannot be made in Maker instead: the build stops at one of that name.
-const leftOutAdvice = (rule) => `Take the action out of it${isDeclaredRule(rule) ? '' : ', or make the rule in Maker under this name, which a build then keeps'}; once a version of this plugin can write the value, a full build creates the rule`;
+/**
+ * Why a build leaves a NEW rule out, as { why, advice }, or null when it creates it: a value no rule can be created with, a recommendation
+ * without the words of its button (live-measured: the platform refuses the create, which leaves the build with one it can neither finish
+ * nor drop), or an action that would stop records from being saved. A rule that is there is never judged by this.
+ */
+function newRuleProblems(rule, literalOf) {
+  const declared = isDeclaredRule(rule);
+  const wrong = ruleLiterals(rule).filter(({ node }) => literalOf(node).cannot).map(({ node, what }) => `${what}: ${literalOf(node).cannot}`);
+  // An undeclared rule takes no recommendation at all.
+  for (const a of declared ? listOf(rule.actions) : []) {
+    if (a.type === 'Recommendation' && !(typeof a.acceptanceText === 'string' && a.acceptanceText.trim())) wrong.push(`the recommendation on '${a.field}' needs acceptanceText, the words of the button that accepts it`);
+  }
+  const breaking = newRuleFaults(rule, literalOf).filter((f) => f.effect === 'breaks').map((f) => faultText(f, lc(rule.entity)));
+  if (!wrong.length && !breaking.length) return null;
+  // A declared rule cannot be made in Maker instead: the build stops at one of that name.
+  const byHand = declared ? '' : ', or make the rule in Maker under this name, which a build then keeps';
+  const advice = [
+    ...(wrong.length ? [`Correct that in the spec and build again${byHand}`] : []),
+    ...(breaking.length ? [`Take the action out of it${byHand}; once a version of this plugin can write the value, a full build creates the rule`] : []),
+  ];
+  return { why: [...wrong, ...breaking].join('; '), advice: advice.join('. ') };
+}
 
 /** What to do about a rule that is there with such faults; each way is followed to its end in business-rule-value-types.test.js. */
 function storedRuleAdvice(rule, faults) {
@@ -420,27 +440,15 @@ function storedRuleAdvice(rule, faults) {
   return `To correct it, ${anew}: this version writes it right. To only switch it off, ${off}`;
 }
 
-/** What the spec alone shows of a rule's values, each a whole sentence part after the rule's label: { notes, errors }. */
-function ruleValueFindings(spec, rule) {
+/** What the spec alone shows of a rule's values, each a sentence after the rule's label. None of it stops a build. */
+function ruleValueNotes(spec, rule) {
   const columns = declaredColumnTypes(spec, rule.entity);
-  const found = { notes: [], errors: [] };
-  for (const { node, what, operator } of ruleLiterals(rule)) {
-    if (node.value === undefined || node.value === null) continue; // said already: the value is missing
-    const { note, problem, refused, stops } = literalFor(node, columns.get(lc(node.field)), operator);
-    if (refused) found.errors.push(`${what}: ${refused}`);
-    if (note) found.notes.push(`${what}: ${note}`);
-    if (stops) found.notes.push(`${what}: ${stops}. A build that has to create this rule stops at it`);
-    if (problem) found.notes.push(`${what}: "${node.value}" ${problem}. A build that has to create this rule stops at it`);
-  }
-  const faults = newRuleFaults(rule, ruleValues(rule, columns));
-  const breaks = faults.filter((f) => f.effect === 'breaks');
-  found.notes.push(...(breaks.length ? breaks : faults).map((f) => `${faultText(f, lc(rule.entity))}. ${breaks.length ? `So a build does not create it. ${leftOutAdvice(rule)}` : 'A build creates the rule all the same'}`));
-  // Live-measured: the platform refuses the create of one without it ("The label ... is not set"), which leaves the build with a create it can
-  // neither finish nor drop. An undeclared rule takes no recommendation at all.
-  for (const a of isDeclaredRule(rule) ? listOf(rule.actions) : []) {
-    if (a.type === 'Recommendation' && !(typeof a.acceptanceText === 'string' && a.acceptanceText.trim())) found.errors.push(`the recommendation on '${a.field}' needs acceptanceText, the words of the button that accepts it: the platform refuses a recommendation without it`);
-  }
-  return found;
+  const literalOf = ruleValues(rule, columns);
+  const notes = ruleLiterals(rule).filter(({ node }) => literalOf(node).note).map(({ node, what }) => `${what}: ${literalOf(node).note}`);
+  // A value that is missing is an error of its own.
+  const left = ruleLiterals(rule).some(({ node }) => node.value === undefined || node.value === null) ? null : newRuleProblems(rule, literalOf);
+  if (left) return [...notes, `${left.why}. A build does not create this rule. ${left.advice}`];
+  return [...notes, ...newRuleFaults(rule, literalOf).map((f) => `${faultText(f, lc(rule.entity))}. A build creates the rule all the same`)];
 }
 
 module.exports = {
@@ -460,12 +468,12 @@ module.exports = {
   literalProps,
   recordOfLookup,
   isRecordValue,
-  ruleValueFindings,
+  ruleValueNotes,
   optionsNamed,
   BUNDLED_SDK,
   newRuleFaults,
   storedRuleFaults,
   faultText,
-  leftOutAdvice,
+  newRuleProblems,
   storedRuleAdvice,
 };

@@ -9,7 +9,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { businessRuleDef } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
-const { validateAppSpec } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const { literalFor, ruleValues } = require('../../../../../../plugins/model-apps/engine/contract/rule-settlement.js');
 const { canonicalJson } = require('../../../../../../plugins/model-apps/engine/contract/canonical.js');
 const { createWorkflowWire, ORIGIN } = require('../helpers/workflow-wire.js');
@@ -118,36 +117,43 @@ test('a value that is none of its column\'s is named by the spec check, which do
     const notes = notesOf(ruleOf(when(field, value)));
     assert.equal(notes.length, 1, `${field} ${value}`);
     assert.match(notes[0], said);
-    assert.match(notes[0], /A build that has to create this rule stops at it/);
+    assert.match(notes[0], /\. A build does not create this rule\. Correct that in the spec and build again, or make the rule in Maker under this name, which a build then keeps$/);
   }
 });
+// The one rule about a NEW rule this build cannot write: it is left out and named, and the build goes on.
+async function leftOut(rule, more) {
+  const b = await build(specWith([rule], more));
+  assert.equal(b.err, undefined, textOf(b.err));
+  assert.equal(b.creates.length, 0);
+  assert.deepEqual(b.out.skipped.rulesLeftOut.map((x) => x.rule), ['new_ticket|A rule']);
+  const notes = notesOf(rule, more);
+  assert.ok(notes.some((n) => n.startsWith(`business rule 'A rule': ${b.out.skipped.rulesLeftOut[0].why.split('. Correct')[0]}`)), `${notes.join('\n')}\n---\n${b.out.skipped.rulesLeftOut[0].why}`);
+  return b.out.skipped.rulesLeftOut[0].why;
+}
 for (const [path, shape] of PATHS) {
-  test(`${path} with such a value is not created, and the stop says why; once it is there, a rebuild goes on`, async () => {
-    const spec = specWith([shape(ruleOf(when('new_Count', 'many')))]);
-    const b = await build(spec);
-    assert.match(textOf(b.err), /the condition on 'new_Count': "many" is not a whole number\. Nothing of this rule was sent: as it is, no record of new_ticket could be saved while the rule is on/);
-    assert.equal(b.creates.length, 0);
+  test(`${path} with such a value is left out and named, and corrected it is created; once it is there, a rebuild goes on`, async () => {
+    const rule = shape(ruleOf(when('new_Count', 'many')));
+    assert.match(await leftOut(rule), /^the condition on 'new_Count': "many" is not a whole number\. Correct that in the spec and build again/);
+    assert.deepEqual((await sentBy(specWith([shape(ruleOf(when('new_Count', '5')))]))).sent, [['new_count', '5', '5']]);
     // The same spec over the rule an earlier version made of it.
-    const made = await sentBy(specWith(spec.businessRules, { columns: COLUMNS.map((c) => (c.schemaName === 'new_Count' ? { ...c, type: 'Text' } : c)) }));
-    const again = await build(spec, { wire: made.wire, dir: made.dir });
+    const made = await sentBy(specWith([rule], { columns: COLUMNS.map((c) => (c.schemaName === 'new_Count' ? { ...c, type: 'Text' } : c)) }));
+    const again = await build(specWith([rule]), { wire: made.wire, dir: made.dir });
     assert.equal(again.err, undefined, textOf(again.err));
-    assert.equal(again.creates.length, 0);
+    assert.deepEqual([again.creates.length, again.out.skipped.rulesLeftOut], [0, undefined]);
   });
 }
-test('a create an earlier version prepared with such a value is still skipped where rules cannot be hosted', async () => {
+test('a create an earlier version prepared with such a value, and never sent, is left out as well', async () => {
   const wire = createWorkflowWire();
   wire.script((e) => /CreateProcess/.test(e.path), CANNOT_HOST);
   const rule = declared(ruleOf(when('new_Count', 'many')));
   const first = await build(earlier(rule), { wire });
-  wire.script((e) => /CreateProcess/.test(e.path), CANNOT_HOST);
   const again = await build(specWith([rule]), { wire, dir: first.dir });
   assert.equal(again.err, undefined, textOf(again.err));
-  assert.deepEqual(again.out.skipped.businessRules, ['new_ticket|A rule']);
+  assert.deepEqual([again.creates.length, again.out.skipped.rulesLeftOut.length], [0, 1]);
 });
 
 const ACCOUNT = '0a1b2c3d-0000-4000-8000-000000000001';
 const LOOKUPS = { relationships: [{ type: 'OneToMany', referenced: 'account', referencing: 'new_ticket', lookup: { schemaName: 'new_AccountId', displayName: 'Account' } }], columns: [...COLUMNS, { schemaName: 'new_party', displayName: 'Party', type: 'Customer' }] };
-const errorsOf = (rule) => validateAppSpec(specWith([rule], LOOKUPS), { profile: 'plan' }).errors;
 // The record a create's content names, where it names one:
 //   { "__class": "LookupExpression:#…", "type": "6", "entityType": "account", "label": "", "staticValue": { "primitiveValue": "<id>", "type": "15" } }
 function lookupsOf(create) {
@@ -157,28 +163,32 @@ function lookupsOf(create) {
   return found;
 }
 for (const [path, shape] of PATHS) {
-  test(`${path}: a text on a lookup stops the spec check, before anything is written, and the form it names is built`, async () => {
+  test(`${path}: with a text on a lookup it is left out and named, and the form it names is built; one made in Maker is kept`, async () => {
     const setTo = (value, field = 'new_AccountId') => shape(ruleOf(when('new_owner', 'x'), { actions: [{ type: 'SetFieldValue', field, value }] }));
     for (const rule of [setTo('Contoso'), setTo(ACCOUNT), setTo('Contoso', 'new_party'), shape(ruleOf(when('new_AccountId', ACCOUNT)))]) {
-      const errors = errorsOf(rule);
-      assert.equal(errors.length, 1, errors.join('\n'));
-      assert.match(errors[0], /business rule 'A rule': the (?:action SetFieldValue|condition) on 'new_\w+': a lookup holds a record, and "[^"]+" does not name one\. Write the value as \{ "table": "account", "id": "<the id of the record>" \}/);
+      assert.match(await leftOut(rule, LOOKUPS), /^the (?:action SetFieldValue|condition) on 'new_\w+': a lookup holds a record, and "[^"]+" does not name one\. Write the value as \{ "table": "account", "id": "<the id of the record>" \}/);
     }
-    assert.match(errorsOf(setTo({ table: 'contact', id: ACCOUNT }))[0], /the lookup points at account, not at contact/);
-    assert.match(errorsOf(setTo({ table: 'lead', id: ACCOUNT }, 'new_party'))[0], /the lookup points at account or contact, not at lead/);
-    assert.match(errorsOf(setTo({ table: 'account', id: ACCOUNT }, 'new_Count'))[0], /the column holds a whole number, not a record/);
-    assert.match(errorsOf(shape(ruleOf({ field: 'new_AccountId', operator: 'Contains', value: { table: 'account', id: ACCOUNT } })))[0], /'Contains' compares text, and the column holds a record/);
-    assert.match(notesOf(shape(ruleOf({ field: 'new_AccountId', operator: 'Contains', value: 'Con' })), LOOKUPS)[0], /'Contains' compares text.*may not be savable/, 'a build made this one before: it is only named');
-    assert.deepEqual(errorsOf(shape(ruleOf({ field: 'new_AccountId', operator: 'ContainsData' }))), []);
+    const noteOf = (rule) => notesOf(rule, LOOKUPS)[0];
+    assert.match(noteOf(setTo({ table: 'contact', id: ACCOUNT })), /the lookup points at account, not at contact\. A build does not create this rule/);
+    assert.match(noteOf(setTo({ table: 'lead', id: ACCOUNT }, 'new_party')), /the lookup points at account or contact, not at lead/);
+    assert.match(noteOf(setTo({ table: 'account', id: ACCOUNT }, 'new_Count')), /the column holds a whole number, not a record/);
+    assert.match(noteOf(shape(ruleOf({ field: 'new_AccountId', operator: 'Contains', value: { table: 'account', id: ACCOUNT } }))), /'Contains' compares text, and the column holds a record/);
+    assert.match(noteOf(shape(ruleOf({ field: 'new_AccountId', operator: 'Contains', value: 'Con' }))), /'Contains' compares text.*may not be savable/, 'a build made this one before: it is only named');
+    assert.deepEqual(notesOf(shape(ruleOf({ field: 'new_AccountId', operator: 'ContainsData' })), LOOKUPS), []);
 
     const rule = shape(ruleOf(when('new_AccountId', { table: 'Account', id: `{${ACCOUNT.toUpperCase()}}` }), { actions: [{ type: 'SetFieldValue', field: 'new_AccountId', value: { table: 'account', id: ACCOUNT, label: 'Contoso' } }] }));
-    assert.deepEqual(errorsOf(rule), []);
+    assert.deepEqual(notesOf(rule, LOOKUPS), []);
     const b = await build(specWith([rule], LOOKUPS));
     assert.equal(b.err, undefined, textOf(b.err));
     assert.deepEqual(b.creates.map(lookupsOf), [[['6', 'account', '15', ACCOUNT, ''], ['6', 'account', '15', ACCOUNT, 'Contoso']]]);
     const again = await build(specWith([rule], LOOKUPS), { wire: b.wire, dir: b.dir });
     assert.equal(again.err, undefined, textOf(again.err));
     assert.equal(again.creates.length, 0);
+    // The rule is there, and the spec still names the record by a text: what an app looks like whose maker made the rule by hand.
+    if (path === 'a declared rule') return;
+    const byHand = await build(specWith([setTo('Contoso')], LOOKUPS), { wire: b.wire, dir: b.dir });
+    assert.equal(byHand.err, undefined, textOf(byHand.err));
+    assert.deepEqual([byHand.out.skipped.rulesLeftOut, byHand.log.filter((c) => c.method !== 'GET' && /^workflows/i.test(c.path))], [undefined, []]);
   });
 }
 
@@ -190,35 +200,32 @@ test('a lookup value is the record it names: another label, or the id in another
   assert.notDeepEqual(answered({ entityType: 'account', id: ACCOUNT.replace(/1$/, '2') }), sent, 'control: another record is one');
 });
 
+// What an earlier version recorded of an adopted one: the same declaration without the text. Only the record is changed; the rule stays as it is.
+function recordWithout(dir) {
+  const file = fs.readdirSync(dir, { recursive: true }).map((f) => path.join(dir, String(f))).filter((f) => f.endsWith('.json')).find((f) => fs.readFileSync(f, 'utf8').includes('"acceptanceText"'));
+  fs.writeFileSync(file, JSON.stringify(JSON.parse(fs.readFileSync(file, 'utf8'), (k, v) => (k === 'acceptanceText' ? undefined : v))));
+  return file;
+}
 const recommend = (more) => declared(ruleOf(when('new_owner', 'x'), { actions: [{ type: 'Recommendation', field: 'new_notes', recommendationTitle: 'Hint', messageText: 'Say why', ...more, applyActions: [{ key: 'p', field: 'new_notes', value: 'because' }] }] }));
-test('what a build refuses of a rule\'s values is a warning where nothing is built: teardown, verify and a download go on', () => {
-  for (const rule of [ruleOf(when('new_AccountId', 'Contoso')), recommend({})]) {
-    const [error, ...rest] = errorsOf(rule);
-    assert.deepEqual(rest, []);
-    for (const opts of [{ profile: 'structural' }, { profile: 'deploy', ruleValues: 'warn' }, { profile: 'plan', reconstructed: true }]) {
-      const v = validateAppSpec(specWith([rule], LOOKUPS), opts);
-      assert.deepEqual(v.errors, [], JSON.stringify(opts));
-      assert.ok(v.warnings.includes(error), JSON.stringify(opts));
-    }
-  }
-});
-test('a declared recommendation without acceptanceText stops the spec check, before anything is written', async () => {
-  for (const more of [{}, { acceptanceText: ' ' }]) {
-    const { errors } = validateAppSpec(specWith([recommend(more)]), { profile: 'plan' });
-    assert.equal(errors.length, 1, errors.join('\n'));
-    assert.match(errors[0], /the recommendation on 'new_notes' needs acceptanceText, the words of the button that accepts it/);
-  }
-  assert.deepEqual(validateAppSpec(specWith([recommend({ acceptanceText: 'Use it' })]), { profile: 'plan' }).errors, []);
-  const b = await build(specWith([recommend({ acceptanceText: 'Use it' })]));
+test('a declared recommendation without acceptanceText is left out and named before its create is prepared, so the next build can finish it', async () => {
+  for (const more of [{}, { acceptanceText: ' ' }]) assert.match(await leftOut(recommend(more)), /^the recommendation on 'new_notes' needs acceptanceText, the words of the button that accepts it\. Correct that in the spec and build again$/);
+  const first = await build(specWith([recommend({})]));
+  const b = await build(specWith([recommend({ acceptanceText: 'Use it' })]), { wire: first.wire, dir: first.dir });
   assert.equal(b.err, undefined, textOf(b.err));
   assert.match(b.creates[0].body.WfomJson, /Use it/);
+});
+test('a recommendation that is bound without acceptanceText goes on', async () => {
+  const { wire, dir } = await build(specWith([recommend({ acceptanceText: 'Use it' })]));
+  const file = recordWithout(dir);
+  assert.ok(file);
+  const b = await build(specWith([recommend({})]), { wire, dir });
+  assert.equal(b.err, undefined, textOf(b.err));
+  assert.deepEqual([b.out.skipped.rulesLeftOut, b.log.filter((c) => c.method !== 'GET' && /^workflows/i.test(c.path))], [undefined, []]);
 });
 test('a recommendation bound without acceptanceText by an earlier version takes the text the rule has, and no other', async () => {
   const has = recommend({ acceptanceText: 'Use it' });
   const { wire, dir } = await build(specWith([has]));
-  // What that version recorded: the same declaration without the text. Only the record is changed; the rule stays as it is.
-  const file = fs.readdirSync(dir, { recursive: true }).map((f) => path.join(dir, String(f))).filter((f) => f.endsWith('.json')).find((f) => fs.readFileSync(f, 'utf8').includes('"acceptanceText"'));
-  fs.writeFileSync(file, JSON.stringify(JSON.parse(fs.readFileSync(file, 'utf8'), (k, v) => (k === 'acceptanceText' ? undefined : v))));
+  recordWithout(dir);
   const named = await build(specWith([has]), { wire, dir });
   assert.equal(named.err, undefined, textOf(named.err));
   assert.deepEqual(named.log.filter((c) => c.method !== 'GET' && /^workflows/i.test(c.path)), []);
@@ -258,15 +265,18 @@ test('a column kind or an operator nobody measured is left as it was, and the sp
   for (const operator of ['On', 'NotOn', 'IsLessThan']) assert.deepEqual(notesOf(ruleOf({ field: 'new_due', operator, value: '2026-03-15' })), []);
 });
 
-test('a choice compared for anything but equality is named by the spec check, and a build that has to create the rule stops with nothing sent', async () => {
+test('a choice compared for anything but equality is left out and named', async () => {
   for (const operator of ['IsGreaterThan', 'Contains']) {
-    const rule = ruleOf({ field: 'new_status', operator, value: '1' });
-    assert.match(notesOf(rule)[0], new RegExp(`'${operator}' does not work on a choice: use Equals, DoesNotEqual, ContainsData or DoesNotContainData\\. A build that has to create this rule stops at it`));
-    const b = await build(specWith([rule]));
-    assert.match(textOf(b.err), /does not work on a choice.*Nothing of this rule was sent/);
-    assert.equal(b.creates.length, 0);
+    assert.match(await leftOut(ruleOf({ field: 'new_status', operator, value: '1' })), new RegExp(`'${operator}' does not work on a choice: use Equals, DoesNotEqual, ContainsData or DoesNotContainData`));
   }
-  assert.ok(literalFor(when('new_state', '1', { dataType: 'State' }), { type: 'State' }, 'IsLessThan').stops);
+  assert.ok(literalFor(when('new_state', '1', { dataType: 'State' }), { type: 'State' }, 'IsLessThan').cannot);
+});
+test('a number that is the label of an option and the number of none is named: it is sent as the number', async () => {
+  const columns = COLUMNS.map((c) => (c.type === 'Choice' ? { ...c, options: ['1', '5'] } : c));
+  const rule = ruleOf(when('new_status', '5'));
+  assert.match(notesOf(rule, { columns })[0], /"5" is the label of an option and the number of none, and is sent as a number: write the number of the option$/);
+  assert.deepEqual((await sentBy(specWith([rule], { columns }))).sent, [['new_status', '10', '5']]);
+  assert.deepEqual(notesOf(ruleOf(when('new_status', '100000001')), { columns }), []);
 });
 
 test('a column declared with two types is not judged by either', () => {

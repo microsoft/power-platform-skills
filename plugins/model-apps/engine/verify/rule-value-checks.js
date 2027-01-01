@@ -1,7 +1,7 @@
 'use strict';
 // verify's check of a business rule's values: a value whose type is not its column's can stop every record of the table from being saved,
 // and only the content of the rule shows it. The words are the build's (engine/contract/rule-settlement.js faultText).
-const { declaredColumnTypes, ruleLiterals, ruleValues, newRuleFaults, storedRuleFaults, faultText, leftOutAdvice, storedRuleAdvice } = require('../contract/rule-settlement.js');
+const { declaredColumnTypes, ruleLiterals, ruleValues, newRuleProblems, storedRuleFaults, faultText, storedRuleAdvice } = require('../contract/rule-settlement.js');
 
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
 
@@ -13,8 +13,8 @@ function ruleValueChecks({ spec, read, opts = {} }) {
   function leftOutWhy(rule) {
     const told = ((opts.environmentSkipped && opts.environmentSkipped.rulesLeftOut) || []).find((x) => x.rule === `${lower(rule.entity)}|${rule.name}`);
     if (told) return told.why;
-    const faults = newRuleFaults(rule, ruleValues(rule, columnsOf(rule))).filter((f) => f.effect === 'breaks');
-    return faults.length ? `${faults.map((f) => faultText(f, lower(rule.entity))).join('; ')}. ${leftOutAdvice(rule)}` : '';
+    const left = newRuleProblems(rule, ruleValues(rule, columnsOf(rule)));
+    return left ? `${left.why}. ${left.advice}` : '';
   }
   // The verify command fails on a fault. The one a build ends with says it as a warning: the build neither caused it nor repairs it, and a
   // build that would end red for it could not finish for any other change either.
