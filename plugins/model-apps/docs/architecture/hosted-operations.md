@@ -276,6 +276,14 @@ Each of `items` has `kind`, `name`, `outcome` (`removed`, `removed-with-table`, 
 | `no-marker`, `created-by-other`, `modified-by-other` | a role this tooling did not make, or that someone else changed |
 | `default-view`, `last-main-form`, `no-other-form` | a table that stays keeps its default view and one main form that is on; no other form can take the place of this one without changing what is not the app's |
 
+What is on a table that the solution holds whole, and that is kept because it is not the app's, is kept for the table's reason: the solution lists
+the table once, and not what is in it.
+
+**Never suggest removing an installed solution to free a table.** A table kept as `managed` came with an installed (managed) solution or was taken over by
+one, and one kept as `holds-kept` may have a part of one in it. The answer does not name that solution. Removing it can delete the whole table with all
+its rows, also where the solution was made for a single column: an export of a column holds its table, its import made the whole table managed, and its
+removal deleted the table (live-verified in one environment). A host that names the solution says so beside it.
+
 **One approval covers a table and everything in it:** its rows, columns, keys, relationships, forms, views and charts. `includes` says so, and
 `beside` names the columns, forms, views, charts and business rules in it that the spec does not name, another maker's among them. They do not keep the
 table: a host shows them as a warning on the same card, with the sentence that all rows of the table are deleted, and the digest covers them, so one that

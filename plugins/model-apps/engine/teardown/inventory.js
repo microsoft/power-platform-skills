@@ -84,12 +84,12 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
   const unread = (step, read, more) => add(step, 'undecided', read.why || 'partial', more);
   const missing = (step, read) => (read.complete ? add(step, 'absent') : unread(step, read));
   // A component that was found: nobody else's product, and the solution's own - or on a table of the app's, and then it needs no entry in the
-  // solution, which lists a table once and not what is in it. `deletes`: the kind of its own delete, which a versioned row needs its version for.
+  // solution, which lists a table once and not what is in it (one on a table that stays for a reason of its own says that reason). `deletes`: the kind of its own delete, which a versioned row needs its version for.
   const found = (step, type, id, row, { holders = [], ask = true, deletes = null, versioned = true, member = memberOf(type, id) !== null, ...more } = {}) => {
     const version = versioned ? versionOf(row) : null;
     const base = { id, version, holders, things: [{ type, id, ask }], ...more };
     if (row.ismanaged) return add(step, 'keep', 'managed', base);
-    if (holders.length === 0 && !member) return components.complete ? add(step, 'keep', 'not-in-solution', base) : unread(step, components, base);
+    if (holders.length === 0 && !member) return components.complete ? add(step, 'keep', wholeTable(tableOf(step)) || 'not-in-solution', base) : unread(step, components, base);
     if (deletes === null) return add(step, 'goes', null, base);
     if (versioned && version === null) return add(step, 'undecided', 'version-unread', base);
     return add(step, 'remove', null, { ...base, effects: [{ action: 'delete', kind: deletes, id, ...(versioned ? { version } : {}) }] });
@@ -140,6 +140,7 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
     if (link.id) item.things.push({ type: TYPE.table, id: link.id, ask: true }); else raise(item, 'undecided', link.why);
   };
   const byTable = new Map();
+  const wholeTable = (logical) => { const on = byTable.get(logical); return on && on.state === 'keep' && (memberOf(TYPE.table, on.id) || {}).rootcomponentbehavior === 0 ? on.reason : null; };
   const findTable = (step) => {
     const { logical, existing } = step.target;
     const [[id, row] = [], ...more] = rowsOfTable(logical);
