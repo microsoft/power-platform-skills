@@ -67,7 +67,7 @@ const { isDeclaredForm, formLayoutKey } = require('./form-layout-reconcile.js');
 const { validateConfiguration } = require('./configuration-artifacts.js');
 const { validateAppTheme } = require('./app-theme.js');
 const { validateCommandStates } = require('./command-state-contract.js');
-const { validateDeclaredRule, ruleKey, ruleValueNotes } = require('./rule-settlement.js');
+const { validateDeclaredRule, ruleKey, ruleValueFindings } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
 const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, reportSampleRowKey, sampleRowKeyFinding, sentKeyValue, textKeyColumns, sampleKeyAsk } = require('./sample-row-key.js');
@@ -3694,7 +3694,9 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       }
     }
 
-    for (const note of ruleValueNotes(spec, r)) warnings.push(`${label}: ${note}`);
+    const values = ruleValueFindings(spec, r);
+    warnings.push(...values.notes.map((note) => `${label}: ${note}`));
+    errors.push(...values.errors.map((error) => `${label}: ${error}`));
 
     if (!Array.isArray(r.actions) || !r.actions.length) {
       errors.push(`${label}: actions[] is required (a rule that does nothing is not worth deploying)`);

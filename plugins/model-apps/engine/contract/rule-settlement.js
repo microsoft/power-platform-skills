@@ -2,6 +2,7 @@
 // The pure App Spec contract half of scripts/host/rule-settlement.js, which re-exports these names.
 // app-spec.js requires this module, so its exports are read when a rule is checked, not while the two load.
 const appSpec = () => require('./app-spec.js');
+const { normalizeGuid } = require('./canonical.js');
 
 // ---------------------------------------------------------------------------------------------------------------
 // The declaration: its shape, its compiler (compileRuleIntent; sdk-build's businessRuleDef, kept for undeclared rules, compiles a
@@ -26,6 +27,11 @@ const APPLY_ACTION_KEYS = ['key', 'field', 'value', 'dataType'];
 const lc = (v) => String(v == null ? '' : v).toLowerCase();
 // A literal the platform can hold as a `Value` operand. An object, array or null is refused rather than coerced
 // (String({}) is "[object Object]").
+// A value of a lookup column is a record, named by its table and id: { table: 'account', id: '<guid>', label?: 'Contoso' }.
+const RECORD_KEYS = ['table', 'id', 'label'];
+const isRecordValue = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && typeof v.table === 'string' && !!v.table.trim() && normalizeGuid(v.id) !== ''
+  && (v.label === undefined || typeof v.label === 'string') && Object.keys(v).every((k) => RECORD_KEYS.includes(k));
+const RECORD_FORM = '{ "table": "account", "id": "<the id of the record>" }';
 const isLiteral = (v) => typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v));
 
 function isDeclaredRule(rule) {
@@ -67,7 +73,7 @@ function ruleShapeErrors(rule, { checkField } = {}) {
   const dataTypeOk = (node, what) => {
     if (node.dataType !== undefined && !appSpec().BUSINESS_RULE_DATA_TYPES.includes(node.dataType)) errors.push(`${label}: ${what} dataType must be one of ${appSpec().BUSINESS_RULE_DATA_TYPES.join('|')}`);
   };
-  const literal = (v, what) => { if (!isLiteral(v)) errors.push(`${label}: ${what} must be a literal string, number or boolean`); };
+  const literal = (v, what) => { if (!isLiteral(v) && !isRecordValue(v)) errors.push(`${label}: ${what} must be a literal string, number or boolean, or ${RECORD_FORM} for a lookup`); };
   const nonEmptyText = (v, what) => { if (typeof v !== 'string' || !v.trim()) errors.push(`${label}: ${what} must be a non-empty string`); };
 
   (Array.isArray(rule.conditions) ? rule.conditions : []).forEach((c, i) => {
@@ -163,6 +169,9 @@ const COLUMN_VALUES = {
   Choice: { code: '10', words: 'a choice', token: 'Picklist' },
   DateTime: { code: '2', words: 'a date', token: null },
 };
+// The columns whose value is a record. One way to name it was measured, for an action and for an Equals condition on a lookup; a text, and
+// an id alone, the SDK refuses in the middle of the build.
+const RECORD_COLUMNS = new Set(['Lookup', 'Customer', 'Owner']);
 const columnValuesOf = (type) => (Object.hasOwn(COLUMN_VALUES, String(type)) ? COLUMN_VALUES[type] : null);
 
 // The operators whose literal keeps the column's type on the wire. With any other the SDK writes the literal as text whatever it is
@@ -183,7 +192,7 @@ function numberText(text, whole) {
   return right ? { text: plain } : { problem: whole ? 'is not a whole number' : 'is not a number: write it with a point and nothing between the digits, like 1234.5' };
 }
 // A date the SDK takes for a condition has no zone and is read as UTC: 2026-03-15, 2026-03-15T10:30, 2026-03-15T10:30:00.123. With a zone on
-// it (2026-03-15T10:30:00Z, …+02:00) the SDK sends the value as text, which is what breaks the table, so a condition's zone is worked in.
+// it (2026-03-15T10:30:00Z, or +02:00) the SDK sends the value as text, which is what breaks the table, so a condition's zone is worked in.
 // An action's value goes through as it is written, and there the form with Z is the one that was measured to work.
 const DATE = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,7})?)?)(Z|[+-]\d{2}:?\d{2})?)?$/i;
 function dateText(text, condition) {
@@ -216,26 +225,26 @@ const listOf = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'obj
 const PRESENCE = new Set(['ContainsData', 'DoesNotContainData']);
 
 /**
- * What the spec says of a table's columns: logical name -> { type, options }: for a choice, the number of each option label; the spec's column type, or null where the spec lists a column of a
+ * What the spec says of a table's columns: logical name -> { type, options, table }: for a choice, the number of each option label; for a relationship's lookup, the table it points at; the spec's column type, or null where the spec lists a column of a
  * table that is already there without a type (only the environment knows it then). A column with two declarations of different types
  * is null too: the build makes one of them and keeps it.
  */
 function declaredColumnTypes(spec, table) {
   const types = new Map();
-  const declare = (name, type, options) => {
+  const declare = (name, type, more) => {
     if (typeof name !== 'string' || !name) return;
     const key = lc(name);
-    types.set(key, { type: types.has(key) && types.get(key).type !== type ? null : type, ...(options ? { options } : {}) });
+    types.set(key, { type: types.has(key) && types.get(key).type !== type ? null : type, ...more });
   };
   for (const r of listOf(spec && spec.relationships)) {
-    if (r.type === 'OneToMany' && lc(r.referencing) === lc(table) && r.lookup) declare(r.lookup.schemaName, 'Lookup');
+    if (r.type === 'OneToMany' && lc(r.referencing) === lc(table) && r.lookup) declare(r.lookup.schemaName, 'Lookup', { table: lc(r.referenced) });
   }
   for (const entity of listOf(spec && spec.entities).filter((e) => lc(e.schemaName) === lc(table))) {
     if (entity.primaryAttribute) declare(entity.primaryAttribute.schemaName, 'Text');
     for (const c of listOf(entity.columns)) {
       // app-spec.js requires this module, so its map is asked for when a label is looked up.
       const options = c.type === 'Choice' ? () => appSpec().choiceValueMap(entity, spec)[lc(c.schemaName)] || Object.create(null) : undefined;
-      declare(c.schemaName, c.type || (entity.existing === true ? null : 'Text'), options);
+      declare(c.schemaName, c.type || (entity.existing === true ? null : 'Text'), options && { options });
     }
   }
   return types;
@@ -252,11 +261,31 @@ function ruleLiterals(rule) {
   return out;
 }
 
-const asAuthored = (node) => ({ code: workflowAttributeType(node.dataType), text: String(node.value) });
+// A record goes out as the platform's own lookup value: the SDK writes { __class: 'LookupExpression:#Microsoft.Crm.Workflow.Expressions', type: '6', entityType, label, staticValue }.
+const asRecord = ({ table, id, label }) => ({ code: '6', record: { entityType: lc(table), id: normalizeGuid(id), ...(label === undefined ? {} : { label }) } });
+const asAuthored = (node) => (isRecordValue(node.value) ? asRecord(node.value) : { code: workflowAttributeType(node.dataType), text: String(node.value) });
+// Which record a lookup value names. Its label is for a reader: the platform may answer another one, or none, than was sent.
+const recordOfLookup = ({ entityType, id }) => ({ entityType: lc(entityType), id: normalizeGuid(id) });
+/** A literal as the SDK's node keeps it. */
+const literalProps = ({ code, text, record }) => (record ? { valueType: 'Lookup', lookupValue: record, valueWorkflowType: code } : { valueType: 'Value', value: text, valueWorkflowType: code });
+function recordFor(node, column, operator) {
+  const authored = asAuthored(node);
+  if (operator !== null && !EQUALITY.includes(operator)) {
+    const said = `'${operator}' compares text, and the column holds a record. Use Equals or DoesNotEqual with a record, or ContainsData or DoesNotContainData without a value`;
+    return authored.record ? { ...authored, refused: said } : { ...authored, note: `${said}; records of the table may not be savable while the rule is on` };
+  }
+  if (!authored.record) {
+    const ask = operator === null ? '' : ', or ask only whether the lookup has a value (ContainsData, DoesNotContainData)';
+    return { ...authored, refused: `a lookup holds a record, and ${JSON.stringify(node.value)} does not name one. Write the value as ${RECORD_FORM}${ask}` };
+  }
+  const tables = column.table ? [column.table] : column.type === 'Customer' ? ['account', 'contact'] : null;
+  return tables && !tables.includes(authored.record.entityType) ? { ...authored, refused: `the lookup points at ${tables.join(' or ')}, not at ${authored.record.entityType}` } : authored;
+}
 
 /**
  * One literal as it is sent: { code, text }, `note` when the maker should know something about it, and `problem` when its text is no
- * value of the column - the build does not create a rule with such a value (unfitValue).
+ * value of the column - the build does not create a rule with such a value (unfitValue). `refused` is the same for a value no version ever
+ * created a rule with: the spec check stops at it.
  * @param {object} node - a condition, a SetFieldValue / SetDefaultValue action or an apply-action
  * @param {{type: string|null}|undefined} column - its column (declaredColumnTypes); undefined when nothing is known of it
  * @param {string|null} operator - a condition's operator; null for an action
@@ -265,6 +294,8 @@ function literalFor(node, column, operator) {
   const authored = asAuthored(node);
   const type = column && column.type;
   if (!type) return authored;
+  if (RECORD_COLUMNS.has(type)) return recordFor(node, column, operator);
+  if (authored.record) return { ...authored, refused: `the column holds ${(columnValuesOf(type) || { words: `what a ${type} column holds` }).words}, not a record` };
   const values = columnValuesOf(type);
   if (!values) {
     return { ...authored, note: `which type of value a ${type} column needs here is not known, so the value is sent as ${node.dataType ? `dataType "${node.dataType}" says` : 'text'}. If it does not fit, records of the table can not be saved while the rule is on: create one record after the build to check` };
@@ -292,17 +323,24 @@ function ruleValues(rule, columns) {
 
 /** Why this rule cannot be created with these literals (ruleValues): its first value that is none of its column's, or null. A rule that is there already is never asked. */
 function unfitValue(rule, literalOf) {
-  const bad = ruleLiterals(rule).find(({ node }) => literalOf(node).problem);
-  return bad ? `${bad.what}: "${bad.node.value}" ${literalOf(bad.node).problem}. Nothing of this rule was sent: as it is, no record of ${lc(rule.entity)} could be saved while the rule is on` : null;
+  const bad = ruleLiterals(rule).find(({ node }) => literalOf(node).problem || literalOf(node).refused);
+  if (!bad) return null;
+  const { problem, refused } = literalOf(bad.node);
+  return refused ? `${bad.what}: ${refused}` : `${bad.what}: "${bad.node.value}" ${problem}. Nothing of this rule was sent: as it is, no record of ${lc(rule.entity)} could be saved while the rule is on`;
 }
 
-/** The notes about a rule's values that the spec alone can give, each a whole sentence part after the rule's label. */
-function ruleValueNotes(spec, rule) {
+/** What the spec alone shows of a rule's values, each a whole sentence part after the rule's label: { notes, errors }. */
+function ruleValueFindings(spec, rule) {
   const columns = declaredColumnTypes(spec, rule.entity);
-  return ruleLiterals(rule).flatMap(({ node, what, operator }) => {
-    const { note, problem } = literalFor(node, columns.get(lc(node.field)), operator);
-    return [...(note ? [`${what}: ${note}`] : []), ...(problem ? [`${what}: "${node.value}" ${problem}. A build that has to create this rule stops at it`] : [])];
-  });
+  const found = { notes: [], errors: [] };
+  for (const { node, what, operator } of ruleLiterals(rule)) {
+    if (node.value === undefined || node.value === null) continue; // said already: the value is missing
+    const { note, problem, refused } = literalFor(node, columns.get(lc(node.field)), operator);
+    if (refused) found.errors.push(`${what}: ${refused}`);
+    if (note) found.notes.push(`${what}: ${note}`);
+    if (problem) found.notes.push(`${what}: "${node.value}" ${problem}. A build that has to create this rule stops at it`);
+  }
+  return found;
 }
 
 module.exports = {
@@ -319,5 +357,8 @@ module.exports = {
   literalFor,
   ruleValues,
   unfitValue,
-  ruleValueNotes,
+  literalProps,
+  recordOfLookup,
+  isRecordValue,
+  ruleValueFindings,
 };

@@ -3,7 +3,7 @@
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
-const { asAuthored, unfitValue } = require('../../contract/rule-settlement.js');
+const { asAuthored, literalProps, unfitValue } = require('../../contract/rule-settlement.js');
 const { requireSuccessfulPush, errorCodeChain } = require('../../features/tables/entity-provision.js');
 const { mayHaveWritten } = require('../../support/push-facts.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
@@ -97,7 +97,7 @@ function isBusinessRuleMemberUrl(url, parse) {
 //   conditions[] -> rootCondition.clauses[]   (ANDed; `logic: 'AND'`)
 //   actions[]    -> rootCondition.trueBranch[]
 //
-// `valueType` is always `'Value'`: the SDK's other axes (`Field`, `Lookup`, `Expression`, `Clear`)
+// `valueType` is `'Value'`, or `'Lookup'` for a record: the SDK's other axes (`Field`, `Expression`, `Clear`)
 // need shapes the App Spec does not model, so exposing the name would offer authors a choice they
 // cannot use. The App Spec calls the type hint `dataType` rather than the SDK's `valueWorkflowType`,
 // because `valueType` already means that other thing here. See BUSINESS_RULE_DATA_TYPES in
@@ -129,15 +129,14 @@ function businessRuleDef(rule, literalOf = asAuthored) {
         id: clauseId(),
         field: String(c.field).toLowerCase(),
         operator: c.operator,
-        valueType: 'Value',
-        ...(valueless(c.operator) ? {} : { value: literalOf(c).text, valueWorkflowType: literalOf(c).code }),
+        ...(valueless(c.operator) ? { valueType: 'Value' } : literalProps(literalOf(c))),
       })),
       trueBranch: (rule.actions || []).map((a) => {
         const node = { id: actionId(), type: a.type, displayName: a.label || `${a.type} ${a.field}`, field: String(a.field).toLowerCase() };
         if (a.type === 'SetVisibility') node.visible = a.visible;
         else if (a.type === 'LockUnlock') node.lock = a.lock;
         else if (a.type === 'SetBusinessRequired') node.required = a.required;
-        else if (a.type === 'SetFieldValue') { node.value = literalOf(a).text; node.valueType = 'Value'; node.valueWorkflowType = literalOf(a).code; }
+        else if (a.type === 'SetFieldValue') Object.assign(node, literalProps(literalOf(a)));
         return node;
       }),
       falseBranch: [],

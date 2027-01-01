@@ -50,7 +50,7 @@ const { privateDraft } = require('./workflow-reclaim-workspace.js');
 const { markFreshTable, isFreshTableReadLag } = require('../../transport/retry-policy.js');
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
 const { businessRuleFilter } = require('./business-rule-filter.js');
-const { asAuthored, unfitValue, LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../contract/rule-settlement.js');
+const { asAuthored, literalProps, recordOfLookup, unfitValue, LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../contract/rule-settlement.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // A literal is sent with its column's value type (contract/rule-settlement.js: the caller hands them as `literalOf`, ruleValues). A
@@ -67,7 +67,7 @@ function compileAction(a, id, literalOf = asAuthored) {
   if (a.type === 'SetVisibility') node.visible = a.visible;
   else if (a.type === 'LockUnlock') node.lock = a.lock;
   else if (a.type === 'SetBusinessRequired') node.required = a.required;
-  else if (a.type === 'SetFieldValue' || a.type === 'SetDefaultValue') { node.value = literalOf(a).text; node.valueType = 'Value'; node.valueWorkflowType = literalOf(a).code; }
+  else if (a.type === 'SetFieldValue' || a.type === 'SetDefaultValue') Object.assign(node, literalProps(literalOf(a)));
   else if (a.type === 'ShowErrorMessage') node.errorMessage = a.errorMessage;
   else if (a.type === 'Recommendation') {
     // The SDK replaces a recommendation's displayName with its title, so the title is what is sent (validation
@@ -82,7 +82,7 @@ function compileAction(a, id, literalOf = asAuthored) {
 }
 
 function compileApplyAction(p, id, literalOf) {
-  return { id, field: lc(p.field), valueType: 'Value', value: literalOf(p).text, valueWorkflowType: literalOf(p).code };
+  return { id, field: lc(p.field), ...literalProps(literalOf(p)) };
 }
 
 function compileClause(c, id, literalOf) {
@@ -90,8 +90,7 @@ function compileClause(c, id, literalOf) {
     id,
     field: lc(c.field),
     operator: c.operator,
-    valueType: 'Value',
-    ...(isValueless(c.operator) ? {} : { value: literalOf(c).text, valueWorkflowType: literalOf(c).code }),
+    ...(isValueless(c.operator) ? { valueType: 'Value' } : literalProps(literalOf(c))),
   };
 }
 
@@ -148,6 +147,7 @@ function semOf(list, node) {
     out[k] = node[k];
   }
   if ('field' in out) out.field = lc(out.field);
+  if (out.lookupValue) out.lookupValue = recordOfLookup(out.lookupValue);
   if (list === 'clauses' && isValueless(out.operator)) { delete out.value; delete out.valueWorkflowType; }
   return out;
 }
@@ -186,13 +186,15 @@ function declaredProps(list, d, literalOf) {
   if (list === 'clauses') {
     const c = compileClause(d, null, literalOf);
     delete c.id;
+    if (c.lookupValue) c.lookupValue = recordOfLookup(c.lookupValue);
     return c;
   }
-  if (list === 'applyActions') return { field: lc(d.field), valueType: 'Value', value: literalOf(d).text };
-  const node = compileAction(d, null, literalOf);
+  const node = list === 'applyActions' ? compileApplyAction(d, null, literalOf) : compileAction(d, null, literalOf);
   delete node.id;
   delete node.applyActions;
   delete node.valueWorkflowType;
+  if (node.lookupValue) node.lookupValue = recordOfLookup(node.lookupValue);
+  if (list === 'applyActions') return node;
   // An omitted label keeps the live display name (only a recommendation's is its title).
   if (d.label === undefined && d.type !== 'Recommendation') delete node.displayName;
   return node;
@@ -210,7 +212,7 @@ function matchesDeclared(list, live, d, literalOf) {
 function overlay(list, live, d, literalOf) {
   const out = { ...JSON.parse(JSON.stringify(live)), ...declaredProps(list, d, literalOf) };
   if (list === 'clauses' && isValueless(d.operator)) delete out.value;
-  if (list === 'applyActions' || d.type === 'SetFieldValue' || d.type === 'SetDefaultValue') out.valueWorkflowType = literalOf(d).code;
+  if (list === 'applyActions' || d.type === 'SetFieldValue' || d.type === 'SetDefaultValue') Object.assign(out, literalProps(literalOf(d)));
   return out;
 }
 

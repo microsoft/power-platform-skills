@@ -224,6 +224,43 @@ test('a create an earlier version prepared with such a value is still skipped wh
   assert.deepEqual(again.out.skipped.businessRules, ['new_ticket|A rule']);
 });
 
+const ACCOUNT = '0a1b2c3d-0000-4000-8000-000000000001';
+const LOOKUPS = { relationships: [{ type: 'OneToMany', referenced: 'account', referencing: 'new_ticket', lookup: { schemaName: 'new_AccountId', displayName: 'Account' } }], columns: [...COLUMNS, { schemaName: 'new_party', displayName: 'Party', type: 'Customer' }] };
+const errorsOf = (rule) => validateAppSpec(specWith([rule], LOOKUPS), { profile: 'plan' }).errors;
+// The record a create's content names, where it names one:
+//   { "__class": "LookupExpression:#…", "type": "6", "entityType": "account", "label": "", "staticValue": { "primitiveValue": "<id>", "type": "15" } }
+function lookupsOf(create) {
+  const found = [];
+  const walk = (n) => { if (!n || typeof n !== 'object') return; if (/^LookupExpression/.test(n.__class)) found.push([n.type, n.entityType, n.staticValue.type, n.staticValue.primitiveValue, n.label]); Object.values(n).forEach(walk); };
+  walk(JSON.parse(create.body.WfomJson));
+  return found;
+}
+for (const [path, shape] of PATHS) {
+  test(`${path}: a text on a lookup stops the spec check, before anything is written, and the form it names is built`, async () => {
+    const setTo = (value, field = 'new_AccountId') => shape(ruleOf(when('new_owner', 'x'), { actions: [{ type: 'SetFieldValue', field, value }] }));
+    for (const rule of [setTo('Contoso'), setTo(ACCOUNT), setTo('Contoso', 'new_party'), shape(ruleOf(when('new_AccountId', ACCOUNT)))]) {
+      const errors = errorsOf(rule);
+      assert.equal(errors.length, 1, errors.join('\n'));
+      assert.match(errors[0], /business rule 'A rule': the (?:action SetFieldValue|condition) on 'new_\w+': a lookup holds a record, and "[^"]+" does not name one\. Write the value as \{ "table": "account", "id": "<the id of the record>" \}/);
+    }
+    assert.match(errorsOf(setTo({ table: 'contact', id: ACCOUNT }))[0], /the lookup points at account, not at contact/);
+    assert.match(errorsOf(setTo({ table: 'lead', id: ACCOUNT }, 'new_party'))[0], /the lookup points at account or contact, not at lead/);
+    assert.match(errorsOf(setTo({ table: 'account', id: ACCOUNT }, 'new_Count'))[0], /the column holds a whole number, not a record/);
+    assert.match(errorsOf(shape(ruleOf({ field: 'new_AccountId', operator: 'Contains', value: { table: 'account', id: ACCOUNT } })))[0], /'Contains' compares text, and the column holds a record/);
+    assert.match(notesOf(shape(ruleOf({ field: 'new_AccountId', operator: 'Contains', value: 'Con' })), LOOKUPS)[0], /'Contains' compares text.*may not be savable/, 'a build made this one before: it is only named');
+    assert.deepEqual(errorsOf(shape(ruleOf({ field: 'new_AccountId', operator: 'ContainsData' }))), []);
+
+    const rule = shape(ruleOf(when('new_AccountId', { table: 'Account', id: `{${ACCOUNT.toUpperCase()}}` }), { actions: [{ type: 'SetFieldValue', field: 'new_AccountId', value: { table: 'account', id: ACCOUNT, label: 'Contoso' } }] }));
+    assert.deepEqual(errorsOf(rule), []);
+    const b = await build(specWith([rule], LOOKUPS));
+    assert.equal(b.err, undefined, textOf(b.err));
+    assert.deepEqual(b.creates.map(lookupsOf), [[['6', 'account', '15', ACCOUNT, ''], ['6', 'account', '15', ACCOUNT, 'Contoso']]]);
+    const again = await build(specWith([rule], LOOKUPS), { wire: b.wire, dir: b.dir });
+    assert.equal(again.err, undefined, textOf(again.err));
+    assert.equal(again.creates.length, 0);
+  });
+}
+
 test('an action keeps its text and carries the type of its column to the SDK, which still writes it as text', async () => {
   const rule = ruleOf(when('new_owner', 'x'), { actions: [{ type: 'SetFieldValue', field: 'new_rate', value: '12.5' }, { type: 'SetFieldValue', field: 'new_Count', value: 5, dataType: 'String' }] });
   const values = ruleValues(rule, new Map([['new_rate', { type: 'Decimal' }], ['new_count', { type: 'Integer' }]]));
