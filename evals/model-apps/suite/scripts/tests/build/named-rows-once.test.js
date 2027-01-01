@@ -30,6 +30,7 @@ const byId = (req) => (req.method === 'GET' && /^\/contoso_logs\(([^)]+)\)\?\$se
 const byIds = (gets) => gets.filter((g) => /^\/contoso_logs\?\$select=contoso_logid,contoso_name&\$filter=contoso_logid eq /.test(g));
 const byNames = (gets) => gets.filter((g) => /^\/contoso_logs\?\$select=.*\$filter=contoso_name eq /.test(g));
 const SQL = (number) => json(400, { error: { code: '0x80073002', message: ` Sql error: The operation attempted to insert a duplicate value for an attribute with a unique constraint. CRM ErrorCode: -2147012606 Sql ErrorCode: -2146232060 Sql Number: ${number}` } });
+const UNSURE = 'WARNING: could not read whether a build had added sample rows to contoso_log before they had a contoso_name (HTTP 40';
 const LATE = (n, of) => `WARNING: ${n} of the ${of} sample row(s) for contoso_log were added just before this build got to them, by another build or by an insert whose answer was lost`;
 // Rows of the table an account may not read: a list leaves them out, and a read by id says so.
 const hiding = (org, hidden) => async (req) => {
@@ -251,11 +252,10 @@ test('what is there and cannot be read stops the run to be run again, and the bu
   const stop = await other.build(spec(named('A')), async (req) => { if (isInsert(req)) { sent = true; await other.org.request(req); return null; } return isRead(req) && sent ? refusal(400, '0x80040216') : null; });
   assert.deepEqual([stop.code, names(other.org)], ['SAMPLE_DATA_STATE_UNREAD', ['A']]);
   assert.match(stop.message, /Dataverse refused the sample rows of contoso_log because rows are there, and which ones could not be read \(/);
-  // The look for rows a build added before they had a name fails before anything is sent.
+  // The look for rows a build added before they had a name is this version's own: no other finds them, and each adds the rows. It fails: so does this one, and says so.
   const first = await world(EMPTY);
   const early = await first.build(spec(named('A', 'B')), (req) => (isRead(req) ? refusal(400, '0x80040216') : null));
-  assert.deepEqual([early.code, names(first.org), early.inserts.length], ['SAMPLE_DATA_STATE_UNREAD', [], 0], early.message);
-  assert.match(early.message, /None of them was added\. Run the command again once the environment answers\./);
+  assert.deepEqual([early.ok, names(first.org), early.said.map((line) => line.startsWith(UNSURE))], [true, ['A', 'B'], [true]], early.message);
 });
 
 test('a second insert that is not answered is an unknown outcome, and the next build finds what it did', LIMIT, async () => {
@@ -419,7 +419,99 @@ test('looking for rows added before they had a name costs the build command no r
   assert.deepEqual([late.stop, rows(org).length, late.sent.length, late.sent.some((r) => r.startsWith('POST'))], [null, 2, 3, false], late.sent.join('\n'));
   const failed = await step(spec(named('A', 'B')), (req) => (/^\/contoso_logs\?\$select=contoso_logid,contoso_name&/.test(pathOf(req)) ? refusal(400, '0x80040216') : null));
   assert.deepEqual([failed.stop && failed.stop.code, rows(org).length], ['SAMPLE_DATA_STATE_UNREAD', 2]);
-  assert.match(failed.stop.message, /could not read whether the sample rows of contoso_log are there without a contoso_name \(HTTP 400/);
+  assert.match(failed.stop.message, /could not read which sample rows of contoso_log are there without a contoso_name, and some are \(HTTP 400.*None of them was added\. Run the command again once the environment answers\./);
+});
+
+// What the service takes at most: 500 conditions in a query.
+//   400 { "error": { "code": "0x8004430C", "message": "Number of conditions in query exceeded maximum limit." } }
+const conditionsIn = (at) => (at.replace(/'(?:[^']|'')*'/g, '').match(/ eq /g) || []).length;
+const limited = (req) => (req.method === 'GET' && /\$filter=/.test(pathOf(req)) && conditionsIn(pathOf(req)) > 500 ? refusal(400, '0x8004430C') : null);
+// Rows whose lookup is short enough for its address with 500 of them: a name column of four letters.
+const short = (s) => JSON.parse(JSON.stringify(s).replaceAll('contoso_name', 'ab_n').replaceAll('contoso', 'ab'));
+const numbered = (n) => Array.from({ length: n }, (_, i) => ({ contoso_name: String(i), contoso_note: `note ${i}` }));
+const shortRows = (org) => org.find('ab_logs', () => true);
+const lookups = (sent) => sent.filter((line) => /^GET \/ab_logs\?.*\$filter=ab_n eq /.test(line)), idReads = (sent) => sent.filter((line) => /^GET \/ab_logs\?.*\$filter=ab_logid eq /.test(line));
+const withIds = (line) => / or (?:ab|contoso)_logid eq /.test(line);
+const shortWorld = async () => { const org = createLifecycleOrg(); assert.equal((await maker(org)(short(EMPTY))).ok, true); return { org, step: await stepOver(org) }; };
+for (const n of [497, 498, 499, 500]) {
+  test(`a lookup never asks for more than the 500 conditions the service takes: ${n} rows`, LIMIT, async () => {
+    const { org, step } = await shortWorld(), s = short(spec(numbered(n))), room = n + 3 <= 500;
+    const r = await step(s, limited);
+    assert.deepEqual([r.stop && r.stop.message, shortRows(org).length, lookups(r.sent).length, withIds(lookups(r.sent)[0]), idReads(r.sent).length, r.said], [null, n, 1, room, room ? 0 : 1, '']);
+    const same = await step(s, limited);
+    assert.deepEqual([same.stop, lookups(same.sent).length, same.sent.length], [null, 1, 2], 'rows that are there cost nothing more');
+  });
+}
+test('500 rows added before they had a name are known where their ids have no room in the lookup', LIMIT, async () => {
+  const { org, step } = await shortWorld();
+  assert.equal((await step(short(spec(nameless(numbered(500)))), limited)).stop, null);
+  const r = await step(short(spec(numbered(500))), limited);
+  assert.deepEqual([r.stop, shortRows(org).length, lookups(r.sent).length, idReads(r.sent).length, r.sent.some((line) => line.startsWith('POST'))], [null, 500, 1, 6, false]);
+  assert.match(r.said, /are there already, without a ab_n: a build added them before the App Spec gave them one/);
+});
+test('more rows than the service takes in one query end as the SDK\'s own lookup ends, which is sent as it is', LIMIT, async () => {
+  const { org, step } = await shortWorld();
+  const r = await step(short(spec(numbered(501))), limited);
+  assert.ok(r.stop);
+  assert.deepEqual([shortRows(org).length, lookups(r.sent).map(withIds), idReads(r.sent)], [0, [false], []]);
+});
+
+test('whatever the lookup with ids in it is refused with, the SDK\'s own is sent once, and the ids are read before an insert', LIMIT, async () => {
+  const longer = (req) => req.method === 'GET' && /\$filter=contoso_name eq .* or contoso_logid eq /.test(pathOf(req));
+  const own = (sent) => sent.filter((line) => /^GET \/contoso_logs\?.*\$filter=contoso_name eq /.test(line) && !withIds(line)).length, ids = (sent) => byIds(sent.map((line) => line.slice(4))).length;
+  for (const answer of [refusal(400, '0x8004430C'), refusal(403, '0x80040220'), refusal(414, 'x'), refusal(500, '0x80040216'), RESET, json(200, { odd: true })]) {
+    for (const before of [null, nameless(named('A', 'B'))]) {
+      const { org } = await world(EMPTY), step = await stepOver(org), what = `${answer.statusCode || answer.code}, ${before ? 'rows without a name there' : 'none there'}`;
+      if (before) assert.equal((await step(spec(before))).stop, null);
+      const r = await step(spec(named('A', 'B')), (req) => (longer(req) ? answer : null));
+      assert.deepEqual([r.stop && r.stop.message, rows(org).length, own(r.sent), ids(r.sent), r.sent.some((line) => line.startsWith('POST'))], [null, 2, 1, 1, !before], what);
+    }
+  }
+  // The SDK's own is refused too: the step ends on that, as without the ids.
+  const { org } = await world(EMPTY), step = await stepOver(org);
+  const r = await step(spec(named('A', 'B')), (req) => (/\$filter=contoso_name eq /.test(pathOf(req)) && pathOf(req).startsWith('/contoso_logs') ? refusal(403, '0x80040220') : null));
+  assert.deepEqual([Boolean(r.stop), own(r.sent), ids(r.sent), rows(org).length], [true, 1, 0, 0]);
+});
+
+test('a look for rows without a name that fails stops no run, and is not taken for none: the rows are added, and a warning says what to look for', LIMIT, async () => {
+  const isRead = (req) => req.method === 'GET' && byIds([pathOf(req)]).length === 1;
+  for (const before of [null, nameless(named('A', 'B'))]) {
+    for (const entry of ['data.add', 'provision-entities']) {
+      const { org } = await world(EMPTY);
+      if (before) assert.equal((await (await stepOver(org))(spec(before))).stop, null);
+      const r = await through(entry, org, spec(named('A', 'B')), (req) => (isRead(req) ? refusal(403, '0x80040220') : null));
+      assert.deepEqual([r.ok, rows(org).filter((row) => row.contoso_name).length, r.said.includes(UNSURE)], [true, 2, true], `${entry}: ${r.message}${r.said}`);
+    }
+  }
+  // A row under the id that every spec's first row has says nothing of this one's.
+  const other = await world(EMPTY), build = await stepOver(other.org);
+  assert.equal((await build(spec(nameless(named('X', 'Y'))))).stop, null);
+  const beside = await build(spec(named('A', 'B')), (req) => (isRead(req) ? refusal(403, '0x80040220') : null));
+  assert.deepEqual([beside.stop && beside.stop.message, rows(other.org).length, beside.said.includes(UNSURE)], [null, 4, true]);
+  const { org, step } = await shortWorld(), s = short(spec(numbered(500)));
+  const r = await step(s, (req) => limited(req) || (/\$filter=ab_logid eq /.test(pathOf(req)) ? RESET : null));
+  assert.deepEqual([r.stop, shortRows(org).length], [null, 500]);
+  assert.match(r.said, /could not read whether a build had added sample rows to ab_log before they had a ab_n/);
+});
+
+test('a lookup whose address would grow too long with ids in it goes out as it is', LIMIT, async () => {
+  const { org } = await world(EMPTY), step = await stepOver(org), seen = new Set();
+  for (let n = 125; n <= 132; n += 1) {
+    const s = spec(Array.from({ length: n }, (_, i) => ({ contoso_name: `${String(i).padStart(3, '0')}${'x'.repeat(90)}`, contoso_note: `n${i}` })));
+    let lookup;
+    const r = await step(s, (req) => { if (/^\/contoso_logs\?.*\$filter=contoso_name eq /.test(pathOf(req))) lookup = req.url; return null; });
+    assert.equal(r.stop, null);
+    const has = withIds(decodeURIComponent(lookup));
+    assert.ok(!has || lookup.length <= 16000, `${n} rows: ${lookup.length}`);
+    seen.add(has);
+  }
+  assert.equal(seen.size, 2, 'both sides of the limit');
+});
+
+test('a table that is not read with the two columns more is read as the SDK asks for it, and its rows are added without ids', LIMIT, async () => {
+  const { org } = await world(EMPTY), step = await stepOver(org);
+  const r = await step(spec(named('A', 'B')), (req) => (/TableType/.test(pathOf(req)) ? refusal(400, '0x80060888') : null));
+  assert.deepEqual([r.stop && r.stop.message, names(org)], [null, ['A', 'B']]);
 });
 
 // The advice to give the rows names, followed to the letter by an account that is shown none of them: it names every table to empty, and who removes the rows, but not who builds then.

@@ -66,11 +66,28 @@ function refusedAsThere(res) {
 
 const INSERT = /^(.*)\/([^/]+)\/Microsoft\.Dynamics\.CRM\.CreateMultiple$/;
 const IDS_TO_A_READ = 100; // some 8 KB of address: Dataverse takes a request line of 32 KB
-const LOOKUP_LIMIT = 16000; // of the address a few ids are added to. A longer lookup, of some hundred rows, goes out as it is, and the ids are read before the insert: one GET more
+// What the SDK's lookup may come to with a few ids added to it: its address, half of what Dataverse takes, and its conditions, of which Dataverse takes 500 in one query:
+//   400 { "error": { "code": "0x8004430C", "message": "Number of conditions in query exceeded maximum limit." } }
+// The SDK asks for all rows of a table in one query, so 500 short names fill it alone. A longer one goes out as it is, and the ids are read before an insert: one GET more.
+const LOOKUP_LIMIT = 16000;
+const LOOKUP_CONDITIONS = 500;
 // What the SDK is answered for an insert that was not sent, since a read before it failed: a refusal, after which nothing is unknown. The step stops on the read.
 const NOT_SENT = Object.freeze({ status: 400, headers: {}, body: { error: { code: '0x80040216', message: 'not sent' } } });
 const ROUNDS = 6; // looks at what is there after one refused insert: each one more needs another build to have added rows in between. One after which a row only took its next id is not counted: a name given away again and again needs one each
 const ALONE_AT_ONCE = 8;
+// How many conditions a query's filter has: `contoso_name eq 'A' or contoso_name eq 'x eq y'` has two. What stands between quotes is a value, in which a quote is written twice. One that cannot be read has too many.
+function conditionsOf(url) {
+  try { return (decodeURIComponent(url.slice(url.indexOf('$filter=')).replace(/\+/g, ' ')).replace(/'(?:[^']|'')*'/g, '').match(/ eq /g) || []).length; } catch { return Infinity; }
+}
+// Answers a read of the SDK's that is sent with more in it, as `longer`. `again(res)` says whether that answer will not do: then, and when there is none, the SDK's own is sent once, as it would have been.
+async function asItIs(args, transport, longer, again) {
+  let res;
+  try { res = await transport.get(longer, ...args.slice(1)); } catch (thrown) {
+    if (runEnded(thrown)) throw thrown;
+    return transport.get(...args);
+  }
+  return again(res) ? transport.get(...args) : res;
+}
 const some = (names) => `${names.slice(0, 10).map((name) => `'${name}'`).join(', ')}${names.length > 10 ? ` and ${names.length - 10} more` : ''}`;
 
 /** Whether the rows of a table are sent under ids of their keys. Elastic tables answer a second row under an id with no error (https://learn.microsoft.com/power-apps/developer/data-platform/elastic-tables), and an activity table is `Standard` too. */
@@ -89,7 +106,7 @@ function keyedRows({ e, table: name, known, who, say, there, before = null }) {
   let heard = null;
   let facts = null;
   let group = null;
-  let probe = null; // the ids asked for with the SDK's lookup: { asked, held }, `held` null until a whole answer was heard
+  let probe = null; // the SDK's lookup, seen once: { held }, those of the ids added to it under which a row is there, null where no whole answer said
   const tableIn = (answer) => ({ id: answer.PrimaryIdAttribute, metadataId: answer.MetadataId, tableType: answer.TableType, activity: answer.IsActivity !== false });
   const fits = (table) => takesKeyedIds(table) && Boolean(table.id) && idText(table.metadataId) !== null;
   const groupsOf = (own) => groupsWithoutKey({ spec: before.spec, e, facts: own, idColumn: own.id, bindsOf: before.bindsOf, unnamed: before.unnamed });
@@ -168,7 +185,7 @@ function keyedRows({ e, table: name, known, who, say, there, before = null }) {
     return { seen, moved: rest.some((row) => row.there) };
   }
   // What the SDK is answered once every row of the insert is there: `answer` the one that made those of `rest`, null when none had to be.
-  function settled(sent, answer, rest, valueOfRow, beside = false) {
+  function settled(sent, answer, rest, valueOfRow, beside = null) {
     const ids = answer ? answer.body && answer.body.Ids : [];
     if (!Array.isArray(ids) || ids.length !== rest.length) return { ...answer, body: {} }; // it does not say which rows it made: the step stops on it
     rest.forEach((row, k) => { row.there = ids[k]; });
@@ -183,7 +200,7 @@ function keyedRows({ e, table: name, known, who, say, there, before = null }) {
       + `If you miss the other sample row, give that row in the table a ${column} no sample row has, and run the same command again.\n`);
     if (hidden.length) say(`WARNING: sample row(s) ${names(hidden)} for ${e.schemaName} are there already, but this account may not read them. They count as added and were left as they are.\n`);
     if (unnamed.length) say(`WARNING: sample row(s) ${names(unnamed)} for ${e.schemaName} are there already, without a ${column}: a build added them before the App Spec gave them one. They count as added and were left as they are. Give the rows in the table their ${column}, and later builds find them by it.\n`);
-    if (beside && rest.length) say(`WARNING: ${e.schemaName} has a row that a build added as a sample row without a ${column}, and nothing shows which one it is. ${rest.length} sample row(s) were added beside it. If it is one of these, remove one of the two.\n`);
+    if (beside && rest.length) say(beside(rest.length, column));
     return { status: 200, headers: {}, body: { Ids: sent.map((row) => row.there) } };
   }
   const rows = {
@@ -193,9 +210,10 @@ function keyedRows({ e, table: name, known, who, say, there, before = null }) {
       let asks = false;
       try { asks = !known && !heard && decodeURIComponent(args[0]).endsWith(read); } catch { /* no address of the SDK's */ }
       if (!asks) return lookup(args, transport) || transport.get(...args);
-      const answer = transport.get(`${args[0]},TableType,IsActivity`, ...args.slice(1));
-      Promise.resolve(answer).then((res) => { if (ok(res)) heard = res.body; }, () => {});
-      return answer;
+      return asItIs(args, transport, `${args[0]},TableType,IsActivity`, (res) => {
+        if (ok(res)) heard = res.body;
+        return Boolean(res) && res.status === 400; // it takes the question as wrong; any other answer is one to the SDK's own
+      });
     },
     post(args, transport) {
       return group && group.matchOn && INSERT.test(args[0]) && args[1] && Array.isArray(args[1].Targets) ? insert(args, transport) : transport.post(...args);
@@ -205,21 +223,22 @@ function keyedRows({ e, table: name, known, who, say, there, before = null }) {
   //   GET https://contoso.crm.dynamics.com/api/data/v9.0/contoso_logs?$select=contoso_name%2Ccontoso_logid&$filter=contoso_name%20eq%20'A'%20or%20contoso_name%20eq%20'B'
   // A row without a key is none of the rows the SDK asks for, and it passes it over. One that only its id brought in, and whose key is one of these but for an accent or letter case, could be taken for the row asked for where
   // the language tells them apart; whether it does is the service's to say, so the lookup is then sent once more as the SDK made it. So is one that is answered in pages.
+  // Whatever it is refused with, the SDK's own is sent too, so the ids can never make it end worse.
   function lookup(args, transport) {
     const table = known || (heard && tableIn(heard));
-    if (typeof args[0] !== 'string' || !before || !before.org || !group || !group.matchOn || probe || !table || !fits(table) || args[0].length > LOOKUP_LIMIT || !new RegExp(`[?&]\\$filter=${lower(group.matchOn)}(?:%20|\\+| )eq(?:%20|\\+| )[^&]*$`).test(args[0])) return null;
+    if (typeof args[0] !== 'string' || !before || !before.org || !group || !group.matchOn || probe || !table || !fits(table) || !new RegExp(`[?&]\\$filter=${lower(group.matchOn)}(?:%20|\\+| )eq(?:%20|\\+| )[^&]*$`).test(args[0])) return null;
     const asked = idsToAsk(groupsOf({ organizationId: before.org, metadataId: table.metadataId, table: logical, id: table.id }));
-    if (!asked.length) return null;
+    const longer = `${args[0]}${asked.map((id) => encodeURIComponent(` or ${table.id} eq ${odataGuid(id)}`)).join('')}`;
+    if (!asked.length || longer.length > LOOKUP_LIMIT || conditionsOf(args[0]) + asked.length > LOOKUP_CONDITIONS) return null;
     probe = { held: null };
-    return Promise.resolve(transport.get(`${args[0]}${asked.map((id) => encodeURIComponent(` or ${table.id} eq ${odataGuid(id)}`)).join('')}`, ...args.slice(1))).then((res) => {
-      if (!ok(res) || !Array.isArray(res.body.value)) return res;
-      if (goesOn(res.body)) return transport.get(...args);
-      const brought = res.body.value.filter((row) => asked.includes(lower(idText(row && row[table.id]))));
-      probe.held = brought.length > 0;
+    return asItIs(args, transport, longer, (res) => {
+      if (!ok(res) || !Array.isArray(res.body.value) || goesOn(res.body)) return true;
+      const idOf = (row) => lower(idText(row && row[table.id]));
+      const brought = res.body.value.filter((row) => asked.includes(idOf(row)));
+      probe.held = brought.map(idOf);
       const { byFold } = keyFoldOf(group, name);
       const column = lower(group.matchOn);
-      const unsure = ({ [column]: key }) => { const like = key === null || key === undefined ? undefined : byFold.get(dashboardNameKey(String(key))); return like !== undefined && like.value !== String(key); };
-      return brought.some(unsure) ? transport.get(...args) : res;
+      return brought.some(({ [column]: key }) => { const like = key === null || key === undefined ? undefined : byFold.get(dashboardNameKey(String(key))); return like !== undefined && like.value !== String(key); });
     });
   }
   async function insert(args, transport) {
@@ -241,20 +260,29 @@ function keyedRows({ e, table: name, known, who, say, there, before = null }) {
       return row;
     });
     let rest = sent;
-    let beside = false;
-    if (before && !(probe && probe.held === false)) {
+    let beside = null; // what the rows added are said to stand beside
+    let few = probe && probe.held; // those of a few ids under which a row is there
+    if (before && !(few && !few.length)) {
       const groups = groupsOf(own);
       try {
         let ids = [...new Set(groups.flatMap((g) => g.ids).filter(Boolean))];
         // More than one request takes are asked for only when a few of them show that there is such a row.
-        if (ids.length > IDS_TO_A_READ && !probe && !(await keysUnder(client, own, set, idsToAsk(groups))).size) ids = [];
+        if (ids.length > IDS_TO_A_READ && !few) few = [...(await keysUnder(client, own, set, idsToAsk(groups))).keys()];
+        if (few && !few.length) ids = [];
         const was = settleUnnamed(groups, await keysUnder(client, own, set, ids), sent, { byFold: keyFoldOf(group, name).byFold, foldOf: dashboardNameKey });
         if (was === 'known') before.unnamed.add(logical);
-        beside = was === 'first';
+        if (was === 'first') {
+          beside = (added, by) => `WARNING: ${e.schemaName} has a row that a build added as a sample row without a ${by}, and nothing shows which one it is. ${added} sample row(s) were added beside it. If it is one of these, remove one of the two.\n`;
+        }
       } catch (thrown) {
+        // No version before this one looks for such rows, and each adds the named ones: so does this one where it cannot look, and says so. Only where a row was shown to be there under an id of this group alone would that add it a second time for certain.
+        const shown = Boolean(few) && groups.some(({ ids, ofGroup }) => ofGroup.some((i) => few.includes(ids[i])));
         const why = whyUnread(failureOf(thrown), NO_LIST);
-        rows.failed = runEnded(thrown) ? thrown : unreadHalt(`could not read whether the sample rows of ${e.schemaName} are there without a ${column} (${why}). None of them was added. ${readAgain(failureOf(thrown))}.`, failureOf(thrown), why);
-        return NOT_SENT;
+        if (runEnded(thrown) || shown) {
+          rows.failed = runEnded(thrown) ? thrown : unreadHalt(`could not read which sample rows of ${e.schemaName} are there without a ${column}, and some are (${why}). None of them was added. ${readAgain(failureOf(thrown))}.`, failureOf(thrown), why);
+          return NOT_SENT;
+        }
+        beside = (added, by) => `WARNING: could not read whether a build had added sample rows to ${e.schemaName} before they had a ${by} (${why}). ${added} sample row(s) were added now. Look in the table: if a row is there twice, once without a ${by}, remove one of the two.\n`;
       }
       rest = sent.filter((row) => !row.there);
       if (!rest.length) return settled(sent, null, rest, valueOfRow);
