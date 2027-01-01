@@ -2,6 +2,9 @@
 // The reads a teardown makes before its first step (engine/teardown/preflight.js), answered for a stand-in SDK of a test about something else: no managed
 // app or solution, every table with a prefix a custom one, no process flow with a table, no main form on a table that stays. The product has no way
 // round these reads: with no answer it deletes nothing. A test of the preflight itself answers them on its own (teardown-preflight-real-bundle.test.js).
+// What a stand-in's app is, `(uniqueName) => rows` as its SDK's `resolveArtifact('app')` answers them, for a test that counts or lists that SDK's own calls: the
+// teardown's look at the app is a request of its own, no call of the SDK, and must not read as one.
+const APP_OF = Symbol('the app the first look of a teardown finds');
 const REQUEST_PORT = Symbol.for('power-platform-skills.model-apps.dataverse-request-port');
 
 function answerOf(path) {
@@ -23,7 +26,9 @@ function withPreflightAnswers(sdk) {
   let app = null;
   const appRows = async (path) => {
     const first = path.includes('$select=appmoduleid,uniquename,');
-    const asked = (!first && app) || Promise.resolve(typeof sdk.resolveArtifact === 'function' ? sdk.resolveArtifact('app', { uniqueName: /uniquename eq '([^']*)'/.exec(path)[1] }) : []).then((found) => ({ found: found || [] }), (error) => ({ error }));
+    const uniqueName = /uniquename eq '([^']*)'/.exec(path)[1];
+    const find = () => (typeof sdk[APP_OF] === 'function' ? sdk[APP_OF](uniqueName) : typeof sdk.resolveArtifact === 'function' ? sdk.resolveArtifact('app', { uniqueName }) : []);
+    const asked = (!first && app) || Promise.resolve(find()).then((found) => ({ found: found || [] }), (error) => ({ error }));
     app = first ? asked : null;
     const { found = [], error } = await asked;
     if (error && !first) throw error;
@@ -62,4 +67,4 @@ function withPreflightAnswers(sdk) {
 // `sdk` is read when the runner reads it, never before (teardown-helper-reads.test.js counts on that).
 const answeringPreflight = (run) => (spec, opts, deps) => run(spec, opts, deps && new Proxy(deps, { get: (target, key) => (key === 'sdk' ? withPreflightAnswers(target.sdk) : Reflect.get(target, key, target)) }));
 
-module.exports = { withPreflightAnswers, answeringPreflight };
+module.exports = { withPreflightAnswers, answeringPreflight, APP_OF };

@@ -9,7 +9,7 @@ const { migrateAppSpec, validateAppSpec } = require('../../../../../../plugins/m
 const { runSdkBuild, appUniqueName } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { planTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
 const { teardownModelApp: engineTeardownModelApp } = require('../../../../../../plugins/model-apps/scripts/teardown-model-app.js');
-const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const { answeringPreflight, APP_OF } = require('../helpers/teardown-preflight-answers.js');
 const teardownModelApp = (spec, opts, deps) => answeringPreflight(engineTeardownModelApp)(spec, { env: ENV, ...opts }, deps);
 const snapshot = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot.js');
 const snapshotStore = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
@@ -183,11 +183,10 @@ function recordingLifecycleSdk({ systemOnly = false } = {}) {
     const row = [...state.resources.values()].find((r) => r.webresourceid === id);
     row.content = Buffer.from(o.content, 'utf8').toString('base64');
   };
+  const appRows = (uniqueName) => { const app = state.apps.get(uniqueName); return app ? [{ id: app.id, name: app.name, appModuleIdUnique: app.lookup }] : []; };
+  sdk[APP_OF] = appRows;
   sdk.resolveArtifact = async (kind, identity) => {
-    if (kind === 'app') {
-      const app = state.apps.get(identity.uniqueName);
-      return app ? [{ id: app.id, name: app.name, appModuleIdUnique: app.lookup }] : [];
-    }
+    if (kind === 'app') return appRows(identity.uniqueName);
     if (kind === 'webResource') {
       const row = state.resources.get(identity.name);
       return row ? [{ id: row.webresourceid, name: row.name }] : [];

@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { reconcilePageIds } = require('../../../../../../plugins/model-apps/engine/features/pages/manifest.js');
 const { runTeardown: realRunTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
-const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const { answeringPreflight, APP_OF } = require('../helpers/teardown-preflight-answers.js');
 const { runSdkBuild } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { shortRenameWait } = require('../helpers/short-rename-wait.js');
 const { fakeGenpage } = require('../helpers/fake-genpage.js');
@@ -121,6 +121,7 @@ function sdkForPages(opts = {}) {
   const state = { app: opts.appPresent !== false, deletes: [], reads: [], resources: [], draftReads: 0, pageReads: [], appResolves: 0, appLayerReads: 0, sitemapListReads: 0 };
   const membership = opts.membership || [OWN];
   const sdk = {
+    [APP_OF]: () => (state.app ? [{ id: APP, name: 'Contoso Pages', appModuleIdUnique: opts.neverPublished ? DRAFT_LAYER : LAYER }] : []),
     // The app as the SDK's resolver finds it: through the SAVED layer, so an app that was never published (`opts.neverPublished`) is found, though the published read below does not return it.
     resolveArtifact: async (kind, identity) => {
       if (kind === 'app') {
