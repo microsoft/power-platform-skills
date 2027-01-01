@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 // The answers are proved under hosting through app.plan or app.verify, which the registered hosting profile has 'later' (engine/tests/
 // hosted-scope.test.js pins that refusal): here `profile: 'hosting'` names that profile with those cells on (helpers/registered-engine.js).
 const createEngine = require('./helpers/registered-engine.js').deploymentEngine();
-const { checkSchema, undeclared, assemble, R, MAX_REQUESTED_DEPTH } = require('../../../../../plugins/model-apps/engine/contract/result-schema.js');
+const { checkSchema, undeclared, assemble, R, MAX_LIST, MAX_REQUESTED_DEPTH } = require('../../../../../plugins/model-apps/engine/contract/result-schema.js');
 const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
 const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
 const { fallbackEnvelope, MAX_FINDINGS } = require('../../../../../plugins/model-apps/engine/safe-envelope.js');
@@ -35,7 +35,7 @@ test('a safe answer is assembled from the schema the run was admitted with, what
     validate.result = admitted;
   }
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
-  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'warnings']);
+  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'unsupported', 'warnings']);
 });
 
 // The schema checked IS the schema used: a descriptor's `result` is read once at each ask, that reference is the one checked, and it
@@ -53,7 +53,7 @@ test('a descriptor\'s result is read once for a run: the schema that was checked
     Object.defineProperty(validate, 'result', declared);
   }
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
-  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'warnings']);
+  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'unsupported', 'warnings']);
   assert.equal(reads, 1, 'the result schema was read again after it was checked');
 });
 
@@ -72,7 +72,7 @@ test('a descriptor whose later reads of its result schema throw still settles a 
     Object.defineProperty(validate, 'result', declared);
   }
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
-  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'warnings']);
+  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'unsupported', 'warnings']);
   assert.equal(reads, 1);
 });
 
@@ -90,7 +90,7 @@ test('a descriptor\'s result is not read after the run was admitted', async () =
     Object.defineProperty(validate, 'result', declared);
   }
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
-  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'warnings']);
+  assert.deepEqual(Object.keys(answer.result).sort(), ['errors', 'ok', 'profile', 'unsupported', 'warnings']);
   assert.equal(reads, 0, 'the result schema was read after admission');
 });
 
@@ -158,6 +158,10 @@ test('a schema that breaks its own rules is refused when it is checked, which th
     [{ type: 'list', text: 'authored' }, /authored field is a string or a scalar/],
     [{ type: 'string', text: 'free' }, /text must be one of/],
     [{ type: 'string', text: 'authored', withheld: { when: 'kind', in: 'page-extra', code: 'X_Y' } }, /withheld names/],
+    [R.object({ ok: R.boolean }, { always: ['okay'] }), /`always` names fields it declares/],
+    [R.object({ ok: R.boolean, text: R.authored }, { always: ['ok'], only: { by: 'ok', of: { true: ['text'] } } }), /goes by an engine field with a registry/],
+    [R.object({ kind: R.engine(['a']), text: R.authored }, { only: { by: 'kind', of: { a: ['text'] } } }), /that is always there/],
+    [R.object({ kind: R.engine(['a']), text: R.authored }, { always: ['kind'], only: { by: 'kind', of: { b: ['text'] } } }), /names values of that field/],
     [R.object({ ok: R.boolean, nested: R.object({ kind: { type: 'string', text: 'engine', registry: [] } }) }), /result\.nested\.kind/],
   ];
   for (const [schema, why] of broken) assert.throws(() => checkSchema(schema), why);
@@ -253,4 +257,33 @@ test('a requested field is a new copy of plain JSON, bounded: deeper is a broken
     assert.throws(() => copy(value), (e) => e.code === 'NOT_PLAIN_DATA');
   }
   assert.equal(read, false, 'no getter ran');
+});
+
+// A person approves by a hosted answer, and a shorter list looks like a whole one: a list is answered whole or the run has no answer.
+test('a list is whole or the answer is a broken contract: one entry over its bound, and an entry that can not be stated', () => {
+  const list = (value, schema = R.list(R.count)) => assemble(R.object({ rows: schema }), { rows: value }, { findings: () => null }).rows;
+  const broken = (value, schema) => assert.throws(() => list(value, schema), (e) => e.code === 'RESULT_CONTRACT');
+  assert.deepEqual(list([1, 2]), [1, 2]);
+  assert.equal(list(new Array(MAX_LIST).fill(1)).length, MAX_LIST);
+  broken(new Array(MAX_LIST + 1).fill(1));
+  broken([1, 2, 3], R.list(R.count, 2));
+  const hole = [1, 2, 3];
+  delete hole[1];
+  for (const value of [[1, null, 3], [1, 'two'], hole]) broken(value);
+  broken([{ row: 1 }, null], R.list(R.object({ row: R.count })));
+});
+
+test('a field an answer always has, or has for one value of another, is there and right or there is no answer', () => {
+  const row = R.object({ row: R.count, state: R.engine(['present', 'missing']), id: R.guid, send: R.record, note: R.text }, { always: ['row', 'state'], only: { by: 'state', of: { present: ['id'], missing: ['send'] } } });
+  const id = '00000000-0000-4000-8000-000000000001';
+  const make = (value) => assemble(row, value, { findings: () => null });
+  const present = { row: 0, state: 'present', id };
+  const missing = { row: 1, state: 'missing', send: { name: 'A', count: 1, on: true, none: null }, note: 'n' };
+  assert.deepEqual([make(present), make(missing)], [present, missing]);
+  for (const [what, value] of Object.entries({
+    'no row': { state: 'present', id }, 'a row that is no number': { ...present, row: '0' }, 'no state': { row: 0, id }, 'no id': { row: 0, state: 'present' },
+    'an id that is none': { ...present, id: false }, 'an id in braces': { ...present, id: `{${id}}` }, 'the other value\'s field': { ...present, send: {} },
+    'nothing to send': { row: 1, state: 'missing' }, 'null to send': { ...missing, send: null }, 'a list to send': { ...missing, send: ['a'] },
+    'a value to send that is no single one': { ...missing, send: { name: { a: 1 } } }, 'an empty text': { ...missing, note: '' },
+  })) assert.throws(() => make(value), (e) => e.code === 'RESULT_CONTRACT', what);
 });

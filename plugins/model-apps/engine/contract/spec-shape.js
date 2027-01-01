@@ -82,6 +82,29 @@ const APP_SHELL_COLLECTIONS = { areas: { children: { groups: { children: { subAr
 
 const isRecord = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
+// WHICH RULE a finding is of, and WHERE. Both gates answer findings as text, which is the command line's output and stays it. A hosted engine may not hand
+// that text out (it quotes the spec), and cannot read the rule or the place back out of it: two views on one missing table give two equal texts. So a
+// message says both where it is made. A run whose `facts` carry a `trace` (finding-trace.js, hosted only) keeps them, and its lists of messages hold that
+// trace (TRACE): what a message says of itself is kept beside it, so it is handed to its list as soon as it is made. Without one, as on the command line, each of these gives back what it was handed. `list` is the list the message goes into:
+//   tag(list, rule, at, message, related)  `message`, of the rule named. `at`: keys from the entry being checked (each), or from the object that comes
+//                                          first, or from the root after '/'; null: that entry. `rule` null: only the place is known. `related`: such places
+//   each(list, entries, objectOf)          the entries, each the one being checked while the loop holds it (`objectOf`: the object an entry stands for)
+//   eachOf(list, entries, body)            the same for entries.forEach(body)
+//   during(list, rule, at, related, body)  the same for the messages `body` makes that name no rule of their own
+//   findingList(facts)                     a list for messages
+//   addFindings(list, from)                the messages of another such list, each with what is known of it
+//   joinedFindings(facts, parts)           one new list of several, [[list, write], ...], each message written anew by `write`
+//   traced(facts, spec, judge)             what `judge` answers for `spec`
+const TRACE = Symbol('the trace of the run whose messages a list holds');
+const tag = (list, rule, at, message, related) => { if (list[TRACE]) list[TRACE].tag(rule, at, message, related); return message; };
+const each = (list, entries, objectOf) => (list[TRACE] ? list[TRACE].each(entries, objectOf) : entries);
+const eachOf = (list, entries, body) => (list.checkEach || ((all, check) => all.forEach(check)))(entries, body);
+const during = (list, rule, at, related, body) => (list[TRACE] ? list[TRACE].during(rule, at, related, body) : body());
+const findingList = (facts) => (facts && facts.trace ? facts.trace.list() : []);
+const addFindings = (list, from) => { if (list[TRACE]) list[TRACE].add(list, from); else for (const message of from) list.push(message); };
+const joinedFindings = (facts, parts) => (facts && facts.trace ? facts.trace.joined(parts) : parts.flatMap(([list, write]) => list.map(write)));
+const traced = (facts, spec, judge) => (facts && facts.trace ? facts.trace.run(spec, judge) : judge());
+
 // Normalize the collections described by `descriptors` on `owner`. Returns `owner` unchanged (same
 // reference) when nothing needed fixing, so a well-formed spec leaves object identity intact for
 // anything downstream that compares references.
@@ -98,7 +121,7 @@ function normalizeCollections(owner, descriptors, path, errors) {
     const here = path ? `${path}.${key}` : key;
 
     if (!Array.isArray(value)) {
-      errors.push(`${here} must be an array`);
+      errors.push(tag(errors, 'shape.list', [owner, key], `${here} must be an array`));
       edit()[key] = [];
       continue;
     }
@@ -108,7 +131,7 @@ function normalizeCollections(owner, descriptors, path, errors) {
     const next = value.map((item, i) => {
       // A hole is a real defect (a deleted entry), so report it rather than quietly healing it.
       if (item === null || item === undefined) {
-        errors.push(`${here}[${i}] must be an object`);
+        errors.push(tag(errors, 'shape.entry', [value, i], `${here}[${i}] must be an object`));
         changed = true;
         return {};
       }
@@ -131,8 +154,8 @@ function normalizeCollections(owner, descriptors, path, errors) {
 // collections are guaranteed to exist, so quietly making that conditional would be a behaviour
 // change dressed up as an optimization. NESTED collections are only touched when something is
 // actually wrong, so an entity that never declared `columns` does not suddenly gain an empty one.
-function normalizeSpecShape(spec) {
-  const errors = [];
+function normalizeSpecShape(spec, facts) {
+  const errors = findingList(facts);
   if (!isRecord(spec)) return { spec, errors };
 
   const normalized = normalizeCollections(spec, COLLECTIONS, '', errors);
@@ -147,7 +170,8 @@ function normalizeSpecShape(spec) {
     if (shell !== spec.appShell) out.appShell = shell;
   }
 
+  if (errors[TRACE]) errors[TRACE].knows(out);
   return { spec: out, errors };
 }
 
-module.exports = { normalizeSpecShape, COLLECTIONS };
+module.exports = { normalizeSpecShape, COLLECTIONS, TRACE, tag, each, eachOf, during, findingList, addFindings, joinedFindings, traced };

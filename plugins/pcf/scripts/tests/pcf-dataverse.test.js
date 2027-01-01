@@ -190,7 +190,7 @@ test('PCF production modules do not build OData filters with the unsupported in 
 // (lib/sdk-core.js), the record of the commit it was built from, and the rules that keep its bytes exact in a checkout. The retired
 // single-file bundle is not shipped.
 test('the pcf vendor folder ships only the SDK hosted core and its records: no bundle that pcf never loads', () => {
-  assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'vendor')).sort(), ['.gitattributes', 'cds-maker-sdk.core.cjs', 'cds-maker-sdk.provenance.json']);
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'vendor')).sort(), ['.gitattributes', 'cds-maker-sdk.core.cjs', 'cds-maker-sdk.notices.txt', 'cds-maker-sdk.provenance.json']);
 });
 
 // pcf runs on the SDK bundle's native families and never loads another bundle. Checked in a child process, so no other test's

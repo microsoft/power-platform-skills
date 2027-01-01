@@ -69,6 +69,9 @@
     "engine/operations/app-teardown-plan.js records.list": "Declared view: lists the page-ownership records for the app, READ-ONLY (engine/native-views.js recordsView): only the page-ownership prefix, only while the read session runs, its answer bounded and every name checked; it can never lock, write or own a record.",
     "engine/operations/app-teardown-plan.js records.read": "Declared view: reads one page-ownership record the list named, READ-ONLY, only while the read session runs; a name that is not a page-ownership record is refused before the port is asked.",
     "engine/operations/app-teardown-plan.js session.read": "Declared view: the one read session app.teardown.plan declares, over the run transport and the gate run (engine/gates/session-root.js); it hands the read-only facade, the run's binding to the host's app selection and the canonical origin the records are keyed by, and closes the session and the records view on every path.",
+    "engine/operations/app-teardown-plan-hosted.js session.read": "Declared view: the one read session a hosted engine's app.teardown.plan declares, over the run transport and the gate run (engine/gates/session-root.js); it hands the Dataverse client's reads alone, held to the names of its spec and the ids it was told (engine/transport/teardown-inventory-reads.js), the run's binding to the host's app selection and the canonical origin.",
+    "engine/operations/app-list-hosted.js session.read": "Declared view: the one read session a hosted engine's app.list declares, over the run transport and the gate run (engine/gates/session-root.js); it hands the Dataverse client's reads alone, held to the lookups of the one reference it was given (engine/transport/app-find-reads.js), and is bound to no app.",
+    "engine/operations/data-plan-live.js session.read": "Declared view: the one read session a hosted engine's data.plan declares, over the run transport and the gate run (engine/gates/session-root.js); it hands the Dataverse client's reads alone, held to that plan's own targets (engine/transport/read-policy.js), the run's binding to the host's app selection and the canonical origin the plan names.",
     "engine/operations/app-teardown.js environment.applying": "The operation's own port call: an operation reaches the environment only through the environment port its host hands it.",
     "engine/operations/app-teardown.js environment.emit": "The operation's own port call: an operation reaches the environment only through the environment port its host hands it.",
     "engine/operations/app-teardown.js environment.endFenced": "The operation's own port call: an operation reaches the environment only through the environment port its host hands it.",
@@ -540,6 +543,7 @@
       "engine/operations/table-lookup-metadata.js environment.lookupMetadata": 1
     },
     "declared": {
+      "engine/operations/app-list-hosted.js session.read": 1,
       "engine/operations/app-read.js compiler.ensure": 1,
       "engine/operations/app-read.js compiler.offered": 1,
       "engine/operations/app-read.js compiler.parser": 1,
@@ -548,9 +552,11 @@
       "engine/operations/app-read.js prior.capture": 1,
       "engine/operations/app-read.js session.read": 1,
       "engine/operations/app-read.js staging.open": 1,
+      "engine/operations/app-teardown-plan-hosted.js session.read": 1,
       "engine/operations/app-teardown-plan.js records.list": 1,
       "engine/operations/app-teardown-plan.js records.read": 1,
-      "engine/operations/app-teardown-plan.js session.read": 1
+      "engine/operations/app-teardown-plan.js session.read": 1,
+      "engine/operations/data-plan-live.js session.read": 1
     }
   }
 }

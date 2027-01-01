@@ -1,0 +1,284 @@
+{
+  "about": "The package cases of the hosting contract: each case with a part that is shown in this repository. `proven`: by the tests named (a file without a test is meant whole) and by the portable cases of its id (portable-cases.json). `partly`: what is there is shown, and `missing` says what is not. `open`: nothing is shown yet. Only `proven` lets a host offer what the case applies to. All of this is about the package's part alone: `host` says what of the same case the host shows by its own proof, which changes nothing here.",
+  "contract": {
+    "name": "app-builder-hosting",
+    "major": 1,
+    "minor": 1
+  },
+  "cases": [
+    {
+      "id": "C01",
+      "kind": "engine",
+      "appliesTo": [
+        "package"
+      ],
+      "state": "proven",
+      "tests": [
+        {
+          "file": "evals/model-apps/suite/engine/tests/bundle-engine.test.js",
+          "test": "the real engine bundles to the same bytes every time, with LF line ends and the hash it reports"
+        },
+        {
+          "file": "evals/model-apps/suite/engine/tests/bundle-engine.test.js",
+          "test": "the bundle evaluates to the same exports as require(engine/index.js), with no global written"
+        },
+        {
+          "file": "evals/model-apps/suite/engine/tests/strict-bundle.test.js",
+          "test": "in the strict realm the bundled engine answers every call as the engine under Node does, and touches nothing"
+        }
+      ]
+    },
+    {
+      "id": "C06",
+      "kind": "engine",
+      "appliesTo": [
+        "package"
+      ],
+      "state": "proven",
+      "tests": [
+        {
+          "file": "evals/model-apps/suite/engine/tests/redaction-engine-rule.test.js",
+          "test": "a token a run obtained is taken out of the result, the warnings, the error and its cause, however a text spells it"
+        },
+        {
+          "file": "evals/model-apps/suite/engine/tests/redaction-engine-rule.test.js",
+          "test": "a credential the run was never told about is taken out by its shape: full and safe, with a redactor or none, with a token obtained or none"
+        },
+        {
+          "file": "evals/model-apps/suite/engine/tests/redaction-engine-rule.test.js",
+          "test": "the bundled engine in a realm that has only the language answers each of these runs as the engine under Node does"
+        }
+      ]
+    },
+    {
+      "id": "C08",
+      "kind": "engine",
+      "appliesTo": [
+        "package"
+      ],
+      "state": "proven",
+      "host": "that it maps each code of the manifest to an answer of its own",
+      "tests": [
+        {
+          "file": "evals/model-apps/suite/scripts/tests/hosts/hosting-package-schema.test.js",
+          "test": "it names every operation a host can call, and every error code but the one that is thrown before there is an engine"
+        },
+        {
+          "file": "evals/model-apps/suite/scripts/tests/hosts/hosting-package-build.test.js",
+          "test": "the manifest and the wire schema say the same of what can be called and what it needs"
+        }
+      ]
+    },
+    {
+      "id": "C13",
+      "kind": "engine",
+      "appliesTo": [
+        "spec.validate",
+        "spec.lint",
+        "spec.render",
+        "app.plan",
+        "data.plan"
+      ],
+      "state": "proven",
+      "tests": [
+        {
+          "file": "evals/model-apps/suite/engine/tests/unsupported-items.test.js",
+          "test": "the check and the decision a build is refused by agree on every use, every committed App Spec and the contract corpus"
+        },
+        {
+          "file": "evals/model-apps/suite/engine/tests/unsupported-items.test.js",
+          "test": "through the engine: a plan is refused exactly when the check of the same request lists something, and for the first thing it lists"
+        }
+      ]
+    },
+    {
+      "id": "C14",
+      "kind": "engine",
+      "appliesTo": [
+        "spec.validate",
+        "spec.lint",
+        "spec.render"
+      ],
+      "state": "partly",
+      "missing": "a finding says in fixed words what is wrong and what to do, but not every check has words of its own yet: the others are answered with a general sentence and the place. `normalized` is not answered yet",
+      "tests": [
+        {
+          "file": "evals/model-apps/suite/scripts/tests/hosts/hosting-package-schema.test.js",
+          "test": "real answers of a spec that is wrong in many ways, and of one a hosted build would refuse, fit it"
+        },
+        {
+          "file": "evals/model-apps/suite/engine/tests/finding-text.test.js",
+          "test": "the rule and the place are the ones of the mistake: repeated messages, names that read like messages, and keys that are somebody's own"
+        },
+        {
+          "file": "evals/model-apps/suite/engine/tests/finding-text.test.js",
+          "test": "every rule the gates name has words, every rule with words is named, and the messages that name none are the listed ones"
+        }
+      ]
+    },
+    {
+      "id": "C15",
+      "kind": "engine",
+      "appliesTo": [
+        "spec.render"
+      ],
+      "state": "proven",
+      "tests": [
+        {
+          "file": "evals/model-apps/suite/engine/tests/unsupported-items.test.js",
+          "test": "envLabel names the environment in a hosted document in the words envUrl has, and reads nothing; the command line has no such input"
+        }
+      ]
+    },
+    {
+      "id": "C17",
+      "kind": "engine",
+      "appliesTo": [
+        "app.plan"
+      ],
+      "state": "open",
+      "missing": "no operation it applies to is open yet: app.plan"
+    },
+    {
+      "id": "C18",
+      "kind": "engine",
+      "appliesTo": [
+        "app.plan",
+        "app.teardown.plan",
+        "data.plan"
+      ],
+      "state": "partly",
+      "missing": "shown for data.plan, which is open, and for the teardown preview, which is built and not open. app.plan is not open, and nothing is shown for it",
+      "tests": [
+        {
+          "file": "evals/model-apps/suite/scripts/tests/build/data-plan-live.test.js",
+          "test": "a read that is refused, fails or answers a part leaves its rows undecided, never missing or present, and nothing to approve"
+        },
+        {
+          "file": "evals/model-apps/suite/scripts/tests/build/data-plan-live.test.js",
+          "test": "a later page of the rows: read when it comes, not decided when it fails, leaves the environment or answers a row nothing asked for"
+        },
+        {
+          "file": "evals/model-apps/suite/scripts/tests/teardown/teardown-plan-hosted.test.js",
+          "test": "no read that is refused, fails, is cut off, malformed or contradicts itself ends in a digest, and each is named"
+        }
+      ]
+    },
+    {
+      "id": "C20",
+      "kind": "engine",
+      "appliesTo": [
+        "app.build",
+        "app.teardown",
+        "data.add"
+      ],
+      "state": "partly",
+      "missing": "the engine writes and hashes the examples to accept (hash-examples.json); it has no reader that refuses the others and makes no digest yet",
+      "tests": [
+        {
+          "file": "evals/model-apps/suite/scripts/tests/hosts/hosting-package-hash-examples.test.js",
+          "test": "no two examples of different values share a digest"
+        }
+      ]
+    },
+    {
+      "id": "C29",
+      "kind": "engine",
+      "appliesTo": [
+        "app.build",
+        "app.teardown",
+        "data.add"
+      ],
+      "state": "open",
+      "missing": "no operation it applies to is open yet: the writes"
+    },
+    {
+      "id": "C31",
+      "kind": "engine",
+      "appliesTo": [
+        "app.build",
+        "app.teardown",
+        "data.add"
+      ],
+      "state": "open",
+      "missing": "no operation it applies to is open yet: the writes"
+    },
+    {
+      "id": "C33",
+      "kind": "engine",
+      "appliesTo": [
+        "app.build",
+        "app.teardown",
+        "data.add"
+      ],
+      "state": "open",
+      "missing": "no operation it applies to is open yet: the writes that send batches"
+    },
+    {
+      "id": "C36",
+      "kind": "engine",
+      "appliesTo": [
+        "app.build"
+      ],
+      "state": "open",
+      "missing": "no operation it applies to is open yet: app.build"
+    },
+    {
+      "id": "C40",
+      "kind": "engine",
+      "appliesTo": [
+        "app.verify",
+        "app.teardown.plan"
+      ],
+      "state": "open",
+      "missing": "no operation it applies to is open yet: app.verify and app.teardown.plan"
+    },
+    {
+      "id": "C45",
+      "kind": "engine",
+      "appliesTo": [
+        "app.teardown.plan"
+      ],
+      "state": "partly",
+      "missing": "the preview is built, and shown here with its cell open; as shipped the cell is closed, and an app with a table stays undecided, since nothing proves who made the table. There is no choice yet of what to take as well or to leave",
+      "tests": [
+        {
+          "file": "evals/model-apps/suite/scripts/tests/teardown/teardown-plan-hosted.test.js"
+        }
+      ]
+    },
+    {
+      "id": "C47",
+      "kind": "engine",
+      "appliesTo": [
+        "data.plan",
+        "data.add"
+      ],
+      "state": "partly",
+      "missing": "the plan is held to the real step, and a status reason that exists is planned. The step does not look a reason up itself, so a host has to hand it the ones that were approved, and a hosted data.add is not open",
+      "tests": [
+        {
+          "file": "evals/model-apps/suite/scripts/tests/build/data-plan-live.test.js"
+        }
+      ]
+    },
+    {
+      "id": "C50",
+      "kind": "engine",
+      "appliesTo": [
+        "app.read"
+      ],
+      "state": "open",
+      "missing": "no operation it applies to is open yet: app.read"
+    },
+    {
+      "id": "C51",
+      "kind": "engine",
+      "appliesTo": [
+        "app.read"
+      ],
+      "state": "open",
+      "missing": "no operation it applies to is open yet: app.read"
+    }
+  ]
+}

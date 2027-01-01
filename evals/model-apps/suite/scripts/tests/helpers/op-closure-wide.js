@@ -18,10 +18,10 @@ const PLUGIN = path.resolve(PLUGIN_ROOT);
 const TESTS = path.join(TESTS_ROOT, 'scripts', 'tests');
 const ENTRY = /\b(buildModelApp|runBuildCommand|verifyDeployment|teardownModelApp|readerFor|verifySpec|createLifecycleHarness)\b|(build|verify|teardown)-model-app\.js/;
 // The ratchets spawn drivers of their own and measure nothing a feature test does not already reach.
-const SKIP = new Set(['op-closure.test.js', 'read-closure.test.js']);
+const SKIP = new Set(['architecture/op-closure.test.js', 'architecture/read-closure.test.js']);
 
 function selectTests() {
-  return fs.readdirSync(TESTS).filter((f) => f.endsWith('.test.js') && !SKIP.has(f) && ENTRY.test(fs.readFileSync(path.join(TESTS, f), 'utf8'))).sort();
+  return fs.readdirSync(TESTS, { recursive: true }).map((f) => f.split(path.sep).join('/')).filter((f) => f.endsWith('.test.js') && !SKIP.has(f) && ENTRY.test(fs.readFileSync(path.join(TESTS, f), 'utf8'))).sort();
 }
 
 function wide(files, concurrency) {

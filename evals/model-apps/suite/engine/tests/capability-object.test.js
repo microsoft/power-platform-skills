@@ -6,21 +6,26 @@
 //   - with each declared member removed, one at a time, it is refused by that member's name before any effect: CAPABILITY_UNAVAILABLE
 //     with details.capability for a port or the delegates, SERVICE_UNAVAILABLE with details.service for `url` (the URL service) and
 //     `pluginVersion` (the `facts` service), and the trail of port reads is empty.
-// The two native operations (app.read, app.teardown.plan) take their ports with each call (hooks.invocation, native-views.js), so only
-// their services are composed: those rows are pinned here, their per-call ports in the native-views tests.
+// The native operations (app.read, app.teardown.plan and, on a hosted engine, data.plan and app.list) take their ports with each call (hooks.invocation,
+// native-views.js), so only their services are composed: those rows are pinned here, their per-call ports in the native-views tests. What
+// the engine can know when it is made it holds describe() to: a native operation is offered, marked `native`, exactly where its services are.
 // Also pinned: each member is read once, by name, at composition, and no run reads the host's object again; an unnamed member is
 // never read; a member of the wrong kind is refused at composition; and the two-argument form still composes the same engine.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
-const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
+const { allOperations, findChecked } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const OPERATIONS = allOperations();
+const HOSTED = require('../../../../../plugins/model-apps/engine/hosted-operations.js');
+// The descriptor an engine of that profile runs under the id: a hosted engine's own where it has one (data.plan), which declares other needs.
+const runs = (profile, op) => (profile === 'hosting' ? findChecked(op.id, HOSTED).op : op);
 const PROFILES = require('../../../../../plugins/model-apps/engine/profiles/index.js');
 const { policyOnlyIn } = require('../../../../../plugins/model-apps/engine/contract/request-policy.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 
-const { ENV, SPEC, INPUTS } = require('./helpers/catalogue-inputs.js');
+const { ENV, SPEC, INPUTS, HOSTED_INPUTS } = require('./helpers/catalogue-inputs.js');
 
 // What a run needs, as capability-object members: its ports (and the delegates), and its services by the member that carries each.
 const SERVICE_MEMBER = { url: 'url', facts: 'pluginVersion' };
@@ -74,14 +79,14 @@ const ROWS = [];
 const offered = (profile, op, input) => !policyOnlyIn(profile).includes(op.id) && [op.id, ...(op.variants || []).filter((v) => v.applies(input)).map((v) => v.id)]
   .every((id) => PROFILES[profile].operations[id] === 'on');
 for (const op of OPERATIONS) {
-  for (const input of INPUTS[op.id]) {
-    for (const profile of ['local', 'hosting'].filter((p) => offered(p, op, input))) ROWS.push({ op, input, profile });
+  for (const [profile, inputs] of [['local', INPUTS], ['hosting', HOSTED_INPUTS]]) {
+    for (const input of inputs[op.id].filter((given) => offered(profile, op, given))) ROWS.push({ op: runs(profile, op), input, profile });
   }
 }
 
 test('every operation in the registry has an input here, and every operation is on under at least one profile', () => {
   assert.deepEqual(OPERATIONS.map((op) => op.id).filter((id) => !INPUTS[id]), []);
-  for (const op of OPERATIONS) assert.ok(ROWS.some((row) => row.op === op), op.id);
+  for (const op of OPERATIONS) assert.ok(ROWS.some((row) => row.op.id === op.id), op.id);
 });
 
 test('with every member an operation declares, it is dispatched on the memory host; with each one removed, it is refused by that name with nothing read', async () => {
@@ -98,10 +103,18 @@ test('with every member an operation declares, it is dispatched on the memory ho
       } else {
         assert.equal(answer.ok, true, `${where} runs: ${JSON.stringify(answer.error)}`);
       }
+    } else {
+      // A call that hands no ports is refused by the first one missing, though the host composed one of every name: those are not a call's.
+      const { members, trail } = memoryHost(profile);
+      const engine = createEngine(members);
+      assert.equal(engine.describe().operations.find((o) => o.id === op.id).native, true, `${where} is offered as native`);
+      const answer = await engine.run({ op: op.id, input });
+      assert.deepEqual([answer.error.code, answer.error.details.operation, trail], [CODES.CAPABILITY_UNAVAILABLE, op.id, []], `${where} without a call's ports`);
     }
     for (const member of needs(op, input)) {
       const { members, trail } = memoryHost(profile);
       const engine = createEngine(without(members, member));
+      if (op.native) assert.ok(!engine.describe().operations.some((o) => o.id === op.id), `${where} is not offered without ${member}`);
       const touched = [];
       const { code, key, name } = refusalOf(member);
       for (const options of [undefined, effectfulOptions(touched)]) {

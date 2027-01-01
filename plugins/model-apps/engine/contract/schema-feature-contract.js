@@ -159,6 +159,9 @@ function usesSchemaFeatures(spec) {
   return optionLists.some(hasExplicitChoiceValues);
 }
 
+// `errors` of a hosted engine's run knows which entry is being checked (spec-shape.js eachOf); this file is loaded without that one as well.
+const eachOf = (errors, entries, check) => (errors.checkEach ? errors.checkEach(entries, check) : entries.forEach(check));
+
 function closedKeyErrors(obj, allowed, where) {
   return Object.keys(obj).filter((k) => !allowed.includes(k)).map((k) => `${where}: unknown property '${k}' (allowed: ${allowed.join(', ')})`);
 }
@@ -210,7 +213,7 @@ function validateFieldSecurityProfiles(spec, errors, warnings) {
   }
   const keys = new Set();
   const names = new Set();
-  profiles.forEach((p, i) => {
+  eachOf(errors, profiles, (p, i) => {
     const at = `fieldSecurityProfiles[${i}]`;
     if (!isPlainObject(p)) { errors.push(`${at} must be an object`); return; }
     errors.push(...closedKeyErrors(p, FIELD_SECURITY_PROFILE_KEYS, at));
@@ -230,7 +233,7 @@ function validateFieldSecurityProfiles(spec, errors, warnings) {
     if (p.description !== undefined && typeof p.description !== 'string') errors.push(`${at}.description must be a string`);
     if (!Array.isArray(p.permissions)) errors.push(`${at}.permissions must be an array`);
     const perms = new Set();
-    (Array.isArray(p.permissions) ? p.permissions : []).forEach((perm, j) => {
+    eachOf(errors, Array.isArray(p.permissions) ? p.permissions : [], (perm, j) => {
       const pat = `${at}.permissions[${j}]`;
       if (!isPlainObject(perm)) { errors.push(`${pat} must be an object`); return; }
       if (has(perm, 'readUnmasked')) {
@@ -272,20 +275,20 @@ function validateFieldSecurityProfiles(spec, errors, warnings) {
   });
 }
 
-// The second argument (`{ profile }`) is the shared helper signature; this contract applies the same rules to every spec profile.
-function validateSchemaFeatures(spec) {
-  const errors = [];
-  const warnings = [];
+// The same rules hold in every spec profile. `newList`: a list for messages (spec-shape.js findingList), else a plain one.
+function validateSchemaFeatures(spec, { newList = () => [] } = {}) {
+  const errors = newList();
+  const warnings = newList();
   if (!isPlainObject(spec)) return { errors, warnings };
-  (Array.isArray(spec.entities) ? spec.entities : []).forEach((e, i) => {
+  eachOf(errors, Array.isArray(spec.entities) ? spec.entities : [], (e, i) => {
     if (!isPlainObject(e)) return;
     const at = `entities[${i}] (${e.schemaName})`;
     validateEntityFlags(e, at, errors);
-    (Array.isArray(e.columns) ? e.columns : []).forEach((c, j) => {
+    eachOf(errors, Array.isArray(e.columns) ? e.columns : [], (c, j) => {
       if (isPlainObject(c)) validateColumnFeatures(e, c, `${at}.columns[${j}] (${c.schemaName})`, errors);
     });
   });
-  (Array.isArray(spec.globalChoices) ? spec.globalChoices : []).forEach((g, i) => {
+  eachOf(errors, Array.isArray(spec.globalChoices) ? spec.globalChoices : [], (g, i) => {
     if (isPlainObject(g)) errors.push(...choiceOptionErrors(g.options, `globalChoices[${i}] (${g.name}).options`));
   });
   validateFieldSecurityProfiles(spec, errors, warnings);

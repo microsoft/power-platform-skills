@@ -209,7 +209,17 @@ function classifyPersonaRow(row, callerId) {
   return 'owned';
 }
 
+// The privileges a user holds through their roles and their teams' roles, of the names asked for, one entry for each role that gives one:
+//   GET systemusers(<id>)/Microsoft.Dynamics.CRM.RetrieveUserSetOfPrivilegesByNames(PrivilegeNames=@names)?@names=["prvReadcontoso_Project"]
+//   -> { "RolePrivileges": [ { "Depth": "Global", "PrivilegeId": "<guid>", "BusinessUnitId": "<guid>", "RecordFilterId": "<empty guid>", ... } ] }
+// The answer's shape is live-verified for a new custom table: the depth by name, an empty GUID for no record filter.
+// https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveusersetofprivilegesbynames
+const userPrivilegesPath = (user, names) => `systemusers(${user})/Microsoft.Dynamics.CRM.RetrieveUserSetOfPrivilegesByNames(PrivilegeNames=@names)?@names=${encodeURIComponent(JSON.stringify(names))}`;
+/** The ids of those held over every row - at Global depth, with no record filter - or null when the answer has no list of them. */
+const fullReadPrivileges = (data) => (data && Array.isArray(data.RolePrivileges)
+  ? new Set(data.RolePrivileges.filter((r) => r && r.Depth === 'Global' && [undefined, null, '00000000-0000-0000-0000-000000000000'].includes(r.RecordFilterId)).map((r) => bareGuid(String(r.PrivilegeId)))) : null);
+
 // Dataverse retains these at Global depth even when ReplacePrivilegesRole does not name them.
 const SERVICE_ROLE_PRIVILEGES = Object.freeze(['prvCreateSharePointData', 'prvReadSharePointData', 'prvReadSharePointDocument', 'prvWriteSharePointData']);
 
-module.exports = { bareGuid, classifyPersonaRow, privilegesBeyond, samePrivileges, declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK, SERVICE_ROLE_PRIVILEGES };
+module.exports = { bareGuid, userPrivilegesPath, fullReadPrivileges, classifyPersonaRow, privilegesBeyond, samePrivileges, declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK, SERVICE_ROLE_PRIVILEGES };

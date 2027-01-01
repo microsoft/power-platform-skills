@@ -53,6 +53,7 @@
 //                                                                                    workspace before the first delete, and
 //                                                                                    the snapshot removed once confirmed)
 //   data.plan          TARGET, storage scratch                                       always
+//   app.list           TARGET, storage scratch (native: a hosted engine's only)      always
 //   data.add           TARGET, storage scratch, authority                            always
 //
 // LATER:
@@ -184,6 +185,7 @@ const ADMISSION = Object.freeze({
     needs: rows(SOURCES, ...TARGET, SCRATCH, AUTHORITY, row(records({ app: 'lock', record: 'replace', snapshot: 'upsert' }), 'local')),
   }),
   'data.plan': Object.freeze({ mutates: false, needs: rows(SOURCES, ...TARGET, SCRATCH) }),
+  'app.list': Object.freeze({ mutates: false, needs: rows(SOURCES, ...TARGET, SCRATCH) }),
   'data.add': Object.freeze({ mutates: true, needs: rows(SOURCES, ...TARGET, SCRATCH, AUTHORITY) }),
 });
 

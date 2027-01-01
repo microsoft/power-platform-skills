@@ -1,0 +1,432 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:app-builder-hosting:manifest:1",
+ "type": "object",
+ "required": [
+  "contract",
+  "package",
+  "runtime",
+  "artifacts",
+  "operations",
+  "features",
+  "rules",
+  "limits",
+  "errorCodes",
+  "requires"
+ ],
+ "properties": {
+  "contract": {
+   "type": "object",
+   "required": [
+    "name",
+    "major",
+    "minor"
+   ],
+   "properties": {
+    "name": {
+     "const": "app-builder-hosting"
+    },
+    "major": {
+     "const": 1
+    },
+    "minor": {
+     "type": "integer",
+     "minimum": 0
+    }
+   }
+  },
+  "package": {
+   "type": "object",
+   "required": [
+    "name",
+    "release",
+    "pluginVersion",
+    "source",
+    "sdkCommit"
+   ],
+   "properties": {
+    "name": {
+     "const": "model-apps-hosting"
+    },
+    "release": {
+     "type": "string",
+     "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+    },
+    "pluginVersion": {
+     "type": "string",
+     "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "source": {
+     "type": "object",
+     "required": [
+      "repository",
+      "commit"
+     ],
+     "properties": {
+      "repository": {
+       "type": "string",
+       "minLength": 1
+      },
+      "commit": {
+       "$ref": "#/$defs/commit"
+      }
+     }
+    },
+    "sdkCommit": {
+     "$ref": "#/$defs/commit"
+    }
+   }
+  },
+  "runtime": {
+   "type": "object",
+   "required": [
+    "evaluate",
+    "profile",
+    "diagnostics",
+    "hash",
+    "canonicalJson"
+   ],
+   "properties": {
+    "evaluate": {
+     "const": "classicScriptCompletionValue"
+    },
+    "profile": {
+     "const": "hosting"
+    },
+    "diagnostics": {
+     "const": "safe"
+    },
+    "hash": {
+     "const": "sha256"
+    },
+    "canonicalJson": {
+     "const": "rfc8785"
+    }
+   }
+  },
+  "artifacts": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "role",
+     "file",
+     "bytes",
+     "sha256",
+     "code"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9.-]*$"
+     },
+     "role": {
+      "enum": [
+       "engine",
+       "sdk",
+       "compiler",
+       "schema",
+       "guide",
+       "sourceMap",
+       "notices",
+       "conformance"
+      ]
+     },
+     "file": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"
+     },
+     "bytes": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     },
+     "code": {
+      "type": "boolean"
+     }
+    },
+    "if": {
+     "required": [
+      "role"
+     ],
+     "properties": {
+      "role": {
+       "const": "schema"
+      }
+     }
+    },
+    "then": {
+     "properties": {
+      "code": {
+       "const": false
+      }
+     }
+    }
+   },
+   "allOf": [
+    {
+     "contains": {
+      "required": [
+       "role"
+      ],
+      "properties": {
+       "role": {
+        "const": "engine"
+       }
+      }
+     },
+     "maxContains": 1
+    },
+    {
+     "contains": {
+      "required": [
+       "role"
+      ],
+      "properties": {
+       "role": {
+        "const": "sdk"
+       }
+      }
+     },
+     "maxContains": 1
+    },
+    {
+     "contains": {
+      "required": [
+       "role"
+      ],
+      "properties": {
+       "role": {
+        "const": "schema"
+       }
+      }
+     },
+     "maxContains": 1
+    },
+    {
+     "contains": {
+      "required": [
+       "role"
+      ],
+      "properties": {
+       "role": {
+        "const": "conformance"
+       }
+      }
+     },
+     "maxContains": 1
+    }
+   ]
+  },
+  "operations": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "state",
+     "ports"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z]+(\\.[a-zA-Z]+)+$"
+     },
+     "kind": {
+      "enum": [
+       "pure",
+       "read",
+       "write"
+      ]
+     },
+     "state": {
+      "enum": [
+       "callable",
+       "notCallable"
+      ]
+     },
+     "ports": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "capability"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "capability": {
+         "type": "string",
+         "minLength": 1
+        },
+        "audience": {
+         "type": "string",
+         "minLength": 1
+        },
+        "purpose": {
+         "type": "string",
+         "minLength": 1
+        },
+        "access": {
+         "enum": [
+          "read",
+          "write"
+         ]
+        },
+        "signing": {
+         "type": "array",
+         "minItems": 1,
+         "uniqueItems": true,
+         "items": {
+          "enum": [
+           "engine",
+           "host"
+          ]
+         }
+        },
+        "when": {
+         "type": "string",
+         "minLength": 1
+        },
+        "at": {
+         "enum": [
+          "spec",
+          "target",
+          "metadata"
+         ]
+        }
+       },
+       "allOf": [
+        {
+         "if": {
+          "properties": {
+           "capability": {
+            "enum": [
+             "http"
+            ]
+           }
+          }
+         },
+         "then": {
+          "required": [
+           "audience",
+           "access",
+           "signing"
+          ]
+         }
+        },
+        {
+         "if": {
+          "properties": {
+           "capability": {
+            "enum": [
+             "storage",
+             "staging"
+            ]
+           }
+          }
+         },
+         "then": {
+          "required": [
+           "purpose"
+          ]
+         }
+        }
+       ],
+       "dependentRequired": {
+        "when": [
+         "at"
+        ],
+        "at": [
+         "when"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "features": {
+   "$ref": "#/$defs/switches"
+  },
+  "rules": {
+   "$ref": "#/$defs/switches"
+  },
+  "limits": {
+   "type": "object",
+   "required": [
+    "approvalSeconds",
+    "warnings",
+    "warningCharacters",
+    "listEntries",
+    "sampleRowsPerTable"
+   ],
+   "properties": {
+    "approvalSeconds": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 900
+    },
+    "warnings": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 50
+    },
+    "warningCharacters": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000
+    },
+    "listEntries": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 100
+    },
+    "sampleRowsPerTable": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 200
+    }
+   }
+  },
+  "errorCodes": {
+   "type": "array",
+   "minItems": 1,
+   "uniqueItems": true,
+   "items": {
+    "type": "string",
+    "pattern": "^[A-Z][A-Z_]*$"
+   }
+  },
+  "requires": {
+   "type": "array",
+   "uniqueItems": true,
+   "items": {
+    "type": "string",
+    "pattern": "^(operation|feature|rule|capability):[A-Za-z][A-Za-z0-9.-]*$"
+   }
+  }
+ },
+ "$defs": {
+  "commit": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{40}$"
+  },
+  "switches": {
+   "type": "object",
+   "minProperties": 1,
+   "additionalProperties": {
+    "enum": [
+     "on",
+     "later",
+     "off"
+    ]
+   }
+  }
+ }
+}

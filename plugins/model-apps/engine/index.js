@@ -75,8 +75,10 @@ const PROFILES = require('./profiles/index.js');
 const { takeCapabilities, profileNamed } = require('./capability-object.js');
 
 // What this entry hands the internal factory beside a host's capability object (create-with-profile.js `internal`): the SDK host
-// adapter, loaded only once a native run opens. No `redaction`: an embedding host's runs are read by the engine's own rule.
-const EMBEDDING = Object.freeze({ sdkHost: (views) => require('./transport/sdk-host.js').sdkHostFunctions(views) });
+// adapter, loaded only once a native run opens; the early check of an authoring operation, loaded only under a profile that refuses
+// part of an App Spec; the operations a hosted engine runs from a file of their own; the reads each of those is held to, loaded once
+// it runs; and the words and places of its findings, loaded at the first run of a hosted engine. The command line does not come through here, so it can load none of them. No `redaction`: an embedding host's runs are read by the engine's own rule.
+const EMBEDDING = Object.freeze({ sdkHost: (views) => require('./transport/sdk-host.js').sdkHostFunctions(views), earlyCheck: () => require('./contract/unsupported-items.js'), hosted: () => require('./hosted-operations.js'), hostedReads: () => require('./transport/hosted-reads.js'), findings: () => require('./contract/finding-rules.js') });
 
 /**
  * @param {object} host - the capability object (above); in the two-argument form, the ports
@@ -116,7 +118,8 @@ function createEngineUrl() {
  * @returns {true | undefined}
  */
 function checkedOperation(id) {
-  return checkedDescriptor(id) ? true : undefined;
+  // A host does not say its profile here, so an operation a hosted engine runs from a file of its own has both checked.
+  return checkedDescriptor(id) && checkedDescriptor(id, EMBEDDING.hosted()) ? true : undefined;
 }
 
 module.exports = { createEngine, createEngineUrl, CAPABILITIES, CODES, PROFILES, checkedOperation };

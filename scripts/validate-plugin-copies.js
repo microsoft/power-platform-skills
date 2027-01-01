@@ -67,6 +67,7 @@ const COPY_SETS = [
       // The vendored SDK core is a generated artifact kept byte-exact (`-text` in scripts/vendor/.gitattributes; its provenance
       // records the hash of its raw bytes), so its copy is compared byte for byte: a line-ending conversion is drift, not a match.
       ['scripts/vendor/cds-maker-sdk.core.cjs', 'scripts/vendor/cds-maker-sdk.core.cjs', { byteIdentical: true }],
+      ['scripts/vendor/cds-maker-sdk.notices.txt', 'scripts/vendor/cds-maker-sdk.notices.txt', { byteIdentical: true }],
       ['scripts/vendor/cds-maker-sdk.provenance.json', 'scripts/vendor/cds-maker-sdk.provenance.json'],
       ['scripts/vendor/.gitattributes', 'scripts/vendor/.gitattributes'],
     ].map(([source, copy, extra]) => ({

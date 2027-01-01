@@ -40,8 +40,9 @@ const git = (root, args) => {
   return result.stdout.split('\0').filter(Boolean);
 };
 
-// What the suite can reach: the plugin, its evals, the shared sources it bundles and the root files tests read.
-const IN_REACH = /^(?:plugins\/model-apps|plugins\/pcf|evals\/model-apps|evals\/pcf|shared|scripts|\.github\/workflows|\.claude-plugin|\.plugin)\/|^[^/]+$/;
+// What the suite can reach: the plugin, its evals, the shared sources it bundles, the telemetry region router it copies from power-pages,
+// and the root files tests read. Every path the workflow runs on is one of them (run-tests-select.test.js).
+const IN_REACH = /^(?:plugins\/model-apps|plugins\/pcf|plugins\/power-pages\/scripts\/lib\/telemetry\/region|evals\/model-apps|evals\/pcf|shared|scripts|\.github\/workflows|\.github\/release-comparison|\.github\/hosting-package|\.claude-plugin|\.plugin)\/|^[^/]+$/;
 
 // What the checkout at `root` holds and what of it differs from the merge base of HEAD and `ref`:
 //   { base, files, changed }  `files` every tracked or untracked file and every deleted one, `changed` those that differ
@@ -76,7 +77,7 @@ function treeReaders(tests, read) {
 
 // The families a run selects from: the change is "ours" when it is under one of these, so a file there with no test is named.
 const MODEL_APPS_OWN = Object.freeze([`${PLUGIN}/`, 'evals/model-apps/', 'shared/']);
-const PCF_OWN = Object.freeze(['plugins/pcf/', 'shared/']);
+const PCF_OWN = Object.freeze(['plugins/pcf/', 'evals/pcf/', 'shared/']);
 
 // tree-readers.json's two sections for a plugin as one: what record-tree-readers.js traced, and what was written by hand (the
 // reads of child processes the trace cannot follow). '*' is every folder.
@@ -127,6 +128,7 @@ function pickByChange({ files, changed, tests, read, broadShare = BROAD_SHARE, o
   const broad = [];
   const unreached = [];
   const outside = [];
+  const byChange = [];
   const chainOf = (reach, file) => {
     const chain = [file];
     for (let at = reach.get(file).via; at; at = reach.get(at).via) chain.push(at);
@@ -150,6 +152,7 @@ function pickByChange({ files, changed, tests, read, broadShare = BROAD_SHARE, o
       broad.push({ file: change, reached: reaching.length });
     }
     for (const file of reaching) pick(file, reach.get(file).distance, chainOf(reach, file));
+    byChange.push([change, reaching.length]);
     // Read in ways no chain shows: the detected guards on a change of the product, and each recorded reader of the change's folder.
     const folder = folderOf(change, plugin);
     const unseen = (reason) => (file) => pick(file, Number.MAX_SAFE_INTEGER, [file, `${reason}, which holds ${change}`]);
@@ -158,7 +161,7 @@ function pickByChange({ files, changed, tests, read, broadShare = BROAD_SHARE, o
   }
   const order = new Map(tests.map((test, at) => [test, at]));
   const out = [...picked.values()].sort((a, b) => a.distance - b.distance || order.get(a.file) - order.get(b.file));
-  return { picked: out, broad, unreached, outside, unknown: out.filter((one) => one.chain.length > 1 && one.chain[1].startsWith('always: ')).map((one) => one.file) };
+  return { picked: out, broad, unreached, outside, byChange, unknown: out.filter((one) => one.chain.length > 1 && one.chain[1].startsWith('always: ')).map((one) => one.file) };
 }
 
 // What --changed picks, for the runner: `files` are its test files relative to `testsRoot`. The runner is model-apps' (from
@@ -186,7 +189,7 @@ function changedSelection({ repoRoot, testsRoot, files, ref }) {
   };
 }
 
-module.exports = { BROAD_SHARE, folderOf, changesSince, changedSelection, pickByChange, treeReaders, knownReaders };
+module.exports = { BROAD_SHARE, IN_REACH, PCF_OWN, folderOf, changesSince, changedSelection, pickByChange, treeReaders, knownReaders };
 
 // model-apps' run-tests.js runs this file as a process of its own: the graph is read with architecture.js's tokenizer, a module the
 // guard over what the runner can reach (output-token-writers.test.js) cannot follow, so the runner must not require it.
