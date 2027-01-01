@@ -1319,6 +1319,8 @@ why they need naming here at all.
   `"enabled": false` really does deploy a disabled handler. `enabled` and `passExecutionContext` must
   be booleans and `parameters` a string; a string `"false"` is rejected rather than coerced, because it
   is truthy in JS and would silently enable a handler you meant to disable.
+  A handler is known by its event, library and function, and for `onchange` its column: the same function on two columns is
+  two entries. A rebuild adds only those the form does not have yet and removes none.
   The build fetches the pushed form and injects the handlers; they go live when the form is published
   (with `--publish`, in the one publish of the tables the build changed, made before it publishes the app; without it,
   as soon as they are wired).
