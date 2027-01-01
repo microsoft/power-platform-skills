@@ -83,6 +83,7 @@ test('a read of a listed target is admitted whatever its query: the options shap
     [`${API}/appmodules(${G})?$select=appmoduleidunique`, BASE],
     [`${API}/EntityDefinitions(LogicalName='systemuser')?$select=EntitySetName,LogicalName`, META],
     [`${API}/EntityDefinitions(${G})?$select=LogicalName,IsCustomEntity`, META],
+    [`${API}/EntityDefinitions?$select=LogicalName&$filter=LogicalName eq 'contoso_task'`, BASE],
     [`${API}/webresourceset?$select=content&$filter=name%20eq%20'x'&$top=1`, { ...BASE, 'MSCRM.IncludeUnpublished': 'true' }],
   ];
   for (const [url, headers] of admitted) {
@@ -112,7 +113,8 @@ test('anything else is refused: an unlisted target or Function, a navigation, a 
     [`${API}/webresourceset(${G})/content/$value`, BASE, /not a target/],
     [`${API}/EntityDefinitions(LogicalName='account')/Attributes`, META, /not a target/],
     [`${API}/GlobalOptionSetDefinitions`, META, /not a target/],
-    [`${API}/EntityDefinitions`, META, /not a target/],
+    [`${API}/EntityDefinitions()`, META, /not a target/],
+    [`${API}/EntityDefinitions/Attributes`, META, /not a target/],
     // Another API root than the SDK's.
     [`${ORIGIN}/api/data/v9.2/sitemaps?$select=sitemapxml`, BASE, /not under the API root the preview reads/],
     // An option that is not a read option, a repeated one, an encoded name.

@@ -368,6 +368,21 @@ for (const set of Object.keys(provenance.sets)) {
   });
 }
 
+// Half built, or torn down in part: a table of the spec is not there. Only the list of tables proves it, and the preview may read that list as the run does.
+test('a plan for an app one of whose tables is not there is made by both routes', async (t) => {
+  const root = makeTempDir('teardown-plan-engine-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const answerOf = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const serve = (sent, served) => (/\/EntityDefinitions\(LogicalName='contoso_task'\)/.test(sent.url) ? answerOf(404, { error: { code: '0x80060888', message: 'Could not find an entity' } })
+    : /\/EntityDefinitions\?.*contoso_task/.test(sent.url) ? answerOf(200, { value: [] }) : served(sent));
+  const recorded = await recordPlan('pages', { builds: BUILDS, root, serve });
+  assert.equal(recorded.result.ok, true, JSON.stringify(recorded.result.errors));
+  assert.equal(recorded.sent.filter((one) => /\/EntityDefinitions\?/.test(one.url)).length, 1, 'the list of tables was asked');
+  const { answer } = await runPlanInNode(hostAnswering(recorded.sent), recorded, { diagnostics: 'full' });
+  assert.equal(answer.ok, true, JSON.stringify(answer.error));
+  assert.deepEqual(withoutLines(answer.result), recorded.result);
+});
+
 // A list that goes on: the page after it is asked for on the chain the first one issued, by the registered operation as by the command line.
 test('a paged answer to what is asked before the plan is followed by both routes, an empty last page too', async (t) => {
   const root = makeTempDir('teardown-plan-engine-');
