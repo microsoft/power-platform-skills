@@ -245,12 +245,12 @@ function authorizationKeys(argv, spec) {
   // have created (engine/features/security/grant-approval.js). Collected here and checked whole against the spec's own keys below: a
   // token is never normalized, so only the exact key a plan or refusal printed approves its grant.
   const grantTokens = [];
-  // overwrite:app:<unique name>@<seal> | overwrite:default-view:<table>/<view id>@<seal> - a save that would undo a change made meanwhile, exactly as
+  // overwrite:app:<unique name>@<seal> | overwrite:default-view:<table>/<view id>@<seal>, the same with spec-view: and spec-form: - a save that would undo a change made meanwhile, exactly as
   // the save-conflict stop printed it (engine/features/app/save-conflict.js). The seal is of those changes, the artifact and its version, so a key that is
   // out of date approves nothing: that stop is met again, with the key for what is there now. Kept with the other overwrites, as they are (without the
-  // verb): no other family spells `app:` or `default-view:`.
+  // verb): no other family spells `app:`, `default-view:`, `spec-view:` or `spec-form:`.
   for (const key of configuration.unclaimed) {
-    if (/^overwrite:(?:app:[A-Za-z0-9_]+|default-view:[a-z0-9_]+\/[0-9a-f-]{36})@[0-9a-f]{12}$/.test(String(key))) { overwrite.add(String(key).slice('overwrite:'.length)); continue; }
+    if (/^overwrite:(?:app:[A-Za-z0-9_]+|(?:default-view|spec-view|spec-form):[a-z0-9_]+\/[0-9a-f-]{36})@[0-9a-f]{12}$/.test(String(key))) { overwrite.add(String(key).slice('overwrite:'.length)); continue; }
     if (String(key).startsWith('grant:')) { grantTokens.push(String(key)); continue; }
     const risk = /^publication-risk:(table|dashboard):(.+)$/.exec(String(key));
     if (risk) {

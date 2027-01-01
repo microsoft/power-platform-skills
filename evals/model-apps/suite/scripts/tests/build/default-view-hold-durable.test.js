@@ -61,7 +61,7 @@ test('a default view saved again after a conflict holds its table in the same wa
         fetchArtifact: async () => ({}), getArtifact: async () => ({ columns: [] }), updateElement: async () => ({}), diffArtifact: async () => ({ changes: [{ pointer: '/columns/0' }] }),
         pushArtifact: async () => { sent.push('push'); return answer(); }, enrichDefaultViews: async () => { sent.push('enrich'); return { updated: [], results: [], pendingPublish: [] }; },
       };
-      const conflicts = { waitingViews: () => [VIEW], defaultView: () => ({ isRefused: () => false, check: async () => {}, settled: () => settled.push(VIEW), gone: () => {} }), takeView: async () => false, takeViewCopy: async () => false };
+      const conflicts = { heldViews: () => [], waitingViews: () => [VIEW], defaultView: () => ({ isRefused: () => false, check: async () => {}, settled: () => settled.push(VIEW), gone: () => {} }), takeView: async () => false, takeViewCopy: async () => false };
       const run = { ...enrichRun(barrier, defaultViewHolds({ workspaceDir, environment: ENV, apply: true })), defer, conflicts, publishOne: async () => sent.push('publish') };
       const outcome = enrichTableDefaultViews(sdk, 'account', [], run);
       if (stops) await assert.rejects(outcome, new RegExp(`view ${VIEW} may hold a write the workspace did not record`)); else await outcome;
@@ -90,7 +90,7 @@ test('an edit that the fetch kept in the copy of a waiting view is written down 
     diffArtifact: async () => ({ changes: copy.columns[0].width === 300 ? [] : [{ pointer: '/columns/0/width', type: 'modified', oldValue: 300, newValue: copy.columns[0].width }] }),
     pushArtifact: async () => { sent.push(copy.columns[0].width); return { saved: true }; }, enrichDefaultViews: async () => ({ updated: [], results: [], pendingPublish: [] }),
   };
-  const run = { ...enrichRun(createPublicationBarrier(), null), conflicts: { waitingViews: () => [VIEW], defaultView: (id) => conflicts.guard(sdk, 'view', id, { key: 'default-view:account', label: () => 'The view', about: {} }), takeView: async () => false, takeViewCopy: (id) => conflicts.takeCopy(sdk, 'view', id, { table: 'account' }) } };
+  const run = { ...enrichRun(createPublicationBarrier(), null), conflicts: { heldViews: () => [], waitingViews: () => [VIEW], defaultView: (id) => conflicts.guard(sdk, 'view', id, { key: 'default-view:account', label: () => 'The view', about: {} }), takeView: async () => false, takeViewCopy: (id) => conflicts.takeCopy(sdk, 'view', id, { table: 'account' }) } };
   await assert.rejects(enrichTableDefaultViews(sdk, 'account', [{ name: 'name', width: 200 }], run), /the column name: width: 475 in the edit that was not saved/);
   assert.deepEqual([sent, files.size], [[], 2]);
 });

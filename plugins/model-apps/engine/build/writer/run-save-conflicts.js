@@ -1,14 +1,16 @@
 'use strict';
-// One attempt's saves that can meet a conflict (engine/features/app/save-conflict.js): the app's header and navigation, and the columns of a table's
-// default views. A host without the port, and a run with no workspace, keep the copy of a refused save as before.
+// One attempt's saves that can meet a conflict (engine/features/app/save-conflict.js): the app's header and navigation, the columns of a table's
+// default views, and the views and forms of the spec. A host without the port, and a run with no workspace, keep the copy of a refused save as before.
 
 const { familiesOf } = require('../../support/sdk-families.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { RETRY } = require('../../transport/retry-policy.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { mayHaveWritten } = require('../../support/push-facts.js');
 
 const REFUSED = 'VERSION_CONFLICT';
 const isRefused = (error) => !!error && error.code === REFUSED;
+const declaredWaits = (type, id, name) => new BuildHalt(`Take "reconcile": "declared" out of the ${type} "${name}" and run the same command again: that build settles the change of it (${id}) that an earlier save met, or shows it. Then put it back. The ${type} was not changed: one that is reconciled as declared cannot be checked against that change.`, { phase: `${type}s`, code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
 const isKept = (error, type) => !!error && error.code === 'LOCAL_EDITS_WOULD_BE_LOST' && error.type === type;
 
 function setupSaveConflicts(run) {
@@ -29,6 +31,15 @@ function setupSaveConflicts(run) {
     }
   };
 
+  // A build that stops publishes what it had saved on a table (halt-debts.js), and with it every form of that table as it is saved, somebody's unpublished change
+  // included. Not while a form of it waits to be settled or asked about: the run that does that publishes the table.
+  if (possible && run.owed) run.owed.formWaits = (table) => {
+    let waits = false;
+    try { waits = any() && conflicts().waiting('form').some(({ about }) => about.table === table); } catch { /* the stop is about this very folder */ }
+    if (waits && opts.warn) opts.warn(`What this build saved on the table ${table} is not live yet: publishing it would also publish a form of it that waits for an answer (see the stop). The build that settles the form publishes both.`);
+    return waits;
+  };
+
   // One guard per save, whose three calls do nothing until there is a conflict.
   const guardOf = (type, id, about) => {
     let guard = null;
@@ -37,6 +48,8 @@ function setupSaveConflicts(run) {
       isRefused: (error) => possible && isRefused(error),
       check: async () => { if (any()) await open().check(); },
       settled: () => { if (guard) guard.settled(); },
+      end: async () => { if (guard) await guard.end(); },
+      unanswered: (row) => open().unanswered(row),
       gone: () => open().gone(),
       refused: (...args) => open().refused(...args),
     });
@@ -49,13 +62,82 @@ function setupSaveConflicts(run) {
     return conflicts().takeCopy(provision, type, id, about);
   };
 
+  // What each form was sent last in this run (steps.js has the session tell it): { url, body } as the SDK hands it to the client,
+  //   patch, 'https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(<id>)?$select=formid', { formxml: '<form ...>', name: 'Loan', ... }
+  const sent = new Map();
+  const heard = (verb, args) => {
+    const form = String(verb).startsWith('patch') ? /\/systemforms\(([0-9a-f-]{36})\)(?:\?[^/]*)?$/i.exec(String(args[0])) : null;
+    if (form) sent.set(form[1].toLowerCase(), args[1]);
+  };
+
+  // A view or a form of the spec that exists. One guard for all its saves in the run. What an ordinary build asks of it is answered at once, with no promise:
+  // one more turn here would change the order in which forms that are built side by side send their requests.
+  const artifact = (type, id, def, definition) => {
+    const table = String(def.entityLogicalName || '').toLowerCase();
+    const about = { name: def.name, table };
+    const guard = guardOf(type, id, { key: `spec-${type}:${table}/${String(id).toLowerCase()}`, label: () => `The ${type} "${def.name}"`, about, definition: JSON.parse(JSON.stringify(definition)) });
+    return Object.freeze({
+      /** Whether open() has anything to do. */
+      opens: (edits) => possible && (any() || edits.length > 0),
+      /**
+       * Before the run touches the copy: an edit an earlier run left in it is put aside where a conflict waits for the artifact. Answers whether it was; the copy is the
+       * server's then. `rewritten`: the run is about to take a part of that edit back, so that the fetch after it would no longer say the copy was kept.
+       */
+      async open(edits, rewritten = false) {
+        if (any()) conflicts().refuseDisplaced(type, id);
+        if (!edits.length) return false;
+        // A save whose answer was lost may not have arrived: then the server has not moved, and the copy is as good as it was.
+        if (any() && conflicts().waits(type, id, true)) return take(type, id, about);
+        if (!rewritten) return false;
+        try { await familiesOf(provision).session.fetchArtifact(type, id); } catch (error) { if (!(await this.kept(error))) throw error; return true; }
+        return false;
+      },
+      /** Whether `error` is the SDK's refusal to replace the edited copy, and the copy was put aside. */
+      kept: async (error) => isKept(error, type) && (await take(type, id, about)),
+      /** Whether check() has anything to do. */
+      waits: any,
+      check: guard.check, settled: guard.settled, end: guard.end,
+      /** What a save that failed with `error` stops the build with: a refused one, and a form's whose answer was lost, are written down. */
+      async failed(error) {
+        const refusal = [error, error && error.cause].find(guard.isRefused);
+        if (refusal) return guard.refused(refusal);
+        if (type === 'form' && possible && mayHaveWritten(error)) {
+          const row = require('../../transport/saved-row.js').sentRow(sent.get(String(id).toLowerCase()));
+          if (row && 'formxml' in row) await guard.unanswered(row);
+        }
+        return error;
+      },
+    });
+  };
+  const forms = new Map();
+  const formOf = (id) => forms.get(String(id).toLowerCase());
+
   run.saveConflicts = Object.freeze({
-    /** A view the spec declares goes another way than the default views' columns, where nothing checks it against a waiting conflict yet. */
+    heard: possible ? heard : null,
+    view: (id, def) => artifact('view', id, def, def),
+    /** `form`: what the spec says of it, and `def` what the build makes of that (an automatic layout comes of the table's columns). */
+    form(id, def, form) { if (!formOf(id)) forms.set(String(id).toLowerCase(), artifact('form', id, def, [form === undefined ? null : form, def])); return formOf(id); },
+    /** Before a later step's save of a form: null where there is nothing to wait for. */
+    checkForm(id) {
+      if (!any()) return null;
+      if (formOf(id)) return formOf(id).check();
+      if (conflicts().waits('form', id)) throw new BuildHalt(`Run the same command again with the forms phase, or without --phases: the form ${id} has a change that an earlier save met, and that phase settles it or shows it. The form was not changed.`, { phase: 'pages', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
+      return null;
+    },
+    failedForm: async (id, error) => (formOf(id) ? formOf(id).failed(error) : error),
+    /** After the last step that can save a form: what was dropped of an earlier edit is said. Null where there is nothing to wait for. */
+    endForm: (id) => (formOf(id) && any() ? formOf(id).end() : null),
+    /** A form with `reconcile: "declared"` goes another way too; its id is not known yet where this is asked. */
+    refuseDeclaredForm(def, id) {
+      const table = String(def.entityLogicalName || '').toLowerCase();
+      const one = any() && conflicts().waiting('form').find(({ id: at, about }) => (id ? at.toLowerCase() === String(id).replace(/[{}]/g, '').toLowerCase() : about.table === table && about.name === def.name));
+      if (one) throw declaredWaits('form', one.id, def.name);
+    },
+    /** A view with `reconcile: "declared"` goes another way, where nothing checks it against a waiting conflict. */
     refuseDeclared(id, name) {
       if (!any()) return;
       conflicts().refuseDisplaced('view', id);
-      if (!conflicts().waiting('view').some((one) => String(one.id).toLowerCase() === String(id).toLowerCase())) return;
-      throw new BuildHalt(`Take the view "${name}" out of the spec's views and run the same command again: that build settles the change of this default view that an earlier save met, or shows it. Then declare the view again. It was not changed: a view the spec declares itself cannot be checked against that change yet.`, { phase: 'views', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
+      if (conflicts().waits('view', id)) throw declaredWaits('view', id, name);
     },
     // A 412 while an unfinished app is being finished is that guard's (features/app/unfinished-app.js): it keeps the change, and the next run asks. A
     // conflict that waits is checked there as well.
@@ -68,8 +150,10 @@ function setupSaveConflicts(run) {
     takeKeptApp: async (error, id, name) => isKept(error, 'app') && (await take('app', id, { name })),
     /** After a fetch that kept an edited copy, because the server has not moved: this run's edits would go over it. Only where a conflict may wait. */
     takeWaitingApp: async (id, name) => any() && (await take('app', id, { name })),
+    /** The views of `table` the spec had once and a conflict is waiting for: no edit of this run goes over them. */
+    heldViews: (table) => (any() ? conflicts().waiting('view').filter((one) => one.about.table === table && one.about.name).map((one) => one.id) : []),
     /** The default views of `table` a conflict is waiting for. Stops for one of them whose copy stands aside; where its table cannot be told, it may be one. */
-    waitingViews: (table) => (any() ? (conflicts().refuseDisplaced('view', undefined, (copy) => !copy || !copy.entityLogicalName || String(copy.entityLogicalName).toLowerCase() === table), conflicts()).waiting('view').filter((one) => one.about.table === table).map((one) => one.id) : []),
+    waitingViews: (table) => (any() ? (conflicts().refuseDisplaced('view', undefined, (copy) => !copy || !copy.entityLogicalName || String(copy.entityLogicalName).toLowerCase() === table), conflicts()).waiting('view').filter((one) => one.about.table === table && !one.about.name).map((one) => one.id) : []),
     /** Whether `error` is the SDK's refusal to replace a view's edited copy, and the copy was put aside. */
     takeView: async (error, table) => isKept(error, 'view') && (await take('view', error.id, { table })),
     takeViewCopy: (id, table) => take('view', id, { table }),

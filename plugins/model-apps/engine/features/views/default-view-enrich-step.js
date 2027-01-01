@@ -148,9 +148,9 @@ async function enrichOnce(sdk, logical, cols, run) {
   const { barrier, defer, typed, recordOwed, marked, managed, publishOne, requireSuccessfulPush, conflicts } = run;
   if (heldUnsettled(barrier, logical)) return [];
   const label = `default views of ${logical}`;
-  const waiting = conflicts ? conflicts.waitingViews(logical) : [];
-  for (const id of waiting) if (run.authorViewIds.includes(id)) conflicts.refuseDeclared(id, id);
-  const authorViewIds = [...run.authorViewIds, ...waiting];
+  // One the spec has is that one's own step to settle, and one it had once and that still waits is left alone.
+  const waiting = conflicts ? conflicts.waitingViews(logical).filter((id) => !run.authorViewIds.includes(id)) : [];
+  const authorViewIds = [...run.authorViewIds, ...waiting, ...(conflicts ? conflicts.heldViews(logical) : [])];
   const again = [];
   for (const id of waiting) {
     let record;

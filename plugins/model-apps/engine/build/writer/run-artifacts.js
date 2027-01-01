@@ -153,7 +153,7 @@ function setupArtifacts(run) {
       // (readFresh); any other failure - the same answer for a table that was there before, another table's, another code - stops
       // the step with the service's answer, and nothing is created.
       const existingId = await readFresh(def.entityLogicalName, () => resolveExistingFormId(provision, def, { tableNotInCache: 'fail' }));
-      if (existingId) return await reconcileForm(existingId, def);
+      if (existingId) return await reconcileForm(existingId, def, meta && meta.specForm);
     } else if (type === 'view') {
       if (meta && meta.declared) {
         // A declared view (views[].reconcile "declared", engine/managed/view-reconcile.js) is resolved, created through the creation port and

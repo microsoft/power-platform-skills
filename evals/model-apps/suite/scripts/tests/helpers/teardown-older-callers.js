@@ -78,6 +78,7 @@ const WHY = Object.freeze({
   'helpers/publish-once-env.js': 'the publish-once build environment (helpers/publish-once-env.js, over the lifecycle harness); it builds and never tears down',
   'helpers/cli-sdk-host-probe.js': 'the command line\'s SDK-connection probe (helpers/cli-sdk-host-probe.js): a download over the lifecycle harness and a teardown plan, in a process of its own',
   'helpers/publish-refresh-runs.js': 'the refused-refresh publish runs (helpers/publish-refresh-runs.js, over the publish-once build environment): a build, an app create and a teardown\'s reset publish',
+  'helpers/save-conflict-world.js': 'an app folder in which another writer saves first (helpers/save-conflict-world.js, over the lifecycle harness); it builds and never tears down',
   'helpers/publish-fault-world.js': 'the builds with one answer spoiled (helpers/publish-fault-world.js, over the lifecycle harness\'s spec and organisation); it builds and never tears down',
 });
 

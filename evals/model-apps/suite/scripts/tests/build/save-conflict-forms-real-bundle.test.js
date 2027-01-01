@@ -1,0 +1,359 @@
+'use strict'; // @test area=build layer=root kind=behaviour
+
+// A save of a view or a form of the spec that was refused because the row had moved (HTTP 412), and the same command again
+// (engine/features/app/save-conflict.js, engine/build/writer/run-save-conflicts.js): with the vendored SDK, the build as the command runs it and the stateful
+// stand-in for Dataverse. A form is saved several times in one run: its layout, its events, its quick views.
+
+const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
+const { makeTempDir } = require('../helpers/temp-dirs.js');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { world, keyOf, refused } = require('../helpers/save-conflict-world.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'maker-sdk.js'));
+const { createAzHttpClient } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
+const { baseOf } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'app', 'save-conflict-facts.js'));
+const { waitingNote } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'workspace-binding.js'));
+
+const VIEW = /^PATCH .*\/savedqueries\(/;
+const FORM = /^PATCH .*\/systemforms\(/;
+const ONLOAD = { event: 'onload', library: 'cnf_/desk.js', function: 'open' };
+const ONSAVE = { event: 'onsave', library: 'cnf_/desk.js', function: 'keep' };
+const QUICK = { lookup: 'cnf_branchid', targetEntity: 'cnf_branch', form: 'Branch card' };
+
+const text = (name) => ({ schemaName: `cnf_${name}`, displayName: name, type: 'Text' });
+const spec = ({ fields = ['cnf_name', 'cnf_note'], more = {}, view = {}, app = {} } = {}) => ({
+  schemaVersion: 1, solution: { uniqueName: 'FormDesk', displayName: 'Form Desk', publisherPrefix: 'cnf' },
+  app: { name: 'Form Desk', ...app },
+  webResources: [{ name: 'cnf_/desk.js', displayName: 'Desk', type: 'js', content: 'function open() {} function keep() {}' }],
+  entities: [
+    { schemaName: 'cnf_branch', displayName: 'Branch', pluralName: 'Branches', enrichDefaultViews: false, primaryAttribute: { schemaName: 'cnf_name', displayName: 'Name' }, columns: [text('city')] },
+    { schemaName: 'cnf_loan', displayName: 'Loan', pluralName: 'Loans', enrichDefaultViews: false, primaryAttribute: { schemaName: 'cnf_name', displayName: 'Name' }, columns: [text('note'), text('budget'), text('phone')] },
+  ],
+  relationships: [{ type: 'OneToMany', referenced: 'cnf_branch', referencing: 'cnf_loan', lookup: { schemaName: 'cnf_BranchId', displayName: 'Branch' } }],
+  views: [{ entity: 'cnf_loan', name: 'Open loans', columns: ['cnf_name', 'cnf_note'], ...view }],
+  forms: [
+    { entity: 'cnf_branch', name: 'Branch card', formType: 'QuickView', fields: ['cnf_name', 'cnf_city'] },
+    { entity: 'cnf_loan', name: 'Loan desk', tabs: [{ name: 'general', label: 'General', sections: [{ name: 'main', label: 'Main', columns: 1, fields }] }], ...more },
+  ],
+  appShell: { areas: [{ label: 'Desk', groups: [{ label: 'Work', subAreas: [{ entity: 'cnf_loan' }] }] }] },
+});
+
+/** The world of these tests, built once: the form and the view as they are there, and somebody's edit of one right before this build saves it. */
+async function desk(first = spec(), shown = 'Open loans') {
+  const at = world();
+  assert.equal(await at.build(first), null);
+  const rowOf = (set, name) => [...at.org.rowsOf(set).values()].find((row) => row.data.name === name);
+  // A form's save is checked against its published version, so somebody else's counts once it is published (helpers/fake-lifecycle-org.js has the measurement).
+  const theirs = { form: (change, { published = true } = {}) => async () => { await at.other(`/systemforms(${rowOf('systemforms', 'Loan desk').id})`, change(rowOf('systemforms', 'Loan desk').data)); if (published) await at.publish('cnf_loan'); }, view: (change) => () => at.other(`/savedqueries(${rowOf('savedqueries', shown).id})`, change(rowOf('savedqueries', shown).data)) };
+  return { ...at, theirs, form: () => rowOf('systemforms', 'Loan desk').data, view: () => rowOf('savedqueries', shown).data, xml: () => rowOf('systemforms', 'Loan desk').data.formxml, id: (set, name) => rowOf(set, name).id };
+}
+const turned = ({ formxml }) => ({ formxml: formxml.replace('celllabelposition="Top"', 'celllabelposition="Left"') });
+const without = (name) => ({ formxml }) => { const next = formxml.replace(new RegExp(`<cell(?:(?!</cell>).)*datafieldname="${name}"(?:(?!</cell>).)*</cell>`), ''); assert.notEqual(next, formxml); return { formxml: next }; };
+const unwired = ({ formxml }) => { const next = formxml.replace(/<Handler functionName="open"[^>]*\/>/, ''); assert.notEqual(next, formxml); return { formxml: next }; };
+const has = (xml, ...words) => words.map((word) => xml.includes(word));
+
+const WIDER = { fields: ['cnf_name', 'cnf_note', 'cnf_budget'] };
+const SAVES = [
+  [FORM, WIDER, 'datafieldname="cnf_budget"'],
+  [FORM, { more: { description: 'Ours.' } }, null],
+  [FORM, { more: { events: [ONLOAD] } }, 'functionName="open"'],
+  [FORM, { more: { quickViews: [QUICK] } }, 'QuickFormId'],
+];
+const COLUMNS = [VIEW, { view: { columns: ['cnf_name', 'cnf_note', 'cnf_phone'] } }, null];
+/** The stop of a form that waits for an approval: it says that the build publishes, lists something, and nothing was saved or published. */
+function asks(at, stop, ...lines) {
+  assert.equal(stop && stop.code, 'save-conflict', stop && stop.stack);
+  assert.match(stop.message, /To go on from the form as it is there now, run the same command with --authorize "overwrite:spec-form:cnf_loan\/[0-9a-f-]{36}@[0-9a-f]{12}": this build then saves the spec into it and PUBLISHES it/);
+  assert.match(stop.message, /\n {2}- /);
+  for (const line of lines) assert.match(stop.message, line);
+  return keyOf(stop);
+}
+const isForm = (one) => /systemform/.test(JSON.stringify(one));
+
+test('a view: refused once, and the same command again saves it beside the other change', async () => {
+  const at = await desk();
+  assert.ok(!fs.existsSync(path.join(at.folder, 'save-conflicts')), 'a build that meets no conflict writes nothing for one');
+  at.meet(VIEW, at.theirs.view(() => ({ description: 'Theirs.' })));
+  refused(await at.build(spec(COLUMNS[1])));
+  assert.match(waitingNote(at.folder), /has an edit of the view "Open loans" of cnf_loan that/);
+  assert.equal(await at.build(spec(COLUMNS[1])), null);
+  assert.deepEqual([at.view().description, /cnf_phone/.test(at.view().layoutxml), at.records(), waitingNote(at.folder), at.dropped()], ['Theirs.', true, [], null, []]);
+});
+
+test('each save of a form: refused once, asked about once although nothing would be undone, and saved beside the other change', async () => {
+  for (const [which, more, mine] of SAVES) {
+    const at = await desk();
+    at.meet(which, at.theirs.form(turned));
+    refused(await at.build(spec(more)));
+    assert.match(waitingNote(at.folder), /has an edit of the form "Loan desk" of cnf_loan that/);
+    const key = asks(at, await at.build(spec(more)), /\n {2}- the form: its header\.celllabelposition: changed there from "Top" to "Left", this build keeps it so/);
+    if (mine) assert.ok(!at.xml().includes(mine), 'nothing was saved');
+    assert.equal(asks(at, await at.build(spec(more))), key, 'the same again, for a run that stopped leaves nothing behind');
+    assert.equal(await at.build(spec(more), { authorizedOverwrite: [key] }), null);
+    assert.match(at.xml(), /celllabelposition="Left"/);
+    if (mine) assert.ok(at.xml().includes(mine), mine);
+    if (more.more && more.more.description) assert.equal(at.form().description, 'Ours.');
+    assert.deepEqual([at.records(), waitingNote(at.folder), at.org.unpublished(), at.dropped()], [[], null, [], []]);
+    // And nothing of it is left: the next build has nothing to save.
+    at.meet(which, () => { throw new Error('an unchanged build saves nothing'); });
+    assert.equal(await at.build(spec(more)), null);
+  }
+});
+
+test('an edit somebody saved without publishing it is not published unasked', async () => {
+  const at = await desk();
+  at.meet(/^GET .*\/systemforms\([^)]+\)\/.*RetrieveUnpublished\(\)\?.*=formid(?:,|%2C)type(?:&|$)/, at.theirs.form(turned, { published: false }));
+  refused(await at.build(spec(WIDER)));
+  const key = asks(at, await at.build(spec(WIDER)), /its header\.celllabelposition: changed there/);
+  assert.deepEqual([at.org.unpublished().filter(isForm).length, ...has(at.xml(), 'cnf_budget', 'celllabelposition="Left"')], [1, false, true]);
+  // Also by a build that has nothing to save there.
+  asks(at, await at.build(spec()));
+  assert.equal(at.org.unpublished().filter(isForm).length, 1);
+  assert.equal(await at.build(spec(WIDER), { authorizedOverwrite: [key] }), null);
+  assert.deepEqual([has(at.xml(), 'cnf_budget', 'celllabelposition="Left"'), at.records(), at.org.unpublished()], [[true, true], [], []]);
+});
+
+test('a form nobody has changed after all is built without a question, and what the spec no longer has of the edit is said', async () => {
+  const at = await desk();
+  const before = at.xml();
+  at.meet(FORM, at.theirs.form(turned));
+  refused(await at.build(spec({ ...WIDER, more: { events: [ONLOAD] } })));
+  await at.theirs.form(() => ({ formxml: before }))();
+  assert.equal(await at.build(spec({ ...WIDER, more: { events: [ONLOAD] } })), null);
+  assert.deepEqual([has(at.xml(), 'cnf_budget', 'functionName="open"'), at.records(), at.org.unpublished(), at.dropped()], [[true, true], [], [], []]);
+
+  const other = await desk();
+  const was = other.xml();
+  other.meet(FORM, other.theirs.form(turned));
+  refused(await other.build(spec({ more: { description: 'Ours.' } })));
+  await other.theirs.form(() => ({ formxml: was }))();
+  assert.equal(await other.build(spec({ more: { events: [ONLOAD] } })), null);
+  assert.deepEqual([has(other.xml(), 'functionName="open"'), other.records()], [[true], []]);
+  assert.match(other.dropped().join(), /^The form "Loan desk": .*\n {2}- the form: its description: "Ours\." in the edit that was not saved \(before: nothing\)$/);
+});
+
+test('a save that was made and whose answer was lost: the same command again takes it as made, and publishes it', async () => {
+  for (const [which, more] of [...SAVES, COLUMNS]) {
+    const at = await desk();
+    at.lose(which);
+    const stop = await at.build(spec(more));
+    assert.ok(stop, 'the build cannot know that the save was made');
+    assert.ok(at.org.unpublished().length > 0);
+    const saved = which === FORM ? at.xml() : at.view().layoutxml;
+    at.meet(which, () => { throw new Error('it is there already'); });
+    assert.equal(await at.build(spec(more)), null, JSON.stringify(more));
+    assert.equal(which === FORM ? at.xml() : at.view().layoutxml, saved);
+    assert.deepEqual([at.records(), at.org.unpublished(), at.dropped()], [[], [], []]);
+  }
+});
+
+test('a save of a form that never arrived is made by the next run, without a question', async () => {
+  const at = await desk();
+  at.meet(FORM, () => { throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); });
+  assert.ok(await at.build(spec(WIDER)));
+  assert.deepEqual(has(at.xml(), 'cnf_budget'), [false]);
+  assert.equal(await at.build(spec(WIDER)), null);
+  assert.deepEqual([has(at.xml(), 'cnf_budget'), at.records(), at.org.unpublished(), at.dropped()], [[true], [], [], []]);
+});
+
+test('somebody changed a form after a save whose answer was lost: asked about, whatever they changed', async () => {
+  const closed = ({ formxml }) => ({ formxml: formxml.replace('expanded="true"', 'expanded="false"') });
+  for (const [change, line] of [[turned, /its header\.celllabelposition: changed there from "Top" to "Left", this build keeps it so/], [closed, /the tab "General": its expanded: changed there from true to false, this build would save true/]]) {
+    const at = await desk();
+    at.lose(FORM, at.theirs.form(change));
+    assert.ok(await at.build(spec(WIDER)));
+    const key = asks(at, await at.build(spec(WIDER)), line, /\n {2}- the field cnf_budget .*added there/);
+    assert.equal(await at.build(spec(WIDER), { authorizedOverwrite: [key] }), null);
+    assert.deepEqual([has(at.xml(), 'cnf_budget'), at.records(), at.org.unpublished()], [[true], [], []]);
+  }
+});
+
+test('an approval is good for the spec it was given for, and for nothing else', async () => {
+  const silent = { ...ONLOAD, enabled: false };
+  const loud = { ...ONLOAD, enabled: true, parameters: '"fast"' };
+  const at = await desk(spec({ more: { events: [silent] } }));
+  at.meet(FORM, at.theirs.form(unwired));
+  refused(await at.build(spec({ ...WIDER, more: { events: [silent] } })));
+  const key = asks(at, await at.build(spec({ ...WIDER, more: { events: [silent] } })), /- the handler open \(cnf_\/desk\.js\) in the event onload: taken out there, this build puts it back if the spec has it/);
+  const other = asks(at, await at.build(spec({ ...WIDER, more: { events: [loud] } }), { authorizedOverwrite: [key] }));
+  assert.notEqual(other, key);
+  assert.deepEqual(has(at.xml(), 'cnf_budget', 'functionName="open"'), [false, false]);
+  assert.equal(await at.build(spec({ ...WIDER, more: { events: [loud] } }), { authorizedOverwrite: [other] }), null);
+  assert.deepEqual([has(at.xml(), 'cnf_budget', 'functionName="open"', 'enabled="false"'), at.records()], [[true, true, false], []]);
+
+  // A view in the same way.
+  const view = await desk();
+  const gone = ({ layoutxml }) => ({ layoutxml: layoutxml.replace(/<cell name="cnf_note"[^>]*\/>/, '') });
+  view.meet(VIEW, view.theirs.view(gone));
+  refused(await view.build(spec(COLUMNS[1])));
+  const given = keyOf(await view.build(spec(COLUMNS[1])));
+  const again = await view.build(spec({ view: { columns: ['cnf_name', 'cnf_note', 'cnf_phone', 'cnf_budget'] } }), { authorizedOverwrite: [given] });
+  assert.equal(again && again.code, 'save-conflict', again && again.stack);
+  assert.notEqual(keyOf(again), given);
+});
+
+test('a hand edit of the folder that no name tells apart is never dropped without a word', async () => {
+  const sectionOf = (copy) => copy.tabs[0].columns[0].sections[0];
+  for (const edit of [
+    // Another id for a control that was there.
+    (copy) => { sectionOf(copy).rows[0].cells[0].control.id = 'renamed_by_hand'; },
+    // Two cells of one field without an id, in rows of their own, put beside each other.
+    (copy) => { const { rows } = sectionOf(copy); const cells = rows.slice(0, 2).map((row) => row.cells[0]); rows.splice(0, 2, { ...rows[0], cells }); },
+  ]) {
+    const at = await desk();
+    if (!/renamed/.test(String(edit))) {
+      await at.theirs.form(({ formxml }) => ({ formxml: formxml.replace(/<cell [^>]*id="[^"]*"/g, (cell) => cell.replace(/ id="[^"]*"/, '')).replaceAll('datafieldname="cnf_note"', 'datafieldname="cnf_name"') }))();
+    }
+    const file = path.join(at.folder, 'forms', `${at.id('systemforms', 'Loan desk')}.json`);
+    const plain = spec(/renamed/.test(String(edit)) ? {} : { fields: ['cnf_name'], more: { prune: false } });
+    if (!/renamed/.test(String(edit))) assert.equal(await at.build(plain), null);
+    const copy = JSON.parse(fs.readFileSync(file, 'utf8'));
+    edit(copy);
+    fs.writeFileSync(file, JSON.stringify(copy, null, 2));
+    await at.theirs.form(turned)();
+    asks(at, await at.build(plain), /celllabelposition/, /in the edit that was not saved/);
+    assert.equal(at.records().length, 1);
+  }
+});
+test('a run that ended after it had moved the edited copy away and before it read the server\'s: the next one reads it, and finishes', async () => {
+  for (const [which, folder, more] of [[FORM, 'forms', { fields: ['cnf_name', 'cnf_note', 'cnf_budget'] }], [FORM, 'forms', { more: { description: 'Ours.', prune: false } }], [VIEW, 'views', { view: { columns: ['cnf_name', 'cnf_note', 'cnf_phone'] } }]]) {
+    const at = await desk();
+    at.meet(which, which === FORM ? at.theirs.form(turned) : at.theirs.view(() => ({ description: 'Theirs.' })));
+    refused(await at.build(spec(more)));
+    fs.unlinkSync(path.join(at.folder, folder, `${which === FORM ? at.id('systemforms', 'Loan desk') : at.id('savedqueries', 'Open loans')}.json`));
+    const stop = await at.build(spec(more));
+    if (which === FORM) assert.equal(await at.build(spec(more), { authorizedOverwrite: [asks(at, stop)] }), null); else assert.equal(stop, null, stop && stop.stack);
+    assert.deepEqual(at.records(), []);
+  }
+});
+
+test('what somebody took off a form or a view stays off until this very change is approved', async () => {
+  for (const [which, what, more, gone, back] of [
+    [FORM, /- the field cnf_note in the section "Main": taken out there, this build would save it again/, WIDER, without('cnf_note'), (at) => has(at.xml(), 'datafieldname="cnf_note"', 'datafieldname="cnf_budget"')],
+    [VIEW, /- the column cnf_note: taken out there \(it was in the view\), this build would save it again, in the view/, COLUMNS[1], ({ layoutxml }) => ({ layoutxml: layoutxml.replace(/<cell name="cnf_note"[^>]*\/>/, '') }), (at) => has(at.view().layoutxml, 'cnf_note', 'cnf_phone')],
+  ]) {
+    const at = await desk();
+    at.meet(which, which === FORM ? at.theirs.form(gone) : at.theirs.view(gone));
+    refused(await at.build(spec(more)));
+    const stop = await at.build(spec(more));
+    assert.equal(stop.code, 'save-conflict', stop.stack);
+    assert.match(stop.message, what);
+    assert.deepEqual(back(at), [false, false], 'nothing was saved');
+    // The same command again: the same stop, and no edit of the stopped run is held against it.
+    const again = await at.build(spec(more));
+    assert.deepEqual([again.code, keyOf(again), at.records().length], ['save-conflict', keyOf(stop), 1]);
+    assert.equal(await at.build(spec(more), { authorizedOverwrite: [keyOf(stop)] }), null);
+    assert.deepEqual([back(at), at.records(), at.org.unpublished()], [[true, true], [], []]);
+  }
+});
+
+test('a handler somebody took out stops the build before the layout is saved, and one approval is good for every save of the run', async () => {
+  const at = await desk(spec({ more: { events: [ONLOAD] } }));
+  const wired = spec({ ...WIDER, more: { events: [ONLOAD, ONSAVE], description: 'Ours.' } });
+  at.meet(FORM, at.theirs.form(unwired));
+  refused(await at.build(wired));
+  let stop;
+  for (const publish of [true, false]) {
+    stop = await at.build(wired, { publish });
+    asks(at, stop, /- the handler open \(cnf_\/desk\.js\) in the event onload: taken out there, this build puts it back if the spec has it/);
+    assert.deepEqual([...has(at.xml(), 'cnf_budget', 'functionName="open"', 'functionName="keep"'), at.org.unpublished().filter(isForm)], [false, false, false, []]);
+  }
+  assert.equal(await at.build(wired, { authorizedOverwrite: [keyOf(stop)] }), null);
+  assert.deepEqual([...has(at.xml(), 'cnf_budget', 'functionName="open"', 'functionName="keep"'), at.form().description, at.records()], [true, true, true, 'Ours.', []]);
+});
+/** What a folder of 2.31.1 or 2.32.0 holds: the edited copy, as it stood when the save was refused, and no record. */
+const left = (at) => { const copy = makeTempDir('save-conflict-left-'); return { take: () => fs.cpSync(at.folder, copy, { recursive: true, filter: (file) => !file.endsWith('.lock') }), put: () => { fs.rmSync(at.folder, { recursive: true, force: true }); fs.cpSync(copy, at.folder, { recursive: true }); } }; };
+
+test('a folder an older version left behind is taken in the same way, whichever save it stopped at', async () => {
+  for (const [which, more] of [[FORM, { fields: ['cnf_name', 'cnf_note', 'cnf_budget'] }], [FORM, { more: { description: 'Ours.' } }], [FORM, { more: { events: [ONLOAD] } }], [VIEW, { view: { columns: ['cnf_name', 'cnf_note', 'cnf_phone'] } }]]) {
+    const at = await desk();
+    const old = left(at);
+    at.meet(which, which === FORM ? at.theirs.form(turned) : at.theirs.view(() => ({ description: 'Theirs.' })), old.take);
+    refused(await at.build(spec(more)));
+    old.put();
+    assert.deepEqual(at.records(), []);
+    const stop = await at.build(spec(more));
+    if (which === FORM) assert.equal(await at.build(spec(more), { authorizedOverwrite: [asks(at, stop)] }), null); else assert.equal(stop, null, JSON.stringify(more));
+    assert.deepEqual(at.records(), []);
+    if (which === FORM) assert.match(at.xml(), /celllabelposition="Left"/);  }
+});
+
+test('what an unsaved edit had that the spec does not have is listed too, in every run', async () => {
+  // `prune: false`: nothing before the build reads such a form.
+  for (const more of [{}, { prune: false }]) {
+    const at = await desk(spec({ more }));
+    const file = path.join(at.folder, 'forms', `${at.id('systemforms', 'Loan desk')}.json`);
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), description: 'By hand.' }, null, 2));
+    await at.theirs.form(turned)();
+    for (let run = 0; run < 2; run++) {
+      const key = asks(at, await at.build(spec({ ...WIDER, more })), /\n {2}- the form: its description: "By hand\." in the edit that was not saved \(before: nothing\)$/);
+      assert.deepEqual([has(at.xml(), 'cnf_budget'), at.records().length], [[false], 1]);
+      if (run) assert.equal(await at.build(spec({ ...WIDER, more }), { authorizedOverwrite: [key] }), null);
+    }
+    assert.deepEqual([has(at.xml(), 'cnf_budget', 'celllabelposition="Left"'), at.form().description || null, at.records()], [[true, true], null, []]);
+  }
+});
+test('a view or a form with "reconcile": "declared" is not built over a change that waits for it', async () => {
+  for (const [which, more, declared, said] of [
+    [VIEW, { view: { columns: ['cnf_name', 'cnf_note', 'cnf_phone'] } }, { view: { columns: ['cnf_name', 'cnf_note', 'cnf_phone'], reconcile: 'declared' } }, /out of the view "cnf_loan\/Open loans"/],
+    [FORM, { fields: ['cnf_name', 'cnf_note', 'cnf_budget'] }, { fields: ['cnf_name', 'cnf_note', 'cnf_budget'], more: { reconcile: 'declared' } }, /out of the form "Loan desk"/],
+  ]) {
+    const at = await desk();
+    at.meet(which, which === FORM ? at.theirs.form(turned) : at.theirs.view(() => ({ description: 'Theirs.' })));
+    refused(await at.build(spec(more)));
+    const stop = await at.build(spec(declared));
+    assert.match(String(stop && stop.message), /Take "reconcile": "declared" out of the/, stop && stop.stack);
+    assert.match(stop.message, said);
+    assert.equal(at.records().length, 1);
+    const next = await at.build(spec(more));
+    if (which === FORM) assert.equal(await at.build(spec(more), { authorizedOverwrite: [asks(at, next)] }), null); else assert.equal(next, null);
+    assert.deepEqual(at.records(), []);
+  }
+});
+
+test('a view two apps of the folder show is settled by whichever of them is built next, and one that leaves the spec is left alone', async () => {
+  // The table's own default view: the one whose columns are written where no spec has the view.
+  const at = await desk(spec({ view: { name: 'Active Loans' } }), 'Active Loans');
+  const wider = { view: { name: 'Active Loans', columns: ['cnf_name', 'cnf_note', 'cnf_phone'] } };
+  at.meet(VIEW, at.theirs.view(({ layoutxml }) => ({ layoutxml: layoutxml.replace(/(name="cnf_note" width=)"\d+"/, '$1"333"') })));
+  refused(await at.build(spec(wider)));
+  // The spec has the view no more, and the columns of the default views are written for this table now.
+  const gone = spec();
+  delete gone.views;
+  delete gone.entities[1].enrichDefaultViews;
+  assert.equal(await at.build(gone), null);
+  assert.deepEqual([at.records().length, /width="333"/.test(at.view().layoutxml), /cnf_phone/.test(at.view().layoutxml)], [1, true, false]);
+  const second = spec({ ...wider, app: { name: 'Second desk', uniqueName: 'cnf_second' } });
+  assert.equal(await at.build(second), null);
+  assert.deepEqual([at.records(), /width="333"/.test(at.view().layoutxml), /cnf_phone/.test(at.view().layoutxml)], [[], true, true]);
+});
+
+test('the base of a form is the state the server gave, whatever a run put in, took out or moved', async () => {
+  const at = await desk(spec({ fields: ['cnf_name', 'cnf_note', 'cnf_budget', 'cnf_phone'], more: { events: [ONLOAD, ONSAVE] } }));
+  const httpClient = createAzHttpClient(at.org.origin, { getToken: () => 'token', request: (sent) => at.org.request(sent), sleep: async () => {} });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(at.folder), instanceUrl: at.org.origin, httpClient, languageCode: 1033 });
+  const id = at.id('systemforms', 'Loan desk');
+  const file = path.join(at.folder, 'forms', `${id}.json`);
+  await sdk.fetchArtifact('form', id, { overwrite: true });
+  const base = JSON.parse(fs.readFileSync(file, 'utf8'));
+  let seed = 3;
+  const draw = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+  const lists = (value, found = []) => { if (Array.isArray(value)) found.push(value); if (value && typeof value === 'object') for (const part of Object.values(value)) lists(part, found); return found; };
+  for (let i = 0; i < 200; i++) {
+    const copy = structuredClone(base);
+    for (let n = 1 + draw(4); n > 0; n--) {
+      const all = lists(copy);
+      const list = all[draw(all.length)];
+      const what = draw(4);
+      if (what === 0) list.splice(draw(list.length + 1), 0, ...Array.from({ length: 1 + draw(3) }, () => structuredClone(list[0] === undefined ? { cells: [] } : list[draw(list.length)])));
+      else if (what === 1) list.splice(draw(list.length + 1), 1 + draw(3));
+      else if (what === 2) list.reverse();
+      else copy.description = `d${draw(9)}`;
+    }
+    fs.writeFileSync(file, JSON.stringify(copy, null, 2));
+    const { changes } = await sdk.diffArtifact('form', id);
+    assert.deepEqual(baseOf(copy, changes), base, `case ${i}`);
+  }
+});

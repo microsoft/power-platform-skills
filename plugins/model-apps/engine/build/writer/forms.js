@@ -33,7 +33,7 @@ const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's me
 async function formsPhase(callInputs, attemptState) {
   const { spec, opts, provision, concurrency } = callInputs;
   const { reconcileDeclaredForm } = callInputs.defaults.formSettlement;
-  const { sol, owed, runner, result, featureCtx, bindingGroups, managedStop, managedTables, ensureInSolution, publishReconciled, readFresh, hasQuickView, wireFormEvents, fetchFormForWiring, reportLayoutSkip, firstFieldSectionRowsPointer, promoteDefaultForm, orderSpec, applyMainFormOrder, buildArtifact } = attemptState;
+  const { sol, owed, runner, result, featureCtx, bindingGroups, managedStop, managedTables, ensureInSolution, publishReconciled, readFresh, hasQuickView, wireFormEvents, fetchFormForWiring, reportLayoutSkip, firstFieldSectionRowsPointer, promoteDefaultForm, orderSpec, applyMainFormOrder, buildArtifact, saveConflicts: conflicts } = attemptState;
 
   // 6. Forms (independent -> parallel; sub-grids reference the child view ids built above).
   //    A form with `events[]` then gets its JS handlers wired: fetch the pushed form (to
@@ -115,6 +115,7 @@ async function formsPhase(callInputs, attemptState) {
       const table = String(f.entity).toLowerCase();
       const key = formLayoutKey(f);
       return runner.run('forms', `declared form "${key}"`, async () => {
+        conflicts.refuseDeclaredForm(def, f.formId);
         // One catalog for the run's declared forms: each new form takes its id from it, so the id is the same on every plan.
         // Required here, not at the top: the catalog pulls in the stable-identity modules, which a build with no declared
         // form must not load (tests/creates-port.test.js walks the require graph of a default build).
@@ -209,7 +210,10 @@ async function formsPhase(callInputs, attemptState) {
           // Merge into the root-bag <events> region (idempotent - a rebuild only pushes if a NEW
           // handler was appended, so re-runs don't duplicate a handler or a second <events> root).
           if (await wireFormEvents(id, wantedEvents)) {
-            requireSuccessfulPush(await provision.pushArtifact('form', id), `form ${d.f.name || d.f.entity} events`, opts.warn);
+            conflicts.form(id, d.def, d.f);
+            const waiting = conflicts.checkForm(id);
+            if (waiting) await waiting;
+            try { requireSuccessfulPush(await provision.pushArtifact('form', id), `form ${d.f.name || d.f.entity} events`, opts.warn); } catch (error) { throw await conflicts.failedForm(id, error); }
             await publishReconciled('form', id, d.f.entity, `form ${d.f.name || d.f.entity} events`);
           }
         });
@@ -351,11 +355,16 @@ async function formsPhase(callInputs, attemptState) {
           changed = true;
         }
         if (changed) {
-          requireSuccessfulPush(await provision.pushArtifact('form', hostId), `form ${f.name || f.entity} quick-views`, opts.warn);
+          conflicts.form(hostId, defs[i].def, f);
+          const waiting = conflicts.checkForm(hostId);
+          if (waiting) await waiting;
+          try { requireSuccessfulPush(await provision.pushArtifact('form', hostId), `form ${f.name || f.entity} quick-views`, opts.warn); } catch (error) { throw await conflicts.failedForm(hostId, error); }
           await publishReconciled('form', hostId, f.entity, `form ${f.name || f.entity} quick-views`);
         }
       });
     }
+    // The last step that saves a form, but for one that also gets a page (the pages phase).
+    for (let i = 0; i < defs.length; i++) { const ending = (defs[i].f.genPages || []).length ? null : conflicts.endForm(ids[i]); if (ending) await ending; }
     // One publish per table a declared form owes, after all of the table's form work above (a legacy form's events or
     // quick views on the same table included), through the managed publisher: publishReconciled hands a routed table to
     // it, now, or with phase 8 under --publish (whose ask includes every owed routed table). A table a committed form of

@@ -299,7 +299,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // asks the callback only of a publish (http-client.js isPublishRequest) that was not answered 2xx, so every other write and every 2xx is
   // sent and read exactly as before, and the classifier is not loaded.
   const watches = new Set();
-  let starting = null; const refusals = { retry: null, copyOf: (folder, id) => storage.readText([folder, `${id}.json`]) }; // REFUSED_WRITES; `copyOf`: the workspace's copy as it is on the disk, which waits for no call of the session
+  let starting = null; const refusals = { retry: null, heard: null, copyOf: (folder, id) => storage.readText([folder, `${id}.json`]) }; // REFUSED_WRITES; `heard(verb, args)` is told each write as it is sent; `copyOf`: the workspace's copy as it is on the disk, which waits for no call of the session
   const publishOf = (options) => { const call = publishCallOf(options) || starting; return watches.has(call) ? call : null; };
   const governAnswer = (...args) => require('./governed-answer.js').rule(...args);
   // `watch`: the one publish being watched, when it alone is: the callback then also keeps, on it, what the classifier answered last, and
@@ -325,7 +325,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
         return (...args) => {
           assertLive();
           // Each watch counts the writes made while it runs, a write made while another publish is watched as two: one write is its own.
-          for (const watch of watches) { if (watch.dispatch) watch.dispatch(false, key, args); watch.writes += watches.size; }
+          for (const watch of watches) { if (watch.dispatch) watch.dispatch(false, key, args); watch.writes += watches.size; } if (refusals.heard) refusals.heard(key, args);
           const publish = key === 'post' && watches.size ? publishOf(args[2]) : null, sole = publish && watches.size === 1 ? publish : null;
           const slot = fillSeats(seatWrite(watches), publish ? govern(args, sole) : null);
           let sent; try { sent = value.apply(target, args); } finally { disarmPreflight(slot); }

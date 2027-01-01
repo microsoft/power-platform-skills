@@ -11,8 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
-const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
+const { world, keyOf, refused } = require('../helpers/save-conflict-world.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'maker-sdk.js'));
 const { createAzHttpClient } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
 const { baseOf } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'app', 'save-conflict-facts.js'));
@@ -29,44 +28,6 @@ const spec = (more = {}) => ({
 const NAVIGATION = /^PATCH .*\/sitemaps\(/;
 const HEADER = /^PATCH .*\/appmodules\(/;
 const DEFAULT_VIEW = /^PATCH .*\/savedqueries\(/;
-
-/** An environment and an app folder. `meet(which, change)` has another writer save right before the build's next conditional save of that kind. */
-function world() {
-  const org = createLifecycleOrg({ baseLanguage: 1033 });
-  let [waiting, said, watch] = [null, [], null];
-  const observer = { transport: (request) => async (sent) => {
-    if (watch) await watch(`${sent.method} ${decodeURIComponent(sent.url)}`);
-    const ifMatch = Object.keys(sent.headers || {}).some((name) => name.toLowerCase() === 'if-match');
-    if (waiting && ifMatch && waiting.which.test(`${sent.method} ${sent.url}`)) {
-      const { change, before } = waiting;
-      waiting = null;
-      if (before) before();
-      await change(/\(([^)]+)\)/.exec(sent.url)[1].toLowerCase());
-    }
-    return request(sent);
-  } };
-  const harness = createLifecycleHarness(org, makeTempDir('save-conflict-'), { observer });
-  const other = async (where, body) => assert.equal((await org.request({ method: 'PATCH', url: `${org.API}${where}`, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).statusCode, 204);
-  const only = (set) => [...org.rowsOf(set).values()][0];
-  const build = async (what, options = {}) => {
-    try {
-      said = [];
-      const { result, warnings } = await harness.build(what, { verify: false, sampleData: false, ...options });
-      said = warnings.filter((text) => /could not be saved/.test(text));
-      return result.ok === false ? { code: 'refused', message: (result.errors || []).join(' ') } : null;
-    } catch (error) { return error; }
-  };
-  return {
-    org, build, dropped: () => said, folder: harness.workspaceDir, other, app: () => only('appmodules').data, map: () => only('sitemaps').data.sitemapxml,
-    watch(fn) { watch = fn; },
-    meet(which, change, before) { waiting = { which, change, before }; },
-    records: () => (fs.existsSync(path.join(harness.workspaceDir, 'save-conflicts')) ? fs.readdirSync(path.join(harness.workspaceDir, 'save-conflicts')) : []),
-    touchApp: (description) => () => other(`/appmodules(${only('appmodules').id})`, { description }),
-    saveMap: (edit = (xml) => xml) => (id) => other(`/sitemaps(${id})`, { sitemapxml: edit(org.rowsOf('sitemaps').get(id).data.sitemapxml) }),
-  };
-}
-const keyOf = (stop) => /--authorize "overwrite:([^"]+)"/.exec(stop.message)[1];
-const refused = (stop) => { assert.equal(stop && stop.code, 'version-conflict', stop && stop.stack); assert.match(stop.message, /^[\w-]+ failed: Run the same command again/); assert.doesNotMatch(stop.message, /Maker|Re-fetch|[0-9a-f]{8}-[0-9a-f]{4}-/); };
 
 test('the navigation: refused once, and the same command again saves it', async () => {
   const at = world();
@@ -207,6 +168,17 @@ test('another app of the folder that is at its default views when a conflict is 
     assert.equal(await at.build(second, { authorizedOverwrite: [keyOf(again)] }), null);
     if (!k) assert.equal(await at.build(first), null);
     assert.deepEqual(at.records(), []);
+  }
+});
+
+test('a save of the app or its navigation that was made and whose answer was lost is taken as made', async () => {
+  for (const [which, next] of [[HEADER, spec({ app: { description: 'Ours.' } })], [NAVIGATION, spec({ group: 'Counter' })]]) {
+    const at = world();
+    assert.equal(await at.build(spec()), null);
+    at.lose(which);
+    assert.ok(await at.build(next), 'the build cannot know that the save was made');
+    assert.equal(await at.build(next), null, String(which));
+    assert.deepEqual([at.records(), at.org.unpublished()], [[], []]);
   }
 });
 
@@ -458,7 +430,7 @@ test('a copy that stands aside stops the build that is about to use it, by name,
   assert.deepEqual([served, ...others].map((file) => fs.existsSync(file)), [false, true, true]);
 });
 
-test('a default view that waits stops a spec that now declares the view itself, in both ways, before it is edited', async () => {
+test('a default view that waits is settled by a spec that now has the view itself, and stops one with "reconcile": "declared" before it is edited', async () => {
   for (const more of [{}, { reconcile: 'declared' }]) {
     const at = world();
     let view = null;
@@ -468,7 +440,11 @@ test('a default view that waits stops a spec that now declares the view itself, 
     const before = structuredClone(row());
     const declared = { ...spec(), views: [{ entity: 'cnf_loan', name: row().name, description: 'Ours.', columns: ['cnf_name', 'cnf_note'], ...more }] };
     const stop = await at.build(declared, { authorizedOverwrite: [`view:cnf_loan/${row().name.toLowerCase()}`] });
-    assert.match(stop.message, /Take the view ".*" out of the spec's views and run the same command again/, stop.stack);
+    if (!more.reconcile) {
+      assert.equal(stop && stop.code, 'save-conflict', stop && stop.stack);
+      assert.match(stop.message, /the view: description: changed there from nothing to "Theirs\.", this build would save "Ours\."/);
+      assert.match(keyOf(stop), /^spec-view:cnf_loan\//);
+    } else assert.match(stop.message, /Take "reconcile": "declared" out of the view ".*" and run the same command again/, stop.stack);
     assert.deepEqual(row(), before);
     assert.equal(at.records().length, 1);
     assert.equal(await at.build(spec()), null);

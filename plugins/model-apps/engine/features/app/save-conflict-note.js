@@ -3,13 +3,13 @@
 //
 //   <workspace>/save-conflicts/<type>.<id>.<random>.json   one conflict
 //   <workspace>/save-conflicts/<type>.<id>.<random>.copy   a copy that was moved away from its place and could not be put back yet
-//   <workspace>/apps/<id>.json, views/<id>.json            the SDK's copy the conflict was about
+//   <workspace>/apps/<id>.json, views/<id>.json, forms/... the SDK's copy the conflict was about
 //   <workspace>/.metadata/apps/<id>.baseline.json          the copy the server gave, which the SDK keeps beside it
 
 const FOLDER = 'save-conflicts';
-const COPIES = Object.freeze({ app: 'apps', view: 'views' });
-const RECORD = /^(app|view)\.([0-9a-f-]{36})\.[0-9a-f-]{36}\.json$/i;
-const DISPLACED = /^(app|view)\.([0-9a-f-]{36})\.[0-9a-f-]{36}\.copy$/i;
+const COPIES = Object.freeze({ app: 'apps', view: 'views', form: 'forms' });
+const RECORD = /^(app|view|form)\.([0-9a-f-]{36})\.[0-9a-f-]{36}\.json$/i;
+const DISPLACED = /^(app|view|form)\.([0-9a-f-]{36})\.[0-9a-f-]{36}\.copy$/i;
 
 // As the copy calls it: the app "Loan Desk", the view "Active Loans" of new_loan.
 const called = (type, { name, entityLogicalName }, table = entityLogicalName) => `the ${type} "${name}"${type === 'app' ? '' : ` of ${table}`}`;
@@ -26,7 +26,7 @@ function hasFolder({ join, lstat }, workspaceDir) {
 
 /**
  * What a dry run says of a save an earlier build could not make, or null. It reads the folder only: the records, and - for a folder an older version
- * left - whether an app's or a view's copy is still the one the server gave, character for character. A folder that cannot be read says nothing here;
+ * left - whether an app's, a view's or a form's copy is still the one the server gave, character for character. A folder that cannot be read says nothing here;
  * the build says it.
  * @param {{ join: Function, list: (folder: string) => string[], read: (file: string) => string }} files
  */

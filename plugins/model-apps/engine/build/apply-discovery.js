@@ -69,6 +69,9 @@ async function discoverOpDiffState(spec, provision, where = null) {
   // appUniqueName is taken here too, though only checkCollisions calls it: a missing member of the six is named with the others, before
   // any is read. Taking a binding does not call it, so the entry's lazy group still loads at the same call as before.
   const { compileFormIntent, resolveExistingFormId, isDeclaredForm, findExistingTable, entityHasLocalizedLabels } = take('appUniqueName', 'compileFormIntent', 'resolveExistingFormId', 'isDeclaredForm', 'findExistingTable', 'entityHasLocalizedLabels');
+  // An earlier run's save was refused and its edit is still in the copy: put aside, so that what is live can be read. The save of this run is held to
+  // it (build/writer/run-save-conflicts.js).
+  const putAside = async (error, type, id, about) => !!error && error.code === 'LOCAL_EDITS_WOULD_BE_LOST' && !!where && !!where.workspaceDir && take('stuckCopies').stuckCopies(where).takeCopy(provision, type, id, about);
   const found = await checkCollisions(spec, provision);
   // An entry of the live app's navigation this spec no longer has would be taken from an app people may use by now: asked about, as of any app that exists.
   const collision = found.unfinished && navigationHolds(spec).declared && await require('../features/app/unfinished-app.js').dropsEntry(provision, found.unfinished.map, spec) ? { ...found, appExists: true } : found;
@@ -96,7 +99,7 @@ async function discoverOpDiffState(spec, provision, where = null) {
     const tableAbsent = async () => (await findExistingTable(provision, def.entityLogicalName, { hasLocalizedLabels })) === null;
     const id = await resolveExistingFormId(provision, def, { tableNotInCache: tableAbsent });
     if (!id) continue; // not deployed yet -> nothing to prune
-    await familiesOf(provision).session.fetchArtifact('form', id); // seed the workspace copy so getArtifact can read it
+    try { await familiesOf(provision).session.fetchArtifact('form', id); } catch (error) { if (!(await putAside(error, 'form', id, { name: def.name, table: def.entityLogicalName }))) throw error; } // seed the workspace copy so getArtifact can read it
     forms.push({ formId: id, label: `form "${f.name || f.entity}" (${String(f.entity).toLowerCase()})`, deployedForm: await familiesOf(provision).session.getArtifact('form', id) || {}, def });
   }
   // Sitemap removals only make sense when the app already exists (a fresh app has no deployed sitemap) and the build will write a navigation. A spec
@@ -114,9 +117,7 @@ async function discoverOpDiffState(spec, provision, where = null) {
       try {
         await familiesOf(provision).session.fetchArtifact('app', appId, ...(onlyCreated ? [{ overwrite: true }] : []));
       } catch (error) {
-        // An earlier run's save was refused and its edit is still in the copy: put aside, so that the live navigation can be read. The save of this
-        // run is held to it (build/writer/run-save-conflicts.js).
-        if (!error || error.code !== 'LOCAL_EDITS_WOULD_BE_LOST' || !where || !where.workspaceDir || !(await take('stuckCopies').stuckCopies(where).takeCopy(provision, 'app', appId, { name: spec.app && spec.app.name }))) throw error;
+        if (!(await putAside(error, 'app', appId, { name: spec.app && spec.app.name }))) throw error;
       }
       const deployed = await familiesOf(provision).session.getArtifact('app', appId) || {};
       sitemap = { deployedTargets: sitemapTargets(deployed.siteMap || {}), wantTargets: sitemapTargets(spec.appShell) };

@@ -258,6 +258,18 @@ test('a push that fails is the build\'s failure as it came: the port runs each a
   }
 });
 
+test('the one save of a form is made after the caller\'s check, and a stop there is the step\'s, with nothing sent', async () => {
+  for (const stop of [null, new Error('somebody changed it')]) {
+    const provision = fakeProvision(formArtifact([general(FIELD_ROWS())]));
+    const asked = [];
+    const conflicts = { checkForm: (id) => { asked.push([id, provision.calls.at(-1)[0]]); return stop ? Promise.reject(stop) : null; }, failedForm: async (id, error) => { asked.push([id, 'failed']); return error; } };
+    const ctx = { ...ctxFor(provision), conflicts };
+    const applied = planFormPageEmbeds(specWith({ genPages: [EMBED] }), ctx).then((plan) => applyFormPageEmbeds(plan, ctx));
+    if (stop) await assert.rejects(applied, (error) => error === stop); else assert.strictEqual((await applied).saved.length, 1);
+    assert.deepStrictEqual([asked, provision.calls.filter((c) => c[0] === 'push').length], [[[FORM, 'add'], ...(stop ? [[FORM, 'failed']] : [])], stop ? 0 : 1]);
+  }
+});
+
 test('an embed is found by its key\'s binding first: a new page retargets the cell in place, a changed place is refused, another key\'s cell is not adopted', async () => {
   const provision = fakeProvision(formArtifact([general(FIELD_ROWS())]));
   const ctx = ctxFor(provision);

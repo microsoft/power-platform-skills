@@ -540,7 +540,9 @@ async function pagesPhase(callInputs, attemptState) {
             },
             warn: opts.warn,
             phase: 'pages',
+            conflicts: attemptState.saveConflicts,
           }));
+          for (const f of spec.forms) { const ending = (f.genPages || []).length ? attemptState.saveConflicts.endForm(result.created.formIds[formIdentityKey(f)]) : null; if (ending) await ending; }
         }
       }
 

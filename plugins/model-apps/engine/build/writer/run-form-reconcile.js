@@ -54,6 +54,7 @@ function setupFormReconcile(run) {
     if (pushed && pushed.error && pushed.error.code === 'ARTIFACT_ALREADY_EXISTS' && pushFailed(pushed)) throw interruptedCreateHalt(type, id, def, pushed.error);
     return requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, own);
   };
+
   // The draft an earlier build sent as this row's create and never saw answered, or null, and the edits one left unsent. Read before the row is
   // fetched: the fetch reads the local copy too, and says less of one that cannot be read.
   const leftUnconfirmed = async (type, id, def) => {
@@ -75,14 +76,16 @@ function setupFormReconcile(run) {
     }
   };
 
-  const reconcileForm = async (formId, def) => {
+  const reconcileForm = async (formId, def, specForm) => {
+    const conflict = run.saveConflicts.form(formId, def, specForm);
     const { draft, edits } = await leftUnconfirmed('form', formId, def);
     // A description a build wrote into the copy and was stopped before it sent. It is taken back, so that the fetch brings the environment's and the
     // rule below judges that one, by the spec as it is now; left in, it would be taken for the environment's and ride the next push.
-    const unsent = edits.find((change) => change && change.pointer === '/description');
+    const described = edits.find((change) => change && change.pointer === '/description');
+    const unsent = conflict.opens(edits) && (await conflict.open(edits, !!described)) ? undefined : described;
     if (unsent && unsent.oldValue === undefined) await provision.removeElement('form', formId, '/description');
     else if (unsent) await provision.addElement('form', formId, '', { description: unsent.oldValue });
-    await familiesOf(provision).session.fetchArtifact('form', formId);
+    try { await familiesOf(provision).session.fetchArtifact('form', formId); } catch (error) { if (!(await conflict.kept(error))) throw error; }
     const taken = await takeInterruptedCreate('form', formId, def, draft);
     // The def's field cells are already push-ready ({ control: { fieldName, isRequired? } }); index by
     // logical so a missing field is re-added with the same intent the create path would emit.
@@ -265,10 +268,14 @@ function setupFormReconcile(run) {
     // Push only when the copy holds an edit the server has not seen: an unchanged form would be sent back
     // as the document the server already holds (three version reads, a PATCH and a read-back). A copy an
     // earlier interrupted run left edited still differs from its snapshot, so it is pushed as before.
-    if (await hasUnsyncedEdits(provision, 'form', formId)) {
-      const pushed = await pushReconciled('form', formId, def, () => provision.pushArtifact('form', formId));
+    const unsynced = await hasUnsyncedEdits(provision, 'form', formId);
+    if (conflict.waits()) await conflict.check(); // also where nothing is to be saved: what somebody else saved there is published below
+    if (unsynced) {
+      let pushed;
+      try { pushed = await pushReconciled('form', formId, def, () => provision.pushArtifact('form', formId)); } catch (error) { throw await conflict.failed(error); }
       if (descriptionToWrite && pushed?.saved === true) applied = descriptionToWrite;
     }
+    conflict.settled();
     if (def.description || applied) require('../../state/deployed-baseline.js').noteFormDescription(result.created, normalizeFormId(formId), applied);
     await publishReconciled('form', formId, def.entityLogicalName, `form ${def.name}`);
     await ensureInSolution(formId, COMPONENT_TYPE.form, def.entityLogicalName);
@@ -280,9 +287,10 @@ function setupFormReconcile(run) {
   // manual column add in Maker is preserved AND the spec's new lookup columns land), set, push when that
   // changed anything, publish. Editing a view's column set (e.g. to surface a parent lookup) now takes effect.
   const reconcileView = async (viewId, def, authoredQuery) => {
-    run.saveConflicts.refuseDeclared(viewId, def.name);
-    const { draft } = await leftUnconfirmed('view', viewId, def);
-    await familiesOf(provision).session.fetchArtifact('view', viewId);
+    const conflict = run.saveConflicts.view(viewId, def);
+    const { draft, edits } = await leftUnconfirmed('view', viewId, def);
+    if (conflict.opens(edits)) await conflict.open(edits);
+    try { await familiesOf(provision).session.fetchArtifact('view', viewId); } catch (error) { if (!(await conflict.kept(error))) throw error; }
     await takeInterruptedCreate('view', viewId, def, draft);
     const current = await familiesOf(provision).session.getArtifact('view', viewId) || {};
     // The columns, then the maker-facing description (#496: without it, a view's description reached
@@ -310,9 +318,10 @@ function setupFormReconcile(run) {
     // one an earlier interrupted run left in the workspace. The columns this build writes are the fetched ones
     // verbatim plus any the spec adds, so an ordinary rebuild changes nothing and issues no write here; this is
     // what the description guard above already promises.
-    if (await hasUnsyncedEdits(provision, 'view', viewId)) {
-      await pushReconciled('view', viewId, def, () => provision.pushArtifact('view', viewId));
-    }
+    const unsynced = await hasUnsyncedEdits(provision, 'view', viewId);
+    if (conflict.waits()) await conflict.check();
+    if (unsynced) try { await pushReconciled('view', viewId, def, () => provision.pushArtifact('view', viewId)); } catch (error) { throw await conflict.failed(error); }
+    conflict.settled();
     await publishReconciled('view', viewId, def.entityLogicalName, `view ${def.name}`);
     await ensureInSolution(viewId, COMPONENT_TYPE.view, def.entityLogicalName);
     return viewId;

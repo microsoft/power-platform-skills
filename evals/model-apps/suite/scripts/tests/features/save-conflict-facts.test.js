@@ -261,7 +261,7 @@ test('an edited copy of the app that the fetch kept is taken before this run edi
 test('a run looks for the folder of the records at every use until it is there: another build of the workspace may have made it meanwhile', async () => {
   let looks = 0;
   let there = false;
-  const run = { spec: { app: { uniqueName: 'desk' } }, opts: { apply: true, env: 'https://contoso.crm.dynamics.com' }, provision: {}, ports: { saveConflicts: { any: () => { looks += 1; return there; }, open: () => ({ takeCopy: async () => true, refuseDisplaced: () => {}, waiting: () => [{ id: 'v1', about: { table: 'cnf_loan' } }] }) }, leases: { workspaceOf: () => 'folder' } } };
+  const run = { spec: { app: { uniqueName: 'desk' } }, opts: { apply: true, env: 'https://contoso.crm.dynamics.com' }, provision: {}, ports: { saveConflicts: { any: () => { looks += 1; return there; }, open: () => ({ takeCopy: async () => true, refuseDisplaced: () => {}, waits: () => true, waiting: () => [{ id: 'v1', about: { table: 'cnf_loan' } }] }) }, leases: { workspaceOf: () => 'folder' } } };
   setupSaveConflicts(run);
   assert.equal(looks, 0);
   await run.saveConflicts.takeWaitingApp('a1', 'Desk');

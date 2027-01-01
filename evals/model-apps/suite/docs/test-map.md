@@ -11,16 +11,16 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1350 stamped files.
+1352 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 56 | 4 | 0 | 62 |
-| build | 316 | 63 | 10 | 39 | 1 | 429 |
+| build | 317 | 63 | 10 | 39 | 1 | 430 |
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 120 | 11 | 8 | 5 | 0 | 144 |
-| features | 121 | 5 | 2 | 10 | 0 | 138 |
+| features | 122 | 5 | 2 | 10 | 0 | 139 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 100 | 3 | 0 | 10 | 0 | 113 |
 | hosts | 135 | 4 | 16 | 8 | 0 | 163 |
@@ -404,6 +404,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/run-cleanup.test.js`
     - `scripts/tests/build/run-settlements.test.js`
     - `scripts/tests/build/sample-insert-once-real-bundle.test.js`
+    - `scripts/tests/build/save-conflict-forms-real-bundle.test.js`
     - `scripts/tests/build/save-conflict-rebuild-real-bundle.test.js`
     - `scripts/tests/build/schema-features-real-bundle.test.js`
     - `scripts/tests/build/settlement-capture-moment.test.js`
@@ -944,6 +945,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/features/role-grants.test.js`
     - `scripts/tests/features/role-privileges.test.js`
     - `scripts/tests/features/save-conflict-facts.test.js`
+    - `scripts/tests/features/save-conflict-form.test.js`
     - `scripts/tests/features/view-assignment.test.js`
     - `scripts/tests/features/view-key-refusal.test.js`
 - root

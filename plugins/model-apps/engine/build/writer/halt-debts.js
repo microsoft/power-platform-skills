@@ -17,7 +17,7 @@ function settleHaltDebts(err, owed) {
   if (owed.tables.size > 0 || owed.paid) {
     try {
       // Not enumerable: they ride along for the caller, never into a serialized error or the journal.
-      Object.defineProperty(err, 'owedPublishes', { value: [...owed.tables].filter(([logical]) => owed.barrier.allow(logical, 'settle after a halt')).map(([, target]) => target), enumerable: false, configurable: true, writable: true });
+      Object.defineProperty(err, 'owedPublishes', { value: [...owed.tables].filter(([logical]) => !(owed.formWaits && owed.formWaits(logical)) && owed.barrier.allow(logical, 'settle after a halt')).map(([, target]) => target), enumerable: false, configurable: true, writable: true });
       Object.defineProperty(err, 'owedPaid', { value: owed.paid, enumerable: false, configurable: true, writable: true });
     } catch { /* a frozen error carries nothing; the re-run saves the views again and owes their publish */ }
   }
