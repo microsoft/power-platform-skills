@@ -25,7 +25,7 @@
 //                              given input adds ({ services, when, applies(input) }). A run that needs one the host did not give
 //                              is refused at admission (SERVICE_UNAVAILABLE), and describe() offers no operation whose own are absent;
 //   uses                     - the views beyond its input, ports and services that run() is handed: 'warn', 'failure' (with
-//                              CODES), 'safe', 'wrote', 'hosted' (bindings.js operationContext);
+//                              CODES), 'safe', 'wrote', 'hosted', 'unsupported' (bindings.js operationContext);
 //   tokens                   - the capability whose port its run's tokens go to; only a run whose input needs that port reads the
 //                              token source, the identity or the redactor (bindings.js usesTokens);
 //   features                 - 'spec' when every App Spec feature the input spec uses must be allowed, 'none' when it only reads;
@@ -37,7 +37,10 @@
 //                              the command line's (create-with-profile.js admit). Checked as `result` is;
 //   hostedInputDescriptions  - optional: by input property name, the words a hosted engine's describe() gives that property in
 //                              place of its own description, where what it answers differs there (bindings.js describedInput).
-//                              A plain object of text, each name one the input declares.
+//                              A plain object of text, each name one the input declares;
+//   hostedInputs             - optional: the names of the input properties only a hosted engine takes: the command line's is neither
+//                              described with them nor given them, and refuses one as the unknown property it is there
+//                              (bindings.js inputOf). Each one the input declares and does not require.
 // Order is the catalogue order. The list itself is generated (./index.js) from one declaration file per operation,
 // engine/operations/catalog/<id>.json, so registering an operation edits only that operation's own files.
 //
@@ -188,6 +191,7 @@ function readDescriptor(op, id) {
   const result = schemaCopy(member(op, 'result'));
   const hostedResult = schemaCopy(member(op, 'hostedResult'));
   const hostedInputDescriptions = schemaCopy(member(op, 'hostedInputDescriptions'));
+  const hostedInputs = list(member(op, 'hostedInputs'), 'hostedInputs', name);
   const admit = member(op, 'admit');
   if (admit !== undefined) code(admit, 'admit');
   const capabilities = list(member(op, 'capabilities'), 'capabilities', name, false);
@@ -213,7 +217,7 @@ function readDescriptor(op, id) {
   // `'run'` is quoted, as in the property read above: the engine-crossings ratchet allows the name `run` in engine/operations/ only
   // as an operation's own method, so the registry names it as a string (architecture.js scanOperationModule, form 3).
   return Object.freeze({
-    id, input, 'run': work, result, hostedResult, hostedInputDescriptions, admit, capabilities, conditionalCapabilities, services, conditionalServices, uses, tokens, calls, conditionalCalls, legacy,
+    id, input, 'run': work, result, hostedResult, hostedInputDescriptions, hostedInputs, admit, capabilities, conditionalCapabilities, services, conditionalServices, uses, tokens, calls, conditionalCalls, legacy,
     admitTokens, native, views, publishes, variants, features, summary,
   });
 }
@@ -286,6 +290,9 @@ function checkDescriptor(descriptor, id = descriptor.id) {
           return Object.prototype.hasOwnProperty.call(properties, name) ? null : `.${name} names a property the input does not declare`;
         }).find((problem) => problem !== null);
     if (fault) throw new TypeError(`operation '${op.id}': hostedInputDescriptions${fault}`);
+  }
+  if (op.hostedInputs !== undefined && !(Array.isArray(op.hostedInputs) && op.hostedInputs.every((name) => Object.prototype.hasOwnProperty.call(properties, name) && !input.required.includes(name)))) {
+    throw new TypeError(`operation '${op.id}': hostedInputs must list input properties it declares and does not require`);
   }
   if (op.admitTokens !== undefined && !(Array.isArray(op.admitTokens) && op.admitTokens.every((t) => typeof t === 'string'))) {
     throw new TypeError(`operation '${op.id}': admitTokens must list the names its own admission may quote`);
@@ -372,6 +379,9 @@ if (implementationIds.length !== OPERATION_IDS.length || OPERATION_IDS.some((id)
   throw new TypeError('engine: engine/operations/index.js IMPLEMENTATIONS does not list exactly the registered operations; regenerate it');
 }
 
+// An operation's entry in the list of hosted files an engine was made with (engine/hosted-operations.js), or null.
+const hostedEntry = (hosted, id) => (hosted !== null && Object.prototype.hasOwnProperty.call(hosted, id) ? hosted[id] : null);
+
 /**
  * The registered operation of that id with its result schema, or undefined: its descriptor, loaded now if this is the first ask, and
  * checked in full (checkDescriptor). The id is looked up as the table's OWN key, so a name every object
@@ -380,12 +390,15 @@ if (implementationIds.length !== OPERATION_IDS.length || OPERATION_IDS.some((id)
  * called itself something else would run under another operation's policy. `record` is what this ask read of the descriptor, once
  * (readDescriptor), and checked: a description is built from it, a run admitted with it and its answer assembled from its result
  * schema. `op` is the descriptor itself, for the two members the record leaves to its reader (`mutates`, `refusal`).
+ * `hosted`: the operations that run from a file of their own on a hosted engine (engine/hosted-operations.js), whose descriptor is then that file's, checked
+ * the same way. Only the public entry names that list (engine/index.js EMBEDDING), so the command line can neither load nor describe one.
  * @param {string} id
+ * @param {object | null} [hosted]
  * @returns {{ op: object, record: object } | undefined}
  */
-function findChecked(id) {
+function findChecked(id, hosted = null) {
   if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(DESCRIPTORS, id)) return undefined;
-  const op = DESCRIPTORS[id]();
+  const op = (hostedEntry(hosted, id)?.descriptor || DESCRIPTORS[id])();
   const declared = op && op.id; // read once: the message quotes what was compared
   if (declared !== id) throw new TypeError(`engine: engine/operations/index.js lists '${id}' for a file that declares ${JSON.stringify(declared)}; regenerate it`);
   return { op, record: checkDescriptor(op, id) };
@@ -422,9 +435,10 @@ function pathTokensOf(profileName) {
  * runs rather than at creation. Node keeps no module whose evaluation threw, so each later run tries it again and fails alike, and
  * the other operations keep running. Once loaded, a module is in the require cache and this is a lookup.
  * @param {object} op a registered operation
+ * @param {object | null} [hosted] the operations with a hosted file (findChecked)
  */
-function loadImplementation(op) {
-  IMPLEMENTATIONS[op.id]();
+function loadImplementation(op, hosted = null) {
+  (hostedEntry(hosted, op.id)?.implementation || IMPLEMENTATIONS[op.id])();
 }
 
 module.exports = { OPERATION_IDS, findOperation, findChecked, allOperations, checkDescriptor, inputPropertyProblem, loadImplementation, pathTokensOf };

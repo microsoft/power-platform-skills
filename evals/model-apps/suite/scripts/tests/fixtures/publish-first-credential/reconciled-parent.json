@@ -74,7 +74,7 @@
   "buildWaits": [],
   "requests": {
    "count": 323,
-   "sha256": "b95f08073faec80be7df95d9439890b0741c87b8fb67ac2a12157c2fc7bcdfcf"
+   "sha256": "e9edfd553d5eaf8a7252ac35eda0f34c4c1a3567606f594ea7688a23ed46f285"
   },
   "warnings": [
    "could not publish table contoso_tag before the app (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: az: refresh unavailable), so the app's publish will come first and the protection the build gives what is saved on it did not apply. The app holds forms of contoso_tag: a label someone saved on a form there and did not publish may stay unpublished once the app is published (Dataverse leaves it out of the published form, and a later publish of the table does not release it, as measured for forms), so it may have to be saved again and then published with its table before the app. Publish that table in Power Apps before the app is next published, or run the build again once the cause is cleared: it sends this request first again.",
@@ -108,7 +108,7 @@
    "try GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
    "try GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
    "try GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute",
-   "try GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes",
+   "try GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus",
    "try GET /EntityDefinitions(LogicalName='contoso_project')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute",
    "try GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute",
    "try GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges",
@@ -285,7 +285,7 @@
    "wire GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
    "wire GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
    "wire GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute",
-   "wire GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes",
+   "wire GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus",
    "wire GET /EntityDefinitions(LogicalName='contoso_project')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute",
    "wire GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute",
    "wire GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges",

@@ -295,7 +295,7 @@ function planFor(spec, opts) {
   }
   if (has('sample-data') && opts.sampleData) {
     if (!has('data-model') && seededSecuredTables(spec).size) items.push({ phase: 'sample-data', label: SEED_SECURITY_STEP });
-    for (const e of spec.entities) { const rows = sampleRecordsFor(spec, e); if (rows.length) items.push({ phase: 'sample-data', label: `${rows.length} sample record(s) -> ${e.schemaName}${sampleKeyNote(e, rows, spec)}` }); }
+    for (const e of spec.entities) { const rows = sampleRecordsFor(spec, e); if (rows.length) items.push({ phase: 'sample-data', label: `${rows.length} sample record(s) -> ${e.schemaName}${sampleKeyNote(e, rows, spec)}${require('../../features/tables/sample-row-ids.js').idTwiceNote(e, rows)}` }); }
   }
   if (has('web-resources')) for (const wr of spec.webResources || []) items.push({ phase: 'web-resources', label: `web resource ${wr.name} (${wr.type || 'js'})` });
   if (has('web-resources')) for (const e of spec.entities || []) if (e.icon || e.vectorIcon) items.push({ phase: 'web-resources', label: `table icon for ${e.schemaName.toLowerCase()}` });
@@ -396,8 +396,11 @@ function planFor(spec, opts) {
 
 return planFor;
 }
+/** Whether a sample row sets a status reason or a parent: only then can the App Spec alone tell that the sample-data step stops at it (sample-rows-before-writing.js). */
+const hasReasonOrParent = (spec) => Object.values(spec.sampleData || {}).some((rows) => Array.isArray(rows) && rows.some((row) => row && (row.statusReason || row.$parent || row.$parents)));
+
 module.exports = {
   BuildHalt, FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, SDK_COLUMN_TYPE, SUBGRID_CLASS_ID, WEB_RESOURCE_KINDS, isDeclaredBpfOn, isDeclaredDashboardOn, isDeclaredRuleOn, storeIncarnations,
   SEED_SECURITY_STEP, deferredAssignmentsLabel, fieldSecurityAssignmentsLabel, fieldSecurityPrincipals, fieldSecurityProfileLabel, profilesWithAssignments, seededTablesOver,
-  roleGrantLabel, navigationRulesOver, planForOver,
+  roleGrantLabel, navigationRulesOver, planForOver, hasReasonOrParent,
 };

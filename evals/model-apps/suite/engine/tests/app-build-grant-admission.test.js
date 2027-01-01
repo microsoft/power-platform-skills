@@ -82,7 +82,7 @@ function answer(method, apiPath, { allTables = (b) => b, ownTable = (d) => d } =
 // decision the changed-only flow's read-only classification answers (`noop`, `fast` or `full`).
 // `observed` is what the protected branch's read-only observation answers of the snapshot; `fences` collects what each invalidation is
 // handed beside the workspace.
-function portsFor({ managed = false, transient, workspace = new Map(), classified = 'full', classifiedState, observed, fences = [], allTables, ownTable, opened } = {}) {
+function portsFor({ managed = false, transient, workspace = new Map(), classified = 'full', classifiedState, observed, fences = [], allTables, ownTable, opened, validate } = {}) {
   const seen = [];
   const ports = applyPorts({ workspace, build: (spec, opts) => { seen.push(opts); return { ok: true, applied: true, errors: [], warnings: [] }; } });
   const flow = ports.environment.runChangedOnlyApply;
@@ -91,6 +91,7 @@ function portsFor({ managed = false, transient, workspace = new Map(), classifie
     ...(opened ? { openEntry: (o) => { opened.push(o); return ports.environment.openEntry(o); } } : {}),
     dataverseRequest: async (envUrl, method, apiPath, body, options) => { ports.trace.push(['request', method, apiPath, (options && options.extraHeaders) || {}]); return answer(method, apiPath, { allTables, ownTable }); },
     gates: () => ({ workflow: () => false, managed: () => managed }),
+    ...(validate ? { validateForBuild: (...args) => { ports.trace.push(['environment.validateForBuild']); return validate(...args); } } : {}),
     runChangedOnlyApply: async (request) => {
       if (request.classifyOnly === true && request.managed === true) {
         ports.trace.push(['changedOnly.observe']);
@@ -140,6 +141,33 @@ test('a plain apply of every phase without its key is refused before the constru
     const { engine, ports, seen } = portsFor({ transient, workspace });
     const envelope = await engine.run(request(grantingSpec(), {}));
     assertRefusedBeforeEverything(envelope, ports, seen, workspace, before, transient === true ? 'nothing' : 'unknown');
+  }
+});
+
+// The build refuses such rows whatever is approved, so the maker is told of them before being asked to approve anything.
+test('a build that needs an approval and has sample rows it refuses is refused for the rows, before any approval is asked for', async () => {
+  const { createApplyRules } = require('../../../../../plugins/model-apps/engine/build/apply-rules.js');
+  const { validateAppSpec } = require('../../../../../plugins/model-apps/engine/contract/app-spec.js');
+  const { validateForBuild } = createApplyRules({ validateAppSpec });
+  const specOf = (rows) => { const s = grantingSpec(); s.personas[0].jobs[0].surfaces = []; s.entities[0].columns = [{ schemaName: 'contoso_effort', displayName: 'Effort', type: 'Integer' }]; return { ...s, sampleData: { contoso_task: rows } }; };
+  const refusedRows = specOf([{ contoso_name: 'One', contoso_effort: 'lots' }]);
+  const { errors } = validateForBuild(refusedRows, { apply: true, sampleData: true });
+  assert.ok(errors.length === 1 && /contoso_effort is a whole number column/.test(errors[0]), errors.join(' | '));
+  for (const [what, setup, extra] of [['plain', {}, {}], ['protected changed-only', { managed: true }, { changedOnly: true }], ['changed-only, classified full', {}, { changedOnly: true }]]) {
+    const workspace = keptWorkspace();
+    const before = [...workspace];
+    const { engine, ports, seen } = portsFor({ ...setup, transient: true, workspace, validate: validateForBuild });
+    const envelope = await engine.run(request(refusedRows, { sampleData: true }, extra));
+    assert.deepEqual([envelope.ok, envelope.result && envelope.result.ok, envelope.result && envelope.result.payload],
+      [true, false, { ok: false, errors, ...(setup.managed ? { changedOnly: { decision: 'full', reason: 'protected configuration is in play' } } : {}) }], what);
+    assert.deepEqual(admissionReads(ports.trace), [], `${what}: nothing was read to decide on an approval`);
+    for (const step of BEHIND_ADMISSION) assert.ok(!names(ports.trace).includes(step), `${what}: ${step} is not reached`);
+    assert.deepEqual([seen, [...workspace]], [[], before], what);
+    // Rows the build takes, and rows it does not add, go on to the approval.
+    for (const [spec, options] of [[specOf([{ contoso_name: 'One', contoso_effort: 1 }]), { sampleData: true }], [refusedRows, {}]]) {
+      const asked = await portsFor({ ...setup, transient: true, workspace: keptWorkspace(), validate: validateForBuild }).engine.run(request(spec, options, extra));
+      assert.ok(asked.ok === false && asked.error.message.includes(`--authorize ${KEY}`), `${what}: ${JSON.stringify(asked.error || asked.result)}`);
+    }
   }
 });
 
@@ -257,7 +285,7 @@ test('a paged or malformed privilege map refuses a keyed apply before the constr
 });
 
 // The shared answers (scripts/tests/helpers/privilege-map-cases.js) the privilege map refuses or accepts, here at admission; the send
-// site runs the same table (scripts/tests/privilege-map-both-sites.test.js). A refused one is answered with the existing wording before
+// site runs the same table (scripts/tests/features/privilege-map-both-sites.test.js). A refused one is answered with the existing wording before
 // anything behind admission, sends only GET requests and changes nothing; an accepted one is admitted and its build runs.
 const { CASES, PADDED_SOURCE_CASES, padOwnRead } = require('../../scripts/tests/helpers/privilege-map-cases.js');
 const AT_ADMISSION = { granted: 'contoso_task', unrelated: 'contoso_unrelated' };

@@ -29,7 +29,10 @@
 //     make(engineInput) - the build's construction (the root);
 //     makeGenpageSdk(env, options), verifySpec(spec, reader, options), inlineVerifyReader(made, spec, readers) - the inline verify;
 //     engineBuildDeps(built, run, options) - the root's dependencies of the build;
-//     validateForBuild(spec, opts), runChangedOnlyApply(request), resolveLiveIdentity(request) - the changed-only flow; for a spec that
+//     validateForBuild(spec, opts, deciding?) - what the build refuses of its spec before it starts, `{ ok, errors, warnings }`: the App Spec and the
+//       source files it names. Asked before a grant's approval, the journal and the snapshot's invalidation. `deciding`: a changed-only run
+//       that adds sample rows asks before it knows whether it will, and again once it does;
+//     runChangedOnlyApply(request), resolveLiveIdentity(request) - the changed-only flow; for a spec that
 //       grants, runChangedOnlyApply is first asked with `classifyOnly: true` (read-only, before the root is made) and then run with the
 //       `classified` answer it gave;
 //     buildModelApp - the build itself, and discoverOpDiffState - its preflight read: both held as they are, so the run calls and hands
