@@ -4,11 +4,14 @@
 //   node rows.js --head <commit> [--match rows-late] [--jobs 6]
 //
 // Each scenario (lib/row-scenarios.js) is run whole by each version, on a service and in a folder of its own. After every command three things are kept: its exit
-// code, the lines it said (`says`), and what the service holds (`server`; for a page `page`, for a solution `solution`). Where the two versions have not the
+// code, the lines it said (`says`), and what the service holds (`server`, each row with every value a fixture gives it; for a page `page`, for a solution
+// `solution`); of one that ended badly also whether it had written by then (`wrote`), and of a fault the step plans whether it met it (`met`). Where the two versions have not the
 // same, a person says why in reviewed/rows.json; without a reason it is red.
 //
 // RED ALWAYS, whatever a list says, in the version under test (`wrong`, lib/row-world.js): a sample row added twice, one that was there and is gone or changed,
-// one under another row than the App Spec says, one that is not there and nothing said of it, another person's page written over unasked, and a crash or a hang.
+// one under another row or with another value than the App Spec says, one that is not there and nothing said of it, a write of a command that says it wrote nothing,
+// another person's page written over unasked, a planned fault that was not met, and a crash or a hang.
+// A scenario counts as run when each version gave exactly its commands, in their order.
 // Exit: 0 no red, 1 a red or a list that no longer fits, 2 a scenario could not be made.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,7 +22,9 @@ const { crashed, withoutIds } = require('./lib/judge.js');
 const { reviewed, isReason } = require('./lib/lists.js');
 
 const { say, progress } = setup;
-const PARTS = ['exit', 'says', 'server', 'page', 'solution'];
+const PARTS = ['exit', 'says', 'wrote', 'met', 'server', 'page', 'solution'];
+/** The commands of every scenario, in their order: scenario id -> command ids. */
+const catalogue = () => new Map(rowScenarios().map((s) => [s.id, s.steps({}, {}).map((step) => step.id)]));
 
 // A step of the build's list: "  [17/24] ⊘ 2 record(s) -> contoso_entry (exists — reuse)". Only what it says of rows is kept; surface.js holds the rest.
 const PROGRESS = /^\s*(?:\[\d+\/\d+\]|▶|▸)/;
@@ -73,11 +78,17 @@ function differencesOf(released, tested) {
 
 /**
  * The verdict of recorded scenarios: `runs` is [{ id, released, tested }], each a record. `whole`: every scenario ran, so an entry about another one is said.
- * An entry holds for exactly the two values it names, at the places it names: [reason, ["<scenario>/<step>", …], part, released, tested].
+ * An entry holds for exactly the two values it names, at the places it names, and for one difference a place: [reason, ["<scenario>/<step>", …], part, released, tested].
+ * One that is there twice needs its place twice. `commands`: what each scenario has to have run (catalogue).
  */
-function verdictOf(runs, { reasons = {}, rows = [] }, { whole = true } = {}) {
-  const invalid = runs.flatMap(({ id, released, tested }) => [released, tested].flatMap((r) => (r ? r.problems.map((p) => `${r.label} ${id}: ${p}`) : [`${id} was not recorded on both versions`])));
-  const measured = runs.filter((r) => r.released && r.tested && !r.released.problems.length && !r.tested.problems.length);
+function verdictOf(runs, { reasons = {}, rows = [] }, { whole = true, commands = catalogue() } = {}) {
+  const problemsOf = (id, r) => {
+    if (!r) return [`${id} was not recorded on both versions`];
+    const [ran, has] = [r.steps.map((s) => s.id).join(', '), (commands.get(id) || []).join(', ')];
+    return [...r.problems, ...(has && ran === has ? [] : [`its commands were "${ran}", and the scenario has "${has}"`])].map((p) => `${r.label} ${id}: ${p}`);
+  };
+  const invalid = [...runs.flatMap(({ id, released, tested }) => [released, tested].flatMap((r) => problemsOf(id, r))), ...(whole ? [...commands.keys()].filter((id) => !runs.some((r) => r.id === id)).map((id) => `${id} did not run`) : [])];
+  const measured = runs.filter((r) => !problemsOf(r.id, r.released).length && !problemsOf(r.id, r.tested).length);
   const never = measured.flatMap(({ id, released, tested }) => [
     ...tested.steps.flatMap((s) => s.wrong.map((w) => `${id}/${s.id}: ${w}`)),
     ...[released, tested].flatMap((r) => r.steps.filter((s) => s.stopped).map((s) => `${r.label} ${id}/${s.id}: ${s.stopped}`)),
@@ -86,23 +97,25 @@ function verdictOf(runs, { reasons = {}, rows = [] }, { whole = true } = {}) {
   const key = (at, part, was, is) => JSON.stringify([at, part, was, is]);
   const keyOf = (d) => key(d.at, d.part, d.released, d.tested);
   const entries = rows.flatMap(([reason, places, part, was, is]) => places.map((at) => ({ reason, at, part, key: key(at, part, was, is) })));
-  const known = new Set(entries.map((e) => e.key));
-  const found = new Set(differences.map(keyOf));
+  // Each difference takes one entry of its key, and no entry explains two.
+  const open = new Map();
+  for (const e of entries) open.set(e.key, [...(open.get(e.key) || []), e]);
+  const unexplained = differences.filter((d) => !(open.get(keyOf(d)) || []).shift());
+  const left = [...open.values()].flat();
   const ran = new Set(measured.map((r) => r.id));
   const problems = [
     ...[...new Set(rows.map(([reason]) => reason))].filter((name) => !isReason((reasons[name] || {}).why)).map((name) => `a row has no reason: ${name}`),
     ...Object.keys(reasons).filter((name) => !rows.some((row) => row[0] === name)).map((name) => `the reason ${name} is used by no row`),
-    ...entries.filter((e) => (ran.has(e.at.split('/')[0]) ? !found.has(e.key) : whole)).map((e) => `${e.reason} explains nothing: ${e.key}`),
-    ...entries.filter((e, i) => entries.findIndex((other) => other.key === e.key) !== i).map((e) => `${e.reason} explains what another row does: ${e.key}`),
+    ...left.filter((e) => ran.has(e.at.split('/')[0]) || whole).map((e) => `${e.reason} explains nothing: ${e.key}`),
+    ...entries.filter((e, i) => entries.findIndex((other) => other.key === e.key && other.reason !== e.reason) > i).map((e) => `${e.reason} explains what another row does: ${e.key}`),
   ];
   // One row for one value, wherever it is, for a person to give it its reason in place of "?". `was`: the reasons these places had for this part.
   const offered = new Map();
-  const unexplained = differences.filter((d) => !known.has(keyOf(d)));
   for (const d of unexplained) {
     const one = JSON.stringify([d.part, d.released, d.tested]);
     if (!offered.has(one)) offered.set(one, { row: ['?', [], d.part, d.released, d.tested], was: [] });
     const { row, was } = offered.get(one);
-    if (!row[1].includes(d.at)) row[1].push(d.at);
+    row[1].push(d.at);
     for (const e of entries) if (e.at === d.at && e.part === d.part && !was.includes(e.reason)) was.push(e.reason);
   }
   return { invalid, never, explained: differences.length - unexplained.length, unexplained, problems, offered: [...offered.values()] };
@@ -158,4 +171,4 @@ async function main(argv) {
 }
 
 if (require.main === module) setup.run(main);
-module.exports = { record, saysOf, differencesOf, verdictOf, redsOf, recordedIn };
+module.exports = { catalogue, record, saysOf, differencesOf, verdictOf, redsOf, recordedIn };

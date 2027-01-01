@@ -172,7 +172,7 @@ async function main(argv) {
 }
 
 /** `lists`: what the run is held to, those of this checkout unless a test gives its own. */
-async function rejudge(dir, { versions = setup.versions, lists = { cells: reviewed('cells').entries, specs: reviewed('specs'), windows: windowsEntries(), rows: reviewed('rows') } } = {}) {
+async function rejudge(dir, { versions = setup.versions, commands = rowsCheck.catalogue(), lists = { cells: reviewed('cells').entries, specs: reviewed('specs'), windows: windowsEntries(), rows: reviewed('rows') } } = {}) {
   const verdict = setup.readJson(path.join(dir, 'verdict.json'));
   const v = versions({ head: verdict.versions.T.commit });
   if (v.P.commit !== verdict.versions.P.commit) throw new setup.Unusable(`${dir} compares with ${verdict.versions.P.commit}, which is not the released version of this checkout`);
@@ -199,7 +199,7 @@ async function rejudge(dir, { versions = setup.versions, lists = { cells: review
   }
   const { run } = rowsCheck.recordedIn(of('rows'));
   const { scenarios } = setup.readJson(path.join(of('rows'), 'rows.json'));
-  verdict.rows = rowsSeen({ scenarios, ...rowsCheck.verdictOf(scenarios.map(run), lists.rows) });
+  verdict.rows = rowsSeen({ scenarios, ...rowsCheck.verdictOf(scenarios.map(run), lists.rows, { commands }) });
   setup.writeJson(path.join(dir, 'verdict-again.json'), verdict);
   return report(verdict);
 }

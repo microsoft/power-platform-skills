@@ -55,7 +55,7 @@ each plugin folder.
 | `RED … not reviewed`, `REFUSED NOW`, `RED cell …: refuses cleanly` | The plugin answers, refuses or leaves something otherwise. | Fix the plugin, or explain the change (below). |
 | `CRASHED`, `TIMED OUT`, `crashed`, `CRASH` | **Stopped**: the command ended without a decision, by an exception, a signal or a hang. That is no refusal, which is a decision in the command's own words with nothing written. | Fix the plugin. No entry can explain it, whichever version stopped. |
 | `RED cell …: FAILS` | It decided too late: something was written before it failed, or work was lost. | Fix the plugin. No entry can explain it either. |
-| `RED rows: never right` | With sample rows or a page: a row was added twice, is gone, was changed, is under another row than the App Spec says, or is not there and nothing says so; or another person's page was written over unasked. | Fix the plugin. No entry can explain it, also where the released version does the same. |
+| `RED rows: never right` | With sample rows or a page: a row was added twice, is gone, was changed, is under another row or has another value than the App Spec says, or is not there and nothing says so; a command says that nothing was written and had sent a write; another person's page was written over unasked; or a fault the scenario plans was not met, so it showed nothing. | Fix the plugin. No entry can explain it, also where the released version does the same. |
 | `stale`, `explains nothing` | An entry has nothing left to explain. | Delete it. |
 | `NOT COMPLETE`, `INCOMPLETE`, `INVALID`, exit 2 | **The machine or this tool**: a part is missing, hung or ran something else. It says nothing about the plugin. | Run it again. Never write an entry for it. |
 | `BASELINE …` | `released.json` is not what `main` has, or the branch is behind. | Move on (below), or update the branch. |
@@ -85,7 +85,7 @@ The short check offers `scenarios/rows.txt` in its artifact `release-differences
 `approved-changes.json` (`supersedes` names an entry there that no longer fits). A cell comes from `cell-rows.txt` into `reviewed/cells.json`, with the words of
 its one refusal; only a clean refusal can be explained. A rule that refuses specs on purpose is one row from `specs-rows.txt` in `reviewed/specs.json`, with their number and a digest of which they are.
 `rows-…-merged/rows-rows.txt` offers rows for `reviewed/rows.json`: `[reason, ["<scenario>/<command>", …], part, released, tested]`, one for a line that is new or gone, with every place it is
-at. A command that says or leaves something else than when it was reviewed is offered again, with the reasons its place had before.
+at, and a place twice where the line is there twice. A command that says or leaves something else than when it was reviewed is offered again, with the reasons its place had before.
 
 Three things are told and not red, without an entry:
 

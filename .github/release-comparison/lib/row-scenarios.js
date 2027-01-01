@@ -17,7 +17,8 @@ const table = (schemaName, displayName, more = {}) => ({
 });
 const under = (referenced, referencing, schemaName) => ({ type: 'OneToMany', referenced, referencing, lookup: { schemaName, displayName: 'Above' } });
 const below = (entity, note) => ({ $parent: { entity, match: { contoso_note: note } } });
-const row = (note, more = {}) => ({ contoso_note: note, ...more });
+// Every row has a quantity of its own, so that a value of any of them that is lost or changed is seen.
+const row = (note, more = {}) => ({ contoso_note: note, contoso_qty: [...note].reduce((n, c) => n * 7 + c.charCodeAt(0), 0) % 997, ...more });
 const named = (name, note, more = {}) => row(note, { contoso_name: name, ...more });
 const spec = (sampleData, more = {}) => ({
   schemaVersion: 2, solution: { uniqueName: 'ContosoRows', displayName: 'Contoso Rows', publisherPrefix: 'contoso' }, app: { name: 'Rows' },
@@ -57,7 +58,7 @@ function rowScenarios() {
           if (then) await then({ ...world.maker, ctx, edit: (change) => { const value = read(); change(value); write(value); } });
           world.began();
         },
-        serve: world.serve(meets), facts: (ended) => { const facts = world.facts(ended); const { wrong = [], ...rest } = more ? more(ended) : {}; return { ...facts, ...rest, wrong: [...facts.wrong, ...wrong] }; },
+        serve: world.serve(meets), facts: (ended) => { const facts = world.facts(ended, meets); const { wrong = [], ...rest } = more ? more(ended) : {}; return { ...facts, ...rest, wrong: [...facts.wrong, ...wrong] }; },
       });
       const base = () => ['--env', ENVIRONMENT, '--spec', `@${file()}`];
       const build = (name, more = {}) => step(name, 'build-model-app.js', () => [...base(), '--apply', '--publish', ...(more.rows === false ? [] : ['--sample-data']), ...(more.extra || [])], more);
@@ -89,24 +90,24 @@ function rowScenarios() {
 
     // The insert that was given up arrives after all, just before the next build's own: 412.
     ...[['parent', LOG], ['child', ENTRY], ['grandchild', LINE]].map(([what, logical]) => scenario(`rows-late-${what}`, `the insert of the ${what} rows arrives after the command gave up, just before the next one's own`, spec(THREE), ({ build, rules }) => [
-      build('given-up', { meets: [rules.onItsWay(logical)] }), build('same', { meets: [rules.arrives(logical)] }), build('same-again')])),
+      build('given-up', { meets: [rules.onItsWay(logical)] }), build('same', { meets: [rules.arrives(logical), rules.toldDuplicate(logical, '412')] }), build('same-again')])),
     // The same with a column added in between, after which the first duplicate is told as 400, SQL 2627.
     ...[['parent', LOG], ['child', ENTRY], ['grandchild', LINE]].map(([what, logical]) => scenario(`rows-late-${what}-sql`, `as rows-late-${what}, with a column added in between: the service says 400, SQL 2627`, spec(THREE), ({ build, rules }) => [
-      build('given-up', { meets: [rules.onItsWay(logical)] }), build('same', { then: newColumn(logical), meets: [rules.arrivesUnseen(logical)] }), build('same-again')])),
+      build('given-up', { meets: [rules.onItsWay(logical)] }), build('same', { then: newColumn(logical), meets: [rules.arrivesUnseen(logical), rules.toldDuplicate(logical, 'SQL 2627')] }), build('same-again')])),
 
     // Another account, which reads only its own rows, or none.
     ...[['own-rows', 'own', 'Basic', spec(THREE)], ['own-rows-waves', 'own', 'Basic', spec(WAVES)], ['no-read', 'none', '', spec(THREE)]].map(([what, see, depth, of]) => scenario(`rows-account-${what}`, `a second account that may read ${see === 'own' ? 'only its own rows' : 'no row'} runs the same command, then the first one again`, of, ({ build, rules }) => [
-      build('first'), build('second-account', { then: people(ALL, depth), meets: [rules.hides(ALL, see)] }), build('first-account-again', { then: people(ALL, null) })])),
+      build('first'), build('second-account', { then: people(ALL, depth), meets: [rules.hides(ALL, see), ...(see === 'own' ? [rules.toldDuplicate(LOG, '412')] : [])] }), build('first-account-again', { then: people(ALL, null) })])),
     scenario('rows-account-one-gone', 'a row two waves down was deleted, and an account that sees none of the rows builds', spec(WAVES), ({ build, rules }) => [
-      build('first'), build('second-account', { then: both(people(ALL, 'Basic'), ({ remove }) => remove(LOG, 'd')), meets: [rules.hides(ALL, 'own')] })]),
+      build('first'), build('second-account', { then: both(people(ALL, 'Basic'), ({ remove }) => remove(LOG, 'd')), meets: [rules.hides(ALL, 'own'), rules.toldDuplicate(LOG, '412')] })]),
 
     // Somebody renames a row.
-    ...[['child', ENTRY, 'e1', spec(THREE)], ['grandchild', LINE, 'l1', spec(THREE)]].map(([what, logical, note, of]) => scenario(`rows-renamed-${what}`, `somebody renames a ${what} row; the same command again, twice`, of, ({ build }) => [
-      build('first'), build('same', { then: ({ rename }) => rename(logical, note, 'Renamed') }), build('same-again')])),
-    scenario('rows-renamed-and-reused', 'two rows get new names, and one of them the name the other had; the same command again, twice', spec(THREE), ({ build }) => [
-      build('first'), build('same', { then: both(({ rename }) => rename(LINE, 'l1', 'Renamed'), ({ rename }) => rename(LINE, 'l2', 'L1')) }), build('same-again')]),
-    scenario('rows-renamed-and-a-column', 'a grandchild row is renamed and its table gets a column: the refusal is an SQL error', spec(THREE), ({ build }) => [
-      build('first'), build('same', { then: both(({ rename }) => rename(LINE, 'l1', 'Renamed'), newColumn(LINE)) }), build('same-again')]),
+    ...[['child', ENTRY, 'e1', spec(THREE)], ['grandchild', LINE, 'l1', spec(THREE)]].map(([what, logical, note, of]) => scenario(`rows-renamed-${what}`, `somebody renames a ${what} row; the same command again, twice`, of, ({ build, rules }) => [
+      build('first'), build('same', { then: ({ rename }) => rename(logical, note, 'Renamed'), meets: [rules.toldDuplicate(logical, '412')] }), build('same-again')])),
+    scenario('rows-renamed-and-reused', 'two rows get new names, and one of them the name the other had; the same command again, twice', spec(THREE), ({ build, rules }) => [
+      build('first'), build('same', { then: both(({ rename }) => rename(LINE, 'l1', 'Renamed'), ({ rename }) => rename(LINE, 'l2', 'L1')), meets: [rules.toldDuplicate(LINE, '412')] }), build('same-again')]),
+    scenario('rows-renamed-and-a-column', 'a grandchild row is renamed and its table gets a column: the refusal is an SQL error', spec(THREE), ({ build, rules }) => [
+      build('first'), build('same', { then: both(({ rename }) => rename(LINE, 'l1', 'Renamed'), newColumn(LINE)), meets: [rules.toldDuplicate(LINE, 'SQL 2627')] }), build('same-again')]),
 
     // The build that is still running, or died: the first wave is there and no other.
     scenario('rows-half-there', 'a build that died after its first wave of rows; the same command by the same person, twice', spec(WAVES), ({ build, inserts, rules }) => [

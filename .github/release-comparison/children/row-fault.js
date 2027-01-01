@@ -21,6 +21,13 @@ const FAULTS = {
   'without-ids': { sends: targets((rows) => rows.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => !/^contoso_\w+id$/.test(k))))) },
   // Every row of an insert is put under the parent of the first one that has one.
   'one-parent': { sends: targets((rows) => { const bind = rows.flatMap((row) => Object.entries(row).filter(([k]) => k.endsWith('@odata.bind')))[0]; return bind ? rows.map((row) => (row[bind[0]] ? { ...row, [bind[0]]: bind[1] } : row)) : rows; }) },
+  // A value of a row is another one than the App Spec has.
+  'another-quantity': { sends: targets((rows) => rows.map((row) => ({ ...row, contoso_qty: 0 }))) },
+  'another-code': { sends: targets((rows) => rows.map((row) => (row.contoso_code ? { ...row, contoso_code: `${row.contoso_code}-x` } : row))) },
+  // A write goes out first, and then the command does, and says, what it always did.
+  'writes-first': { before: () => new Promise((resolve, reject) => { const r = https.request(new URL('/api/data/v9.0/PublishXml', args[args.indexOf('--env') + 1]), { method: 'POST', headers: { 'content-type': 'application/json' } }, (answer) => { answer.resume(); answer.on('end', resolve); }); r.on('error', reject); r.end(JSON.stringify({ ParameterXml: '<importexportxml><entities/></importexportxml>' })); }) },
+  // One line is said twice.
+  'says-twice': { twice: /Operation completed with/ },
   'no-parent': { sends: targets((rows) => rows.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => !k.endsWith('@odata.bind'))))) },
   // One row of an insert is not sent, and counted all the same.
   'one-less': { sends: targets((rows) => rows.slice(1)), reads: (path, body) => { if (!INSERT.test(path)) return null; const read = JSON.parse(body); return read.Ids ? JSON.stringify({ ...read, Ids: ['00000000-0000-4000-8000-000000000000', ...read.Ids] }) : null; } },
@@ -32,7 +39,7 @@ const FAULTS = {
   silent: { quiet: true },
   crashes: { throws: true },
 };
-const { sends = () => null, reads = () => null, adds = [], quiet = false, throws = false } = FAULTS[fault] || (() => { throw new Error(`no fault is named ${fault}`); })();
+const { sends = () => null, reads = () => null, adds = [], quiet = false, throws = false, twice = null, before = null } = FAULTS[fault] || (() => { throw new Error(`no fault is named ${fault}`); })();
 
 const real = https.request;
 https.request = function altered(...given) {
@@ -77,7 +84,9 @@ https.request = function altered(...given) {
   return request;
 };
 if (quiet) for (const stream of [process.stdout, process.stderr]) { const write = stream.write.bind(stream); stream.write = (chunk, ...more) => write(String(chunk).split('\n').filter((line) => !/WARNING|"added"/.test(line)).join('\n'), ...more); }
+if (twice) for (const stream of [process.stdout, process.stderr]) { const write = stream.write.bind(stream); stream.write = (chunk, ...more) => write(String(chunk).replace(/[^\n]+\n/g, (line) => (twice.test(line) ? line + line : line)), ...more); }
 if (throws) throw new TypeError('planted');
 
 process.argv = [process.argv[0], script, ...args, ...adds.filter((x) => !args.includes(x))];
-Module.runMain();
+if (before) before().then(() => Module.runMain(), (error) => { throw error; });
+else Module.runMain();

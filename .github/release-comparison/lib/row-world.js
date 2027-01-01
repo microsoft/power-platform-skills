@@ -9,6 +9,9 @@
 //
 // Every sample row of the scenarios has a note that no other row of its table has, and a row an insert made is known by the note that was sent for it: it is the
 // same one after somebody renames it, or gives it a name in the App Spec, and WRONG (below) needs no version's word.
+//
+// A PLANNED FAULT (a lost answer, a hidden row, a duplicate told one way or the other) says of itself whether the step met it: the version under test has to, or the scenario
+// showed nothing (`met`, and WRONG).
 const API = /^.*?\/api\/data\/v9\.\d/;
 const CREATE_MULTIPLE = /^\/([a-z_]\w*)\/Microsoft\.Dynamics\.CRM\.CreateMultiple$/;
 const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -52,6 +55,8 @@ function createRowWorld({ specOf }) {
   }
 
   // --- what a step's requests meet ------------------------------------------------------------------------------------------------------------
+  /** A fault a step plans, in words, and whether its requests met it: `does(q, hit)` answers or not, and calls `hit` where it did its part. */
+  const planned = (what, does) => { const rule = (q) => does(q, () => { rule.hits += 1; }); return Object.assign(rule, { what, hits: 0, met: () => rule.hits > 0 }); };
   /** `serve` of a step (lib/chain.js): each rule may answer a request; the first that does wins, and the service answers the rest. */
   const serve = (rules) => async (request, ctx) => {
     org = ctx.org;
@@ -60,41 +65,49 @@ function createRowWorld({ specOf }) {
     return send(request);
   };
   const inserts = (logical) => ({ method, path }) => method === 'POST' && path === `/${setOf(logical)}/Microsoft.Dynamics.CRM.CreateMultiple`;
-  const nth = (is, n, what) => { let seen = 0; return (q) => (is(q) && (seen += 1) === n ? what(q) : null); };
+  const nth = (said, is, n, what) => { let seen = 0; return planned(said, (q, hit) => { if (!is(q) || (seen += 1) !== n) return null; hit(); return what(q); }); };
   let held = null;
   const rules = {
     /** The insert is done, and its answer lost. */
-    answerLost: (logical, n = 1) => nth(inserts(logical), n, async ({ request }) => { await send(request); return RESET; }),
+    answerLost: (logical, n = 1) => nth(`the answer to insert ${n} of ${logical} is lost`, inserts(logical), n, async ({ request }) => { await send(request); return RESET; }),
     /** The insert is on its way when the command gives up; `arrives` lets it in just before the next one, and `arrived` before a step begins. */
-    onItsWay: (logical, n = 1) => nth(inserts(logical), n, ({ request }) => { held = request; return RESET; }),
-    arrives: (logical) => nth(inserts(logical), 1, async () => { await landHeld(); return null; }),
+    onItsWay: (logical, n = 1) => nth(`insert ${n} of ${logical} is on its way when the command gives up`, inserts(logical), n, ({ request }) => { held = request; return RESET; }),
+    arrives: (logical) => nth(`that insert arrives just before the next one of ${logical}`, inserts(logical), 1, async () => { await landHeld(); return null; }),
     /** The same, and a column is added after it arrived: the next insert is the first since. */
-    arrivesUnseen: (logical) => nth(inserts(logical), 1, async () => { await landHeld(); columnsAt.set(setOf(logical), -1); return null; }),
+    arrivesUnseen: (logical) => nth(`that insert arrives just before the next one of ${logical}, and the table got a column`, inserts(logical), 1, async () => { await landHeld(); columnsAt.set(setOf(logical), -1); return null; }),
     /** Refused outright, nothing done. */
-    refused: (is, code = 504, body = '') => (q) => (is(q) ? { statusCode: code, headers: {}, body } : null),
-    refusedAt: (is, n, answer) => nth(is, n, () => answer),
+    refused: (is, code = 504, body = '') => planned(`refused: ${code}`, (q, hit) => { if (!is(q)) return null; hit(); return { statusCode: code, headers: {}, body }; }),
+    refusedAt: (is, n, answer) => nth(`refused at number ${n}: ${answer.statusCode}`, is, n, () => answer),
+    /** What an insert has to be told, by what it WAS answered (the chain's requests): that its rows are there already, as 412 or as an SQL error. */
+    toldDuplicate: (logical, how) => Object.assign(() => null, {
+      what: `an insert of ${logical} is told that a row is there, as ${how}`,
+      met: (requests) => requests.some((r) => r.where.endsWith(`/${setOf(logical)}/Microsoft.Dynamics.CRM.CreateMultiple`) && (how === '412' ? r.status === 412 && /0x80040237/.test(r.error) : r.status === 400 && /Sql Number: 2627/.test(r.error))),
+    }),
     /** Another account: `see` is 'own' (its own rows) or 'none'. It reads what it made itself in this step. */
-    hides: (logicals, see) => async ({ request, path, method }) => {
+    hides: (logicals, see) => planned(`rows are hidden from the account: it sees ${see === 'none' ? 'none' : 'its own'}`, async ({ request, path, method }, hit) => {
       const read = method === 'GET' && /^\/([a-z_]\w*)(?:\(([^)]*)\))?(?:\?|$)/.exec(path);
       const logical = read && logicals.find((name) => setOf(name) === read[1]);
       if (!logical) return null;
-      if (see === 'none') return refusal(403, '0x80040220', 'Principal user is missing the read privilege');
+      if (see === 'none') { hit(); return refusal(403, '0x80040220', 'Principal user is missing the read privilege'); }
       const mine = (id) => made.has(bare(id)) && made.get(bare(id)).step === step;
-      if (read[2] !== undefined) { const id = bare(read[2]); return mine(id) ? null : org.rowsOf(read[1]).has(id) ? refusal(403, '0x80048306', 'Principal user does not have ReadAccess') : refusal(404, '0x80040217', 'Does Not Exist'); }
+      if (read[2] !== undefined) { const id = bare(read[2]); if (mine(id)) return null; hit(); return org.rowsOf(read[1]).has(id) ? refusal(403, '0x80048306', 'Principal user does not have ReadAccess') : refusal(404, '0x80040217', 'Does Not Exist'); }
       const answer = await org.request(request);
       const body = JSON.parse(answer.body);
       const { id } = org.infoOfSet(read[1]);
+      const all = body.value.length;
       body.value = body.value.filter((row) => mine(row[id]));
+      if (body.value.length < all) hit();
       if (body['@odata.count'] !== undefined) body['@odata.count'] = body.value.length;
       return json(answer.statusCode, body);
-    },
+    }),
     /** Every key of the table is answered with this state of its index. */
-    keyIndex: (logical, state) => async ({ request, path, method }) => {
+    keyIndex: (logical, state) => planned(`the index of a key of ${logical} is ${state}`, async ({ request, path, method }, hit) => {
       if (method !== 'GET' || !path.toLowerCase().startsWith(`/entitydefinitions(logicalname='${logical}')/keys`)) return null;
       const answer = await org.request(request);
       const body = JSON.parse(answer.body);
+      if (body.value.length) hit();
       return json(answer.statusCode, { ...body, value: body.value.map((key) => ({ ...key, EntityKeyIndexStatus: state })) });
-    },
+    }),
   };
   async function landHeld() {
     if (!held) throw new Error('no insert was on its way');
@@ -126,9 +139,12 @@ function createRowWorld({ specOf }) {
   // --- what is on the service --------------------------------------------------------------------------------------------------------------------
   const tables = () => specOf().entities.map((e) => e.schemaName).filter((name) => org.metadata.tables.has(name));
   const parentOf = (row) => { const at = Object.entries(row).find(([k, v]) => /^_contoso_\w+_value$/.test(k) && v); return at ? bare(at[1]) : null; };
+  // Every column a fixture sets is in a row's text, so that a value no command may touch cannot change unseen.
   const nameOf = (row) => `${row.contoso_name ? `"${row.contoso_name}"` : '(no name)'} ${row.contoso_note}`;
+  const VALUES = { contoso_qty: 'quantity', contoso_code: 'code', contoso_added: 'added' };
+  const valuesOf = (row) => Object.entries(VALUES).filter(([column]) => row[column] !== undefined && row[column] !== null).map(([column, name]) => ` ${name} ${JSON.stringify(row[column])}`).join('');
   const holder = (id) => tables().map((name) => org.rowsOf(setOf(name)).get(id)).find(Boolean);
-  const textOf = (row) => { const up = parentOf(row); return `${nameOf(row)}${up ? ` under ${nameOf((holder(up) || { data: { contoso_note: '(a row that is gone)' } }).data)}` : ''}`; };
+  const textOf = (row) => { const up = parentOf(row); return `${nameOf(row)}${valuesOf(row)}${up ? ` under ${nameOf((holder(up) || { data: { contoso_note: '(a row that is gone)' } }).data)}` : ''}`; };
   const texts = () => new Map(tables().flatMap((name) => [...org.rowsOf(setOf(name))].map(([id, row]) => [id, `${name}: ${textOf(row.data)}`])));
 
   /** The rows there, a line each kind, sorted: `contoso_log: (no name) a x2`. */
@@ -139,8 +155,10 @@ function createRowWorld({ specOf }) {
   }
 
   /** What is wrong on the service after a step, whatever the command said: no reviewed entry can explain one of these in the version under test. */
-  function wrong({ exit, stderr }) {
-    const out = [];
+  function wrong({ exit, stderr, stdout = '', requests = [] }, meets) {
+    const out = meets.filter((rule) => !rule.met(requests)).map((rule) => `a planned fault was not met, so this showed nothing of it: ${rule.what}`);
+    const writes = requests.filter((r) => r.write).length;
+    if (exit !== 0 && writes && /Nothing was written/i.test(`${stderr}\n${stdout}`)) out.push(`it says that nothing was written, and sent ${writes} write(s)`);
     const spec = specOf();
     const now = texts();
     for (const [id, text] of before) if (!now.has(id)) out.push(`a row that was there is gone: ${text}`); else if (now.get(id) !== text) out.push(`a row that was there was changed: ${text} became ${now.get(id)}`);
@@ -150,6 +168,12 @@ function createRowWorld({ specOf }) {
       for (const [, { note }] of alive(set)) count.set(note, (count.get(note) || 0) + 1);
       for (const [note, n] of count) if (n > 1) out.push(`a sample row was added ${n} times: ${logical} ${note}`);
       const sample = (spec.sampleData || {})[logical] || [];
+      for (const [id, m] of alive(set)) {
+        const asked = m.step === step && sample.find((r) => r.contoso_note === m.note);
+        if (m.step === step && !asked) out.push(`a row was added that the App Spec does not have: ${logical} ${m.note}`);
+        // As it was added: what was there before is compared with itself, above.
+        for (const [column, value] of asked ? Object.entries(asked) : []) if (!column.startsWith('$') && org.rowsOf(set).get(id).data[column] !== value) out.push(`a row was added with another value than the App Spec says: ${logical} ${m.note}, ${column} is ${JSON.stringify(org.rowsOf(set).get(id).data[column])}`);
+      }
       for (const row of sample) {
         const mine = alive(set).filter(([, m]) => m.note === row.contoso_note);
         const there = [...org.rowsOf(set).values()].some(({ data }) => data.contoso_note === row.contoso_note);
@@ -171,7 +195,11 @@ function createRowWorld({ specOf }) {
     begin: (ctx) => { org = ctx.org; step += 1; },
     /** After what is done between two commands: what a step may not take away starts here. */
     began: () => { before = texts(); },
-    facts: (ended) => ({ server: rows(), wrong: wrong(ended) }),
+    /** `meets`: the rules of the step. `wrote`, of a command that ended badly: whether it had sent a write by then. */
+    facts: (ended, meets = []) => ({
+      server: rows(), wrong: wrong(ended, meets), ...(ended.exit === 0 ? {} : { wrote: ended.requests.some((r) => r.write) ? 'stopped after it wrote' : 'stopped before it wrote' }),
+      ...(meets.length ? { met: meets.map((rule) => `${rule.what}: ${rule.met(ended.requests) ? 'yes' : 'NO'}`) } : {}),
+    }),
   };
 }
 

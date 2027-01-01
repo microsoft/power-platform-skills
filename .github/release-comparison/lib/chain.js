@@ -23,7 +23,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Runs a chain. `steps` are { id, tree, script, args(ctx), before?(ctx), check?(ctx) -> what is wrong now, cut?, service?: 'data-fix',
- * plugin?: 'pcf', timeoutMs?, serve?(request, ctx) -> the answer in the fake's place, facts?({ ctx, exit, stderr }) -> what is kept of its end };
+ * plugin?: 'pcf', timeoutMs?, serve?(request, ctx) -> the answer in the fake's place, facts?({ ctx, exit, stderr, requests }) -> what is kept of its end };
  * `args` and `before` are called when the step is about to start, with
  * ctx = { run, app, org, dataFix, steps: <the ended ones> }. Answers { steps, problems, run facts } — each step with its exit, output, requests,
  * and the environment and folder before and after it.
@@ -78,7 +78,7 @@ async function runChain(v, { id, steps, seed }) {
       stdout: read(`step-${n}.out`).toString('utf8'), stderr: read(`step-${n}.err`).toString('utf8'),
       requests: step.requests, writes: step.requests.filter((r) => r.write), unexpected, cut: step.cut || null, cutFired: step.cutFired,
       faults: step.check && ended.status === 0 ? step.check(ctx) : [],
-      facts: step.facts ? step.facts({ ctx, exit: ended.status, stderr: read(`step-${n}.err`).toString('utf8') }) : null,
+      facts: step.facts ? step.facts({ ctx, exit: ended.status, stderr: read(`step-${n}.err`).toString('utf8'), requests: step.requests }) : null,
       folderBefore: step.folderBefore, folderAfter: folder(), before: step.environmentBefore, after: environment(),
     });
     // Windows reports a process another one ended as exit 1 with no signal, so what counts is that this file ended it.
@@ -161,6 +161,7 @@ async function runChain(v, { id, steps, seed }) {
     }
     const given = await respond();
     entry.status = given.statusCode;
+    if (given.statusCode >= 400) entry.error = String(given.body || '').slice(0, 600);
     return given;
   }
 

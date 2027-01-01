@@ -76,12 +76,13 @@ test('specs only the released version accepts are one group for each thing said,
 });
 
 test('sample rows: what another version leaves needs a reason for exactly that, and rows added twice are red whatever a list says', () => {
-  const { differencesOf, verdictOf, redsOf, saysOf } = require(path.join(TOOL, 'rows.js'));
+  const { catalogue, differencesOf, verdictOf: verdict, redsOf, saysOf } = require(path.join(TOOL, 'rows.js'));
+  const verdictOf = (runs, held) => verdict(runs, held, { commands: new Map([['s', ['same']]]) });
   const { rowScenarios } = require(path.join(TOOL, 'lib', 'row-scenarios.js'));
   const step = (more) => ({ id: 'same', exit: 0, stopped: null, says: ['done'], server: ['contoso_log: a'], wrong: [], ...more });
   const run = (was, is, more = {}) => [{ id: 's', released: { id: 's', label: 'P', problems: [], steps: [step(was)] }, tested: { id: 's', label: 'T', problems: [], steps: [step(is)], ...more } }];
   const reasons = { meant: { why: 'planted by this test', affected: 'no one', changelog: null, test: 'this one' } };
-  const reds = (runs, rows = [], held = reasons) => redsOf(verdictOf(runs, { reasons: rows.length ? held : {}, rows }));
+  const reds = (runs, rows = [], held = reasons) => { const v = verdictOf(runs, { reasons: rows.length ? held : {}, rows }); return [...v.invalid, ...redsOf(v)]; };
   const twice = { server: ['contoso_log: a x2'], wrong: ['a sample row was added 2 times: a'] };
   const [ONE, TWO] = ['contoso_log: a', 'contoso_log: a x2'];
   // What explains that lines are there no longer, and others are now.
@@ -93,13 +94,16 @@ test('sample rows: what another version leaves needs a reason for exactly that, 
     ['added twice, explained', reds(run({}, twice), row(ONE, TWO)), /^never right: s\/same: a sample row was added 2 times/], ['added twice by both versions', reds(run(twice, twice)), /^never right: /],
     ['no reason', reds(run(twice, {})), /^not reviewed: server of s\/same: no longer: contoso_log: a x2\n/], ['a reason for another value', reds(run(twice, {}), row('contoso_log: a x3', ONE)), /^not reviewed: .*\n.*explains nothing/s],
     ['a reason in no words', reds(run(twice, {}), row(TWO, ONE), { meant: { why: '?' } }), /has no reason/], ['a scenario that is gone', reds(run({}, {}), row(TWO, ONE, 'gone/same')), /explains nothing/],
-    ['a command that is not there', reds(run({}, {}, { steps: [] })), /^not reviewed: exit of s\/same: no longer: 0/], ['a crash of the released version', reds(run({ stopped: 'it crashed' }, {})), /^never right: P s\/same: it crashed/],
+    ['a command that is not there', reds(run({}, {}, { steps: [] })), /^T s: its commands were "", and the scenario has "same"/], ['one that is not the scenario\'s', reds(run({ id: 'other' }, { id: 'other' })), /^P s: its commands were "other".*\nT s: its commands were "other"/],
+    ['a line said once more than was reviewed', reds(run({}, { server: [ONE, TWO, TWO] }), [['meant', ['s/same'], 'server', null, TWO]]), /^not reviewed: server of s\/same: now: contoso_log: a x2$/], ['a line reviewed twice and said once', reds(run({}, { server: [ONE, TWO] }), [['meant', ['s/same', 's/same'], 'server', null, TWO]]), /^list: meant explains nothing/], ['a crash of the released version', reds(run({ stopped: 'it crashed' }, {})), /^never right: P s\/same: it crashed/],
   ]) assert.match(found.join('\n'), said, title);
   assert.deepEqual([verdictOf(run({}, {}, { problems: ['the fake does not model it'] }), {}).invalid.length, verdictOf([{ id: 's', released: run({}, {})[0].released }], {}).invalid.length], [1, 1], 'what was not measured');
   const offered = verdictOf(run(twice, { says: ['other'] }), { reasons, rows: row('contoso_log: a x3', ONE) }).offered;
   assert.deepEqual(offered.map(({ row: [, places, part], was }) => [places, part, was]), [[['s/same'], 'says', []], [['s/same'], 'says', []], [['s/same'], 'server', ['meant']]], 'a value that moved on is offered with the reason its place had');
   assert.deepEqual(saysOf({ stderr: '  [1/2] table contoso_log\n  [2/2] 2 record(s) -> contoso_log\nWARNING: row 11111111-2222-4333-8444-555555555555\n', stdout: '{"ok":true,"created":{"records":{"contoso_log":["x","y"]}}}' }).map((line) => line.replace(/row .*/, 'row')), ['2 record(s) -> contoso_log', 'WARNING: row', '{"ok":true,"records":{"contoso_log":2}}']);
   const ids = rowScenarios().map((s) => s.id);
+  const all = ids.map((id) => ({ id, ...Object.fromEntries([['released', 'P'], ['tested', 'T']].map(([side, label]) => [side, { id, label, problems: [], steps: catalogue().get(id).map((one) => step({ id: one })) }])) }));
+  assert.deepEqual([verdict(all, {}).invalid, verdict(all.slice(1), {}).invalid, verdict(all.slice(1), {}, { whole: false }).invalid], [[], [`${ids[0]} did not run`], []], 'a whole run is every scenario');
   assert.deepEqual([new Set(ids).size, lists.reviewed('rows').rows.flatMap(([, places]) => places).filter((at) => !ids.includes(at.split('/')[0]))], [ids.length, []]);
 });
 
@@ -374,7 +378,7 @@ test('the parts of a run are put together and judged only when they are one whol
       write(`judged/${which}-c-merged/${name}-recordings.json`, { sides: [recorded('a', id), recorded(which === 'surface' ? line : 'a', id)] });
     }
     const tree = { plugin: PLUGIN_ROOT, pcf: path.join(REPO_ROOT, 'plugins', 'pcf') };
-    return rejudge(path.join(root, 'judged'), { versions: () => ({ P: { ...tree, commit: lists.released.commit }, T: tree, helper: () => differential }), lists: held });
+    return rejudge(path.join(root, 'judged'), { versions: () => ({ P: { ...tree, commit: lists.released.commit }, T: tree, helper: () => differential }), lists: held, commands: new Map([['s', ['one']]]) });
   };
   assert.deepEqual([await run(), await run({ line: 'b' }), await run({ head: { ...said, verify: { ...said.verify, crashed: { s1: 'x is undefined' } } } })], [0, 1, 1], 'a good run; one more line; a crash');
   const rows = { ...NONE, windows: lists.entriesOf([['meant', ['preview'], 'stdout', 'removed', 'a', 1], ['meant', ['preview'], 'stdout', 'added', 'b', 1]], { meant: { why: 'planted by this test', affected: 'no one', changelog: null, test: 'this one' } }, 1) };
