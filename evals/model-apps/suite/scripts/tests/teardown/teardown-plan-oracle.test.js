@@ -15,7 +15,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { onRoute } = require('../helpers/guarded-route.js');
-const { recordWithoutKnownLookups, firstReadOf, refusedAtFirstRead, recordWithoutPreflight, assertRefusedInPreflight } = require('../helpers/known-lookups.js');
+const { recordWithoutKnownLookups, firstReadOf, refusedAtFirstRead, recordWithoutPreflight } = require('../helpers/known-lookups.js');
 
 const { CASES, runCase, goldenFile, recordText, recordDifferences, fileEffectProblems, approvedRecord, approvedFile, approvedPin } = oracle;
 const golden = (name) => JSON.parse(fs.readFileSync(goldenFile(name), 'utf8'));
@@ -35,9 +35,8 @@ for (const name of Object.keys(CASES)) {
     // Where the preview succeeds, the pages it would delete are exactly the apply's resolver's on the same inputs: it may refuse, never under-report.
     const ran = await runCase(CASES[name], { root, membership: true });
     if (ran.skipped) { t.skip(ran.skipped); return; }
-    // Every read refused: the run is refused at the first question of its preflight, sent as often as the golden's first read was.
-    if (name === 'unauthorized') { assertRefusedInPreflight(ran.record, approved.record); return; }
-    ran.record = recordWithoutPreflight(ran.record);
+    // Without the preflight's reads (engine/teardown/preflight.js), which the goldens are older than; a preview that could not read its pages makes none.
+    if (ran.record.exit === 0) ran.record = recordWithoutPreflight(ran.record);
     // The approved record is today's route's; on a guarded one the plan moves the page manifest last (helpers/guarded-route.js).
     // The goldens are older than the session's list of platform tables' collection names, whose lookups are no longer sent.
     // `unauthorized` was refused at such a lookup, so it is refused at the read the lookup was for.

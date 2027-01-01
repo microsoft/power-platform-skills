@@ -46,25 +46,41 @@ function recordWithout(record, isTaken) {
   return { ...record, headerSets: Object.fromEntries([...names].map(([was, now]) => [now, record.headerSets[was]])), requests, sockets: runs.map(({ line, n }) => `${n} \u00d7 ${line}`) };
 }
 
-// What a teardown asks before its first step (engine/teardown/preflight.js): whether its app, in both layers, and its solution are managed, and whether each
+// What a teardown asks before its first step (engine/teardown/preflight.js): whether its app and its solution are managed, and whether each
 // table with a main form of the spec is one it deletes. The teardown-plan goldens are older than these reads.
-const PREFLIGHT = /\/(?:solutions|appmodules(?:\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?)\?(?:\$|%24)select=(?:solutionid|appmoduleid),uniquename,ismanaged(?:&|%26)|EntityDefinitions\(LogicalName=(?:'|%27)\w+(?:'|%27)\)\?(?:\$|%24)select=LogicalName(?:,|%2C)IsCustomEntity(?:,|%2C)IsManaged/;
+// The solution step's own find asks for the same columns, and for one row ($top).
+const PREFLIGHT = /\/(?:solutions|appmodules(?:\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?)\?(?:\$|%24)select=(?:solutionid|appmoduleid),uniquename,ismanaged(?:&|%26)(?!.*(?:\$|%24)top=)|EntityDefinitions\(LogicalName=(?:'|%27)\w+(?:'|%27)\)\?(?:\$|%24)select=LogicalName(?:,|%2C)IsCustomEntity(?:,|%2C)IsManaged/;
 const isPreflightRead = (text) => typeof text === 'string' && PREFLIGHT.test(text);
-/** A teardown-plan record of today without those reads, which must be there and come first. */
-function recordWithoutPreflight(record) {
-  const asked = record.requests.filter(isPreflightRead).length;
-  if (record.requests.length && (asked < 3 || !record.requests.slice(0, asked).every(isPreflightRead))) throw new Error(`the record does not begin with the preflight's reads:\n${record.requests.join('\n')}`);
-  return recordWithout(record, isPreflightRead);
+/**
+ * A run's requests without those reads, which must be there - the app and the solution at least - and come one after the other, after the look for the app's
+ * pages and before the first delete. `textOf` is where a request says what it is.
+ */
+function withoutFirstLook(requests, textOf = (request) => request) {
+  const isOne = (request) => isPreflightRead(textOf(request));
+  const from = requests.findIndex(isOne);
+  const asked = requests.filter(isOne).length;
+  const text = () => requests.map((request) => textOf(request)).join('\n');
+  if (asked < 2 || !requests.slice(from, from + asked).every(isOne)) throw new Error(`the preflight's reads are not there together:\n${text()}`);
+  return [...requests.slice(0, from), ...requests.slice(from + asked)];
 }
-
-/** That a record of today is a preview refused at the preflight's first question, where the older `was` failed at its first read. */
-function assertRefusedInPreflight(record, was) {
-  const said = JSON.parse(record.stdout);
-  assert.deepEqual([record.exit, said.ok, said.dryRun, said.errors.length], [1, false, true, 1]);
-  assert.match(said.errors[0].message, /^Whether app '\w+' is an installed product could not be read \(HTTP 401 from \S+\/appmodules: .*\)\. Nothing was deleted\. Run the teardown again\.$/);
-  assert.ok(said.plan.length === JSON.parse(was.stdout).plan.length && said.plan.every((label) => / \((?:kept|not attempted) \u2014 the teardown was refused\)$/.test(label)), said.plan.join('\n'));
-  assert.equal(record.requests.length, was.requests.length, 'one read, sent again as often');
-  assert.ok(record.requests.every((line) => line === record.requests[0] && isPreflightRead(line)), record.requests.join('\n'));
+/**
+ * A list of texts that name requests, in any order, as a teardown sent them before it had a first look: without that look's reads, which must be exactly `looks`
+ * many, and with the finds of the app and of the solution as they were, before they asked whether theirs is managed. For each of `tables`, the read and the write
+ * are added that made the table's other main form the default again before the app's own went, which a teardown no longer does. So what was recorded then still
+ * holds everything else: each write, its place and its number.
+ */
+function asBeforeFirstLook(lines, looks, tables = []) {
+  const taken = lines.filter(isPreflightRead);
+  if (taken.length !== looks) throw new Error(`${taken.length} reads of the first look, not ${looks}:\n${taken.join('\n')}`);
+  const handed = tables.flatMap((table) => [`GET /systemforms?$select=formid,formactivationstate,isdefault&$filter=objecttypecode eq '${table}' and type eq 2&$top=50`, 'PATCH /systemforms(G)']);
+  return [...handed, ...lines].filter((line) => !isPreflightRead(line)).map((line) => line
+    .replace('$select=appmoduleid,name,appmoduleidunique,ismanaged&', '$select=appmoduleid,name,appmoduleidunique&')
+    .replace(/(\/solutions\?\$select=solutionid,uniquename),ismanaged(&.*&\$top=1)/, '$1$2'));
+}
+/** A teardown-plan record of today without those reads. */
+function recordWithoutPreflight(record) {
+  if (record.requests.length) withoutFirstLook(record.requests);
+  return recordWithout(record, isPreflightRead);
 }
 
 /** The first request of a record that is not such a lookup: `{ request, headers }`. */
@@ -101,4 +117,4 @@ function callsWithout(calls, isTaken) {
   return calls.filter((call) => numbers.get(call.o) !== null).map((call) => (numbers.has(call.o) ? { ...call, o: numbers.get(call.o) } : call));
 }
 
-module.exports = { callsWithoutPreflight, isPreflightRead, recordWithoutPreflight, assertRefusedInPreflight, firstReadOf, refusedAtFirstRead, isKnownLookup, withoutKnownLookups, recordWithoutKnownLookups, callsWithoutKnownLookups };
+module.exports = { withoutFirstLook, asBeforeFirstLook, callsWithoutPreflight, isPreflightRead, recordWithoutPreflight, firstReadOf, refusedAtFirstRead, isKnownLookup, withoutKnownLookups, recordWithoutKnownLookups, callsWithoutKnownLookups };

@@ -82,10 +82,11 @@ test('the preview keeps the command line\'s schedule: no promise turn is added b
   assert.equal(result.dryRun, true);
   assert.ok(result.plan.some((line) => line.includes(`${RECEIPTED} "Detail" (would delete)`)), result.plan.join('\n'));
   assert.ok(result.plan.some((line) => line.includes(`${OTHER} "Contoso Draft" (kept`)), result.plan.join('\n'));
-  // Counted from the preview's first read of its own: the answers of the preflight (engine/teardown/preflight.js) take 18 turns here before it, and the app is found for them.
-  const [first, ...marks] = ticker.marks;
-  assert.match(first, /^resolve:app@/);
-  assert.deepEqual(marks.map((mark) => mark.replace(/@(\d+)$/, (_, turn) => `@${turn - 18}`)), EXPECTED_MARKS);
+  // Without the answers of the preflight (engine/teardown/preflight.js), which come after the look at the workspace's records and take 14 turns here; the app is
+  // found for them.
+  const look = ticker.marks.findIndex((mark) => mark.startsWith('resolve:app@'));
+  assert.ok(look >= 0);
+  assert.deepEqual([...ticker.marks.slice(0, look), ...ticker.marks.slice(look + 1).map((mark) => mark.replace(/@(\d+)$/, (_, turn) => `@${turn - 14}`))], EXPECTED_MARKS);
 });
 
 // Measured on the command line's preview before any of its code moved.

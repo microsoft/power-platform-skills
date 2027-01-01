@@ -16,7 +16,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { recordPlan, planBuilds, runPlanInNode } = require('../helpers/teardown-plan-replay.js');
-const { isPreflightRead } = require('../helpers/known-lookups.js');
 const { hostAnswering } = require('../helpers/app-read-replay.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { storedName, storedPath, copyFixture } = require('../helpers/digest-fixture-names.js');
@@ -29,6 +28,7 @@ const { createNodeClock } = require('../../../../../../plugins/model-apps/script
 // The cases plan over builds made once for the file (helpers/teardown-plan-replay.js planBuilds): a dry run changes nothing there.
 const BUILDS = planBuilds(makeTempDir('teardown-plan-engine-builds-'));
 
+const { isPreflightRead } = require('../helpers/known-lookups.js');
 const GOLDEN_DIR = path.join(SORTED_TESTS_DIR, 'golden', 'teardown-plan-oracle');
 const RELEASED = path.join(SORTED_TESTS_DIR, 'fixtures', 'teardown-plan-released');
 const PAGES_STEP = 'generative pages proven for this app';
@@ -58,7 +58,7 @@ async function bothPlans(t, name, options = {}) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const recorded = await recordPlan(name, { builds: BUILDS, root, ...(options.workspace ? { workspace: options.workspace } : {}) });
   if (recorded.skipped) return { skipped: recorded.skipped };
-  const answering = hostAnswering(recorded.sent);
+  const answering = hostAnswering(recorded.sent, recorded.sent.filter(options.asked || (() => true)));
   const { answer, warnings } = await runPlanInNode(answering, recorded, { diagnostics: 'full', ...(options.records ? { records: options.records(recorded) } : {}) });
   return { root, recorded, answering, answer, warnings };
 }
@@ -118,6 +118,7 @@ for (const name of ['no-workspace', 'no-workspace-navigated']) {
 test('a record retired between the listing and its read is skipped, as the command line skips it', async (t) => {
   let retired = null;
   const ran = await bothPlans(t, 'pages', {
+    asked: (sent) => isPreflightRead(sent.url), // with no page to look up, only what every plan asks (engine/teardown/preflight.js)
     records: (recorded) => (port) => Object.freeze({
       ...port,
       read: (name) => {
@@ -130,6 +131,7 @@ test('a record retired between the listing and its read is skipped, as the comma
   const empty = golden('empty-workspace');
   const { answer } = ran;
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
+  assert.deepEqual(ran.answering.offOrder, []);
   assert.equal(`${JSON.stringify(withoutLines(answer.result))}\n`, empty.stdout, 'the plan of a workspace with no record of the page');
 });
 
@@ -167,7 +169,7 @@ test('a receipt that loses its link once opened fails the preview, though the en
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
   assert.equal(answer.result.ok, false, JSON.stringify(answer.result.plan));
   assert.deepEqual(answer.result.errors, [{ step: PAGES_STEP, message: 'the page-ownership records could not be listed (not a plain file)' }]);
-  assert.equal(answering.sentCount() - recorded.sent.filter((s) => isPreflightRead(s.url)).length, 0, 'the preview stops at the pages step, with only the preflight read');
+  assert.equal(answering.sentCount(), 0, 'the preview stops at the pages step');
 });
 
 // A listing or a record the host is DENIED (EACCES, injected deterministically on every platform) fails the preview on both
@@ -310,7 +312,7 @@ for (const [label, spell] of SPELLINGS) for (const [store, records] of Object.en
     assert.equal(stored.length, 1, JSON.stringify(stored));
     assert.equal(receiptNameKind(stored[0]), 'alias', `the folder holds ${JSON.stringify(stored[0])}`);
     if (stored[0] !== variant) t.diagnostic(`${label}: this volume stored ${JSON.stringify(variant)} as ${JSON.stringify(stored[0])}`);
-    assert.equal(answering.sentCount() - recorded.sent.filter((s) => isPreflightRead(s.url)).length, 0, 'the preview stops at the pages step, with only the preflight read');
+    assert.equal(answering.sentCount(), 0, 'the preview stops at the pages step');
     assert.equal(answer.result.ok, false);
     assert.deepEqual(answer.result.errors, [{ step: PAGES_STEP, message: anotherSpelling(stored[0]) }]);
     const at = recorded.result.plan.findIndex((l) => l.startsWith(PAGES_STEP));

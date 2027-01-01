@@ -26,7 +26,7 @@ const { createRunGuard, planFor } = require('./run-guard.js');
 const { stoppedLabel } = require('./delete-outcomes.js');
 const { resolvePageCandidates, dryRunFormBlockers, previewLines } = require('./page-preview.js');
 const { pageDeletionReferences } = require('../features/forms/page-reference-guard.js');
-const { preflightTeardown, refusedLines } = require('./preflight.js');
+const { preflightTeardown, refusedLines, pagesRead, NOTHING_READ } = require('./preflight.js');
 
 // What a page step that THREW is recorded as: failed, whatever was thrown. The catch is what says the step failed - never the thrown
 // value's truthiness: a reader or a port may reject with undefined, null, '' or 0, and a resolution stored as `{ error }` and later
@@ -109,7 +109,7 @@ async function previewTeardown(spec, { sdk, readers, handlers = {}, emit = () =>
     }
   }
   // After the page step's look at the workspace's records, as the run has it (apply.js): a connection used before a long look is closed by then.
-  const facts = await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait }));
+  const facts = pagesRead(pageResolutions) ? await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait })) : NOTHING_READ;
   if (facts.refusal) {
     const { labels, errors } = refusedLines(plan, facts.refusal, emit);
     return { ok: false, dryRun: true, plan: labels, errors };

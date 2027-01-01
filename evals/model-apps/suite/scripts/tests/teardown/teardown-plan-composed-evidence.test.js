@@ -16,7 +16,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { ORG, CASES } = require('../helpers/teardown-plan-oracle.js');
-const { isPreflightRead } = require('../helpers/known-lookups.js');
 const { recordPlan, planBuilds, runPlanInNode } = require('../helpers/teardown-plan-replay.js');
 const { hostAnswering } = require('../helpers/app-read-replay.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
@@ -173,7 +172,7 @@ async function refusedPlan(t, { workspace, records, mock }) {
   const answering = hostAnswering(recorded.sent);
   const { answer } = await runPlanInNode(answering, recorded, { diagnostics: 'full', ...(records ? { records: records(recorded.workspace) } : {}) });
   assert.deepEqual(answering.offOrder, []);
-  assert.equal(answering.sentCount() - recorded.sent.filter((s) => isPreflightRead(s.url)).length, 0, 'the preview stops at the pages step, with only the preflight read');
+  assert.equal(answering.sentCount(), 0, 'the preview stops at the pages step');
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
   assert.equal(answer.result.ok, false);
   assert.equal(answer.result.dryRun, true);

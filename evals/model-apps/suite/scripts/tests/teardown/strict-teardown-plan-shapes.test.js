@@ -227,11 +227,11 @@ for (const name of ['foreign-continuation', 'sibling-continuation']) {
 }
 
 // A runner that may not make the link (EPERM/EACCES) reports this case skipped with the reason: neither host ran, so it is no pass.
-test('linked-workspace: both hosts refuse a workspace that is a link, sending nothing but the preflight\'s reads', async (t) => {
+test('linked-workspace: both hosts refuse a workspace that is a link, sending nothing', async (t) => {
   const rec = await recorded('linked-workspace');
   if (rec.skipped) { t.skip(rec.skipped); return; }
   const { answer, sent } = await onBothHosts(rec);
-  assert.equal(sent, 5, 'the app in both layers, the solution, and two tables with a main form (engine/teardown/preflight.js)');
+  assert.equal(sent, 0);
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
   assert.equal(answer.result.ok, false);
   assert.deepEqual(answer.result.errors.map((e) => e.step), [PAGES_STEP]);

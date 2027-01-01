@@ -465,7 +465,9 @@ function refusedLines(plan, { step, message }, emit) {
   labels.forEach((label, i) => emit({ phase: plan[i].phase, status: 'skip', skip: plan[i] === step ? 'kept' : 'not-attempted', label, n: i + 1, total: plan.length }));
   return { labels, errors: [{ step: step.label, message }] };
 }
+// A run whose page step could not be read stops there, before its first delete (apply.js), and a dry run has failed by then: neither asks anything more.
+const pagesRead = (pageResolutions) => [...pageResolutions.values()].every((one) => 'resolved' in one);
 // A run that reads nothing (a dry run with no connection) knows none of it.
 const NOTHING_READ = Object.freeze({ refusal: null, kept: new Map(), notes: new Map(), apps: new Set(), gone: new Set() });
 
-module.exports = { preflightTeardown, refusedLines, flowNote, rowsOf, isFormRow, names, low, SAVED, MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, checkedApps, NOTHING_READ };
+module.exports = { preflightTeardown, refusedLines, flowNote, rowsOf, isFormRow, names, low, SAVED, MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, checkedApps, pagesRead, NOTHING_READ };

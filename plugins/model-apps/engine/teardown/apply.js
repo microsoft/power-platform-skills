@@ -91,7 +91,7 @@ const { assertPageDeletionSafe, pageDeletionReferences } = require('../features/
 const { resolvePageCandidates, dryRunFormBlockers, previewLines } = require('./page-preview.js');
 const { ownedPageReaders, presentFailure } = require('./preview.js');
 const { planTeardown, HELD_BY } = require('./plan.js');
-const { preflightTeardown, refusedLines, flowNote, NOTHING_READ } = require('./preflight.js');
+const { preflightTeardown, refusedLines, flowNote, pagesRead, NOTHING_READ } = require('./preflight.js');
 const { errMsg } = require('../support/err-msg.js');
 const { createPageOwnershipRecords } = require('../state/page-ownership-records.js');
 const { takePorts } = require('../support/required-ports.js');
@@ -1330,7 +1330,7 @@ function createTeardownApply(ports) {
     // Asked before anything is deleted or written, in a dry run and a run alike (preflight.js): a managed app or solution, or a fact that can not be read, refuses the
     // whole run; `facts.kept` are the steps that stay on purpose, each with why. After the page step's look at the workspace's records, which can hold the process for
     // seconds in a large folder: a connection used before that is closed by then, and its next request goes out twice.
-    const facts = sdk ? await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait: (ms) => wait.wait(ms) })) : NOTHING_READ;
+    const facts = sdk && pagesRead(pageResolutions) ? await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait: (ms) => wait.wait(ms) })) : NOTHING_READ;
     if (facts.refusal) {
       const { labels, errors } = refusedLines(plan, facts.refusal, emit);
       holder.result = apply ? { ok: false, dryRun: false, deleted: {}, skipped: labels, errors } : { ok: false, dryRun: true, plan: labels, errors };
