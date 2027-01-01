@@ -78,7 +78,7 @@ test('an unfinished app this user\'s own account does not know is an app that ex
   const w = world();
   assert.ok((await w.run(undefined, { stop: { when: publishesApp, how: 'killed before' }, authorize: [] })).killed);
   const [[id]] = w.apps();
-  const account = path.join(process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR, 'model-apps', 'made-here');
+  const account = path.join(process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR, 'model-apps', 'first-build');
   assert.ok(fs.readdirSync(account).length > 0, 'the build noted the app before it sent it');
   fs.rmSync(account, { recursive: true });
   const asked = await w.run(undefined, UNATTENDED);

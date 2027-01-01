@@ -349,6 +349,31 @@ function listedAsPlainFolder(fsx, dir) {
   return found.length === 1 && found[0].isDirectory() && !found[0].isSymbolicLink();
 }
 
+// The looks at a folder whose identity was read (`first`), and at a file in it, for the current user.
+function checksOf(dir, tools, sid, first, fsx) {
+  // IDENTITY FIRST. What is at the name NOW must still be the plain folder that was looked at first. Asked before every change, and before AND after every read - of the folder's list and of a
+  // file's: a list read while a link, or another folder, stood at the name is the list of that. A look that fails is the end of the lock-down: nothing is changed after it, whatever was read.
+  const same = () => {
+    if (plainFolder(fsx, dir) !== first) throw lostFolder('the folder is not the folder that was looked at');
+  };
+  const read = (target, expected) => {
+    same();
+    const answer = certified(tools, sid, target, expected, fsx);
+    same();
+    return answer;
+  };
+  const is = (target, list) => {
+    tools.late = false;
+    return userAlone(tools, sid, target, list, read, fsx);
+  };
+  return { same, is };
+}
+
+// The access list of a file in the folder, read back: the one entry the folder hands down, or the file is refused.
+const fileCheck = (tools, is) => (target) => {
+  if (!is(target, fileList)) throw stepError(tools, "the file's access list is not the current user's alone", "a file's access list was read");
+};
+
 // Only an identity read right after our mkdir authorizes `icacls`. If the creation look was refused with EPERM, reuse that failure to take the parent-listing route without another initial lookup.
 function lockDownWindows(dir, deps, creation = null) {
   const fsx = deps.fs || fs;
@@ -376,21 +401,7 @@ function lockDownWindows(dir, deps, creation = null) {
     first = plainFolder(fsx, dir);
     if (creation) creation.identity = first;
   }
-  // IDENTITY FIRST. What is at the name NOW must still be the plain folder that was looked at first. Asked before every change, and before AND after every read - of the folder's list and of a
-  // file's: a list read while a link, or another folder, stood at the name is the list of that. A look that fails is the end of the lock-down: nothing is changed after it, whatever was read.
-  const same = () => {
-    if (plainFolder(fsx, dir) !== first) throw lostFolder('the folder is not the folder that was looked at');
-  };
-  const read = (target, expected) => {
-    same();
-    const answer = certified(tools, sid, target, expected, fsx);
-    same();
-    return answer;
-  };
-  const is = (target, list) => {
-    tools.late = false;
-    return userAlone(tools, sid, target, list, read, fsx);
-  };
+  const { same, is } = checksOf(dir, tools, sid, first, fsx);
   // What the one call ended with, kept for the failure's text should the replacement not work either: `icacls exited 5`, `icacls could not be started: ENOENT`.
   let refused = null;
   // The programs are named the path in its absolute form (see certified).
@@ -408,12 +419,7 @@ function lockDownWindows(dir, deps, creation = null) {
     if (!replaced) throw stepError(tools, `the folder's access list could not be replaced${refused ? `: ${refused}` : ''}`, `${REPLACING}${refused ? `, after ${refused}` : ''}`);
     if (!is(dir, folderList)) throw stepError(tools, "the folder's access list is not the current user's alone", "the folder's access list was read");
   }
-  return {
-    // The access list of a file in the folder, read back: the one entry the folder hands down, or the file is refused.
-    verifyFile: (target) => {
-      if (!is(target, fileList)) throw stepError(tools, "the file's access list is not the current user's alone", "a file's access list was read");
-    },
-  };
+  return { verifyFile: fileCheck(tools, is), proof: Object.freeze({ sid, identity: first }) };
 }
 
 // ---- POSIX ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -549,6 +555,15 @@ function withoutTrailingSeparators(dir, windows) {
   return bare === '' || (windows && /^[A-Za-z]:$/.test(bare)) ? dir : bare;
 }
 
+/**
+ * The folder `dir` that another thread of THIS process has just locked down, for the files made in it here: `proof` is what its lock-down answered - the user, and which folder it is. Nothing is asked again
+ * of the folder itself; each file is checked as by the lock-down's own answer, between two looks that the folder is still that one. Windows only: elsewhere a lock-down starts no program worth a thread.
+ */
+function reopenPrivateFolder(dir, proof, deps = {}) {
+  const tools = windowsTools(deps);
+  return { verifyFile: fileCheck(tools, checksOf(dir, tools, proof.sid, proof.identity, deps.fs || fs).is), proof, dir };
+}
+
 // What fs.mkdtempSync ends a name with: six characters of letters and digits. https://nodejs.org/api/fs.html#fsmkdtempsyncprefix-options
 const TEMP_NAME_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 const TEMP_NAME_TRIES = 10;
@@ -634,4 +649,4 @@ function createPrivateFile(dir, name, bytes, deps = {}) {
 }
 
 // privateError and writeExclusive are for host/private-file-parts.js, which writes a private file that comes in parts.
-module.exports = { createPrivateFile, lockDownFolder, makePrivateFolder, makePrivateTempFolder, parseUserSid, privateError, writeExclusive };
+module.exports = { createPrivateFile, lockDownFolder, makePrivateFolder, makePrivateTempFolder, parseUserSid, privateError, reopenPrivateFolder, writeExclusive };

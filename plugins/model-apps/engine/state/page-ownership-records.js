@@ -29,7 +29,7 @@ function createPageOwnershipRecords(ports) {
 
   // THE SECOND PROOF. A workspace is shared, copied and restored, so a record in it says nothing about who wrote it, and a record can make a teardown delete a page or a
   // build finish an app unasked. So what a build of THIS user makes on this machine is also noted in the user's private account, outside the workspace
-  // (`ports.account`: `keep(identity, record)`, `read(identity)`; scripts/host/made-here-account.js), and a record that is not there is answered with `unvouched: true`.
+  // (`ports.account`: `keep(identity)`, `read(identity)`, and `expect()`, which makes ready for the first `keep` while the build goes on; scripts/host/made-here-account.js), and a record that is not there is answered with `unvouched: true`.
   // What that means is the reader's to decide (engine/teardown/page-preview.js). A host with no account marks nothing. An account that cannot be written or read
   // vouches for nothing and stops nothing.
   // Read at each use: a host may hand its account in after these are made.
@@ -37,7 +37,7 @@ function createPageOwnershipRecords(ports) {
   function vouch(fingerprint, app, id) {
     if (!ports.account) return;
     const identity = identityOf(fingerprint, app, id);
-    try { ports.account.keep(identity, identity); } catch { /* unvouched: a later teardown then asks for the other proof */ }
+    try { ports.account.keep(identity); } catch { /* unvouched: a later teardown then asks for the other proof */ }
   }
   function vouched(fingerprint, app, id) {
     try { return ports.account.read(identityOf(fingerprint, app, id)) !== null; } catch { return false; }
@@ -45,6 +45,8 @@ function createPageOwnershipRecords(ports) {
   const marked = (r) => (ports.account && !vouched(r.environmentFingerprint, r.appUniqueName, r.pageId) ? { ...r, unvouched: true } : r);
   // The app a build of this user is about to create, and whether one was (engine/build/apply-discovery.js).
   const noteAppMade = (app, id, environment) => { try { vouch(environmentFingerprint(environment), app, id); } catch { /* no https origin: nothing to note it under */ } };
+  // A build that will make an app or a page says so as soon as it knows, so that the note before its create waits for nothing. It is no promise: without it the note makes its own way.
+  const expectNotes = () => { try { if (ports.account && ports.account.expect) ports.account.expect(); } catch { /* the note makes its own way */ } };
   const appMadeHere = (app, id, environment) => !ports.account || vouched(environmentFingerprint(environment), app, id);
 
   function workspaceRoot(workspaceDir, create = false) {
@@ -289,7 +291,7 @@ function createPageOwnershipRecords(ports) {
     return { ok: false, reason: `unconsumed local page ownership records remain: ${remaining}. Preserve the workspace; resume teardown in the original app and environment. Teardown consumes a record when it deletes the page or confirms its absence. A record whose page you have confirmed gone may be deleted by hand, then re-run --clear-workspace. Do not relabel records to another environment.${pending}` };
   }
 
-  return { noteAppMade, appMadeHere, environmentFingerprint, workspaceRoot, readPageOwnership, recordPageCreation, recordPagePending, recordPageVerdict, readPendingCreations, completePendingCreations, recordPageTeardown, creationIds, completePageDeletions, checkPageOwnershipClearable };
+  return { noteAppMade, expectNotes, appMadeHere, environmentFingerprint, workspaceRoot, readPageOwnership, recordPageCreation, recordPagePending, recordPageVerdict, readPendingCreations, completePendingCreations, recordPageTeardown, creationIds, completePageDeletions, checkPageOwnershipClearable };
 }
 
 module.exports = { createPageOwnershipRecords, PREFIX };

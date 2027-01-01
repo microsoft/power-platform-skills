@@ -15,7 +15,7 @@ const SPEC = {
   entities: [{ schemaName: 'contoso_order', displayName: 'Order', pluralName: 'Orders', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' } }],
   appShell: { areas: [{ label: 'Work', groups: [{ label: 'Orders', subAreas: [{ entity: 'contoso_order', title: 'Orders' }] }] }] },
 };
-const ACCOUNT = ['.power-platform-skills', 'model-apps', 'made-here'];
+const ACCOUNT = ['.power-platform-skills', 'model-apps', 'first-build'];
 
 /** A build whose app publish loses its answer, and the same command again, unattended; `between(home)` runs before the second. */
 async function takenUp(between, more = []) {

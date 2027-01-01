@@ -999,6 +999,8 @@
       "scripts/host/power-apps-service-client.js": 4,
       "scripts/host/prepare-genpage.js": 3,
       "scripts/host/primary-length-receipts.js": 2,
+      "scripts/host/private-account-folder.js": 3,
+      "scripts/host/private-account-worker.js": 3,
       "scripts/host/private-file-parts.js": 3,
       "scripts/host/private-folder.js": 3,
       "scripts/host/process-owner.js": 2,

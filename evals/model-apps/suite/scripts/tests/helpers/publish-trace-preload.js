@@ -21,6 +21,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
+// A thread of the command loads this too; the command's own thread is what is traced, and the variable below is gone by then.
+if (!require('node:worker_threads').isMainThread) return;
 const configFile = process.env.MODEL_APPS_ROUTE_ORACLE_CHILD;
 const config = JSON.parse(fs.readFileSync(configFile, 'utf8'));
 const OUT = path.join(path.dirname(config.events), 'publish-trace.json');

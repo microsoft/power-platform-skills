@@ -230,6 +230,7 @@ async function pagesPhase(callInputs, attemptState) {
       }
       const { keyToId, conflicts } = reconcilePageIds(spec.pages, manifest, enumd.ids, sitemapIds, storedNames, createdIds);
       pagesRun.keyToId = keyToId;
+      if (opts.workspaceDir && (spec.pages || []).some((p) => p && p.source && !keyToId.has(p.key || p.name))) pageOwnership.expectNotes(); // a page to make is noted before its create is sent
       if (conflicts.length) {
         const unproven = conflicts.filter((c) => c.reason === 'unproven-manifest-id');
         // Say WHY each one is unproven. "Add it to the app's navigation" is no help for a page the maker has

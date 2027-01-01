@@ -573,7 +573,7 @@ s165 POST /PublishXml #6e25b1abff72 publish=importexportxml(entities(entity=cont
   <- s165 204 #01ba4719c80b
 file write app/.maker-workspace/apps/<new686>.json #7b3251ac2394
 file replace app/.maker-workspace/manifest.json #538476863c51
-file create config/model-apps/made-here/<hash7>.json #b61f0b90185d
+file replace config/model-apps/first-build/made-here.1.jsonl #687da192d09f
 s166 POST /appmodules #9c6761c5120f
   <- s166 204 #1ac2632c327f
 s167 POST /sitemaps?$select=sitemapid #534896d89cd1 prefer=return=representation
@@ -663,8 +663,8 @@ s204 GET /EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode
   <- s204 200 #883254296e9d
 log
 log+ ▶ pages
-file create config/model-apps/made-here/<hash8>.json #713bad267a5b
-file write app/.maker-workspace/page-ownership.pending.<hash9>.json #d3281c5d7f34
+file replace config/model-apps/first-build/made-here.1.jsonl #d23859baa63c
+file write app/.maker-workspace/page-ownership.pending.<hash7>.json #d3281c5d7f34
 s205 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,SchemaName,DisplayName,Description,EntitySetName,IsCustomEntity,PrimaryNameAttribute,PrimaryIdAttribute,PrimaryImageAttribute&$expand=Attributes($select=LogicalName,DisplayName,Description,AttributeType,AttributeTypeName,IsCustomAttribute,IsValidForUpdate,IsValidForRead,AttributeOf,IsSecured) #-
   <- s205 200 #83014875ec5f
 s206 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
@@ -739,8 +739,8 @@ s240 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
   <- s240 200 #e377ddd325eb
 s241 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
   <- s241 200 #d343e9c152e1
-file write app/.maker-workspace/page-ownership.created.<hash10>.json #e324307a4960
-file remove app/.maker-workspace/page-ownership.pending.<hash9>.json
+file write app/.maker-workspace/page-ownership.created.<hash8>.json #e324307a4960
+file remove app/.maker-workspace/page-ownership.pending.<hash7>.json
 s242 POST /webresourceset #ef5c9512f0fc
   <- s242 204 #10204c95cb5d
 s243 POST /PublishXml #0a84ca31ae76 publish=importexportxml(webresources(webresource=#id))
@@ -775,7 +775,7 @@ s257 GET /uxagentprojectfiles?$select=uxagentprojectfileid,versionnumber,_uxagen
   <- s257 200 #27fdf990bd93
 s258 GET /uxagentprojects?$select=uxagentprojectid,versionnumber&$filter=uxagentprojectid eq <new716> #-
   <- s258 200 #1ff9b189b5b1
-file write app/.maker-workspace/page-published.<hash11>.json #0d78e5d0dc34
+file write app/.maker-workspace/page-published.<hash9>.json #0d78e5d0dc34
 s259 POST /AddSolutionComponent #bcb66277b34a
   <- s259 200 #09830e05054e
 log   [52/58] ✓ page "Kitchen Page"
@@ -926,7 +926,7 @@ s322 GET /systemforms(<new547>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$se
 s323 PATCH /systemforms(<new547>) #2ba1c39d8a55 if-match=W/"5379"
   <- s323 204 #d8dae2747f28
 log   [57/58] ✓ form roles for Project on contoso_project
-file create config/model-apps/first-build/<hash12>.json #7e91d591c837
+file create config/model-apps/first-build/<hash10>.json #7e91d591c837
 file create app/.maker-workspace/first-build-tables/<hash3>.json.lock #f5627635abc4
 file replace app/.maker-workspace/first-build-tables/<hash3>.json #efb7594bfbc7
 file remove app/.maker-workspace/first-build-tables/<hash3>.json.lock

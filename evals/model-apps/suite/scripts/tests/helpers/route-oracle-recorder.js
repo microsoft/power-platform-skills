@@ -178,6 +178,8 @@ const PLATFORM_CODE = deepFreeze([
   // The private folder of this user (the account of what their builds made, host/made-here-account.js): a mode elsewhere, an access list on Windows, and there by
   // whatever its parent hands down. What it leaves is in `home-left`.
   { file: 'scripts/host/private-folder.js' },
+  // Made by a thread on Windows, and here elsewhere: what is written into it is recorded (host/made-here-account.js).
+  { file: 'scripts/host/private-account-folder.js' },
   { file: 'scripts/host/temp-workspace.js', functions: ['holdParent', 'releaseHold', 'protectNewParent', 'removeUnprotectedParent'] },
 ]);
 const PLATFORM_DEPTH = 12;
@@ -2054,9 +2056,18 @@ function oracleLines(header, run, { ordinals = null, markPreimages = null } = {}
     lines.push({ ev: 'file', path: p, ...digestOf(bodyOf(fs.readFileSync(entry.abs)), { keep: 16384, normalize: n.text }) });
   }
   lines.push({ ev: 'temp-left', entries: listTree(run.dirs.temp).map((e) => n.path(e.abs)) });
-  lines.push({ ev: 'home-left', entries: listTree(run.dirs.home).map((e) => n.path(e.abs)) });
+  lines.push({ ev: 'home-left', entries: withoutPreparation(listTree(run.dirs.home)).map((e) => n.path(e.abs)) });
   const head = { ...header, completions };
   return `${JSON.stringify(head)}\n${lines.map((l) => JSON.stringify(l)).join('\n')}\n`;
+}
+
+// What a build makes ready on Windows alone, beside its requests, for notes it may never come to write: this user's private folder and an empty journal in it (host/private-account-folder.js). A run that was
+// stopped leaves it there; elsewhere nothing is made ready.
+function withoutPreparation(entries) {
+  const at = (e) => e.abs.split(path.sep).join('/');
+  const notes = (e) => /\/\.power-platform-skills(?:\/model-apps(?:\/|$)|$)/.test(at(e));
+  const left = entries.filter((e) => e.dir || !notes(e) || !/\/made-here\.\d+\.jsonl$/.test(at(e)) || fs.statSync(e.abs).size > 0);
+  return left.filter((e) => !e.dir || !notes(e) || left.some((f) => !f.dir && at(f).startsWith(`${at(e)}/`)));
 }
 
 // A readable line diff (longest common subsequence), `-` expected and `+` actual, with a line of context around each change.

@@ -90,7 +90,7 @@ const WRITER_PORTS = Object.freeze({
   makerSdk: Object.freeze(['load']),
   scratch: Object.freeze(['make', 'remove']),
   // Each store with the methods the writer calls on it (not every method its factory makes): a host's store may make more.
-  'stores.pageOwnership': Object.freeze(['readPageOwnership', 'recordPageCreation', 'recordPagePending', 'recordPageVerdict', 'readPendingCreations', 'completePendingCreations', 'creationIds', 'noteAppMade']),
+  'stores.pageOwnership': Object.freeze(['readPageOwnership', 'recordPageCreation', 'recordPagePending', 'recordPageVerdict', 'readPendingCreations', 'completePendingCreations', 'creationIds', 'noteAppMade', 'expectNotes']),
   'stores.pagePublish': Object.freeze(['readPublishedPages', 'writePublishedPages', 'sameFileVersions']),
   'stores.webResources': Object.freeze(['openUnconfirmedWebResources']),
   'stores.dashboardCreations': Object.freeze(['openDashboardCreations']),

@@ -12,7 +12,7 @@ const { hasConfigurationDefinitions } = require('../../contract/configuration-ar
 const { provisionFieldSecurityProfiles } = require('./field-security-steps.js');
 const { settleHaltDebts } = require('./halt-debts.js');
 const { takePorts } = require('../../support/required-ports.js');
-const { columnsMade } = require('../../transport/write-outcome.js');
+const { appJudged, columnsMade } = require('../../transport/write-outcome.js');
 const { securityPhase } = require('./security.js');
 // A session's own place for what a build does with a write of it that was refused (transport/sdk-session.js REFUSED_WRITES; registered, so nothing is loaded for it).
 const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes');
@@ -100,8 +100,11 @@ async function driveBuildSteps(steps, callInputs, attemptState) {
 
 // 1. Solution (idempotent; header-less provisioning client).
 function solutionStep(callInputs, attemptState) {
-  const { sdk, provision, has } = callInputs;
+  const { sdk, provision, has, apply, opts } = callInputs;
   const { sol, runner } = attemptState;
+  // The app this run will make - the guard read that there is none - is noted for this user before its create is sent (state/page-ownership-records.js). That is made ready from here on, beside the requests.
+  const judged = apply && opts.env && has('app-shell') ? appJudged(opts.createdTables) : null;
+  if (judged && !judged.id) callInputs.ports.stores.pageOwnership.expectNotes();
   // The provisioner is the host's (engine/ports/writer.js WRITER_DEFAULTS provisioning), read only when the step does work.
   // Taken by name: `provisioning` is a defaults group, not an SDK handle, and the SDK surface scan (sdk-surface-contract.test.js)
   // reads any `*provision*.method(` receiver as one. The supplier is a bare function, so no receiver is lost.

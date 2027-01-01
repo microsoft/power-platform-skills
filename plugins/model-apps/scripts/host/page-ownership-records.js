@@ -13,12 +13,12 @@ const useAccount = (load) => { account = load; };
 
 const {
   environmentFingerprint, workspaceRoot, readPageOwnership, recordPageCreation, recordPagePending, recordPageVerdict, readPendingCreations,
-  completePendingCreations, recordPageTeardown, creationIds, completePageDeletions, checkPageOwnershipClearable, noteAppMade, appMadeHere,
+  completePendingCreations, recordPageTeardown, creationIds, completePageDeletions, checkPageOwnershipClearable, noteAppMade, expectNotes, appMadeHere,
 } = createPageOwnershipRecords(Object.create(nodePorts(), { account: { get: () => account() } })); // not a copy: the ports load what they bind only when read
 
 // The names are exported as one object literal of names, in the order the module had before it was split: Node finds a CommonJS
 // module's named exports for an ESM `import { name }` only in that shape (a spread or a computed value hides them).
 module.exports = {
   PREFIX, environmentFingerprint, workspaceRoot, readPageOwnership, recordPageCreation, recordPagePending, recordPageVerdict, readPendingCreations,
-  completePendingCreations, recordPageTeardown, creationIds, completePageDeletions, checkPageOwnershipClearable, noteAppMade, appMadeHere, useAccount,
+  completePendingCreations, recordPageTeardown, creationIds, completePageDeletions, checkPageOwnershipClearable, noteAppMade, expectNotes, appMadeHere, useAccount,
 };

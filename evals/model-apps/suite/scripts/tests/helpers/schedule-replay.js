@@ -385,6 +385,8 @@ function createReplay({ root, scratch = () => false, schedule = null, choose = n
       const tmp = writing && isTmp(rel);
       let fd;
       try { fd = o.apply(fs, arguments); } catch (e) { if (writing && !tmp) failedOp(op, rel, e); throw e; }
+      // The journal of this user's private folder is made, empty, by a thread on Windows and here elsewhere (host/private-account-folder.js): what is written into it is recorded, its making is not.
+      if (writing && op === 'create' && /(?:^|\/)model-apps\/first-build\/made-here\.\d+\.jsonl$/.test(rel)) return fd;
       if (writing) {
         const acquired = !tmp && op === 'create' ? fileEvent('create', rel, Buffer.alloc(0)) : null;
         fdFiles.set(fd, { abs: path.resolve(String(file)), rel, tmp, op, chunks: [], event: acquired });
