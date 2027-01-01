@@ -435,20 +435,51 @@ test('a key over the status, which cannot exist, says nothing of the rows', { ti
     }
   }
 });
-// The step adds rows with CreateMultiple alone. An appointment has none (live: 400 0x80040800), and the definition says only whether the table is a custom one and no activity, which all have it.
-test('rows to add to a table that is not shown to take them in bulk are not decided; where every row is there, nothing has to be added', { timeout: 240000 }, async () => {
+// The step adds rows with CreateMultiple alone. Every custom table that is no activity has it, which the definition tells. Of a table that came with the platform the plan
+// asks the list of messages, once and only when it has rows to add: { "value": [ { "sdkmessagefilterid": "<id>" } ] }, or an empty list where it has not.
+test('rows to add to a table of the platform are planned by whether it takes them in bulk, asked once; where that is not answered they are not decided', { timeout: 240000 }, async () => {
   const env = await world({ built: specOf({ contoso_project: [{ contoso_name: 'Alpha' }] }) });
-  const defined = (change) => async (rows) => {
+  const FILTER = '00000000-0000-4000-8000-00000000000f';
+  const ASKED = "/sdkmessagefilters?$select=sdkmessagefilterid&$filter=sdkmessageid/name eq 'CreateMultiple' and primaryobjecttypecode eq 'contoso_project'";
+  let asks = [];
+  const defined = (change, messages = json(200, { value: [] }), { extra = {} } = {}) => async (rows) => {
+    asks = [];
     const real = JSON.parse((await env.org.request({ method: 'GET', url: `${ORIGIN}/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId,IsManaged,LogicalName,EntitySetName,PrimaryIdAttribute`, headers: {} })).body);
-    const { status, tables: [first], approval } = planned(await env.plan(specOf({ contoso_project: rows.map((n) => ({ contoso_name: n })) }), { answer: (asked) => (asked.startsWith("/EntityDefinitions(LogicalName='contoso_project')?") ? json(200, { ...real, IsCustomEntity: true, IsActivity: false, ...change }) : null) }));
-    return [status, first.undecided, first.rows.map((r) => r.why || r.state), approval !== undefined];
+    const { status, tables: [first], approval } = planned(await env.plan(specOf({ contoso_project: rows.map((n) => ({ contoso_name: n, ...extra })) }), { answer: (asked) => {
+      if (asked.startsWith('/sdkmessagefilters')) { asks.push(asked); return messages; }
+      return asked.startsWith("/EntityDefinitions(LogicalName='contoso_project')?") ? json(200, { ...real, IsCustomEntity: true, IsActivity: false, ...change }) : null;
+    } }));
+    return [status, first.stops, first.undecided, first.rows.map((r) => r.why || r.state), approval !== undefined];
   };
+  const STOCK = { IsCustomEntity: false };
+  const YES = json(200, { value: [{ sdkmessagefilterid: FILTER }] });
   const UNSHOWN = [{ what: 'rows', why: 'no-bulk' }];
-  for (const change of [{ IsCustomEntity: false }, { IsActivity: true }, { IsCustomEntity: undefined }, { IsActivity: undefined }]) {
-    assert.deepEqual(await defined(change)(['Alpha', 'Beta']), ['undecided', UNSHOWN, ['present', 'no-bulk'], false], JSON.stringify(change));
-    assert.deepEqual(await defined(change)(['Alpha']), ['nothing', [], ['present'], false], JSON.stringify(change));
+  // An account or a contact: the platform lists the message for the table.
+  assert.deepEqual(await defined(STOCK, YES)(['Alpha', 'Beta']), ['ready', [], [], ['present', 'missing'], true]);
+  assert.deepEqual(asks, [ASKED]);
+  // An appointment and a knowledge article, both answered 400 0x80040800 by the insert (live): the message is not listed for them. An appointment is an activity as well.
+  for (const change of [{ ...STOCK, IsActivity: true }, STOCK]) {
+    assert.deepEqual(await defined(change)(['Alpha', 'Beta']), ['stops', ['bulk-not-supported'], [], ['present', 'missing'], false], JSON.stringify(change));
+    assert.deepEqual(asks, [ASKED]);
   }
-  assert.deepEqual(await defined({})(['Alpha', 'Beta']), ['ready', [], ['present', 'missing'], true]);
+  // No answer, and every answer that is not one whole list with the one row or none.
+  for (const [what, messages] of Object.entries({
+    forbidden: json(403, { error: { code: '0x80040220', message: 'x' } }), failed: json(500, {}), missing: json(404, {}), 'no list': json(200, {}), 'a row without its id': json(200, { value: [{}] }),
+    'two rows': json(200, { value: [{ sdkmessagefilterid: FILTER }, { sdkmessagefilterid: FILTER.replace('f', 'e') }] }), 'a part': json(200, { value: [], '@odata.nextLink': `${ORIGIN}/api/data/v9.0/sdkmessagefilters?$skiptoken=x` }),
+  })) assert.deepEqual(await defined(STOCK, messages)(['Alpha', 'Beta']), ['undecided', [], UNSHOWN, ['present', 'no-bulk'], false], what);
+  // Nothing is asked where every row is there, where the definition says enough, and where it does not say whose the table is.
+  for (const [change, rows, answered] of [
+    [STOCK, ['Alpha'], ['nothing', [], [], ['present'], false]],
+    [{}, ['Alpha', 'Beta'], ['ready', [], [], ['present', 'missing'], true]],
+    [{ IsActivity: true }, ['Alpha', 'Beta'], ['undecided', [], UNSHOWN, ['present', 'no-bulk'], false]],
+    [{ IsCustomEntity: undefined }, ['Alpha', 'Beta'], ['undecided', [], UNSHOWN, ['present', 'no-bulk'], false]],
+  ]) {
+    assert.deepEqual(await defined(change, YES)(rows), answered, JSON.stringify(change));
+    assert.deepEqual(asks, []);
+  }
+  // That no row is added as inactive was measured on a table of a build; an appointment added alone is. So of a table of the platform it is not decided.
+  assert.deepEqual(await defined(STOCK, YES, { extra: { statecode: 1 } })(['Beta']), ['undecided', [], [{ what: 'values', why: 'value' }], ['value'], false]);
+  assert.deepEqual(await defined({}, YES, { extra: { statecode: 1 } })(['Beta']), ['stops', ['status-inactive'], [], ['missing'], false]);
 });
 
 // Rows whose only key is on a column the spec does not declare, and that turns out to be no text one, have no key. The step adds them to an empty table, counts another
@@ -841,6 +872,7 @@ test('the read policy of the plan admits its own reads and no other: rows only o
   const definition = "EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName";
   const lookup = "contoso_tasks?$select=contoso_taskid,contoso_name&$filter=contoso_name%20eq%20'A''s'%20or%20contoso_name%20eq%20'B'";
   assert.ok(!admits(lookup), 'before the session was told of the set');
+  const messages = (table, name = 'CreateMultiple') => `sdkmessagefilters?$select=sdkmessagefilterid&$filter=sdkmessageid/name eq '${name}' and primaryobjecttypecode eq '${table}'`;
   const told = (where, body, status = 200) => policy.observe(`${root}${where}`, { status, body });
   // None of these tells it of one: another table's definition, a failure, a column's answer, a set of the metadata.
   told("EntityDefinitions(LogicalName='account')?$select=LogicalName", { LogicalName: 'account', EntitySetName: 'accounts', PrimaryIdAttribute: 'accountid' });
@@ -849,7 +881,8 @@ test('the read policy of the plan admits its own reads and no other: rows only o
   told(definition, { LogicalName: 'contoso_task', EntitySetName: 'EntityDefinitions', PrimaryIdAttribute: 'metadataid' });
   told(definition, { LogicalName: 'contoso_task', EntitySetName: 'contoso_tasks', PrimaryIdAttribute: 'contoso_taskid' });
   for (const where of [lookup, `${lookup}&$skiptoken=%3Ccookie%3E`, lookup.replace('contoso_tasks', 'Contoso_Tasks'), definition, 'solutions?$select=solutionid&$filter=uniquename eq \'x\'',
-    "EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,IsSecured"]) assert.ok(admits(where), where);
+    "EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,IsSecured", messages('contoso_task')]) assert.ok(admits(where), where);
+  for (const where of [messages('account'), messages('contoso_task', 'Create'), `${messages('contoso_task')} or primaryobjecttypecode eq 'account'`, messages('contoso_task').replace('$select=sdkmessagefilterid', '$select=sdkmessagefilterid,availability'), `${messages('contoso_task')}&$top=1`, 'sdkmessagefilters', 'sdkmessagefilters?$select=sdkmessagefilterid']) assert.ok(!admits(where), where);
   const by = (set, id = 'accountid', key = 'name') => `${set}?$select=${id},${key}&$filter=${key} eq 'A'`;
   for (const where of [
     by('EntityDefinitions', 'metadataid', 'logicalname'), by('GlobalOptionSetDefinitions', 'metadataid', 'name'), by('WhoAmI', 'a', 'b'), by('systemusers', 'internalemailaddress', 'lastname'), by('accounts'),

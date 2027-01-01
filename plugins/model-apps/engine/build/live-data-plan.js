@@ -37,8 +37,8 @@ const { seededSecuredTables } = require('./writer/field-security-steps.js');
 //   value      an option value the live table does not have, or has under another option's label; or a bind in another case than the spec writes
 //              its lookup, whose name the plan does not read
 //   refused    the step refuses this table's rows (below), so none of them was looked up
-//   no-bulk    nothing shows that the table takes rows in bulk, the one way the step adds them: every custom table does, and not every table that came with the
-//              platform. An appointment's and a knowledge article's rows are answered 400 0x80040800, "The 'CreateMultiple' method does not support entities of
+//   no-bulk    nothing shows that the table takes rows in bulk, the one way the step adds them: every custom table does that is no activity, and not every table
+//              that came with the platform. Of one of those the list of messages is asked (bulkTaken). An appointment's and a knowledge article's rows are answered 400 0x80040800, "The 'CreateMultiple' method does not support entities of
 //              type 'appointment'" (live). See https://learn.microsoft.com/power-apps/developer/data-platform/bulk-operations#availability-with-standard-tables
 // What the step would stop at, known for certain:
 //   table-missing       no such table                       column-not-secured  a column the spec secures is not secured
@@ -46,9 +46,11 @@ const { seededSecuredTables } = require('./writer/field-security-steps.js');
 //   status-reason       a row with a status reason the live table does not have: a build of the spec makes it, never the step, which stops at the
 //                       table even when every row is there. One the table has is planned at its live value and state (liveReasons); the step reads
 //                       none itself, so who runs it for an approval hands it those (dataModel.statusReasonValues), which the rows to send hold
+//   bulk-not-supported  rows to add to a table of the platform that has no CreateMultiple: the step has no other way to add them
 //   status-inactive     a row to add would start in another state than 0, the active one, and on a table of a build no row can be made so (live-verified):
 //                       Dataverse answers a status of another state 400 0x80048408, "2 is not a valid status code for state code ...Active", with the state sent
-//                       as well or without it; and a state alone it passes over, and adds the row as active (stateOfRow)
+//                       as well or without it; and a state alone it passes over, and adds the row as active (stateOfRow). Of a table of the platform it is not
+//                       decided ('value'): an appointment added alone is taken in another state (live), and what a bulk insert does there was not tried
 
 // The reads a plan makes, so that a spec of many tables, or a key thousands of rows share, ends: a table takes about a dozen, and each page
 // after the first of a lookup is one more. A table over either bound is not decided.
@@ -204,6 +206,23 @@ async function solutionOf(spec, reader) {
     if (Array.isArray(rows) && rows.length === 1 && rows[0] && isGuid(rows[0].solutionid) && lower(rows[0].uniquename) === lower(name)) return { id: rows[0].solutionid };
   } catch { /* the reader keeps why */ }
   return { why: reader.why() };
+}
+
+// Whether a table takes rows in bulk: true, false, or null when nothing says so. The definition is enough for a custom table that is no activity. For one that came
+// with the platform Dataverse lists the messages it takes, one row for each, which is how the documentation has it asked:
+//   GET /sdkmessagefilters?$select=sdkmessagefilterid&$filter=sdkmessageid/name eq 'CreateMultiple' and primaryobjecttypecode eq 'account'
+//   -> { "value": [ { "sdkmessagefilterid": "f9bedb46-856e-ed11-9561-002248081470" } ] }, or an empty list for a table that does not take it
+// See https://learn.microsoft.com/power-apps/developer/data-platform/bulk-operations#availability-with-standard-tables
+async function bulkTaken({ logical, definition, reader }) {
+  if (definition.IsCustomEntity === true) return definition.IsActivity === false ? true : null;
+  if (definition.IsCustomEntity !== false) return null;
+  try {
+    const answer = await reader.get(`/sdkmessagefilters?$select=sdkmessagefilterid&$filter=sdkmessageid/name eq 'CreateMultiple' and primaryobjecttypecode eq ${odataFilterLiteral(logical)}`);
+    const rows = answer.status === 200 ? answer.body.value : null;
+    if (Array.isArray(rows) && rows.length < 2 && rows.every((r) => r && isGuid(r.sdkmessagefilterid))) return rows.length === 1;
+  } catch { /* no answer */ }
+  reader.why(); // the run's own end is thrown here; any other reason is `no-bulk`
+  return null;
 }
 
 // A row's body as it leaves: the SDK sends an array of numbers (a multi-select's values) as their comma-separated text, which is the form the
@@ -406,8 +425,14 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
 
   // The option values matter for the rows that would be sent; one that is there is left as it is.
   const used = new Map();
-  if (rows.some((r) => r.state === 'undecided') && !(definition.IsCustomEntity === true && definition.IsActivity === false)) return answered(notDecided('rows', 'no-bulk'));
   if (rows.some((r) => r.state === 'undecided')) {
+    const taken = await bulkTaken({ logical, definition, reader });
+    if (taken === null) return answered(notDecided('rows', 'no-bulk'));
+    if (!taken) {
+      for (const row of rows) if (row.state === 'undecided') row.state = 'missing';
+      facts.stops.push('bulk-not-supported');
+      return answered();
+    }
     const { attributes, why: unread } = await choicesOf();
     if (unread) return answered(notDecided('values', unread));
     const labels = choiceValueMap(e, typed);
@@ -416,7 +441,7 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
       const reason = reasonOf(records[row]);
       const options = optionsUsed({ spec: typed, e, labels, authored: records[row], body: group.records[row].body, attributes, unlabelled: reader.unlabelled, reason });
       const { state, why } = stateOfRow(group.records[row].body, attributes);
-      const doubt = (reason && reason.doubt) || (typeof options === 'string' ? options : miscasedBinds(typed, e, [records[row]]).length ? 'value' : why);
+      const doubt = (reason && reason.doubt) || (typeof options === 'string' ? options : miscasedBinds(typed, e, [records[row]]).length || (state && definition.IsCustomEntity !== true) ? 'value' : why);
       if (doubt) { rows[row].why = doubt; doubts.add(doubt); continue; }
       rows[row].state = 'missing';
       if (state !== 0 && !facts.stops.includes('status-inactive')) facts.stops.push('status-inactive');

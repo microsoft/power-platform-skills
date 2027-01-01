@@ -134,8 +134,8 @@ of a spec, asks the environment nothing, and is unchanged.
   `native`, for a host that gave the engine a URL parser and the plugin version; the ports come with each call, and a call without one
   is refused by its name before anything is read.
 - **Reads only, and only of what it plans.** It is handed a read session and nothing else, and `engine/transport/data-plan-reads.js` admits
-  exactly the reads it makes: the app's solution, the definitions of the tables the spec has sample rows for, and their sample rows,
-  looked up by the key. The last is admitted only for an entity set and id column that this session was told by a definition read of
+  exactly the reads it makes: the app's solution, the definitions of the tables the spec has sample rows for, whether one of them that came with the
+  platform takes rows in bulk, and their sample rows, looked up by the key. The last is admitted only for an entity set and id column that this session was told by a definition read of
   one of those tables. A table takes about a dozen GETs. A plan makes at most 1000, and at most 20 for one table.
 - **It agrees with the step.** The key, the rows as they are sent, their parents and the lookup of the rows there are the sample-data step's own
   functions (`engine/build/live-data-plan.js` says which). `scripts/tests/build/data-plan-live.test.js` plans, runs `data.add` on the
@@ -158,6 +158,7 @@ lookup and its option values stand. What would stop the step is in the table's `
 | `column-not-secured` | a column the spec secures is there, and not secured |
 | `rows-refused` | two rows are one under the key, two rows state one id and it is needed for both (one that is there under another id does not need it), their parents go in a circle, or a row refers to a row of a table the step comes to later (two tables that refer to each other), which has no id yet |
 | `status-reason` | a row has a `statusReason` that no option of the live table is called: a build of the spec makes it first. It stops the table even when every row is there |
+| `bulk-not-supported` | rows have to be added to a table of the platform that does not take them in bulk, as Dataverse's list of messages has it (an appointment or a knowledge article: 400 `0x80040800`). Nothing is asked when every row is there. Take the rows out of the spec |
 | `status-inactive` | a row to add would start inactive, which Dataverse refuses for a new row (400 `0x80048408`), with the state sent or without; or it writes `statecode` 1 alone, which Dataverse does not follow and does not refuse: it adds the row as active. Use a reason of the active state, and set the other one afterwards |
 
 A `statusReason` the live table has is planned at its LIVE value and state, whatever the spec says of it, and listed in the table's `statusReasons`
@@ -185,9 +186,9 @@ What is not decided is in its `undecided`, as `{ what, why }`:
 | `partial` | the answer was not the whole one, or not one the step could match. A next-page link that is not the same lookup, or was followed before, is one: it is not followed. So is a list with fewer rows than it says there are, and a row whose id is all zeros, at which the step would stop. So is a list of columns with an entry that names no column, a column listed twice, or an option without its number or label, or options that go on: the column a row sends a value for may be that one |
 | `limit` | it would take more reads than a plan makes |
 | `ambiguous` | two rows there could be the one sample row: the step stops at it too |
-| `value` | an option value the live table does not have, or has under another option's label, or that is not of the live column's kind (one number for a choice, a list for a multi-select); or a bind the row writes in another case than the spec writes its lookup |
+| `value` | an option value the live table does not have, or has under another option's label, or that is not of the live column's kind (one number for a choice, a list for a multi-select); or a bind the row writes in another case than the spec writes its lookup; or a row of a table of the platform that would start inactive |
 | `no-key`, `refused` | nothing says how a row is found; the step refuses the table's rows |
-| `no-bulk` | rows have to be added, and nothing shows that the table takes them in bulk, as the step adds them. Every custom table does that is no activity; of the tables that came with the platform some do and some do not (an appointment and a knowledge article do not) |
+| `no-bulk` | rows have to be added, and nothing shows that the table takes them in bulk, as the step adds them. Every custom table does that is no activity; of a custom activity nothing says so. Of a table that came with the platform Dataverse's list of messages is asked, with one request, and that was not answered |
 
 **`approval` is what an approval is bound to, whole:** the environment, app and solution; for each table its id, entity set, owner and key, and the
 option values its rows use with their live labels; for each row its key, and either the id it was found under or the values and

@@ -5,6 +5,7 @@
 //
 //   solutions, solutioncomponents          the whole collection, with $select and $filter
 //   EntityDefinitions(LogicalName='<t>')   and its Attributes, bare or by an option cast, for a table the spec has sample rows for
+//   sdkmessagefilters                      whether one of those tables has the message CreateMultiple, and nothing else of it
 //   <set>?$select=<id>,<key>&$filter=<key> eq '...' or ...      the lookup of sample rows, and its next pages
 //
 // No list can name the entity sets of a maker's tables, and a set, a metadata collection and a function without parameters all look alike in a
@@ -21,6 +22,7 @@ const READS = Object.freeze([
   { path: new RegExp(`^${DEFINITION}/Attributes$`), options: ['$select', '$filter,$select'] },
   { path: new RegExp(`^${DEFINITION}/Attributes/Microsoft\\.Dynamics\\.CRM\\.(?:MultiSelectPicklist|Picklist|State|Status)AttributeMetadata$`), options: ['$expand,$select'] },
 ]);
+const TAKES_BULK = new RegExp(`^sdkmessageid/name eq 'CreateMultiple' and primaryobjecttypecode eq '(${NAME})'$`);
 const ENTITY_SET = /^[A-Za-z][A-Za-z0-9_]*$/;
 const COLUMN = new RegExp(`^${NAME}$`);
 const METADATA_SETS = Object.freeze(['entitydefinitions', 'globaloptionsetdefinitions', 'managedpropertydefinitions', 'relationshipdefinitions']);
@@ -84,6 +86,8 @@ function createDataPlanReads(tables) {
           const at = read.path.exec(path);
           if (at && read.options.includes(names) && (at[1] === undefined || planned.has(at[1]))) return null;
         }
+        const asked = path === 'sdkmessagefilters' && names === '$filter,$select' && options.get('$select') === 'sdkmessagefilterid' ? TAKES_BULK.exec(options.get('$filter')) : null;
+        if (asked && planned.has(asked[1])) return null;
         const id = ENTITY_SET.test(path) ? ids.get(path.toLowerCase()) : undefined;
         if (id !== undefined && isLookup(options, id)) return null;
       }
