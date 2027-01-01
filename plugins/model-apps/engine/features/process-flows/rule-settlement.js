@@ -50,7 +50,7 @@ const { privateDraft } = require('./workflow-reclaim-workspace.js');
 const { markFreshTable, isFreshTableReadLag } = require('../../transport/retry-policy.js');
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
 const { businessRuleFilter } = require('./business-rule-filter.js');
-const { asAuthored, LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../contract/rule-settlement.js');
+const { asAuthored, unfitValue, LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../contract/rule-settlement.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // A literal is sent with its column's value type (contract/rule-settlement.js: the caller hands them as `literalOf`, ruleValues). A
@@ -555,9 +555,13 @@ async function settleRule(hands, input, runFeature = null) {
     // the store holds its expected proof, and any other body would read as another declaration and stop a build that used to go on.
     const sent = run.pending && run.pending.expected;
     const before = sent ? compileRuleIntent(rule) : now;
+    const unfit = unfitValue(rule, literalOf);
+    if (!sent && unfit) throw coded('rule-value-unfit', `${label}: ${unfit}`);
     if (canonicalJson(before) === canonicalJson(now)) return layOut(id, privately, now);
-    const staged = await layOut(id, privately, now);
-    if (savedShaOf(staged.sent.projection, staged.desiredStatus) === sent.sentProjectionSha256) return staged;
+    if (!unfit) {
+      const staged = await layOut(id, privately, now);
+      if (savedShaOf(staged.sent.projection, staged.desiredStatus) === sent.sentProjectionSha256) return staged;
+    }
     return { ...await layOut(id, privately, before), typedBefore: true };
   }
   async function layOut(id, privately, def) {

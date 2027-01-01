@@ -172,27 +172,71 @@ const ORDER = ['IsGreaterThan', 'IsGreaterThanEqualTo', 'IsLessThan', 'IsLessTha
 const OPERATORS = { 0: EQUALITY, 10: EQUALITY, 2: [...EQUALITY, ...ORDER, 'On', 'NotOn'], 3: [...EQUALITY, ...ORDER], 4: [...EQUALITY, ...ORDER], 5: [...EQUALITY, ...ORDER], 7: [...EQUALITY, ...ORDER] };
 const keepsType = (code, operator) => code === '14' || OPERATORS[code].includes(operator);
 
+// The text of a value in the form the platform reads for the column: { text }, or { problem } when it is none. A text that already works
+// is kept byte for byte; only one the platform or the SDK would refuse is rewritten.
+const GROUPED = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/; // 1,000 and 12,345.5
+const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
+const INT32 = 2147483647;
+function numberText(text, whole) {
+  const plain = (GROUPED.test(text) ? text.replace(/,/g, '') : text).replace(/^([+-]?)0+(?=\d)/, '$1');
+  const right = whole ? /^[+-]?\d+$/.test(plain) && Math.abs(Number(plain)) <= INT32 + (plain.startsWith('-') ? 1 : 0) : NUMBER.test(plain);
+  return right ? { text: plain } : { problem: whole ? 'is not a whole number' : 'is not a number: write it with a point and nothing between the digits, like 1234.5' };
+}
+// A date the SDK takes for a condition has no zone and is read as UTC: 2026-03-15, 2026-03-15T10:30, 2026-03-15T10:30:00.123. With a zone on
+// it (2026-03-15T10:30:00Z, …+02:00) the SDK sends the value as text, which is what breaks the table, so a condition's zone is worked in.
+// An action's value goes through as it is written, and there the form with Z is the one that was measured to work.
+const DATE = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,7})?)?)(Z|[+-]\d{2}:?\d{2})?)?$/i;
+function dateText(text, condition) {
+  const [, year, month, day, time, zone] = DATE.exec(text) || [];
+  const date = year && `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  const at = date ? new Date(`${date}T${time || '00:00'}Z`) : null;
+  // 2026-02-30 is read as the 2nd of March: a day that is not the one written is no date.
+  if (!at || Number.isNaN(at.getTime()) || at.getUTCDate() !== Number(day)) return { problem: 'is not a date: write it as 2026-03-15, or as 2026-03-15T10:30:00Z with a time' };
+  if (!time) return { text: date };
+  if (zone && !/^z$/i.test(zone)) {
+    const utc = new Date(`${date}T${time}${zone.includes(':') ? zone : `${zone.slice(0, 3)}:${zone.slice(3)}`}`).toISOString();
+    return { text: condition ? utc.slice(0, -1) : utc };
+  }
+  return { text: `${date}T${time}${zone && !condition ? 'Z' : ''}` };
+}
+function textFor(raw, code, column, condition) {
+  const text = raw.trim();
+  if (code === '0') {
+    if (/^(?:true|yes|1)$/i.test(text)) return { text: 'true' };
+    return /^(?:false|no|0)$/i.test(text) ? { text: 'false' } : { problem: 'is not yes or no: write true or false' };
+  }
+  if (code === '2') return dateText(text, condition);
+  if (code !== '10') return numberText(text, code === '5');
+  if (!numberText(text, true).problem) return { text };
+  const value = (column.options ? column.options() : Object.create(null))[text];
+  return value !== undefined ? { text: String(value) } : { problem: `is no option of the column: write ${column.options ? 'the label of one, or ' : ''}its number` };
+}
+
 const listOf = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []);
 const PRESENCE = new Set(['ContainsData', 'DoesNotContainData']);
 
 /**
- * What the spec says of a table's columns: logical name -> { type }, the spec's column type, or null where the spec lists a column of a
+ * What the spec says of a table's columns: logical name -> { type, options }: for a choice, the number of each option label; the spec's column type, or null where the spec lists a column of a
  * table that is already there without a type (only the environment knows it then). A column with two declarations of different types
  * is null too: the build makes one of them and keeps it.
  */
 function declaredColumnTypes(spec, table) {
   const types = new Map();
-  const declare = (name, type) => {
+  const declare = (name, type, options) => {
     if (typeof name !== 'string' || !name) return;
     const key = lc(name);
-    types.set(key, { type: types.has(key) && types.get(key).type !== type ? null : type });
+    types.set(key, { type: types.has(key) && types.get(key).type !== type ? null : type, ...(options ? { options } : {}) });
   };
   for (const r of listOf(spec && spec.relationships)) {
     if (r.type === 'OneToMany' && lc(r.referencing) === lc(table) && r.lookup) declare(r.lookup.schemaName, 'Lookup');
   }
   for (const entity of listOf(spec && spec.entities).filter((e) => lc(e.schemaName) === lc(table))) {
     if (entity.primaryAttribute) declare(entity.primaryAttribute.schemaName, 'Text');
-    for (const c of listOf(entity.columns)) declare(c.schemaName, c.type || (entity.existing === true ? null : 'Text'));
+    for (const c of listOf(entity.columns)) {
+      // app-spec.js requires this module, so its map is asked for when a label is looked up.
+      const options = c.type === 'Choice' ? () => appSpec().choiceValueMap(entity, spec)[lc(c.schemaName)] || Object.create(null) : undefined;
+      declare(c.schemaName, c.type || (entity.existing === true ? null : 'Text'), options);
+    }
   }
   return types;
 }
@@ -211,7 +255,8 @@ function ruleLiterals(rule) {
 const asAuthored = (node) => ({ code: workflowAttributeType(node.dataType), text: String(node.value) });
 
 /**
- * One literal as it is sent: { code, text }, and `note` when the maker should know something about it.
+ * One literal as it is sent: { code, text }, `note` when the maker should know something about it, and `problem` when its text is no
+ * value of the column - the build does not create a rule with such a value (unfitValue).
  * @param {object} node - a condition, a SetFieldValue / SetDefaultValue action or an apply-action
  * @param {{type: string|null}|undefined} column - its column (declaredColumnTypes); undefined when nothing is known of it
  * @param {string|null} operator - a condition's operator; null for an action
@@ -227,7 +272,8 @@ function literalFor(node, column, operator) {
   if (operator !== null && !keepsType(values.code, operator)) {
     return { ...authored, note: `'${operator}' compares text, and the column holds ${values.words}. Records of the table may not be savable while the rule is on: use ${OPERATORS[values.code].join(', ')} instead` };
   }
-  const literal = { ...authored, code: values.code };
+  const read = values.code === '14' ? {} : textFor(authored.text, values.code, column, operator !== null);
+  const literal = { ...authored, code: values.code, ...read };
   if (node.dataType !== undefined && authored.code !== values.code) {
     literal.note = `dataType "${node.dataType}" does not fit the column, which holds ${values.words}. The column decides; ${values.token ? `write dataType "${values.token}" or leave it out` : 'leave dataType out'}`;
   }
@@ -244,11 +290,19 @@ function ruleValues(rule, columns) {
   return (node) => judged.get(node) || asAuthored(node);
 }
 
+/** Why this rule cannot be created with these literals (ruleValues): its first value that is none of its column's, or null. A rule that is there already is never asked. */
+function unfitValue(rule, literalOf) {
+  const bad = ruleLiterals(rule).find(({ node }) => literalOf(node).problem);
+  return bad ? `${bad.what}: "${bad.node.value}" ${literalOf(bad.node).problem}. Nothing of this rule was sent: as it is, no record of ${lc(rule.entity)} could be saved while the rule is on` : null;
+}
+
 /** The notes about a rule's values that the spec alone can give, each a whole sentence part after the rule's label. */
 function ruleValueNotes(spec, rule) {
   const columns = declaredColumnTypes(spec, rule.entity);
-  return ruleLiterals(rule).map(({ node, what, operator }) => ({ what, ...literalFor(node, columns.get(lc(node.field)), operator) }))
-    .filter((x) => x.note).map((x) => `${x.what}: ${x.note}`);
+  return ruleLiterals(rule).flatMap(({ node, what, operator }) => {
+    const { note, problem } = literalFor(node, columns.get(lc(node.field)), operator);
+    return [...(note ? [`${what}: ${note}`] : []), ...(problem ? [`${what}: "${node.value}" ${problem}. A build that has to create this rule stops at it`] : [])];
+  });
 }
 
 module.exports = {
@@ -264,5 +318,6 @@ module.exports = {
   ruleLiterals,
   literalFor,
   ruleValues,
+  unfitValue,
   ruleValueNotes,
 };

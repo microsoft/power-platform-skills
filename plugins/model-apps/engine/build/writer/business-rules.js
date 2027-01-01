@@ -3,7 +3,7 @@
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
-const { asAuthored } = require('../../contract/rule-settlement.js');
+const { asAuthored, unfitValue } = require('../../contract/rule-settlement.js');
 const { requireSuccessfulPush, errorCodeChain } = require('../../features/tables/entity-provision.js');
 const { mayHaveWritten } = require('../../support/push-facts.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
@@ -478,7 +478,10 @@ async function businessRulesPhase(callInputs, attemptState) {
       // was created (refusedCreateWroteNothing); read by the step's skipIf, which is synchronous and cannot read the service itself.
       let refusedRuleWroteNothing = false;
       await runner.run('business-rules', `business rule "${rule.name}" on ${rule.entity}`, async () => {
-        const def = businessRuleDef(rule, await valuesOf(rule));
+        const literalOf = await valuesOf(rule);
+        const unfit = unfitValue(rule, literalOf);
+        if (unfit) throw refusal(`business rule "${rule.name}" on ${entityLogical}: ${unfit}`);
+        const def = businessRuleDef(rule, literalOf);
         const art = await provision.createArtifact('businessRule', def);
         // The condition tree is a nested object, so it goes on through the generic element surface
         // rather than the create payload - mirroring how the SDK's own workflow test authors one.

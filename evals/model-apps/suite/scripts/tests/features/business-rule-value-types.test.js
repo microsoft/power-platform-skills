@@ -158,6 +158,72 @@ for (const [path, shape] of PATHS) {
   });
 }
 
+// What each form of a value becomes. The ones that were measured to work go byte for byte; the others are forms the platform refuses,
+// or the SDK before it, when they are sent as they stand.
+const TEXTS = [
+  ['new_Count', '5', '42', '42'], ['new_Count', '5', '1,000', '1000'], ['new_Count', '5', '-12,345,678', '-12345678'], ['new_Count', '5', '007', '7'], ['new_Count', '5', ' 5 ', '5'],
+  ['new_rate', '3', '12.5', '12.5'], ['new_rate', '3', '1,234.50', '1234.50'], ['new_rate', '3', '00.5', '0.5'], ['new_rate', '3', 0.25, '0.25'],
+  ['new_ratio', '4', '3.25', '3.25'], ['new_price', '7', '99.5', '99.5'], ['new_price', '7', '12,345', '12345'],
+  ['new_done', '0', 'Yes', '1', 'true'], ['new_done', '0', false, '0', 'false'], ['new_done', '0', 'TRUE', '1', 'true'], ['new_done', '0', '0', '0', 'false'],
+  ['new_status', '10', '100000001', '100000001'], ['new_status', '10', 'Closed', '100000001'],
+  ['new_due', '2', '2026-03-15', '2026-03-15'], ['new_due', '2', '2026/3/5', '2026-03-05'], ['new_due', '2', '2026-03-15T10:30:00Z', '2026-03-15T10:30:00', '2026-03-15T10:30:00Z'],
+  ['new_due', '2', '2026-03-15 10:30', '2026-03-15T10:30', '2026-03-15T10:30'], ['new_due', '2', '2026-03-15T01:30:00+0200', '2026-03-14T23:30:00.000', '2026-03-14T23:30:00.000Z'],
+];
+test('each value is sent in the form its column takes: through the SDK, each condition keeps the type of its column', async () => {
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+  const { declaredColumnTypes } = require('../../../../../../plugins/model-apps/engine/contract/rule-settlement.js');
+  const columns = declaredColumnTypes(specWith([]), 'new_ticket');
+  let create;
+  const ok = async () => ({ status: 200, headers: {}, body: { value: [] } });
+  const httpClient = { get: ok, patch: ok, put: ok, delete: ok, post: async (url, body) => { create = { body }; return { status: 204, headers: { 'odata-entityid': 'https://x/workflows(55555555-5555-5555-5555-555555555555)' }, body: {} }; } };
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('rule-types-')), instanceUrl: ORIGIN, httpClient });
+  await sdk.initWorkspace();
+  // All of them in one rule, a condition and an action each.
+  const rule = ruleOf(when('new_owner', 'x'), { conditions: TEXTS.map(([field, , value]) => when(field, value)), actions: TEXTS.map(([field, , value]) => ({ type: 'SetFieldValue', field, value })) });
+  const values = ruleValues(rule, columns);
+  const def = businessRuleDef(rule, values);
+  const art = await sdk.createArtifact('businessRule', def);
+  await sdk.updateElement('businessRule', art.id, '/rootCondition', def.rootCondition);
+  await sdk.pushArtifact('businessRule', art.id);
+  assert.deepEqual(comparisons(create), TEXTS.map(([field, type, , sent]) => [field.toLowerCase(), type, sent]));
+  assert.deepEqual(rule.actions.map((a) => values(a).text), TEXTS.map(([, , , sent, inAction = sent]) => inAction));
+});
+
+const UNFIT = [['new_Count', 'many', /"many" is not a whole number/], ['new_Count', '1.5', /is not a whole number/], ['new_Count', '3000000000', /is not a whole number/], ['new_rate', '12,5', /is not a number: write it with a point/],
+  ['new_price', '5 EUR', /is not a number/], ['new_done', 'maybe', /is not yes or no: write true or false/], ['new_status', 'Gone', /is no option of the column: write the label of one, or its number/],
+  ['new_due', '15.03.2026', /is not a date: write it as 2026-03-15/], ['new_due', '2026-02-30', /is not a date/], ['new_due', 'today', /is not a date/]];
+test('a value that is none of its column\'s is named by the spec check, which does not stop: the rule may be there already', () => {
+  for (const [field, value, said] of UNFIT) {
+    const notes = notesOf(ruleOf(when(field, value)));
+    assert.equal(notes.length, 1, `${field} ${value}`);
+    assert.match(notes[0], said);
+    assert.match(notes[0], /A build that has to create this rule stops at it/);
+  }
+});
+for (const [path, shape] of PATHS) {
+  test(`${path} with such a value is not created, and the stop says why; once it is there, a rebuild goes on`, async () => {
+    const spec = specWith([shape(ruleOf(when('new_Count', 'many')))]);
+    const b = await build(spec);
+    assert.match(textOf(b.err), /the condition on 'new_Count': "many" is not a whole number\. Nothing of this rule was sent: as it is, no record of new_ticket could be saved while the rule is on/);
+    assert.equal(b.creates.length, 0);
+    // The same spec over the rule an earlier version made of it.
+    const made = await sentBy(specWith(spec.businessRules, { columns: COLUMNS.map((c) => (c.schemaName === 'new_Count' ? { ...c, type: 'Text' } : c)) }));
+    const again = await build(spec, { wire: made.wire, dir: made.dir });
+    assert.equal(again.err, undefined, textOf(again.err));
+    assert.equal(again.creates.length, 0);
+  });
+}
+test('a create an earlier version prepared with such a value is still skipped where rules cannot be hosted', async () => {
+  const wire = createWorkflowWire();
+  wire.script((e) => /CreateProcess/.test(e.path), CANNOT_HOST);
+  const rule = declared(ruleOf(when('new_Count', 'many')));
+  const first = await build(earlier(rule), { wire });
+  wire.script((e) => /CreateProcess/.test(e.path), CANNOT_HOST);
+  const again = await build(specWith([rule]), { wire, dir: first.dir });
+  assert.equal(again.err, undefined, textOf(again.err));
+  assert.deepEqual(again.out.skipped.businessRules, ['new_ticket|A rule']);
+});
+
 test('an action keeps its text and carries the type of its column to the SDK, which still writes it as text', async () => {
   const rule = ruleOf(when('new_owner', 'x'), { actions: [{ type: 'SetFieldValue', field: 'new_rate', value: '12.5' }, { type: 'SetFieldValue', field: 'new_Count', value: 5, dataType: 'String' }] });
   const values = ruleValues(rule, new Map([['new_rate', { type: 'Decimal' }], ['new_count', { type: 'Integer' }]]));
