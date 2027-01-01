@@ -1355,6 +1355,22 @@ test('after a lost insert into a table that is not Standard the maker is told to
 
 // The words a server has for a duplicate id in the first insert after a column was added (live-verified), and for others of the kind.
 const SQL = (number) => json(400, { error: { code: '0x80073002', message: ` Sql error: The operation attempted to insert a duplicate value for an attribute with a unique constraint. CRM ErrorCode: -2147012606 Sql ErrorCode: -2146232060 Sql Number: ${number}` } });
+test('the number of a SQL error is the one its message ends with, whatever a row\'s own value spells', LIMIT, async () => {
+  // A duplicate key's message quotes the value, and a maker can have named a row so.
+  const quoting = (value, number) => json(400, { error: { code: '0x80073002', message: ` Sql error: Cannot insert duplicate key. The duplicate key value is (Sql Number: ${value}). CRM ErrorCode: -2147012606 Sql ErrorCode: -2146232060 Sql Number: ${number}` } });
+  const bare = json(400, { error: { code: '0x80073002', message: 'The value (Sql Number: 2627) cannot be stored.' } });
+  for (const [what, rows, answer, ok] of [
+    ['another number quoted', NO_KEY, quoting(1205, 2627), true], ['another number quoted, rows with a name', NAMED_TWO, quoting(1205, 2627), true],
+    ['the duplicate\'s number quoted', NAMED_TWO, quoting(2627, 547), false], ['nothing but the quoted number', NAMED_TWO, bare, false],
+  ]) {
+    const org = createLifecycleOrg(), build = maker(org);
+    await build(spec(null));
+    const r = await build(spec(rows), async (req) => { if (!isInsert(req)) return null; await org.request(req); return answer; });
+    assert.deepEqual([r.ok, r.inserts.length, notes(org)], [ok, 1, ['first', 'second']], `${what}: ${r.message}`);
+    if (!ok) assert.match(r.message, /HTTP 400/, what);
+  }
+});
+
 test('an id that is there, told as a SQL error right after a column was added, is the same duplicate; the same words with no row under the ids are another rule\'s', LIMIT, async () => {
   const keyed = CHILDREN.map((row, i) => ({ ...row, contoso_name: `E${i}` }));
   for (const [what, set, held] of [['rows without a key', '/contoso_logs/', isInsert], ['rows with a key below them', '/contoso_entrys/', isEntryInsert]]) {
