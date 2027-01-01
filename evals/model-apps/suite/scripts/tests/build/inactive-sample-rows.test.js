@@ -133,6 +133,11 @@ test('in a table that is there, a row that is there already goes on building, an
   const there = await env.build(spec([ACTIVE, SHIPPED]));
   assert.equal(there.ok, true, there.said);
   assert.deepEqual(there.sent.filter(isInsert), []);
+  // What the first look settled is not looked at again before the rows: one look more than the same build with an active reason sends, in the whole build.
+  const plain = await env.build(spec([ACTIVE, { ...SHIPPED, statusReason: 'In Review' }]));
+  assert.equal(plain.ok, true, plain.said);
+  const [table, rows, status] = [there, plain].map(({ sent }) => [sent.filter((l) => l === TABLE_READ).length, sent.filter((l) => /^GET \/contoso_orders\?/.test(l)).length, sent.filter((l) => l === STATUS_READ).length]).reduce((a, b) => a.map((n, i) => n - b[i]));
+  assert.deepEqual([table, rows, status, there.sent.length - plain.sent.length], [1, 1, 0, 2]);
   // Only the row to add is named.
   refusedBeforeAnyWrite(await env.build(spec([ACTIVE, SHIPPED, { ...SHIPPED, contoso_name: 'C' }])), FINDING.replace('[1]', '[2]'));
 });
