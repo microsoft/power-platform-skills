@@ -122,6 +122,9 @@ function rowScenarios() {
     // Rows that state their own ids, two of them the same one: Dataverse has one row for it.
     scenario('rows-one-id-twice', 'two sample rows state one id; then each its own', spec({ [ENTRY]: [named('E1', 'e1', { contoso_entryid: ID(1) }), named('E2', 'e2', { contoso_entryid: ID(1) })] }), ({ build }) => [
       build('one-id'), build('put-right', { then: ({ edit }) => edit((s) => { s.sampleData[ENTRY][1].contoso_entryid = ID(2); }) })]),
+    // The same, where both rows are there by their names: neither is sent, so the id they state is never used.
+    scenario('rows-one-id-twice-there', 'two named rows are there under ids of their own, and the App Spec then states one id for both; the same command, twice', spec({ [ENTRY]: [named('E1', 'e1'), named('E2', 'e2')] }), ({ build }) => [
+      build('first'), build('one-id', { then: ({ edit }) => edit((s) => { for (const one of s.sampleData[ENTRY]) one.contoso_entryid = ID(1); }) }), build('one-id-again')]),
 
     scenario('rows-value-refused', 'text in a number column of a row that is there', spec({ [ENTRY]: [named('E1', 'e1', { contoso_qty: 7 })] }), ({ build }) => [
       build('first'), build('bad-value', { then: ({ edit }) => edit((s) => { s.sampleData[ENTRY][0].contoso_qty = 'n/a'; }) }), build('put-right', { then: ({ edit }) => edit((s) => { s.sampleData[ENTRY][0].contoso_qty = 7; }) })]),

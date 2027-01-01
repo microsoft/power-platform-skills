@@ -5,91 +5,91 @@
     "left-out-words": {
       "why": "The line about rows without a key says that they were left out, and that the build cannot tell whether they are there. \"Not added\" sounded as if they were missing.",
       "affected": "Who builds again an app whose sample rows have no key.",
-      "changelog": "**Sample rows without a key are added once,** even when two makers build at the same time or an answer is lost: just run the same command again. If other rows are already there, yours are left out with a warning.",
+      "changelog": "**Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run it again. If other rows are there, yours are left out with a warning.",
       "test": "build/unkeyed-sample-rows.test.js"
     },
     "run-it-again-first": {
       "why": "After an insert whose outcome is unknown, running the same command again is safe now, so the message says that first and no longer sends the maker to count rows.",
       "affected": "Who loses the answer to an insert of rows without a key.",
-      "changelog": "**Sample rows without a key are added once,** even when two makers build at the same time or an answer is lost: just run the same command again. If other rows are already there, yours are left out with a warning.",
+      "changelog": "**Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run it again. If other rows are there, yours are left out with a warning.",
       "test": "build/sample-rows-once.test.js"
     },
     "below-the-rows-of-an-earlier-build": {
       "why": "Rows without a key have an id each that a later build finds them by, so it can add the rows below them. The released version stopped there until the parent rows were deleted.",
       "affected": "Who builds again after a stop, or adds a row below one without a key.",
-      "changelog": "**Child sample rows are added,** in most cases, below parent rows that an interrupted build of the same App Spec left. Where a build cannot tell whose the parents are, it stops as before and says so.",
+      "changelog": "**Child sample rows are added,** in most cases and only in standard tables, below parent rows that an interrupted build of the same App Spec left. Where it cannot tell whose the parents are, a build stops as before.",
       "test": "build/sample-rows-once.test.js"
     },
     "late-insert-added-once": {
       "why": "An insert that arrives while the next build is about to send the same rows is not added a second time: the service refuses the second one by its ids, and the build takes the rows as added. The released version doubled them.",
       "affected": "Two builds at one time, and a build right after a lost answer.",
-      "changelog": "**Sample rows without a key are added once,** even when two makers build at the same time or an answer is lost: just run the same command again. If other rows are already there, yours are left out with a warning.",
+      "changelog": "**Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run it again. If other rows are there, yours are left out with a warning.",
       "test": "build/sample-rows-once.test.js"
     },
     "late-insert-told-as-a-sql-error": {
       "why": "Nothing is doubled either when a column was added in between and the service tells the duplicate as 400, SQL 2627. The build knows it for a duplicate and finishes, as with 412.",
       "affected": "As the last one, right after the table got a column.",
-      "changelog": "**Sample rows without a key are added once,** even when two makers build at the same time or an answer is lost: just run the same command again. If other rows are already there, yours are left out with a warning.",
+      "changelog": "**Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run it again. If other rows are there, yours are left out with a warning.",
       "test": "build/sample-rows-once.test.js"
     },
     "an-account-that-sees-no-rows": {
       "why": "An account that may not read the rows no longer adds them again: the build says that it cannot read them all, and leaves them out, or stops where rows below them would need them.",
       "affected": "A second maker who reads only their own rows.",
-      "changelog": "**Sample rows without a key are added once,** even when two makers build at the same time or an answer is lost: just run the same command again. If other rows are already there, yours are left out with a warning.",
+      "changelog": "**Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run it again. If other rows are there, yours are left out with a warning.",
       "test": "build/sample-rows-once.test.js"
     },
     "a-renamed-row": {
       "why": "A row somebody renamed is no longer added again under its old name: the service refuses it by its id. The build leaves it as it is, says what it is called now and goes on. Where the released version stopped, it was for its parent rows without a key.",
       "affected": "Who renames a sample row in the app and builds again with sample data.",
-      "changelog": "**Sample rows without a key are added once,** even when two makers build at the same time or an answer is lost: just run the same command again. If other rows are already there, yours are left out with a warning.",
+      "changelog": "**Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run it again. If other rows are there, yours are left out with a warning.",
       "test": "build/sample-rows-once.test.js"
     },
     "a-value-the-service-would-refuse": {
       "why": "Text in a number column stops the build before anything is written. The released version passed over it when the row was there already.",
       "affected": "An App Spec with such a value.",
-      "changelog": "**Sample values Dataverse would refuse stop the build first,** before anything is written: text in most number columns, or a value written straight into a lookup or customer column.",
+      "changelog": "**Sample values Dataverse would refuse stop the build first,** before anything is written: text in most number columns, or a value written straight into a lookup or customer column. The message says where, and what to write instead.",
       "test": "build/sample-row-values.test.js"
     },
     "state-of-a-key": {
       "why": "verify looks at the index of an alternate key. One that failed is a failure of verify and a warning of a build, and one still being made is told as not verified.",
       "affected": "An app with an alternate key whose index is not active.",
-      "changelog": "**Alternate keys that failed:** `verify` now fails when Dataverse could not finish an alternate key, because repeated values are then not refused. A build with `--verify` only warns. Both say when a key is still being prepared.",
+      "changelog": "**Alternate keys that failed:** `verify` now fails when Dataverse could not finish an alternate key, because repeated values are then not refused. A build with `--verify` only warns. Both name a key still being prepared.",
       "test": "build/verify-status-reasons-keys.test.js"
     },
     "how-to-keep-their-page": {
       "why": "Both versions stop when the page is not as this maker left it. The message now says how to keep the other change as well: review it, and publish it in Maker.",
       "affected": "Who uploads a page again that somebody else saved.",
-      "changelog": "**Uploading a page again after a failed publish** stops with nothing written when the page no longer matches what your uploads sent, and says how to keep or replace the change.",
+      "changelog": "**Uploading a page again after a failed publish** stops with nothing written when someone changed what it would write or publish, and says how to keep or replace that. Settings your new edit leaves out stay theirs. A change saved meanwhile can be missed.",
       "test": "genpage/genpage-upload-rerun.test.js"
     },
     "what-was-already-added": {
       "why": "A stop part way says which parts are in the solution already, on both outputs.",
       "affected": "Who puts an app and its pages into another solution.",
-      "changelog": "**`add-page-to-solution.js`** lists what it already added when it stops part way.",
+      "changelog": "**`add-page-to-solution.js`** lists what it already added when it stops part way. Fix the cause and run it again.",
       "test": "genpage/add-page-to-solution.test.js"
     },
     "first-remove-what-is-there": {
       "why": "The first warning told a maker to give the rows names, and did not say that rows a build added before are not found by them: who followed it got every row twice. It says to remove those first now.",
       "affected": "Who builds an app whose sample rows have no key.",
-      "changelog": "**Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run the same command again. If other rows are there, yours are left out with a warning.",
+      "changelog": "**Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run it again. If other rows are there, yours are left out with a warning.",
       "test": "build/unkeyed-sample-rows.test.js"
     },
     "what-to-do-where-it-stops": {
       "why": "Both versions stop where rows would go below rows without a key that the released version added. The old advice, to give those rows names, led to adding them twice; the message names the two ways that work instead.",
       "affected": "Who adds a row below sample rows of an earlier version.",
-      "changelog": "**Child sample rows are added,** in most cases, below parent rows that an interrupted build of the same App Spec left. Where a build cannot tell whose the parents are, it stops as before and says so.",
+      "changelog": "**Child sample rows are added,** in most cases and only in standard tables, below parent rows that an interrupted build of the same App Spec left. Where it cannot tell whose the parents are, a build stops as before.",
       "test": "build/sample-rows-once.test.js"
     },
     "the-name-of-another-row": {
       "why": "A row that was given the name another sample row has in the App Spec is taken for that one by its name, so its own row looks missing. The released version added it a second time. The service refuses it by its id now, and the build stops, names both rows and says what to do.",
       "affected": "Who renames a sample row in the app to what another one is called, and builds again with sample data.",
-      "changelog": "**Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run the same command again. If other rows are there, yours are left out with a warning.",
+      "changelog": "**Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run it again. If other rows are there, yours are left out with a warning.",
       "test": "build/sample-rows-once.test.js"
     },
     "one-id-for-two-rows": {
-      "why": "Two sample rows that state one id stop the build before anything is written, and the message names both. The released version made the tables first, was refused, and told the maker to look for rows that were never added.",
+      "why": "Two sample rows that state one id, and both have to be added, stop the build before anything is written, and the message names both. Where both are there already the build goes on. The released version made the tables first, was refused, and told the maker to look for rows that were never added.",
       "affected": "An App Spec with such rows.",
-      "changelog": "**Sample values Dataverse would refuse stop the build first,** before anything is written: text in most number columns, or a value written straight into a lookup or customer column. The message names the table, row and column, and what to write instead.",
+      "changelog": "**Sample values Dataverse would refuse stop the build first,** before anything is written: text in most number columns, or a value written straight into a lookup or customer column. The message says where, and what to write instead.",
       "test": "build/sample-rows-once.test.js"
     }
   },
