@@ -42,10 +42,9 @@ function setupSaveConflicts(run) {
   const take = async (type, id, about) => possible && conflicts().takeCopy(provision, type, id, about);
 
   run.saveConflicts = Object.freeze({
-    /** Before this run reads or writes an artifact: what an interrupted run left half-way is settled, or stops the build. */
-    settleDisplaced() { if (any()) conflicts().settleDisplaced(); },
     /** A view the spec declares goes another way than the default views' columns, where nothing checks it against a waiting conflict yet. */
     refuseDeclared(id, name) {
+      if (any()) conflicts().refuseDisplaced('view', (other) => String(other).toLowerCase() === String(id).toLowerCase());
       if (!isWaiting(id)) return;
       throw new BuildHalt(`Take the view "${name}" out of the spec's views and run the same command again: that build settles the change of this default view (${id}) that an earlier save met, or shows it. Then declare the view again. It was not changed: a view the spec declares itself cannot be checked against that change yet.`, { phase: 'views', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
     },
@@ -59,13 +58,15 @@ function setupSaveConflicts(run) {
         if (!isKept(error, 'app') || !(await take('app', id, { name }))) throw error;
         return true;
       }
-      return false;
+      // The fetch keeps an edited copy while the server has not moved: this run's edits would go over it.
+      return any() ? take('app', id, { name }) : false;
     },
     takeApp: (id, name) => take('app', id, { name }),
-    /** The default views of `table` a conflict is waiting for. */
-    waitingViews: (table) => (any() ? conflicts().waiting('view').filter((one) => one.about.table === table).map((one) => one.id) : []),
+    /** The default views of `table` a conflict is waiting for. Stops for one of them whose copy stands aside; where its table cannot be told, it may be one. */
+    waitingViews: (table) => (any() ? (conflicts().refuseDisplaced('view', (id, copy) => !copy || !copy.entityLogicalName || String(copy.entityLogicalName).toLowerCase() === table), conflicts()).waiting('view').filter((one) => one.about.table === table).map((one) => one.id) : []),
     /** Whether `error` is the SDK's refusal to replace a view's edited copy, and the copy was put aside. */
     takeView: async (error, table) => isKept(error, 'view') && (await take('view', error.id, { table })),
+    takeViewCopy: (id, table) => take('view', id, { table }),
   });
 }
 

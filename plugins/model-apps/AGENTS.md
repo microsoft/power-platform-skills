@@ -1043,8 +1043,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     entry by its target to carry it over; its answer never stands for "unchanged". Entries that cannot be told apart (a repeated target, one
     deleted and made again, no name) compare their whole parent.
   - Two apps in one folder can share a view: the copy is moved by a rename and judged afterwards, never compared and then overwritten.
-    One that is not the recorded copy goes back, and its file (`.copy` beside the records) goes only once its content stands in its place; else it stays and is
-    named, also after an interruption (`settleDisplaced`, before the first read of a run).
+    One that is not the recorded copy goes back by a link, which never replaces another. Where that fails its file (`.copy` beside the
+    records) stays, and only a build that is about to use that artifact stops and names it (`refuseDisplaced`); nothing puts it back later.
+  - An edit the fetch kept in a waiting artifact's copy is written down before this run edits the copy. A dropped edit is said before its record goes.
   - `baseOf` takes the SDK's differences back by the index each has in its own list (the SDK compares lists place by place, ascending).
   - A waiting default view that the spec now declares itself stops before it is edited (`refuseDeclared`): that way has no check yet.
   - A default view saved again after a conflict is held, and its publication accounted for, as the enrichment's own (`default-view-enrich-step.js`).

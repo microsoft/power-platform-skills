@@ -153,16 +153,16 @@ test('the base is the copy with the SDK\'s list of differences taken back, and a
 });
 
 // The records, over a store in memory: one artifact whose copy on the server is `now`, and its version.
-function records({ texts = [], keep = (text) => text, approved, ours = { description: 'Ours.' }, theirs = { description: 'Theirs.' }, flags, other = null } = {}) {
+function records({ texts = [], keep = (text) => text, approved, ours = { description: 'Ours.' }, theirs = { description: 'Theirs.' }, flags, other = null, aside = [], warn } = {}) {
   const files = new Map(texts.map((text, i) => [`first-${i}`, text]));
   const at = { files, version: 1, moved: 0, approved: new Set(approved || []), ours, warned: [] };
   const store = {
     list: () => [...files].map(([name, text]) => ({ name, type: 'app', id: 'a1', text })),
     add: (type, id, text) => { const name = `added-${files.size}`; files.set(name, keep(text)); return name; },
-    remove: (name) => files.delete(name), fileOf: (name) => name, header: () => ({ version: at.version }), moveAway: () => { at.moved += 1; return other; },
+    remove: (name) => files.delete(name), fileOf: (name) => name, header: () => ({ version: at.version }), moveAway: () => { at.moved += 1; return other; }, displaced: () => aside.map((id) => ({ name: `${id}.copy`, id, text: '{}' })),
   };
   const sdk = { getArtifact: async () => at.ours, fetchArtifact: async () => ({}), diffArtifact: async () => ({ changes: Object.keys(at.ours).filter((key) => JSON.stringify(theirs[key]) !== JSON.stringify(at.ours[key])).map((key) => ({ pointer: `/${key}`, type: 'modified', oldValue: theirs[key], newValue: at.ours[key] })) }) };
-  at.guard = () => createSaveConflicts(store, { environment: 'https://contoso.crm.dynamics.com', approved: at.approved, sha256Hex: (text) => createHash('sha256').update(text).digest('hex'), clearFolder: 'clear it', flags, warn: (text) => at.warned.push(text) }).guard(sdk, 'app', 'a1', { key: 'app:desk', label: 'The app', about: {} });
+  at.guard = () => createSaveConflicts(store, { environment: 'https://contoso.crm.dynamics.com', approved: at.approved, sha256Hex: (text) => createHash('sha256').update(text).digest('hex'), clearFolder: 'clear it', flags, warn: warn === undefined ? (text) => at.warned.push([text, files.size]) : warn }).guard(sdk, 'app', 'a1', { key: 'app:desk', label: 'The app', about: {} });
   return at;
 }
 const waiting = JSON.stringify({ version: 1, environment: 'https://contoso.crm.dynamics.com', type: 'app', id: 'a1', base: { description: 'One.' }, local: { description: 'Ours.' } });
@@ -220,17 +220,45 @@ test('a save that changes nothing there goes on, whatever it lacks of the unsave
   assert.deepEqual(at.warned, [], 'said once it is saved');
   guard.settled();
   assert.equal(at.warned.length, 1);
-  assert.match(at.warned[0], /^The app: .*dropped:\n {2}- the app: description: "Ours\."$/);
+  assert.equal(at.warned[0][1], 1, 'said while the record is still there');
+  assert.deepEqual([...at.files.keys()], []);
+  assert.match(at.warned[0][0], /^The app: .*dropped:\n {2}- the app: description: "Ours\."$/);
   // The same with one change of its own: that save stops.
   const more = records({ texts: [waiting], theirs: { description: 'Theirs.', name: 'Desk' }, ours: { description: 'Theirs.', name: 'Counter' } });
   await assert.rejects(more.guard().check(), /"Ours\." in the edit that was not saved/);
+});
+
+test('what was dropped and cannot be said keeps its record', async () => {
+  for (const warn of [null, () => { throw new Error('the output is closed'); }]) {
+    const at = records({ texts: [waiting], theirs: { description: 'Theirs.' }, ours: { description: 'Theirs.' }, warn });
+    const guard = at.guard();
+    await guard.check();
+    guard.settled();
+    assert.equal(at.files.size, 1);
+  }
+});
+
+test('a copy that stands aside stops the save of its own artifact only', async () => {
+  const same = { description: 'Ours.' };
+  await records({ aside: ['b2'], ours: same, theirs: same }).guard().check();
+  await assert.rejects(records({ aside: ['b2', 'A1'], ours: same, theirs: same }).guard().check(), (stop) => stop.code === 'save-conflict-unreadable' && stop.message.startsWith('A1.copy holds'));
+});
+
+test('an edited copy of the app that the fetch kept is taken before this run edits it, once a folder of records is there', async () => {
+  for (const there of [true, false]) {
+    const taken = [];
+    const run = { spec: { app: { uniqueName: 'desk' } }, opts: { apply: true, env: 'https://contoso.crm.dynamics.com' }, provision: { fetchArtifact: async () => ({}) }, ports: { saveConflicts: { any: () => there, open: () => ({ takeCopy: async (sdk, type, id) => { taken.push([type, id]); return true; } }) }, leases: { workspaceOf: () => 'folder' } } };
+    setupSaveConflicts(run);
+    await run.saveConflicts.fetchApp('a1', 'Desk');
+    assert.deepEqual(taken, there ? [['app', 'a1']] : []);
+  }
 });
 
 test('a save stops when the folder of the records cannot be looked at, and goes on when it is not there', async () => {
   for (const [any, stops] of [[() => false, false], [() => { throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); }, true]]) {
     const run = { spec: { app: { uniqueName: 'desk' } }, opts: { apply: true, env: 'https://contoso.crm.dynamics.com' }, provision: {}, ports: { saveConflicts: { any, open: () => { throw new Error('not opened'); } }, leases: { workspaceOf: () => 'folder' } } };
     setupSaveConflicts(run);
-    const save = async () => { run.saveConflicts.settleDisplaced(); await run.saveConflicts.app('a1', 'Desk').check(); run.saveConflicts.refuseDeclared('v1', 'Active'); return run.saveConflicts.waitingViews('cnf_loan'); };
+    const save = async () => { await run.saveConflicts.app('a1', 'Desk').check(); run.saveConflicts.refuseDeclared('v1', 'Active'); return run.saveConflicts.waitingViews('cnf_loan'); };
     if (stops) await assert.rejects(save(), { code: 'save-conflict-unreadable' }); else assert.deepEqual(await save(), []);
     if (stops) for (const one of [() => run.saveConflicts.waitingViews('cnf_loan'), () => run.saveConflicts.refuseDeclared('v1', 'Active')]) assert.throws(one, { code: 'save-conflict-unreadable' });
     if (stops) await assert.rejects(run.saveConflicts.app('a1', 'Desk').check(), { code: 'save-conflict-unreadable' });

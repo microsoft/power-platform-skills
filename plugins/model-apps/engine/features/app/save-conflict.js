@@ -30,8 +30,8 @@ const folderUnreadable = (folder, error) => new BuildHalt(`Free the folder ${fol
 /**
  * @param {object} store scripts/host/save-conflicts.js: folder, list(type, id?) -> [{ name, type, id, text }], add(type, id, text) -> name, remove(name),
  *   header(type, id) -> { version, parser, language } of the workspace copy or null, moveAway(type, id, accept) -> null when the copy was the
- *   accepted one and is gone, else { kept } with the file it is kept in, or null when it stands in its place again; displaced() -> [{ name, type, id, text }]
- *   of such files; putBack(name) -> whether it stands in its place again; fileOf(name) -> the file as a message names it
+ *   accepted one and is gone, else { kept } with the file it is kept in, or null when it stands in its place again; displaced(type) -> [{ name, id, text }]
+ *   of such files; fileOf(name) -> the file as a message names it
  * @param {{ environment: string, approved?: Set<string>, sha256Hex: (text: string) => string, clearFolder: string, warn?: Function, flags?: string }} context
  *   `flags`: what else the run that meets a stop was given and needs again, as it is typed ('--allow-destructive ')
  */
@@ -79,19 +79,20 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
   }
 
   /**
-   * The copies a run moved away and did not get to settle, because it was interrupted or the place was taken. One that is written down is done with, one
-   * whose place is free goes back; any other is somebody's, so the build stops and names it.
+   * Stops a run that is about to use an artifact (`uses(id, copy)`) whose copy was moved away and is not back in its place, and names the file. One that is
+   * written down is done with: the run that moved it was interrupted. The copies of other artifacts are another build's matter.
    */
-  function settleDisplaced() {
+  function refuseDisplaced(type, uses) {
     const left = [];
-    for (const { name, type, id, text } of read(() => store.displaced())) {
-      let copy;
-      try { copy = canonical(JSON.parse(text)); } catch { copy = null; }
-      if (copy !== null && recordsOf(type, id).some((one) => canonical(one.local) === copy)) store.remove(name);
-      else if (!store.putBack(name)) left.push(name);
+    for (const { name, id, text } of read(() => store.displaced(type))) {
+      let copy = null;
+      try { copy = JSON.parse(text); } catch { /* somebody's all the same */ }
+      if (!uses(id, copy)) continue;
+      if (copy && recordsOf(type, id).some((one) => canonical(one.local) === canonical(copy))) store.remove(name); else left.push(name);
     }
-    if (left.length) throw unusable(left, 'the local copy it belongs to has been changed since');
+    if (left.length) throw unusable(left, 'another copy of the same may stand in its place by now');
   }
+  const sameId = (id) => (other) => String(other).toLowerCase() === String(id).toLowerCase();
 
   /**
    * What saving the workspace copy now would lose: { lost, dropped, approval, names }, or null when no conflict is waiting for the artifact. A save that
@@ -131,14 +132,16 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     let [checked, dropped] = [[], []];
     return Object.freeze({
       async check() {
+        refuseDisplaced(type, sameId(id));
         const verdict = await judge(sdk, type, id, key);
         [checked, dropped] = verdict ? [verdict.names, verdict.dropped] : [[], []];
         if (verdict && verdict.lost.length && !approved.has(verdict.approval)) throw lossHalt(label, verdict);
       },
       settled() {
+        // Said first: should this run end in between, the next one says it again. What cannot be said keeps its record.
+        if (dropped.length) try { warn(`${label}: an earlier edit of it could not be saved, and the spec no longer has all of it. The environment holds exactly what this build saves, so the rest of that edit was dropped:${dropped.map(({ what, theirs }) => `\n  - ${what}: ${theirs}`).join('')}`); } catch { return; }
         for (const name of checked.splice(0)) store.remove(name);
-        const gone = dropped.splice(0);
-        if (gone.length && typeof warn === 'function') warn(`${label}: an earlier edit of it could not be saved, and the spec no longer has all of it. The environment holds exactly what this build saves, so the rest of that edit was dropped:${gone.map(({ what, theirs }) => `\n  - ${what}: ${theirs}`).join('')}`);
+        dropped = [];
       },
       gone() { for (const { name } of store.list(type, id)) store.remove(name); },
       async refused(error, written = '') {
@@ -154,7 +157,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     });
   }
 
-  return Object.freeze({ guard, takeCopy, settleDisplaced, waiting: (type) => [...new Map(read(() => store.list(type)).map((one) => [String(one.id).toLowerCase(), one])).values()].map(({ id, text }) => { try { return { id, about: JSON.parse(text).about || {} }; } catch { return { id, about: {} }; } }) });
+  return Object.freeze({ guard, takeCopy, refuseDisplaced, waiting: (type) => [...new Map(read(() => store.list(type)).map((one) => [String(one.id).toLowerCase(), one])).values()].map(({ id, text }) => { try { return { id, about: JSON.parse(text).about || {} }; } catch { return { id, about: {} }; } }) });
 }
 
 module.exports = { createSaveConflicts, folderUnreadable };

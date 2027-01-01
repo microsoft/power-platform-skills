@@ -300,52 +300,52 @@ test('only the copy that was written down is moved away: one that another build 
   fs.mkdirSync(path.dirname(copy));
   const store = saveConflictStore(dir);
   fs.writeFileSync(copy, 'theirs');
-  const kept = () => store.displaced().map((one) => one.text);
+  const kept = () => store.displaced('view').map((one) => one.text);
   assert.deepEqual(store.moveAway('view', id, (text) => text === 'ours'), { kept: null });
   assert.deepEqual([fs.readFileSync(copy, 'utf8'), kept()], ['theirs', []]);
-  for (const links of [true, false]) {
-    if (!links) t.mock.method(fs, 'linkSync', () => { throw Object.assign(new Error('no links here'), { code: 'EPERM' }); });
-    fs.writeFileSync(copy, 'theirs');
-    // Another build writes the same copy while this one is looked at: the newer one stands, and the one moved away is kept, as nobody else has it.
-    const answer = store.moveAway('view', id, () => { fs.writeFileSync(copy, 'newer'); return false; });
-    assert.deepEqual([fs.readFileSync(copy, 'utf8'), kept(), store.displaced()[0].name], ['newer', ['theirs'], answer.kept]);
-    assert.equal(store.putBack(answer.kept), false);
-    // Once its place is free it goes back, and only then is the other file gone.
-    fs.unlinkSync(copy);
-    assert.equal(store.putBack(answer.kept), true);
-    assert.deepEqual([fs.readFileSync(copy, 'utf8'), kept()], ['theirs', []]);
-    assert.equal(store.putBack(answer.kept), true, 'another build of the folder has done it');
-  }
-  assert.equal(store.moveAway('view', id, (text) => text === 'theirs'), null);
-  assert.deepEqual([fs.existsSync(copy), fs.readdirSync(path.join(dir, 'save-conflicts'))], [false, []]);
+  // Another build writes the same copy while this one is looked at: the newer one stands, and the one moved away is kept, as nobody else has it.
+  const first = store.moveAway('view', id, () => { fs.writeFileSync(copy, 'newer'); return false; });
+  assert.deepEqual([fs.readFileSync(copy, 'utf8'), kept(), store.displaced('view')[0].name], ['newer', ['theirs'], first.kept]);
+  // The same on a drive without links, and with that write at the very moment: nothing is made at the place, so nothing there is ever taken away.
+  fs.unlinkSync(path.join(dir, 'save-conflicts', first.kept));
+  const mocked = t.mock.method(fs, 'linkSync', () => { fs.writeFileSync(copy, 'newest'); throw Object.assign(new Error('no links here'), { code: 'EPERM' }); });
+  store.moveAway('view', id, () => false);
+  assert.deepEqual([fs.readFileSync(copy, 'utf8'), kept()], ['newest', ['newer']]);
+  mocked.mock.mockImplementation(() => { throw Object.assign(new Error('no links here'), { code: 'EPERM' }); });
+  fs.unlinkSync(path.join(dir, 'save-conflicts', store.displaced('view')[0].name));
+  store.moveAway('view', id, () => false);
+  assert.deepEqual([fs.existsSync(copy), kept()], [false, ['newest']]);
+  fs.writeFileSync(copy, 'ours');
+  assert.equal(store.moveAway('view', id, (text) => text === 'ours'), null);
+  assert.deepEqual([fs.existsSync(copy), kept()], [false, ['newest']]);
 });
 
-test('what an interrupted run left moved away is settled before anything else, or stops the build by name', async () => {
+test('a copy that stands aside stops the build that is about to use it, by name, and no other', async () => {
   const at = world();
   await at.build(spec());
-  const ours = spec({ app: { description: 'Ours.' } });
   const id = at.app().appmoduleid;
-  const file = path.join(at.folder, 'apps', `${id}.json`);
-  const aside = () => path.join(at.folder, 'save-conflicts', `app.${id}.${randomUUID()}.copy`);
-  fs.mkdirSync(path.join(at.folder, 'save-conflicts'));
-  // Its place is free: it goes back, with the edit it holds.
-  const edited = JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), description: 'By hand.' }, null, 2);
-  const first = aside();
-  fs.writeFileSync(first, edited);
-  fs.unlinkSync(file);
-  const stop = await at.build(ours);
-  assert.match(stop.message, /"By hand\." in the edit that was not saved/);
-  assert.ok(!fs.existsSync(first));
-  // That edit is written down by now, so a copy of it has served; one that is nobody's record stays and is named.
-  const [served, other] = [aside(), aside()];
-  fs.writeFileSync(served, edited);
-  fs.writeFileSync(other, JSON.stringify({ ...JSON.parse(edited), description: 'Another.' }));
-  for (const options of [{}, { allowDestructive: true }]) {
-    const named = await at.build(ours, options);
-    assert.ok(named.message.startsWith(`${other} holds a change that could not be saved`), named.message);
+  const view = [...at.org.rowsOf('savedqueries').values()].find((row) => row.data.name === 'Active Loans').id;
+  const copyOf = (folder, one) => JSON.parse(fs.readFileSync(path.join(at.folder, folder, `${one}.json`), 'utf8'));
+  const aside = (type, one, content) => { const file = path.join(at.folder, 'save-conflicts', `${type}.${one}.${randomUUID()}.copy`); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(content)); return file; };
+  // Another app's, and a view of another app's table: this build goes on and leaves them.
+  const others = [aside('app', randomUUID(), { name: 'Another app' }), aside('view', randomUUID(), { name: 'Active Visits', entityLogicalName: 'cnf_visit' })];
+  assert.equal(await at.build(spec({ group: 'Counter' })), null);
+  assert.deepEqual(others.map((file) => fs.existsSync(file)), [true, true]);
+  for (const [type, folder, one] of [['app', 'apps', id], ['view', 'views', view]]) {
+    const file = aside(type, one, { ...copyOf(folder, one), description: 'By hand.' });
+    const stop = await at.build(spec({ group: 'Work' }));
+    assert.equal(stop.code, 'save-conflict-unreadable', stop.stack);
+    assert.ok(stop.message.includes(file) && !others.some((other) => stop.message.includes(other)), stop.message);
+    assert.ok(waitingNote(at.folder).includes(file));
+    assert.match(at.map(), /Counter/);
+    fs.unlinkSync(file);
   }
-  assert.deepEqual([fs.existsSync(served), fs.existsSync(other)], [false, true]);
-  assert.ok(waitingNote(at.folder).includes(other));
+  // One that is written down has served: a run was interrupted right after it moved it.
+  at.meet(NAVIGATION, at.saveMap());
+  refused(await at.build(spec({ group: 'Work' })));
+  const served = aside('app', id, JSON.parse(fs.readFileSync(path.join(at.folder, 'save-conflicts', at.records().find((name) => name.endsWith('.json'))), 'utf8')).local);
+  assert.equal(await at.build(spec({ group: 'Work' })), null);
+  assert.deepEqual([served, ...others].map((file) => fs.existsSync(file)), [false, true, true]);
 });
 
 test('a default view that waits stops a spec that now declares the view itself, in both ways, before it is edited', async () => {
@@ -375,6 +375,7 @@ test('only a folder that is not there holds no record: one that cannot be looked
   const broken = t.mock.method(fs, 'lstatSync', (file, ...rest) => { if (path.basename(String(file)) === 'save-conflicts') throw Object.assign(new Error('EPERM: not now'), { code: 'EPERM' }); return lstat(file, ...rest); });
   const stop = await at.build(spec({ app: { description: 'Ours.' } }));
   broken.mock.restore();
+  assert.equal(stop.code, 'save-conflict-unreadable', stop.stack);
   assert.match(stop.message, /Free the folder .*save-conflicts.*EPERM/);
   assert.equal(at.app().description, 'Theirs.');
 });

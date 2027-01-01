@@ -97,6 +97,8 @@ async function saveWaitingView(sdk, logical, id, cols, run) {
     guard.gone();
     return null;
   }
+  // The fetch keeps a copy that was edited while the server has not moved. Written down first: the whole list of columns is replaced below.
+  await run.conflicts.takeViewCopy(id, logical);
   const { columns } = await session.getArtifact('view', id);
   await sdk.updateElement('view', id, '/columns', cols);
   try {

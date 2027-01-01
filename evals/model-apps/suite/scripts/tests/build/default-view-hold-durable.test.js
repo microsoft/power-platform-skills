@@ -61,7 +61,7 @@ test('a default view saved again after a conflict holds its table in the same wa
         fetchArtifact: async () => ({}), getArtifact: async () => ({ columns: [] }), updateElement: async () => ({}), diffArtifact: async () => ({ changes: [{ pointer: '/columns/0' }] }),
         pushArtifact: async () => { sent.push('push'); return answer(); }, enrichDefaultViews: async () => { sent.push('enrich'); return { updated: [], results: [], pendingPublish: [] }; },
       };
-      const conflicts = { waitingViews: () => [VIEW], defaultView: () => ({ isRefused: () => false, check: async () => {}, settled: () => settled.push(VIEW), gone: () => {} }), takeView: async () => false };
+      const conflicts = { waitingViews: () => [VIEW], defaultView: () => ({ isRefused: () => false, check: async () => {}, settled: () => settled.push(VIEW), gone: () => {} }), takeView: async () => false, takeViewCopy: async () => false };
       const run = { ...enrichRun(barrier, defaultViewHolds({ workspaceDir, environment: ENV, apply: true })), defer, conflicts, publishOne: async () => sent.push('publish') };
       const outcome = enrichTableDefaultViews(sdk, 'account', [], run);
       if (stops) await assert.rejects(outcome, new RegExp(`view ${VIEW} may hold a write the workspace did not record`)); else await outcome;
@@ -70,6 +70,29 @@ test('a default view saved again after a conflict holds its table in the same wa
       assert.deepEqual([sent, settled], [['push'], []], 'sent once, nothing published, and the conflict still waits');
     }
   }
+});
+
+test('an edit that the fetch kept in the copy of a waiting view is written down before the columns are replaced, and stops the save', async () => {
+  const { createSaveConflicts } = require('../../../../../../plugins/model-apps/engine/features/app/save-conflict.js');
+  // The server's row is the one this copy was read from, so the fetch keeps the copy with the width somebody gave the column: 475.
+  const view = (width) => ({ id: VIEW, entityLogicalName: 'account', description: 'Theirs.', columns: [{ name: 'name', width }] });
+  const server = view(300);
+  let copy = view(475);
+  const files = new Map([['first', JSON.stringify({ version: 1, environment: ENV, type: 'view', id: VIEW, about: { table: 'account' }, base: { ...view(100), description: '' }, local: { ...view(300), description: '' } })]]);
+  const store = {
+    list: () => [...files].map(([name, text]) => ({ name, type: 'view', id: VIEW, text })), add: (type, id, text) => { files.set('second', text); return 'second'; },
+    remove: (name) => files.delete(name), fileOf: (name) => name, header: () => ({ version: 1 }), displaced: () => [], moveAway: () => { copy = null; return null; },
+  };
+  const conflicts = createSaveConflicts(store, { environment: ENV, sha256Hex: (text) => require('node:crypto').createHash('sha256').update(text).digest('hex'), clearFolder: '' });
+  const sent = [];
+  const sdk = {
+    fetchArtifact: async () => { copy ||= structuredClone(server); }, getArtifact: async () => structuredClone(copy), updateElement: async (type, id, pointer, value) => { copy.columns = structuredClone(value); },
+    diffArtifact: async () => ({ changes: copy.columns[0].width === 300 ? [] : [{ pointer: '/columns/0/width', type: 'modified', oldValue: 300, newValue: copy.columns[0].width }] }),
+    pushArtifact: async () => { sent.push(copy.columns[0].width); return { saved: true }; }, enrichDefaultViews: async () => ({ updated: [], results: [], pendingPublish: [] }),
+  };
+  const run = { ...enrichRun(createPublicationBarrier(), null), conflicts: { waitingViews: () => [VIEW], defaultView: (id) => conflicts.guard(sdk, 'view', id, { key: 'default-view:account', label: 'The view', about: {} }), takeView: async () => false, takeViewCopy: (id) => conflicts.takeCopy(sdk, 'view', id, { table: 'account' }) } };
+  await assert.rejects(enrichTableDefaultViews(sdk, 'account', [{ name: 'name', width: 200 }], run), /the column name: width: 475 in the edit that was not saved/);
+  assert.deepEqual([sent, files.size], [[], 2]);
 });
 
 test('a dry run records no hold', async (t) => {

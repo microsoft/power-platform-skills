@@ -16,13 +16,15 @@ function saveConflictStore(workspaceDir) {
   const root = path.join(workspaceDir, FOLDER);
   const copyOf = (type, id) => path.join(workspaceDir, COPIES[type], `${id}.json`);
   const everything = () => thereOrNull(() => fs.readdirSync(root)) || [];
+  // null: another build of the folder has settled it since the folder was listed.
+  const withText = (one) => ({ ...one, text: thereOrNull(() => fs.readFileSync(path.join(root, one.name), 'utf8')) });
   const names = () => everything().filter((name) => RECORD.test(name)).sort();
   const store = Object.freeze({
     folder: root,
     list(type, id) {
       return names().map((name) => ({ name, type: RECORD.exec(name)[1], id: RECORD.exec(name)[2] }))
         .filter((one) => one.type === type && (id === undefined || one.id.toLowerCase() === String(id).toLowerCase()))
-        .map((one) => ({ ...one, text: fs.readFileSync(path.join(root, one.name), 'utf8') }));
+        .map(withText).filter((one) => one.text !== null);
     },
     // Under a name nobody else draws, whole or not at all: two builds of the folder can add one at the same moment.
     add(type, id, text) {
@@ -39,36 +41,20 @@ function saveConflictStore(workspaceDir) {
       const { etag, siblingEtags, memberEtags, projectionVersion, languageCode } = JSON.parse(text);
       return { version: { etag, siblingEtags, memberEtags }, parser: projectionVersion, language: languageCode };
     },
-    // A move is one step: whatever stood there is now here, to be looked at in peace. What is not the copy that was asked for goes back to its place, and is
-    // kept here for as long as it is not there again: nobody else has it. Answers null, or { kept } - the name of that file, null when it is back.
+    // A move is one step: whatever stood there is now here, to be looked at in peace. What is not the copy that was asked for goes back by a link,
+    // which never replaces a copy another build has written meanwhile. Where that fails it stays here: nobody else has it. Answers null, or { kept } - the
+    // name of that file, null when it is back.
     moveAway(type, id, accept) {
       const aside = `${type}.${id}.${randomUUID()}.copy`;
       fs.mkdirSync(root, { recursive: true });
       try { require('./rename-retry.js').renameWithRetry(fs, copyOf(type, id), path.join(root, aside)); } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
       let ours = false;
       try { ours = accept(fs.readFileSync(path.join(root, aside), 'utf8')); } catch { /* a copy that cannot be read is not the one */ }
-      if (!ours) return { kept: store.putBack(aside) ? null : aside };
+      if (!ours) { try { fs.linkSync(path.join(root, aside), copyOf(type, id)); } catch { return { kept: aside }; } }
       store.remove(aside);
-      return null;
+      return ours ? null : { kept: null };
     },
-    displaced: () => everything().filter((name) => DISPLACED.test(name)).sort().map((name) => ({ name, type: DISPLACED.exec(name)[1], id: DISPLACED.exec(name)[2], text: fs.readFileSync(path.join(root, name), 'utf8') })),
-    // By a link, which never replaces a copy another build has written meanwhile; a drive without links gets a new file, which does not either. The
-    // displaced file goes only once its content stands in its place.
-    putBack(name) {
-      const [aside, place] = [path.join(root, name), copyOf(DISPLACED.exec(name)[1], DISPLACED.exec(name)[2])];
-      const text = thereOrNull(() => fs.readFileSync(aside, 'utf8'));
-      if (text === null) return true; // another build of the folder has put it back
-      try { fs.linkSync(aside, place); } catch (error) {
-        if (error.code !== 'EEXIST') {
-          const made = require('./node/ports/files.js').filesPort().createNew(place, text);
-          if (made && made.partial) { fs.unlinkSync(place); throw made.partial; }
-          if (made && made !== 'taken') throw error;
-        }
-      }
-      if (thereOrNull(() => fs.readFileSync(place, 'utf8')) !== text) return false;
-      store.remove(name);
-      return true;
-    },
+    displaced: (type) => everything().filter((name) => DISPLACED.test(name) && DISPLACED.exec(name)[1] === type).sort().map((name) => withText({ name, id: DISPLACED.exec(name)[2] })).filter((one) => one.text !== null),
   });
   return store;
 }

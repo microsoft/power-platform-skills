@@ -7,8 +7,8 @@
 // Made over a host (createOpDiffDiscovery); the text below is the entry's as it was, kept at its indent inside the factory. Each
 // takes the members it calls first, before it reads its arguments (portsOnUse), each the Node entry's own binding:
 // appUniqueName(spec), compileFormIntent(spec, form, options), resolveExistingFormId(provision, def, options), isDeclaredForm(form),
-// findExistingTable(provision, logicalName, options) and entityHasLocalizedLabels(entity); and, for an app that exists, stuckCopies(where, needed), the
-// workspace's edits that could not be saved (engine/features/app/save-conflict.js), or null when it has none and `needed` is not set. The site-map reader is this engine's
+// findExistingTable(provision, logicalName, options) and entityHasLocalizedLabels(entity); and, only for an app whose workspace copy holds an edit an
+// earlier run could not save, stuckCopies(where), which puts it aside (engine/features/app/save-conflict.js). The site-map reader is this engine's
 // (engine/features/app/op-diff.js), loaded at its first use.
 
 const { portsOnUse } = require('../support/required-ports.js');
@@ -111,16 +111,12 @@ async function discoverOpDiffState(spec, provision, where = null) {
       // The workspace's copy may be the create of this very app, never confirmed (one change: the whole app, added): it holds no edit, only what was
       // sent. The live app replaces it, so its own navigation is judged; a plain fetch would keep that copy, and the build refuse it as unsent edits.
       const onlyCreated = (await unconfirmedApps(provision, appId)).size > 0;
-      const stuckCopies = where && where.workspaceDir ? take('stuckCopies').stuckCopies : () => null;
-      let stuck;
-      try { stuck = stuckCopies(where, false); } catch (error) { throw require('../features/app/save-conflict.js').folderUnreadable(`save-conflicts in ${where.workspaceDir}`, error); }
-      if (stuck) stuck.settleDisplaced();
       try {
         await familiesOf(provision).session.fetchArtifact('app', appId, ...(onlyCreated ? [{ overwrite: true }] : []));
       } catch (error) {
         // An earlier run's save was refused and its edit is still in the copy: put aside, so that the live navigation can be read. The save of this
         // run is held to it (build/writer/run-save-conflicts.js).
-        if (!error || error.code !== 'LOCAL_EDITS_WOULD_BE_LOST' || !where || !where.workspaceDir || !(await stuckCopies(where, true).takeCopy(provision, 'app', appId, { name: spec.app && spec.app.name }))) throw error;
+        if (!error || error.code !== 'LOCAL_EDITS_WOULD_BE_LOST' || !where || !where.workspaceDir || !(await take('stuckCopies').stuckCopies(where).takeCopy(provision, 'app', appId, { name: spec.app && spec.app.name }))) throw error;
       }
       const deployed = await familiesOf(provision).session.getArtifact('app', appId) || {};
       sitemap = { deployedTargets: sitemapTargets(deployed.siteMap || {}), wantTargets: sitemapTargets(spec.appShell) };
