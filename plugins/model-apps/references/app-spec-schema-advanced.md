@@ -956,6 +956,10 @@ itself, and these do not count as a difference:
   all other content. A form that has a second language on every label, or a published read in more than
   one language (the read of a user whose own language is not the base one), can stay unconfirmed. A declared
   dashboard is compared in the language of the build, whoever reads it.
+- A publish makes every saved caption live, in all languages. If someone changes a caption of a declared dashboard
+  in any language after the build proved it, and its publish is still to be sent, the build does not send it and
+  stops. Publish that change in Power Apps, or undo it there and save. Then run the build again. If you build in
+  another language while a publish is still to be sent, the build sends that publish first.
 - The build writes each tile that it adds to a dashboard with its caption in the language of the build only. In
   an organization with more than one language, the platform adds a caption of its own in another language: the
   name of the table of the tile. This caption is not a difference. If someone types a caption in another
@@ -966,8 +970,8 @@ itself, and these do not count as a difference:
   the build added. Any other caption with text that someone adds before the proof stops the build
   (`create-completion-required`).
 - Plugin versions 2.21.0 to 2.32.0 wrote the caption of a new tile in every language of the organization. If such
-  a version stopped before it finished a dashboard, the build must read the languages of the organization to
-  prove that dashboard. If it cannot, it stops with `dashboard-languages-unreadable` and does not change the
+  a version stopped before it finished a dashboard, the build finishes it as that version planned it. For this it
+  must read the languages of the organization. If it cannot, it stops with `dashboard-languages-unreadable` and does not change the
   dashboard. Run the build again.
 - If the build creates a dashboard and this proof fails, the build does not bind, publish or add the
   dashboard to the solution. The message gives the ID of the dashboard. If the build knows that it created

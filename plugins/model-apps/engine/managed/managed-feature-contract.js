@@ -1243,13 +1243,15 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
       }
       if (!read || typeof read.publishedSha256 !== 'string' || typeof read.savedSha256 !== 'string') throw codedError(PUBLICATION_UNVERIFIED, `the layers of managed ${o.family} "${o.key}" answered no proof`);
       const desired = o.group.publication.desiredSha256;
-      const savedEqual = typeof desired === 'string' && read.savedSha256 === desired;
+      // A dashboard with captions in several languages is hashed in one of them, and its reader says beside that what is saved in all
+      // (systemform-published.js readSystemFormRootLayers `savedAsProved`, `whollyPublished`); any other answer says everything by its hashes.
+      const savedEqual = typeof desired === 'string' && read.savedSha256 === desired && read.savedAsProved !== false;
       // Owed debt ships only its own saved layer. Anything else may stay as it is live, or be what it last desired.
-      const safe = o.group.publication.state === 'owed' ? savedEqual : savedEqual || read.savedSha256 === read.publishedSha256;
+      const safe = o.group.publication.state === 'owed' ? savedEqual : savedEqual || (read.savedSha256 === read.publishedSha256 && read.whollyPublished !== false);
       // A reader's caption diagnostic (systemform-published.js readSystemFormLayers) rides beside the hashes for the
       // message of a stop only: no decision below reads it, and every store write projects its own fields.
       const diagnostic = read.captionDifferences !== undefined ? { captionDifferences: read.captionDifferences } : {};
-      out.push({ ...o, savedSha256: read.savedSha256, publishedSha256: read.publishedSha256, equal: read.publishedSha256 === desired, safe, ...diagnostic });
+      out.push({ ...o, savedSha256: read.savedSha256, publishedSha256: read.publishedSha256, equal: read.publishedSha256 === desired, paid: read.publishedSha256 === desired && read.whollyPublished !== false, safe, ...diagnostic });
     }
     return out;
   };
@@ -1263,10 +1265,10 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
     throw e;
   }
   const debt = before.filter(isDebt);
-  const already = debt.filter((o) => o.equal);
+  const already = debt.filter((o) => o.paid);
   if (already.length) store.confirmPublished({ groups: already.map((o) => ({ family: o.family, key: o.key, publishedSha256: o.publishedSha256, ...(o.family === 'chart' ? { generation: o.group.generation } : {}) })), token: null });
   const confirmedSoFar = () => [...readConfirmed, ...already.map(({ family, key }) => ({ family, key }))];
-  const due = debt.filter((o) => !o.equal);
+  const due = debt.filter((o) => !o.paid);
   if (!due.length && carry !== true) return { sent: false, withheld: false, confirmed: confirmedSoFar() };
   const drifted = before.filter((o) => !o.safe);
   if (drifted.length) {

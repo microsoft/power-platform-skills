@@ -224,7 +224,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `form-topology` mismatch (`… is deployed with label "Antiguo" in language 3082 (the translation export of solution 'S' shows it; the form
   read does not carry language 3082), the spec declares label: "Resumen" in language 3082`); a label map is compared the same way, language
   by language, and the languages the read carries stay compared from the read (`verifySpec`'s `carriedLanguages`). **What the export cannot
-  settle is compared with the text this account is shown: the spec's passes, and another one is listed unverified, never failed:** it fails or is not readable with certainty (an
+  settle is listed unverified, whatever this account is shown in another language, the spec's own text included:** it fails or is not readable with certainty (an
   HTTP error, an answer that holds no archive, an archive or a workbook that is damaged or is not the platform's — `host/zip-read.js` reads
   the archive and `engine/codec/strict-xml.js` the workbook, both strict and dependency-free, and a row or cell they do not recognise makes the
   WHOLE export unreadable, never a skipped row: every element and attribute of the `Localized Labels` sheet must be one the platform writes,
@@ -3552,8 +3552,9 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   the helper's one read-only `projectDashboard` over `committedProjectionInput(group)`, certified only when
   root and seed are valid, no managed tile is `missing` or `duplicated`, and BOTH hashes equal the proof's
   (read in the language the proof was made in, which its `proofSchema` says: `dashboard-v1;1031`. A proof
-  of an earlier release says none; it is then also read in the build's language, but only when every tile has its text in that
-  one language alone. The next build of a non-1033 language records such a proof again, writing only the binding store),
+  of an earlier release says none and is read in the reader's. Where that differs and a tile has text in another language, the
+  whole saved row is read once, the reader's `savedSha256()`: it passes only as the very row the proof was made of (`savedSha256`), since a
+  caption moved to another language reads alike. The next build of a non-1033 language records such a proof again, writing only the binding store),
   plus the spec's `canonicalDeclaration` equal to the group's `originalDeclaration`. A group with no original
   declaration or proof, a `dispatching` or `unconfirmed` publication, or a reader that cannot read by id is
   listed unverified, never passed; with the path off, the group is held to its bound id as before. Every
@@ -4087,7 +4088,13 @@ aside, so a single-language organization's hashes are unchanged. A form with a s
 label, or a published read in more than one language, keeps failing closed. A declared DASHBOARD whose proof names its
 language (`dashboard-v1;<lcid>`) is compared in that one in both layers first (`dashboardXmlIn`, `dashboardLayerHashes`): live, one
 reader's published read of an unchanged dashboard carried the table's name in the base language alone, then the sent caption
-alone, so the rule above gave the same saved row another hash from read to read. That comparison is the
+alone, so the rule above gave the same saved row another hash from read to read. That hash says whether a publish is live in that
+language and no more, and a publish ships every caption saved. So for a dashboard with captions in several languages the reader
+(`readSystemFormRootLayers`) also says whether the saved row is still the one proved (`savedAsProved`, the whole row) and whether both layers
+agree in every language the published read carries (`whollyPublished`): a changed saved row is never published, a translation somebody
+saved after the proof included, and a debt is taken for paid without a send only when the second holds. A publish owed by a proof in
+ANOTHER language than this build's is paid before the dashboard is settled (`owesInAnotherLanguage`); while it cannot be, nothing of the
+dashboard is settled, as the new proof could not say what is owed. That comparison is the
 PUBLICATION VIEW only: it decides whether a publish is live, and no certification, binding or proof uses it.
 Live, an adopted form's saved read also gave a base-language sub-grid caption that its published read, under the
 SAME `@odata.etag`, did not, so no publish of its table confirmed. When every unconfirmed read's saved hash still
@@ -4113,7 +4120,9 @@ created tile's cell must hold the caption sent (`createdCaptionProblem`): one `<
 `description` and `languagecode`, no language twice, and one in the build's language — whose text the semantic hash then proves.
 This is checked on its own because both hashes set that label aside whole, and the SDK reads a tile's name from its
 first label when its own is missing: without the check a deleted caption, or one given an attribute, was certified.
-An attempt an earlier release planned (its proof schema names no language) is still held to every caption it sent, save one
+An attempt an earlier release planned (its proof schema names no language: `plannedInEveryLanguage`) stays that release's until it is settled: sent
+again, its new tiles are captioned in every installed language and its plan says `dashboard-v1`, as recorded (`tileCaptionEdits`; a plan that
+differs from the recorded one is refused for ever), and proved, it is held to every caption it sent, save one
 the platform dropped (live, an iframe tile's), which is put back for the comparison (`withDroppedTileCaptions`). The languages are
 read for that alone; when they cannot be read, the stop is `dashboard-languages-unreadable` (run again; the row is left as it is).
 No other build of a declared dashboard reads them, and in an organization of one language what it sends is the SDK's own, byte for byte.

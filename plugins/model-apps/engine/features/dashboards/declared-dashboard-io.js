@@ -45,30 +45,25 @@ async function readLiveDashboard(sdk, id) {
  * Why `art` (the dashboard read by the group's bound id) is not what the committed dashboard `group` last proved, as
  * [{ code, message }]; [] when it is. `languageCode` is that of the SDK that read it (sdk.languageCode; verify's reader is given none and so
  * reads in 1033: host/verify-node.js throwawayReaderFor). A proof is read in the language it says it was made in (dashboardProofLanguage). One of an
- * earlier release says none: it is read in the reader's language, and else, when `unmarkedLanguage` finds one, in that language, if it is the
- * one the build writes (`buildLanguage`, when the caller knows it). Both hashes must be the proof's either way.
+ * earlier release says none, and is read in the reader's. Read in another than it was made in, an untouched dashboard differs from it; which language that
+ * was cannot be told from the captions, as one moved to another language looks the same. What can be told is that nothing changed: `savedSha256`, when the
+ * caller read it (captionedInAnotherLanguage says when to), is the hash of the whole saved row, and the proof holds the one of the row it was made of.
  */
-function dashboardProofIssues(group, art, languageCode, buildLanguage = null) {
+function dashboardProofIssues(group, art, languageCode, savedSha256 = null) {
   const made = dashboardProofLanguage(group);
   if (made !== null) return issuesInLanguage(group, namedIn(art, made), made);
   const issues = issuesInLanguage(group, art, languageCode);
-  const sole = issues.length ? unmarkedLanguage(group, art, languageCode) : null;
-  return sole !== null && sole === normalizeLanguageCode(buildLanguage) ? issuesInLanguage(group, namedIn(art, sole), sole) : issues;
+  return issues.length && savedSha256 !== null && group.proof && savedSha256 === group.proof.savedSha256 ? [] : issues;
 }
 
 /**
- * The language to try for a proof that says none and is not the dashboard's in the reader's language, or null: the one language every tile of the
- * dashboard has its text in, and no tile another. The hashes do not hold that language, so it is no evidence alone - a caption moved to another
- * language looks the same - and counts only where the build is known to write in it. What is left is a proof of an earlier release whose only
- * caption somebody moved to another language, in a folder that is since built in that very language: that one still passes as unchanged.
+ * Whether a proof that says no language, and is not the dashboard's in the reader's, can have been made in another one: a tile has a caption with text in
+ * another. Only then is the whole saved row read for it; a dashboard in the reader's language alone asks nothing more.
  */
-function unmarkedLanguage(group, art, languageCode) {
-  if (dashboardProofLanguage(group) !== null || !issuesInLanguage(group, art, languageCode).length) return null;
-  const tiles = [...tileCaptions(art).values()].map((own) => own.filter((c) => c.text));
-  const all = new Set(tiles.flatMap((own) => own.map((c) => c.lcid)));
-  // Not the reader's own: the dashboard was read in that one already, and the environment is not asked for the build's language over it.
-  const sole = tiles.every((own) => own.length === 1) && all.size === 1 ? [...all][0] : null;
-  return sole === (normalizeLanguageCode(languageCode) || DEFAULT_LCID) ? null : sole;
+function captionedInAnotherLanguage(group, art, languageCode) {
+  if (dashboardProofLanguage(group) !== null || !issuesInLanguage(group, art, languageCode).length) return false;
+  const own = normalizeLanguageCode(languageCode) || DEFAULT_LCID;
+  return [...tileCaptions(art).values()].some((captions) => captions.some((c) => c.text && c.lcid !== own));
 }
 
 // The captions of each tile of a dashboard as the SDK reads it, by bare control id: [{ lcid, text }] in the order of its cell. In the bag a cell is
@@ -122,8 +117,8 @@ function issuesInLanguage(group, art, languageCode) {
  * yet, whatever the dashboard shows: it is reported so, and a build applies it. `group` must carry an originalDeclaration;
  * the caller lists one without it as unverified (committedDeclaration answers null), never passes or fails it here.
  */
-function verifyDeclaredDashboard({ dashboard, group, art, languageCode, buildLanguage }) {
-  const issues = dashboardProofIssues(group, art, languageCode, buildLanguage);
+function verifyDeclaredDashboard({ dashboard, group, art, languageCode, savedSha256 }) {
+  const issues = dashboardProofIssues(group, art, languageCode, savedSha256);
   if (canonicalJson(canonicalDeclaration(dashboard)) !== canonicalJson(committedDeclaration(group))) {
     issues.push({ code: 'dashboard-declaration-changed', message: 'the spec declares this dashboard differently from the declaration its last build settled; build again to apply it' });
   }
@@ -228,4 +223,4 @@ function createDeclaredDashboardIo(ports) {
   return { restoreManagedDashboards };
 }
 
-module.exports = { readLiveDashboard, dashboardProofIssues, unmarkedLanguage, verifyDeclaredDashboard, createDeclaredDashboardIo };
+module.exports = { readLiveDashboard, dashboardProofIssues, captionedInAnotherLanguage, verifyDeclaredDashboard, createDeclaredDashboardIo };

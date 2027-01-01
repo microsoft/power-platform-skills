@@ -401,14 +401,14 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     },
     // declaredDashboard (verify-spec verifyManagedDashboard): the dashboard a committed managed dashboard group binds, read by its id on a
     // throwaway workspace, like declaredForm, with the reading SDK's language (the label a tile's name is read in, as the build's proof
-    // read it). With no isolated reader it throws, so the group is reported failed-to-read rather than passed.
+    // read it) and, when asked, the hash of its whole saved row. With no isolated reader it throws, so the group is reported failed-to-read.
     declaredDashboard: async (dashboardId) => {
       if (!opts.isolatedReader) throw new Error('the declared dashboard reader needs an isolated reader');
       const reader = await opts.isolatedReader();
       try {
         const artifact = await readLiveDashboard(reader.sdk, dashboardId);
         if (!artifact) throw new Error(`dashboard ${dashboardId} was not found`);
-        return { artifact, languageCode: reader.sdk.languageCode };
+        return { artifact, languageCode: reader.sdk.languageCode, savedSha256: async () => require('../managed/systemform-published.js').savedSystemFormSha256(requestClientOf(sdk), dashboardId) };
       } finally {
         reader.dispose();
       }

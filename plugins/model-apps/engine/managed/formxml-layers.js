@@ -281,4 +281,7 @@ function dashboardXmlIn(xml, lcid) {
   return out;
 }
 
-module.exports = { sameFormXmlAcrossLayers, needsBaseLanguage, sameDashboardLayers, comparableSavedFormXml, dashboardXmlIn };
+/** Whether the FormXML carries a caption with text in another language than `lcid`. */
+const carriesOtherLanguage = (xml, lcid) => typeof xml === 'string' && (captionsOf(xml) || []).some((caption) => languageOf(caption) !== lcid && /\sdescription="[^"]/.test(xml.slice(caption.start, caption.end)));
+
+module.exports = { carriesOtherLanguage, sameFormXmlAcrossLayers, needsBaseLanguage, sameDashboardLayers, comparableSavedFormXml, dashboardXmlIn };

@@ -20,7 +20,7 @@
 
 const { normalizeGuid, intentSha256 } = require('../contract/declared-reconcile.js');
 const { normalizeLanguageCode } = require('../contract/app-spec.js');
-const { comparableSavedFormXml, dashboardXmlIn } = require('./formxml-layers.js');
+const { comparableSavedFormXml, dashboardXmlIn, carriesOtherLanguage } = require('./formxml-layers.js');
 
 const SELECT = '$select=formid,name,description,formxml';
 // The root fields a dashboard's support and identity depend on: its systemform `type` (0 a Standard dashboard, 10 an
@@ -240,12 +240,25 @@ function dashboardLayerHashes({ saved, savedCompared, published }, lcid) {
   return { savedSha256: systemFormRootLayerSha256(own), publishedSha256: live ? systemFormRootLayerSha256(live) : NEVER_PUBLISHED_SHA256 };
 }
 
+/** Whether a layer of a dashboard holds captions `lcid` alone does not show. Then the hashes of dashboardLayerHashes do not say everything that is saved. */
+const dashboardInSeveralLanguages = ({ saved, published }, lcid) => [saved, published].some((layer) => layer && carriesOtherLanguage(layer.formxml, lcid));
+
 /**
  * The layer reader of a managed dashboard group: readSystemFormLayers with the root fields read and hashed too
  * (dashboardLayerHashes), the hash a dashboard group records as its `publication.desiredSha256`.
+ *
+ * Those hashes say whether a publish is live, in the language of the proof. A publish ships every caption that is saved, so for a dashboard with captions in
+ * other languages too the answer also says of its WHOLE content, every language and a tile's every caption included:
+ *   savedAsProved   the saved row is the one the group's proof was made of (`proof.savedSha256`): nobody changed anything since, a translation included;
+ *   whollyPublished both layers agree in every language the published read carries (`state`, as an earlier release compares them).
+ * publishManagedScope sends nothing over a saved row that is neither, and takes a debt for paid without a send only when the second holds.
  */
 async function readSystemFormRootLayers(client, group) {
-  return dashboardLayerHashes(await readSystemFormPublication(client, group && group.root && group.root.id, { rootFields: true }), dashboardProofLanguage(group));
+  const lcid = dashboardProofLanguage(group);
+  const r = await readSystemFormPublication(client, group && group.root && group.root.id, { rootFields: true });
+  const hashes = dashboardLayerHashes(r, lcid);
+  if (lcid === null || !dashboardInSeveralLanguages(r, lcid)) return hashes;
+  return { ...hashes, savedAsProved: systemFormRootLayerSha256(r.saved) === (group.proof && group.proof.savedSha256), whollyPublished: r.state === 'equal' };
 }
 
 /**
@@ -272,7 +285,10 @@ async function readSystemFormRootPresence(client, rawId) {
   return seen.some(Boolean) ? 'present' : 'absent';
 }
 
+/** The hash of a dashboard's whole saved row, as the build's proof holds it (`proof.savedSha256`). */
+const savedSystemFormSha256 = async (client, rawId) => systemFormRootLayerSha256(await readSystemFormSaved(client, rawId, { rootFields: true }));
+
 module.exports = {
-  readSystemFormPublication, readSystemFormSaved, readSystemFormLayers, readSystemFormRootLayers, readSystemFormRootPresence,
-  dashboardProofLanguage, dashboardLayerHashes, systemFormLayerSha256, systemFormRootLayerSha256, NEVER_PUBLISHED_SHA256, UNVERIFIED,
+  readSystemFormPublication, readSystemFormSaved, savedSystemFormSha256, readSystemFormLayers, readSystemFormRootLayers, readSystemFormRootPresence,
+  dashboardProofLanguage, dashboardLayerHashes, dashboardInSeveralLanguages, systemFormLayerSha256, systemFormRootLayerSha256, NEVER_PUBLISHED_SHA256, UNVERIFIED,
 };

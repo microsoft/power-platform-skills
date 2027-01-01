@@ -8,7 +8,7 @@ const { ensureSolutionComponent } = require('../../managed/membership.js');
 const { recoverRecordedDashboard } = require('../../features/dashboards/dashboard-plain-publication.js');
 const { refusal } = require('../../transport/retry-policy.js');
 const { declaredScope, publisherOf } = require('../../features/dashboards/dashboard-recovery-workspace.js');
-const { dashboardKey: declaredDashboardKey } = require('../../features/dashboards/dashboard-reconcile.js');
+const { dashboardKey: declaredDashboardKey, owesInAnotherLanguage } = require('../../features/dashboards/dashboard-reconcile.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
@@ -202,6 +202,36 @@ async function dashboardsPhase(callInputs, attemptState) {
         // workspace copy is exactly this build's own acknowledged create draft, both work in an isolated workspace over the
         // same connection and the copy is left as it is. Otherwise `scope.currentSdk` is `provision` itself.
         await withDashboardWorkspaceScope({ sourceSdk: provision, coordinator: callInputs.bound ? boundCoordinator(callInputs.bound, declaredScope({ purpose: 'dashboard', operation: 'build', base: 'provision' }, { group: bound, pinned: dash.dashboardId, found: resolvedId, catalog: dashboardCatalog, key }), publication) : undefined }, async (workspaceScope) => {
+          // The publish the dashboard's group owes, if any. Answers whether it was withheld, and so is still owed.
+          const payOwed = async (id) => {
+            let pub;
+            try {
+              // opts.publicationSettle paces the read-back after the publish (publishManagedScope `settle`); only a test sets it.
+              pub = await publishDeclaredDashboard({ store, barrier: owed.barrier, sdk: workspaceScope.currentSdk, key, id, settle: opts.publicationSettle,
+                publication: publication ? publisherOf(publication(workspaceScope.selection)) : undefined });
+            } catch (err) {
+              if (require('../../transport/retry-policy.js').causeChain(err).some((cause) => cause.code === 'publish-owed')) tablePublication.owed(label, err, 'dashboards');
+              // The refusal keeps its cause: a blocked uncertain publication carries its dispatch as data there (build-model-app.js
+              // blockedPublicationOf reads err.cause), never in the message.
+              const code = (err && err.code) || 'managed-publication-failed';
+              throw managedStop('dashboards', label, code, { cause: err, findings: [{ key, code, message: String((err && err.message) || err).replace(/\s+/g, ' ') }] });
+            }
+            if (pub && pub.withheld) {
+              markIncomplete({
+                phase: 'dashboards',
+                code: pub.held ? 'managed-publication-unverified' : 'managed-publication-owed',
+                message: pub.held
+                  ? `${label}: its saved and published layers could not be read, so it was not published in this run; the change is saved, re-run the build to publish it`
+                  : `${label}: its publish is owed to the managed binding store and was not sent in this run; the change is saved, re-run the build to publish it`,
+              });
+            }
+            return !!(pub && pub.withheld);
+          };
+          // Owed in another language than this build's: paid first, in the language it was proved in, and while it is owed nothing of the dashboard is settled.
+          if (bound && !bound.pending && owesInAnotherLanguage(bound.committed, provision.languageCode) && await payOwed(bound.committed.root.id)) {
+            result.created.dashboards[dash.name] = bound.committed.root.id;
+            return;
+          }
           const out = await settleDeclaredDashboard({
             dashboard: dash,
             catalog: dashboardCatalog,
@@ -212,8 +242,7 @@ async function dashboardsPhase(callInputs, attemptState) {
             halt: declaredDashboardStop,
             resolveTile: (tile) => dashboardTileOpts(spec, tile, result),
             toComponent: dashboardComponent,
-            // A tile the settle creates is sent with its caption in every language of the organization, read with this
-            // (readProvisionedLanguages); without it such a send stops before it is made.
+            // Read only to finish a change an earlier release planned, whose new tiles were captioned in every language of the organization.
             provisionedLanguages: opts.provisionedLanguages,
             retainedCreationIds: creations.idsOf(dash.name) || [],
             resolvedId,
@@ -233,27 +262,7 @@ async function dashboardsPhase(callInputs, attemptState) {
           // A read-only inspection (a match nobody approved adopting, already as declared) binds nothing and owes nothing; the
           // publish below then has no group to pay. The app still names the row it found.
           const id = out.id || resolvedId;
-          let pub;
-          try {
-                      // opts.publicationSettle paces the read-back after the publish (publishManagedScope `settle`); only a test sets it.
-            pub = await publishDeclaredDashboard({ store, barrier: owed.barrier, sdk: workspaceScope.currentSdk, key, id, settle: opts.publicationSettle,
-              publication: publication ? publisherOf(publication(workspaceScope.selection)) : undefined });
-          } catch (err) {
-            if (require('../../transport/retry-policy.js').causeChain(err).some((cause) => cause.code === 'publish-owed')) tablePublication.owed(label, err, 'dashboards');
-            // The refusal keeps its cause: a blocked uncertain publication carries its dispatch as data there (build-model-app.js
-            // blockedPublicationOf reads err.cause), never in the message.
-            const code = (err && err.code) || 'managed-publication-failed';
-            throw managedStop('dashboards', label, code, { cause: err, findings: [{ key, code, message: String((err && err.message) || err).replace(/\s+/g, ' ') }] });
-          }
-          if (pub && pub.withheld) {
-            markIncomplete({
-              phase: 'dashboards',
-              code: pub.held ? 'managed-publication-unverified' : 'managed-publication-owed',
-              message: pub.held
-                ? `${label}: its saved and published layers could not be read, so it was not published in this run; the change is saved, re-run the build to publish it`
-                : `${label}: its publish is owed to the managed binding store and was not sent in this run; the change is saved, re-run the build to publish it`,
-            });
-          }
+          await payOwed(id);
           if (id) result.created.dashboards[dash.name] = id;
         });
       });
