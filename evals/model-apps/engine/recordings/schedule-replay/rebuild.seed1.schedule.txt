@@ -267,7 +267,7 @@
 259 a1 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #- o1
 267 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_task' and name eq 'Open Tasks'&$top=1 #- o1
 268 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_task' and name eq 'My Open Tasks'&$top=1 #- o1
-262 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes #- o1
+262 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus #- o1
 263 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o2
 263 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o4
 270 a1 GET /systemforms?$select=formid,name&$filter=type eq 0 and name eq 'Kitchen Overview' #- o1

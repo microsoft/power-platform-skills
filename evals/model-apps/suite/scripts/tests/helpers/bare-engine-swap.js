@@ -62,9 +62,9 @@ const CREATE_CHAIN = ['managed-create-set-scope', 'managed-create-batch', 'manag
 
 // `node --test` over the test files `suites` (names under scripts/tests/) with `modules` swapped and, if given, the mutant planted.
 // A child that inherits NODE_TEST_CONTEXT reports to the calling run's runner instead of running as a run of its own, so it is
-// dropped. NODE_OPTIONS takes forward slashes: it unescapes backslashes. A case is cut at 60 s and the run at 3 min, so a mutant
+// dropped. NODE_OPTIONS takes forward slashes: it unescapes backslashes. By default a case is cut at 60 s and the run at 3 min, so a mutant
 // that leaves a promise unsettled fails the proof instead of hanging it.
-function runSwapped({ modules = CREATE_CHAIN, suites, namePattern = null, mutant = null }) {
+function runSwapped({ modules = CREATE_CHAIN, suites, namePattern = null, mutant = null, testTimeoutMs = 60000, runTimeoutMs = 180000 }) {
   const { spawnSync } = require('node:child_process');
   const env = { ...process.env, MODEL_APPS_BARE_SWAP: JSON.stringify(modules) };
   delete env.NODE_TEST_CONTEXT;
@@ -72,10 +72,10 @@ function runSwapped({ modules = CREATE_CHAIN, suites, namePattern = null, mutant
   env.NODE_OPTIONS = `--require "${__filename.replace(/\\/g, '/')}"`;
   if (mutant) env.MODEL_APPS_BARE_SWAP_MUTANT = JSON.stringify(mutant);
   const tests = path.resolve(__dirname, '..');
-  const args = ['--test', '--test-reporter=spec', '--test-timeout=60000', ...(namePattern ? [`--test-name-pattern=${namePattern}`] : []),
-    ...suites.map((name) => path.join(tests, `${name}.test.js`))];
-  const run = spawnSync(process.execPath, args, { cwd: path.resolve(PLUGIN_ROOT), env, encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
-  const out = `${run.stdout}\n${run.stderr}`;
+  const args = ['--test', '--test-reporter=spec', `--test-timeout=${testTimeoutMs}`, ...(namePattern ? [`--test-name-pattern=${namePattern}`] : []),
+    ...suites.map((name) => require('node:fs').readdirSync(tests, { recursive: true }).map((one) => path.join(tests, one)).find((one) => path.basename(one) === `${path.basename(name)}.test.js`))];
+  const run = spawnSync(process.execPath, args, { cwd: path.resolve(PLUGIN_ROOT), env, encoding: 'utf8', timeout: runTimeoutMs, maxBuffer: 64 * 1024 * 1024 });
+  const out = `${run.error ? `${run.error.message} (child limit ${runTimeoutMs} ms)\n` : ''}${run.stdout}\n${run.stderr}`;
   const count = (label) => Number((out.match(new RegExp(`^ℹ ${label} (\\d+)$`, 'm')) || [])[1]);
   return { status: run.status, out, tests: count('tests'), fail: count('fail') };
 }

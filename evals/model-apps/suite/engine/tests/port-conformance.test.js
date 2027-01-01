@@ -2,7 +2,7 @@
 // The port conformance suite (engine/tests/port-conformance/), run against the strict in-memory host
 // (helpers/memory-host.js), and that host's own strictness: what it refuses, what it logs, and what assertDone catches.
 // A real host runs the same conformance modules against its own adapters (the Node adapters do, in
-// scripts/tests/host-node-conformance.test.js).
+// scripts/tests/hosts/host-node-conformance.test.js).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
