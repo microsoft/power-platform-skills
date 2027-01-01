@@ -159,7 +159,9 @@ async function todays() {
 // Known platform collection names remove metadata lookups without changing the module set.
 // Modules 814d25dc6b178317 since a build loads the verify command only when it verifies: that command and what only it loads (20 modules) left the set, none
 // joined it; reads, turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 831, wire: '25bac3543b234242', modules: '814d25dc6b178317' });
+// Modules fecc20ccd1c143a6 since engine/build/writer/run-save-conflicts.js, the saves that can meet a change made meanwhile, joined the loaded set; and reads
+// abc6e1a045c538b5 since it asks three options as the run is set up (apply, workspaceDir, env). Turns and requests are unchanged.
+const TODAY = Object.freeze({ reads: 'abc6e1a045c538b5', turns: 831, wire: '25bac3543b234242', modules: '814d25dc6b178317' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

@@ -52,6 +52,7 @@ const { setupFeatureState } = require('./run-feature-state.js');
 const { setupFormRetirement } = require('./run-form-retirement.js');
 const { setupPublishAndApp, finishPinHalt } = require('./run-publish-app.js');
 const { setupNotes } = require('./run-notes.js');
+const { setupSaveConflicts } = require('./run-save-conflicts.js');
 const { setupFormGrids } = require('./run-form-grids.js');
 const { setupFormFields } = require('./run-form-fields.js');
 const { setupFormTopology } = require('./run-form-topology.js');
@@ -302,6 +303,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   run.sayViewLabel = sayViewLabel;
   run.preflightResolved = undefined;
   if (has('solution') || has('data-model')) run.preflightResolved = await preflightViewLabels(spec, provision, sayViewLabel);
+  setupSaveConflicts(run);
   setupPublishAndApp(run);
   const { appPublication } = run;
   setupNotes(run);

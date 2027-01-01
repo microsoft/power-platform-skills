@@ -1227,7 +1227,9 @@ const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
 // 361 with the check for an unconfirmed create (engine/support/unsynced-edits.js, two) and the read of a form's description (run-form-reconcile.js).
 // 362 with the draft flow's row version read before activation (business-process-flows.js activateOwn).
 // 363 with the local page read after a write, for the marks carried by its answer (genpage-backend.js withHeld).
-const ROUTED_SITES = 364;
+// 372 with the saves that met a change made meanwhile: the unsaved copy, its differences and the server's (engine/features/app/save-conflict.js, five), and the
+// same of a default view saved again (default-view-enrich-step.js, three).
+const ROUTED_SITES = 372;
 
 test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {
   const { findings, stale, routed, files } = scanned();

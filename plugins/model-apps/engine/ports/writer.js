@@ -110,6 +110,9 @@ const WRITER_OPTIONAL_PORTS = Object.freeze({
   // open({ workspaceDir, environment, solution, app, clear? }) -> { clear(), keep(rules), read() }, or undefined where `clear` finds no record to empty: the business rules this environment cannot host, for a later verify
   // (engine/state/unavailable-rules.js). A host without it keeps none.
   unavailableRules: Object.freeze(['open']),
+  // any(workspaceDir) -> whether a save the service refused is written down there, thrown when that cannot be told; open({ workspaceDir, environment, approved, warn, flags }) -> { guard, takeCopy, settleDisplaced, waiting }
+  // (engine/features/app/save-conflict.js). A host without it leaves the workspace copy of a refused save as it is, and the next run stops at it.
+  saveConflicts: Object.freeze(['any', 'open']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the

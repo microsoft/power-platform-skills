@@ -132,7 +132,7 @@ function engineBuildDeps(built, run, given) {
     // The command rows' client is the lease's alone (undefined when the lease has none): the command holds no client on this route.
     runBuild: (s, o) => leased('attempt', (lease) => withGenpage(keepPrimary, lease, pages(o), disposed,
       (genpage) => run(s, Object.freeze({ ...withoutRootOwned(o), whoAmI: async () => (await bootstrap.whoAmI()).data, commandStateClient: lease.commandStateClient, ...(genpage ? { genpage } : {}) }), lease.ops), { handOver: true })),
-    ...(opts.checkCollisions !== false ? { discoverOpDiffState: (s) => leased('attempt', (lease) => discoverOpDiffState(s, lease.provisionSdk)) } : {}),
+    ...(opts.checkCollisions !== false ? { discoverOpDiffState: (s) => leased('attempt', (lease) => discoverOpDiffState(s, lease.provisionSdk, { workspaceDir: opts.workspaceDir, environment: opts.env })) } : {}),
     verify: (s, verifyOpts) => leased('post', (lease) => withGenpage(keepPrimary, lease, true, disposed, (genpage) => verifyOver(s, lease, genpage, verifyOpts, verifyReaders(lease)))),
     // The changed-only flow's live identity (build-model-app.js resolveLiveIdentity): read(provisionSdk) over the lease it is handed (a Before
     // runs in the root's own), else in a 'pre' lease of its own.

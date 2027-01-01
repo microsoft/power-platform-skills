@@ -97,10 +97,12 @@ function sdkWordsOf(error, type) {
 //   - ordinary-view-create.*.json, the id of an ordinary view create that stopped with its outcome unknown, and the SDK's draft at
 //     that id (views/<id>.json): the row may stand unpublished, where a lookup by name does not see it, so without both the next
 //     build creates a second view under a new id (host/ordinary-view-continuation.js). --clear-workspace refuses while one is still owed.
+//   - the save-conflicts folder, what a refused save has to be checked against (engine/features/app/save-conflict.js): without it the
+//     next build writes the spec over the change that met it.
 // And the changed-only snapshot can hold a RUNNING teardown's registration and a build's lease, which are
 // that run's guard against a concurrent one: deleting them under a live run removes it. Every remedy that
 // resets the workspace says exactly this.
-const RESET_WORKSPACE = 'stop any other build or teardown using the .maker-workspace directory (or the --workspace one), then delete everything in it except last-applied.json, destructive-approval.json, web-resource-unconfirmed.*.json (the durable ids needed to recover unconfirmed web-resource writes), dashboard-creation.*.json (the ids of the dashboards an interrupted build created before they joined the solution) and the page-ownership.*.json records (the receipts and pending records of the pages the app created: nothing else can find them), and the ordinary-view-create.*.json records together with the view draft each names (views/<id>.json: a view create stopped with its outcome unknown, which the next build sends once at that same ID, or confirms by reads)';
+const RESET_WORKSPACE = 'stop any other build or teardown using the .maker-workspace directory (or the --workspace one), then delete everything in it except last-applied.json, destructive-approval.json, web-resource-unconfirmed.*.json (the durable ids needed to recover unconfirmed web-resource writes), dashboard-creation.*.json (the ids of the dashboards an interrupted build created before they joined the solution) and the page-ownership.*.json records (the receipts and pending records of the pages the app created: nothing else can find them), and the ordinary-view-create.*.json records together with the view draft each names (views/<id>.json: a view create stopped with its outcome unknown, which the next build sends once at that same ID, or confirms by reads), and the save-conflicts folder (edits that met a change made meanwhile: without it the next save would undo that change)';
 
 // Whether a push RESULT is a failure. The SDK reports some failures by value instead of throwing (see
 // requireSuccessfulPush below for which, and why both spellings of the commit flag are read). Shared so
@@ -483,4 +485,4 @@ async function pushedAndProved(push, onUnknown, onKept) {
   return result;
 }
 
-module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, sdkErrorOf, sdkWordsOf, createPushOutcomeReaders, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, interruptedCreateHalt, unreadableCopyHalt, pushWithPublishProof, RESET_WORKSPACE };
+module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, describeWritten, sdkErrorOf, sdkWordsOf, createPushOutcomeReaders, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, interruptedCreateHalt, unreadableCopyHalt, pushWithPublishProof, RESET_WORKSPACE };

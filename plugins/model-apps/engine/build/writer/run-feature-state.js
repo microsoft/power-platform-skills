@@ -147,6 +147,7 @@ function setupFeatureState(run) {
   // that may replace this copy: a view named "quickFind" and its table's Quick Find view share a plan key, never an approval.
   const refuseUnsentCopy = async (kind, what, approval, id, plan, replan) => {
     if (!id) return plan;
+    if (kind === 'view') run.saveConflicts.refuseDeclared(id, plan.key);
     let state = 'unproven';
     if (typeof familiesOf(provision).session.diffArtifact === 'function') {
       try {

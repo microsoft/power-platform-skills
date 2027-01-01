@@ -40,8 +40,14 @@ async function destructivePreflight(spec, opts, deps, held, found) {
       // On an apply this is the only discovery, in an attempt lease: the command holds no provision SDK there (host/engine-build-deps.js).
       state = deps.discoverOpDiffState
         ? await deps.discoverOpDiffState(spec, deps.provisionSdk)
-        : await discoverOpDiffState(spec, deps.provisionSdk);
+        : await discoverOpDiffState(spec, deps.provisionSdk, { workspaceDir: opts.workspaceDir, environment: opts.env });
     } catch (err) { discoveryError = err; }
+    // An edit that could not be saved waits in the workspace and cannot be settled: it says itself what to do, and no flag goes past it.
+    if (discoveryError && discoveryError.code === 'save-conflict-unreadable') {
+      log(`\n\u2717 ${discoveryError.message}`);
+      if (journal) journal.close({ status: 'halt', phase: 'preflight', label: discoveryError.code, detail: '', ...counts });
+      return { ok: false, errors: [discoveryError.message] };
+    }
     // Fail-closed: a discovery failure means we CANNOT verify the apply is non-destructive (a transient
     // 429/timeout/auth error mid-read leaves `state` unknown). Refuse to write - UNLESS the user already
     // authorized destruction with --allow-destructive, in which case the gate below would not block

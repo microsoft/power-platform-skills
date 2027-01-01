@@ -14,6 +14,8 @@ const {
   explainAppPushWarnings,
   pinDeclaredArtifacts,
 } = require('../../managed/app-components.js');
+const { describeWritten } = require('../../managed/push-outcome.js');
+const { pushFactsOf } = require('../../support/push-facts.js');
 const { pinIntentOf, pinWarningOf, explainUnpinnedComponents } = require('../../features/app/app-pin-recovery.js');
 const { ownValue } = require('../../support/own-keys.js');
 const { navigationEntryKind } = require('../../contract/app-navigation.js');
@@ -258,9 +260,9 @@ async function warnAppIconNotApplied(provision, spec, wantIconId, warn) {
 // the vendored bundle: over another writer's unpublished header change saved BEFORE the fetch, the push
 // now saves and keeps that change; when another writer moves the row AFTER the fetch, it still answers
 // 412 - where the previous bundle answered 412 to both. So a 412 on the appmodule row is a concurrent
-// edit, as one on the sitemap always was, and takes the generic path: the copy holding this run's edits
-// is kept (discardUnrecordedEdits), which is what stops a blind re-run from overwriting the other edit.
-// Re-explaining it as "publish, then re-run" reset that copy. The row token is pinned against the real
+// edit, as one on the sitemap always was: this run's edits are written down and checked against the other
+// edit before the next save (engine/features/app/save-conflict.js; without a host that keeps such records the copy itself is kept, discardUnrecordedEdits),
+// which is what stops a blind re-run from overwriting it. Re-explaining it as "publish, then re-run" reset that copy. The row token is pinned against the real
 // bundle in app-ai-description-real-bundle.test.js.
 //
 // Before halting it RESETS the workspace copy to the server's. The refused push left this run's edits in
@@ -314,7 +316,7 @@ async function haltOnUnpublishedAppHeader(provision, appId, pushed, name) {
 // backend's push of the app, say. It is thrown before the header or the navigation is written, so the generic path below is the right one: the copy, which that push never recorded, is
 // reset to the server's, and the typed error is thrown as it is. Its message says a re-run normally succeeds, and `transient: false` keeps the build from running the phase again on its own:
 // whether the read answers next time is for that re-run to find out, and a retry of the same push here would hide the one thing the message tells.
-async function pushAppHeader(provision, appId, name, header, mainFormsByTable, warn, { mainFormsOnUpdate, declared, onIntent } = {}) {
+async function pushAppHeader(provision, appId, name, header, mainFormsByTable, warn, { mainFormsOnUpdate, declared, onIntent, conflict } = {}) {
   const { routing, replaced, held } = header !== null && typeof header === 'object' ? header : { routing: header === true, replaced: {}, held: [] };
   const textKeys = Object.keys(replaced || {});
   const carriesHeader = routing || textKeys.length > 0;
@@ -326,6 +328,7 @@ async function pushAppHeader(provision, appId, name, header, mainFormsByTable, w
         await takeNonPlainTextOffCopy(provision, appId, held);
       }
       const client = requestClientOf(provision);
+      if (conflict) await conflict.check();
       const pushed = await explainAppPushWarnings(client, await provision.pushArtifact('app', appId), name);
       const readIntent = async () => pinIntentOf(await familiesOf(provision).session.getArtifact('app', appId));
       // What this push asked the server to hold, recorded apart from the header and navigation: the recovery's re-fetch
@@ -355,6 +358,10 @@ async function pushAppHeader(provision, appId, name, header, mainFormsByTable, w
       warn(`app "${name}": its ${textKeys.join(' and ')} ${textKeys.length === 1 ? 'was' : 'were'} not applied: the app was never published; publish it in Power Apps and re-run. Dataverse takes no write to a never-published app's name or description until it is published, so the navigation and the rest of this build went ahead without ${textKeys.length === 1 ? 'it' : 'them'}.`);
     }
   }
+  // A row that moved between the build's read and this save: the conflict is written down and the server's copy taken, so that the next run can go on
+  // (engine/features/app/save-conflict.js). Without a host that keeps such records the copy stays as it is, as before.
+  const met = outcome.thrown || (pushFailed(outcome.pushed) ? outcome.pushed.error : undefined);
+  if (conflict && conflict.isRefused(met)) throw await conflict.refused(met, describeWritten(pushFactsOf(outcome.pushed) || pushFactsOf(met)));
   if (outcome.thrown) {
     if (carriesHeader) await haltOnUnpublishedAppHeader(provision, appId, { saved: false, error: outcome.thrown }, name);
     await discardUnrecordedEdits(provision, appId, outcome.thrown, true);
@@ -363,6 +370,7 @@ async function pushAppHeader(provision, appId, name, header, mainFormsByTable, w
   const pushed = outcome.pushed;
   if (carriesHeader) await haltOnUnpublishedAppHeader(provision, appId, pushed, name);
   if (pushFailed(pushed)) await discardUnrecordedEdits(provision, appId, pushed.error, false);
+  else if (conflict) conflict.settled();
   return pushed;
 }
 
@@ -400,8 +408,8 @@ async function putBackAppText(provision, appId, replaced) {
 // sitemap-only push left the copy holding its edits.)
 //
 // A concurrent edit is the one failure that KEEPS the copy: a VERSION_CONFLICT, or a returned failure
-// with no code at all (the bare 412 requireSuccessfulPush reads the same way). There the remedy is a
-// fresh download, and the unrecorded copy is what makes a blind re-run stop instead of overwriting the
+// with no code at all (the bare 412 requireSuccessfulPush reads the same way). It reaches this function only where no record of it can be
+// kept (pushAppHeader), and there the unrecorded copy is what makes a blind re-run stop instead of overwriting the
 // other edit. Best-effort: a reset that fails leaves the copy exactly as it was before this existed.
 async function discardUnrecordedEdits(provision, appId, error, thrown) {
   const code = error && error.code;
@@ -417,10 +425,12 @@ async function discardUnrecordedEdits(provision, appId, error, thrown) {
 // its stored server copy: a routing description the spec leaves out ("leave the deployed one alone") was
 // overwritten with the earlier run's, a wanted one read as already set (so its push skipped the
 // unpublished-header halt), and a stale sitemap rewrite was replayed, detaching live pages with no gate. So
-// a run that will push the app refuses such a copy before it applies anything.
-async function refuseUnpushedAppCopy(provision, appId, name) {
+// a run that will push the app refuses such a copy before it applies anything - or, where the host keeps records of saves that were refused, puts the
+// edit aside and goes on from the server's copy: the push then checks that this run's save has all of it (engine/features/app/save-conflict.js).
+async function refuseUnpushedAppCopy(provision, appId, name, conflicts) {
   const listed = (await familiesOf(provision).session.listArtifacts('app')).find((a) => a && a.id === appId);
   if (listed && listed.isDirty) {
+    if (conflicts && await conflicts.takeApp(appId, name)) return;
     // `retry: NEVER`: the copy stays dirty until the operator resets it, and the app's name is in the message.
     throw new BuildHalt(`app ${name}: the workspace copy holds edits an earlier run did not push (an interrupted build, say), and this run's push of the app would send them too. To reset it, ${RESET_WORKSPACE}, and re-run.`, { phase: 'app-shell', code: 'app-copy-unpushed-edits', recoverable: true, retry: RETRY.NEVER });
   }
