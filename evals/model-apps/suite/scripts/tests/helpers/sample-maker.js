@@ -1,6 +1,6 @@
 'use strict';
 // Makers for the tests of sample rows added once (sample-rows-once.test.js, named-rows-once.test.js): whole builds, or one of the other two entries that add sample rows, over the REAL vendored SDK and the plugin's own
-// HTTP client, on one stateful fake Dataverse, whose answers a test may give in its place.
+// HTTP client, on one stateful fake Dataverse, whose answers a test may give in its place. `options`: the build's own, `sampleData: false` for one without --sample-data.
 const path = require('node:path');
 const { PLUGIN_ROOT } = require('./plugin-root.js');
 const { makeTempDir } = require('./temp-dirs.js');
@@ -48,11 +48,11 @@ function maker(org, observer) {
     return (await on(req)) || org.request(req);
   };
   const harness = createLifecycleHarness({ ...org, request }, makeTempDir('rows-once-'), observer ? { observer } : {});
-  return async (s, answer = () => null) => {
+  return async (s, answer = () => null, options = {}) => {
     on = answer;
     sent.length = 0;
     const lines = [];
-    const out = await withStderrLines(lines, () => harness.build(s, { verify: false, sleep: async () => {} })).catch((thrown) => ({ thrown }));
+    const out = await withStderrLines(lines, () => harness.build(s, { verify: false, sleep: async () => {}, ...options })).catch((thrown) => ({ thrown }));
     const stop = out.thrown || (out.result && (out.result.errors || [])[0]) || null;
     return {
       ok: Boolean(out.result && out.result.ok), code: (stop && (stop.code || (stop.cause && stop.cause.code))) || null, message: String((stop && (stop.message || stop.error)) || ''), log: out.log || [],

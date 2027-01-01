@@ -177,6 +177,18 @@ function sampleInsertUnknown(error, unanswered, { table, matchOn, names, earlier
   return refusal(`The insert of ${names.length} sample row(s) for ${table} got no answer that says whether it ran (${how}), so some or all of them may already be in the ${table} table${parts}. `
     + `It was not sent again. ${next}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN, ...(error ? { cause: error } : {}) });
 }
+// The codes of a 412 that is a row's: one with the same primary id, or the same value of an alternate key.
+const ROW_IS_THERE = ['0x80040237', '0x80060892'];
+// The words of an insert that was answered 412: the service undid it whole, so nothing of it was written. The SDK hands on neither the status nor the address of a 412, so its error alone reads as an answer that never came. Said only where no
+// earlier send was left open (`refused`, insertAnswer), and with ways that end green: a row can be there under an id the App Spec states and have another key, which no lookup by the key finds (keyed-sample-rows.js); of any other nothing is known.
+function sampleInsertRefused(error, { code }, { table, matchOn, earlier, rows }) {
+  const own = matchOn ? rows.filter((row) => Object.keys(row).some((column) => column.toLowerCase() === `${table.toLowerCase()}id`)).map((row) => `'${row[matchOn.toLowerCase()]}'`) : [];
+  const why = ROW_IS_THERE.includes(String(code).toLowerCase()) ? ': a row that is there has the id or a key of one of them' : '';
+  const next = own.length ? `These have an id of their own in the App Spec: ${own.slice(0, 10).join(', ')}${own.length > 10 ? ` and ${own.length - 10} more` : ''}. A build looks for rows by their ${matchOn} only, so find the row with that id in the ${table} table, with an account that reads every row. `
+    + `If it has another ${matchOn}, give it the one in the App Spec, or write the one it has now into the App Spec, unless another sample row has that. Then run the same command again with that account. Until then it stops here again. Or run it without --sample-data.`
+    : `${why ? 'Nothing shows which row that is. ' : ''}If another build is adding the same rows, let it finish, then run the same command again. If it stops here again, run it without --sample-data.`;
+  return refusal(`Dataverse refused the ${rows.length} sample row(s) for ${table} (HTTP 412${code ? `, ${code}` : ''})${why}. None of them was added${earlierWords(earlier, table)}. ${next}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN, cause: error });
+}
 // The words of a step that sent no insert - the lookup found its rows - and was not answered with an id of its own for each: this call wrote nothing.
 function sampleRowsNotIdentified({ table, matchOn, names, earlier, seeded }) {
   const shown = names.filter(Boolean).slice(0, 10).map((n) => `'${n}'`).join(', ');
@@ -242,12 +254,14 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, late = () => null,
     } catch (err) {
       const after = bulkSends();
       const { answer } = heard() || {};
-      const unanswered = bulkInsertOutcomeUnknown(err, { sent: before !== null && after !== null && after > before, earlierAmbiguous: !matchOn && Boolean(answer) && answer.earlierAmbiguous === true });
+      const refused = answer && answer.status === 412 && answer.earlierAmbiguous === false;
+      const unanswered = refused ? null : bulkInsertOutcomeUnknown(err, { sent: before !== null && after !== null && after > before, earlierAmbiguous: !matchOn && Boolean(answer) && answer.earlierAmbiguous === true });
       if (unanswered) throw sampleInsertUnknown(err, unanswered, { table, matchOn, names, earlier, seeded, rerun });
       // This insert proved not to have run, but an earlier one of a keyless step did: a re-run would write those rows again.
       const waited = late(err, inserted);
       if (waited) throw waited;
       if (!matchOn && inserted > 0) throw sampleInsertPartial(err, { table, earlier: inserted, seeded, rerun });
+      if (refused) throw sampleInsertRefused(err, answer, { table, matchOn, earlier, rows: seedGroup.records.map((record) => record.body) });
       throw err;
     }
     const got = isObject(out) && isObject(out.createdIds) ? out.createdIds[String(table).toLowerCase()] : undefined;
