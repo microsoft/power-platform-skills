@@ -13,7 +13,7 @@ const { boundFormAbsent } = require('./binding-identity.js');
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerForms(ctx) {
-  const { spec, read, plan, selectedDefaultForms, orderSpec, declaredMainFormsByEntity, formIdentity, readBoundFormId } = ctx;
+  const { spec, read, plan, selectedDefaultForms, orderSpec, declaredMainFormsByEntity, formIdentity, readBoundFormId, recordedOf } = ctx;
   // One published systemform row feeds the default flag, the layout proof and the stored order.
   // formRow selects all of them. Memoized for THIS verify only: the reader is reused, and a later
   // verify must observe a row that changed in between (a recorded FormXML can be rewritten).
@@ -63,7 +63,7 @@ function registerForms(ctx) {
     // a not-yet-created table (MetadataCache 400) resolves to null -> correctly reported missing.
     let id = null;
     try {
-      id = await resolveExistingFormId(read, { entityLogicalName: String(f.entity).toLowerCase(), name, formType: f.formType, formId: f.formId });
+      id = await resolveExistingFormId(read, { entityLogicalName: String(f.entity).toLowerCase(), name, formType: f.formType, formId: f.formId }, { recorded: recordedOf('form', f) });
     } catch { id = null; }
     add('form', name, id);
     const entityLogical = String(f.entity || '').toLowerCase();

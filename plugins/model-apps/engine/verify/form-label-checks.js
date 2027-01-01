@@ -20,7 +20,7 @@ const { subgridPlacementChecks } = require('./subgrid-checks.js');
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerFormLabels(ctx) {
-  const { spec, read, opts, plan, formIdentity, readBoundFormId, useCombinedFormRead, readFormXml } = ctx;
+  const { spec, read, opts, plan, formIdentity, readBoundFormId, recordedOf, useCombinedFormRead, readFormXml } = ctx;
 
   // Form TOPOLOGY. Existence is not proof of shape: every wrong-layout defect this plugin has hit -
   // fields flattened into the first section, a duplicate tab appended on each rebuild, a relocated
@@ -128,7 +128,7 @@ function registerFormLabels(ctx) {
       try {
         id = who
           ? await readBoundFormId(f, who)
-          : await resolveExistingFormId(read, { entityLogicalName: entity, name, formType: f.formType, formId: f.formId });
+          : await resolveExistingFormId(read, { entityLogicalName: entity, name, formType: f.formType, formId: f.formId }, { recorded: recordedOf('form', f) });
       } catch (e) { idError = (e && e.message) || String(e); }
       if (!id) {
         // A form that genuinely does not exist was already reported by the existence check above, so

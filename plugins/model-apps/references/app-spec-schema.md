@@ -364,6 +364,12 @@ labels. A table-level block cannot address a Choice **option** or a lookup's dis
 inventing a parallel addressing scheme, and it splits one value across two places that then drift.
 An `entities[].localizedLabels` key is therefore **not** a supported shape.
 
+**Names and descriptions of views and forms are one text, in the build's language.** In an organization with more
+than one language, Power Apps keeps one for each language. A build changes the description in its own language only;
+translations made in Power Apps stay. If somebody translates or renames a view or form in another language, the next
+build from the same folder still finds it by the id it recorded. Without that record (another folder, or a last build
+by a version before this one), a build by a user who reads the other name makes a second one.
+
 **Rules**
 - Keys are **canonical positive integer LCIDs** up to 65535 — `3082`, not `"03082"` and not
   `"es-ES"`. A language tag is rejected rather than guessed: `es-ES` is 3082 *or* 1034 depending on

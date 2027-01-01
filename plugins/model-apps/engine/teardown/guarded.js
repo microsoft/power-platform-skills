@@ -211,10 +211,10 @@ async function pinnedFormGone(sdk, id) {
 }
 
 // What a step finds to delete: its handler's own find, handed on as it is, but for a table read as gone - see goneTables. That one's own step deletes nothing
-// whatever the list says.
-function findStep(sdk, step, handler, known) {
+// whatever the list says. `target`: the step's, with what the last build recorded of a view or form (recorded-rows.js).
+function findStep(sdk, step, handler, known, target = step.target) {
   if (known.passesOver(step)) return [];
-  return step.kind === 'table' && known.get(step.target.logical) === true ? lastLook(sdk, step.target.logical) : handler.resolve(sdk, step.target);
+  return step.kind === 'table' && known.get(step.target.logical) === true ? lastLook(sdk, step.target.logical) : handler.resolve(sdk, target);
 }
 async function lastLook(sdk, table) {
   const { tableListPath, listedTable } = require('../features/tables/sample-row-reads.js');

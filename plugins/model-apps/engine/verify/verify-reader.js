@@ -149,6 +149,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // reports as a label it could not resolve.
     choiceAttributes: (logical, o) => readChoiceAttributes(requestClientOf(sdk), logical, o || {}),
     queryRecords: (set, o) => recordQuery(set, o),
+    recordedRow: (...args) => require('../features/stored-texts.js').recordedRow(sdk, ...args),
     // entityRelationships(childLogical): detailed rows for the relationship check. ManyToOne is
     // the 1:N seen from the child; ManyToMany is read from entity1. A failed read throws so
     // verify-spec's catch turns it into an empty list - fail closed, same as before.
@@ -213,8 +214,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
         // i.e. it was silently truncated at the cap. A truncated page is the worst shape for this
         // check - a declared privilege that simply fell off the end reads as NOT HELD, so verify
         // reports a correctly configured role as missing privileges. Not combined with `top`:
-        // Dataverse honors $top as a hard cap and omits @odata.nextLink, and the SDK rejects
-        // paginate+top for exactly that reason.
+        // Dataverse honors $top as a hard cap and omits @odata.nextLink, and the SDK rejects paginate+top for exactly that reason.
         paginate: true,
       });
       return (rows || []).map((r) => ({

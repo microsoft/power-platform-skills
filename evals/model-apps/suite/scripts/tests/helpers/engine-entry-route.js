@@ -96,7 +96,7 @@ function engineEntryOver(t, { org = makeOrg(), answer = null, languages = [1033]
     ...realAuth,
     dataverseRequest: async (env, method, apiPath, body, options) => { if (method === 'GET' && isAdmissionRead(apiPath, org)) return admissionRead(env, apiPath, options); if (apiPath !== 'WhoAmI' || !ROUTES.admits(apiPath)) throw new Error(`${method} ${apiPath} is not the command's to send on the engine route`); signIn.push('WhoAmI'); return whoAmI(env); },
     preflightAuth: async (env, deps) => { signIn.push('auth'); await deps.request(env, 'GET', 'WhoAmI', null, { includeHeaders: true, ...(deps.transport || {}) }); return { ok: true }; },
-    readProvisionedLanguages: async () => { languageReads.push('provisioned'); return [...languages]; },
+    readProvisionedLanguages: async () => { languageReads.push('provisioned'); return typeof languages === 'function' ? languages() : [...languages]; },
   };
   // The command over the real body, with the engine host's module answered by the fixture loaded over the socket. The result main() prints
   // is kept, and the process exit that follows it is thrown the way the harness's sandbox throws it (helpers/cli-harness.js): the real

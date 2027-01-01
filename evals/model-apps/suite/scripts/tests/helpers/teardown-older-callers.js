@@ -42,6 +42,7 @@ const OLDER_CALLERS = Object.freeze({
   'teardown/teardown-dangling-sitemap-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'build/workspace-upgrade-entry-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'download/download-rebuild-teardown.test.js': { kind: 'older', reason: BODY },
+  'build/stored-texts-entry.test.js': { kind: 'older', reason: `${BODY}; what it pins is which view a teardown finds after a rename in another language` },
   'build/sdk-build-declared.test.js': { kind: 'older', reason: BODY },
   'teardown/teardown-page-readers.test.js': { kind: 'older', reason: `${BODY}; the page readers' refusals on the engine route are teardown-apply-page-readers.test.js's` },
   'teardown/teardown-row-summary-removal.test.js': { kind: 'older', reason: BODY },
@@ -78,6 +79,7 @@ const WHY = Object.freeze({
   'helpers/publish-once-env.js': 'the publish-once build environment (helpers/publish-once-env.js, over the lifecycle harness); it builds and never tears down',
   'helpers/cli-sdk-host-probe.js': 'the command line\'s SDK-connection probe (helpers/cli-sdk-host-probe.js): a download over the lifecycle harness and a teardown plan, in a process of its own',
   'helpers/publish-refresh-runs.js': 'the refused-refresh publish runs (helpers/publish-refresh-runs.js, over the publish-once build environment): a build, an app create and a teardown\'s reset publish',
+  'helpers/english-only-line.js': 'the app in an organization of English alone, held to a recorded release (helpers/english-only-line.js, over the lifecycle harness)',
   'helpers/publish-fault-world.js': 'the builds with one answer spoiled (helpers/publish-fault-world.js, over the lifecycle harness\'s spec and organisation); it builds and never tears down',
 });
 

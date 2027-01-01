@@ -18,7 +18,10 @@ const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's me
 //     matches ONLY the Main form; same-named Quick View / Card siblings never block it. >1 match (two forms
 //     share entity+type+name) throws an ACTIONABLE error telling the author to pin forms[].formId - we
 //     refuse to guess rather than reconcile an arbitrary form (fail-closed).
-async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent', pinNotThere = null } = {}) {
+//   - `recorded`: the id the last build from this folder recorded for this form (state/deployed-baseline.js recordedIdOf). The
+//     name is compared in the signed-in user's language alone, so a form renamed in it is found by that id
+//     (features/stored-texts.js recordedRow), and another form of this name is left alone.
+async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent', pinNotThere = null, recorded } = {}) {
   if (def.formId) {
     if (!FORM_GUID_RE.test(String(def.formId))) throw refusal(`form "${def.name}": formId '${def.formId}' is not a valid GUID`);
     const rows = await familiesOf(provision).records.queryRecords('systemform', { select: ['formid', 'objecttypecode', 'type', 'name'], filter: `formid eq ${odataGuid(def.formId)}`, top: 1 });
@@ -81,11 +84,11 @@ async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent
     }
     throw err;
   }
-  if (!rows || !rows.length) return null;
-  if (rows.length > 1) {
+  if (rows && rows.length > 1) {
     throw refusal(`form "${def.name}" (${def.formType || 'Main'}) on ${def.entityLogicalName}: ${rows.length} forms share this table, type, and name \u2014 pin the exact one with forms[].formId (e.g. "${rows[0].formid}")`);
   }
-  return String(rows[0].formid);
+  const found = rows && rows.length ? String(rows[0].formid) : null;
+  return recorded && normalizeFormId(recorded) !== normalizeFormId(found) ? require('../stored-texts.js').recordedRow(provision, { kind: 'form', table: def.entityLogicalName, name: def.name, type: typeCode }, found, recorded) : found;
 }
 
 function normalizeFormId(value) {

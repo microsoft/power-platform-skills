@@ -137,6 +137,8 @@ function setupArtifacts(run) {
   }, { hash: ['sha256Hex'] });
   // An ordinary view create an earlier run stopped with its outcome unknown is sent again at its own id, never minted afresh (engine/features/views/ordinary-view-continuation.js, its records the writer's stores.viewContinuations; the proof's SDK the writer's makerSdk). Made on an ordinary view's first lookup, so a build with none loads, reads and writes nothing more; the language is read by a proof alone.
   let views = null; const viewCreates = { resolve: (...a) => (views = views || require('../../managed/push-outcome.js').createPushOutcomeReaders(ports).viewCreatesIn({ dir: ports.leases.workspaceOf(opts), env: opts.env, app: appUniqueName(spec), solution: sol.uniqueName, sdk: provision, prove: (job) => require('../../features/views/ordinary-view-proof.js').proveViewCreate({ ...job, language: opts.preResolvedLanguageCode || opts.languageCode || undefined, makerSdk: ports.makerSdk }) }, (scope) => require('../../features/views/ordinary-view-continuation.js').createViewContinuations(ports).forBuild(scope))).resolve(...a), kept: (d) => views && views.kept(d), drafted: (d, made) => (views ? views.drafted(d, made) : made), push: (d, send, what) => (views ? views.push(d, send, what) : send()), lost: (d, error, what) => (views ? views.lost(d, error, what) : require('../../managed/push-outcome.js').createPushOutcomeReaders(ports).unansweredCreateHalt(error, what) || error) };
+  // The id the last build from this folder recorded for a view or form, by which it is found where its name is another one in the account's language.
+  const recordedOf = (kind, item) => (opts.baselineSpec ? require('../../state/deployed-baseline.js').recordedIdOf(opts.baselineSpec, kind, item, spec) : undefined);
   const buildArtifact = (type, def, meta) => runner.run(`${type}s`, `${type} "${def.name}"`, async () => {
     // Update-in-place: editing a deployed spec must land, so a form is reconciled (fields +
     // sub-grids) and a view has its columns reconciled, instead of the artifact being reused
@@ -152,7 +154,7 @@ function setupArtifacts(run) {
       // creates a second form of the same name. On a table this invocation created, the metadata-cache lag is read again in place
       // (readFresh); any other failure - the same answer for a table that was there before, another table's, another code - stops
       // the step with the service's answer, and nothing is created.
-      const existingId = await readFresh(def.entityLogicalName, () => resolveExistingFormId(provision, def, { tableNotInCache: 'fail' }));
+      const existingId = await readFresh(def.entityLogicalName, () => resolveExistingFormId(provision, def, { tableNotInCache: 'fail', recorded: recordedOf('form', meta && meta.specForm) }));
       if (existingId) return await reconcileForm(existingId, def);
     } else if (type === 'view') {
       if (meta && meta.declared) {
@@ -207,7 +209,11 @@ function setupArtifacts(run) {
         await commitSettledPublishes();
         return created ? created.id : plan.viewId;
       }
-      const existingId = await viewCreates.resolve(def, () => readFresh(def.entityLogicalName, () => familiesOf(provision).discovery.findArtifact('view', { name: def.name, entity: def.entityLogicalName })));
+      const existingId = await viewCreates.resolve(def, () => readFresh(def.entityLogicalName, async () => {
+        const found = await familiesOf(provision).discovery.findArtifact('view', { name: def.name, entity: def.entityLogicalName });
+        const recorded = recordedOf('view', { entity: def.entityLogicalName, name: def.name });
+        return recorded && normalizeFormId(recorded) !== normalizeFormId(found) ? require('../../features/stored-texts.js').recordedView(provision, { table: def.entityLogicalName, name: def.name }, found, recorded) : found;
+      }));
       if (existingId) return await reconcileView(existingId, def, !!(meta && meta.authoredQuery));
     }
     // A form cannot be created from a full authored definition (the adapter's createDefault

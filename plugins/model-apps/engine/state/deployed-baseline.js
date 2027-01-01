@@ -17,11 +17,12 @@
 // The snapshot is stored as schemaVersion 2 (migrateAppSpec), the shape every loaded spec has, so a
 // page is always referenced by its key. Beside it, `__deployedIds` records the id each dashboard (by
 // name) and page (by key) has in THIS environment, which the sitemap baseline lines entries up by
-// (chromeByTargetKey, sitemap-merge.js). The spec's own `dashboardId` / `pageId` cannot serve: a spec
+// (chromeByTargetKey, sitemap-merge.js), and the id of each view and form, by which a row is found again whose
+// name was changed in another language than the one it is looked up in (recordedIdOf, features/stored-texts.js). The spec's own `dashboardId` / `pageId` cannot serve: a spec
 // downloaded from one environment keeps that environment's ids when it is built into another, where
 // the build falls back to the name and resolves different ones.
 
-const { migrateAppSpec } = require('../contract/app-spec.js');
+const { migrateAppSpec, formIdentityKey } = require('../contract/app-spec.js');
 const { ownValue } = require('../support/own-keys.js');
 
 // The baseline's reads and its one atomic write go through a `files` port (path math, the app folder's confined source read, the
@@ -37,6 +38,8 @@ const ENVIRONMENT_KEY = '__environment';
 const APP_KEY = '__appUniqueName';
 const IDS_KEY = '__deployedIds';
 const FORM_DESCRIPTIONS = '__appliedFormDescriptions';
+// A view and a form as the build's `created.views` and `created.formIds` key them.
+const VIEW_KEY = (v) => `${String(v.entity).toLowerCase()}|${v.name}`;
 
 // This evidence rides on the successful build result without becoming part of its JSON output.
 function noteFormDescription(created, id, text) {
@@ -69,7 +72,8 @@ function confinedReader(appDir, { files }) {
 
 /**
  * The id each dashboard (by name) and page (by key) of the migrated `spec` has in this environment,
- * as `{ dashboards: { <name>: id }, pages: { <key>: id } }`, from the first source that has it:
+ * as `{ dashboards: { <name>: id }, pages: { <key>: id } }`, and - where there are any - `views`
+ * (by `<table>|<name>`) and `forms` (by `<table>|<type>|<name>`), from the first source that has it:
  *   - `fromSpec`: the spec's own `dashboardId` / `pageId` - a download's, read from this environment;
  *   - `created`: what this build resolved (its `result.created`);
  *   - `previous`: the ids the prior baseline recorded - a changed-only apply resolves only the pages
@@ -90,7 +94,25 @@ function deployedIdsFor(spec, { created, previous, fromSpec = false } = {}) {
     .filter((p) => p && typeof p.key === 'string' && p.key)
     .map((p) => [p.key, (fromSpec && p.pageId) || ownValue(created && created.pages, p.key) || ownValue(prior.pages, p.key)])
     .filter(([, id]) => typeof id === 'string' && id));
-  return { dashboards, pages };
+  // A view or form is never taken from the spec's own `viewId` / `formId`: a pin is read from the spec by every build, and is no record of one.
+  const recorded = (items, keyOf, made, before) => Object.fromEntries(list(items).filter((x) => x && typeof x.entity === 'string' && x.entity)
+    .map((x) => [keyOf(x), ownValue(made, keyOf(x)) || ownValue(before, keyOf(x))]).filter(([, id]) => typeof id === 'string' && id));
+  const views = recorded(spec && spec.views, VIEW_KEY, created && created.views, prior.views);
+  const forms = recorded(spec && spec.forms, formIdentityKey, created && created.formIds, prior.forms);
+  return { dashboards, pages, ...(Object.keys(views).length ? { views } : {}), ...(Object.keys(forms).length ? { forms } : {}) };
+}
+
+/**
+ * The id `baseline` recorded for a view or form of `spec` (`kind`, and the spec's own entry `item`), or undefined: none recorded, or another entry of its kind is
+ * pinned to that very row, which then is that one.
+ */
+function recordedIdOf(baseline, kind, item, spec) {
+  const ids = baseline && ownValue(baseline, IDS_KEY);
+  const id = ids && item ? ownValue(ownValue(ids, `${kind}s`), kind === 'view' ? VIEW_KEY(item) : formIdentityKey(item)) : undefined;
+  if (typeof id !== 'string' || !id) return undefined;
+  const bare = (value) => String(value || '').replace(/[{}]/g, '').toLowerCase();
+  const pinned = (Array.isArray(spec && spec[`${kind}s`]) ? spec[`${kind}s`] : []).some((x) => x && bare(x[`${kind}Id`]) === bare(id));
+  return pinned ? undefined : id;
 }
 
 /**
@@ -197,4 +219,4 @@ function baselineForBuild(baseline) {
   return held;
 }
 
-module.exports = { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild, FORM_DESCRIPTIONS, noteFormDescription };
+module.exports = { baselinePath, confinedReader, deployedIdsFor, recordedIdOf, writeBaseline, readBaseline, baselineForBuild, FORM_DESCRIPTIONS, noteFormDescription };

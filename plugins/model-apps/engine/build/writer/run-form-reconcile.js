@@ -46,6 +46,8 @@ function setupFormReconcile(run) {
     addTimelineHost,
     repairTimelineHost,
   } = run;
+  let held;
+  const storedTexts = () => (held = held || require('./run-stored-texts.js').storedTextsOf(run));
 
   // The push of a reconciled form or view: a create the service refuses because the row exists is an interrupted build's
   // (push-outcome.js interruptedCreateHalt says what happened and what the maker can do).
@@ -251,16 +253,15 @@ function setupFormReconcile(run) {
     // what was last applied to that form, whatever the last finished build recorded.
     let applied = taken ? taken.description : appliedFormDescription(opts.baselineSpec, def, formId);
     let descriptionToWrite;
-    if (def.description) {
+    const texts = def.description ? await storedTexts().textsFor(def.description) : null;
+    if (def.description && !texts) {
       const { description: live } = await familiesOf(provision).session.getArtifact('form', formId) || {};
       const change = formDescriptionChange(def, live, applied);
       if (change.confirmed) applied = change.confirmed;
       descriptionToWrite = change.write;
       // Added to the form itself: the copy of a form without a description has no such member, and an update of one that is not there is refused.
       if (change.write) await provision.addElement('form', formId, '', { description: change.write });
-      if (change.kept && typeof opts.warn === 'function') {
-        opts.warn(`form ${def.name}: its description in the environment ${change.kept}, so it was left as it is. To keep it, put it in the spec; to have the spec's, type that in Power Apps.`);
-      }
+      storedTexts().sayKept(def, change.kept);
     }
     // Push only when the copy holds an edit the server has not seen: an unchanged form would be sent back
     // as the document the server already holds (three version reads, a PATCH and a read-back). A copy an
@@ -269,6 +270,8 @@ function setupFormReconcile(run) {
       const pushed = await pushReconciled('form', formId, def, () => provision.pushArtifact('form', formId));
       if (descriptionToWrite && pushed?.saved === true) applied = descriptionToWrite;
     }
+    // After the push, which writes the copy's description into the language of the signed-in user (run-stored-texts.js).
+    if (texts) applied = await storedTexts().describeForm(texts, formId, def, applied);
     if (def.description || applied) require('../../state/deployed-baseline.js').noteFormDescription(result.created, normalizeFormId(formId), applied);
     await publishReconciled('form', formId, def.entityLogicalName, `form ${def.name}`);
     await ensureInSolution(formId, COMPONENT_TYPE.form, def.entityLogicalName);
@@ -290,7 +293,9 @@ function setupFormReconcile(run) {
     // description was never written). viewReconcileEdits holds both rules and their guards.
     // The description rides the push below rather than a separate PATCH: the push rewrites `description`
     // from the artifact, so a standalone PATCH would be immediately overwritten by the stale fetched value.
-    for (const edit of viewReconcileEdits(current, def)) await provision.updateElement('view', viewId, edit.pointer, edit.value);
+    // With several languages it is none of the copy's business: that one holds the text of the signed-in user's language, and a push writes it there.
+    const texts = def.description ? await storedTexts().textsFor(def.description) : null;
+    for (const edit of viewReconcileEdits(current, texts ? { ...def, description: '' } : def)) await provision.updateElement('view', viewId, edit.pointer, edit.value);
     // An EXISTING view's FetchXML (filters + sort) is not reapplied here - only columns and the
     // description converge. Silence made an authored filter edit look applied when it was not, so
     // the no-op is reported instead. It is a warning rather than a failure because the common way to
@@ -312,6 +317,7 @@ function setupFormReconcile(run) {
     if (await hasUnsyncedEdits(provision, 'view', viewId)) {
       await pushReconciled('view', viewId, def, () => provision.pushArtifact('view', viewId));
     }
+    if (texts) await storedTexts().describeView(texts, viewId, def);
     await publishReconciled('view', viewId, def.entityLogicalName, `view ${def.name}`);
     await ensureInSolution(viewId, COMPONENT_TYPE.view, def.entityLogicalName);
     return viewId;

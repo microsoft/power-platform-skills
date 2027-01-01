@@ -310,4 +310,4 @@ function chartDef(spec, ch) {  const entityLogical = ch.entity.toLowerCase();
     categories: [{ attribute: String(ch.groupBy).toLowerCase() }], presentation: { showLegend: true, title: ch.name } };
 }
 
-module.exports = { artifactIdentityQuery, chartDef, appliedForm, appliedFormDescription, defaultViewStop, existingViewLabelNote, formDescriptionChange, preflightViewLabels, resolveViewLabelsOrHalt, subgridLabel, subgridViewId, viewLabelReaders, viewReconcileEdits };
+module.exports = { artifactIdentityQuery, chartDef, appliedForm, appliedFormDescription, defaultViewStop, existingViewLabelNote, formDescriptionChange, plainText, preflightViewLabels, resolveViewLabelsOrHalt, subgridLabel, subgridViewId, viewLabelReaders, viewReconcileEdits };

@@ -1148,7 +1148,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   rewritten (the live string is written back as it is). An icon a maker chose — any other value, or the default on
   another kind of entry — is kept and reported as before, and an icon the spec names is written over the default; a test
   over the real bundle holds the constant to what the SDK writes (`sitemap-adopt-real-bundle.test.js`). Baseline entries are lined up with live ones by the ids the baseline RECORDED for its
-  environment (`__deployedIds`: what the apply resolved, or what the download read), never by the
+  environment (`__deployedIds`: what the apply resolved, or what the download read; views and forms only what an apply resolved), never by the
   spec's own `dashboardId`/`pageId`, which may be another environment's. Verify accepts a kept icon by
   the same rule and identities, and only on a live entry that exists. A downloaded dashboard carries
   `dashboards[].dashboardId`, which build, verify and teardown resolve before the name
@@ -6741,6 +6741,22 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   A form's description is written only over the text `last-applied.json` holds for it (none, when it holds nothing); any
   other text is kept and said (`formDescriptionChange`, `view-defs.js`). A text a stopped build left unsent in the copy is
   taken back before the fetch, so the rule judges the environment's. A view's is written as it always was.
+  **In an organization of several languages** a name and a description are one text per language, and a plain read, a
+  `PATCH` and `name eq '...'` use the signed-in USER's (live-verified). There the description of an existing view or form
+  is judged and written in the language of the build alone (`run-stored-texts.js` over `engine/features/stored-texts.js`:
+  `RetrieveLocLabels` with `Consistency: Strong`, `SetLocLabels` with the set just read and the one text changed, and a
+  read-back that names a language which reads otherwise). It is written AFTER the push, which writes the copy's text into
+  the user's language, and the copy is fetched again. The publish of a table carries a view's text, and a form's only once
+  its FormXML is sent after it (live-verified), so that is sent once more, unchanged, with `If-Match`; refused (412), the
+  form is not published over the other save, and the next build sends it. Which languages are installed is asked once,
+  and only by a build whose spec describes a view or form that exists; not answered, it counts as several. With one
+  language the description goes with the push as before.
+  **A view or form is found again by the id the last build recorded** (`last-applied.json` `__deployedIds.views` and
+  `.forms`, `recordedIdOf`) where its name is another one in the account's language: it is on the same table, of the same
+  type, and has the spec's name in ANY language (`recordedRow`); another row of that name is then left alone. Build,
+  the removal gate before it, verify and teardown all ask this, and it costs a request only when the name did not find
+  that id. A read that fails stops the step: not read is not gone. A dry run does not ask it, and lists such a view or form as
+  one to create.
   Without such a draft nothing more is sent or read from the service (`rebuild-writes-real-bundle.test.js`,
   `unfinished-app-build.test.js`; through the build command, `form-create-recovery-real-bundle.test.js`).
   The header-carrying `sdk` does not get the option: it does no workspace I/O, so it never creates forms.

@@ -17,7 +17,7 @@ const { expectedViewFetchParts, parseFetchXml, conditionMatches, orderMatches, f
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerViews(ctx) {
-  const { spec, read, opts, plan, readChoices, viewGuid, keyedNamesake, viewIdentity } = ctx;
+  const { spec, read, opts, plan, readChoices, viewGuid, keyedNamesake, viewIdentity, recordedOf } = ctx;
   // The content checks of one view against one savedquery row: the column, filter and sort checks the ordinary route reports, in
   // that order, as { kind, present, detail, unknown }. `unknown` marks a failure that is only that the content could not be read,
   // or that a label's options could not be (the deployed value may be the one the failed read would have named) - no contradiction
@@ -131,16 +131,26 @@ function registerViews(ctx) {
     // cannot catch a column REMOVED from the spec: reconcileView is additive-union, so the column stays
     // deployed, and an extra deployed column is deliberately not a failure (see below). Best-effort: the
     // column check only runs when the deployed row actually carries layoutxml.
+    const rowsById = (id) => read.queryRecords('savedquery', { select: ['savedqueryid', 'returnedtypecode', 'layoutxml', 'fetchxml'], filter: `savedqueryid eq ${odataGuid(id)}`, top: 1 });
     let rows = [];
     let readError = null;
     try {
       rows = who
-        ? await read.queryRecords('savedquery', { select: ['savedqueryid', 'returnedtypecode', 'layoutxml', 'fetchxml'], filter: `savedqueryid eq ${odataGuid(who.id)}`, top: 1 })
+        ? await rowsById(who.id)
         : await read.queryRecords('savedquery', { select: ['savedqueryid', 'layoutxml', 'fetchxml'], filter: `returnedtypecode eq '${odataLit(String(v.entity).toLowerCase())}' and name eq '${odataLit(v.name)}'`, top: 1 });
     } catch (error) {
       readError = error;
     }
     let row = rows && rows[0];
+    // By its name, compared in this account's language: the row the build recorded is the view where its name is another one there.
+    const recorded = who || readError ? undefined : recordedOf('view', v);
+    if (recorded && viewGuid(recorded) !== viewGuid(row && row.savedqueryid)) {
+      try {
+        const table = String(v.entity).toLowerCase();
+        const id = await require('../features/stored-texts.js').recordedView(read, { table, name: v.name }, row ? row.savedqueryid : null, recorded);
+        if (id && (!row || viewGuid(id) !== viewGuid(row.savedqueryid))) [row] = await rowsById(id);
+      } catch (error) { row = undefined; readError = error; }
+    }
     // Read by id, the row is the view only when it IS that id (a reader that did not apply the filter answers another row), on the
     // view's own table where the row says which.
     if (who && row && (viewGuid(row.savedqueryid) !== who.id || (row.returnedtypecode != null && String(row.returnedtypecode).toLowerCase() !== String(v.entity).toLowerCase()))) row = undefined;

@@ -447,6 +447,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 814 with engine/contract/status-reason-texts.js, which status reason a text names: a lazy edge, taken only for a spec that declares some - no stable-identity module.
 // 815 with engine/features/dashboards/owed-dashboard.js, what a publish still owed means for a dashboard somebody changed since: a lazy edge, taken only where
 // one is owed - no stable-identity module.
+// 818 with engine/features/stored-texts.js, the name and description of a view or form in every language, engine/build/writer/run-stored-texts.js, which writes
+// them in a build, and engine/teardown/recorded-rows.js, which finds them for a teardown: the first is a lazy edge of the build, taken only for a spec that states
+// a description or a row that is not found by its name - no stable-identity module.
 const TODAYS_ROUTE = { modules: 816, sha256: '85958d4a4952e25f54a6245d81d455a9cb4dae00066ab1cfd65c90a78a83d857' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {

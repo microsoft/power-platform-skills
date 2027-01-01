@@ -39,7 +39,7 @@ function declaredFormsByKey(spec) {
 //     unsettled, pinned elsewhere, or not answering as its bound row is left out and listed as unverified the same way.
 // A group whose publication is still in flight (dispatching or unconfirmed) is checked on its saved form like any other, and listed
 // as unverified too: the published layer it will show is not known yet.
-async function verifyManagedForm(spec, f, g, read, { add, unverified, formIdentity, readBoundFormId, viewIdentity }) {
+async function verifyManagedForm(spec, f, g, read, { add, unverified, formIdentity, readBoundFormId, viewIdentity, recordedOf }) {
   const name = `${g.key} (${g.root.id})`;
   if (!read || typeof read.declaredForm !== 'function') { unverified.push(`managed:form ${g.key} (this reader cannot read a form by id)`); return; }
   if (!g.consumerState || !g.consumerState.children) { unverified.push(`managed:form ${g.key} (the managed group carries no child state to check)`); return; }
@@ -63,7 +63,7 @@ async function verifyManagedForm(spec, f, g, read, { add, unverified, formIdenti
     const rel = sg && sg.childEntity ? subgridRelationshipName(spec, f.entity, sg.childEntity) : null;
     if (!rel) { unverified.push(`managed:form ${g.key} (the sub-grid for '${sg && sg.childEntity}' names no relationship the spec declares)`); continue; }
     const child = String(sg.childEntity).toLowerCase();
-    const view = await resolveSubgridView(spec, sg, child, read, viewIdentity);
+    const view = await resolveSubgridView(spec, sg, child, read, viewIdentity, recordedOf);
     if (view.missing) { missingViews.push(`form-host: ${view.missing}`); continue; }
     if (view.unverified) { unverified.push(`managed:form ${g.key} (${view.unverified})`); continue; }
     subgrids.push({ targetEntity: child, relationshipName: rel, viewId: view.id });
@@ -166,7 +166,7 @@ async function verifyManagedBpf(flow, g, read, { add, unverified }) {
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerManaged(ctx) {
-  const { spec, read, opts, plan, formIdentity, readBoundFormId, subgridViewIdentity } = ctx;
+  const { spec, read, opts, plan, formIdentity, readBoundFormId, recordedOf, subgridViewIdentity } = ctx;
 
   // The configuration kinds: one check per declared item and aspect (definition, binding, value, implementation, publication, version),
   // in declaration order. A Custom API whose implementation is not proven (no plug-in type: a scaffold) is reported as unverified, not as
@@ -230,7 +230,7 @@ function registerManaged(ctx) {
         const t = tables[g.family];
         if (!t) continue;
         if (g.family === 'form' && declaredForms.has(g.key)) {
-          await verifyManagedForm(spec, declaredForms.get(g.key), g, read, { add, unverified, formIdentity, readBoundFormId, viewIdentity: subgridViewIdentity });
+          await verifyManagedForm(spec, declaredForms.get(g.key), g, read, { add, unverified, formIdentity, readBoundFormId, viewIdentity: subgridViewIdentity, recordedOf });
           continue;
         }
         if (g.family === 'dashboard' && declaredDashboards.has(g.key)) {

@@ -987,7 +987,7 @@ function createTeardownApply(ports) {
         // resolveArtifact returned every match and del() deleted each). resolveExistingFormId returns the ONE
         // intended form (null if absent -> nothing to delete; throws on a residual (entity,type,name) collision
         // -> teardown halts fail-closed rather than delete an arbitrary form).
-        const id = await resolveExistingFormId(sdk, { entityLogicalName: target.entity, name: target.name, formType: target.formType, formId: target.formId }, { tableNotInCache: 'fail', pinNotThere: (id) => pinnedFormGone(sdk, id) }); // the table is the runner's to prove (tableProvenGone)
+        const id = await resolveExistingFormId(sdk, { entityLogicalName: target.entity, name: target.name, formType: target.formType, formId: target.formId }, { tableNotInCache: 'fail', pinNotThere: (id) => pinnedFormGone(sdk, id), recorded: target.recorded }); // the table is the runner's to prove (tableProvenGone)
         return id ? [{ id, name: target.name, entity: target.entity, isMain: target.isMain }] : [];
       },
       async del(sdk, item) {
@@ -1012,8 +1012,7 @@ function createTeardownApply(ports) {
     },
     view: {
       async resolve(sdk, target) {
-        const items = await familiesOf(sdk).discovery.resolveArtifact('view', { name: target.name, entity: target.entity });
-        return (items || []).map((x) => ({ id: x.id, name: x.name }));
+        return require('./recorded-rows.js').viewsToDelete(sdk, target, await familiesOf(sdk).discovery.resolveArtifact('view', { name: target.name, entity: target.entity }) || []);
       },
       del: (sdk, item) => sdk.deleteRemoteArtifact('view', item.id),
     },
@@ -1282,6 +1281,7 @@ function createTeardownApply(ports) {
     const sdk = deps.sdk;
     const apply = opts.apply === true;
     const pageReaders = ownedPageReaders(opts.pageReaders);
+    let found; const targetOf = (step) => (step.kind === 'view' || step.kind === 'form' ? (found = found || require('./recorded-rows.js').recordedTargets({ spec, opts, url, records }))(step) : step.target);
     // Once a kind is guarded, the page manifest is deleted last, only by a run no survivor stopped, and a plan that would delete a table before a
     // guarded child of it is refused before anything is sent (run-guard.js planFor); today the plan is the planner's.
     const { plan, refusal } = checked;
@@ -1442,7 +1442,7 @@ function createTeardownApply(ports) {
         try {
           const prepared = pageResolutions.get(step);
           if (prepared && prepared.error) throw prepared.error;
-          resolved = prepared ? prepared.resolved : stillGone(step, await guard.effect('read', () => findStep(sdk, step, handler, provenGone)), provenGone);
+          resolved = prepared ? prepared.resolved : stillGone(step, await guard.effect('read', () => findStep(sdk, step, handler, provenGone, targetOf(step))), provenGone);
         } catch (resolveErr) {
           // Resolving forms/charts/views filters by an entity's typecode; if that entity was never created (partial build) or is already gone, Dataverse answers 400
           // "entity ... not found in the MetadataCache". There is nothing to delete - treat it as an empty resolution. A resolver marks an error `failClosed` when not being able to
