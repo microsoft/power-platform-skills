@@ -87,7 +87,7 @@ const { makeThrottleBudget } = require('../engine/transport/throttle-budget.js')
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const genpageBase = require('./host/genpage-base.js');
 const { writeFileSafe } = require('./host/safe-fs.js');
-const { makeWritesBlocking, writeWarning } = require('./host/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { emitSkillCompleted } = require('./lib/telemetry/skill-completed.js');
 const pageUpload = require('../engine/features/pages/page-upload.js');
 const { beginUpload, classifyRun, finishUpload, takeRunPorts, deployUpload, textInput, KNOWN, NEED_VALUE, USAGE } = pageUpload;
@@ -130,14 +130,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
 
   // The waiting a run does for a throttled service is bounded at five minutes (engine/transport/throttle-budget.js): this one budget is the page write's and the backend's HTTP client's alike - its reads and its publish wait out a throttle too. A wait of more
   // than a few seconds is announced on stderr - stdout carries the JSON result - so that a command that is silent for minutes is not mistaken for a hung one.
-  const recoveryWarnings = [];
-  const warn = (message, options) => {
-    if (options?.flush) {
-      recoveryWarnings.push(message);
-      return writeWarning(message, options);
-    }
-    return process.stderr.write(`WARNING: ${message}\n`);
-  };
+  const { warn, recoveryWarnings } = uploadHost.uploadWarnings();
   // An upload that names an app writes in it and publishes it, which puts live the saved forms the app holds. So the managed debt of the app's workspace
   // (host/managed-standalone-fence.js) is read as a build reads it: while a build's managed change is unproved, or may have been sent and is not
   // confirmed, the upload is refused with nothing written. It is read now, so an upload that cannot run builds no backend, and again under the app's
