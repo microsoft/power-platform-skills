@@ -10,8 +10,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { randomUUID } = require('node:crypto');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'maker-sdk.js'));
+const { createAzHttpClient } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js'));
+const { baseOf } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'app', 'save-conflict-facts.js'));
 const { saveConflictStore } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'save-conflicts.js'));
 const { waitingNote } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'workspace-binding.js'));
 
@@ -29,7 +33,7 @@ const DEFAULT_VIEW = /^PATCH .*\/savedqueries\(/;
 /** An environment and an app folder. `meet(which, change)` has another writer save right before the build's next conditional save of that kind. */
 function world() {
   const org = createLifecycleOrg({ baseLanguage: 1033 });
-  let waiting = null;
+  let [waiting, said] = [null, []];
   const observer = { transport: (request) => async (sent) => {
     const ifMatch = Object.keys(sent.headers || {}).some((name) => name.toLowerCase() === 'if-match');
     if (waiting && ifMatch && waiting.which.test(`${sent.method} ${sent.url}`)) {
@@ -45,12 +49,14 @@ function world() {
   const only = (set) => [...org.rowsOf(set).values()][0];
   const build = async (what, options = {}) => {
     try {
-      const { result } = await harness.build(what, { verify: false, sampleData: false, ...options });
+      said = [];
+      const { result, warnings } = await harness.build(what, { verify: false, sampleData: false, ...options });
+      said = warnings.filter((text) => /could not be saved/.test(text));
       return result.ok === false ? { code: 'refused', message: (result.errors || []).join(' ') } : null;
     } catch (error) { return error; }
   };
   return {
-    org, build, folder: harness.workspaceDir, other, app: () => only('appmodules').data, map: () => only('sitemaps').data.sitemapxml,
+    org, build, dropped: () => said, folder: harness.workspaceDir, other, app: () => only('appmodules').data, map: () => only('sitemaps').data.sitemapxml,
     meet(which, change, before) { waiting = { which, change, before }; },
     records: () => (fs.existsSync(path.join(harness.workspaceDir, 'save-conflicts')) ? fs.readdirSync(path.join(harness.workspaceDir, 'save-conflicts')) : []),
     touchApp: (description) => () => other(`/appmodules(${only('appmodules').id})`, { description }),
@@ -90,6 +96,10 @@ test('the navigation another build saved in the same way, and one somebody added
   assert.equal(stop.code, 'save-conflict', stop.stack);
   assert.match(stop.message, /the navigation entry theirs|navigation entry .*contoso\.example\/help/);
   assert.match(added.map(), /contoso\.example\/help/, 'and it is still there');
+  // One line with every approval the run needs: the key alone would meet the removal gate again.
+  assert.match(stop.message, /run it with --allow-destructive --authorize "overwrite:app:/);
+  assert.equal(await added.build(spec({ group: 'Counter' }), { allowDestructive: true, authorizedOverwrite: [keyOf(stop)] }), null);
+  assert.doesNotMatch(added.map(), /contoso\.example\/help/);
 });
 
 test('the description: theirs stays until the spec says it, or this very change is approved', async () => {
@@ -110,11 +120,27 @@ test('the description: theirs stays until the spec says it, or this very change 
   assert.equal(later.code, 'save-conflict');
   assert.match(later.message, /"Theirs, later\."/);
   assert.equal(at.app().description, 'Theirs, later.');
-  // What the maker takes into the spec is no conflict any more, although the unsaved edit said something else: that one is approved by its key.
-  const taken = await at.build(spec({ app: { description: 'Theirs, later.' } }));
-  assert.match(taken.message, /"Ours\." in the edit that was not saved/);
-  assert.equal(await at.build(spec({ app: { description: 'Theirs, later.' } }), { authorizedOverwrite: [keyOf(taken)] }), null);
+  // What the maker takes into the spec, as the stop says to, is no conflict any more: this run saves what is there already.
+  assert.equal(await at.build(spec({ app: { description: 'Theirs, later.' } })), null);
   assert.deepEqual([at.app().description, at.records()], ['Theirs, later.', []]);
+  assert.equal(at.dropped().length, 1);
+  assert.match(at.dropped()[0], /^The app "Conflict Desk": .*\n {2}- the app: description: "Ours\."$/);
+});
+
+test('a part of the unsaved edit that the spec no longer has stops a save that changes the environment', async () => {
+  const at = world();
+  await at.build(spec());
+  at.meet(HEADER, at.touchApp('Theirs.'));
+  refused(await at.build(spec({ app: { description: 'Ours.' } })));
+  const other = spec({ app: { description: 'Theirs.' }, group: 'Counter' });
+  const stop = await at.build(other);
+  assert.equal(stop.code, 'save-conflict', stop.stack);
+  assert.match(stop.message, /\n {2}- the app: description: "Ours\." in the edit that was not saved \(before: "One\."\), this build would save "Theirs\."$/);
+  assert.doesNotMatch(at.map(), /Counter/);
+  assert.equal(at.records().length, 1);
+  assert.equal(await at.build(other, { authorizedOverwrite: [keyOf(stop)] }), null);
+  assert.match(at.map(), /Counter/);
+  assert.deepEqual([at.records(), at.dropped()], [[], []], 'approved by name: nothing more to say');
 });
 
 test('the columns of a default view: at the first build already, with and without the publish phase', async () => {
@@ -199,18 +225,23 @@ test('a folder an older version left behind is taken in the same way, wherever i
   }
 });
 
-test('an edit made by hand in the folder is shown and kept, never thrown away', async () => {
+test('an edit made by hand in the folder is never thrown away without a word', async () => {
   const at = world();
   await at.build(spec());
   const file = path.join(at.folder, 'apps', fs.readdirSync(path.join(at.folder, 'apps'))[0]);
   fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), description: 'By hand.' }, null, 2));
+  // A save that changes the environment does not go over it.
   for (const moved of [false, true]) {
     if (moved) await at.touchApp('Theirs.')();
-    const stop = await at.build(spec());
+    const stop = await at.build(spec({ app: { description: 'Ours.' } }));
     assert.equal(stop.code, 'save-conflict', stop.stack);
     assert.match(stop.message, /"By hand\." in the edit that was not saved \(before: "One\."\)/);
     assert.match(at.records().map((name) => fs.readFileSync(path.join(at.folder, 'save-conflicts', name), 'utf8')).join(), /By hand\./);
   }
+  // One that changes nothing there goes on and says it, whole.
+  assert.equal(await at.build(spec({ app: { description: 'Theirs.' } })), null);
+  assert.match(at.dropped().join(), /- the app: description: "By hand\."/);
+  assert.deepEqual(at.records(), []);
 });
 
 test('a record that cannot be used stops the save and names the file', async () => {
@@ -230,6 +261,38 @@ test('a record that cannot be used stops the save and names the file', async () 
   }
 });
 
+test('the base of a copy is the state the server gave, whatever a run took out, put in or moved, at every level', async () => {
+  const at = world();
+  await at.build(spec());
+  const httpClient = createAzHttpClient(at.org.origin, { getToken: () => 'token', request: (sent) => at.org.request(sent), sleep: async () => {} });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(at.folder), instanceUrl: at.org.origin, httpClient, languageCode: 1033 });
+  let seed = 11;
+  const draw = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+  const shaken = (list, make) => {
+    const next = [...list];
+    for (let n = draw(4); n > 0; n--) { if (draw(2)) next.splice(draw(next.length + 1), 1 + draw(5)); else next.splice(draw(next.length + 1), 0, ...Array.from({ length: draw(5) }, make)); }
+    return draw(3) ? next : next.reverse();
+  };
+  const id = at.app().appmoduleid;
+  const file = path.join(at.folder, 'apps', `${id}.json`);
+  const entry = () => ({ id: `e${draw(1e6)}`, title: `t${draw(9)}`, type: 'URL', url: `https://contoso.example/${draw(1e6)}` });
+  const groups = () => ({ id: `g${draw(1e6)}`, title: 'G', subAreas: Array.from({ length: draw(8) }, entry) });
+  await at.saveMap(() => `<SiteMap><Area Id="a" Title="A">${Array.from({ length: 7 }, (_, g) => `<Group Id="g${g}" Title="G${g}">${Array.from({ length: 7 }, (__, e) => `<SubArea Id="e${g}${e}" Url="https://contoso.example/${g}/${e}" Title="t" />`).join('')}</Group>`).join('')}</Area></SiteMap>`)([...at.org.rowsOf('sitemaps').keys()][0]);
+  await sdk.fetchArtifact('app', id, { overwrite: true });
+  const base = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(base.siteMap.areas[0].groups.length, 7);
+  for (let i = 0; i < 300; i++) {
+    const copy = structuredClone(base);
+    const area = copy.siteMap.areas[0];
+    for (const one of area.groups) if (draw(2)) one.subAreas = shaken(one.subAreas, entry);
+    area.groups = shaken(area.groups, groups);
+    if (draw(3) === 0) copy.siteMap.areas = shaken(copy.siteMap.areas, () => ({ id: `a${draw(99)}`, title: 'A', groups: [groups()] }));
+    fs.writeFileSync(file, JSON.stringify(copy, null, 2));
+    const { changes } = await sdk.diffArtifact('app', id);
+    assert.deepEqual(baseOf(copy, changes), base, `case ${i}`);
+  }
+});
+
 test('only the copy that was written down is moved away: one that another build has changed since stays', (t) => {
   const dir = makeTempDir('save-conflict-move-');
   const id = '11111111-2222-4333-8444-555555555555';
@@ -237,17 +300,81 @@ test('only the copy that was written down is moved away: one that another build 
   fs.mkdirSync(path.dirname(copy));
   const store = saveConflictStore(dir);
   fs.writeFileSync(copy, 'theirs');
-  assert.equal(store.moveAway('view', id, (text) => text === 'ours'), false);
-  assert.equal(fs.readFileSync(copy, 'utf8'), 'theirs');
-  // … and a copy they write while it is looked at is not written over.
-  assert.equal(store.moveAway('view', id, () => { fs.writeFileSync(copy, 'newer'); return false; }), false);
-  assert.equal(fs.readFileSync(copy, 'utf8'), 'newer');
-  // … nor on a drive without links.
-  t.mock.method(fs, 'linkSync', () => { throw Object.assign(new Error('no links here'), { code: 'EPERM' }); });
-  assert.equal(store.moveAway('view', id, () => false), false);
-  assert.equal(fs.readFileSync(copy, 'utf8'), 'newer');
-  store.moveAway('view', id, () => { fs.writeFileSync(copy, 'newest'); return false; });
-  assert.equal(fs.readFileSync(copy, 'utf8'), 'newest');
-  assert.equal(store.moveAway('view', id, (text) => text === 'newest'), true);
+  const kept = () => store.displaced().map((one) => one.text);
+  assert.deepEqual(store.moveAway('view', id, (text) => text === 'ours'), { kept: null });
+  assert.deepEqual([fs.readFileSync(copy, 'utf8'), kept()], ['theirs', []]);
+  for (const links of [true, false]) {
+    if (!links) t.mock.method(fs, 'linkSync', () => { throw Object.assign(new Error('no links here'), { code: 'EPERM' }); });
+    fs.writeFileSync(copy, 'theirs');
+    // Another build writes the same copy while this one is looked at: the newer one stands, and the one moved away is kept, as nobody else has it.
+    const answer = store.moveAway('view', id, () => { fs.writeFileSync(copy, 'newer'); return false; });
+    assert.deepEqual([fs.readFileSync(copy, 'utf8'), kept(), store.displaced()[0].name], ['newer', ['theirs'], answer.kept]);
+    assert.equal(store.putBack(answer.kept), false);
+    // Once its place is free it goes back, and only then is the other file gone.
+    fs.unlinkSync(copy);
+    assert.equal(store.putBack(answer.kept), true);
+    assert.deepEqual([fs.readFileSync(copy, 'utf8'), kept()], ['theirs', []]);
+    assert.equal(store.putBack(answer.kept), true, 'another build of the folder has done it');
+  }
+  assert.equal(store.moveAway('view', id, (text) => text === 'theirs'), null);
   assert.deepEqual([fs.existsSync(copy), fs.readdirSync(path.join(dir, 'save-conflicts'))], [false, []]);
+});
+
+test('what an interrupted run left moved away is settled before anything else, or stops the build by name', async () => {
+  const at = world();
+  await at.build(spec());
+  const ours = spec({ app: { description: 'Ours.' } });
+  const id = at.app().appmoduleid;
+  const file = path.join(at.folder, 'apps', `${id}.json`);
+  const aside = () => path.join(at.folder, 'save-conflicts', `app.${id}.${randomUUID()}.copy`);
+  fs.mkdirSync(path.join(at.folder, 'save-conflicts'));
+  // Its place is free: it goes back, with the edit it holds.
+  const edited = JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), description: 'By hand.' }, null, 2);
+  const first = aside();
+  fs.writeFileSync(first, edited);
+  fs.unlinkSync(file);
+  const stop = await at.build(ours);
+  assert.match(stop.message, /"By hand\." in the edit that was not saved/);
+  assert.ok(!fs.existsSync(first));
+  // That edit is written down by now, so a copy of it has served; one that is nobody's record stays and is named.
+  const [served, other] = [aside(), aside()];
+  fs.writeFileSync(served, edited);
+  fs.writeFileSync(other, JSON.stringify({ ...JSON.parse(edited), description: 'Another.' }));
+  for (const options of [{}, { allowDestructive: true }]) {
+    const named = await at.build(ours, options);
+    assert.ok(named.message.startsWith(`${other} holds a change that could not be saved`), named.message);
+  }
+  assert.deepEqual([fs.existsSync(served), fs.existsSync(other)], [false, true]);
+  assert.ok(waitingNote(at.folder).includes(other));
+});
+
+test('a default view that waits stops a spec that now declares the view itself, in both ways, before it is edited', async () => {
+  for (const more of [{}, { reconcile: 'declared' }]) {
+    const at = world();
+    let view = null;
+    at.meet(DEFAULT_VIEW, (id) => { view = id; return at.other(`/savedqueries(${id})`, { description: 'Theirs.' }); });
+    refused(await at.build(spec()));
+    const row = () => at.org.rowsOf('savedqueries').get(view).data;
+    const before = structuredClone(row());
+    const declared = { ...spec(), views: [{ entity: 'cnf_loan', name: row().name, description: 'Ours.', columns: ['cnf_name', 'cnf_note'], ...more }] };
+    const stop = await at.build(declared, { authorizedOverwrite: [`view:cnf_loan/${row().name.toLowerCase()}`] });
+    assert.match(stop.message, /Take the view ".*" out of the spec's views and run the same command again/, stop.stack);
+    assert.deepEqual(row(), before);
+    assert.equal(at.records().length, 1);
+    assert.equal(await at.build(spec()), null);
+    assert.deepEqual([row().description, at.records()], ['Theirs.', []]);
+  }
+});
+
+test('only a folder that is not there holds no record: one that cannot be looked at stops the save', async (t) => {
+  const at = world();
+  await at.build(spec());
+  at.meet(HEADER, at.touchApp('Theirs.'));
+  refused(await at.build(spec({ app: { description: 'Ours.' } })));
+  const lstat = fs.lstatSync;
+  const broken = t.mock.method(fs, 'lstatSync', (file, ...rest) => { if (path.basename(String(file)) === 'save-conflicts') throw Object.assign(new Error('EPERM: not now'), { code: 'EPERM' }); return lstat(file, ...rest); });
+  const stop = await at.build(spec({ app: { description: 'Ours.' } }));
+  broken.mock.restore();
+  assert.match(stop.message, /Free the folder .*save-conflicts.*EPERM/);
+  assert.equal(at.app().description, 'Theirs.');
 });

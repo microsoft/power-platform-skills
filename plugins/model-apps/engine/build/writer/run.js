@@ -296,6 +296,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   run.preflightResolved = undefined;
   if (has('solution') || has('data-model')) run.preflightResolved = await preflightViewLabels(spec, provision, sayViewLabel);
   setupSaveConflicts(run);
+  run.saveConflicts.settleDisplaced();
   setupPublishAndApp(run);
   const { appPublication } = run;
   setupNotes(run);

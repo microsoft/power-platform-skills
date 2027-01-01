@@ -2,14 +2,25 @@
 // Where the saves the service refused are written down in a workspace (save-conflict.js has what they are for), and what a dry run says of them.
 //
 //   <workspace>/save-conflicts/<type>.<id>.<random>.json   one conflict
+//   <workspace>/save-conflicts/<type>.<id>.<random>.copy   a copy that was moved away from its place and could not be put back yet
 //   <workspace>/apps/<id>.json, views/<id>.json            the SDK's copy the conflict was about
 //   <workspace>/.metadata/apps/<id>.baseline.json          the copy the server gave, which the SDK keeps beside it
 
 const FOLDER = 'save-conflicts';
 const COPIES = Object.freeze({ app: 'apps', view: 'views' });
 const RECORD = /^(app|view)\.([0-9a-f-]{36})\.[0-9a-f-]{36}\.json$/i;
+const DISPLACED = /^(app|view)\.([0-9a-f-]{36})\.[0-9a-f-]{36}\.copy$/i;
 
 const orNothing = (read, nothing) => { try { return read(); } catch (error) { if (error.code === 'ENOENT') return nothing; throw error; } };
+
+/**
+ * Whether the folder is there; nothing else of a conflict is loaded or read while it is not. Only "not there" means no: any other answer of the disk is
+ * thrown, for the folder may hold a record.
+ * @param {{ join: Function, lstat: Function }} files
+ */
+function hasFolder({ join, lstat }, workspaceDir) {
+  try { lstat(join(workspaceDir, FOLDER)); return true; } catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+}
 
 /**
  * What a dry run says of a save an earlier build could not make, or null. It reads the folder only: the records, and - for a folder an older version
@@ -22,6 +33,8 @@ function waitingNote({ join, list, read }, workspaceDir) {
   try {
     const waiting = new Set();
     for (const name of namesIn(FOLDER)) {
+      const [, away, id] = DISPLACED.exec(name) || [];
+      if (away) waiting.add(`the ${away} ${id} (${join(workspaceDir, FOLDER, name)})`);
       const [, type] = RECORD.exec(name) || [];
       if (!type) continue;
       const { about } = JSON.parse(read(join(workspaceDir, FOLDER, name)));
@@ -37,4 +50,4 @@ function waitingNote({ join, list, read }, workspaceDir) {
   } catch { return null; }
 }
 
-module.exports = { FOLDER, COPIES, RECORD, waitingNote };
+module.exports = { FOLDER, COPIES, RECORD, DISPLACED, hasFolder, waitingNote };

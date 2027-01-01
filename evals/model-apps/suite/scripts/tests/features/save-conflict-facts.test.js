@@ -24,16 +24,38 @@ test('a change made there is lost when this save puts the old value back, and ke
   const both = { ...structuredClone(renamed), description: 'Theirs.' };
   assert.deepEqual(lost('app', BASE, renamed, server, both), []);
   assert.deepEqual(lost('app', BASE, renamed, server, renamed), ['server: the app: description']);
-  assert.deepEqual(lostChanges('app', { base: BASE, local: renamed, server, wanted: renamed })[0], { side: 'server', what: 'the app: description', was: '"One."', theirs: '"Theirs."', wanted: '"One."', facts: ['["own","app","description","One."]', '["own","app","description","Theirs."]'] });
+  assert.deepEqual(lostChanges('app', { base: BASE, local: renamed, server, wanted: renamed })[0], { side: 'server', what: 'the app: description', was: '"One."', theirs: '"Theirs."', wanted: '"One."', full: ['own', 'app', 'description', 'One.', 'Theirs.', 'One.'] });
   // The unsaved edit is held to as well: the spec no longer makes it. When the server has it already, nothing is lost.
   assert.deepEqual(lost('app', BASE, renamed, server, server), ['local: the group "g1": title']);
   assert.deepEqual(lost('app', BASE, renamed, renamed, renamed), []);
+});
+
+test('what somebody cleared or took out stays so: another value, or another place, is no better than the old one', () => {
+  const was = { ...BASE, aiDescription: 'Before.' };
+  const ours = { ...BASE, aiDescription: 'Spec.' };
+  for (const cleared of [BASE, { ...BASE, aiDescription: '' }]) {
+    assert.deepEqual(lostChanges('app', { base: was, local: ours, server: cleared, wanted: ours }).map(({ what, was: before, theirs, wanted }) => [what, before, theirs, wanted]), [['the app: routing description', '"Before."', 'nothing', '"Spec."']]);
+    assert.deepEqual(lost('app', was, was, cleared, cleared), []);
+  }
+    // The same of a member of an entry, and of an entry itself.
+  const plain = app([group('g1', { ...entry('a'), icon: 'old' }, entry('b')), group('g2', entry('c'))]);
+  const other = app([group('g1', { ...entry('a'), icon: 'new' }, entry('b')), group('g2', entry('c'))]);
+  assert.deepEqual(lost('app', plain, plain, BASE, other), ['server: the navigation entry "a": its icon']);
+  const gone = app([group('g1', entry('a')), group('g2', entry('c'))]);
+  const elsewhere = app([group('g1', entry('a')), group('g2', entry('c'), entry('b', 'b', 'drawn'))]);
+  assert.deepEqual(lost('app', BASE, BASE, gone, elsewhere), ['server: the navigation entry "b"']);
+  // The id a run draws for the entry it puts back is not the same the next time, and no part of what is approved.
+  const again = app([group('g1', entry('a')), group('g2', entry('c'), entry('b', 'b', 'drawn-again'))]);
+  assert.deepEqual(...[elsewhere, again].map((wanted) => lostChanges('app', { base: BASE, local: BASE, server: gone, wanted })));
 });
 
 test('the place of an entry is a value of its own: another group, back again, its neighbours, and being there at all', () => {
   const moved = app([group('g1', entry('b')), group('g2', entry('c'), entry('a'))]);
   assert.deepEqual(lost('app', BASE, BASE, moved, moved), []);
   assert.deepEqual(lost('app', BASE, BASE, moved, BASE), ['server: the navigation entry "a"', 'server: the order in the group "g2"', 'server: the order in the group "g1"']);
+  // Moved and renamed there: two changes, and both are printed.
+  const renamed = app([group('g1', entry('b')), group('g2', entry('c'), entry('a', 'Theirs'))]);
+  assert.deepEqual(lost('app', BASE, BASE, renamed, BASE).slice(0, 2), ['server: the navigation entry "a": title', 'server: the navigation entry "a"']);
   // Moved there and back: nothing was changed there, so this save may move it.
   assert.deepEqual(lost('app', BASE, moved, BASE, moved), []);
   const turned = app([group('g1', entry('b'), entry('a')), group('g2', entry('c'))]);
@@ -85,8 +107,10 @@ test('whatever two sides did: a save that is let through has every change of bot
     const groups = next.siteMap.areas[0].groups;
     const from = groups[draw(groups.length)];
     for (let n = draw(3); n >= 0; n--) {
-      const what = draw(5);
+      const what = draw(7);
       if (what === 0) next.description = `d${draw(3)}`;
+      else if (what === 5) delete next.description;
+      else if (what === 6 && from.subAreas.length) from.subAreas.splice(draw(from.subAreas.length), 1);
       else if (what === 1 && from.subAreas.length) from.subAreas[draw(from.subAreas.length)].title = `t${draw(3)}`;
       else if (what === 2 && from.subAreas.length) groups[draw(groups.length)].subAreas.push(from.subAreas.splice(draw(from.subAreas.length), 1)[0]);
       else if (what === 3) { const name = `n${draw(3)}`; if (!JSON.stringify(next).includes(`"${name}"`)) from.subAreas.splice(draw(from.subAreas.length + 1), 0, entry(name)); } else from.subAreas.reverse();
@@ -98,6 +122,7 @@ test('whatever two sides did: a save that is let through has every change of bot
   const keeps = (base, side, wanted) => {
     const [was, is, will] = [base, side, wanted].map(places);
     if (side.description !== base.description && wanted.description !== side.description) return false;
+    for (const key of was.keys()) if (!is.has(key) && will.has(key)) return false;
     for (const key of new Set([...was.keys(), ...is.keys()])) {
       const [a, b, c] = [was.get(key), is.get(key), will.get(key)];
       if (!!a !== !!b && !!b !== !!c) return false;
@@ -119,27 +144,29 @@ test('whatever two sides did: a save that is let through has every change of bot
 });
 
 test('the base is the copy with the SDK\'s list of differences taken back, and a list that does not fit is refused', () => {
-  const copy = { description: 'Two.', columns: [{ name: 'a' }, { name: 'c' }, { name: 'd' }], note: 1 };
-  const changes = [{ pointer: '/description', type: 'modified', oldValue: 'One.', newValue: 'Two.' }, { pointer: '/note', type: 'added', newValue: 1 }, { pointer: '/columns/1', type: 'removed', oldValue: { name: 'b' } }, { pointer: '/columns/2', type: 'added', newValue: { name: 'd' } }];
-  assert.deepEqual(baseOf(copy, changes), { description: 'One.', columns: [{ name: 'a' }, { name: 'b' }, { name: 'c' }] });
+  const copy = { description: 'Two.', columns: ['a', 'b'], joins: ['x', 'y', 'z'], note: 1 };
+  const changes = [{ pointer: '/description', type: 'modified', oldValue: 'One.', newValue: 'Two.' }, { pointer: '/note', type: 'added', newValue: 1 },
+    ...['c', 'd', 'e'].map((name, i) => ({ pointer: `/columns/${i + 2}`, type: 'removed', oldValue: name })), ...['y', 'z'].map((name, i) => ({ pointer: `/joins/${i + 1}`, type: 'added', newValue: name }))];
+  assert.deepEqual(baseOf(copy, changes), { description: 'One.', columns: ['a', 'b', 'c', 'd', 'e'], joins: ['x'] });
   assert.equal(copy.description, 'Two.');
-  for (const wrong of [{ pointer: '', type: 'added', newValue: copy }, { pointer: '/description', type: 'modified', oldValue: 'x', newValue: 'y' }, { pointer: '/gone/0', type: 'added', newValue: 1 }]) assert.throws(() => baseOf(copy, [wrong]), /does not fit/);
+  for (const wrong of [{ pointer: '', type: 'added', newValue: copy }, { pointer: '/description', type: 'modified', oldValue: 'x', newValue: 'y' }, { pointer: '/gone/0', type: 'added', newValue: 1 }, { pointer: '/columns/3', type: 'removed', oldValue: 'd' }]) assert.throws(() => baseOf(copy, [wrong]), /does not fit/);
 });
 
 // The records, over a store in memory: one artifact whose copy on the server is `now`, and its version.
-function records({ texts = [], keep = (text) => text, approved } = {}) {
+function records({ texts = [], keep = (text) => text, approved, ours = { description: 'Ours.' }, theirs = { description: 'Theirs.' }, flags, other = null } = {}) {
   const files = new Map(texts.map((text, i) => [`first-${i}`, text]));
-  const at = { files, version: 1, moved: 0, approved: new Set(approved || []) };
+  const at = { files, version: 1, moved: 0, approved: new Set(approved || []), ours, warned: [] };
   const store = {
     list: () => [...files].map(([name, text]) => ({ name, type: 'app', id: 'a1', text })),
     add: (type, id, text) => { const name = `added-${files.size}`; files.set(name, keep(text)); return name; },
-    remove: (name) => files.delete(name), fileOf: (name) => name, header: () => ({ version: at.version }), moveAway: () => { at.moved += 1; return true; },
+    remove: (name) => files.delete(name), fileOf: (name) => name, header: () => ({ version: at.version }), moveAway: () => { at.moved += 1; return other; },
   };
-  const sdk = { getArtifact: async () => ({ description: 'Ours.' }), fetchArtifact: async () => ({}), diffArtifact: async () => ({ changes: [{ pointer: '/description', type: 'modified', oldValue: 'Theirs.', newValue: 'Ours.' }] }) };
-  at.guard = () => createSaveConflicts(store, { environment: 'https://contoso.crm.dynamics.com', approved: at.approved, sha256Hex: (text) => createHash('sha256').update(text).digest('hex'), clearFolder: 'clear it' }).guard(sdk, 'app', 'a1', { key: 'app:desk', label: 'The app', about: {} });
+  const sdk = { getArtifact: async () => at.ours, fetchArtifact: async () => ({}), diffArtifact: async () => ({ changes: Object.keys(at.ours).filter((key) => JSON.stringify(theirs[key]) !== JSON.stringify(at.ours[key])).map((key) => ({ pointer: `/${key}`, type: 'modified', oldValue: theirs[key], newValue: at.ours[key] })) }) };
+  at.guard = () => createSaveConflicts(store, { environment: 'https://contoso.crm.dynamics.com', approved: at.approved, sha256Hex: (text) => createHash('sha256').update(text).digest('hex'), clearFolder: 'clear it', flags, warn: (text) => at.warned.push(text) }).guard(sdk, 'app', 'a1', { key: 'app:desk', label: 'The app', about: {} });
   return at;
 }
 const waiting = JSON.stringify({ version: 1, environment: 'https://contoso.crm.dynamics.com', type: 'app', id: 'a1', base: { description: 'One.' }, local: { description: 'Ours.' } });
+const { setupSaveConflicts } = require('../../../../../../plugins/model-apps/engine/build/writer/run-save-conflicts.js');
 const keyOf = async (at) => { try { await at.guard().check(); return null; } catch (stop) { return /"overwrite:([^"]+)"/.exec(stop.message)[1]; } };
 
 test('an approval is good for one version of the artifact, whatever that version says', async () => {
@@ -150,6 +177,64 @@ test('an approval is good for one version of the artifact, whatever that version
   at.version = 2;
   assert.notEqual(await keyOf(at), null);
   assert.notEqual(await keyOf(at), key);
+});
+
+test('an approval is good for the whole of what is saved: a text that differs at its end, and another order, need their own', async () => {
+  const long = 'x'.repeat(200);
+  const at = records({ texts: [waiting], ours: { description: `${long}1` } });
+  at.approved.add(await keyOf(at));
+  at.ours = { description: `${long}2` };
+  assert.notEqual(await keyOf(at), null);
+
+  const nav = (...names) => app([group('g1', ...names.map((name) => entry(name)))]).siteMap;
+  const turned = records({ texts: [JSON.stringify({ ...JSON.parse(waiting), base: { siteMap: nav('a', 'b', 'c') }, local: { siteMap: nav('a', 'b', 'c') } })], theirs: { siteMap: nav('c', 'b', 'a') }, ours: { siteMap: nav('a', 'b', 'c') } });
+  turned.approved.add(await keyOf(turned));
+  assert.equal(await keyOf(turned), null);
+  turned.ours = { siteMap: nav('b', 'a', 'c') };
+  assert.notEqual(await keyOf(turned), null);
+});
+
+test('a stop prints every change, whole, and every approval the next run needs', async () => {
+  const names = Array.from({ length: 12 }, (_, i) => `n${i}`);
+  const nav = (title) => app([group('g1', ...names.map((name) => entry(name, `${name} ${title}`)))]).siteMap;
+  const record = JSON.stringify({ ...JSON.parse(waiting), base: { siteMap: nav('one') }, local: { siteMap: nav('one') } });
+  const at = records({ texts: [record], theirs: { siteMap: nav('theirs') }, ours: { siteMap: nav('one'), description: 'y'.repeat(300) }, flags: '--allow-destructive ' });
+  await assert.rejects(at.guard().check(), (stop) => {
+    for (const name of names) assert.ok(stop.message.includes(`changed there from "${name} one" to "${name} theirs"`), name);
+    assert.match(stop.message, /run it with --allow-destructive --authorize "overwrite:app:desk@/);
+    return true;
+  });
+  const turned = records({ texts: [record], theirs: { siteMap: { areas: [{ ...nav('one').areas[0], groups: [group('g1', ...names.map((name) => entry(name, `${name} one`)).reverse())] }] } }, ours: { siteMap: nav('one') } });
+  await assert.rejects(turned.guard().check(), /the order in the group "g1": changed there from the navigation entry "n0 one", .*"n11 one" to the navigation entry "n11 one", .*"n0 one", this build would save the navigation entry "n0 one"/);
+});
+
+test('a copy of another build that could not go back is named in the stop', async () => {
+  const stop = await records({ other: { kept: 'app.a1.other.copy' } }).guard().refused(new Error('412'));
+  assert.match(stop.message, /the copy it had is kept in app\.a1\.other\.copy/);
+});
+
+test('a save that changes nothing there goes on, whatever it lacks of the unsaved edit, and says what was dropped', async () => {
+  const at = records({ texts: [waiting], theirs: { description: 'Theirs.', note: '' }, ours: { description: 'Theirs.' } });
+  const guard = at.guard();
+  await guard.check();
+  assert.deepEqual(at.warned, [], 'said once it is saved');
+  guard.settled();
+  assert.equal(at.warned.length, 1);
+  assert.match(at.warned[0], /^The app: .*dropped:\n {2}- the app: description: "Ours\."$/);
+  // The same with one change of its own: that save stops.
+  const more = records({ texts: [waiting], theirs: { description: 'Theirs.', name: 'Desk' }, ours: { description: 'Theirs.', name: 'Counter' } });
+  await assert.rejects(more.guard().check(), /"Ours\." in the edit that was not saved/);
+});
+
+test('a save stops when the folder of the records cannot be looked at, and goes on when it is not there', async () => {
+  for (const [any, stops] of [[() => false, false], [() => { throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); }, true]]) {
+    const run = { spec: { app: { uniqueName: 'desk' } }, opts: { apply: true, env: 'https://contoso.crm.dynamics.com' }, provision: {}, ports: { saveConflicts: { any, open: () => { throw new Error('not opened'); } }, leases: { workspaceOf: () => 'folder' } } };
+    setupSaveConflicts(run);
+    const save = async () => { run.saveConflicts.settleDisplaced(); await run.saveConflicts.app('a1', 'Desk').check(); run.saveConflicts.refuseDeclared('v1', 'Active'); return run.saveConflicts.waitingViews('cnf_loan'); };
+    if (stops) await assert.rejects(save(), { code: 'save-conflict-unreadable' }); else assert.deepEqual(await save(), []);
+    if (stops) for (const one of [() => run.saveConflicts.waitingViews('cnf_loan'), () => run.saveConflicts.refuseDeclared('v1', 'Active')]) assert.throws(one, { code: 'save-conflict-unreadable' });
+    if (stops) await assert.rejects(run.saveConflicts.app('a1', 'Desk').check(), { code: 'save-conflict-unreadable' });
+  }
 });
 
 test('a save settles the records it was checked against, and no other', async () => {

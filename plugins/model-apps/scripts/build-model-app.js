@@ -149,7 +149,7 @@ function inlineVerifyReader(made, spec, { genpage, workspaceDir, ...readers }) {
 // The preflight's reads (engine/build/apply-discovery.js) over this entry's own bindings; `provision` is the header-less SDK client.
 const opDiff = offline ? NOT_LOADED : createOpDiffDiscovery({
   appUniqueName: bare(appUniqueName), compileFormIntent: bare(compileFormIntent), resolveExistingFormId: bare(resolveExistingFormId),
-  isDeclaredForm: bare(isDeclaredForm), findExistingTable: bare(findExistingTable), entityHasLocalizedLabels: bare(entityHasLocalizedLabels), takeStuckCopy: (provision, type, id, about, where) => require('./host/save-conflicts.js').openSaveConflicts(where).takeCopy(provision, type, id, about),
+  isDeclaredForm: bare(isDeclaredForm), findExistingTable: bare(findExistingTable), entityHasLocalizedLabels: bare(entityHasLocalizedLabels), stuckCopies: (where, needed) => (needed || require('../engine/features/app/save-conflict-note.js').hasFolder({ join: path.join, lstat: fs.lstatSync }, where.workspaceDir) ? require('./host/save-conflicts.js').openSaveConflicts(where) : null),
 }); const { discoverOpDiffState } = opDiff; // its checkCollisions is taken when this entry's is obtained (below), not at --help
 
 // The destructive-approval record's file I/O (host/build-apply-ports.js approvalFilesOver), over the functions this entry took as it

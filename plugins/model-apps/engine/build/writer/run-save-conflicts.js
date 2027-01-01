@@ -3,6 +3,8 @@
 // default views. A host without the port, and a run with no workspace, keep the copy of a refused save as before.
 
 const { familiesOf } = require('../../support/sdk-families.js');
+const { BuildHalt } = require('../../transport/halt.js');
+const { RETRY } = require('../../transport/retry-policy.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 
 const REFUSED = 'VERSION_CONFLICT';
@@ -14,9 +16,15 @@ function setupSaveConflicts(run) {
   const port = opts.apply ? run.ports.saveConflicts : undefined;
   const workspaceDir = port ? run.ports.leases.workspaceOf(opts) : undefined;
   let opened = null;
-  const conflicts = () => opened || (opened = port.open({ workspaceDir, environment: opts.env, approved: opts.authorizedOverwrite }));
+  const conflicts = () => opened || (opened = port.open({ workspaceDir, environment: opts.env, approved: opts.authorizedOverwrite, warn: opts.warn, flags: opts.allowDestructive === true ? '--allow-destructive ' : '' }));
   const possible = !!(port && workspaceDir && opts.env);
-  const any = () => possible && port.any(workspaceDir);
+  const any = () => {
+    if (!possible) return false;
+    try { return port.any(workspaceDir); } catch (error) {
+      throw require('../../features/app/save-conflict.js').folderUnreadable(`save-conflicts in ${workspaceDir}`, error);
+    }
+  };
+  const isWaiting = (id) => any() && conflicts().waiting('view').some((one) => String(one.id).toLowerCase() === String(id).toLowerCase());
 
   // One guard per save, whose three calls do nothing until there is a conflict.
   const guardOf = (type, id, about) => {
@@ -34,6 +42,13 @@ function setupSaveConflicts(run) {
   const take = async (type, id, about) => possible && conflicts().takeCopy(provision, type, id, about);
 
   run.saveConflicts = Object.freeze({
+    /** Before this run reads or writes an artifact: what an interrupted run left half-way is settled, or stops the build. */
+    settleDisplaced() { if (any()) conflicts().settleDisplaced(); },
+    /** A view the spec declares goes another way than the default views' columns, where nothing checks it against a waiting conflict yet. */
+    refuseDeclared(id, name) {
+      if (!isWaiting(id)) return;
+      throw new BuildHalt(`Take the view "${name}" out of the spec's views and run the same command again: that build settles the change of this default view (${id}) that an earlier save met, or shows it. Then declare the view again. It was not changed: a view the spec declares itself cannot be checked against that change yet.`, { phase: 'views', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
+    },
     app: (id, name) => guardOf('app', id, { key: `app:${appUniqueName(spec)}`, label: `The app "${name}"`, about: { name } }),
     defaultView: (id, table) => guardOf('view', id, { key: `default-view:${table}/${String(id).toLowerCase()}`, label: `A default view of ${table} (${id})`, about: { table } }),
     /** The app's copy as the server has it now, with an edit no run could send put aside first. Answers whether one was. */

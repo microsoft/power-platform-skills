@@ -48,6 +48,30 @@ test('a view left unsettled holds its table in the workspace: the next invocatio
   assert.equal(elsewhere.allow('account', 'publish account'), true);
 });
 
+test('a default view saved again after a conflict holds its table in the same way: by its answer, by a thrown one, and when only the workspace missed it', async (t) => {
+  const facts = (more) => ({ value: Object.freeze({ type: 'view', id: VIEW, resend: 'never', ...more }) });
+  const unrecorded = Object.defineProperty({ id: VIEW, type: 'view', saved: true }, 'pushFacts', facts({ outcome: 'saved', local: { kind: 'notRecorded' } }));
+  const thrown = Object.defineProperty(new Error('no answer'), 'pushFacts', facts({ outcome: 'unknown' }));
+  for (const [answer, stops] of [[async () => lost, false], [async () => unrecorded, false], [async () => { throw thrown; }, true]]) {
+    for (const defer of [false, true]) {
+      const workspaceDir = workspace(t);
+      const barrier = createPublicationBarrier();
+      const [sent, settled] = [[], []];
+      const sdk = {
+        fetchArtifact: async () => ({}), getArtifact: async () => ({ columns: [] }), updateElement: async () => ({}), diffArtifact: async () => ({ changes: [{ pointer: '/columns/0' }] }),
+        pushArtifact: async () => { sent.push('push'); return answer(); }, enrichDefaultViews: async () => { sent.push('enrich'); return { updated: [], results: [], pendingPublish: [] }; },
+      };
+      const conflicts = { waitingViews: () => [VIEW], defaultView: () => ({ isRefused: () => false, check: async () => {}, settled: () => settled.push(VIEW), gone: () => {} }), takeView: async () => false };
+      const run = { ...enrichRun(barrier, defaultViewHolds({ workspaceDir, environment: ENV, apply: true })), defer, conflicts, publishOne: async () => sent.push('publish') };
+      const outcome = enrichTableDefaultViews(sdk, 'account', [], run);
+      if (stops) await assert.rejects(outcome, new RegExp(`view ${VIEW} may hold a write the workspace did not record`)); else await outcome;
+      assert.deepEqual(readDefaultViewHolds(workspaceDir, ENV), { account: [VIEW] });
+      assert.equal(barrier.allow('account', 'publish account'), false);
+      assert.deepEqual([sent, settled], [['push'], []], 'sent once, nothing published, and the conflict still waits');
+    }
+  }
+});
+
 test('a dry run records no hold', async (t) => {
   const workspaceDir = workspace(t);
   const sdk = { enrichDefaultViews: async () => ({ updated: [], results: [lost], pendingPublish: [] }) };

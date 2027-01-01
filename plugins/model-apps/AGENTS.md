@@ -1032,15 +1032,23 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   same command used to stop at that copy for ever. Now, and only after a proved 412, the build writes `<workspace>/save-conflicts/<type>.<id>.<random>.json`
   — what it had read (the base) and the copy it could not save — reads it back, moves exactly that copy away and takes the
   server's. The next run edits the fresh copy and, before it saves, asks `save-conflict-facts.js` whether the save would lose a
-  change made on the server since the base, or a part of the unsaved edit. Nothing lost: it saves. Anything lost: `save-conflict`, with
-  both values and an approval (`--authorize "overwrite:app:<unique name>@<12 hex>"`, `overwrite:default-view:<table>/<view id>@…`) bound
-  to exactly these changes, this artifact and this version of it. Keep these:
+  change made on the server since the base, or a part of the unsaved edit. Nothing lost: it saves. A save that changes nothing on the
+  server saves too, and one warning says which part of the unsaved edit it dropped. Anything else lost: `save-conflict`, with
+  every change, its values whole, and an approval (`--authorize "overwrite:app:<unique name>@<12 hex>"`, `overwrite:default-view:<table>/<view id>@…`) bound
+  to exactly these changes (the complete values, never the printed words), this artifact and this version of it. Keep these:
   - Nothing says WHO made the unsaved edit, so a copy left by 2.31.1 or 2.32.0, by a build that was interrupted, or by a hand edit in the
-    folder is taken in the same way: its content is shown when this run would not save it, and never thrown away.
-  - The comparison is of structure (an entry's parent, its existence, the order, its values). `sitemap-merge.js` matches a moved
+    folder is taken in the same way: its content is shown when this run would not save it, and never thrown away without a word.
+  - The comparison is of structure (an entry's parent, its existence, the order, its values, and whether it has a value at all: what
+    somebody cleared or deleted stays so, whatever this run would put there). `sitemap-merge.js` matches a moved
     entry by its target to carry it over; its answer never stands for "unchanged". Entries that cannot be told apart (a repeated target, one
     deleted and made again, no name) compare their whole parent.
   - Two apps in one folder can share a view: the copy is moved by a rename and judged afterwards, never compared and then overwritten.
+    One that is not the recorded copy goes back, and its file (`.copy` beside the records) goes only once its content stands in its place; else it stays and is
+    named, also after an interruption (`settleDisplaced`, before the first read of a run).
+  - `baseOf` takes the SDK's differences back by the index each has in its own list (the SDK compares lists place by place, ascending).
+  - A waiting default view that the spec now declares itself stops before it is edited (`refuseDeclared`): that way has no check yet.
+  - A default view saved again after a conflict is held, and its publication accounted for, as the enrichment's own (`default-view-enrich-step.js`).
+  - Only ENOENT means that there is no folder of records; any other error stops before the save.
   - A record goes only after a save that was checked against it. A third writer is one more 412, one more record and one more stop, never a retry in the same run.
   - A build without a conflict asks once whether the folder exists: no hash, no disk write, no extra request. A dry run names what waits (`waitingNote`).
   - Views and forms the spec declares still keep the edited copy (`LOCAL_EDITS_WOULD_BE_LOST` on the next run); a host without the `saveConflicts` port does so for the app and the default views as well.

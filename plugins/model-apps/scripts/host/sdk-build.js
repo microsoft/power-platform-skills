@@ -223,7 +223,7 @@ function nodeWriterPorts() {
     } }),
     // One look at the folder for a build that meets no conflict; the module is loaded for one that does.
     saveConflicts: Object.freeze({
-      any: (workspaceDir) => { try { files.lstat(files.join(workspaceDir, 'save-conflicts')); return true; } catch { return false; } },
+      any: (workspaceDir) => require('../../engine/features/app/save-conflict-note.js').hasFolder(files, workspaceDir),
       open: (...args) => require('./save-conflicts.js').openSaveConflicts(...args),
     }),
     // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).

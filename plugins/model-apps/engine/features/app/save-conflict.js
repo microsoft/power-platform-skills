@@ -20,23 +20,28 @@
 const { familiesOf } = require('../../support/sdk-families.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { RETRY } = require('../../transport/retry-policy.js');
-const { lostChanges, baseOf, canonical } = require('./save-conflict-facts.js');
+const { lostChanges, sameState, baseOf, canonical } = require('./save-conflict-facts.js');
 
 const VERSION = 1;
-const SHOWN = 6;
+
+/** The stop of a folder that cannot be looked at: it may hold a record, so no save goes on without knowing. */
+const folderUnreadable = (folder, error) => new BuildHalt(`Free the folder ${folder} and run the same command again: it may hold a change that could not be saved, and it cannot be read (${(error && error.message) || error}), so nothing was saved over it.`, { phase: 'push', code: 'save-conflict-unreadable', recoverable: true, cause: error, retry: RETRY.NEVER });
 
 /**
- * @param {object} store scripts/host/save-conflicts.js: list(type, id?) -> [{ name, type, id, text }], add(type, id, text) -> name, remove(name),
- *   header(type, id) -> { version, parser, language } of the workspace copy or null, moveAway(type, id, accept) -> whether the copy was the accepted one
- *   and is gone, fileOf(name) -> the file as a message names it
- * @param {{ environment: string, approved?: Set<string>, sha256Hex: (text: string) => string, clearFolder: string }} context
+ * @param {object} store scripts/host/save-conflicts.js: folder, list(type, id?) -> [{ name, type, id, text }], add(type, id, text) -> name, remove(name),
+ *   header(type, id) -> { version, parser, language } of the workspace copy or null, moveAway(type, id, accept) -> null when the copy was the
+ *   accepted one and is gone, else { kept } with the file it is kept in, or null when it stands in its place again; displaced() -> [{ name, type, id, text }]
+ *   of such files; putBack(name) -> whether it stands in its place again; fileOf(name) -> the file as a message names it
+ * @param {{ environment: string, approved?: Set<string>, sha256Hex: (text: string) => string, clearFolder: string, warn?: Function, flags?: string }} context
+ *   `flags`: what else the run that meets a stop was given and needs again, as it is typed ('--allow-destructive ')
  */
-function createSaveConflicts(store, { environment, approved = new Set(), sha256Hex, clearFolder }) {
+function createSaveConflicts(store, { environment, approved = new Set(), sha256Hex, clearFolder, warn, flags = '' }) {
   const session = (sdk) => familiesOf(sdk).session;
-  const unusable = (name, why) => new BuildHalt(`${store.fileOf(name)} holds a change that could not be saved, and ${why}. Put what you want of it into the spec, then delete that file and run the same command again.`, { phase: 'push', code: 'save-conflict-unreadable', recoverable: true, retry: RETRY.NEVER });
+  const read = (what) => { try { return what(); } catch (error) { throw folderUnreadable(store.folder, error); } };
+  const unusable = (names, why) => new BuildHalt(`${[names].flat().map(store.fileOf).join(' and ')} holds a change that could not be saved, and ${why}. Put what you want of it into the spec, then delete that file and run the same command again.`, { phase: 'push', code: 'save-conflict-unreadable', recoverable: true, retry: RETRY.NEVER });
 
   function recordsOf(type, id) {
-    return store.list(type, id).map(({ name, text }) => {
+    return read(() => store.list(type, id)).map(({ name, text }) => {
       let record;
       try { record = JSON.parse(text); } catch { throw unusable(name, 'it cannot be read'); }
       const whole = record && record.version === VERSION && record.type === type && String(record.id).toLowerCase() === String(id).toLowerCase() && record.base && record.local;
@@ -67,12 +72,31 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     }
     // Two apps in one folder can share a view, and their builds do not wait for each other. So the copy is not overwritten: exactly the copy that was
     // written down is moved away, and one that another build has changed since stays.
-    if (!store.moveAway(type, id, (text) => canonical(JSON.parse(text)) === canonical(local))) throw new Error('another build in this folder changed the same copy at the same moment');
+    const other = store.moveAway(type, id, (text) => canonical(JSON.parse(text)) === canonical(local));
+    if (other) throw new Error(`another build in this folder changed the same copy at the same moment${other.kept ? `; the copy it had is kept in ${store.fileOf(other.kept)}` : ''}`);
     await session(sdk).fetchArtifact(type, id);
     return true;
   }
 
-  /** What saving the workspace copy now would lose: { lost, approval, names }, or null when no conflict is waiting for the artifact. */
+  /**
+   * The copies a run moved away and did not get to settle, because it was interrupted or the place was taken. One that is written down is done with, one
+   * whose place is free goes back; any other is somebody's, so the build stops and names it.
+   */
+  function settleDisplaced() {
+    const left = [];
+    for (const { name, type, id, text } of read(() => store.displaced())) {
+      let copy;
+      try { copy = canonical(JSON.parse(text)); } catch { copy = null; }
+      if (copy !== null && recordsOf(type, id).some((one) => canonical(one.local) === copy)) store.remove(name);
+      else if (!store.putBack(name)) left.push(name);
+    }
+    if (left.length) throw unusable(left, 'the local copy it belongs to has been changed since');
+  }
+
+  /**
+   * What saving the workspace copy now would lose: { lost, dropped, approval, names }, or null when no conflict is waiting for the artifact. A save that
+   * changes nothing in the environment touches nobody's work there, so what it lacks of the unsaved edit is no loss to stop at: it is `dropped`, and said.
+   */
   async function judge(sdk, type, id, key) {
     const records = recordsOf(type, id);
     if (!records.length) return null;
@@ -83,37 +107,39 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     const lost = [];
     for (const { name, base, local, parser, language } of records) {
       if (parser !== header.parser || language !== header.language) throw unusable(name, 'it was made by another version of the plugin or in another language, so the two cannot be compared');
-      for (const one of lostChanges(type, { base, local, server, wanted })) if (!lost.some((other) => canonical(other.facts) === canonical(one.facts) && other.side === one.side)) lost.push(one);
+      for (const one of lostChanges(type, { base, local, server, wanted })) if (!lost.some((other) => canonical(other.full) === canonical(one.full) && other.side === one.side)) lost.push(one);
     }
-    const seal = sha256Hex(canonical([environment, type, String(id).toLowerCase(), header.version, lost.map((one) => [one.side, one.facts, one.wanted])])).slice(0, 12);
-    return { lost, approval: `${key}@${seal}`, names: records.map((record) => record.name) };
+    // Of the complete values, never of the words: two long texts can read alike.
+    const seal = sha256Hex(canonical([environment, type, String(id).toLowerCase(), header.version, lost.map((one) => [one.side, one.full])])).slice(0, 12);
+    return { ...(sameState(type, server, wanted) ? { lost: [], dropped: lost } : { lost, dropped: [] }), approval: `${key}@${seal}`, names: records.map((record) => record.name) };
   }
 
   function lossHalt(label, { lost, approval }) {
-    const line = ({ side, what, was, theirs, wanted }) => (was === null
-      ? `${what} ${side === 'server' ? 'was changed there' : 'was changed in the edit that was not saved'}, and this build would save another`
-      : `${what}: ${side === 'server' ? `changed there from ${was} to ${theirs}` : `${theirs} in the edit that was not saved (before: ${was})`}, this build would save ${wanted}`);
-    const lines = lost.slice(0, SHOWN).map((one) => `\n  - ${line(one)}`).join('');
-    return new BuildHalt(`To keep what is listed here, put it into the spec and run the same command again; to save the spec as it is, run it with --authorize "overwrite:${approval}". ${label} was not saved: an earlier save met a change made by someone else or by another build, and this one would undo a part of it, or of what could not be saved then.${lines}${lost.length > SHOWN ? `\n  - and ${lost.length - SHOWN} more` : ''}`,
+    const line = ({ side, what, was, theirs, wanted }) => `${what}: ${side === 'server' ? `changed there from ${was} to ${theirs}` : `${theirs} in the edit that was not saved (before: ${was})`}, this build would save ${wanted}`;
+    return new BuildHalt(`To keep what is listed here, put it into the spec and run the same command again; to save the spec as it is, run it with ${flags}--authorize "overwrite:${approval}". ${label} was not saved: an earlier save met a change made by someone else or by another build, and this one would undo a part of it, or of what could not be saved then.${lost.map((one) => `\n  - ${line(one)}`).join('')}`,
       { phase: 'push', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
   }
 
   /**
    * The guard of one artifact's saves in this run. `key` names it in an approval (`app:<unique name>`), `label` in a message.
    *   check()        right before a save: throws the stop when the save would lose something nobody approved
-   *   settled()      after a save that was made: the records it was checked against are done with
+   *   settled()      after a save that was made: the records it was checked against are done with, and what was dropped of them is said
    *   gone()         the artifact was deleted: there is nothing left to protect or to save
    *   refused(error) after a save the service refused: writes the conflict down, takes the server's copy, and answers the stop
    */
   function guard(sdk, type, id, { key, label, about }) {
-    let checked = [];
+    let [checked, dropped] = [[], []];
     return Object.freeze({
       async check() {
         const verdict = await judge(sdk, type, id, key);
-        checked = verdict ? verdict.names : [];
+        [checked, dropped] = verdict ? [verdict.names, verdict.dropped] : [[], []];
         if (verdict && verdict.lost.length && !approved.has(verdict.approval)) throw lossHalt(label, verdict);
       },
-      settled() { for (const name of checked.splice(0)) store.remove(name); },
+      settled() {
+        for (const name of checked.splice(0)) store.remove(name);
+        const gone = dropped.splice(0);
+        if (gone.length && typeof warn === 'function') warn(`${label}: an earlier edit of it could not be saved, and the spec no longer has all of it. The environment holds exactly what this build saves, so the rest of that edit was dropped:${gone.map(({ what, theirs }) => `\n  - ${what}: ${theirs}`).join('')}`);
+      },
       gone() { for (const { name } of store.list(type, id)) store.remove(name); },
       async refused(error, written = '') {
         const why = String((error && error.message) || 'version conflict (412)');
@@ -128,7 +154,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     });
   }
 
-  return Object.freeze({ guard, takeCopy, waiting: (type) => [...new Map(store.list(type).map((one) => [String(one.id).toLowerCase(), one])).values()].map(({ id, text }) => { try { return { id, about: JSON.parse(text).about || {} }; } catch { return { id, about: {} }; } }) });
+  return Object.freeze({ guard, takeCopy, settleDisplaced, waiting: (type) => [...new Map(read(() => store.list(type)).map((one) => [String(one.id).toLowerCase(), one])).values()].map(({ id, text }) => { try { return { id, about: JSON.parse(text).about || {} }; } catch { return { id, about: {} }; } }) });
 }
 
-module.exports = { createSaveConflicts };
+module.exports = { createSaveConflicts, folderUnreadable };

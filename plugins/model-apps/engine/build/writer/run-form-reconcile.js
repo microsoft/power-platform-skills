@@ -280,6 +280,7 @@ function setupFormReconcile(run) {
   // manual column add in Maker is preserved AND the spec's new lookup columns land), set, push when that
   // changed anything, publish. Editing a view's column set (e.g. to surface a parent lookup) now takes effect.
   const reconcileView = async (viewId, def, authoredQuery) => {
+    run.saveConflicts.refuseDeclared(viewId, def.name);
     const { draft } = await leftUnconfirmed('view', viewId, def);
     await familiesOf(provision).session.fetchArtifact('view', viewId);
     await takeInterruptedCreate('view', viewId, def, draft);

@@ -17,7 +17,7 @@
 // reviewed; its save stays saved and the run incomplete. The table is then never enriched again by the invocation: a later attempt
 // sends nothing for it, because the write in doubt may stand and is never to be sent again. A record without the facts (today's
 // bundle) names none, and the table is owed and enriched exactly as before.
-const { unsettledEnrichmentOf } = require('../../support/push-facts.js');
+const { unsettledEnrichmentOf, mayHaveWritten, neverResend } = require('../../support/push-facts.js');
 const { partialEnrichment } = require('./default-view-enrichment.js');
 const { familiesOf } = require('../../support/sdk-families.js');
 const { causeChain, serviceCodeOf } = require('../../transport/retry-policy.js');
@@ -33,7 +33,9 @@ function holdDefaultViews(barrier, logical, ids) {
 // The hold is also kept beyond the invocation, through the `holds` port (host/default-view-holds.js: the workspace's record, which the next
 // build loads into its barrier and the next teardown stops on); blocked first, so a record that cannot be written still holds this invocation.
 function holdUnsettled(barrier, logical, record, holds) {
-  const ids = unsettledEnrichmentOf(record);
+  holdViews(barrier, logical, unsettledEnrichmentOf(record), holds);
+}
+function holdViews(barrier, logical, ids, holds) {
   if (!ids.length) return;
   holdDefaultViews(barrier, logical, ids);
   if (holds) holds.record(logical, ids);
@@ -81,7 +83,8 @@ async function enrichTableDefaultViews(sdk, logical, cols, run) {
 
 // The save of ONE default view a conflict is waiting for. The SDK's own enrichment reads, edits and saves in one call, so nothing could look at what
 // it is about to save; this makes the same edit (the whole list of columns, as that call does) and asks first (engine/features/app/save-conflict.js).
-// Answers the push, or null when the view is gone or holds the columns already.
+// Answers the record of it, as the SDK's enrichment answers one, or null when the view is gone or holds the columns already. A save whose outcome is not
+// known, or that the workspace did not record, holds the table exactly as the enrichment's own does, and leaves the conflict waiting.
 async function saveWaitingView(sdk, logical, id, cols, run) {
   const guard = run.conflicts.defaultView(id, logical);
   const { session } = familiesOf(sdk);
@@ -103,29 +106,41 @@ async function saveWaitingView(sdk, logical, id, cols, run) {
     await sdk.updateElement('view', id, '/columns', columns);
     throw stop;
   }
-  let pushed = null;
+  let record = null;
   if ((await session.diffArtifact('view', id)).changes.length) {
-    pushed = await sdk.pushArtifact('view', id);
-    if (guard.isRefused(pushed && pushed.error)) throw await guard.refused(pushed.error);
-    run.requireSuccessfulPush(pushed, `default view ${id} of ${logical}`);
+    let unsettled = [];
+    const inDoubt = (answer) => { if (neverResend(answer) || (answer && answer.saved !== true && mayHaveWritten(answer))) unsettled = [id]; holdViews(run.barrier, logical, unsettled, run.holds); };
+    try {
+      const pushed = await sdk.pushArtifact('view', id).catch((error) => { inDoubt({ error }); throw error; });
+      if (guard.isRefused(pushed && pushed.error)) throw await guard.refused(pushed.error);
+      inDoubt(pushed);
+      run.requireSuccessfulPush(pushed, `default view ${id} of ${logical}`);
+      record = { updated: [id], results: [pushed], pendingPublish: [{ artifacts: [{ type: 'view', id }] }] };
+    } catch (error) { throw namingUnsettled(error, unsettled); }
+    if (unsettled.length) return record;
   }
   guard.settled();
-  return pushed;
+  return record;
 }
 
 async function enrichOnce(sdk, logical, cols, run) {
   const { barrier, defer, typed, recordOwed, marked, managed, publishOne, requireSuccessfulPush, conflicts } = run;
   if (heldUnsettled(barrier, logical)) return [];
-  const waiting = (conflicts ? conflicts.waitingViews(logical) : []).filter((id) => !run.authorViewIds.includes(id));
-  const authorViewIds = [...run.authorViewIds, ...waiting];
-  for (const id of waiting) {
-    let pushed;
-    try { pushed = await saveWaitingView(sdk, logical, id, cols, run); } catch (err) { throw marked(err); }
-    const saved = { pendingPublish: pushed ? [{ artifacts: [{ type: 'view', id }] }] : [] };
-    if (defer) recordOwed(logical, saved);
-    else if (pushed && !managed && barrier.allow(logical, `default views of ${logical}`)) await publishOne('view', id, `default views of ${logical}`);
-  }
   const label = `default views of ${logical}`;
+  const waiting = conflicts ? conflicts.waitingViews(logical) : [];
+  for (const id of waiting) if (run.authorViewIds.includes(id)) conflicts.refuseDeclared(id, id);
+  const authorViewIds = [...run.authorViewIds, ...waiting];
+  const again = [];
+  for (const id of waiting) {
+    let record;
+    try { record = await saveWaitingView(sdk, logical, id, cols, run); } catch (err) { throw marked(err); }
+    if (!record) continue;
+    again.push(...record.updated);
+    if (defer) recordOwed(logical, record);
+    else if (!managed && barrier.allow(logical, label)) await publishOne('view', id, label);
+  }
+  // A view in doubt holds its table for the whole invocation: nothing more is sent for it.
+  if (waiting.length && heldUnsettled(barrier, logical)) return again;
   if (!defer && !typed) {
     // A table the barrier holds (a routed one among them) is saved without the SDK's publish; the managed publisher publishes a routed one.
     const enrichOpts = barrier.allow(logical, label) ? { excludeViewIds: authorViewIds } : { excludeViewIds: authorViewIds, publish: false };
@@ -136,7 +151,7 @@ async function enrichOnce(sdk, logical, cols, run) {
       throw marked(err);
     }
     if (managed) await managed();
-    return updated;
+    return [...again, ...(updated || [])];
   }
   const owe = (record) => {
     holdUnsettled(barrier, logical, record, run.holds);
@@ -171,7 +186,7 @@ async function enrichOnce(sdk, logical, cols, run) {
       }
     }
   }
-  return record.updated;
+  return again.length ? [...again, ...(record.updated || [])] : record.updated;
 }
 
 module.exports = { enrichTableDefaultViews, holdDefaultViews };
