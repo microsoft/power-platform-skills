@@ -150,7 +150,7 @@ async function settleMissing({ out, wanted, published, missing, showsAnother, ta
   if (lacking.length) out.warned.push(`not on the form: ${list(lacking)} \u2014 the next build that runs the forms step adds ${lacking.length === 1 ? 'it' : 'them'}`);
   if (out.failed.length) {
     out.failed = [inline
-      ? `missing although this build sent it: ${list(out.failed)} \u2014 neither the saved nor the published form has it; build again or run verify again`
+      ? `missing although this build sent it: ${list(out.failed)} \u2014 neither the saved nor the published form has it; run verify again, and if it still says so, build again`
       : `missing: ${list(out.failed)} \u2014 neither the saved nor the published form has it, so users do not. The App Spec names it and the next build adds it; an earlier build may have left it out and ended well`];
   }
   return out;
