@@ -495,9 +495,10 @@ function createConfigOrg(options = {}) {
       else if (col === 'ObjectTypeCode') out.ObjectTypeCode = table.objectTypeCode;
       else if (col === 'EntitySetName') out.EntitySetName = table.entitySetName || `${table.logicalName}s`;
       // The SDK's once-only record create reads `EntitySetName,PrimaryIdAttribute,TableType` before it sends rows with ids it
-      // chose; every table modelled here is a standard one keyed `<logical>id` (contact → contactid).
+      // chose, and a build that adds sample rows asks for `TableType,IsActivity` with it; every table modelled here is a standard one, no activity table, keyed `<logical>id` (contact → contactid).
       else if (col === 'PrimaryIdAttribute') out.PrimaryIdAttribute = `${table.logicalName}id`;
       else if (col === 'TableType') out.TableType = 'Standard';
+      else if (col === 'IsActivity') out.IsActivity = false;
       else throw new Unmodelled(`EntityDefinitions $select ${col}`);
     }
     return json(200, out);

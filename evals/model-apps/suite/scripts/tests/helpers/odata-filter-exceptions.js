@@ -106,8 +106,15 @@ module.exports = {
   "engine/features/tables/lookup-labels.js": { why: "The complete filter uses odataFilterLiteral for each requested column.", sites: [
     ["URL","","filter"],
   ] },
-  "engine/features/tables/unkeyed-sample-rows.js": { why: "Complete OR filters: the rows' own encodes each sample key term using odataLit; the key columns' uses odataFilterLiteral for each name.", sites: [
+  "engine/features/tables/keyed-sample-rows.js": { why: "A complete OR filter, which uses odataGuid for each id; and a pattern that recognises the SDK's own lookup by its key column, which constructs no request.", sites: [
+    ["URL","","encodeURIComponent(ids.slice(from,from+IDS_TO_A_READ).map((id)=>own.id eq odataGuid(id)).join( or ))"],
+      ["URL","","lower(group.matchOn)"],
+  ] },
+  "engine/features/tables/sample-row-reads.js": { why: "A complete OR filter, which encodes each sample key term using odataLit.", sites: [
     ["URL","","filter"],
+  ] },
+  "engine/features/tables/unkeyed-sample-rows.js": { why: "Complete OR filters: the key columns' uses odataFilterLiteral for each name; the sample rows' uses odataGuid for each id.", sites: [
+    ["URL","","ids.slice(from,from+size).map((id)=>column eq odataGuid(id)).join( or )"],
     ["URL","","columns.map((c)=>LogicalName eq odataFilterLiteral(c,{preserveSpelling:true})).join( or )"],
   ] },
   "engine/gates/theme-read.js": { why: "Parsed filter metadata: this property does not construct a request.", sites: [
