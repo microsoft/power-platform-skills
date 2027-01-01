@@ -12,7 +12,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
 | Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 253 | ~26,900 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 769 | ~194,700 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 770 | ~194,900 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
@@ -121,7 +121,7 @@ else, tracked or new, whatever this doc says.
 | `engine/features/security/` | 5 | 4 | ~540 |
 | `engine/features/solution/` | 5 | 5 | ~1,400 |
 | `engine/features/tables/` | 5 | 27 | ~9,400 |
-| `engine/features/views/` | 5 | 8 | ~1,300 |
+| `engine/features/views/` | 5 | 9 | ~1,400 |
 | `engine/features/web-resources/` | 5 | 2 | ~620 |
 | `engine/managed/` | 4 | 54 | ~16,600 |
 | `engine/gates/` | 3 | 41 | ~9,800 |
@@ -150,12 +150,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/host/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1093
+- Modules whose require closure reaches the SDK: 58 of 1094
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 860 of 1093.
+- Modules whose require closure reaches no hard I/O built-in: 861 of 1094.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
@@ -168,6 +168,6 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 | `.maker-workspace/apply-snapshot.json` | the identity-bound snapshot a `--changed-only` apply is gated on, written under `apply-snapshot.lock` | `scripts/host/apply-snapshot-store.js` |
 | `<dir>/build-status.json` | a best-effort snapshot of the running build, overwritten each step | `scripts/host/build-journal.js` |
 | `<workspace>/save-conflicts/<type>.<id>.<random>.json` | one save of an app, a view or a form that the service refused because the row had moved: what the build had read and the copy it could not save; the next build saves only when neither that edit nor the other change would be lost, and removes the record once it has | `scripts/host/save-conflicts.js` |
-| `<workspace>/default-view-holds.json` | per environment, the default views that may hold a write the workspace did not record (newer SDK bundle only); their table is neither enriched nor published, and a teardown stops, until the maker fetches each view with overwrite, reviews it, and removes its entry by hand | `scripts/host/default-view-holds.js` |
+| `<workspace>/default-view-holds.json` | per environment, the default views that may hold a write the workspace did not record (newer SDK bundle only); with what each was sent; their table is neither enriched nor published, and a teardown stops, until a build finds the view as it was sent or the maker approves going on from what is there | `scripts/host/default-view-holds.js` |
 | lease files in the workspace folder | keep two builds of one app from writing at the same time | `scripts/host/app-operation-lease.js` |
 | `~/.power-platform-skills/` | per-user telemetry choice, region cache and local diagnostic mirror | `scripts/lib/telemetry/region/region-cache.js` |

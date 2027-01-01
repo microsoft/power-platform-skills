@@ -1232,7 +1232,8 @@ const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
 // 374 with the same of a view or a form of the spec: the read before an unsaved description is taken back (run-save-conflicts.js), and the one after a stopped edit
 // is taken out of the copy (save-conflict.js).
 // 375 with the form's copy after the last save of the run, for what was dropped of an earlier edit (save-conflict.js end).
-const ROUTED_SITES = 375;
+// 377 with the two of a held default view: the fetch of its copy (default-view-release.js), and the copy its next save is held to (save-conflict.js hold).
+const ROUTED_SITES = 377;
 
 test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {
   const { findings, stale, routed, files } = scanned();

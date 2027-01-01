@@ -63,7 +63,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
   /** Writes down what the workspace copy of the artifact holds that the server does not. Answers that copy, or null when it holds no such edit, or is a create that was never confirmed (then it has no base).
    *  `unchanged(copy)`: of a save that was just refused, what it had read. A build that changes nothing saves a default view's columns as well; the copy holds no edit then, and the
    *  SDK has replaced it with the server's. What was changed there is written down all the same. */
-  async function writeDown(sdk, type, id, about, unchanged = null, lost = null) {
+  async function writeDown(sdk, type, id, about, unchanged = null, more = null) {
     const diff = await familiesOf(sdk).session.diffArtifact(type, id);
     if (!diff || !Array.isArray(diff.changes) || (!diff.changes.length && !unchanged) || diff.changes.some((change) => change.pointer === '')) return null;
     const copy = await familiesOf(sdk).session.getArtifact(type, id);
@@ -71,9 +71,9 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     const base = baseOf(local, diff.changes);
     const header = store.header(type, id);
     if (!header) return null;
-    const record = { version: VERSION, environment, type, id, about, baseVersion: header.version, parser: header.parser, language: header.language, base, local, ...lost };
+    const record = { version: VERSION, environment, type, id, about, baseVersion: header.version, parser: header.parser, language: header.language, base, local, ...more };
     // A run that was stopped between the record and the move left the same record behind.
-    const same = recordsOf(type, id).some((one) => canonical([one.base, one.local, ...(lost ? [one.sent] : [])]) === canonical([base, local, ...(lost ? [lost.sent] : [])]));
+    const same = recordsOf(type, id).some((one) => canonical([one.base, one.local, ...(more ? [one.sent] : [])]) === canonical([base, local, ...(more ? [more.sent] : [])]));
     if (!same) {
       const name = store.add(type, id, JSON.stringify(record, null, 1));
       const kept = store.list(type, id).find((one) => one.name === name);
@@ -182,7 +182,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
    * the spec says of it, which an approval is tied to as well (not what this run would save: the ids in it are drawn anew in every run).
    *   check()        right before a save: throws the stop when the save would lose something nobody approved. A form that passed once has passed for the run.
    *                  With `definition`, the run's own edit is taken out of the copy before the stop
-   *   settled()      after a save that was made: the records it was checked against are done with, and what was dropped of them is said. Of a form a later
+   *   settled(words) after a save that was made: the records it was checked against are done with, and what was dropped of them is said, in `words`. Of a form a later
    *                  save of the run may still bring what this one lacks: then they wait for end()
    *   end()          after the last save of a form
    *   gone()         the artifact was deleted: there is nothing left to protect or to save
@@ -206,10 +206,10 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
         }
         if (type === 'form') for (const one of verdict.names) passed.add(one);
       },
-      settled() {
+      settled(words = 'the spec no longer has all of it. The environment holds exactly what this build saves, so the rest of that edit was dropped') {
         if (rests.length) return;
         // Said first: should this run end in between, the next one says it again. What cannot be said keeps its record.
-        if (dropped.length) try { warn(`${label(name)}: an earlier edit of it could not be saved, and the spec no longer has all of it. The environment holds exactly what this build saves, so the rest of that edit was dropped:${dropped.map((one) => `\n  - ${one}`).join('')}`); } catch { return; }
+        if (dropped.length) try { warn(`${label(name)}: an earlier edit of it could not be saved, and ${words}:${dropped.map((one) => `\n  - ${one}`).join('')}`); } catch { return; }
         for (const one of checked.splice(0)) store.remove(one);
         dropped = [];
       },
@@ -233,9 +233,22 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     });
   }
 
+  /** The version of the workspace's copy, or undefined. */
+  const versionOf = (type, id) => require('../../transport/saved-row.js').versionOf((((store.header(type, id) || {}).version) || {}).etag);
+  /**
+   * Writes the copy down, which the server just gave, as what the next save of it is held to: a change somebody makes before that save is met like any other (the
+   * SDK's own call for the default views reads them once more). `unpublished`: what the server has of it may not be live yet.
+   */
+  async function hold(sdk, type, id, about) {
+    const copy = await familiesOf(sdk).session.getArtifact(type, id);
+    const header = store.header(type, id);
+    store.add(type, id, JSON.stringify({ version: VERSION, environment, type, id, about, baseVersion: header.version, parser: header.parser, language: header.language, base: copy, local: copy, unpublished: true }, null, 1));
+  }
+  const unpublished = (type, id) => recordsOf(type, id).some((one) => one.unpublished === true);
+
   /** Whether a conflict waits for the artifact; `refused`: one whose save did not arrive, so that the server has moved for certain. */
   const waits = (type, id, refused = false) => (refused ? recordsOf(type, id).some((one) => !one.sent) : read(() => store.list(type, id)).length > 0);
-  return Object.freeze({ guard, takeCopy, refuseDisplaced, waits, waiting(type) {
+  return Object.freeze({ guard, takeCopy, refuseDisplaced, waits, versionOf, hold, unpublished, waiting(type) {
     const aboutOf = (text) => { try { return JSON.parse(text).about || {}; } catch { return {}; } };
     const found = read(() => store.list(type)).map(({ id, text }) => ({ id, about: aboutOf(text) }));
     // One each. A default view that the spec also had once has a record with its name and one without: it is the table's.

@@ -97,6 +97,8 @@ const POLICY = {
   'app-copy-unpushed-edits': { kinds: ['never'] },
   // A save that would undo a change made meanwhile, or a record of one that cannot be used (engine/features/app/save-conflict.js): the maker's to settle.
   'save-conflict': { kinds: ['never'] },
+  // A default view whose save was sent and never answered, and that does not hold what was sent or could not be read (engine/features/views/default-view-release.js).
+  'default-view-held': { kinds: ['never'] },
   'save-conflict-unreadable': { kinds: ['never'] },
   // The workspace's own copy of a form or view that cannot be read, before a build edits it (engine/managed/push-outcome.js unreadableCopyHalt): the maker frees the file.
   'workspace-copy-unreadable': { kinds: ['never'] },
@@ -476,6 +478,9 @@ const ROWS = {
   'app-copy-unpushed-edits': () => haltOf(() => refuseUnpushedAppCopy({ listArtifacts: async () => [{ id: APP, isDirty: true }] }, APP, LABEL)),
   'save-conflict': () => conflictHalt(JSON.stringify({ version: 1, environment: ENV, type: 'app', id: APP, base: { name: 'Before' }, local: { name: LABEL } })),
   'save-conflict-unreadable': () => conflictHalt('{'),
+  'default-view-held': () => haltOf(() => require('../../../../../../plugins/model-apps/engine/features/views/default-view-release.js').releaseHeldViews(
+    { dataverse: { get: async () => ({ status: 200, body: { savedqueryid: ROLE, name: LABEL, description: null, fetchxml: '', layoutxml: '', returnedtypecode: 'contoso_project' } }) } },
+    [{ logical: 'contoso_project', id: ROLE, sent: null }], { environment: ENV, sha256Hex: () => '0'.repeat(64) })),
   'sitemap-removal-unapproved': () => {
     const live = { siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'URL', url: `https://contoso.example/help?q=${LABEL}` }] }] }] } };
     return haltOf(() => assertAuthorizedSitemapRewrite({ fetchArtifact: async () => ({}), getArtifact: async () => live }, APP, { areas: [] }, new Set(), 'app-shell'));

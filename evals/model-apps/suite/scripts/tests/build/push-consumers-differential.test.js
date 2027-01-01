@@ -389,7 +389,7 @@ for (const c of ENRICH_CASES) {
     }
     assert.deepEqual(first.halt.owedPublishes.map((t) => t[1]), ['defview-cnt_project'], 'the halt owes no publish of the held table');
     assert.deepEqual(barrier.withheld().map((w) => [w.table, w.skipped]), [['cnt_task', ['default views of cnt_task']]]);
-    assert.match(barrier.withheld()[0].blockedBy[0], new RegExp(`view ${want.held.join(', ')} may hold a write the workspace did not record — fetch it with overwrite and review it`));
+    assert.match(barrier.withheld()[0].blockedBy[0], new RegExp(`view ${want.held.join(', ')} may hold a write the workspace did not record — run the same command again`));
     assert.equal(barrier.allowTarget(['view', S.A], 'settle after a halt'), true, 'a target the barrier never noted is not owed at all (the halt left it out)');
     // The next attempt saves the table's views cleanly and still publishes nothing of it: the app that holds its form is not written.
     const retry = await buildAttempt(null, barrier);

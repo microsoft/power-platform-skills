@@ -9,12 +9,14 @@
 //     nor published, in this attempt or any later one;
 //   - a teardown stops, not ok, before its first step (host/sdk-teardown.js runTeardown), cause `write-unrecorded`
 //     (engine/teardown/delete-outcomes.js), so nothing is reset, published or deleted.
-// The hold is released by hand, as a page create answered final is (page-ownership-records.js recordPageVerdict): once the view was
-// fetched with overwrite and reviewed, its entry is removed from the file. Nothing here removes one.
+// The next build of an app that has the table reads the view before its first phase, and lets the hold go when the saved row is exactly what was sent, or
+// when the maker approves going on from what is there (default-view-release.js). So what was sent is kept beside the hold.
 //
 // The file, `<workspace>/default-view-holds.json`, keyed by the environment's origin fingerprint so one workspace that builds into two
 // environments holds each apart:
-//   { "version": 1, "holds": { "<sha256 of the environment origin>": { "<table logical name>": ["<view id>", ...] } } }
+//   { "version": 1, "holds": { "<sha256 of the environment origin>": { "<table logical name>": ["<view id>", ...] } },
+//     "sent": { "<the same>": { "<view id>": { "name": "Active Loans", "fetchxml": "<fetch ...>", "layoutxml": "<grid ...>", ... } } } }
+// `sent` has no entry for a view whose save is not known for certain, nor in a file an earlier version wrote; one that reads the file leaves it alone.
 // Only an SDK that answers typed outcomes reaches this module (sdk-build.js and sdk-teardown.js load it behind that check), so
 // today's bundle reads and writes no such file.
 const { createPageOwnershipRecords } = require('../../state/page-ownership-records.js');
@@ -69,16 +71,24 @@ function createDefaultViewHolds(ports) {
   // route is the released one again.
   const comparesAndSets = typeof files.readVersioned === 'function' && typeof files.writeIfVersion === 'function';
 
-  function recordDefaultViewHold(workspaceDir, environment, logical, ids) {
+  // One environment's entry of `holds` with this hold merged in, and what each view was sent: an entry that says otherwise is of an earlier save.
+  function merge(all, key, logical, ids, sentOf) {
+    const held = all.holds[key] || (all.holds[key] = {});
+    held[logical] = [...new Set([...(Array.isArray(held[logical]) ? held[logical] : []), ...ids])].sort();
+    for (const id of ids) {
+      const row = sentOf(id);
+      if (row) ((all.sent ||= {})[key] ||= {})[String(id).toLowerCase()] = row; else if (all.sent && all.sent[key]) delete all.sent[key][String(id).toLowerCase()];
+    }
+  }
+
+  function recordDefaultViewHold(workspaceDir, environment, logical, ids, sentOf = () => null) {
     const root = workspaceRoot(workspaceDir, true);
     if (!comparesAndSets) {
       // The released read-merge-write: one read, one atomic replace - the same file calls, bytes and errors as before the split. Two
       // builds of different apps in one workspace that merge at the same moment can still lose one's hold (the later replace wins); that
       // needs a lock design of its own, and is not patched here.
       const all = readAll(root);
-      const key = environmentFingerprint(environment);
-      const held = all.holds[key] || (all.holds[key] = {});
-      held[logical] = [...new Set([...(Array.isArray(held[logical]) ? held[logical] : []), ...ids])].sort();
+      merge(all, environmentFingerprint(environment), logical, [...ids], sentOf);
       files.writeAtomic(files.join(root, FILE), redact.text(`${JSON.stringify(all, null, 2)}\n`));
       return;
     }
@@ -99,8 +109,7 @@ function createDefaultViewHolds(ports) {
         key = environmentFingerprint(environment);
         idList = [...ids];
       }
-      const held = all.holds[key] || (all.holds[key] = {});
-      held[logical] = [...new Set([...(Array.isArray(held[logical]) ? held[logical] : []), ...idList])].sort();
+      merge(all, key, logical, idList, sentOf);
       outcome = files.writeIfVersion(file, redact.text(`${JSON.stringify(all, null, 2)}\n`), { ifVersion: current ? current.version : null });
       if (outcome.kind === 'done' || attempt >= LEASE_ATTEMPTS) break;
       if (outcome.kind === 'busy') locks.pauseSync(LEASE_WAIT_MS);
@@ -110,13 +119,39 @@ function createDefaultViewHolds(ports) {
     }
   }
 
+  // One view's hold taken out, with what it was sent. Written as a hold is recorded without a compare: a hold another build adds at this very moment can be lost, as above.
+  function releaseDefaultViewHold(workspaceDir, environment, logical, id) {
+    const root = workspaceRoot(workspaceDir);
+    const all = readAll(root);
+    const key = environmentFingerprint(environment);
+    const held = all.holds[key];
+    if (!held || !Array.isArray(held[logical])) return;
+    held[logical] = held[logical].filter((one) => String(one).toLowerCase() !== String(id).toLowerCase());
+    if (!held[logical].length) delete held[logical];
+    if (!Object.keys(held).length) delete all.holds[key];
+    if (all.sent && all.sent[key]) delete all.sent[key][String(id).toLowerCase()];
+    files.writeAtomic(files.join(root, FILE), redact.text(`${JSON.stringify(all, null, 2)}\n`));
+  }
+
+  /** The views held for `environment`, each with what it was sent: [{ logical, id, sent }]; `sent` is null where the record does not say. */
+  function heldViews(workspaceDir, environment) {
+    const tables = Object.entries(readDefaultViewHolds(workspaceDir, environment)).filter(([, ids]) => Array.isArray(ids) && ids.length);
+    if (!tables.length) return [];
+    const sent = (readAll(workspaceRoot(workspaceDir)).sent || {})[environmentFingerprint(environment)] || {};
+    const own = (id) => (Object.prototype.hasOwnProperty.call(sent, id) && sent[id] && Object.keys(sent[id]).length ? sent[id] : null);
+    return tables.flatMap(([logical, ids]) => ids.map((id) => ({ logical, id: String(id).toLowerCase(), sent: own(String(id).toLowerCase()) })));
+  }
+
   /** The enrichment step's `holds` port: an applied build records each hold; a dry run, which sends nothing, records none, and a run with
-   * no workspace has nowhere a later run would read it from (its barrier still holds the table for the invocation). */
+   * no workspace has nowhere a later run would read it from (its barrier still holds the table for the invocation). `held` and `release` are the release's
+   * (default-view-release.js). */
   function defaultViewHolds({ workspaceDir, environment, apply }) {
     return Object.freeze({
-      record: (logical, ids) => {
-        if (apply === true && environment && workspaceDir) recordDefaultViewHold(workspaceDir, environment, logical, ids);
+      record: (logical, ids, sentOf) => {
+        if (apply === true && environment && workspaceDir) recordDefaultViewHold(workspaceDir, environment, logical, ids, sentOf);
       },
+      held: () => (apply === true && environment && workspaceDir ? heldViews(workspaceDir, environment) : []),
+      release: (logical, id) => releaseDefaultViewHold(workspaceDir, environment, logical, id),
     });
   }
 
@@ -128,7 +163,7 @@ function createDefaultViewHolds(ports) {
   }
 
   /** Stops a teardown run guard (engine/teardown/run-guard.js) on every held view of the workspace for `environment`, and tells the maker,
-   * through the run's warnings (`ctx`: its `warnings` list and `warn`), where each hold is kept and how to release it. */
+   * through the run's warnings (`ctx`: its `warnings` list and `warn`), what releases each hold: a build. */
   function stopHeldTeardown(guard, { workspaceDir, environment }, ctx = {}) {
     if (!environment) return;
     // A table whose list was emptied by hand holds nothing (the build holds it only for a listed view), so it neither stops nor warns.
@@ -136,7 +171,7 @@ function createDefaultViewHolds(ports) {
     const entries = held.flatMap(([logical, ids]) => ids.map((id) => ({ step: `default-view reset of ${logical}`, id, outcome: 'unresolved', cause: 'write-unrecorded' })));
     if (entries.length) guard.stop(entries);
     for (const [logical, ids] of held) {
-      const message = `default-view reset of ${logical} was not started: the teardown stopped before its first step because view${ids.length > 1 ? 's' : ''} ${ids.join(', ')} may hold a write the workspace did not record. It is held in ${files.join(workspaceRoot(workspaceDir), FILE)}: fetch ${ids.length > 1 ? 'each' : 'the'} view with overwrite and review it, then remove the ${logical} entry from that file and run the teardown again`;
+      const message = `default-view reset of ${logical} was not started: the teardown stopped before its first step because view${ids.length > 1 ? 's' : ''} ${ids.join(', ')} may hold a write the workspace did not record. Build the app again first: that build reads the view${ids.length > 1 ? 's' : ''} and settles this, or says what it needs. Then run the teardown again`;
       if (Array.isArray(ctx.warnings)) ctx.warnings.push(message);
       if (typeof ctx.warn === 'function') ctx.warn(message);
     }

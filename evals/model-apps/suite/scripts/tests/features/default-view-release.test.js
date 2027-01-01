@@ -1,0 +1,80 @@
+'use strict'; // @test area=features layer=unit kind=behaviour
+// When a held default view is let go (engine/features/views/default-view-release.js): which answers of the service count as "exactly what was sent".
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { releaseHeldViews } = require('../../../../../../plugins/model-apps/engine/features/views/default-view-release.js');
+const { setupSaveConflicts } = require('../../../../../../plugins/model-apps/engine/build/writer/run-save-conflicts.js');
+
+const ID = '00000000-0000-4000-8000-0000000000a1';
+const SENT = { name: 'Active Loans', description: '', fetchxml: '<fetch/>', layoutxml: '<grid><row><cell name="a_name" width="300" /></row></grid>', returnedtypecode: 'a_loan' };
+const ok = (row) => ({ status: 200, body: { savedqueryid: ID, '@odata.etag': 'W/"7"', versionnumber: 7, ...row } });
+/** One held view and the answer the service gives to the read of it: what was asked, what was let go, whose copy was taken, and the stop. */
+async function held(answer, { sent = SENT, approved, copy = '7' } = {}) {
+  const [asked, released, taken] = [[], [], []];
+  const sdk = { dataverse: { get: async (path) => { asked.push(path); if (answer instanceof Error) throw answer; return answer; } }, fetchArtifact: async (type, id) => { taken.push(id); } };
+  const conflicts = { takeView: async () => false, takeViewCopy: async () => false, defaultView: () => ({ check: async () => {}, settled: () => {} }), viewVersion: () => copy, holdView: async () => {} };
+  let stop = null;
+  try {
+    await releaseHeldViews(sdk, [{ logical: 'a_loan', id: ID, sent }], { environment: 'https://contoso.crm.dynamics.com', approved, sha256Hex: (text) => require('node:crypto').createHash('sha256').update(text).digest('hex'), conflicts, release: (...args) => released.push(args) });
+  } catch (error) { stop = error; }
+  return { asked, released, taken, stop };
+}
+
+test('a held view goes when every column that was sent is there as it was sent; an empty text and none are one', async () => {
+  for (const description of ['', null]) {
+    const { asked, released, taken, stop } = await held(ok({ ...SENT, description }));
+    assert.deepEqual([stop, released, taken], [null, [['a_loan', ID]], [ID]]);
+    assert.equal(asked.length, 2, 'judged once, and its version once more after the copy was taken');
+    assert.match(asked[0], /\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?\$select=savedqueryid,name,description,fetchxml,layoutxml,returnedtypecode,versionnumber$/, 'the saved layer, and all that was sent');
+  }
+});
+
+test('the copy that is taken has to be of the version the row had when it was judged, after an exact match and after an approval', async () => {
+  const first = await held(ok({ ...SENT, name: 'other' }));
+  const approved = new Set([/overwrite:([^"]+)"/.exec(first.stop.message)[1]]);
+  for (const [row, more] of [[SENT, {}], [{ ...SENT, name: 'other' }, { approved }]]) {
+    assert.equal((await held(ok(row), more)).stop, null);
+    const { released, stop } = await held(ok(row), { ...more, copy: '8' });
+    assert.deepEqual([stop && stop.code, released], ['default-view-held', []]);
+    assert.match(stop.message, /^Run the same command again: someone saved the default view/);
+  }
+});
+
+test('one column that differs keeps the hold, and the stop names it', async () => {
+  for (const column of Object.keys(SENT)) {
+    const { released, taken, stop } = await held(ok({ ...SENT, [column]: 'other' }));
+    assert.deepEqual([stop && stop.code, released, taken], ['default-view-held', [], []], column);
+    assert.match(stop.message, /--authorize "overwrite:held-view:a_loan\/[0-9a-f-]{36}@[0-9a-f]{12}"/);
+    assert.match(stop.message, column === 'layoutxml' ? /there now: columns none/ : new RegExp(`there now: .*${column} "other"`), column);
+  }
+});
+
+test('a read that fails or is not whole keeps the hold, and no approval is offered for it', async () => {
+  const { layoutxml: _, ...part } = SENT;
+  const answers = [Object.assign(new Error('reset'), { code: 'ECONNRESET' }), { status: 503, body: '' }, { status: 404, body: { error: { code: '0x80060888' } } }, { status: 200, body: '<html>' }, ok(part), ok({ ...SENT, fetchxml: {} }), { status: 200, body: { ...SENT, savedqueryid: 'another' } }];
+  for (const answer of answers) {
+    const { released, taken, stop } = await held(answer);
+    assert.deepEqual([stop && stop.code, released, taken], ['default-view-held', [], []]);
+    assert.match(stop.message, /^Run the same command again: /);
+    assert.doesNotMatch(stop.message, /--authorize/);
+  }
+});
+
+test('a held view that is gone is held no more, and no copy of it is asked for', async () => {
+  const { released, taken, stop } = await held({ status: 404, body: { error: { code: '0x80040217', message: `savedquery With Id = ${ID} Does Not Exist` } } });
+  assert.deepEqual([stop, released, taken], [null, [['a_loan', ID]], []]);
+});
+
+test('what a view or a form was sent is the last save of it in the run, and known only where every column of that is a plain value', () => {
+  const heard = (...bodies) => {
+    const run = { spec: { app: { uniqueName: 'desk' } }, opts: { apply: true, env: 'https://contoso.crm.dynamics.com' }, provision: {}, ports: { saveConflicts: { any: () => false }, leases: { workspaceOf: () => 'w' } } };
+    setupSaveConflicts(run);
+    for (const body of bodies) run.saveConflicts.heard('patch', [`https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(${ID.toUpperCase()})?$select=savedqueryid`, body]);
+    run.saveConflicts.heard('post', ['https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml', { ParameterXml: '' }]);
+    return run.saveConflicts.sentOf(ID);
+  };
+  assert.deepEqual(heard(SENT), SENT);
+  assert.deepEqual(heard({ ...SENT, name: 'Other' }, JSON.stringify(SENT)), SENT);
+  for (const body of [{ ...SENT, 'ownerid@odata.bind': '/systemusers(1)' }, { ...SENT, name: { a: 1 } }, {}, 'text', undefined]) assert.equal(heard(SENT, body), null);
+  assert.equal(heard(), null);
+});

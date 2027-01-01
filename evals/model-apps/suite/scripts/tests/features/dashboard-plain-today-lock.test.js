@@ -159,7 +159,8 @@ async function todays() {
 // Known platform collection names remove metadata lookups without changing the module set.
 // Modules fecc20ccd1c143a6 since engine/build/writer/run-save-conflicts.js, the saves that can meet a change made meanwhile, joined the loaded set; and reads
 // abc6e1a045c538b5 since it asks three options as the run is set up (apply, workspaceDir, env). Turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: 'abc6e1a045c538b5', turns: 831, wire: '25bac3543b234242', modules: 'fecc20ccd1c143a6' });
+// Reads 127f712179e9f788 since the build asks at its start whether the workspace holds a default view whose save was never answered. Modules, turns and requests are unchanged.
+const TODAY = Object.freeze({ reads: '127f712179e9f788', turns: 831, wire: '25bac3543b234242', modules: 'fecc20ccd1c143a6' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

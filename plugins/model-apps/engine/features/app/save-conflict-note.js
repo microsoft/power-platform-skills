@@ -39,7 +39,8 @@ function waitingNote({ join, list, read }, workspaceDir) {
       if (away) waiting.add(`the ${away} ${id} (${join(workspaceDir, FOLDER, name)})`);
       const [, type] = RECORD.exec(name) || [];
       if (!type) continue;
-      const { about, local } = JSON.parse(read(join(workspaceDir, FOLDER, name)));
+      const { about, local, unpublished } = JSON.parse(read(join(workspaceDir, FOLDER, name)));
+      if (unpublished) continue; // no edit: only what the save of a build that was stopped is held to (save-conflict.js hold)
       waiting.add(called(type, local, about.table));
     }
     for (const [type, folder] of Object.entries(COPIES)) {

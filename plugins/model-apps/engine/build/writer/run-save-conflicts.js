@@ -47,7 +47,7 @@ function setupSaveConflicts(run) {
     return Object.freeze({
       isRefused: (error) => possible && isRefused(error),
       check: async () => { if (any()) await open().check(); },
-      settled: () => { if (guard) guard.settled(); },
+      settled: (...words) => { if (guard) guard.settled(...words); },
       end: async () => { if (guard) await guard.end(); },
       unanswered: (row) => open().unanswered(row),
       gone: () => open().gone(),
@@ -62,13 +62,14 @@ function setupSaveConflicts(run) {
     return conflicts().takeCopy(provision, type, id, about);
   };
 
-  // What each form was sent last in this run (steps.js has the session tell it): { url, body } as the SDK hands it to the client,
+  // What each form and view was sent last in this run (steps.js has the session tell it): { url, body } as the SDK hands it to the client,
   //   patch, 'https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(<id>)?$select=formid', { formxml: '<form ...>', name: 'Loan', ... }
   const sent = new Map();
   const heard = (verb, args) => {
-    const form = String(verb).startsWith('patch') ? /\/systemforms\(([0-9a-f-]{36})\)(?:\?[^/]*)?$/i.exec(String(args[0])) : null;
-    if (form) sent.set(form[1].toLowerCase(), args[1]);
+    const row = String(verb).startsWith('patch') ? /\/(?:systemforms|savedqueries)\(([0-9a-f-]{36})\)(?:\?[^/]*)?$/i.exec(String(args[0])) : null;
+    if (row) sent.set(row[1].toLowerCase(), args[1]);
   };
+  const sentOf = (id) => (sent.has(String(id).toLowerCase()) ? require('../../transport/saved-row.js').sentRow(sent.get(String(id).toLowerCase())) : null);
 
   // A view or a form of the spec that exists. One guard for all its saves in the run. What an ordinary build asks of it is answered at once, with no promise:
   // one more turn here would change the order in which forms that are built side by side send their requests.
@@ -102,7 +103,7 @@ function setupSaveConflicts(run) {
         const refusal = [error, error && error.cause].find(guard.isRefused);
         if (refusal) return guard.refused(refusal);
         if (type === 'form' && possible && mayHaveWritten(error)) {
-          const row = require('../../transport/saved-row.js').sentRow(sent.get(String(id).toLowerCase()));
+          const row = sentOf(id);
           if (row && 'formxml' in row) await guard.unanswered(row);
         }
         return error;
@@ -114,6 +115,8 @@ function setupSaveConflicts(run) {
 
   run.saveConflicts = Object.freeze({
     heard: possible ? heard : null,
+    /** The columns this run sent of a form or a view, or null where that is not known for certain. */
+    sentOf,
     view: (id, def) => artifact('view', id, def, def),
     /** `form`: what the spec says of it, and `def` what the build makes of that (an automatic layout comes of the table's columns). */
     form(id, def, form) { if (!formOf(id)) forms.set(String(id).toLowerCase(), artifact('form', id, def, [form === undefined ? null : form, def])); return formOf(id); },
@@ -157,6 +160,10 @@ function setupSaveConflicts(run) {
     /** Whether `error` is the SDK's refusal to replace a view's edited copy, and the copy was put aside. */
     takeView: async (error, table) => isKept(error, 'view') && (await take('view', error.id, { table })),
     takeViewCopy: (id, table) => take('view', id, { table }),
+    viewVersion: (id) => conflicts().versionOf('view', id),
+    /** The save of a default view that follows is held to the copy the server just gave. */
+    async holdView(id, table) { there = true; await conflicts().hold(provision, 'view', id, { table }); },
+    isUnpublished: (id) => any() && conflicts().unpublished('view', id),
   });
 }
 

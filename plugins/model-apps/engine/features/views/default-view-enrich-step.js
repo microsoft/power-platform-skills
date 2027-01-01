@@ -27,18 +27,19 @@ const { causeChain, serviceCodeOf } = require('../../transport/retry-policy.js')
 const holdLabel = (logical) => `the default-view enrichment of ${logical} (`;
 
 function holdDefaultViews(barrier, logical, ids) {
-  if (ids.length) barrier.block(logical, `${holdLabel(logical)}view ${ids.join(', ')} may hold a write the workspace did not record \u2014 fetch it with overwrite and review it, then remove its entry from the workspace's default-view-holds.json)`);
+  if (ids.length) barrier.block(logical, `${holdLabel(logical)}view ${ids.join(', ')} may hold a write the workspace did not record \u2014 run the same command again: it reads the view first)`);
 }
 
 // The hold is also kept beyond the invocation, through the `holds` port (host/default-view-holds.js: the workspace's record, which the next
 // build loads into its barrier and the next teardown stops on); blocked first, so a record that cannot be written still holds this invocation.
-function holdUnsettled(barrier, logical, record, holds) {
-  holdViews(barrier, logical, unsettledEnrichmentOf(record), holds);
+// `conflicts` says what each view was sent (run-save-conflicts.js sentOf), by which a later build lets the hold go (default-view-release.js).
+function holdUnsettled(barrier, logical, record, holds, conflicts) {
+  holdViews(barrier, logical, unsettledEnrichmentOf(record), holds, conflicts);
 }
-function holdViews(barrier, logical, ids, holds) {
+function holdViews(barrier, logical, ids, holds, conflicts) {
   if (!ids.length) return;
   holdDefaultViews(barrier, logical, ids);
-  if (holds) holds.record(logical, ids);
+  if (holds) holds.record(logical, ids, conflicts ? conflicts.sentOf : () => null);
 }
 
 const heldUnsettled = (barrier, logical) => barrier.withheld().some((w) => (w.blockedBy || []).some((l) => l.startsWith(holdLabel(logical))));
@@ -50,8 +51,8 @@ const heldUnsettled = (barrier, logical) => barrier.withheld().some((w) => (w.bl
 // sent again. With no view in doubt (always, on a bundle without the facts) the error is answered as it was.
 function namingUnsettled(err, ids) {
   if (!ids.length) return err;
-  const words = err && typeof err.message === 'string' ? err.message : String(err);
-  const stop = new Error(`${words} \u2014 view ${ids.join(', ')} may hold a write the workspace did not record: fetch it with overwrite and review it`);
+  const words = err && err.code === 'PUSH_OUTCOME_UNKNOWN' ? 'a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.' : err && typeof err.message === 'string' ? err.message : String(err);
+  const stop = new Error(`Run the same command again: it reads the view from the environment, and goes on when it holds what was sent. Default view ${ids.join(', ')} may hold a write the workspace did not record: ${words}`);
   return Object.assign(stop, { code: err && err.code, cause: err, transient: false });
 }
 
@@ -61,7 +62,7 @@ function namingUnsettled(err, ids) {
  * marked(err) (the build's stop for a default view), managed() (null unless the table is routed: its managed publication),
  * publishOne(type, id, label) (the build's table publication of one artifact), requireSuccessfulPush (host/push-outcome.js, the build's
  * stop for a push refused by value - handed in, as an engine module takes nothing from scripts/lib), holds (null, or the workspace's
- * record of held tables: { record(logical, ids) }, typed SDK only), conflicts (engine/build/writer/run-save-conflicts.js, or none: the copy of a
+ * record of held tables: { record(logical, ids, sentOf) }, typed SDK only), conflicts (engine/build/writer/run-save-conflicts.js, or none: the copy of a
  * refused save then stays, and the next build stops at it) }. Answers the ids of the views it updated.
  */
 async function enrichTableDefaultViews(sdk, logical, cols, run) {
@@ -115,10 +116,11 @@ async function saveWaitingView(sdk, logical, id, cols, run) {
     await sdk.updateElement('view', id, '/columns', columns);
     throw stop;
   }
-  let record = null;
+  // Sent by an earlier build and there already: it may still have to be published.
+  let record = run.conflicts.isUnpublished(id) ? { updated: [id], results: [], pendingPublish: [{ artifacts: [{ type: 'view', id }] }] } : null;
   if ((await familiesOf(sdk).session.diffArtifact('view', id)).changes.length) {
     let unsettled = [];
-    const inDoubt = (answer) => { if (neverResend(answer) || (answer && answer.saved !== true && mayHaveWritten(answer))) unsettled = [id]; holdViews(run.barrier, logical, unsettled, run.holds); };
+    const inDoubt = (answer) => { if (neverResend(answer) || (answer && answer.saved !== true && mayHaveWritten(answer))) unsettled = [id]; holdViews(run.barrier, logical, unsettled, run.holds, run.conflicts); };
     try {
       const pushed = await sdk.pushArtifact('view', id).catch((error) => { inDoubt({ error }); throw error; });
       if (guard.isRefused(pushed && pushed.error)) throw await guard.refused(pushed.error);
@@ -175,7 +177,7 @@ async function enrichOnce(sdk, logical, cols, run) {
     return [...again, ...(updated || [])];
   }
   const owe = (record) => {
-    holdUnsettled(barrier, logical, record, run.holds);
+    holdUnsettled(barrier, logical, record, run.holds, conflicts);
     if (defer) recordOwed(logical, record);
   };
   let record;

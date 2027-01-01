@@ -33,7 +33,7 @@ const FAILURE_CODES = Object.freeze([
   'APP_MAIN_FORMS_EXACT_UNAUTHORIZED', 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', 'SAMPLE_DATA_KEY_REPEATED', 'SAMPLE_DATA_PARENT_NOT_ADDED',
   'SAMPLE_DATA_STATE_UNREAD', 'already-exists', 'alt-key-name-length-not-set', 'app-copy-unpushed-edits', 'app-header-unpublished',
   'app-name-taken', 'bpf-role-grant-failed', 'bpf-role-unresolved', 'bpf-unique-name-conflict', 'configuration-intent-invalid',
-  'configuration-prerequisite-not-applied', 'form-page-embeds-incomplete', 'grant-view-unavailable', 'language-not-provisioned',
+  'configuration-prerequisite-not-applied', 'default-view-held', 'form-page-embeds-incomplete', 'grant-view-unavailable', 'language-not-provisioned',
   'localized-label-language-not-provisioned', 'managed-binding-store-unreadable', 'pages-binding-reference-conflict',
   'pages-blank-provenance', 'pages-creation-receipt-failed', 'pages-dangling-navref', 'pages-duplicate-name-create',
   'pages-existence-failed', 'pages-griffel-shorthand', 'pages-identity-conflict', 'pages-malformed-navref',

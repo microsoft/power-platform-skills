@@ -1079,6 +1079,18 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   - A record goes only after a save that was checked against it. A third writer is one more 412, one more record and one more stop, never a retry in the same run.
   - A build without a conflict only asks the disk whether the folder exists, at each place a save could meet one, since another build of the workspace may make it at any moment: no hash, no disk write, no extra request. A dry run names what waits (`waitingNote`).
   - A host without the `saveConflicts` port keeps the edited copy (`LOCAL_EDITS_WOULD_BE_LOST` on the next run).
+
+  **A default view whose save was sent and never answered** (or that the workspace did not record) is held in `<workspace>/default-view-holds.json`, with what that save
+  carried. The next build settles it before its first phase (`default-view-release.js`), also for a table its spec does not have. Keep these:
+  - The hold goes only when the saved row (`RetrieveUnpublished`, never the published one) equals what was sent in every column of that save, or when the service says the
+    view does not exist. A read that fails, or lacks a column, keeps it and stops the build (`default-view-held`).
+  - Anything else stops before anything is written, shows both sides and takes `--authorize "overwrite:held-view:<table>/<view id>@<12 hex>"`, bound to the row shown. A
+    hold of an earlier version does not say what was sent, so it always needs that.
+  - What was decided is good for one version of the row. The server's copy that is taken next must be of that version, after a match and after an approval; else nothing is let
+    go. And the save of the same build that follows is held to that copy (`save-conflict.js` `hold`), because the SDK's own call for the default views reads them once more: a
+    change made in between is asked about, never overwritten. A view that arrived is not sent again, only published.
+  - Nobody is told to edit the file. A teardown still stops at a hold before its first step, and names a build as what settles it.
+
   **A navigation Dataverse would refuse stops the build before it writes anything.** A new app is created in the
   app-shell phase with the navigation the spec gives it MINUS its page entries (`appDef` with `omitUnbuiltPages`: a page
   does not exist yet, and the pages phase writes it into the navigation afterwards), and Dataverse refuses to CREATE a

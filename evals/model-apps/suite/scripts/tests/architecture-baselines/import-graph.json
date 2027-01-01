@@ -415,6 +415,7 @@
       "engine/features/views/default-view-enrich-step.js": 0,
       "engine/features/views/default-view-enrichment.js": 0,
       "engine/features/views/default-view-holds.js": 0,
+      "engine/features/views/default-view-release.js": 0,
       "engine/features/views/ordinary-view-continuation.js": 0,
       "engine/features/views/ordinary-view-proof.js": 0,
       "engine/features/views/quick-find.js": 0,

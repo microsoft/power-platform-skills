@@ -11,16 +11,16 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1352 stamped files.
+1354 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 56 | 4 | 0 | 62 |
-| build | 317 | 63 | 10 | 39 | 1 | 430 |
+| build | 318 | 63 | 10 | 39 | 1 | 431 |
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 120 | 11 | 8 | 5 | 0 | 144 |
-| features | 122 | 5 | 2 | 10 | 0 | 139 |
+| features | 123 | 5 | 2 | 10 | 0 | 140 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 100 | 3 | 0 | 10 | 0 | 113 |
 | hosts | 135 | 4 | 16 | 8 | 0 | 163 |
@@ -355,6 +355,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/data-stage-root.test.js`
     - `scripts/tests/build/default-view-copy-real-bundle.test.js`
     - `scripts/tests/build/default-view-createdon.test.js`
+    - `scripts/tests/build/default-view-release-real-bundle.test.js`
     - `scripts/tests/build/engine-build-host.test.js`
     - `scripts/tests/build/exact-edit-authority.test.js`
     - `scripts/tests/build/exact-edit-route-lock.test.js`
@@ -925,6 +926,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/features/command-state-taint.test.js`
     - `scripts/tests/features/dashboard-roundtrip.test.js`
     - `scripts/tests/features/dashboard-tiles.test.js`
+    - `scripts/tests/features/default-view-release.test.js`
     - `scripts/tests/features/feature-verify.test.js`
     - `scripts/tests/features/field-security.test.js`
     - `scripts/tests/features/form-caption-sharing.test.js`
