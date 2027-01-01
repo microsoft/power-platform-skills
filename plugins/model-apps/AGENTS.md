@@ -895,9 +895,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   published, with nothing missing — its table's publish is owed; any other missing column — left, in one warning,
   because nothing tells whether it was taken out (no record of a last build, or a column older than this run that the
   record does not know: a co-maker's build, or this folder's that stopped). A local edit that was never sent is never
-  written over: the fetch is a plain one, so such a copy stops the step once the view has changed. Only after this
-  step's own save is refused, and only where the copy had no edit before it, the server's copy is taken, so the folder
-  is not stuck. **A default view whose workspace copy names no table is never edited or sent** (the SDK's `enrichDefaultViews`, its stops answered by `defaultViewStop`,
+  written over: the fetch is a plain one, so such a copy stops the step once the view has changed. That holds after this
+  step's own save was refused too: another session may have edited the copy during that save, so it is left as it is.
+  Only a copy that differs in nothing but its table's name is read anew, and that is looked at before the fetch. **A default view whose workspace copy names no table is never edited or sent** (the SDK's `enrichDefaultViews`, its stops answered by `defaultViewStop`,
   `host/sdk-build.js`; `default-view-copy-real-bundle.test.js`). Measured live: a view of a table created moments
   before, read while the table is not yet in the answering server's metadata cache, comes back with
   `returnedtypecode: "none"`; the SDK's copy records that as its table, the save then carries returnedTypeCode 0 and is

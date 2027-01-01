@@ -151,8 +151,8 @@ test('a column the last build left out, for it shows six besides the name, is ne
 
 // An edit of the workspace's copy that was never sent, whoever made it. Off (the server's copy taken over it): it is gone, and nobody is told.
 const copyOf = (w, name) => path.join(w.folder.workspaceDir, 'views', `${viewOf(w, name).id}.json`);
-const workspaceSdk = async (w) => {
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(w.folder.workspaceDir), instanceUrl: w.env.org.origin, languageCode: 1033, httpClient: w.folder.client });
+const workspaceSdk = async (w, folder = w.folder) => {
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(folder.workspaceDir), instanceUrl: w.env.org.origin, languageCode: 1033, httpClient: folder.client });
   await sdk.initWorkspace();
   return sdk;
 };
@@ -160,6 +160,15 @@ const editCopy = async (w, edits = { '/description': 'Written by hand' }) => {
   const [sdk, { id }] = [await workspaceSdk(w), viewOf(w, 'Active Items')];
   await sdk.fetchArtifact('view', id, { overwrite: true });
   for (const [pointer, value] of Object.entries(edits)) await sdk.updateElement('view', id, pointer, value);
+};
+/** An app whose table has its own views as the platform makes them, with copies of them in the folder and no record of a build: the next build gives them the whole set. */
+const untouchedViews = async () => {
+  const w = world();
+  ok(await build(w, specOf()));
+  const platform = { layout: (xml) => without('contoso_code', 'contoso_place').layout(xml).replace('</row>', '<cell name="createdon" width="125" /></row>'), fetch: (xml) => without('contoso_code', 'contoso_place').fetch(xml).replace('</entity>', '<attribute name="createdon" /></entity>') };
+  for (const name of ['Active Items', 'Inactive Items']) await change(w, name, platform);
+  fs.rmSync(recordFile(w));
+  return w;
 };
 test('an edit of the local copy that was never sent, of a view that has changed since, is not written over: the build stops, as before, and the copy is kept', async () => {
   const w = world();
@@ -183,6 +192,23 @@ test('an edit of the local copy that was never sent, of a view that is as it was
 });
 
 // Read while the service did not know the table yet, such a copy names none, and no save of it is ever taken (default-view-copy-real-bundle.test.js).
+// Off (the fetch before the look at the copy): the service's version has moved on, the fetch is refused, and the folder stops at a copy 2.32.0 read anew by itself.
+test('a local copy that names no table is read anew although the view has changed since, when nothing else of it differs', async () => {
+  const w = world();
+  ok(await build(w, specOf()));
+  await editCopy(w, { '/entityLogicalName': 'none' });
+  await send(w, 'PATCH', `/savedqueries(${viewOf(w, 'Active Items').id})`, { description: 'Changed since' });
+  ok(await build(w, withColumn('size')));
+  assert.deepEqual(shown(w)['Active Items'], [...BUILT['Active Items'], 'contoso_size 150']);
+  assert.equal(viewOf(w, 'Active Items').data.description, 'Changed since');
+  await editCopy(w, { '/entityLogicalName': 'none', '/description': 'Written by hand' });
+  const before = fs.readFileSync(copyOf(w, 'Active Items'), 'utf8');
+  await send(w, 'PATCH', `/savedqueries(${viewOf(w, 'Active Items').id})`, { description: 'Changed again' });
+  const run = await build(w, specOf((_, item) => item.columns.push(column('size'), column('room'))));
+  assert.equal(run.halt && run.halt.code, 'workspace-copy-unsent-edits', run.halt && run.halt.message);
+  assert.equal(fs.readFileSync(copyOf(w, 'Active Items'), 'utf8'), before);
+});
+
 test('a local copy that names no table is never sent: read anew when nothing else differs, and a stop that keeps it when it holds an edit', async () => {
   const w = world();
   ok(await build(w, specOf()));
@@ -285,24 +311,30 @@ test('a default view that is saved and not published, on a table nothing else of
 });
 
 // Measured live before: the save was refused, and the table published all the same, with the other's unfinished change. Off (the table not held): "contoso_code 420" is live.
-for (const [what, fetch] of [['added to', null], ['given the whole set', 'whole']]) {
+for (const [what, whole] of [['added to', false], ['given the whole set', true]]) {
   test(`a default view changed while it is ${what}: the build stops, publishes that table no more, and the change stays saved and unpublished`, async () => {
-    const w = fetch ? world() : await fresh();
-    if (fetch) {
-      const first = await build(w, specOf(), { stop: { when: creates('savedqueries'), how: 'killed before' } });
-      assert.equal(first.killed, true);
-      await publishTable(w);
-    }
-    const [edit, width] = fetch ? [wider('contoso_name'), 'contoso_name 420'] : [wider('contoso_code'), 'contoso_code 420'];
-    const run = await build(w, withColumn('colour'), { stop: { when: savesDefaultView(w), first: () => change(w, 'Active Items', { ...edit, published: false }) } });
+    const w = whole ? await untouchedViews() : world();
+    if (!whole) ok(await build(w, specOf()));
+    const [edit, width] = whole ? [wider('contoso_name'), 'contoso_name 420'] : [wider('contoso_code'), 'contoso_code 420'];
+    let running;
+    const run = await build(w, withColumn('colour'), { stop: { when: (request, folder) => savesDefaultView(w)(request) && Boolean(running = folder), first: async () => {
+      await change(w, 'Active Items', { ...edit, published: false });
+      await (await workspaceSdk(w, running)).updateElement('view', viewOf(w, 'Active Items').id, '/description', 'Written meanwhile'); // another session of the folder
+    } } });
     assert.ok(run.halt, 'the build stops');
     assert.equal(run.halt.code, 'version-conflict', run.halt.message);
     assert.ok(shown(w)['Active Items'].includes(width), 'the change is kept');
     assert.ok(!shown(w, 'published')['Active Items'].includes(width), 'and is not live');
     assert.equal(run.sent.filter((r) => (r.xml || '').includes(`<entity>${ITEM}</entity>`)).length, 0);
-    // This build's own edit is out of the workspace's copy again: the next build is not stopped by it, and keeps the change.
-    assert.deepEqual((await (await workspaceSdk(w)).diffArtifact('view', viewOf(w, 'Active Items').id)).changes, []);
-    ok(await build(w, withColumn('colour')));
+    // The workspace's copy stays as 2.32.0 left it, with what another session wrote into it during the save. Off (the server's copy taken over it): that edit is gone.
+    const copy = JSON.parse(fs.readFileSync(copyOf(w, 'Active Items'), 'utf8'));
+    assert.equal(copy.description, 'Written meanwhile');
+    assert.ok(copy.columns.some((c) => c.name === 'contoso_colour'));
+    // Run again, the build cannot tell why the column is missing, and leaves the view and the copy. One with a column to add stops at the copy.
+    tellsOfIt(ok(await build(w, withColumn('colour'))), ['"Active Items"'], ['contoso_colour']);
+    assert.equal(JSON.parse(fs.readFileSync(copyOf(w, 'Active Items'), 'utf8')).description, 'Written meanwhile');
+    const next = await build(w, specOf((_, item) => item.columns.push(column('colour'), column('size'))));
+    assert.equal(next.halt && next.halt.code, 'LOCAL_EDITS_WOULD_BE_LOST', next.halt && next.halt.message);
     assert.ok(shown(w)['Active Items'].includes(width));
   });
 }
