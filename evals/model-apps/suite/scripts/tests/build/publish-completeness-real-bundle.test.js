@@ -33,10 +33,7 @@ function checkBuild(world, run, components) {
 }
 function checkHealthy(world, run, components, label) {
   assert.equal(run.exit, 0, `${label}: ${run.thrown?.message || run.payload?.error || run.stderr}`);
-  // But for the solution's creation record: a stop after which nothing may be sent leaves it saved and says so (checkBuild), and a build that creates
-  // nothing itself sends nothing for it. What it then lacks counts as not known (engine/build/writer/creation-record.js).
-  const owed = run.pending.filter((scope) => !world.ledger.names(scope).some((name) => /_buildrecord_/.test(String(name))));
-  assert.deepEqual(owed, [], `${label}: everything saved is published`);
+  assert.deepEqual(run.pending, [], `${label}: everything saved is published`);
   if (components) assert.deepEqual(world.components().filter((c) => /^(26|59|60):[^-]+$/.test(c)), components, `${label}: the app holds what it held`);
 }
 const held = (world) => world.components().filter((c) => /^(26|59|60):[^-]+$/.test(c));

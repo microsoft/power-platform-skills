@@ -21,7 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
-const { takeCreationRecord, createLifecycleHarness, seedForeignWork, diffContents } = require('../helpers/lifecycle-harness.js');
+const { createLifecycleHarness, seedForeignWork, diffContents } = require('../helpers/lifecycle-harness.js');
 const { createApp } = require('../../../../../../plugins/model-apps/scripts/apps.js');
 const { validateAppSpec } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
@@ -171,9 +171,7 @@ test('no tables: the teardown deletes everything the build made, and nothing els
   assert.equal(teardown.value.result.ok, true, JSON.stringify(teardown.value.result.errors));
   assert.deepEqual(holds(env.org), { apps: 0, navigation: [], pages: [] });
   // Back to the seed, but for the publisher the build made for the prefix: a teardown never deletes a publisher (other solutions may share it).
-  // The solution's creation record is left as well: no teardown reads or removes it yet.
-  const { records, rest: now } = takeCreationRecord(env.org.inventory());
-  assert.equal(records.length, 1);
+  const now = env.org.inventory();
   const madePublishers = now.rows.publishers.filter((p) => !env.seed.rows.publishers.includes(p));
   assert.equal(madePublishers.length, 1, 'the build made one publisher, for its prefix');
   assert.deepEqual({ ...now, rows: { ...now.rows, publishers: now.rows.publishers.filter((p) => !madePublishers.includes(p)) } }, env.seed, 'every other row is as it was before the build');

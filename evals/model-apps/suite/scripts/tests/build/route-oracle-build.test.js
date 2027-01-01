@@ -13,6 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const kit = require('../helpers/route-oracle-kit.js');
+const { ofCreationRecord } = require('../helpers/creation-record-requests.js');
 const reach = require('../helpers/build-reach.js');
 const { recordingsSkip } = require('../helpers/recordings-dir.js');
 const parts = require('../helpers/route-oracle-check-parts.js');
@@ -44,8 +45,8 @@ const OFFERLESS = {
 };
 
 const linesOf = (op, name) => kit.linesOf(path.join(ORACLE, op), name);
-// Without those of the solution's creation record, which every build that creates something sends beside its own.
-const sendsOf = (op, name) => linesOf(op, name).filter((l) => l.ev === 'send' && !kit.ofCreationRecord(l));
+// Without those of the solution's creation record, which a build that creates something sends when its own work is done.
+const sendsOf = (op, name) => linesOf(op, name).filter((l) => l.ev === 'send' && !ofCreationRecord(l));
 const endOf = (op, name) => linesOf(op, name).find((l) => l.ev === 'end');
 // `GET /workflows(…)?$select=…` style: the method and the path below the API root, so a check reads as the request it names.
 const route = (s) => `${s.method} ${s.url.replace(/^https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.\d/, '')}`;
@@ -55,7 +56,7 @@ const sent = (op, name, re) => sendsOf(op, name).filter((s) => re.test(route(s))
 function exchanges(op, name, re) {
   const lines = linesOf(op, name);
   const answers = new Map(lines.filter((l) => l.ev === 'answer').map((l) => [`${l.op}#${l.call}#${l.attempt}`, l]));
-  return lines.filter((l) => l.ev === 'send' && re.test(route(l)) && !kit.ofCreationRecord(l)).map((s) => {
+  return lines.filter((l) => l.ev === 'send' && re.test(route(l)) && !ofCreationRecord(l)).map((s) => {
     const a = answers.get(`${s.op}#${s.call}#${s.attempt}`);
     return { send: s, call: s.call, attempt: s.attempt, outcome: !a ? 'none' : a.lost ? 'lost' : a.status };
   });
@@ -732,9 +733,9 @@ test('an unproved workflow effect whose declaration is gone stops the build with
 // recording.
 const THEME_WRITES = {
   'theme-cold-publish': ['POST /webresourceset 204', 'POST /appsettings 204', 'POST /webresourceset 204', 'POST /appsettings 204'],
-  'theme-changed': ['POST /webresourceset 204', 'PATCH /appsettings(f0e00000-0000-4000-8000-0000000008e3) 204'],
-  'theme-change-refused': ['POST /webresourceset 204', 'PATCH /appsettings(f0e00000-0000-4000-8000-0000000008e3) 412'],
-  'theme-removed': ['DELETE /appsettings(f0e00000-0000-4000-8000-0000000008e3) 204'],
+  'theme-changed': ['POST /webresourceset 204', 'PATCH /appsettings(f0e00000-0000-4000-8000-0000000008e2) 204'],
+  'theme-change-refused': ['POST /webresourceset 204', 'PATCH /appsettings(f0e00000-0000-4000-8000-0000000008e2) 412'],
+  'theme-removed': ['DELETE /appsettings(f0e00000-0000-4000-8000-0000000008e2) 204'],
 };
 const THEME_TARGET = /^\/(appsettings|webresourceset)(\(|\?|$)/;
 const pathOf = (url) => url.replace(/^https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.\d/, '');
@@ -760,7 +761,7 @@ test('a theme write refused before its handoff stays unreachable — a unit addi
     assert.ok(names.includes(name), name);
     const lines = linesOf('build', name);
     const answers = new Map(lines.filter((l) => l.ev === 'answer').map((l) => [`${l.op}#${l.call}#${l.attempt}`, l]));
-    const writes = lines.filter((l) => l.ev === 'offer' && l.call !== 'get' && THEME_TARGET.test(pathOf(l.url)) && !kit.ofCreationRecord(l)).map((offer) => {
+    const writes = lines.filter((l) => l.ev === 'offer' && l.call !== 'get' && THEME_TARGET.test(pathOf(l.url)) && !ofCreationRecord(l)).map((offer) => {
       const sends = lines.filter((l) => l.ev === 'send' && l.offer === offer.o);
       assert.equal(sends.length, 1, `${name}: o${offer.o} ${offer.call} ${pathOf(offer.url)} is handed to the transport once`);
       const verdicts = lines.filter((l) => l.ev === 'gate' && l.op === sends[0].op).map((l) => `${l.gate}:${l.verdict}`);
@@ -1040,11 +1041,7 @@ test('the data recordings reach a cold and a warm stage, samples off, a refused 
   // The stage run alone and the build that embeds it start the same: every request the stage sends, the build sends first, in
   // the same order, with the same headers, body and policy.
   const wire = (s) => ({ method: s.method, url: s.url, headers: s.headers, body: s.body, policy: s.policy });
-  // But the look whether the app is there, which the stage alone makes, for the creation record: the build finds or makes the app itself.
-  const appLook = (s) => /^GET \/appmodules\?\$select=appmoduleid&/.test(route(s));
-  const sends = sendsOf('data', 'stage-cold');
-  const last = sends.map(appLook).lastIndexOf(true);
-  const stage = sends.filter((_, i) => i !== last).map(wire);
+  const stage = sendsOf('data', 'stage-cold').map(wire);
   // 16: 19 with the platform tables' collection names, which are known now.
   assert.ok(stage.length >= 16);
   assert.deepEqual(sendsOf('data', 'build-embedded').slice(0, stage.length).map(wire), stage);

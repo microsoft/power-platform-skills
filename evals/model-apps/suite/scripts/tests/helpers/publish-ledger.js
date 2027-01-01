@@ -14,6 +14,7 @@
 const lc = (value) => String(value).toLowerCase();
 const bare = (id) => lc(id).replace(/[{}]/g, '');
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const { ofCreationRecord } = require('./creation-record-requests.js');
 const LISTS = { entity: 'table', dashboard: 'dashboard', webresource: 'webresource', uxagentproject: 'page', appmodule: 'app' };
 const TABLE_OF = { savedqueries: 'returnedtypecode', systemforms: 'objecttypecode', savedqueryvisualizations: 'primaryentitytypecode' };
 
@@ -62,6 +63,9 @@ function createPublishLedger(org) {
       const table = data[TABLE_OF[set]];
       return table && table !== 'none' ? `table:${lc(table)}` : `dashboard:${bare(id || made.formid || sent.formid)}`;
     }
+    // A web resource's create is in both layers at once (live-verified), so nothing is left to publish. Only the solution's creation record, which relies on that, is
+    // held to it here; for every other one the build publishes what it made.
+    if (method === 'POST' && ofCreationRecord({ url: path, body: sent })) return null;
     if (set === 'webresourceset') return `webresource:${bare(id || made.webresourceid || sent.webresourceid)}`;
     if (set === 'uxagentprojects') return `page:${bare(id || sent.uxagentprojectid || made.uxagentprojectid)}`;
     if (set === 'appmodules' && !/\/\w+_association\//.test(path)) return `app:${bare(id || made.appmoduleid || sent.appmoduleid)}`;

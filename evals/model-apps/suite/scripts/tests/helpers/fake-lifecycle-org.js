@@ -326,7 +326,12 @@ function createLifecycleOrg(options = {}) {
   const unexpected = [];
   let rowVersion = 5000;
   const nextVersion = () => { rowVersion += 1; return rowVersion; };
-
+  // The solution's creation record (engine/build/writer/creation-record.js) is the one row whose id is a version 8 UUID. It takes no id and no version from the sequences
+  // the other rows are numbered by, so what a later command reads and writes here is, to the byte, what it was without the record. What a teardown or a download does
+  // about the record itself, creation-record-real-bundle.test.js holds: `inventory()`, `contents()` and `find()` leave it to `creationRecords()`.
+  const isCreationRecord = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/.test(id || '');
+  let recordVersion = 900000;
+  const versionOf = (id) => { if (!isCreationRecord(id)) return nextVersion(); recordVersion += 1; return recordVersion; };
   // Answers. The transport the plugin's client takes answers `{ statusCode, headers, body }` with the body as TEXT.
   const json = (statusCode, body, headers = {}) => ({ statusCode, headers: { 'content-type': 'application/json; odata.metadata=minimal', 'odata-version': '4.0', ...headers }, body: body === undefined ? '' : JSON.stringify(body) });
   const noContent = (headers = {}) => ({ statusCode: 204, headers: { 'odata-version': '4.0', ...headers }, body: '' });
@@ -376,8 +381,8 @@ function createLifecycleOrg(options = {}) {
   };
   function insertRow(set, data, { published = false } = {}) {
     const info = infoOfSet(set);
-    const id = bare(data[info.id] || randomUUID());
-    const version = nextVersion();
+    const id = bare(data[info.id] || (isCreationRecord(data.objectid) ? `component-of-${data.objectid}` : randomUUID()));
+    const version = versionOf(data.objectid || id);
     // Every row carries its creation time; the platform's default views of a table are made together, which is how the SDK tells
     // the generated "Active"/"Inactive" pair from other views (helpers/fake-dataverse.js seedDefaultViews does the same).
     const row = { set, id, data: { createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z', ...clone(data), [info.id]: id, versionnumber: version }, version, published: null, publishedVersion: null };
@@ -412,7 +417,7 @@ function createLifecycleOrg(options = {}) {
     // With an edit pending it was not measured, and moves. It is an option because the recordings made before it was measured hold the tokens of the older model.
     const keepsToken = ((isTableForm(row) && !legacyForms) || (options.siteMapKeepsToken === true && row.set === 'sitemaps')) && row.published && row.publishedVersion === row.version;
     // The counter still advances, so every other row's token reads as it did before forms kept theirs (the recorded replays hold them).
-    const rotated = nextVersion();
+    const rotated = versionOf(row.id);
     if (!keepsToken) {
       row.version = rotated;
       row.data.versionnumber = row.version;
@@ -947,8 +952,8 @@ function createLifecycleOrg(options = {}) {
     // Activating a flow that was a draft makes its backing table too (see createRow).
     if (set === 'workflows' && options.processFlowTables && body.statecode === 1 && Number(row.data.category) === 4 && row.data.uniquename) processFlowTable(String(row.data.uniquename).toLowerCase());
     if (set === 'roles') row.data._modifiedby_value = IDS.user;
-    if (layeredFile) row.publishedVersion = nextVersion();
-    row.version = nextVersion();
+    if (layeredFile) row.publishedVersion = versionOf(row.id);
+    row.version = versionOf(row.id);
     row.data.versionnumber = row.version;
     // A table has ONE default form of each type: making a form the default takes the flag off the one that had it (the teardown's
     // restore of the stock Main form relies on that to demote the build's form — engine/teardown/stock-main-form.js restoreStockMainForm).
@@ -1739,7 +1744,7 @@ function createLifecycleOrg(options = {}) {
       relationships: [...metadata.relationships.values()].map((r) => r.SchemaName).sort(),
       optionSets: [...metadata.optionSets.values()].map((s) => s.Name).sort(),
       rows: {},
-      solutionComponents: componentRows().map((c) => `${c.data._solutionid_value} ${c.data.componenttype} ${c.data.objectid}`).sort(),
+      solutionComponents: componentRows().filter((c) => !isCreationRecord(c.data.objectid)).map((c) => `${c.data._solutionid_value} ${c.data.componenttype} ${c.data.objectid}`).sort(),
       associations: associations.map((a) => `${a.set}(${a.id}) ${a.nav} ${a.toSet}(${a.toId})`).sort(),
       pages: [...pageServer.state.projects.keys()].sort(),
       pageFiles: [...pageServer.state.files.keys()].sort(),
@@ -1754,9 +1759,10 @@ function createLifecycleOrg(options = {}) {
       appsettings: (d) => `${d._parentappmoduleid_value} ${d._settingdefinitionid_value} ${d.value}`,
     };
     for (const [set, rows] of sets) {
-      if (!rows.size) continue;
       const info = infoOfSet(set);
-      out.rows[set] = [...rows.values()].map((row) => (describe[set] ? describe[set](row.data) : `${row.id} ${info && info.name ? row.data[info.name] : ''}`.trim())).sort();
+      const named = [...rows.values()].filter((row) => !isCreationRecord(row.id) && !isCreationRecord(row.data.objectid));
+      if (!named.length) continue;
+      out.rows[set] = named.map((row) => (describe[set] ? describe[set](row.data) : `${row.id} ${info && info.name ? row.data[info.name] : ''}`.trim())).sort();
     }
     return out;
   }
@@ -1784,6 +1790,7 @@ function createLifecycleOrg(options = {}) {
     for (const [set, rows] of sets) {
       const info = infoOfSet(set);
       for (const row of rows.values()) {
+        if (isCreationRecord(row.id) || isCreationRecord(row.data.objectid)) continue;
         const name = info && info.name ? row.data[info.name] : null;
         out[`row ${set} ${row.id}`] = { label: `${set} ${row.id}${name ? ` "${name}"` : ''}`, content: canon({ saved: row.data, published: row.published }) };
       }
@@ -1826,18 +1833,19 @@ function createLifecycleOrg(options = {}) {
     readCounts: (since = 0) => countBy(readNames(since)),
     inventory,
     contents,
+    creationRecords: () => [...rowsOf('webresourceset').values()].filter((row) => isCreationRecord(row.id)).map((row) => row.data),
     // Rows whose saved layer holds a change no publish has copied: by version, and for a type-0 dashboard also by content, since an
     // app publish makes its two tokens one without copying it (see publish above).
     // A systemform is unpublished while its published content differs from its saved one, whatever the tokens say: an app's publish
     // equalises a held form's or dashboard's tokens without publishing its content (see the header). Every column counts but the
     // ones a write or a publish stamps on its own.
     // The saved layer of a row falls back to its published one, as the service was seen to do to web resources by itself.
-    loseSaved: (set, id) => { const row = rowsOf(set).get(bare(id)); row.data = clone(row.published); row.publishedVersion = nextVersion(); row.version = nextVersion(); row.data.versionnumber = row.version; },
+    loseSaved: (set, id) => { const row = rowsOf(set).get(bare(id)); row.data = clone(row.published); row.publishedVersion = versionOf(row.id); row.version = versionOf(row.id); row.data.versionnumber = row.version; },
     unpublished: () => [...sets].flatMap(([set, rows]) => (isLayered(set) ? [...rows.values()].filter((row) => row.publishedVersion !== row.version
       || (set === 'systemforms' && row.published && [...new Set([...Object.keys(row.data), ...Object.keys(row.published)])]
         .some((k) => !['versionnumber', 'publishedon', 'modifiedon'].includes(k) && JSON.stringify(row.published[k] ?? null) !== JSON.stringify(row.data[k] ?? null)))).map((row) => `${set} ${row.data.name || row.id}`) : [])),
     // A row by name, saved layer: what the platform holds whatever is published.
-    find: (set, predicate) => [...rowsOf(set).values()].map((row) => row.data).filter(predicate),
+    find: (set, predicate) => [...rowsOf(set).values()].filter((row) => !isCreationRecord(row.id)).map((row) => row.data).filter(predicate),
     // What a test sets up that no lifecycle request makes (a column security profile, its permissions, a second user): a row put in
     // place as the platform holds it, and a component put in a solution, without a request — so neither is counted as a write.
     callerPrivileges,

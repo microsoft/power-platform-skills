@@ -14,9 +14,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { withoutCreationRecord } = require('../helpers/creation-record-requests.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
-const { openRecords, TIMESTAMP } = require('../helpers/lifecycle-trail-format.js');
 
 const TABLE = 'contoso_ticket';
 const spec = {
@@ -66,11 +66,11 @@ const retriesOf = (step) => ((step.value && step.value.log) || []).filter((l) =>
 const formsNamed = (org, name) => org.find('systemforms', (r) => r.objecttypecode === TABLE && r.name === name).map((r) => r.formid);
 
 // Every write a step sent, each as `METHOD path sha256(body)`, sorted, with every GUID (a new row's id differs from run to run) and the
-// unique suffix a build gives a web resource read as placeholders, and the creation record opened, for the ids and times in it: what the build asked for, and in what words.
+// unique suffix a build gives a web resource read as placeholders: what the build asked for, and in what words.
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 function writesOf(org, step) {
-  return org.requests.slice(step.mark, step.end).filter((r) => r.method !== 'GET').map((r) => {
-    const body = r.body === undefined ? '' : openRecords(JSON.stringify(r.body)).replace(GUID, '<id>').replace(TIMESTAMP, '<time>').replace(/(_buildrecord_)[0-9a-f]{8}/, '$1<id>');
+  return withoutCreationRecord(org.requests.slice(step.mark, step.end), (r) => ({ url: r.path, body: r.body })).filter((r) => r.method !== 'GET').map((r) => {
+    const body = r.body === undefined ? '' : JSON.stringify(r.body).replace(GUID, '<id>');
     return `${r.method} ${String(r.path).replace(GUID, '<id>')} ${crypto.createHash('sha256').update(body).digest('hex').slice(0, 16)}`;
   }).sort();
 }

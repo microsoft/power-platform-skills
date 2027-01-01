@@ -60,12 +60,10 @@ const pinAt = (r) => isPin(r.method, pathOf(r.target), r.body);
 // A write as the prefix below lists it: the method and path with every id as <id>, a PublishXml with what it publishes, a pin as `pin`.
 const writeKey = (r) => `${r.method} ${pathOf(r.target).replace(GUID, '<id>')}${isPublishXml(r) ? ` ${publishLists(r).join('+')}` : ''}${pinAt(r) ? ' pin' : ''}`;
 // The writes of the parent build (before this stop existed) on this world, up to and including its second pin: the same on both roots.
-// After them the parent went on to publish the app (its writes 27 on: an app-only publish, settings, the role, its grants, and an
+// After them the parent went on to publish the app (its writes 26 on: an app-only publish, settings, the role, its grants, and an
 // app-and-table publish); the stop leaves the build here.
 const FIRST_PREFIX = [
-  "POST /EntityDefinitions(LogicalName='contoso_project')/Keys", 'PUT /EntityDefinitions(<id>)', 'POST /RelationshipDefinitions',
-  'PATCH /webresourceset(<id>)', // the solution's creation record: the relationship this build made
-  'PUT /EntityDefinitions(<id>)',
+  "POST /EntityDefinitions(LogicalName='contoso_project')/Keys", 'PUT /EntityDefinitions(<id>)', 'POST /RelationshipDefinitions', 'PUT /EntityDefinitions(<id>)',
   'POST /PublishXml entities', 'POST /savedqueries', 'POST /AddSolutionComponent', 'PATCH /savedqueries(<id>)', 'PATCH /savedqueries(<id>)', 'PATCH /savedqueries(<id>)',
   'PATCH /savedqueries(<id>)', 'POST /systemforms', 'POST /AddSolutionComponent', 'PATCH /systemforms(<id>)', 'PATCH /systemforms(<id>)', 'POST /PublishXml entities',
   'POST /$batch', 'POST /PublishXml uxagentprojects', 'PATCH /webresourceset(<id>)', 'POST /PublishXml webresources', 'POST /AddSolutionComponent',
@@ -252,7 +250,7 @@ function assertLeases(at, world, run) {
 }
 
 for (const root of ['main', 'apply']) {
-  const PINS_FIRST = 'the first failed rebuild sends exactly two guarded pins and stops at write 26';
+  const PINS_FIRST = 'the first failed rebuild sends exactly two guarded pins and stops at write 25';
   const PINS_REPEAT = 'the repeated failed rebuild sends exactly two guarded pins and stops at write 14';
   const NO_APP_ONLY = 'no app-only publish follows an unconfirmed pin';
   const NO_COMBINED = 'no combined app-and-table publish follows an unconfirmed pin';

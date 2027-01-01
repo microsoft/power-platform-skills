@@ -7,8 +7,8 @@ const { PLUGIN_ROOT, TESTS_ROOT, REPO_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const recorder = require('./route-oracle-recorder.js');
+const { withoutCreationRecord } = require('./creation-record-requests.js');
 const { runFolderNormaliser, runFolderRelative, slashRunPaths } = require('./run-folder.js');
-const { ofCreationRecord } = require('./route-oracle-kit.js');
 
 const PLUGIN = path.resolve(PLUGIN_ROOT);
 const RECORDINGS = path.resolve(REPO_ROOT, 'evals', 'model-apps', 'engine', 'recordings', 'route-oracle', 'build');
@@ -39,14 +39,14 @@ async function runBuild(work, { argv, direct, prepare, preloads = [], credential
   const run = await recorder.runEntry({ header, mode: 'record', workDir: work, scenarioModule: SCENARIOS, preloads, credentials, ...(direct ? {} : { buildRoute: null }) });
   const rel = runFolderRelative(run.dirs.run);
   const norm = (text) => slashRunPaths(runFolderNormaliser(run.dirs.run)(text));
-  const sends = run.events.filter((e) => e.ev === 'send');
+  const sends = withoutCreationRecord(run.events.filter((e) => e.ev === 'send'));
   const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
   return {
     exit: run.exit.status,
     sends: sends.map((e) => `${e.method} ${e.url}`),
     writes: sends.filter((e) => e.method !== 'GET' && e.method !== 'HEAD').length,
-    // The ParameterXml of each PublishXml sent, in order, but the one of the solution's creation record, which has tests of its own (a send's body is `{ "text": "{\"ParameterXml\":\"<importexportxml>...\"}" }`).
-    publishes: sends.filter((e) => /\/PublishXml$/.test(new URL(e.url).pathname) && !ofCreationRecord(e)).map((e) => { try { return JSON.parse(e.body.text).ParameterXml; } catch { return null; } }),
+    // The ParameterXml of each PublishXml sent, in order (a send's body is `{ "text": "{\"ParameterXml\":\"<importexportxml>...\"}" }`).
+    publishes: sends.filter((e) => /\/PublishXml$/.test(new URL(e.url).pathname)).map((e) => { try { return JSON.parse(e.body.text).ParameterXml; } catch { return null; } }),
     bearers: [...new Set(sends.map((e) => (e.headers.find(([name]) => name === 'Authorization') || [])[2]))],
     azCalls: run.azCalls,
     // Every change the run made to its folder (the recorder's marks), relative to the run's folder, sorted: the workspace's writers run

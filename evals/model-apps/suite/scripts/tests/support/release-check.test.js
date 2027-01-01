@@ -18,7 +18,7 @@ process.env.COMPARISON_ROOT = makeTempDir('release-comparison-');
 const lists = require(path.join(TOOL, 'lib', 'lists.js'));
 const { nextRelease } = require(path.join(TOOL, 'next-release.js'));
 const { gitIn, releasedOn, decide } = require(path.join(TOOL, 'baseline.js'));
-const { withVersionOf, withoutDrawn, withoutVolatile, namedRecords, judged } = require(path.join(TOOL, 'lib', 'compare.js'));
+const { withVersionOf, withoutDrawn, withoutVolatile, namedRecords, creationRecordNamed, judged } = require(path.join(TOOL, 'lib', 'compare.js'));
 const { specs } = require(path.join(TOOL, 'lib', 'spec-corpus.js'));
 const { wordsOf, groupsOf, heldTo, rowsFor, gapsOf, JUDGES } = require(path.join(TOOL, 'spec-check.js'));
 const { inventoryDifferences } = require(path.join(TOOL, 'lib', 'surface-inventory.js'));
@@ -268,6 +268,13 @@ test('only what one version varies in by itself is left out of a comparison', ()
   const at = (h, folder) => `write fd:<RUN>\\home\\.power-platform-skills\\model-apps\\${folder}\\${h.repeat(64)}.json data ${h.repeat(16)} -> ok`;
   const left = (folder) => namedRecords([d('fileOps', 'removed', at('a', folder)), d('fileOps', 'added', at('b', folder))], [{ scenarios: {} }]).length;
   assert.deepEqual(['app-create', 'first-build', 'page-create'].map(left), [0, 0, 2], 'a record is named by a drawn digest in these two folders only');
+  // The creation record's own id, and what holds it, are derived from drawn ids: its read, the create right after it, and the lines of its file are named, nothing else.
+  const id = (c) => `${c.repeat(8)}-aaaa-8aaa-aaaa-aaaaaaaaaaaa`;
+  const sent = (c, ...more) => creationRecordNamed([{ ...d('requests', 'added', `GET /v9.0/webresourceset(${id(c)})?$select=name`), after: c, at: 4 }, { ...d('requests', 'added', 'POST /v9.0/webresourceset'), after: c, at: 5 },
+    d('fileOps', 'added', `writeFile fd:<RUN>\\workspace\\creation-record.${'e'.repeat(64)}.json.<pid>.build.tmp data ${c.repeat(16)} -> ok`), ...more]);
+  assert.deepEqual(sent('1'), sent('2'));
+  const other = [{ ...d('requests', 'added', 'POST /v9.0/webresourceset'), after: '3', at: 9 }, d('fileOps', 'added', `writeFile fd:<RUN>\\workspace\\manifest.json data ${'3'.repeat(16)} -> ok`)];
+  assert.deepEqual(sent('1', ...other).slice(3), other, 'another web resource, or another file, is compared as it is');
   const folder = access.read('D:AI(A;OICI;FA;;;BA)(A;OICI;GXGR;;;BU)', 'S-1-5-9-500');
   assert.deepEqual(['D:AI(A;ID;FA;;;BA)', 'D:AI(A;ID;FA;;;BA)(A;;FR;;;WD)', 'D:NO_ACCESS_CONTROL'].map((sddl) => access.textOf(sddl, 'S-1-5-9-500', folder)), ['as its folder', 'own [WD FR], from the folder [BA FA]', 'anyone']);
   assert.deepEqual(['created file 666 a access as its folder', 'created file 666 a access not read'].map((text) => access.recorded({ scenarios: { s: { files: { f: text } } } })), [true, false], 'not read on both versions is no agreement');

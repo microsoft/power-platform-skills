@@ -25,7 +25,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
-const { takeCreationRecord, createLifecycleHarness, seedForeignWork, diffContents } = require('../helpers/lifecycle-harness.js');
+const { createLifecycleHarness, seedForeignWork, diffContents } = require('../helpers/lifecycle-harness.js');
 const { readPageOwnership } = require('../../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
 
 const APP_UNIQUE = 'contoso_pagesfirst';
@@ -122,9 +122,7 @@ function holds(org) {
 // compare the same way: lifecycle-recovery-real-bundle.test.js.)
 function assertBackToSeed(env) {
   const { org, seed } = env;
-  // The solution's creation record is left as well: no teardown reads or removes it yet.
-  const { records, rest: now } = takeCreationRecord(org.inventory());
-  assert.equal(records.length, 1);
+  const now = org.inventory();
   const made = now.rows.publishers.filter((p) => !seed.rows.publishers.includes(p));
   assert.equal(made.length, 1, 'the build made one publisher, for its prefix');
   assert.deepEqual({ ...now, rows: { ...now.rows, publishers: now.rows.publishers.filter((p) => !made.includes(p)) } }, seed, 'every other row is as it was before the build: no more, no fewer');

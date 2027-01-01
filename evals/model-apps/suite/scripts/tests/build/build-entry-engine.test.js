@@ -34,6 +34,7 @@ const realSdkBuild = require('../../../../../../plugins/model-apps/scripts/host/
 const { openBuildBindingGroups } = realSdkBuild;
 const { describeWithheld } = barrierModule;
 const { appFolder } = require('../helpers/build-command-harness.js');
+const { withoutCreationRecord } = require('../helpers/creation-record-requests.js');
 const { engineHostOver } = require('../helpers/engine-host-fixture.js');
 const { workspaceParent } = require('../../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
 const realJournal = require('../../../../../../plugins/model-apps/scripts/host/build-journal.js');
@@ -171,7 +172,6 @@ test('on the engine route an app with two declared views on one table, a view on
 // more provisioned-language reads than today, and a new app reads the caller's identity once rather than twice.
 const LANGUAGE_READ = /\/organizations\?\$select=languagecode/;
 const WHO_AM_I = /\/WhoAmI(\(\))?$/;
-// The creation record is compared opened: its ids are named like all others, and its times are each run's own.
 function sameShape(wire) {
   const ids = new Map();
   const named = (text) => text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (g) => {
@@ -179,7 +179,7 @@ function sameShape(wire) {
     if (!ids.has(key)) ids.set(key, `<id${ids.size}>`);
     return ids.get(key);
   });
-  return wire.map((w) => named(`${w.method} ${w.url.replace(/'/g, '%27').replace(/ /g, '%20')}${w.method === 'GET' ? '' : ` ${openRecords(w.body || '').replace(TIMESTAMP, '<time>').replace(/(_buildrecord_)[0-9a-f]{8}/, '$1<id>')}`}`));
+  return withoutCreationRecord(wire).map((w) => named(`${w.method} ${w.url.replace(/'/g, '%27').replace(/ /g, '%20')}${w.method === 'GET' ? '' : ` ${w.body || ''}`}`));
 }
 test('on the engine route an undeclared dashboard builds through the real entry: one create, one publish, one solution add, the publish recorded as sent, and today\'s requests in today\'s order', async (t) => {
   const spec = plainDashboardSpec();
@@ -575,7 +575,6 @@ const CHANGED_ONLY = [...RESUME_ARGV, '--changed-only'];
 const httpClient = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const makeClient = httpClient.createAzHttpClient;
 const { TOKEN } = require('../helpers/reach-cli.js');
-const { openRecords, TIMESTAMP } = require('../helpers/lifecycle-trail-format.js');
 const snapshots = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
 
 // One world per route: its own app folder and organisation. `step(argv)` runs one apply there and answers how it ended, what it decided

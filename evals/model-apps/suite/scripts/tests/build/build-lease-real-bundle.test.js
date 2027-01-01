@@ -18,6 +18,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { withoutCreationRecord } = require('../helpers/creation-record-requests.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, ICON_SVG } = require('../helpers/lifecycle-harness.js');
 const { appUniqueName } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
@@ -181,7 +182,6 @@ test('a teardown deletes the one generated icon its lookup answers ($top=1) — 
 // publish no longer brackets itself with re-reads of the app, its sitemap and its layer (rebuild -1 /appmodules(), -3 and -1
 // RetrieveUnpublishedMultiple, -2 /appmodulecomponents, -1 /sitemaps()).
 const ALONE = {
-  // With the creation record of the solution: who the build runs as, which this harness was not told, 4 and 2 reads, the create, 2 saves and its publish.
   build: {
     'GET /appmodulecomponents': 5,
     'GET /appmodules': 4,
@@ -202,10 +202,7 @@ const ALONE = {
     'GET /solutions': 2,
     'GET /systemforms': 1,
     'GET /webresourceset': 3,
-    'GET /webresourceset()': 6,
-    'GET /webresourceset()/Microsoft.Dynamics.CRM.RetrieveUnpublished()': 2,
-    'GET /WhoAmI()': 1,
-    'PATCH /webresourceset()': 2,
+    'GET /webresourceset()': 2,
     'POST /AddAppComponents': 1,
     'POST /AddSolutionComponent': 4,
     'POST /appmodules': 1,
@@ -213,10 +210,10 @@ const ALONE = {
     'POST /appsettings': 1,
     'POST /EntityDefinitions': 1,
     'POST /publishers': 1,
-    'POST /PublishXml': 6,
+    'POST /PublishXml': 5,
     'POST /sitemaps': 1,
     'POST /solutions': 1,
-    'POST /webresourceset': 3,
+    'POST /webresourceset': 2,
   },
   rebuild: {
     // The rebuild's app update re-adds the app's components unpublished; before that action the bundled SDK reads the app row's token
@@ -248,7 +245,7 @@ const ALONE = {
 //   PATCH /EntityDefinitions(LogicalName='contoso_project')/Attributes(3f…)  ->  'PATCH /EntityDefinitions()/Attributes()'
 const multiset = (requests) => {
   const out = {};
-  for (const r of requests) {
+  for (const r of withoutCreationRecord(requests, (one) => ({ url: one.path, body: one.body }))) {
     const key = `${r.method} ${r.path.replace(/\([^)]*\)/g, '()')}`;
     out[key] = (out[key] || 0) + 1;
   }

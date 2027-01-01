@@ -1,4 +1,4 @@
-# 418 requests, 13 publishes
+# 410 requests, 12 publishes
 ## up to publish 1: importexportxml(webresources(webresource=#id))
   2x GET /EntityDefinitions(<id>)/Attributes?$select=MetadataId,LogicalName -> 200
   3x GET /EntityDefinitions(<id>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute -> 200
@@ -21,7 +21,6 @@
   1x GET /EntityDefinitions?$select=LogicalName,Privileges -> 200
   1x GET /GlobalOptionSetDefinitions(Name='contoso_stage')?$select=MetadataId -> 404
   1x GET /WhoAmI -> 200
-  1x GET /WhoAmI() -> 200
   1x GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
   1x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
   1x GET /contoso_projects?$select=contoso_name,contoso_projectid&$filter=contoso_name eq 'Apollo' -> 200
@@ -30,7 +29,6 @@
   1x GET /roles?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id> -> 200
   1x GET /roles?$select=roleid,name,ismanaged,_businessunitid_value&$filter=name eq 'Basic User' and _businessunitid_value eq <id> -> 200
   2x GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 -> 200
-  1x GET /webresourceset(<id>)?$select=webresourceid,content -> 404
   1x GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 -> 200
   1x POST /$batch -> 200
       > POST /EntityDefinitions(LogicalName='contoso_project')/Attributes #17143fc8
@@ -64,7 +62,6 @@
   1x POST /publishers #4c52dd4a -> 204
   1x POST /solutions #1a52c2ed -> 204
   1x POST /webresourceset #7d3c3d0e -> 204
-  1x POST /webresourceset #c04eead3 -> 204
   1x PUT /EntityDefinitions(<id>) #61dedffe -> 204
 ## up to publish 2: importexportxml(webresources(webresource=#id))
   1x GET /webresourceset(<id>)?$select=content -> 200
@@ -135,10 +132,7 @@
   1x POST /webresourceset #7d3c3d0e -> 204
 ## up to publish 6: importexportxml(entities(entity=contoso_project entity=contoso_tag entity=contoso_task))
   1x GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
-  1x GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype,content,ismanaged -> 200
   1x GET /webresourceset(<id>)?$select=content -> 200
-  1x GET /webresourceset(<id>)?$select=webresourceid,content -> 200
-  1x PATCH /webresourceset(<id>) #618fcc8e -> 204
   1x POST /AddSolutionComponent #c1ba6652 -> 200
   1x POST /PublishXml #1b71745d -> 204
 ## up to publish 7: importexportxml(appmodules(appmodule=#id))
@@ -280,11 +274,6 @@
   1x POST /roles #d13e24c0 -> 204
   1x POST /roles(<id>)/Microsoft.Dynamics.CRM.AddPrivilegesRole #497ea01a -> 204
   1x POST /roles(<id>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole #20224ada -> 204
-## up to publish 13: importexportxml(webresources(webresource=#id))
-  1x GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype,content,ismanaged -> 200
-  1x GET /webresourceset(<id>)?$select=webresourceid,content -> 200
-  1x PATCH /webresourceset(<id>) #618fcc8e -> 204
-  1x POST /PublishXml #1b71745d -> 204
 ## after the last publish
   1x GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId -> 200
@@ -309,6 +298,7 @@
   1x GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId -> 404
   1x GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity -> 200
   1x GET /WhoAmI -> 200
+  1x GET /WhoAmI() -> 200
   1x GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 -> 200
   1x GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 1 -> 200
   1x GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62&$top=1 -> 200
@@ -339,10 +329,11 @@
   1x GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2&$top=250 -> 200
   1x GET /systemforms?$select=formid,name&$filter=type eq 0 and name eq 'Kitchen Overview' -> 200
   1x GET /uxagentprojects?$select=uxagentprojectid,name -> 200
-  1x GET /webresourceset(<id>)?$select=webresourceid,content -> 200
+  1x GET /webresourceset(<id>)?$select=webresourceid,name,webresourcetype,content,ismanaged -> 404
   1x GET /webresourceset?$select=content&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 -> 200
+  1x POST /webresourceset #c04eead3 -> 204
 # shapes
 #0207ffd9 {@odata.type:string,AttributeType:string,AttributeTypeName:{Value:string},DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},Format:string,MaxValue:number,MinValue:number,RequiredLevel:{CanBeChanged:boolean,ManagedPropertyLogicalName:string,Value:string},SchemaName:string}
 #02a1c789 {ContextEntity@odata.bind:string,appactionid:string,buttonlabeltext:string,context:number,contextvalue:string,location:number,name:string,sequence:number,type:number,uniquename:string}
@@ -371,7 +362,6 @@
 #4c52dd4a {customizationoptionvalueprefix:number,customizationprefix:string,friendlyname:string,uniquename:string}
 #53686b0d {@odata.type:string,AttributeType:string,AttributeTypeName:{Value:string},DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},MaxSizeInKB:number,RequiredLevel:{CanBeChanged:boolean,ManagedPropertyLogicalName:string,Value:string},SchemaName:string}
 #55bd8832 {AppId:string,Components:[3x{@odata.id:string}|6x{@odata.type:string,formid:string}|9x{@odata.type:string,savedqueryid:string}|1x{@odata.type:string,savedqueryvisualizationid:string}]}
-#618fcc8e {content:string}
 #61dedffe {@odata.type:string,ChangeTrackingEnabled:boolean,CollectionSchemaName:string,Description:{LocalizedLabels:[1x{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}],UserLocalizedLabel:{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}},DisplayCollectionName:{LocalizedLabels:[1x{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}],UserLocalizedLabel:{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}},DisplayName:{LocalizedLabels:[1x{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}],UserLocalizedLabel:{HasChanged:null,IsManaged:boolean,Label:string,LanguageCode:number,MetadataId:string}},EntitySetName:string,HasActivities:boolean,HasNotes:boolean,IconLargeName:null,IconMediumName:null,IconSmallName:null,IconVectorName:null,IsActivity:boolean,IsBPFEntity:boolean,IsCustomEntity:boolean,IsIntersect:boolean,IsManaged:boolean,IsQuickCreateEnabled:boolean,LogicalCollectionName:string,LogicalName:string,MetadataId:string,ObjectTypeCode:number,OwnershipType:string,PrimaryIdAttribute:string,PrimaryImageAttribute:null,PrimaryNameAttribute:string,Privileges:[8x{CanBeBasic:boolean,CanBeDeep:boolean,CanBeEntityReference:boolean,CanBeGlobal:boolean,CanBeLocal:boolean,CanBeParentEntityReference:boolean,Name:string,PrivilegeId:string,PrivilegeType:string}],SchemaName:string,TableType:string}
 #6f73d760 {@odata.type:string,Lookup:{@odata.type:string,AttributeType:string,AttributeTypeName:{Value:string},DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},RequiredLevel:{CanBeChanged:boolean,ManagedPropertyLogicalName:string,Value:string},SchemaName:string},ReferencedEntity:string,ReferencingEntity:string,SchemaName:string}
 #78d7bbae {@odata.type:string,AttributeType:string,AttributeTypeName:{Value:string},DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},Format:string,MaxLength:number,RequiredLevel:{CanBeChanged:boolean,ManagedPropertyLogicalName:string,Value:string},SchemaName:string}

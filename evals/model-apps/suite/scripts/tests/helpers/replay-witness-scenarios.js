@@ -42,9 +42,7 @@ const lineAt = (r, re) => indexOf(r, (e) => e.type === 'line' && re.test(e.text)
 const lines = (r, re) => r.events.filter((e) => e.type === 'line' && re.test(e.text)).map((e) => e.text);
 const isChartCreate = (e) => e.method === 'POST' && /^\/savedqueryvisualizations\?/.test(e.target);
 const named = (name) => (e) => bodyOf(e).includes(`"name":"${name}"`);
-// Without the publish of the solution's creation record, by its id, the one version 8 UUID here: it follows every other when a build ends, and no witness is about it.
-const OF_RECORD = /<webresource>\{[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}\}<\/webresource>/;
-const isPublish = (e) => e.method === 'POST' && /^\/PublishXml/.test(e.target) && !OF_RECORD.test(typeof e.body === 'string' ? e.body : JSON.stringify(e.body));
+const isPublish = (e) => e.method === 'POST' && /^\/PublishXml/.test(e.target);
 const chartRows = (lc, name) => [...lc.org.rowsOf('savedqueryvisualizations').values()].filter((row) => row.data.name === name);
 const firstAsked = (list) => list[0];
 const lastAsked = (list) => list[list.length - 1];

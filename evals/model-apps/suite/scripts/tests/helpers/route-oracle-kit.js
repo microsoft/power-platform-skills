@@ -271,13 +271,7 @@ function deniedAfterSwitch(dir = SCENARIOS) {
   return modules;
 }
 
-// Whether a send or an offer is one of the solution's creation record (engine/build/writer/creation-record.js): by the record's id, the only one of these recordings made as
-// a version 8 UUID, or where it is created (whose body a recording holds as a digest) as the one web resource made through the solution's client. That record is no part of what a scenario here is about, and has tests of its own.
-const RECORD_ID = /\b[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}\b/;
-const ofCreationRecord = ({ url = '', body, headers = [] }) => /\/(webresourceset|PublishXml)\b/.test(url)
-  && (RECORD_ID.test(url) || RECORD_ID.test(JSON.stringify(body)) || (/\/webresourceset$/.test(url) && headers.some(([name]) => name === 'MSCRM.SolutionUniqueName')));
-
 module.exports = {
-  PLUGIN, RUNNER, ORACLE, tempDir, runner, fixtureNames, linesOf, ofCreationRecord, assertRecordingsWellFormed, copyPlugin,
+  PLUGIN, RUNNER, ORACLE, tempDir, runner, fixtureNames, linesOf, assertRecordingsWellFormed, copyPlugin,
   lib, wrapTransport, swapUrls, dropIfMatch, LOWERCASE_MAXVERSION, wrapProductRequest, swapProductUrls, dropProductIfMatch, dropProductBatchHeader, LOWERCASE_PRODUCT_MAXVERSION, DROP_FIRST_FSYNC, UNJOINED_WRITE, KEEP_RECEIPT, UNCOMMITTED_CHAIN, SLOW_DISK, SWITCH_MARKER, deniedAfterSwitch,
 };

@@ -177,7 +177,7 @@ function makeCatalogue(v) {
     { id: 'cut-page', kind: 'kitchen', writes: cutBuild({ how: 'after', path: /\/\$batch$/, body: /uxagentproject/i }), readers: AFTER_CUT },
     { id: 'cut-page-unsent', kind: 'kitchen', writes: cutBuild({ how: 'before', path: /\/\$batch$/, body: /uxagentproject/i }), readers: ['rebuild-twice'] },
     { id: 'cut-page-late', kind: 'kitchen', writes: cutBuild({ how: 'late', path: /\/\$batch$/, body: /uxagentproject/i }), readers: ['rebuild-twice'] },
-    { id: 'cut-webresource', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/webresourceset(?:\?|$)/, body: /^(?!.*_buildrecord_)/s }), readers: ['rebuild-twice'] }, // the app's own, not the solution's creation record
+    { id: 'cut-webresource', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/webresourceset(?:\?|$)/ }), readers: ['rebuild-twice'] },
     { id: 'cut-dashboard', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/systemforms(?:\?|$)/, nth: 5 }), readers: ['rebuild-twice'] },
     { id: 'cut-publish', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/PublishXml$/ }), readers: ['rebuild-twice'] },
     { id: 'cut-role', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/roles(?:\?|$)/ }), readers: ['rebuild-twice'] },

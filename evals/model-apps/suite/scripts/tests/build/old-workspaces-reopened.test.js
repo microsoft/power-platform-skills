@@ -17,41 +17,31 @@ const { recordingsSkip } = require('../helpers/recordings-dir.js');
 const recorder = require('../helpers/route-oracle-recorder.js');
 const kit = require('../helpers/route-oracle-kit.js');
 const ws = require('../helpers/old-workspaces.js');
+const { withoutCreationRecord } = require('../helpers/creation-record-requests.js');
 
 const NOTICE = /^\u26a0 the app folder\u2019s workspace is in an older format[^\n]*\n {2}\S+\n[^\n]*\n/m;
 // The commands that write the folder upgrade it; a plan, a verify and this teardown (whose folder holds bindings alone) do not.
 const UPGRADES = /^(?:build|data)\//;
 
-const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
-// The fixture's files. Ids the build mints are the n-th draws of a seeded run, and the environment counts its own, so another draw or row before one (the creation
-// record's, for one) gives it another number in this version: each is written as the recording has it. The n-th file of a kind is the n-th there, and what it
-// names is told by the ids in its path and, where both name as many, in its text; an id the recording has in another place too is moved with all the others at once.
+const guidsOf = (files) => files.map((f) => /\/\.maker-workspace\/apps\/([0-9a-f-]{36})\.json$/.exec(f.path)).filter(Boolean).map((m) => m[1]);
+// The fixture's files. Ids the build mints are the n-th draws of a seeded run, and this version draws one fewer before the app in two of
+// the scenarios, so the app's id is written as the recording's answers have it.
 function filesOf(id, header) {
   const { files } = ws.workspaceOf(ws.readFixture(id));
-  const byKind = (list) => {
-    const kinds = new Map();
-    for (const f of [...list].sort((a, b) => (a.path < b.path ? -1 : 1))) { const kind = f.path.replace(GUID, '<id>'); kinds.set(kind, [...(kinds.get(kind) || []), f]); }
-    return kinds;
-  };
-  const now = byKind(header.inputs.files);
-  const moved = new Map();
-  const pair = (was, is) => {
-    if (was.length !== is.length) return;
-    was.forEach((one, i) => { assert.ok(!moved.has(one) || moved.get(one) === is[i], `${id}: ${one} is two things of the recording`); moved.set(one, is[i]); });
-  };
-  for (const [kind, list] of byKind(files)) {
-    const there = now.get(kind) || [];
-    if (there.length !== list.length) continue;
-    list.forEach((f, i) => { pair(f.path.match(GUID) || [], there[i].path.match(GUID) || []); pair(JSON.stringify(f).match(GUID) || [], JSON.stringify(there[i]).match(GUID) || []); });
-  }
-  return JSON.parse(JSON.stringify(files).replace(GUID, (one) => moved.get(one) || one));
+  const [was] = guidsOf(files);
+  const [is] = guidsOf(header.inputs.files);
+  if (was === is) return files;
+  assert.ok(!JSON.stringify(files).includes(is), `${id}: the recording's app id names nothing else in the older folder`);
+  return JSON.parse(JSON.stringify(files).replaceAll(was, is));
 }
+
 const linesOf = (text) => text.split('\n').slice(1).filter(Boolean).map((line) => JSON.parse(line));
 const printed = (lines, stream) => lines.filter((l) => l.ev === stream).map((l) => l.text).join('');
 function seen(text) {
   const lines = linesOf(text);
   return {
-    sends: lines.filter((l) => l.ev === 'send').map((l) => `${l.op} ${JSON.stringify(l.body ?? null)}`),
+    // The solution's creation record also lists what the stopped build before made, where its folder kept that: an earlier version's has no such file.
+    sends: withoutCreationRecord(lines.filter((l) => l.ev === 'send')).map((l) => `${l.op} ${JSON.stringify(l.body ?? null)}`),
     end: lines.find((l) => l.ev === 'end'),
     stdout: printed(lines, 'stdout'),
     stderr: printed(lines, 'stderr'),

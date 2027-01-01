@@ -17,7 +17,7 @@ const { createApp } = require('../../../../../../plugins/model-apps/scripts/apps
 const { DEADLOCK_RESENDS } = require('../../../../../../plugins/model-apps/engine/transport/http-client.js');
 const { createMakerSdk: createVendoredMakerSdk } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 
-const { OF_RECORD, PUBLISH, answer, UNAVAILABLE, DEADLOCK, LOCKED, cut, PROTECTED, QUOTES_DEADLOCK, environment, publishesSince, sendsInARow, scopes, build, ORDER, SHAPES, assertOwedStop } = require('../helpers/publish-once-env.js');
+const { PUBLISH, answer, UNAVAILABLE, DEADLOCK, LOCKED, cut, PROTECTED, QUOTES_DEADLOCK, environment, publishesSince, sendsInARow, scopes, build, ORDER, SHAPES, assertOwedStop } = require('../helpers/publish-once-env.js');
 const { LOCK_ADVICE, LOCK_VARIANTS, DEADLOCK_VARIANTS, NOT_DEADLOCK, observedProtection, FIXED_NOW, VALID_DELAYS, INVALID_DELAYS } = require('../helpers/observed-publish-answers.js');
 
 for (const [which, label, fault] of [
@@ -348,7 +348,7 @@ async function builtThenTornDown(fault, reads = () => null, reshaped = null, cli
   const torn = await env.harness.teardown(kitchenSinkSpec());
   return { env, mark, torn, after: env.wire.slice(mark) };
 }
-const envelopeOf = (after) => after.filter((r) => r.xml !== undefined && !OF_RECORD.test(r.xml));
+const envelopeOf = (after) => after.filter((r) => r.xml !== undefined);
 const LOST = { at: 0, answer: async (req, sent, forward) => { await forward(req); throw cut(); } };
 const REFUSED = { at: 0, answer: async () => UNAVAILABLE() };
 

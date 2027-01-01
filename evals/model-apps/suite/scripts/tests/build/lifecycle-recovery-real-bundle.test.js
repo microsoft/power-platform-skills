@@ -22,7 +22,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
-const { takeCreationRecord, kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, deployedFeatures, diffContents, appUniqueName } = require('../helpers/lifecycle-harness.js');
+const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, deployedFeatures, diffContents, appUniqueName } = require('../helpers/lifecycle-harness.js');
 
 const spec = kitchenSinkSpec();
 
@@ -122,9 +122,7 @@ const ran = (step, label) => {
 // made is left and nothing the environment had is missing; by content, everything the environment had holds exactly what it held.
 function assertBackToSeed(env) {
   const { org, seed } = env;
-  // The solution's creation record is left as well: no teardown reads or removes it yet.
-  const { records, rest: now } = takeCreationRecord(org.inventory());
-  assert.equal(records.length, 1);
+  const now = org.inventory();
   assert.equal(env.builtPublisher.length, 1);
   assert.deepEqual(now.rows.publishers.filter((p) => !seed.rows.publishers.includes(p)), env.builtPublisher, 'the one row left that the environment did not have is the build\'s publisher');
   assert.deepEqual({ ...now, rows: { ...now.rows, publishers: now.rows.publishers.filter((p) => !env.builtPublisher.includes(p)) } }, seed, 'every other row is as it was before the build: no more, no fewer');
@@ -153,7 +151,7 @@ const FAILED_BUILD_WRITES = {
   'POST GlobalOptionSetDefinitions': 1, 'POST EntityDefinitions': 3, 'POST EntityDefinitions/Attributes': 17, 'POST InsertStatusValue': 1, // data model
   'POST EntityDefinitions/Keys': 1, 'POST CreateCustomerRelationships': 1, 'POST RelationshipDefinitions': 3, 'PUT EntityDefinitions': 2,
   'POST contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple': 1, 'POST contoso_tasks/Microsoft.Dynamics.CRM.CreateMultiple': 1, // sample data
-  'POST webresourceset': 3, // web resources: the script and the table icon; and the creation record, once the tables are made
+  'POST webresourceset': 2, // web resources: the script and the table icon
   'POST savedqueries': 3, 'PATCH savedqueries': 4, // views, and the default-view enrichment
   'POST savedqueryvisualizations': 1, // the chart
   'POST AddSolutionComponent': 6,

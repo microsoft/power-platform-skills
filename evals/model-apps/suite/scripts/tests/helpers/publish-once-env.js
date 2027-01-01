@@ -81,10 +81,7 @@ function environment({ createMakerSdk, observer } = {}) {
     harness: createLifecycleHarness(org, makeTempDir('publish-once-'), { ...(createMakerSdk ? { createMakerSdk } : {}), ...(observer ? { observer } : {}) }),
   };
 }
-// Without the publish of the solution's creation record (engine/build/writer/creation-record.js), which a build that creates something sends for it alone when it ends:
-// the one id here that is a version 8 UUID. A build sends it again for reasons of its own, which its own tests hold.
-const OF_RECORD = /^<importexportxml><webresources><webresource>\{[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}\}<\/webresource><\/webresources><\/importexportxml>$/;
-const publishesSince = (env, mark) => env.wire.slice(mark).filter((r) => r.xml !== undefined && !OF_RECORD.test(r.xml));
+const publishesSince = (env, mark) => env.wire.slice(mark).filter((r) => r.xml !== undefined);
 // How many times in a row the publish at `at` was sent: the same body, one send after another. The app's own publishes share a body, so
 // a later publish of the app is not counted as a re-send of an earlier one.
 const sendsInARow = (sent, at) => { let n = 1; while (sent[at + n] && sent[at + n].xml === sent[at].xml) n += 1; return n; };
@@ -133,4 +130,4 @@ function assertOwedStop(run, env, mark, which) {
   assert.match(run.halt.message, /it was not sent again/);
 }
 
-module.exports = { OF_RECORD, PUBLISH, answer, UNAVAILABLE, DEADLOCK, LOCKED, cut, PROTECTED, QUOTES_DEADLOCK, environment, publishesSince, sendsInARow, scopes, build, ORDER, SHAPES, assertOwedStop };
+module.exports = { PUBLISH, answer, UNAVAILABLE, DEADLOCK, LOCKED, cut, PROTECTED, QUOTES_DEADLOCK, environment, publishesSince, sendsInARow, scopes, build, ORDER, SHAPES, assertOwedStop };

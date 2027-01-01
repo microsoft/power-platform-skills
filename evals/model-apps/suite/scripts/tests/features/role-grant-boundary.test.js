@@ -9,6 +9,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { directWriterRoute, writesOf } = require('../helpers/direct-writer-route.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { withoutCreationRecord } = require('../helpers/creation-record-requests.js');
 const { SERVICE_ROLE_PRIVILEGES } = require('../helpers/fake-lifecycle-org.js');
 
 const REFUSED = 'ROLE_GRANT_UNAUTHORIZED';
@@ -886,9 +887,7 @@ function grantRequest({ method, path }) {
   const one = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=LogicalName,(MetadataId,)?Privileges$/.exec(path);
   return one ? `${one[2] ? 'definition' : 'prepare'} ${one[1]}` : undefined;
 }
-// The solution's creation record asks who the caller is too, for the organization, right before its first read of itself (by an id that is a version 8 UUID), or before the solution's id in a run without a solution step.
-const ofRecord = (q) => q !== undefined && /^\/webresourceset\([0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a/.test(q.path);
-const grantRequests = (sent) => sent.filter((q, i) => !(q.path === '/WhoAmI()' && sent.slice(i + 1, i + 4).some(ofRecord))).map(grantRequest).filter(Boolean);
+const grantRequests = (sent) => withoutCreationRecord(sent, (q) => ({ url: q.path, body: q.body })).map(grantRequest).filter(Boolean);
 const PERSONAS = ['Dispatcher', 'Planner', 'Auditor', 'Clerk', 'Driver'];
 const personasSpec = (names, extra = {}) => personaSpec({ personas: names.map((persona) => ({ persona, jobs: [{ name: 'Work', privileges: [{ entity: 'new_ticket', access: ['read'] }] }], ...(extra[persona] || {}) })) });
 const keysOf = (names) => names.map((n) => `grant:role:${n.toLowerCase()}@root/new_ticket/read=user`);
