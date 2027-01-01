@@ -337,6 +337,8 @@ async function dryRun(spec, opts, { run, callInputs, plan }) {
   if (canProbe) {
     try {
       await annotateLivePlan(plan, { spec, provision, warn: opts.warn, grants: { items: grantItems, approved: opts.authorizedRoleGrants, firstBuild: grantItems.length ? require('../grant-first-build.js').firstBuildRecord(callInputs.ports, { spec, environment: opts.env, workspaceDir: opts.workspaceDir }) : undefined } });
+      const missing = (spec.entities || []).filter((e) => e && e.existing === true && plan.some((p) => p.key && p.key.kind === 'table' && p.state === 'create' && p.key.entity === e.schemaName)).map((e) => e.schemaName);
+      if (missing.length && typeof opts.warn === 'function') opts.warn(require('../../features/tables/marked-tables.js').missingInPlan(missing));
     } catch (err) {
       // The plan itself is still worth printing; say the states are missing rather than implying
       // every item is a create.

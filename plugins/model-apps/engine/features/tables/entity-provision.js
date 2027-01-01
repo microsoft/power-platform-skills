@@ -2328,7 +2328,8 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     });
   }
 
-  // 2b. Tables -> columns (all types + customer) -> status reasons -> alternate keys.
+  // 2b. Tables -> columns (all types + customer) -> status reasons -> alternate keys. `marked`: the tables marked `existing: true`, once one was not found (marked-tables.js).
+  let marked = null;
   for (const e of spec.entities) {
     const logical = e.schemaName.toLowerCase();
     const textWarnings = schemaTextWarnings(warn, e, priorSchemaText?.[logical], resolvedLanguageCode);
@@ -2336,9 +2337,8 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     // probe may be resolved by the broad `findTables` read - safe for a plain-label entity, poisoning
     // for a localized one. See findExistingTable.
     const entityIsLocalized = entityHasLocalizedLabels(e);
-    const existingTable = await findExistingTable(provision, e.schemaName, {
-      hasLocalizedLabels: entityIsLocalized, includeKeys: !!(e.alternateKeys && e.alternateKeys.length),
-    });
+    let existingTable = marked?.has(logical) ? marked.get(logical) : await findExistingTable(provision, e.schemaName, { hasLocalizedLabels: entityIsLocalized, includeKeys: !!(e.alternateKeys && e.alternateKeys.length) });
+    if (!existingTable && apply && e.existing === true && !marked) existingTable = (marked = await require('./marked-tables.js').askMarkedAgain(spec, e, { createdTables, find: (name, how) => findExistingTable(provision, name, how), sleep, warn })).get(logical);
     // Every buildable column: all scalar types + Customer (a Lookup comes from a relationship).
     const buildable = (e.columns || []).filter((c) => SDK_COLUMN_TYPE[c.type || 'Text'] || c.type === 'Customer');
     // The new table's ordinary columns are created together, in ONE change set right after the table, when the SDK has

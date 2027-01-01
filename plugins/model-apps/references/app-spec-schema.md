@@ -567,7 +567,11 @@ required`.
                                           //   → IconMediumName). Prefer vectorIcon for the modern look.
   "existing": true,                       // optional — this table PRE-EXISTS (system table like
                                           //   account/contact, or a custom table owned elsewhere).
-                                          //   The build reuses it; teardown NEVER deletes it. System
+                                          //   The build reuses it. Where it is not there, the build
+                                          //   asks again, warns, and makes it: a downloaded app spec,
+                                          //   which marks every table, is built so in another
+                                          //   environment. Where it cannot be read, the build stops.
+                                          //   Teardown NEVER deletes it. System
                                           //   tables are auto-detected and skipped by teardown even
                                           //   without this flag — set it for a REUSED CUSTOM table
                                           //   you want protected from teardown. ALSO skips
