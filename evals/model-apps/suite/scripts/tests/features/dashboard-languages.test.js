@@ -556,8 +556,18 @@ test('a publish owed in German is sent by an English build whose account is show
   const { error, sent } = await d.tries({ as: ENGLISH });
   assert.deepEqual(sent, ['POST PublishXml']);
   // What it did cannot be read by this account: it is said so, and never taken for done by what the dashboard shows in English.
-  assert.match(String(error && error.message), /managed-publication-unconfirmed/);
+  assert.match(String(error && error.message), /managed-publication-unconfirmed.*run the build once as a user who reads language 1031, or set your own language to 1031/);
   assert.deepEqual([d.group().proofSchema, d.group().publication.state], ['dashboard-v1;1031', 'unconfirmed']);
+  // The next build by the same account says it too. One by a user who reads German confirms it, in whatever language it writes (and ends unfinished, as every
+  // build that only confirms an earlier publish does); then the first account's goes on.
+  const again = await d.tries({ as: ENGLISH });
+  assert.deepEqual([/reads language 1031/.test(String(again.error && again.error.message)), again.sent], [true, []]);
+  d.showEnglishAlone(false);
+  const german = await d.tries({ as: ENGLISH });
+  assert.deepEqual([german.error && german.error.code, german.sent, d.group().publication.state === 'unconfirmed'], ['publication-withheld', [], false]);
+  d.showEnglishAlone();
+  const then = await d.tries({ as: ENGLISH });
+  assert.deepEqual([then.error, then.sent, d.group().proofSchema], [null, [], 'dashboard-v1;1033']);
 });
 
 test('while a publish owed in German cannot be sent, an English build settles nothing: it stays owed in German, and the next build pays it', async () => {
