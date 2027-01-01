@@ -1681,7 +1681,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   A **business process flow's** delete answered HTTP 500 "There is no active transaction" (code `0x80040251`; the words alone when the body has no code) is sent again, up to three times on a
   growing wait, so the run does not stop at the flow; a re-send answered 404 reads as already gone. A **business rule's** (its definition's and its activated copy's) is sent again for the same
   answer, as often and as far apart (`engine/teardown/rule-delete.js`; live: 6 of 182 such deletes), but the row is read by its id first, since the answer does not say whether the delete ran: a
-  whole, empty answer is a delete that is done, and only a row still at the version it had is deleted again - one more read before each re-send, and one right after the answer where the teardown
+  whole, empty answer is a delete that is done, and only a row still at the version it had is deleted again, on that condition (`If-Match`, through the session's client; a 412 is a changed rule) - one more read before each re-send, and one right after the answer where the teardown
   switched the rule off itself, which changes its version. A changed rule, or a read that does not say, leaves the failure as it was. No other step and no other 500 is sent again.
   Only a table the run would have deleted is kept this way — a reused (`existing: true`) or system table
   keeps its own skip reason, and what hangs on one is sent as it always was. Nothing else re-sends a failed rule delete (a 500 does not

@@ -6,9 +6,12 @@
 //   GET /workflows?$select=workflowid,statecode&$filter=workflowid eq <id>
 //   -> { "value": [ { "@odata.etag": "W/\"4412345\"", "workflowid": "<id>", "statecode": 0 } ] }   there, at that version
 //   -> { "value": [] }                                                                            gone: the delete is done
-// and sent again only when it is at the version it had. That version is the one the step found it with; where the step switched the rule off first, which changes the
+// and sent again only when it is at the version it had, and on that condition (`If-Match`), so that a save between the read and the re-send is not deleted with the
+// rule: Dataverse answers that 412. The first delete is the SDK's, which takes no condition; the re-send goes through the session's own client, as the conditional
+// delete of an app does (features/app/app-sitemap-dangling.js). That version is the one the step found it with; where the step switched the rule off first, which changes the
 // rule and its copy, it is read right after the answer. A rule somebody saved or switched on meanwhile, and a read that does not say, leave the failure as it was.
 const { requestClientOf } = require('../transport/dataverse-requests.js');
+const { serviceFailure } = require('../transport/retry-policy.js');
 const { odataGuid } = require('../contract/odata-guid.js');
 const { errMsg } = require('../support/err-msg.js');
 
@@ -28,6 +31,17 @@ async function readAgain(sdk, id) {
   return row.statecode === 0 ? { version } : { why: CHANGED }; // a running rule is switched off before its delete, and its copy with it
 }
 
+// The re-send. 204 is done, and so is 404: the row is gone. 412 { "error": { "code": "0x80060882", ... } }: it is no longer at `version`.
+async function deleteAtVersion(sdk, id, version, stop) {
+  const client = requestClientOf(sdk);
+  const path = `/workflows(${odataGuid(id)})`;
+  const { status, body } = await client.delete(path, { headers: { 'If-Match': version } });
+  if (status === 204 || status === 404) return undefined;
+  if (status === 412) throw stop(CHANGED);
+  const answered = body && body.error;
+  throw serviceFailure(`HTTP ${status} from ${client.apiUrl(path)}${answered && answered.message ? `: ${answered.message}` : ''}`, { status, answered });
+}
+
 /**
  * @param {object} sdk
  * @param {{ id: string, version?: string }} item `version`: the version the step found the row with, when nothing the step did has changed it
@@ -35,12 +49,14 @@ async function readAgain(sdk, id) {
  */
 async function deleteRuleRow(sdk, item, { wait, isLost, resends }) {
   let { version } = item;
+  let lost = null; // the answer the delete is sent again for
+  const stop = (why, sent = 'sent') => Object.assign(new Error(`${errMsg(lost).replace(/\.?\s*$/, '.')} It was not ${sent} again: ${why}.`), { code: lost.code, statusCode: lost.statusCode, cause: lost });
   for (let resend = 0; ; resend += 1) {
     try {
-      return await sdk.deleteRecord('workflow', item.id);
+      return await (lost ? deleteAtVersion(sdk, item.id, version, (why) => stop(why, 'deleted')) : sdk.deleteRecord('workflow', item.id));
     } catch (failed) {
       if (resend >= resends || !isLost(failed)) throw failed;
-      const stop = (why) => Object.assign(new Error(`${errMsg(failed).replace(/\.?\s*$/, '.')} It was not sent again: ${why}.`), { code: failed.code, statusCode: failed.statusCode, cause: failed });
+      lost = failed;
       if (!version) {
         const now = await readAgain(sdk, item.id);
         if (now.gone) return undefined;

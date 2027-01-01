@@ -1,7 +1,8 @@
 'use strict'; // @test area=teardown layer=root kind=behaviour
 // REAL-BUNDLE tests of a business rule's delete that Dataverse answers HTTP 500 `0x80040251` "There is no active transaction" (live: 6 of 182 deletes of a rule's
 // rows, and the same delete sent again worked). One such answer used to end the teardown with the rule's table and the solution kept. The answer does not say
-// whether the delete ran, so the row is read again before every re-send: gone is done, and a row that somebody changed meanwhile is left alone.
+// whether the delete ran, so the row is read again before every re-send: gone is done, and a row that somebody changed meanwhile is left alone - also one changed
+// after that read, since the re-send is conditional on the version it read.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createFakeDataverse } = require('../helpers/fake-dataverse.js');
@@ -23,25 +24,31 @@ const list = (value, more = {}, status = 200) => ({ status, headers: {}, body: {
 
 // `deletes[id]`: what the next deletes of that row answer, before they do anything; `{ done: true }` runs the delete and answers LOST all the same. `active`: whether
 // the rule runs, with its activated copy. `reread(id, nth, rows)`: an answer of its own for the nth read of one row by its id; it may change the row first.
-async function world({ deletes = {}, active = true, reread = () => null } = {}) {
+// `race(id, nth, rows)`: runs right before the nth delete of a row is looked at.
+async function world({ deletes = {}, active = true, reread = () => null, race = () => {} } = {}) {
   const fake = createFakeDataverse({ entities: { new_order: { attributes: { new_name: 'String' } } } });
   const rows = new Map([[RULE, { type: 1, statecode: active ? 1 : 0, version: 10 }], ...(active ? [[COPY, { type: 2, statecode: 1, version: 20, _parentworkflowid_value: RULE }]] : [])]);
   const state = { rows, table: true, sent: [], waits: [] };
   const reads = {};
+  const asked = {};
   const shown = ([workflowid, { version, ...row }]) => ({ '@odata.etag': `W/"${version}"`, workflowid, ...row });
-  const answer = (method, url, body) => {
+  const answer = (method, url, body, options) => {
     const at = decodeURIComponent(url.replace(/\+/g, ' ')).replace(/^.*\/api\/data\/v[\d.]+/, '');
-    state.sent.push(`${method} ${at.replaceAll(RULE, '<rule>').replaceAll(COPY, '<copy>')}`);
+    const held = options && options.headers && options.headers['If-Match'];
+    state.sent.push(`${method} ${at.replaceAll(RULE, '<rule>').replaceAll(COPY, '<copy>')}${held ? ` if ${held}` : ''}`);
     const id = (/^\/workflows\(([0-9a-f-]{36})\)/.exec(at) || [])[1];
     if (id && method === 'PATCH') {
       for (const [key, row] of rows) if (key === id || row._parentworkflowid_value === id) { Object.assign(row, body); row.version += 1; }
       return { status: 204, headers: {}, body: {} };
     }
     if (id && method === 'DELETE') {
+      asked[id] = (asked[id] || 0) + 1;
+      race(id, asked[id], rows);
       const own = (deletes[id] || []).shift();
       if (own && !own.done) return own;
       const had = rows.get(id);
       if (!had) return odata(404, '0x80040217', `Entity 'workflow' With Id = ${id} Does Not Exist`);
+      if (held && held !== `W/"${had.version}"`) return odata(412, '0x80060882', "The version of the existing record doesn't match the RowVersion property provided.");
       if (had.type === 2 && rows.has(had._parentworkflowid_value)) return odata(405, '0x80040227', 'Cascade Delete failed due to cascade restrict relation.');
       rows.delete(id);
       return own ? LOST : { status: 204, headers: {}, body: {} };
@@ -57,7 +64,7 @@ async function world({ deletes = {}, active = true, reread = () => null } = {}) 
     return null;
   };
   const httpClient = { ...fake.httpClient };
-  for (const verb of ['get', 'delete']) httpClient[verb] = async (url, options) => answer(verb.toUpperCase(), url) || fake.httpClient[verb](url, options);
+  for (const verb of ['get', 'delete']) httpClient[verb] = async (url, options) => answer(verb.toUpperCase(), url, undefined, options) || fake.httpClient[verb](url, options);
   httpClient.patch = async (url, body, options) => answer('PATCH', url, body) || fake.httpClient.patch(url, body, options);
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('teardown-rule-')), instanceUrl: ENV, httpClient });
   await sdk.initWorkspace();
@@ -65,7 +72,7 @@ async function world({ deletes = {}, active = true, reread = () => null } = {}) 
   const delay = global.setTimeout;
   global.setTimeout = (fn, ms, ...rest) => { if (ms >= 1000 && ms <= 4000) state.waits.push(ms); return delay(fn, ms >= 1000 && ms <= 4000 ? 0 : ms, ...rest); };
   try { state.result = await runTeardown(SPEC, { apply: true }, { sdk, emit: () => {} }); } finally { global.setTimeout = delay; }
-  state.ofRules = state.sent.filter((line) => line.includes('/workflows(') || /workflowid eq <(rule|copy)>/.test(line)).map((line) => line.replace(/^GET .*workflowid eq (<\w+>).*$/, 'read $1').replace(/^(\w+) \/workflows\((<\w+>)\).*$/, '$1 $2'));
+  state.ofRules = state.sent.filter((line) => line.includes('/workflows(') || /workflowid eq <(rule|copy)>/.test(line)).map((line) => line.replace(/^GET .*workflowid eq (<\w+>).*$/, 'read $1').replace(/^(\w+) \/workflows\((<\w+>)\).*?( if .*)?$/, (_, method, row, held = '') => `${method} ${row}${held}`));
   return state;
 }
 const finished = (s) => assert.deepEqual([s.result.errors, s.rows.size, s.table], [[], 0, false], JSON.stringify(s.sent, null, 1));
@@ -87,20 +94,20 @@ test('REAL BUNDLE: a teardown whose rule deletes are answered reads and sends no
 test('REAL BUNDLE: the delete of a rule answered "no active transaction" is sent again once the rule is read unchanged, and the run finishes', async () => {
   const s = await world({ deletes: { [RULE]: [LOST] } });
   finished(s);
-  assert.deepEqual(s.ofRules, ['PATCH <rule>', 'DELETE <rule>', 'read <rule>', 'read <rule>', 'DELETE <rule>', 'DELETE <copy>']);
+  assert.deepEqual(s.ofRules, ['PATCH <rule>', 'DELETE <rule>', 'read <rule>', 'read <rule>', 'DELETE <rule> if W/"11"', 'DELETE <copy>']);
   assert.deepEqual(s.waits, [1000]);
 });
 
 test('REAL BUNDLE: a rule that is not running needs one read, since its version was read with it', async () => {
   const s = await world({ active: false, deletes: { [RULE]: [LOST] } });
   finished(s);
-  assert.deepEqual(s.ofRules, ['DELETE <rule>', 'read <rule>', 'DELETE <rule>']);
+  assert.deepEqual(s.ofRules, ['DELETE <rule>', 'read <rule>', 'DELETE <rule> if W/"10"']);
 });
 
 test('REAL BUNDLE: so is the delete of its activated copy', async () => {
   const s = await world({ deletes: { [COPY]: [LOST, LOST] } });
   finished(s);
-  assert.deepEqual(s.ofRules, ['PATCH <rule>', 'DELETE <rule>', 'DELETE <copy>', 'read <copy>', 'read <copy>', 'DELETE <copy>', 'read <copy>', 'DELETE <copy>']);
+  assert.deepEqual(s.ofRules, ['PATCH <rule>', 'DELETE <rule>', 'DELETE <copy>', 'read <copy>', 'read <copy>', 'DELETE <copy> if W/"21"', 'read <copy>', 'DELETE <copy> if W/"21"']);
   assert.deepEqual(s.waits, [1000, 2000]);
 });
 
@@ -114,7 +121,7 @@ test('REAL BUNDLE: a delete that ran although it was answered so is done: nothin
 test('REAL BUNDLE: it is sent four times at most, and the step then fails as it did', async () => {
   const s = await world({ deletes: { [RULE]: [LOST, LOST, LOST, LOST, LOST] } });
   stopped(s);
-  assert.equal(s.ofRules.filter((line) => line === 'DELETE <rule>').length, 4);
+  assert.equal(s.ofRules.filter((line) => line.startsWith('DELETE <rule>')).length, 4);
   assert.deepEqual(s.waits, [1000, 2000, 4000]);
   assert.equal(s.rows.size, 2);
 });
@@ -133,10 +140,33 @@ for (const [what, options, words] of [
   test(`REAL BUNDLE: a rule is not deleted again when the read before it does not show it unchanged: ${what}`, async () => {
     const s = await world({ deletes: { [RULE]: [LOST] }, ...options });
     stopped(s, words);
-    assert.equal(s.ofRules.filter((line) => line === 'DELETE <rule>').length, 1);
+    assert.equal(s.ofRules.filter((line) => line.startsWith('DELETE <rule>')).length, 1);
     assert.equal(s.rows.has(RULE), true);
   });
 }
+
+// Between the read and the re-send: the condition holds what the read cannot.
+test('REAL BUNDLE: a rule saved after the read and before the re-send is not deleted, and the step says why', async () => {
+  const s = await world({ deletes: { [RULE]: [LOST] }, race: (id, nth, rows) => { if (id === RULE && nth === 2) rows.get(RULE).version = 99; } });
+  assert.deepEqual(s.result.errors.map((e) => e.step), ['business rule "Lock closed orders" (new_order)']);
+  assert.match(s.result.errors[0].message, /There is no active transaction.* not deleted again: the rule was changed meanwhile/);
+  assert.deepEqual([s.rows.has(RULE), s.rows.has(COPY), s.table], [true, true, true]);
+  assert.deepEqual(s.ofRules.slice(-2), ['read <rule>', 'DELETE <rule> if W/"11"'], 'and it is not sent a third time');
+});
+
+test('REAL BUNDLE: a rule that somebody else deleted after the read is gone, and the run goes on', async () => {
+  const s = await world({ deletes: { [RULE]: [LOST] }, race: (id, nth, rows) => { if (id === RULE && nth === 2) rows.delete(RULE); } });
+  finished(s);
+});
+
+test('REAL BUNDLE: another answer to the re-send fails the step with its own words, and is not sent again', async () => {
+  for (const [answer, words] of [[odata(403, '0x80040220', 'Principal user is missing prvDeleteWorkflow privilege'), /HTTP 403 .*prvDeleteWorkflow/], [{ status: 202, headers: {}, body: {} }, /HTTP 202/]]) {
+    const s = await world({ deletes: { [RULE]: [LOST, answer] } });
+    assert.match(s.result.errors[0].message, words);
+    assert.equal(s.ofRules.filter((line) => line.startsWith('DELETE <rule>')).length, 2);
+    assert.equal(s.table, true);
+  }
+});
 
 test('REAL BUNDLE: every other answer to the delete of a rule is sent once, and nothing is read for it', async () => {
   for (const answer of [odata(500, '0x80040216', 'An unexpected error occurred.'), odata(500, '0x80044150', LOST.body.error.message), odata(503, '0x80040251', LOST.body.error.message), odata(400, '0x80040251', LOST.body.error.message)]) {
