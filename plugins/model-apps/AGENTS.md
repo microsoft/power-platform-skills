@@ -1044,7 +1044,10 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     deleted and made again, no name) compare their whole parent.
   - The refused run never takes the edited copy away: the build of another app that looked for records just before this one was written still meets it when it reads the
     shared default view (`LOCAL_EDITS_WOULD_BE_LOST`), stops there and then finds the record. The SDK reads, edits and saves a default view in one call, so there is no place
-    in between for a second look. What is left: a build in that call while ANOTHER run takes the copy (it has to be refused, stop, be started again and reach its views meanwhile).
+    in between for a second look. What is left: a build in that call while ANOTHER run takes the copy (it has to be refused, stop, be started again and reach its views meanwhile);
+    and two builds that both want the columns as they are: the refused one's copy has no edit, so it protects nothing, and the other saves its columns over a change made before its read, as a single
+    build without a conflict does (2.31.1 too; seen live with two unchanged rebuilds at once). The refused build's stop then says so, and does not promise that the change stays.
+  - A run can end after it moved a copy away and before it fetched the server's. So a waiting artifact is fetched before its copy is compared (`readWaitingView`; the app's steps fetch first anyway).
   - An unchanged build saves a default view's columns too. Refused, its copy holds no edit and the SDK has replaced it: the record then says that these columns were there (`unchanged`).
   - What keeps a default view as it is, is `"enrichDefaultViews": false` on its table (the spec has no place for a width), and the stop says so (`keep`). The record goes then (`leaveDefaultViews`).
   - Two apps in one folder can share a view: the copy is moved by a rename and judged afterwards, never compared and then overwritten.

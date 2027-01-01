@@ -164,8 +164,12 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
       gone() { for (const { name } of store.list(type, id)) store.remove(name); },
       async refused(error, written = '') {
         // Where it cannot be written down, the copy that stays says the same: the next run takes it as it takes one an older version left.
-        const local = await writeDown(sdk, type, id, about, unchanged).catch(() => null);
-        return new BuildHalt(`Run the same command again: it reads the other change, and stops before it saves if it would undo any of it. ${label(local ? local.name : undefined)} was not saved, because it was changed by someone else or by another build between this build's read and its save${written} (HTTP 412).`, { phase: 'push', code: 'version-conflict', recoverable: true, cause: error, retry: RETRY.NEVER });
+        let own = true;
+        const local = await writeDown(sdk, type, id, about, unchanged && ((copy) => { own = false; return unchanged(copy); })).catch(() => null);
+        // A copy with an edit in it also stops another build of the folder that is at the same artifact now. One without protects nothing, so nothing is promised.
+        const next = own ? 'it reads the other change, and stops before it saves if it would undo any of it' : 'it reads the view as it is then';
+        const open = own ? '' : ' This build had no change of its own there, so another build in this folder that runs at the same time can still save its own columns over the other change.';
+        return new BuildHalt(`Run the same command again: ${next}. ${label(local ? local.name : undefined)} was not saved, because it was changed by someone else or by another build between this build's read and its save${written} (HTTP 412).${open}`, { phase: 'push', code: 'version-conflict', recoverable: true, cause: error, retry: RETRY.NEVER });
       },
     });
   }

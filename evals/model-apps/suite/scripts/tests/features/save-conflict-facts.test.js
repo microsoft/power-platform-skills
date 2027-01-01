@@ -52,7 +52,7 @@ test('what somebody cleared or took out stays so: another value, or another plac
 test('the place of an entry is a value of its own: another group, back again, its neighbours, and being there at all', () => {
   const moved = app([group('g1', entry('b')), group('g2', entry('c'), entry('a'))]);
   assert.deepEqual(lost('app', BASE, BASE, moved, moved), []);
-  assert.deepEqual(lost('app', BASE, BASE, moved, BASE), ['server: the navigation entry "a"', 'server: the order in the group "g2"', 'server: the order in the group "g1"']);
+  assert.deepEqual(lost('app', BASE, BASE, moved, BASE), ['server: the navigation entry "a"']);
   // Moved and renamed there: two changes, and both are printed.
   const renamed = app([group('g1', entry('b')), group('g2', entry('c'), entry('a', 'Theirs'))]);
   assert.deepEqual(lost('app', BASE, BASE, renamed, BASE).slice(0, 2), ['server: the navigation entry "a": title', 'server: the navigation entry "a"']);
@@ -64,13 +64,16 @@ test('the place of an entry is a value of its own: another group, back again, it
   const appended = app([group('g1', entry('a'), entry('b'), entry('new')), group('g2', entry('c'))]);
   assert.deepEqual(lost('app', BASE, BASE, added, appended), ['server: the order in the group "g1"'], 'there, and in another place');
   const removed = app([group('g1', entry('a')), group('g2', entry('c'))]);
-  assert.deepEqual(lost('app', BASE, BASE, removed, BASE), ['server: the navigation entry "b"', 'server: the order in the group "g1"']);
+  assert.deepEqual(lost('app', BASE, BASE, removed, BASE), ['server: the navigation entry "b"']);
   assert.match(JSON.stringify(lostChanges('app', { base: BASE, local: BASE, server: removed, wanted: BASE })[0]), /"was":"in the group \\"g1\\"","theirs":"not there","wanted":"in the group/);
 });
 
 test('a column put in between two others is a change, and so is its width', () => {
   const [base, between] = [view('name', 'created'), view('name', 'phone', 'created')];
   assert.deepEqual(lost('view', base, base, between, view('name', 'created', 'phone')), ['server: the order in the view']);
+  // The order is of what both have: a column that came or went is said as that, and turned nothing round.
+  assert.deepEqual(lost('view', view('name', 'phone'), view('name', 'phone'), view('name'), view('name', 'phone')), ['server: the column phone']);
+  assert.deepEqual(lost('view', view('name', 'note', 'phone'), view('name', 'note', 'phone'), view('note', 'name'), view('name', 'note', 'phone')), ['server: the column phone', 'server: the order in the view']);
   assert.deepEqual(lost('view', base, base, between, between), []);
   const wide = structuredClone(base);
   wide.columns[0].width = 300;

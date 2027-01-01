@@ -81,24 +81,31 @@ async function enrichTableDefaultViews(sdk, logical, cols, run) {
   }
 }
 
+// The server's copy of a default view a conflict is waiting for, with an edit an earlier run left in the workspace written down first: this run replaces the whole list of
+// columns. Also where there is no copy: a run that ended after it had moved one away left none. Answers false when the view is gone.
+async function readWaitingView(sdk, logical, id, guard, conflicts) {
+  try {
+    await familiesOf(sdk).session.fetchArtifact('view', id);
+  } catch (error) {
+    if (await conflicts.takeView(error, logical)) return true;
+    // Dataverse's own "does not exist" only: HTTP 404 with { "error": { "code": "0x80040217", "message": "savedquery With Id = ... Does Not Exist" } }.
+    // https://learn.microsoft.com/power-apps/developer/data-platform/reference/web-service-error-codes
+    if (!error || error.statusCode !== 404 || serviceCodeOf(error) !== '0x80040217') throw error;
+    guard.gone();
+    return false;
+  }
+  // The fetch keeps a copy that was edited while the server has not moved.
+  await conflicts.takeViewCopy(id, logical);
+  return true;
+}
+
 // The save of ONE default view a conflict is waiting for. The SDK's own enrichment reads, edits and saves in one call, so nothing could look at what
 // it is about to save; this makes the same edit (the whole list of columns, as that call does) and asks first (engine/features/app/save-conflict.js).
 // Answers the record of it, as the SDK's enrichment answers one, or null when the view is gone or holds the columns already. A save whose outcome is not
 // known, or that the workspace did not record, holds the table exactly as the enrichment's own does, and leaves the conflict waiting.
 async function saveWaitingView(sdk, logical, id, cols, run) {
   const guard = run.conflicts.defaultView(id, logical, cols);
-  try {
-    await familiesOf(sdk).session.fetchArtifact('view', id);
-  } catch (error) {
-    if (await run.conflicts.takeView(error, logical)) return saveWaitingView(sdk, logical, id, cols, run);
-    // Dataverse's own "does not exist" only: HTTP 404 with { "error": { "code": "0x80040217", "message": "savedquery With Id = ... Does Not Exist" } }.
-    // https://learn.microsoft.com/power-apps/developer/data-platform/reference/web-service-error-codes
-    if (!error || error.statusCode !== 404 || serviceCodeOf(error) !== '0x80040217') throw error;
-    guard.gone();
-    return null;
-  }
-  // The fetch keeps a copy that was edited while the server has not moved. Written down first: the whole list of columns is replaced below.
-  await run.conflicts.takeViewCopy(id, logical);
+  if (!(await readWaitingView(sdk, logical, id, guard, run.conflicts))) return null;
   const { columns } = await familiesOf(sdk).session.getArtifact('view', id);
   await sdk.updateElement('view', id, '/columns', cols);
   try {
@@ -128,10 +135,10 @@ async function saveWaitingView(sdk, logical, id, cols, run) {
 /**
  * A table whose default views this build leaves alone: an edit an earlier build could not save is not made any more, and no record of it has to wait. Says what it was.
  */
-async function leaveDefaultViews(logical, conflicts) {
+async function leaveDefaultViews(sdk, logical, conflicts) {
   for (const id of conflicts.waitingViews(logical)) {
     const guard = conflicts.defaultView(id, logical);
-    await conflicts.takeViewCopy(id, logical);
+    if (!(await readWaitingView(sdk, logical, id, guard, conflicts))) continue;
     await guard.check();
     guard.settled();
   }

@@ -143,8 +143,10 @@ function lostChanges(type, states) {
       const kind = KINDS[fact];
       lost.set(kind === 'own' ? `own ${key} ${member}` : `${kind} ${key}`, { kind, key, member });
     };
-    for (const [id, fact] of theirs.facts) if (!base.facts.has(id) && !wanted.facts.has(id)) note(fact);
-    for (const [id, fact] of base.facts) if (!theirs.facts.has(id) && wanted.facts.has(id)) note(fact);
+    // The order is compared over the entries both have in that parent: one that came, went or moved is said as that.
+    const both = ([fact, parent, ...pair]) => fact !== 'before' || pair.every((key) => [theirs, wanted].every((state) => state.at.has(key) && state.at.get(key).parent === parent));
+    for (const [id, fact] of theirs.facts) if (!base.facts.has(id) && !wanted.facts.has(id) && both(fact)) note(fact);
+    for (const [id, fact] of base.facts) if (!theirs.facts.has(id) && wanted.facts.has(id) && both(fact)) note(fact);
     // An entry that came or went as a whole is one thing. What a moved one holds is said on its own: it may be lost as well.
     for (const [about, { kind, key }] of lost) {
       if (kind === 'own' && lost.has(`in ${key}`) && (!theirs.at.has(key) || (!base.at.has(key) && !wanted.at.has(key)))) lost.delete(about);

@@ -103,7 +103,7 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
     for (const e of spec.entities || []) {
       const logical = e.schemaName.toLowerCase();
       if (!enrichesDefaultViews(spec, e)) {
-        if (conflicts.waitingViews(logical).length) await leaveDefaultViews(logical, conflicts);
+        if (conflicts.waitingViews(logical).length) await leaveDefaultViews(provision, logical, conflicts);
         continue;
       }
       const cols = defaultViewColumns(spec, e);

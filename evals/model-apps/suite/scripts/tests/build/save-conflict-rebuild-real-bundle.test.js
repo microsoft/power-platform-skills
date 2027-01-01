@@ -216,7 +216,11 @@ test('a build that changes nothing is refused at a default view as well, and the
   let view = null;
   const layout = () => at.org.rowsOf('savedqueries').get(view).data.layoutxml;
   at.meet(DEFAULT_VIEW, (id) => { view = id; return at.other(`/savedqueries(${id})`, { layoutxml: layout().replace(/width="\d+"/, 'width="333"') }); });
-  refused(await at.build(spec()));
+  const first = await at.build(spec());
+  refused(first);
+  // Nothing of this build's own is in the copy, so nothing there stops another build of the folder that is at this view too: no promise that it does.
+  assert.doesNotMatch(first.message, /stops before it saves/);
+  assert.match(first.message, /This build had no change of its own there, so another build in this folder that runs at the same time can still save its own columns over the other change/);
   assert.equal(at.records().length, 1);
   const stop = await at.build(spec());
   assert.equal(stop && stop.code, 'save-conflict', stop && stop.stack);
@@ -316,6 +320,27 @@ test('an edit made by hand in the folder is never thrown away without a word', a
   assert.equal(await at.build(spec({ app: { description: 'Theirs.' } })), null);
   assert.match(at.dropped().join(), /- the app: description: "By hand\."/);
   assert.deepEqual(at.records(), []);
+});
+
+test('a run that ended after it had moved the edited copy away and before it read the server\'s: every later run reads it, and finishes', async () => {
+  const left = spec();
+  left.entities[0].enrichDefaultViews = false;
+  const one = spec({ group: 'Counter' });
+  for (const [which, folder, next] of [[DEFAULT_VIEW, 'views', left], [DEFAULT_VIEW, 'views', spec()], [NAVIGATION, 'apps', one], [HEADER, 'apps', spec({ app: { description: 'Ours.' } })]]) {
+    for (const aside of [false, true]) {
+      const at = world();
+      if (which !== DEFAULT_VIEW) assert.equal(await at.build(spec()), null);
+      let id = null;
+      at.meet(which, (row) => { id = which === DEFAULT_VIEW ? row : at.app().appmoduleid; return which === DEFAULT_VIEW ? at.other(`/savedqueries(${row})`, { description: 'Theirs.' }) : which === HEADER ? at.touchApp('One.')() : at.saveMap()(row); });
+      refused(await at.build(which === DEFAULT_VIEW ? spec() : next));
+      const copy = path.join(at.folder, folder, `${id}.json`);
+      if (aside) fs.renameSync(copy, path.join(at.folder, 'save-conflicts', `${folder === 'views' ? 'view' : 'app'}.${id}.${randomUUID()}.copy`)); else fs.unlinkSync(copy);
+      const stop = await at.build(next);
+      assert.equal(stop, null, `${which}, ${next === left ? 'default views left alone' : 'the same command'}: ${stop && stop.stack}`);
+      assert.deepEqual([at.records(), fs.existsSync(copy)], [[], true]);
+      assert.equal(await at.build(next), null);
+    }
+  }
 });
 
 test('a record that cannot be used stops the save and names the file', async () => {
