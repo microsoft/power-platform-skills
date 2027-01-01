@@ -96,7 +96,7 @@ const { createPageOwnershipRecords } = require('../state/page-ownership-records.
 const { takePorts } = require('../support/required-ports.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../features/app/app-sitemap-dangling.js');
 const { guardedHandlers, tableProvenGone, goneTables, findStep, stillGone, foundAfterAll, pinnedFormGone } = require('./guarded.js');
-const { restoreStockMainForm } = require('./stock-main-form.js'); const { deleteRuleRow } = require('./rule-delete.js');
+const { restoreStockMainForm } = require('./stock-main-form.js'); const deleteRuleRow = (...args) => require('./rule-delete.js').deleteRuleRow(...args); // only a teardown with a business rule loads it
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
 // alias because it is part of this module's exported (and unit-tested) surface.

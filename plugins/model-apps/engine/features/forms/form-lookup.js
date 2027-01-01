@@ -5,7 +5,6 @@ const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(v
 const { FORM_TYPE_CODE, FORM_GUID_RE } = require('../../contract/app-spec.js');
 const { odataLit } = require('../../contract/odata.js');
 const { refusal } = require('../../support/refusal.js');
-const { hasMoreOf } = require('../../support/query-completeness.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // Resolve the id of an EXISTING deployed form to reconcile, disambiguating by TYPE (form names are unique
@@ -29,7 +28,7 @@ async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent
     // (the pin stays in the spec), silently accumulating duplicate forms. Fail loud instead.
     // `pinNotThere(formId)` (the teardown, which makes nothing) is asked for a second answer, by the row's saved layer: a pinned form an earlier run deleted
     // is then null, nothing to delete, as a form found by its name is. No other form is looked for in its place.
-    if (!row && pinNotThere && Array.isArray(rows) && hasMoreOf(rows) !== true && (await pinNotThere(def.formId)) === true) return null;
+    if (!row && pinNotThere && Array.isArray(rows) && require('../../support/query-completeness.js').hasMoreOf(rows) !== true && (await pinNotThere(def.formId)) === true) return null;
     if (!row) throw refusal(`form "${def.name}": pinned formId ${def.formId} does not exist on this environment \u2014 remove the pin to create a new form, or correct the id`);
     // The pin must point at the SAME (table, type, name) the spec intends. reconcileForm blindly pushes the
     // spec layout onto whatever id it gets, so a wrong pin (a Quick View id under formType:"Main", a form on

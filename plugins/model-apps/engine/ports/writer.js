@@ -107,7 +107,7 @@ const WRITER_OPTIONAL_PORTS = Object.freeze({
   // open({ workspaceDir, environment, solution, app, solutionId?, create?, end? }) -> { note(table, { id, rows }), end(), read() }, or undefined where the workspace
   // keeps none and neither `create` nor `end` asks for one: the tables this app's first build made (engine/state/first-build-tables.js). A host without it asks.
   firstBuildTables: Object.freeze(['open']),
-  // open({ workspaceDir, environment, solution, app }) -> { clear(), keep(rules), read() }: the business rules this environment cannot host, for a later verify
+  // open({ workspaceDir, environment, solution, app, clear? }) -> { clear(), keep(rules), read() }, or undefined where `clear` finds no record to empty: the business rules this environment cannot host, for a later verify
   // (engine/state/unavailable-rules.js). A host without it keeps none.
   unavailableRules: Object.freeze(['open']),
 });

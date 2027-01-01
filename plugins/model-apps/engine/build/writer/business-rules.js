@@ -209,7 +209,7 @@ async function businessRulesPhase(callInputs, attemptState) {
     // A rule that already existed is not a create - it proves nothing about what the member does now. Nor is a declared rule this run
     // adopted, or one an earlier run created that this run only proved: only a create this invocation sent and saw answered counts.
     let businessRulesCreated = 0, businessRulesSwitchedOff = false;
-    const leftOut = require('../../state/unavailable-rules.js').keepLeftOut(ports, { spec, opts, sol, skipped: result.skipped.businessRules }); // also kept for a later verify, which cannot ask
+    const leftOut = !(spec.businessRules || []).length && !(ports.unavailableRules && ports.unavailableRules.open({ workspaceDir: ports.leases.workspaceOf(opts), clear: true })) ? null : require('../../state/unavailable-rules.js').keepLeftOut(ports, { spec, opts, sol, skipped: result.skipped.businessRules }); // also kept for a later verify, which cannot ask
     // A rule is skipped only for this ONE reason; anything else still halts. Matching is on the
     // SDK's documented `code`, never on `err.name` - the bundle is minified, so the class name is a
     // rebuild-unstable string (`Xe`, which is really the base SdkError), and matching it would
