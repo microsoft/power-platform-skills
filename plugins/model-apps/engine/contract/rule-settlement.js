@@ -304,7 +304,7 @@ function recordFor(node, column, operator) {
 
 /**
  * One literal as it is sent: { code, text }, `note` when the maker should know something about it, and `problem` when its text is no
- * value of the column - the build does not create a rule with such a value (unfitValue). `refused` is the same for a value no version ever
+ * value of the column - the build does not create a rule with such a value (unfitValue). `stops` is the same for an operator, and `refused` for a value no version ever
  * created a rule with: the spec check stops at it.
  * @param {object} node - a condition, a SetFieldValue / SetDefaultValue action or an apply-action
  * @param {{type: string|null}|undefined} column - its column (declaredColumnTypes); undefined when nothing is known of it
@@ -317,6 +317,10 @@ function literalFor(node, column, operator) {
   if (RECORD_COLUMNS.has(type)) return recordFor(node, column, operator);
   if (authored.record) return { ...authored, refused: `the column holds ${(columnValuesOf(type) || { words: `what a ${type} column holds` }).words}, not a record` };
   const values = columnValuesOf(type);
+  // A choice, a state and a status are only ever compared for equality: the SDK refuses a rule that does anything else with one.
+  if (operator !== null && !EQUALITY.includes(operator) && ['10', '12', '13'].includes(values ? values.code : authored.code)) {
+    return { ...authored, stops: `'${operator}' does not work on a choice: use Equals, DoesNotEqual, ContainsData or DoesNotContainData` };
+  }
   if (!values) {
     return { ...authored, note: `which type of value a ${type} column needs here is not known, so the value is sent as ${node.dataType ? `dataType "${node.dataType}" says` : 'text'}. If it does not fit, records of the table can not be saved while the rule is on: create one record after the build to check` };
   }
@@ -343,10 +347,10 @@ function ruleValues(rule, columns) {
 
 /** Why this rule cannot be created with these literals (ruleValues): its first value that is none of its column's, or null. A rule that is there already is never asked. */
 function unfitValue(rule, literalOf) {
-  const bad = ruleLiterals(rule).find(({ node }) => literalOf(node).problem || literalOf(node).refused);
+  const bad = ruleLiterals(rule).find(({ node }) => literalOf(node).problem || literalOf(node).refused || literalOf(node).stops);
   if (!bad) return null;
-  const { problem, refused } = literalOf(bad.node);
-  return refused ? `${bad.what}: ${refused}` : `${bad.what}: "${bad.node.value}" ${problem}. Nothing of this rule was sent: as it is, no record of ${lc(rule.entity)} could be saved while the rule is on`;
+  const { problem, refused, stops } = literalOf(bad.node);
+  return !problem ? `${bad.what}: ${refused || stops}. Nothing of this rule was sent` : `${bad.what}: "${bad.node.value}" ${problem}. Nothing of this rule was sent: as it is, no record of ${lc(rule.entity)} could be saved while the rule is on`;
 }
 
 // What the SDK this plugin carries does with the type of an ACTION's value. `false`: it writes every one as text, whatever it is given. The
@@ -422,9 +426,10 @@ function ruleValueFindings(spec, rule) {
   const found = { notes: [], errors: [] };
   for (const { node, what, operator } of ruleLiterals(rule)) {
     if (node.value === undefined || node.value === null) continue; // said already: the value is missing
-    const { note, problem, refused } = literalFor(node, columns.get(lc(node.field)), operator);
+    const { note, problem, refused, stops } = literalFor(node, columns.get(lc(node.field)), operator);
     if (refused) found.errors.push(`${what}: ${refused}`);
     if (note) found.notes.push(`${what}: ${note}`);
+    if (stops) found.notes.push(`${what}: ${stops}. A build that has to create this rule stops at it`);
     if (problem) found.notes.push(`${what}: "${node.value}" ${problem}. A build that has to create this rule stops at it`);
   }
   const faults = newRuleFaults(rule, ruleValues(rule, columns));

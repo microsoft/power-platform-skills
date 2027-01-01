@@ -250,12 +250,23 @@ test('a column kind or an operator nobody measured is left as it was, and the sp
   const big = ruleOf(when('new_big', '5'));
   assert.match(notesOf(big, { columns })[0], /which type of value a BigInt column needs here is not known, so the value is sent as text/);
   assert.deepEqual(literalFor(when('new_big', '5', { dataType: 'Integer' }), { type: 'BigInt' }, 'Equals').code, '5');
-  for (const [field, operator] of [['new_status', 'IsGreaterThan'], ['new_status', 'Contains'], ['new_Count', 'BeginsWith'], ['new_done', 'On']]) {
+  for (const [field, operator] of [['new_Count', 'BeginsWith'], ['new_done', 'On']]) {
     const [note] = notesOf(ruleOf({ field, operator, value: '1' }));
     assert.match(note, new RegExp(`'${operator}' compares text, and the column holds`), `${field} ${operator}`);
     assert.equal(literalFor({ field, value: '1' }, { type: COLUMNS.find((c) => c.schemaName === field).type }, operator).code, '14');
   }
   for (const operator of ['On', 'NotOn', 'IsLessThan']) assert.deepEqual(notesOf(ruleOf({ field: 'new_due', operator, value: '2026-03-15' })), []);
+});
+
+test('a choice compared for anything but equality is named by the spec check, and a build that has to create the rule stops with nothing sent', async () => {
+  for (const operator of ['IsGreaterThan', 'Contains']) {
+    const rule = ruleOf({ field: 'new_status', operator, value: '1' });
+    assert.match(notesOf(rule)[0], new RegExp(`'${operator}' does not work on a choice: use Equals, DoesNotEqual, ContainsData or DoesNotContainData\\. A build that has to create this rule stops at it`));
+    const b = await build(specWith([rule]));
+    assert.match(textOf(b.err), /does not work on a choice.*Nothing of this rule was sent/);
+    assert.equal(b.creates.length, 0);
+  }
+  assert.ok(literalFor(when('new_state', '1', { dataType: 'State' }), { type: 'State' }, 'IsLessThan').stops);
 });
 
 test('a column declared with two types is not judged by either', () => {
