@@ -1421,7 +1421,7 @@ function createTeardownApply(ports) {
     // The tables this run deleted, or found already gone: lower-cased logical names.
     const tablesGone = new Set();
     // What such a form shows waits for its table (last-forms.js); the run around the steps says what became of it (run.js).
-    const lastForms = holder.lastForms = lastFormsOf({ plan, spec, facts, sdk, guard, tablesGone, publishes: deferredResetPublishes, settle: settleDeferredResetPublishes });
+    const lastForms = holder.lastForms = lastFormsOf({ plan, spec, facts, sdk, guard, tablesGone, publishes: deferredResetPublishes });
     const provenGone = goneTables(plan, spec); // of a table whose find failed: whether a read then proved it gone, by logical name (tableProvenGone)
     for (const table of facts.gone) provenGone.set(table, true); // proven before the first step, by the same read (preflight.js goneTable)
     const settleDeferredForms = async () => {

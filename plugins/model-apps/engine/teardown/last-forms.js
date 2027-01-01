@@ -13,11 +13,12 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 const { rowsOf, isFormRow, names, low, SAVED } = require('./preflight.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js');
 const { unpublishedOf } = require('./stock-view-lookup.js');
+const { settleDeferredResetPublishes } = require('./reset-publishes.js');
 const { errMsg } = require('../support/err-msg.js');
 
-// `plan` is the run's own list, whose steps still to come are put in order in place; `facts` the preflight's answer; `publishes` the run's owed publishes, and
-// `settle`, which pays them (reset-publishes.js).
-function lastForms({ plan, spec, facts, sdk, guard, publishes, settle, tablesGone }) {
+// `plan` is the run's own list, whose steps still to come are put in order in place; `facts` the preflight's answer; `publishes` the run's owed publishes
+// (reset-publishes.js).
+function lastForms({ plan, spec, facts, sdk, guard, publishes, tablesGone }) {
   // { step, id, table, text: what the form shows, in lower case (none once it was to be emptied), original: its content and version as read, or why it can not be
   //   emptied, uses: the steps whose parts it shows, sent: the content written in its place, failed: why it was not written }
   const held = [];
@@ -121,7 +122,7 @@ function lastForms({ plan, spec, facts, sdk, guard, publishes, settle, tablesGon
     } catch (error) { return errMsg(error); }
     if (!what) return null;
     const mine = { ...publishes, owedByTable: new Map([[form.table, { table: form.table, type: 'form', id: form.id, what: `${nameOf(form)} (${what})` }]]), warnings: [], warn: undefined, stop: () => {}, flushing: false };
-    await settle(sdk, mine);
+    await settleDeferredResetPublishes(sdk, mine);
     return mine.warnings.map((message) => message.split(' \u2014 ')[0]).join('; ') || null;
   }
 
