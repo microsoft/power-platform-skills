@@ -103,4 +103,4 @@ async function viewsToWrite(client, schemaName) {
   return { table, column, views };
 }
 
-module.exports = { takeLookupOffStockViews };
+module.exports = { takeLookupOffStockViews, unpublishedOf };

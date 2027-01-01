@@ -12,6 +12,7 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 // Asked only once Dataverse has refused such a form, so a teardown without one sends nothing for it.
 const { rowsOf, isFormRow, names, low, SAVED } = require('./preflight.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js');
+const { unpublishedOf } = require('./stock-view-lookup.js');
 const { errMsg } = require('../support/err-msg.js');
 
 // `plan` is the run's own list, whose steps still to come are put in order in place; `facts` the preflight's answer; `publishes` the run's owed publishes, and
@@ -106,21 +107,33 @@ function lastForms({ plan, spec, facts, sdk, guard, publishes, settle, tablesGon
       if (status >= 200 && status < 300) return null;
       return status === 412 ? 'somebody changed it meanwhile' : (body && body.error && body.error.message) || `HTTP ${status}`;
     } catch (error) {
-      return errMsg(error);
+      return `${NO_ANSWER}: ${errMsg(error)}`;
     }
   }
-  const owed = (form, what) => [form.table, { table: form.table, type: 'form', id: form.id, what: `${nameOf(form)} (${what})` }];
+  // Publishes the table for the form alone: null, or why it was not. Not when the form is no longer `as` this run wrote it, or anything else of the table is
+  // saved and not published: that is somebody's, and would go live with it. On a list of its own: what else the run owes stays as the run left it.
+  async function publish(form, as, what) {
+    try {
+      const others = await unpublishedOf(requestClientOf(sdk), form.table, { ...publishes.deleted, own: [form.id] });
+      if (others.length) return `${form.table} has changes that are saved and not published: ${others.join(', ')}`;
+      const [now] = await layerOf(form, SAVED);
+      if (!now || (as && !as(now.formxml))) return 'somebody changed it meanwhile';
+    } catch (error) { return errMsg(error); }
+    if (!what) return null;
+    const mine = { ...publishes, owedByTable: new Map([[form.table, { table: form.table, type: 'form', id: form.id, what: `${nameOf(form)} (${what})` }]]), warnings: [], warn: undefined, stop: () => {}, flushing: false };
+    await settle(sdk, mine);
+    return mine.warnings.map((message) => message.split(' \u2014 ')[0]).join('; ') || null;
+  }
 
   // Written once whatever comes of it: a refusal is Dataverse's own, and the form's own failure then says that it stays.
   async function empty(form) {
     const { text, original } = form;
     form.text = '';
-    form.failed = original.why || null;
+    form.failed = original.why || await publish(form); // nothing is written for a publish that could not follow
     if (form.failed) return;
     form.sent = nameOnly(spec, form.table, languageOf(text));
     form.failed = await guard.effect('write', () => write(form, form.sent, original.version));
-    if (form.failed) return;
-    publishes.owedByTable.set(...owed(form, 'emptied for the delete of its table'));
+    if (!form.failed) form.failed = await publish(form, stillEmpty, 'emptied for the delete of its table');
   }
 
   // At the end of the run: a sentence for each form whose table is still there and that was emptied, or could not be.
@@ -132,6 +145,7 @@ function lastForms({ plan, spec, facts, sdk, guard, publishes, settle, tablesGon
       const back = form.sent ? await putBack(form) : 'as it was';
       if (back === 'done' || back === 'in part') says.push(`${was}. Its content was put back and published${back === 'done' ? '' : ', but for what this run has deleted of what it showed; a build puts that back'}`);
       else if (back === 'as it was') says.push(`${nameOf(form)} shows what has to be deleted before its table, and could not be emptied (${form.failed}): take the sub-grids off it in Power Apps and publish it, or delete the table there`);
+      else if (back === 'not known') says.push(`${nameOf(form)} was to be emptied for the delete of its table, which stays, and whether it was is not known (${form.failed}): look at it in Power Apps, or build the app again to fill it`);
       else if (back !== 'gone') says.push(`${was}. Its content could NOT be put back (${back}): look at it in Power Apps, or build the app again to fill it`);
     }
     return says;
@@ -151,7 +165,7 @@ function lastForms({ plan, spec, facts, sdk, guard, publishes, settle, tablesGon
   }
 
   // Gives the form its content back, without what the run has deleted of it, and only when it is still what this run wrote: 'done', 'in part' (something of it was
-  // deleted), 'as it was' (nothing was written), 'gone' (with its table), or why not.
+  // deleted), 'as it was' (nothing was written), 'not known', 'gone' (with its table), or why not.
   async function putBack(form) {
     const { formxml } = form.original;
     let version;
@@ -162,8 +176,9 @@ function lastForms({ plan, spec, facts, sdk, guard, publishes, settle, tablesGon
     } catch (error) {
       return errMsg(error);
     }
-    if (!now) return 'gone';
-    if (form.failed && now.formxml !== form.sent) return 'as it was';
+    if (!now) return version ? 'it could not be read' : 'gone';
+    if (form.failed && now.formxml !== form.sent && !(form.failed.startsWith(NO_ANSWER) && now.formxml !== formxml)) return 'as it was';
+    if (form.failed && now.formxml !== form.sent) return 'not known';
     // After an answered write the old content can only be a read that lags behind it, or somebody's: the version tells them apart.
     // Nothing but the very text that was written is this run's: content that reads otherwise, even if Dataverse only keeps it in another spelling, is left.
     if (![formxml, form.sent].includes(now.formxml)) return 'it is no longer as this teardown left it, so it is left as it is';
@@ -172,10 +187,8 @@ function lastForms({ plan, spec, facts, sdk, guard, publishes, settle, tablesGon
     if (content === null) return 'it shows what this run has deleted';
     const failed = version ? await write(form, content, version) : 'its version is not known';
     if (failed) return failed;
-    // A list of its own: what else the run still owes stays as the run left it.
-    const mine = { ...publishes, owedByTable: new Map([owed(form, 'its content put back')]), warnings: [], warn: undefined, stop: () => {}, flushing: false };
-    await settle(sdk, mine);
-    return mine.warnings.length ? `it is saved, but not published: ${mine.warnings.map((message) => message.split(' \u2014 ')[0]).join('; ')}` : lost.length ? 'in part' : 'done';
+    const unpublished = await publish(form, (xml) => xml === content, 'its content put back');
+    return unpublished ? `it is saved, but not published: ${unpublished}` : lost.length ? 'in part' : 'done';
   }
 
   /** Why `step` stays, or null: what it waits for is still there. */
@@ -193,6 +206,10 @@ function lastForms({ plan, spec, facts, sdk, guard, publishes, settle, tablesGon
 
 // The language of the form's own labels, e.g. `<label description="Allgemein" languagecode="1031" />`; English for one without any.
 const languageOf = (text) => (/<label\s[^<>]*?\blanguagecode=["'](\d+)["']/i.exec(text) || [])[1] || '1033';
+
+// Whether a form is the one nameOnly writes, in whatever spelling Dataverse keeps it: with its first id, and with no control but the name.
+const NO_ANSWER = 'no answer came';
+const stillEmpty = (xml) => low(xml).includes('6d1f0000-0000-4000-8000-000000000001') && (String(xml).match(/<control\s/gi) || []).length <= 1;
 
 // A main form with the table's name column alone, as Dataverse makes the first form of a new table. The class is that of a single line of text:
 // https://learn.microsoft.com/power-apps/developer/model-driven-apps/form-xml-schema
