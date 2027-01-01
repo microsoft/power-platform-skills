@@ -272,11 +272,22 @@ test('a lookup value is the record it names: another label, or the id in another
 });
 
 const recommend = (more) => declared(ruleOf(when('new_owner', 'x'), { actions: [{ type: 'Recommendation', field: 'new_notes', recommendationTitle: 'Hint', messageText: 'Say why', ...more, applyActions: [{ key: 'p', field: 'new_notes', value: 'because' }] }] }));
+test('what a build refuses of a rule\'s values is a warning where nothing is built: teardown, verify and a download go on', () => {
+  for (const rule of [ruleOf(when('new_AccountId', 'Contoso')), recommend({})]) {
+    const [error, ...rest] = errorsOf(rule);
+    assert.deepEqual(rest, []);
+    for (const opts of [{ profile: 'structural' }, { profile: 'deploy', ruleValues: 'warn' }, { profile: 'plan', reconstructed: true }]) {
+      const v = validateAppSpec(specWith([rule], LOOKUPS), opts);
+      assert.deepEqual(v.errors, [], JSON.stringify(opts));
+      assert.ok(v.warnings.includes(error), JSON.stringify(opts));
+    }
+  }
+});
 test('a declared recommendation without acceptanceText stops the spec check, before anything is written', async () => {
   for (const more of [{}, { acceptanceText: ' ' }]) {
     const { errors } = validateAppSpec(specWith([recommend(more)]), { profile: 'plan' });
     assert.equal(errors.length, 1, errors.join('\n'));
-    assert.match(errors[0], /action 1 \(Recommendation\) needs acceptanceText, the words of the button that accepts the recommendation/);
+    assert.match(errors[0], /the recommendation on 'new_notes' needs acceptanceText, the words of the button that accepts it/);
   }
   assert.deepEqual(validateAppSpec(specWith([recommend({ acceptanceText: 'Use it' })]), { profile: 'plan' }).errors, []);
   const b = await build(specWith([recommend({ acceptanceText: 'Use it' })]));

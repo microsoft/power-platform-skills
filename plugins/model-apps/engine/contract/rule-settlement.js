@@ -99,9 +99,7 @@ function ruleShapeErrors(rule, { checkField } = {}) {
     if (a.type === 'Recommendation') {
       nonEmptyText(a.recommendationTitle, `${what} recommendationTitle`);
       nonEmptyText(a.messageText, `${what} messageText`);
-      // Live-measured: the platform refuses the create of one without it ("The label ... is not set"), which leaves the build with a create it
-      // can neither finish nor drop.
-      if (typeof a.acceptanceText !== 'string' || !a.acceptanceText.trim()) errors.push(`${label}: ${what} needs acceptanceText, the words of the button that accepts the recommendation: the platform refuses one without it`);
+      if (a.acceptanceText !== undefined && typeof a.acceptanceText !== 'string') errors.push(`${label}: ${what} acceptanceText must be a string`);
       // Measured: the SDK stores a recommendation's title as its display name, so a different label could not persist.
       if (a.label !== undefined && a.label !== a.recommendationTitle) errors.push(`${label}: ${what} label must equal recommendationTitle (the platform shows the title as the action's name)`);
       if (!Array.isArray(a.applyActions) || !a.applyActions.length) {
@@ -341,6 +339,11 @@ function ruleValueFindings(spec, rule) {
     if (refused) found.errors.push(`${what}: ${refused}`);
     if (note) found.notes.push(`${what}: ${note}`);
     if (problem) found.notes.push(`${what}: "${node.value}" ${problem}. A build that has to create this rule stops at it`);
+  }
+  // Live-measured: the platform refuses the create of one without it ("The label ... is not set"), which leaves the build with a create it can
+  // neither finish nor drop. An undeclared rule takes no recommendation at all.
+  for (const a of isDeclaredRule(rule) ? listOf(rule.actions) : []) {
+    if (a.type === 'Recommendation' && !(typeof a.acceptanceText === 'string' && a.acceptanceText.trim())) found.errors.push(`the recommendation on '${a.field}' needs acceptanceText, the words of the button that accepts it: the platform refuses a recommendation without it`);
   }
   return found;
 }
