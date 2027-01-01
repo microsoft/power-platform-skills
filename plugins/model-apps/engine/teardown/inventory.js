@@ -10,15 +10,15 @@
 // table, which main form is on or the default - is an effect of its own, held to the same rules.
 //
 // WHAT SOMEBODY ELSE PUT INTO A TABLE of the app - a column, form, view, chart or business rule - goes with it, and is named beside it: only what is
-// outside the table, and a part of a product, keeps it.
+// outside the table, and a part of a product, keeps it. A rule takes effects of its own for that (inventory-parts.js).
 //
 // WHAT WAS NOT READ WHOLE is never "nothing there", and is not forgotten: every read that was not is in `gaps`, beside the items, so that no item
 // that is kept for another reason hides it. With a gap nothing is approved (operations/app-teardown-plan-hosted.js).
 //
 //   facts    name -> { rows, complete, why } of each list (transport/teardown-inventory-reads.js), every row with the columns asked for, and `gaps`,
-//            `sitemaps`, `inside`, `columns`, `linkViews`, `lookups`, `choices`, `caller`, `roles`, `roleUse` and `layerNames` as inventory-discover.js answers them. Without `usage`, `uses` says
+//            `sitemaps`, `inside`, `columns`, `lookups`, `choices`, `caller`, `roles`, `roleUse` and `layerNames` as inventory-discover.js answers them. Without `usage`, `uses` says
 //            whose use to read; without `dependents`, `asks` says whose dependents.
-//   covers, provesOrigin   inventory-coverage.js
+//   covers, provesOrigin, publishIsTold   inventory-coverage.js
 
 const { SDK_ROLE_MARKER, dashboardNameKey } = require('../contract/app-spec.js');
 const { concreteVersion } = require('../contract/row-version.js');
@@ -27,14 +27,12 @@ const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { navigationGenPageIds } = require('../features/app/sitemap-pages.js');
 const { manifestResourceName } = require('../features/pages/manifest.js');
 const { pinProblem } = require('../features/forms/form-lookup.js');
-const { recordsOf, columnsBeside, low, byText, UNREAD } = require('./inventory-records.js');
+const { recordsOf, low, byText, UNREAD } = require('./inventory-records.js');
+const { insideOf, columnsOf, copiesOf, ruleEffects, otherRulesOf, RULE, AS_LEFT } = require('./inventory-parts.js');
 const { settleRoleRows, roleDeleteVerdict } = require('./delete-outcomes.js');
 const { TYPE, FLOW, HELD_BY_APPS, summaryName, modelName } = require('../transport/teardown-inventory-reads.js');
 
 const RANK = Object.freeze({ absent: 0, remove: 0, goes: 0, undecided: 1, keep: 2 });
-// What an effect's version is when an effect before it changes the row (live-verified for a rule, its activated copy and a flow): the one read at
-// approval is refused then, so the removal reads the row again after its own change, and nothing else may have changed it.
-const AS_LEFT = 'as-left';
 // What of a table is listed: their list, its id and table columns, and the component's type.
 const LISTED_INSIDE = Object.freeze([
   { part: 'forms', kind: 'form', id: 'formid', on: 'objecttypecode', type: TYPE.form },
@@ -44,7 +42,6 @@ const LISTED_INSIDE = Object.freeze([
 // systemform.type: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/systemform
 const FORM_TYPES = Object.freeze({ dashboard: 0, main: 2, quickview: 6, quickviewform: 6, quickcreate: 7, card: 11 });
 const formType = (name) => FORM_TYPES[String(name || 'Main').toLowerCase().replace(/[^a-z]/g, '')];
-const RULE = 2; // workflow.category of a business rule
 const ROLE_REASONS = Object.freeze({ shared: 'used-by-app', 'ownership-unreadable': 'ownership-unread', 'association-unreadable': 'app-use-unread', 'version-unknown': 'version-unread' });
 const KINDS = Object.freeze({ genpage: 'pages', businessRules: 'business-rule', businessProcessFlows: 'process-flow', commands: 'buttons', resetDefaultViews: 'default-views', columnVisualization: 'visualization', aiSummary: 'row-summary', globalChoice: 'global-choice', webResource: 'web-resource' });
 
@@ -56,7 +53,7 @@ const nameOf = ({ target: t }) => t.columnLogical || t.logical || t.name || t.sc
 const tableOf = ({ target: t }) => low(t.entity || t.entityLogical || t.entityLogicalName) || undefined;
 
 /** The decision (see the header): { items, uses, asks, gaps, other, layers, evidenceOf }, the items in the order of `plan` (plan.js planTeardown). */
-function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
+function decideInventory(plan, spec, facts, { covers, provesOrigin, publishIsTold }) {
   const gaps = [...(facts.gaps || [])];
   const cache = {};
   const records = (name, column) => {
@@ -123,10 +120,17 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
     if (buttonsOf(logical).length) raise(item, 'keep', 'holds-button');
     if (!buttons.complete) raise(item, 'undecided', buttons.why);
     if (!workflows.complete) raise(item, 'undecided', workflows.why);
-    const inside = facts.inside.get(logical) || UNREAD;
-    if (!inside.row) raise(item, 'undecided', inside.why || 'partial');
-    else item.links.push(...inside.row.ManyToManyRelationships.map((one) => ({ id: low(one.MetadataId), table: low(one.IntersectEntityName), other: [one.Entity1LogicalName, one.Entity2LogicalName].map(low).find((end) => end !== logical) || logical })));
-    if (!covers.includes('columns') || (inside.row && inside.row.Keys.length && !covers.includes('keys'))) raise(item, 'undecided', 'contents-unproven');
+    const [inside, columns] = [insideOf(facts, logical), columnsOf(spec, facts, logical)];
+    for (const [name, read] of [['inside', inside], ['columns', columns]]) {
+      if (read.why) raise(item, 'undecided', read.why);
+      if (read.contradicts) gaps.push({ read: name, why: read.why });
+      if (read.managed) raise(item, 'keep', 'holds-kept');
+    }
+    if (!covers.includes('columns') || ((inside.keys || []).length && !covers.includes('keys'))) raise(item, 'undecided', 'contents-unproven');
+    // A view that joins only the link table of an N:N is named by no answer and breaks with the table (live-verified), and no read tells of every view.
+    item.links = inside.links || [];
+    if (item.links.length) raise(item, 'undecided', 'link-use-unproven');
+    Object.assign(item, { columns: columns.others || [], implied: [...(columns.ids || []), ...item.links.map((one) => one.id)] });
   };
   const byTable = new Map();
   const findTable = (step) => {
@@ -145,7 +149,6 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
     const item = add(step, 'remove', null, { id, effects: [{ action: 'delete', kind: 'table', id }] });
     if (!provesOrigin('table', id)) raise(item, 'undecided', 'origin-unproven');
     takeTable(item, logical, id);
-    item.columns = columnsBeside(spec, facts, logical);
     return item;
   };
   for (const step of plan) if (step.kind === 'table') byTable.set(step.target.logical, findTable(step));
@@ -260,7 +263,7 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
     if (!workflows.complete || hits.length === 0) return missing(step, workflows);
     if (hits.length > 1) return add(step, 'undecided', 'ambiguous');
     const [[id, row]] = hits;
-    const copies = [...workflows.byId].filter(([, copy]) => copy.type === 2 && low(copy._parentworkflowid_value) === id);
+    const copies = copiesOf(workflows, id);
     const how = { holders: goingTable(entity), also: copies.map(([copy]) => copy) };
     if (category === FLOW) {
       const flow = { ...how, id, version: versionOf(row), things: [{ type: TYPE.workflow, id, ask: false }], backing: { name: low(row.uniquename) }, ours: memberOf(TYPE.workflow, id) !== null };
@@ -271,11 +274,9 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
     }
     const item = found(step, TYPE.workflow, id, row, { ...how, deletes: 'workflow' });
     if (item.state !== 'remove') return item;
-    if (row.statecode === 1) item.effects.unshift({ action: 'deactivate', kind: 'workflow', id, version: item.version });
-    // Neither switching the rule off nor deleting it removes its activated copy (live-verified), and switching off changes both rows.
-    for (const [copy, value] of copies) item.effects.push({ action: 'delete', kind: 'workflow', id: copy, version: versionOf(value) });
-    if (item.effects.some((effect) => effect.version === null)) raise(item, 'undecided', 'version-unread');
-    if (row.statecode === 1) for (const effect of item.effects) if (effect.action === 'delete' && effect.version !== null) effect.version = AS_LEFT;
+    const { why, effects, versions } = ruleEffects(id, row, copies);
+    Object.assign(item, { effects, versions });
+    if (why) raise(item, 'undecided', why);
     return item;
   };
   const findRoles = (step) => {
@@ -324,7 +325,7 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
     if (column) item.things.push({ type: TYPE.column, id: column, ask: true });
     if (owners.some((table) => table && table.state === 'undecided' && !table.ours)) raise(item, 'undecided', 'table-undecided');
     if (!provesOrigin('relationship', id)) raise(item, 'undecided', 'origin-unproven');
-    if (!isLookup) item.links = [{ id, table: low(row.IntersectEntityName) }];
+    if (!isLookup) raise(item, 'undecided', 'link-use-unproven');
     item.changes = on.filter((logical) => goingTable(logical).length === 0);
     item.watches = owners.filter((table) => table && table.ours);
     return item;
@@ -391,14 +392,16 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
   const order = new Map(plan.map((step, at) => [step, at]));
   items.sort((a, b) => order.get(a.step) - order.get(b.step) || byText(a.id || '', b.id || ''));
 
-  // A business rule that somebody else made on a table that goes, with its activated copy: it goes with the table. Any other process keeps the table (judge).
+  // The business rules that somebody else made on a table that goes, each with its activated copies: removed right before it, under its approval. Any other
+  // process keeps the table (judge).
   const known = new Set(items.flatMap((item) => [item.id, ...item.also]));
-  for (const item of byTable.values()) {
-    for (const [id, row] of workflows.byId) {
-      if (!item.tables.includes(low(row.primaryentity)) || row.category !== RULE || known.has(id) || known.has(low(row._parentworkflowid_value))) continue;
-      if (row.ismanaged) raise(item, 'keep', 'holds-kept');
-      else item.things.push({ type: TYPE.workflow, id, ask: row.type === 1, ...(row.type === 1 ? { child: { kind: 'business-rule', name: row.name } } : {}) });
-    }
+  for (const item of [...byTable.values()].filter((one) => one.tables.length)) {
+    const { rules, managed, why } = otherRulesOf(workflows, item.tables[0], known);
+    if (managed) raise(item, 'keep', 'holds-kept');
+    if (why) raise(item, 'undecided', why);
+    item.effects.unshift(...rules.flatMap((rule) => rule.effects));
+    item.versions = rules.flatMap((rule) => rule.versions);
+    for (const rule of rules) item.things.push({ type: TYPE.workflow, id: rule.id, ask: true, child: { kind: 'business-rule', name: rule.name } }, ...rule.copies.map((id) => ({ type: TYPE.workflow, id, ask: false })));
   }
 
   // --- what stays protects what it needs
@@ -440,14 +443,10 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
     const needs = outside.filter((one) => !open.has(one.id) && !open.has(one.parent));
     return { needs, state: needs.length ? 'held' : !whole ? 'unread' : outside.length ? 'open' : 'free' };
   };
-  // Who needs an N:N that goes: the views that join its link table, which no dependency answer names; and, for one the spec does not have, the
-  // table at its other end when that stays - somebody made that relationship, and its links go without a refusal.
-  const usersOfLink = ({ id, table, other }) => {
-    const names = new RegExp(`<(?:link-)?entity\\b[^>]*\\sname\\s*=\\s*(["'])${table}\\1`, 'i');
-    const views = facts.linkViews.flatMap((read) => read.rows).filter((view) => names.test(view.fetchxml || '')).map((view) => ({ type: TYPE.view, id: low(view.savedqueryid) }));
+  // An N:N that the spec does not have is somebody's: it keeps the table while the table at its other end stays, whose links would go without a refusal.
+  const usersOfLink = ({ id, other }) => {
     const end = byTable.get(other);
-    const itself = other === undefined ? [] : [{ type: TYPE.relationship, id, parent: end && end.ours ? end.id : null }];
-    return outsideOf([...views, ...itself], null, facts.linkViews.every((read) => read.complete));
+    return outsideOf([{ type: TYPE.relationship, id, parent: end && end.ours ? end.id : null }], null, true);
   };
   const judgeThing = (item, thing) => {
     const use = useOf(thing, item);
@@ -495,16 +494,20 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
       const need = use.state === 'held' ? use : needsOf(thing);
       const state = [use.state, need.state].find((one) => one !== 'free') || 'free';
       if (state !== 'free') { states.add(state); continue; }
-      // Which forms are on is a saved change that only a publish of the table puts in force, with every other saved change of that table; which one is the
-      // default is in force at once (both live-verified).
+      // Which forms are on is a saved change that only a publish of the table puts in force, with every other saved change of that table, whoever's it is
+      // (`releases`); which one is the default is in force at once (both live-verified).
       const [[owner] = []] = rowsOfTable(table);
       const on = isOn(row) ? [] : [{ action: 'activate', kind: 'form', id, version }, { action: 'publish', kind: 'table', id: owner }];
-      return { state, needs, touched: thing, effects: [...on, ...(byDefault ? [{ action: 'make-default', kind: 'form', id, version: on.length ? AS_LEFT : version }] : [])] };
+      return { state, needs, touched: thing, ...(on.length ? { releases: pendingOn(table) } : {}), effects: [...on, ...(byDefault ? [{ action: 'make-default', kind: 'form', id, version: on.length ? AS_LEFT : version }] : [])] };
     }
     return { state: ['later', 'unread', 'open'].find((one) => states.has(one)) || 'unsafe', needs };
   };
+  // The forms, views and charts of a table with a change that is saved and not published, the one that takes the place among them.
+  const pendingOn = (table) => LISTED_INSIDE.flatMap(({ part, kind, id: column, on }) => [...records(part, column).byId].filter(([, row]) => low(row[on]) === table && row.componentstate !== 0)
+    .map(([id, row]) => ({ kind, id, name: row.name, version: versionOf(row) })));
   const judgeMainForms = (table) => {
-    const { state, needs } = successionOf(table);
+    const { state, needs, releases } = successionOf(table);
+    if (releases && !publishIsTold) return raise(needs, 'undecided', 'publish-unproven');
     if (state === 'none' || state === 'unsafe') return raise(needs, 'keep', state === 'none' ? 'last-main-form' : 'no-other-form');
     return (state === 'unread' || state === 'open') && raise(needs, 'undecided', state === 'open' ? 'needed-by-undecided' : 'dependents-unread');
   };
@@ -515,10 +518,10 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
       const { needs, state } = usersOfLink(link);
       for (const { type, id } of needs) item.neededBy.set(id, { type, id });
       if (state === 'held') changed = raise(item, 'keep', 'needed-by') || changed;
-      else if (state !== 'free') changed = raise(item, 'undecided', state === 'unread' ? 'dependents-unread' : 'needed-by-undecided') || changed;
     }
     for (const [id, row] of workflows.byId) {
-      if (!item.tables.includes(low(row.primaryentity)) || removed.has(id)) continue;
+      // A rule that is no item was settled with its table already, above.
+      if (!item.tables.includes(low(row.primaryentity)) || removed.has(id) || (row.category === RULE && !known.has(id))) continue;
       changed = (open.has(id) ? raise(item, 'undecided', 'holds-undecided') : raise(item, 'keep', 'has-own-process')) || changed;
     }
     return changed;
@@ -550,17 +553,17 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
   }
   // Before the first form of the table goes, whichever needs it: every one of them is deleted from a table that has its main form.
   for (const table of formTables) {
-    const { effects = [], touched } = successionOf(table); // none yet while its reads are still to be made
+    const { effects = [], touched, releases } = successionOf(table); // none yet while its reads are still to be made
     const first = parts.find((item) => item.table === table && item.state === 'remove' && leavesMainForm(item));
     if (!first) continue;
     first.effects.unshift(...effects);
-    first.touched = touched;
+    Object.assign(first, { touched, releases });
   }
   const solution = items.find((item) => item.kind === 'solution');
   if (parts.some((item) => item.ours && item.state === 'keep')) raise(solution, 'keep', 'still-holds');
   else if (gaps.length || parts.some((item) => item.state === 'undecided')) raise(solution, 'undecided', gaps.length ? gaps[0].why : 'needed-by-undecided');
 
-  const named = new Set([solution.id, ...parts.flatMap(idsOf)]);
+  const named = new Set([solution.id, ...parts.flatMap(idsOf), ...parts.filter(going).flatMap((item) => item.implied || [])]);
   // What the decision for an item rests on, for the approval: sorted, so that the order the service answered in changes nothing.
   const evidenceOf = (item) => [...item.things, ...(item.touched ? [item.touched] : [])].map(({ type, id }) => {
     const component = memberOf(type, id);

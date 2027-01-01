@@ -699,6 +699,7 @@
       "engine/teardown/guarded.js": 0,
       "engine/teardown/inventory-coverage.js": 0,
       "engine/teardown/inventory-discover.js": 0,
+      "engine/teardown/inventory-parts.js": 0,
       "engine/teardown/inventory-records.js": 0,
       "engine/teardown/inventory.js": 0,
       "engine/teardown/lines.js": 0,

@@ -37,12 +37,12 @@ const batches = (values, size) => Array.from({ length: Math.ceil(values.length /
  * @param {ReadonlyArray<object>} plan the steps (plan.js planTeardown)
  * @param {object} spec the migrated spec, with its app and solution
  * @param {object} dataverse the read session's client
- * @param {{ solutionId: string, appId: string, covers: ReadonlyArray<string>, provesOrigin: (kind: string, id: string) => boolean }} options the solution and
- *   app the host named; and inventory-coverage.js's
+ * @param {{ solutionId: string, appId: string, covers: ReadonlyArray<string>, provesOrigin: (kind: string, id: string) => boolean, publishIsTold: boolean }} options
+ *   the solution and app the host named; and inventory-coverage.js's
  * @returns {Promise<{ refusal: object } | { facts: object, decided: object }>} `refusal`: solutionRefusal's or appRefusal's, and then nothing more was
  *   read; `decided`: decideInventory's, over all of it
  */
-async function discoverInventory(plan, spec, dataverse, { solutionId, appId, covers, provesOrigin }) {
+async function discoverInventory(plan, spec, dataverse, { solutionId, appId, ...proven }) {
   const budget = { left: MAX_REQUESTS, maximum: MAX_REQUESTS };
   const gaps = [];
   // Each read passes here: what was not read whole is a gap from then on.
@@ -90,9 +90,9 @@ async function discoverInventory(plan, spec, dataverse, { solutionId, appId, cov
   // The keys and N:N relationships of each table that would go.
   facts.inside = new Map();
   await inTurns(own.filter((table) => there.has(table)), async (table) => { facts.inside.set(table, await row('inside', insidePath(table))); });
-  // Their columns, only to name those that are not the app's: they decide nothing, so a list that cannot be read is no gap, and the answer says so.
+  // Their columns: whose each is, and to name those that are not the app's.
   facts.columns = new Map();
-  await inTurns(own.filter((table) => there.has(table)), async (table) => { facts.columns.set(table, await pagesOf(dataverse, columnsPath(table), how('columns'))); });
+  await inTurns(own.filter((table) => there.has(table)), async (table) => { facts.columns.set(table, await pages('columns', columnsPath(table))); });
   // Which solutions hold a process flow of the spec, by name: one of somebody's own says that it is not the app's (inventory.js).
   const flowNames = new Set(targets('businessProcessFlows').map((target) => dashboardNameKey(target.name)));
   facts.holders = await list('holders', facts.workflows.rows.filter((one) => one.category === FLOW && one.type === 1 && flowNames.has(dashboardNameKey(one.name))).map((one) => low(one.workflowid)));
@@ -111,9 +111,6 @@ async function discoverInventory(plan, spec, dataverse, { solutionId, appId, cov
     const read = await row('lookup', lookupPath(low(one.ReferencingEntity), low(one.ReferencingAttribute)));
     facts.lookups.set(low(one.MetadataId), read);
   });
-  // The views, of any table, that join the link table of an N:N that would go.
-  const linkTables = [...facts.relationships.rows, ...[...facts.inside.values()].flatMap((read) => (read.row ? read.row.ManyToManyRelationships : []))].map((one) => low(one.IntersectEntityName));
-  facts.linkViews = [await list('linkViewsSaved', linkTables), await list('linkViewsPublished', linkTables)];
   facts.webResources = await list('webResources', named('webResource'));
   facts.dashboards = await list('dashboards', named('dashboard'));
   facts.pinned = await list('pinned', [...named('dashboard', 'dashboardId'), ...named('form', 'formId')].map((id) => low(id).replace(/[{}]/g, '')).filter((id) => GUID.test(id)));
@@ -122,7 +119,6 @@ async function discoverInventory(plan, spec, dataverse, { solutionId, appId, cov
   await discoverRoles();
 
   // --- which apps hold what would be removed, or changed; then what still needs it
-  const proven = { covers, provesOrigin };
   const { uses } = decideInventory(plan, spec, facts, proven);
   facts.usage = { ...(await list('usage', uses)), asked: new Set(uses) };
   // The other apps whose layers hold something found here. `appmodulecomponents` keeps the rows of every earlier layer of an app, for good, also once the

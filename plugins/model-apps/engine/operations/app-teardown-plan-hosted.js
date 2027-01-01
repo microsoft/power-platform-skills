@@ -10,8 +10,7 @@
 //
 // Statuses: 'ready', with the digest; 'nothing', none of it is there; 'undecided', something was not read whole (`unread` says which reads), is
 // ambiguous, or is of a kind this preview does not remove yet - then there is no digest, so nothing to approve; 'not-ours', the app or its solution
-// is not the one the host named, so all of it stays. There is no digest either for an answer longer than a caller is handed whole (result-schema.js
-// MAX_LIST). What the digest covers is in `digestOf`: a host binds its own receipt to it, and previews again before it removes anything.
+// is not the one the host named, so all of it stays. There is no digest either for an answer with more entries than its one budget (withinBudget). What the digest covers is in `digestOf`: a host binds its own receipt to it, and previews again before it removes anything.
 
 const { R, MAX_LIST } = require('../contract/result-schema.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
@@ -24,7 +23,7 @@ const { fieldSecurityTeardownNotes } = lazyFunctions(() => require('../contract/
 const { planTeardown } = lazyFunctions(() => require('../teardown/plan.js'));
 const { discoverInventory } = lazyFunctions(() => require('../teardown/inventory-discover.js'));
 const { kindOf, nameOf, tableOf } = lazyFunctions(() => require('../teardown/inventory.js'));
-const coverage = lazyFunctions(() => ({ proven: () => { const { TABLE_ANSWER_COVERS, provesOrigin } = require('../teardown/inventory-coverage.js'); return { covers: TABLE_ANSWER_COVERS, provesOrigin }; } }));
+const coverage = lazyFunctions(() => ({ proven: () => { const { TABLE_ANSWER_COVERS, provesOrigin, PUBLISH_IS_TOLD } = require('../teardown/inventory-coverage.js'); return { covers: TABLE_ANSWER_COVERS, provesOrigin, publishIsTold: PUBLISH_IS_TOLD }; } }));
 
 const DIGEST_VERSION = 1;
 const KINDS = Object.freeze(['app', 'pages', 'dashboard', 'buttons', 'business-rule', 'process-flow', 'form', 'role', 'chart', 'view', 'default-views', 'relationship', 'row-summary', 'visualization', 'table', 'web-resource', 'global-choice', 'solution']);
@@ -36,22 +35,22 @@ const REASONS = Object.freeze([
   // undecided: a read, then what the reads say, then what this preview does not remove yet
   'forbidden', 'failed', 'partial', 'limit', 'app-use-unread', 'dependents-unread', 'version-unread', 'ownership-unread',
   'ambiguous', 'other-item', 'pin-missing', 'two-sitemaps', 'navigation-unclear', 'navigation-unreadable', 'needed-by-undecided', 'table-undecided', 'holds-undecided',
-  'contents-unproven', 'pages', 'row-summary', 'origin-unproven',
+  'contents-unproven', 'pages', 'row-summary', 'origin-unproven', 'link-use-unproven', 'publish-unproven', 'rule-copy-unclear',
 ]);
 const CONTENTS = Object.freeze(['rows', 'columns', 'keys', 'relationships', 'forms', 'views', 'charts']);
 // The reads that may be missing, as transport/teardown-inventory-reads.js names them, and the answer itself.
 const READS = Object.freeze([
-  'solution', 'appSaved', 'appPublished', 'components', 'links', 'sitemapSaved', 'sitemapPublished', 'sitemapNamedSaved', 'sitemapNamedPublished', 'tables', 'inside', 'linkViewsSaved', 'linkViewsPublished', 'workflows', 'holders', 'solutionNames', 'forms', 'views',
+  'solution', 'appSaved', 'appPublished', 'components', 'links', 'sitemapSaved', 'sitemapPublished', 'sitemapNamedSaved', 'sitemapNamedPublished', 'tables', 'inside', 'columns', 'workflows', 'holders', 'solutionNames', 'forms', 'views',
   'charts', 'buttons', 'summaries', 'models', 'relationships', 'lookup', 'webResources', 'dashboards', 'pinned', 'choice', 'caller', 'rootUnit', 'roles', 'roleUse', 'usage', 'dependents', 'answer',
 ]);
 
 // The answer for one item. What goes with a table and the spec does not name is listed by name (`beside`): a column, view or rule of another maker's is
-// removed too, and a host shows it as a warning, with `includes`, which says that every row is. `columnsUnread`: there may be columns not listed. The
+// removed too, and a host shows it as a warning, with `includes`, which says that every row is. `releases`: the pending changes that a publish among the effects puts in force. The
 // table that would go with a process flow is named (`backing`), and the other solutions that hold the flow (`alsoIn`).
 function describe(item, { facts, named }) {
   const apps = [...item.usedBy].sort().map((layer) => facts.layerNames.get(layer));
   const byId = new Map(apps.filter(Boolean).map((app) => [app.id, app]));
-  const beside = item.things.filter((thing) => thing.child && !named.has(thing.id)).map(({ id, child }) => ({ kind: child.kind, id, name: child.name })).concat(item.columns ? item.columns.others : []);
+  const beside = item.things.filter((thing) => thing.child && !named.has(thing.id)).map(({ id, child }) => ({ kind: child.kind, id, name: child.name })).concat(item.columns || []);
   const removed = item.state === 'remove';
   return {
     kind: item.kind,
@@ -63,7 +62,8 @@ function describe(item, { facts, named }) {
     ...(removed ? { effects: item.effects.map(({ action, kind, id }) => ({ action, kind, id })) } : {}),
     ...(item.backing ? { backing: { ...item.backing } } : {}),
     ...(item.alsoIn ? { alsoIn: [...item.alsoIn] } : {}),
-    ...(removed && item.tables.length ? { includes: [...CONTENTS], beside, ...(item.columns.unread ? { columnsUnread: true } : {}) } : {}),
+    ...(removed && item.tables.length ? { includes: [...CONTENTS], beside } : {}),
+    ...(removed && item.releases ? { releases: item.releases.map(({ kind, id, name }) => ({ kind, id, name })) } : {}),
     ...(removed && item.changes ? { changes: [...item.changes] } : {}),
     ...(byId.size ? { usedBy: [...byId.values()] } : {}),
     ...(apps.includes(undefined) ? { usedByUnnamed: apps.filter((app) => app === undefined).length } : {}),
@@ -83,21 +83,29 @@ function unreadOf(gaps) {
   }
   return [...said.values()];
 }
-// An answer with a list that a caller would be handed cut (result-schema.js assemble), as the gap that is.
-function cutOff(answer) {
-  const longest = (value) => {
-    if (value === null || typeof value !== 'object') return 0;
-    return Object.values(value).reduce((most, one) => Math.max(most, longest(one)), Array.isArray(value) ? value.length : 0);
+// The answer within its one budget: all its lists together hold at most MAX_LIST entries, of whatever kind, so a caller is never handed a list cut in
+// secret (result-schema.js assemble) nor an answer out of all proportion. Beyond it there is no approval, the lists end where the budget does, and
+// every item is still there, since the items come first.
+function withinBudget(answer) {
+  const count = (value) => (value === null || typeof value !== 'object' ? 0 : Object.values(value).reduce((sum, one) => sum + count(one), Array.isArray(value) ? value.length : 0));
+  const observed = count(answer);
+  if (observed <= MAX_LIST) return { answer, gaps: [] };
+  let left = MAX_LIST - answer.items.length;
+  const cut = (value) => {
+    if (value === null || typeof value !== 'object') return value;
+    if (!Array.isArray(value)) return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, cut(one)]));
+    const kept = value.slice(0, Math.max(0, left));
+    left -= kept.length;
+    return kept.map(cut);
   };
-  const observed = longest(answer);
-  return observed > MAX_LIST ? [{ read: 'answer', why: 'limit', limit: { kind: 'entries', maximum: MAX_LIST, observed } }] : [];
+  return { answer: { items: answer.items.slice(0, MAX_LIST).map(cut), other: cut(answer.other) }, gaps: [{ read: 'answer', why: 'limit', limit: { kind: 'entries', maximum: MAX_LIST, observed } }] };
 }
 
 // What the digest covers. Sets are sorted, so that the order the service answers in changes nothing; effects keep theirs.
 function digestOf({ op, spec, facts, decided, environment, version, solutionId, appId }) {
   const item = (one) => ({
     kind: one.kind, name: one.name, table: one.table, id: one.id, outcome: OUTCOMES[one.state], reason: one.reason || undefined, version: one.version || undefined,
-    also: [...one.also].sort(), backing: one.backing, alsoIn: one.alsoIn, changes: one.changes, columns: one.columns && (one.columns.unread ? 'unread' : one.columns.others.map((column) => column.id).sort()), evidence: decided.evidenceOf(one),
+    also: [...one.also].sort(), backing: one.backing, alsoIn: one.alsoIn, changes: one.changes, columns: one.columns && one.columns.map((column) => column.id).sort(), versions: one.versions, releases: one.releases, evidence: decided.evidenceOf(one),
   });
   return sha256Hex(canonicalJson({
     digest: DIGEST_VERSION,
@@ -168,8 +176,8 @@ module.exports = {
       return copy.owned({ status: refusal.status, items, other: [], ...(refusal.gaps.length ? { unread: unreadOf(refusal.gaps) } : {}) });
     }
     const named = new Set(decided.items.map((item) => item.id).filter(Boolean));
-    const told = { items: decided.items.map((item) => describe(item, { facts: read, named })), other: decided.other };
-    const gaps = [...decided.gaps, ...cutOff(told)];
+    const { answer: told, gaps: over } = withinBudget({ items: decided.items.map((item) => describe(item, { facts: read, named })), other: decided.other });
+    const gaps = [...decided.gaps, ...over];
     const states = new Set(decided.items.map((item) => item.state));
     const status = gaps.length || states.has('undecided') ? 'undecided' : states.has('remove') ? 'ready' : 'nothing';
     const digest = status === 'ready' ? digestOf({ op: 'app.teardown.plan', spec, facts: read, decided, environment: origin, version: facts.pluginVersion, solutionId, appId }) : null;
@@ -196,7 +204,7 @@ module.exports = {
       alsoIn: R.list(R.requested),
       includes: R.list(R.engine(CONTENTS)),
       beside: R.list(R.object({ kind: R.engine(['form', 'view', 'chart', 'business-rule', 'column']), id: R.requested, name: R.requested })),
-      columnsUnread: R.boolean,
+      releases: R.list(R.object({ kind: R.engine(['form', 'view', 'chart']), id: R.requested, name: R.requested })),
       changes: R.list(R.authored),
       usedBy: R.list(R.object({ id: R.requested, name: R.requested })),
       usedByUnnamed: R.count,

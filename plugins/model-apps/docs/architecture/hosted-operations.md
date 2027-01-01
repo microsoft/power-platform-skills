@@ -275,13 +275,18 @@ Each of `items` has `kind`, `name`, `outcome` (`removed`, `removed-with-table`, 
 **One approval covers a table and everything in it:** its rows, columns, keys, relationships, forms, views and charts. `includes` says so, and
 `beside` names the columns, forms, views, charts and business rules in it that the spec does not name, another maker's among them. They do not keep the
 table: a host shows them as a warning on the same card, with the sentence that all rows of the table are deleted, and the digest covers them, so one that
-appears afterwards needs a new approval. `columnsUnread` is there when the columns could not be listed, and the card has to say so. Only what is
-outside the table keeps it, and a part of an installed product in it (`holds-kept`).
-A business rule of the spec is an item of its own, with its own `effects`. What the solution holds beside the app is in `other` and is not removed.
+appears afterwards needs a new approval. Only what is outside the table keeps it, and a part of an installed product in it (`holds-kept`): a column, key,
+relationship, form, view, chart or rule. What is cut short, cannot be read or contradicts itself about the columns, keys and relationships of a table
+leaves it undecided.
+
+A business rule of the spec is an item of its own, with its own `effects`. One the spec does not have is removed under the table's approval, by `effects` of
+the table: the platform deletes no table that a rule is on, and leaves the rule's activated copy behind, so each rule is switched off and deleted, and
+each copy deleted, before the table. A copy without its rule, of a product, or on while its rule is off leaves the table undecided (`rule-copy-unclear`).
+What the solution holds beside the app is in `other` and is not removed.
 
 **What the platform's answers do not say** was measured, and is read otherwise:
-- a view that joins only the link table of an N:N is named by no answer about dependents, and is broken once the table is gone. Such views are looked
-  for by the link table's name in their query, in both layers, and count as users (`neededBy`). A maker's personal views are not looked for;
+- a view that joins only the link table of an N:N is named by no answer about dependents, and is broken once the table is gone. Showing that there is none
+  would take every view, each maker's personal ones among them, so a table with an N:N is undecided (`link-use-unproven`);
 - another maker's N:N to a table that stays loses its links without a refusal, so it keeps the table;
 - the list of what apps hold keeps the rows of every earlier layer of an app for good. Only a layer that an app has now counts as an app. What a layer
   holds that no app is answered for is asked about by itself: an app that this account cannot open is named there;
@@ -299,7 +304,9 @@ that is managed, reused by the spec or not in the solution is kept. A lookup bet
 
 **A change to something that stays is an effect of its own**, held to the same rules: the form that is switched on or made the default in place of
 those that go, one for each table and once. A form that was switched on is in force only after a `publish` of its table, which puts every other saved
-change of that table in force too, so that is an effect as well. The command line does more there, and less: it switches on every other main form of
+change of that table in force too, so that is an effect as well, and `releases` names the forms, views and charts with such a change, which the digest
+binds by their versions. A pending change of the table itself, of a column or a label is in no list that was tried, so for now a removal that needs a
+publish is undecided (`publish-unproven`). The command line does more there, and less: it switches on every other main form of
 the table and makes the first the default, whoever's they are, and publishes nothing.
 
 **For the removal that is to replay the effects**, each measured: the delete of an app leaves its navigation, which has an effect of its own; a rule must
@@ -311,9 +318,9 @@ refused stays switched off.
 with the version of the row, and what each decision rests on. The host adds who approved, until when, and for one use, and previews again before
 anything is removed: another digest is another decision.
 
-**Limits.** A preview makes at most 1,000 requests and reads at most 20 pages of a list, and its lists hold at most 10,000 entries. What meets one is
+**Limits.** A preview makes at most 1,000 requests and reads at most 20 pages of a list, and the lists of its answer hold at most 10,000 entries together. What meets one is
 `undecided`, and `unread` says which read it was, with `limit`: its `kind` (`requests`, `pages`, `entries`), the `maximum`, and how much was
-`observed`, at least. It costs one request for each thing that would be removed, sent four at a time, two for each table, and about twenty-five beside them, and
+`observed`, at least. It costs one request for each thing that would be removed, sent four at a time, two for each table, and about twenty-three beside them, and
 one for each thing an earlier layer of an app holds; a request that the transport sends again is counted once. How long that takes is for the host to measure against its own time limit.
 
 `scripts/tests/teardown/teardown-plan-hosted.test.js` holds each of these, the numbers, and the effects to the command line's.

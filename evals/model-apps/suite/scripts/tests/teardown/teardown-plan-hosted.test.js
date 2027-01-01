@@ -3,7 +3,8 @@
 // removing one app would remove and keep, asked through the public entry over a fake Dataverse that answers the filters it is sent.
 //
 // The hosting cell is closed, and nothing proves yet that a build made a table or relationship (engine/teardown/inventory-coverage.js), so each is
-// undecided; the engine here has the cell on, and takes that and what a table's answer covers for proven except where a test says otherwise.
+// undecided; the engine here has the cell on, and takes that, what a table's answer covers and what a publish releases for proven except where a
+// test says otherwise.
 //
 // Proved here: what is removed and changed is what the command line's teardown removes and changes, in its order, and where the two differ; whatever is
 // used by something that stays is kept, with what needs it; every read that is refused, fails, is cut off, malformed or contradicts itself leaves the
@@ -34,7 +35,7 @@ const engines = new Map();
 // The engine with the cell on, `covers` as the list of what a table's answer covers, and the origin of everything proven (null: as it is shipped).
 const opened = (covers) => {
   const key = JSON.stringify(covers);
-  if (!engines.has(key)) engines.set(key, registeredEngine({ hostingOn: ['app.teardown.plan'], ...(covers ? { plant: { 'teardown/inventory-coverage.js': `module.exports = { TABLE_ANSWER_COVERS: Object.freeze(${key}), provesOrigin: () => true };` } } : {}) }));
+  if (!engines.has(key)) engines.set(key, registeredEngine({ hostingOn: ['app.teardown.plan'], ...(covers ? { plant: { 'teardown/inventory-coverage.js': `module.exports = { TABLE_ANSWER_COVERS: Object.freeze(${key}), provesOrigin: () => true, PUBLISH_IS_TOLD: true };` } } : {}) }));
   return engines.get(key);
 };
 
@@ -264,30 +265,35 @@ test('an item that is kept says by whom: the other app by its name, and what sti
   assert.deepEqual(file.neededBy, [{ type: 60, id: outside }]);
 });
 
+// A business rule on contoso_ticket that the spec does not have, with its activated copies: { rule, copies } by id.
+function theirRule(org, { copies = 1, ...more } = {}) {
+  const row = { category: 2, primaryentity: 'contoso_ticket', uniquename: null, businessprocesstype: null, ismanaged: false, statecode: 1, name: 'Escalate', ...more };
+  const rule = org.row(org.lists.workflows, { ...row, workflowid: org.id(), type: 1, _parentworkflowid_value: null });
+  return { rule, copies: Array.from({ length: copies }, () => org.row(org.lists.workflows, { ...row, workflowid: org.id(), type: 2, _parentworkflowid_value: rule.workflowid })) };
+}
 test('what a colleague put into a table of the app goes with it and is named: a column, a form, a view and a rule', async () => {
   const env = teardownOrg({ charts: 0 });
   const { org, spec } = env;
   spec.entities[0].columns.push({ schemaName: 'contoso_Cost', displayName: 'Cost', type: 'Money' }, { schemaName: 'contoso_Photo', displayName: 'Photo', type: 'Image' });
-  // The app's own, and what the platform keeps beside them.
-  org.columnOn('contoso_ticket', 'contoso_ticketid', { IsPrimaryId: true });
-  for (const name of ['contoso_name', 'contoso_state', 'contoso_cost', 'contoso_cost_base', 'contoso_parent0', 'contoso_photoid']) org.columnOn('contoso_ticket', name);
+  // What the platform keeps beside the app's own columns.
+  for (const name of ['contoso_cost', 'contoso_cost_base']) org.columnOn('contoso_ticket', name, { AttributeType: 'Money' });
+  org.columnOn('contoso_ticket', 'contoso_photoid', { AttributeType: 'Uniqueidentifier' });
   org.columnOn('contoso_ticket', 'contoso_photo', { AttributeOf: 'contoso_photoid' });
   org.columnOn('contoso_ticket', 'contoso_statename', { AttributeOf: 'contoso_state' });
   org.columnOn('contoso_ticket', 'createdon', { IsCustomAttribute: false });
   const ask = async () => { const result = await answered(env); return { result, table: result.items.find((item) => item.name === 'contoso_ticket') }; };
   const before = await ask();
-  assert.deepEqual([before.table.outcome, before.table.includes, before.table.beside, before.table.columnsUnread], ['removed', ['rows', ...INSIDE], [], undefined]);
+  assert.deepEqual([before.table.outcome, before.table.includes, before.table.beside], ['removed', ['rows', ...INSIDE], []]);
 
-  // Each part that appears afterwards makes it another approval.
+  // Each part that appears afterwards makes it another approval. `_base` belongs to an amount, and contoso_state is a choice.
   const digests = new Set([before.result.approval.digest]);
   const beside = [];
-  const rule = { category: 2, primaryentity: 'contoso_ticket', uniquename: null, businessprocesstype: null, ismanaged: false, statecode: 1, name: 'Escalate' };
-  const theirs = org.id();
+  let rule;
   for (const [kind, name, add] of [
     ['form', 'Mine', () => org.formOn('contoso_ticket', 'Mine')],
     ['view', 'My tickets', () => org.viewOn('contoso_ticket', 'My tickets')],
-    ['business-rule', 'Escalate', () => { org.row(org.lists.workflows, { ...rule, workflowid: theirs, type: 1, _parentworkflowid_value: null }); org.row(org.lists.workflows, { ...rule, workflowid: org.id(), type: 2, _parentworkflowid_value: theirs }); return theirs; }],
-    ['column', 'mine_region', () => org.columnOn('contoso_ticket', 'mine_region')],
+    ['business-rule', 'Escalate', () => { rule = theirRule(org); return rule.rule.workflowid; }],
+    ['column', 'contoso_state_base', () => org.columnOn('contoso_ticket', 'contoso_state_base', { AttributeType: 'Money' })],
   ]) {
     beside.push({ kind, id: add(), name });
     const { result, table } = await ask();
@@ -295,50 +301,112 @@ test('what a colleague put into a table of the app goes with it and is named: a 
     digests.add(result.approval.digest);
   }
   assert.equal(digests.size, 5);
+  // The platform refuses to delete a table a rule is on, and leaves the rule's copy behind: each has effects of its own, before the table's.
+  const { workflowid: id } = rule.rule;
+  const [{ workflowid: copy }] = rule.copies;
+  assert.deepEqual((await ask()).table.effects, [{ action: 'deactivate', kind: 'workflow', id }, { action: 'delete', kind: 'workflow', id }, { action: 'delete', kind: 'workflow', id: copy }, { action: 'delete', kind: 'table', id: org.ids.tables.contoso_ticket }]);
+  const { digest } = (await ask()).result.approval;
+  rule.copies[0]['@odata.etag'] = 'W/"9997"';
+  assert.notEqual((await ask()).result.approval.digest, digest, 'the version of each is bound');
+  // A component of the solution that goes with the table is not told as one that stays.
+  const member = beside.find((one) => one.kind === 'column').id;
+  org.part(2, member);
+  assert.ok(!(await ask()).result.other.some((one) => one.id === member));
   // What is outside keeps the table all the same.
-  org.dependents.set(theirs, [[26, org.id()]]);
+  org.dependents.set(id, [[26, org.id()]]);
   assert.equal(brief(await answered(env), 'table', 'contoso_ticket'), 'kept: needed-by');
 });
 
-test('columns that cannot be read do not stop the removal: the answer says so, and it is another approval', async () => {
+test('a part of a product keeps the table; a rule\'s copy that no rule explains leaves it undecided', async () => {
+  const tableWith = async (change) => { const env = teardownOrg({ rules: 0 }); change(env.org); const result = await answered(env); return [brief(result, 'table', 'contoso_ticket'), Boolean(result.approval)]; };
+  assert.deepEqual(await tableWith((org) => org.columnOn('contoso_ticket', 'vendor_score', { IsManaged: true })), ['kept: holds-kept', true]);
+  assert.deepEqual(await tableWith((org) => theirRule(org, { ismanaged: true })), ['kept: holds-kept', true]);
+  const unclear = ['undecided: rule-copy-unclear', false];
+  assert.deepEqual(await tableWith((org) => { const { rule } = theirRule(org); org.lists.workflows.splice(org.lists.workflows.indexOf(rule), 1); }), unclear, 'its rule is gone');
+  assert.deepEqual(await tableWith((org) => { theirRule(org).copies[0].ismanaged = true; }), unclear, 'it is a product\'s');
+  assert.deepEqual(await tableWith((org) => { theirRule(org).rule.statecode = 0; }), unclear, 'it is on and its rule is off');
+  assert.deepEqual(await tableWith((org) => { delete theirRule(org).copies[0]['@odata.etag']; }), ['undecided: version-unread', false]);
+  // The same of a rule of the spec.
   const env = teardownOrg();
-  const whole = await answered(env);
-  const { result } = await preview(env, { answer: (url) => (/contoso_ticket'\)\/Attributes\?/.test(url) ? { status: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } } : undefined) });
-  const [ticket, customer] = ['contoso_ticket', 'contoso_customer'].map((name) => result.items.find((item) => item.kind === 'table' && item.name === name));
-  assert.deepEqual([result.status, result.unread, ticket.columnsUnread, customer.columnsUnread], ['ready', undefined, true, undefined]);
-  assert.notEqual(result.approval.digest, whole.approval.digest);
+  env.org.lists.workflows[1].ismanaged = true;
+  assert.equal(brief(await answered(env), 'business-rule'), 'undecided: rule-copy-unclear');
 });
 
-test('a view that joins no more than the link table of an N:N keeps the table, though no dependency answer names it', async () => {
-  // The app's own N:N between its two tables, or one another maker made from one of them to a table outside; and views on a third table.
-  const linked = (query, { theirs = false, layer = 'views', on = 'account' } = {}) => {
-    const env = teardownOrg({ rules: 0 });
-    const { spec, org } = env;
-    const [name, other] = theirs ? ['mine_ticket_account', 'account'] : ['contoso_ticket_customer', 'contoso_customer'];
-    if (!theirs) spec.relationships = [{ type: 'ManyToMany', entity1: 'contoso_ticket', entity2: other, schemaName: name }];
-    const relationship = { MetadataId: org.id(), SchemaName: name, IntersectEntityName: name, IsManaged: false, Entity1LogicalName: 'contoso_ticket', Entity2LogicalName: other };
-    if (theirs) org.lists.relationships.push(relationship); else org.lists.relationships = [relationship];
-    const view = org.id();
-    if (query) org.row(org.lists[layer], { savedqueryid: view, name: 'Linked', returnedtypecode: on, isdefault: false, ismanaged: false, componentstate: 0, fetchxml: `<fetch><entity name="${on}">${query}</entity></fetch>` });
-    return { env, view, relationship: relationship.MetadataId };
-  };
-  const tablesOf = (result) => ['contoso_ticket', 'contoso_customer'].map((name) => brief(result, 'table', name));
-  assert.deepEqual(tablesOf(await answered(linked('').env)), ['removed', 'removed']);
-  const join = '<link-entity name="contoso_ticket_customer" from="accountid" to="accountid" intersect="true"/>';
-  for (const layer of ['views', 'publishedViews']) {
-    const { env, view } = linked(join, { layer });
-    const result = await answered(env);
-    assert.deepEqual(tablesOf(result), ['kept: needed-by', 'kept: needed-by'], layer);
-    assert.deepEqual(result.items.find((item) => item.name === 'contoso_ticket').neededBy, [{ type: 26, id: view }]);
-  }
-  // A name that only begins alike, or stands elsewhere in the query, is another one; and a view of a table that goes too is no user.
-  assert.deepEqual(tablesOf(await answered(linked('<link-entity from="a" to="b" name="contoso_ticket_customer_old" alias="contoso_ticket_customer"/>').env)), ['removed', 'removed']);
-  assert.deepEqual(tablesOf(await answered(linked(join, { on: 'contoso_customer' }).env)), ['removed', 'removed']);
-  // Another maker's N:N to a table that stays keeps this one too: its links would go without a refusal.
-  const { env, relationship } = linked('', { theirs: true });
-  const result = await answered(env);
-  assert.deepEqual([tablesOf(result), result.items.find((item) => item.name === 'contoso_ticket').neededBy], [['kept: needed-by', 'kept: holds-kept'], [{ type: 10, id: relationship }]]);
+test('a publish of a table that stays names and binds the pending changes it would release, and is not approved while they cannot all be told', async () => {
+  const setup = () => onRetained({ isDefault: true, others: [['Plain', { formactivationstate: 0 }]] });
+  const quiet = await answered(setup().env);
+  const form = (result) => result.items.find((item) => item.kind === 'form');
+  assert.deepEqual([quiet.status, form(quiet).releases], ['ready', []]);
+  const { env } = setup();
+  const view = env.org.viewOn('contoso_ticket', 'Draft of mine', { componentstate: 1 });
+  const first = await answered(env);
+  assert.deepEqual([first.status, form(first).releases], ['ready', [{ kind: 'view', id: view, name: 'Draft of mine' }]]);
+  assert.notEqual(first.approval.digest, quiet.approval.digest);
+  env.org.lists.views.at(-1)['@odata.etag'] = 'W/"9996"';
+  assert.notEqual((await answered(env)).approval.digest, first.approval.digest, 'another change of the same view');
+  // The form that takes the place may have a pending change itself.
+  const own = setup();
+  own.env.org.lists.forms.find((row) => row.formid === own.others[0]).componentstate = 1;
+  assert.deepEqual(form(await answered(own.env)).releases, [{ kind: 'form', id: own.others[0], name: 'Plain' }]);
+  // No publish, nothing to release.
+  assert.equal(form(await answered(onRetained({ isDefault: true, others: [['Plain', {}]] }).env)).releases, undefined);
+  // As it is shipped: a pending change of the table's own definition is in no list.
+  const shipped = await answered(setup().env, { covers: null });
+  assert.deepEqual([shipped.status, shipped.approval, brief(shipped, 'form')], ['undecided', undefined, 'undecided: publish-unproven']);
 });
+
+// An N:N of contoso_ticket: the spec's own with contoso_customer, or another maker's with `other`.
+function linked({ theirs = false, other = 'contoso_customer', managed = false } = {}) {
+  const env = teardownOrg({ rules: 0 });
+  const { spec, org } = env;
+  const name = theirs ? 'mine_ticket_link' : 'contoso_ticket_customer';
+  if (!theirs) spec.relationships.push({ type: 'ManyToMany', entity1: 'contoso_ticket', entity2: other, schemaName: name });
+  const relationship = org.id();
+  org.lists.relationships.push({ MetadataId: relationship, SchemaName: name, IntersectEntityName: name, IsManaged: managed, Entity1LogicalName: 'contoso_ticket', Entity2LogicalName: other });
+  return { env, relationship };
+}
+const tablesOf = (result) => ['contoso_ticket', 'contoso_customer'].map((name) => brief(result, 'table', name));
+test('a table with an N:N is not decided: no read shows that no view, a personal one among them, joins its link table', async () => {
+  for (const made of [linked(), linked({ theirs: true })]) {
+    const result = await answered(made.env);
+    assert.deepEqual([result.status, result.approval, tablesOf(result)], ['undecided', undefined, ['undecided: link-use-unproven', 'undecided: link-use-unproven']]);
+  }
+  // One that a product brought keeps the table, and so does another maker's to a table that stays: its links would go without a refusal.
+  assert.deepEqual(tablesOf(await answered(linked({ theirs: true, managed: true }).env)), ['kept: holds-kept', 'kept: holds-kept']);
+  const { env, relationship } = linked({ theirs: true, other: 'account' });
+  const result = await answered(env);
+  assert.deepEqual([tablesOf(result)[0], result.items.find((item) => item.name === 'contoso_ticket').neededBy], ['kept: needed-by', [{ type: 10, id: relationship }]]);
+});
+
+test('what is cut short or contradicts itself about the keys, relationships and columns of a table is not decided, and told', async () => {
+  const { env } = linked({ theirs: true, other: 'account' });
+  const inside = (change) => (url, body) => (/EntityDefinitions\(LogicalName='contoso_ticket'\)\?/.test(url) ? change(body) : null);
+  const columns = (change) => (url, body) => (/contoso_ticket'\)\/Attributes\?/.test(url) ? change(body) : null);
+  const more = `${ROOT}EntityDefinitions`;
+  const cases = {
+    'relationships that go on': [inside((body) => ({ ...body, ManyToManyRelationships: [], 'ManyToManyRelationships@odata.nextLink': more })), 'inside'],
+    'keys that are counted and not there': [inside((body) => ({ ...body, 'Keys@odata.count': 1 })), 'inside'],
+    'keys that go on': [inside((body) => ({ ...body, 'Keys@Microsoft.Dynamics.CRM.morerecords': true })), 'inside'],
+    'an annotation that is not known': [inside((body) => ({ ...body, 'Keys@example.cut': 1 })), 'inside'],
+    'another table': [inside((body) => ({ ...body, LogicalName: 'contoso_customer' })), 'inside'],
+    'a relationship of other tables': [inside((body) => ({ ...body, ManyToManyRelationships: [{ ...body.ManyToManyRelationships[0], Entity1LogicalName: 'contact' }] })), 'inside'],
+    'a relationship that does not say whose it is': [inside((body) => ({ ...body, ManyToManyRelationships: [{ ...body.ManyToManyRelationships[0], IsManaged: undefined }] })), 'inside'],
+    'columns that are not there': [columns(() => ({ value: [] })), 'columns'],
+    'columns that are counted higher': [columns((body) => ({ ...body, '@odata.count': 99 })), 'columns'],
+    'a column that does not say whose it is': [columns((body) => ({ value: body.value.map(({ IsManaged, ...row }) => row) })), 'columns'],
+    'a column twice': [columns((body) => ({ value: [...body.value, body.value[1]] })), 'columns'],
+    'the lookup of a relationship that is not among the columns': [columns((body) => ({ value: body.value.filter((row) => row.LogicalName !== 'contoso_parent0') })), 'columns'],
+  };
+  for (const [what, [change, read]] of Object.entries(cases)) {
+    const { result } = await preview(env, { answer: (url) => { const body = change(url, org_(env, url)); return body ? { status: 200, body } : undefined; } });
+    assert.deepEqual([result.status, result.approval, result.unread], ['undecided', undefined, [{ read, why: 'partial', count: 1 }]], what);
+  }
+  // The spec's own N:N that the table does not name.
+  const own = linked().env;
+  const { result } = await preview(own, { answer: (url) => (/EntityDefinitions\(LogicalName='contoso_ticket'\)\?/.test(url) ? { status: 200, body: { ...org_(own, url), ManyToManyRelationships: [] } } : undefined) });
+  assert.deepEqual([result.status, result.unread], ['undecided', [{ read: 'inside', why: 'partial', count: 1 }]]);
+});
+const org_ = ({ org }, url) => org.answer(url).body;
 
 test('an app that was edited and published again is removed: the layers it had before are no other app', async () => {
   const env = teardownOrg();
@@ -363,7 +431,7 @@ test('a row that the removal itself changes first is not held to the version rea
   const versionsOf = async ({ spec, org }, kind) => {
     const get = async (at) => org.answer(`${ROOT}${at.slice(1)}`);
     const dataverse = { get, chain: () => ({ get, apiUrl: (at) => `${ROOT}${at.slice(1)}`, release: () => {} }) };
-    const { decided } = await discoverInventory(planTeardown(spec), spec, dataverse, { solutionId: org.ids.solution, appId: org.ids.app, covers: COVERED, provesOrigin: () => true });
+    const { decided } = await discoverInventory(planTeardown(spec), spec, dataverse, { solutionId: org.ids.solution, appId: org.ids.app, covers: COVERED, provesOrigin: () => true, publishIsTold: true });
     return decided.items.filter((item) => item.kind === kind).flatMap((item) => item.effects).map(({ action, id, version }) => [action, id, version]);
   };
   const env = teardownOrg();
@@ -371,7 +439,7 @@ test('a row that the removal itself changes first is not held to the version rea
   const [rule, twin] = env.org.lists.workflows;
   const etag = (row) => row['@odata.etag'];
   assert.deepEqual(await versionsOf(env, 'business-rule'), [['deactivate', id, etag(rule)], ['delete', id, 'as-left'], ['delete', copy, 'as-left']]);
-  rule.statecode = 0;
+  rule.statecode = twin.statecode = 0;
   assert.deepEqual(await versionsOf(env, 'business-rule'), [['delete', id, etag(rule)], ['delete', copy, etag(twin)]]);
   const { env: retained, form, others: [plain] } = onRetained({ isDefault: true, others: [['Plain', { formactivationstate: 0 }]] });
   const version = (one) => etag(retained.org.lists.forms.find((row) => row.formid === one));
@@ -469,7 +537,7 @@ test('a navigation is found by the app\'s own name when no layer of it names one
   assert.equal((await answered(env)).status, 'ready');
 });
 
-const LIST = (url) => !/(WhoAmI\(\)|GlobalOptionSetDefinitions\(|EntityDefinitions\()/.test(url);
+const LIST = (url) => !/(WhoAmI\(\)|GlobalOptionSetDefinitions\(|EntityDefinitions\([^)]*\)(\?|\/Attributes\())/.test(url);
 test('no read that is refused, fails, is cut off, malformed or contradicts itself ends in a digest, and each is named', async () => {
   const broken = {
     forbidden: [() => ({ status: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } }), 'forbidden'],
@@ -485,10 +553,8 @@ test('no read that is refused, fails, is cut off, malformed or contradicts itsel
   for (const env of [teardownOrg(), lookedUp().env]) {
     const reads = (await preview(env)).sent;
     assert.ok(reads.length > 20);
-    const isColumns = (at) => /\/Attributes\?/.test(reads[at - 1]); // they decide nothing: the test of their own above
     for (const [what, [make, ...whys]] of Object.entries(broken)) {
       for (let at = 1; at <= reads.length; at += 1) {
-        if (isColumns(at)) continue;
         const { ok, result, error } = await preview(env, { answer: (url, n) => (n === at ? make(url, env.org.answer(url)) || undefined : undefined) });
         assert.equal(ok, true, `${what} ${reads[at - 1]}: ${JSON.stringify(error)}`);
         if (!make(`${ROOT}${reads[at - 1]}`, { body: {} })) continue;
@@ -613,10 +679,15 @@ test('a limit is told: which read met it, of what kind, how much is allowed and 
   const paged = await preview(teardownOrg({ tables: 30, views: 30 }), { pageSize: 1 });
   assert.deepEqual([paged.result.status, paged.result.unread.find((one) => one.read === 'components').limit], ['undecided', { kind: 'pages', maximum: 20, observed: 21 }]);
 
-  const long = teardownOrg();
-  for (let at = 0; at < 10005; at += 1) long.org.part(300, long.org.id());
-  const cut = await answered(long);
-  assert.deepEqual([cut.status, cut.approval, cut.unread, cut.other.length], ['undecided', undefined, [{ read: 'answer', why: 'limit', count: 1, limit: { kind: 'entries', maximum: 10000, observed: 10005 } }], 10000]);
+  // One budget for the whole answer: not per list.
+  const wide = teardownOrg({ tables: 10 });
+  for (const table of Object.keys(wide.org.ids.tables)) for (let at = 0; at < 1050; at += 1) wide.org.columnOn(table, `mine_${at}`);
+  const cut = await answered(wide);
+  const [{ limit: over, ...what }] = cut.unread;
+  assert.deepEqual([cut.status, cut.approval, cut.unread.length, what, over.kind, over.maximum], ['undecided', undefined, 1, { read: 'answer', why: 'limit', count: 1 }, 'entries', 10000]);
+  const entries = (value) => (value === null || typeof value !== 'object' ? 0 : Object.values(value).reduce((sum, one) => sum + entries(one), Array.isArray(value) ? value.length : 0));
+  assert.ok(over.observed > 10500 && entries({ items: cut.items, other: cut.other }) <= 10000, `${over.observed}`);
+  assert.equal(cut.items.length, (await answered(teardownOrg({ tables: 10 }))).items.length, 'no item is left out');
 });
 
 test('a cancellation ends the preview; nothing is sent after it', async () => {

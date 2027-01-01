@@ -51,7 +51,7 @@ function teardownOrg(size = {}) {
   const org = { lists: Object.fromEntries(Object.values(LISTS).map((name) => [name, []])), choices: new Map(), columns: new Map(), keys: new Map(), dependents: new Map(), ids: {}, root: ROOT };
   const { lists, ids } = org;
   lists.attributes = [];
-  org.columnOn = (table, LogicalName, more = {}) => { const made = id(); lists.attributes.push({ table, MetadataId: made, LogicalName, AttributeOf: null, IsCustomAttribute: true, IsPrimaryId: false, ...more }); return made; };
+  org.columnOn = (table, LogicalName, more = {}) => { const made = id(); lists.attributes.push({ table, MetadataId: made, LogicalName, AttributeType: 'String', AttributeOf: null, IsCustomAttribute: true, IsPrimaryId: false, IsManaged: false, ...more }); return made; };
   let stamp = 0;
   const row = (list, value) => { stamp += 1; const made = { '@odata.etag': `W/"${stamp}"`, ...value }; list.push(made); return made; };
   const part = (type, objectid) => lists.components.push({ objectid, componenttype: type, rootcomponentbehavior: 0, _solutionid_value: ids.solution });
@@ -104,6 +104,11 @@ function teardownOrg(size = {}) {
       return made;
     });
   }
+  for (const logical of names) {
+    org.columnOn(logical, `${logical}id`, { AttributeType: 'Uniqueidentifier', IsPrimaryId: true });
+    for (const name of ['contoso_name', 'contoso_state']) org.columnOn(logical, name);
+  }
+  for (const one of lists.relationships) org.columnOn(one.ReferencingEntity, one.ReferencingAttribute.toLowerCase(), { AttributeType: 'Lookup' });
   ids.choices = times(choices, (at) => { const [name, made] = [`contoso_choice${at}`, id()]; spec.globalChoices.push({ name, displayName: name, options: [{ value: 100000000, label: 'One' }] }); org.choices.set(name, { MetadataId: made, Name: name, IsManaged: false }); part(9, made); return made; });
   ids.webResources = times(webResources, (at) => { const [name, made] = [`contoso_icon${at}.svg`, id()]; spec.webResources.push({ name, displayName: name, type: 'svg', content: '<svg/>' }); row(lists.webResources, { webresourceid: made, name, ismanaged: false, componentstate: 0 }); part(61, made); return made; });
   row(lists.units, { businessunitid: ROOT_UNIT, _parentbusinessunitid_value: null });
@@ -156,7 +161,7 @@ function teardownOrg(size = {}) {
     const inside = /^EntityDefinitions\(LogicalName='(\w+)'\)$/.exec(path);
     if (inside) {
       const links = org.lists.relationships.filter((one) => one.IntersectEntityName && [one.Entity1LogicalName, one.Entity2LogicalName].includes(inside[1]));
-      return { status: 200, body: { LogicalName: inside[1], Keys: (org.keys.get(inside[1]) || []).map((SchemaName) => ({ SchemaName })), ManyToManyRelationships: links } };
+      return { status: 200, body: { LogicalName: inside[1], Keys: (org.keys.get(inside[1]) || []).map((SchemaName) => ({ SchemaName, IsManaged: false })), ManyToManyRelationships: links } };
     }
     if (path === 'WhoAmI()') return { status: 200, body: { UserId: ME } };
     const dependents = /^RetrieveDependenciesForDelete\(ObjectId=([^,]+),/.exec(path);

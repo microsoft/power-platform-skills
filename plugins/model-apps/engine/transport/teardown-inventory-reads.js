@@ -3,9 +3,8 @@
 // made from and the rule they are held to are one table, so neither can drift from the other. The rest of a read (its method, origin, headers
 // and signature) is judged by read-policy.js, which is handed what this makes. Only the public entry reaches this file (hosted-reads.js).
 //
-// A read is a whole collection with exactly its columns and a filter of `<column> eq <value>` (or, for a text inside a view, `contains(<column>,<value>)`)
-// joined by `or`. A text value must be one the App Spec names, or the link table of an N:N an answer of this session told of; an id must be one an
-// answer of this session told of, or one the host named. So the session cannot ask for a table, a role or a row that the
+// A read is a whole collection with exactly its columns and a filter of `<column> eq <value>` joined by `or`. A text value must be one the App Spec
+// names; an id must be one an answer of this session told of, or one the host named. So the session cannot ask for a table, a role or a row that the
 // spec has nothing to do with, and what other apps hold is asked for by the ids found here, never listed for the environment.
 //
 // The same table says what a row of each list must carry (`rowIsWhole`): a row that lacks one of the columns it was asked for says less than it seems
@@ -30,8 +29,8 @@ const HELD_BY_APPS = [TYPE.table, TYPE.view, TYPE.workflow, TYPE.chart, TYPE.for
 // What a column of a row must be: a `?` lets it be null too. `name` is a text that is not blank.
 const id = (value) => typeof value === 'string' && GUID.test(value);
 const HOLDS = Object.freeze({ id, text: (value) => typeof value === 'string', name: (value) => typeof value === 'string' && value.trim() !== '', whole: Number.isInteger, yes: (value) => typeof value === 'boolean',
-  keys: (value) => Array.isArray(value) && value.every((key) => isRow(key) && HOLDS.name(key.SchemaName)),
-  links: (value) => Array.isArray(value) && value.every((one) => isRow(one) && id(one.MetadataId) && ['SchemaName', 'Entity1LogicalName', 'Entity2LogicalName', 'IntersectEntityName'].every((column) => HOLDS.name(one[column]))),
+  keys: (value) => Array.isArray(value) && value.every((key) => isRow(key) && HOLDS.name(key.SchemaName) && HOLDS.yes(key.IsManaged)),
+  links: (value) => Array.isArray(value) && value.every((one) => isRow(one) && id(one.MetadataId) && HOLDS.yes(one.IsManaged) && ['SchemaName', 'Entity1LogicalName', 'Entity2LogicalName', 'IntersectEntityName'].every((column) => HOLDS.name(one[column]))),
 });
 const isRow = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const holds = (kind, value) => (kind.endsWith('?') && value === null) || HOLDS[kind.replace('?', '')](value);
@@ -41,7 +40,6 @@ const SITEMAP = { sitemapid: 'id', sitemapnameunique: 'text?', sitemapxml: 'name
 const APP = { appmoduleid: 'id', appmoduleidunique: 'id', name: 'text', uniquename: 'name', ismanaged: 'yes', componentstate: 'whole' };
 const HELD = { objectid: 'id', componenttype: 'whole', _appmoduleidunique_value: 'id' };
 const LAYER = { appmoduleid: 'id', appmoduleidunique: 'id', name: 'text' };
-const LINK_VIEW = { savedqueryid: 'id', returnedtypecode: 'name', fetchxml: 'text?' };
 // Each list: its `path`; its `columns`, asked for and held to what each must be; its filter, `fixed`, then `column` compared to values of a `group` of the
 // spec's names or, with `ids`, to ids the session was told of; `within` and `beside`, a column that must have one such id: before them, or instead of
 // them. `tells`: the columns whose ids later reads may name. `also`: what a row must say beside its columns.
@@ -70,10 +68,6 @@ const LISTS = Object.freeze({
   },
   forms: { path: `systemforms${SAVED}`, columns: FORM, column: 'objecttypecode', group: 'tables', tells: ['formid'] },
   views: { path: `savedqueries${SAVED}`, columns: { savedqueryid: 'id', name: 'text', returnedtypecode: 'name', isdefault: 'yes', ismanaged: 'yes', componentstate: 'whole' }, column: 'returnedtypecode', group: 'tables', tells: ['savedqueryid'] },
-  // The views of any table whose query names the link table of an N:N: a view that joins no more than that is named by no dependency answer, and is
-  // broken once the table is gone (live-verified). `contains` only narrows the list; which name it is, is read in the query itself (inventory.js).
-  linkViewsSaved: { path: `savedqueries${SAVED}`, columns: LINK_VIEW, column: 'fetchxml', contains: true, group: 'linkTables', tells: [] },
-  linkViewsPublished: { path: 'savedqueries', columns: LINK_VIEW, column: 'fetchxml', contains: true, group: 'linkTables', tells: [] },
   charts: { path: `savedqueryvisualizations${SAVED}`, columns: { savedqueryvisualizationid: 'id', name: 'text', primaryentitytypecode: 'name', ismanaged: 'yes', componentstate: 'whole' }, column: 'primaryentitytypecode', group: 'tables', tells: ['savedqueryvisualizationid'] },
   workflows: {
     path: 'workflows', columns: { workflowid: 'id', name: 'text', category: 'whole', type: 'whole', statecode: 'whole', primaryentity: 'name', uniquename: 'text?', businessprocesstype: 'whole?', ismanaged: 'yes', _parentworkflowid_value: 'id?' },
@@ -94,27 +88,40 @@ const OTHER_ROWS = Object.freeze({
   dependents: { dependentcomponentobjectid: 'id', dependentcomponenttype: 'whole' },
   choice: { MetadataId: 'id', Name: 'name', IsManaged: 'yes' },
   lookup: { MetadataId: 'id', LogicalName: 'name' },
-  columns: { MetadataId: 'id', LogicalName: 'name', AttributeOf: 'text?', IsCustomAttribute: 'yes', IsPrimaryId: 'yes' },
+  columns: { MetadataId: 'id', LogicalName: 'name', AttributeType: 'name', AttributeOf: 'text?', IsCustomAttribute: 'yes', IsPrimaryId: 'yes', IsManaged: 'yes' },
   inside: { LogicalName: 'name', Keys: 'keys', ManyToManyRelationships: 'links' },
   caller: { UserId: 'id' },
 });
 const selectOf = (list) => (list.select === null ? null : Object.keys(list.columns).join(','));
-/** Whether a row carries what the read `name` asked for. */
+// Whether the lists expanded in a row are whole. A list inside a row is cut and counted in annotations of its own, which stand beside it:
+//   { "Keys": [], "Keys@odata.count": 1, "ManyToManyRelationships": [], "ManyToManyRelationships@odata.nextLink": "https://..." }
+// One that is not known may say the same in another way.
+const LINKS_ONLY = ['odata.context', 'odata.associationLink', 'odata.navigationLink'];
+function expandedWhole(row) {
+  return Object.keys(row).every((key) => {
+    const [list, said] = key.split(/@(.*)/s);
+    if (list === '' || said === undefined || !Array.isArray(row[list])) return true;
+    if (said === 'odata.count') return row[key] === row[list].length;
+    return LINKS_ONLY.includes(said) || (said === 'Microsoft.Dynamics.CRM.morerecords' && row[key] === false);
+  });
+}
+/** Whether a row carries what the read `name` asked for, its own lists whole. */
 function rowIsWhole(name, row) {
   const list = LISTS[name];
   if (!isRow(row)) return false;
+  if (!expandedWhole(row)) return false;
   return Object.entries(list ? list.columns : OTHER_ROWS[name]).every(([column, kind]) => holds(kind, row[column])) && (!list || !list.also || list.also(row));
 }
 const ROLE_USE_COLUMNS = 'appmoduleid,name';
 const CHOICE_COLUMNS = Object.keys(OTHER_ROWS.choice).join(',');
 const LOOKUP_COLUMNS = Object.keys(OTHER_ROWS.lookup).join(',');
 const COLUMN_COLUMNS = Object.keys(OTHER_ROWS.columns).join(',');
-const INSIDE_EXPAND = 'Keys($select=SchemaName),ManyToManyRelationships($select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName)';
+const INSIDE_EXPAND = 'Keys($select=SchemaName,IsManaged),ManyToManyRelationships($select=SchemaName,IsManaged,Entity1LogicalName,Entity2LogicalName,IntersectEntityName)';
 const ROLE_USE = 'appmoduleroles_association/any(x:x/roleid eq ';
 
 const literal = (value, ids) => (ids ? odataGuid(value) : `'${odataLit(value)}'`);
-function filterOf({ fixed, within, beside, column, ids, contains }, values, one) {
-  const by = column ? values.map((value) => (contains ? `contains(${column},${literal(value)})` : `${column} eq ${literal(value, ids)}`)).join(' or ') : '';
+function filterOf({ fixed, within, beside, column, ids }, values, one) {
+  const by = column ? values.map((value) => `${column} eq ${literal(value, ids)}`).join(' or ') : '';
   if (beside) return `${beside} eq ${odataGuid(one)} or ${by}`;
   const before = fixed || (within && `${within} eq ${odataGuid(one)}`);
   return before && by ? `${before} and (${by})` : before || by;
@@ -138,11 +145,9 @@ const insidePath = (table) => `/EntityDefinitions(LogicalName='${encodeURICompon
 const columnsPath = (table) => `/EntityDefinitions(LogicalName='${encodeURIComponent(odataLit(table))}')/Attributes?$select=${COLUMN_COLUMNS}`;
 const CALLER_PATH = '/WhoAmI()';
 
-// The values of `<column> eq <value> or <column> eq <value> ...` (`contains(<column>,<value>) or ...`), or null for any other text.
-function valuesOf(text, { column, ids, contains }) {
-  const value = ids ? `(${GUID_TEXT})` : "'((?:[^']|'')*)'";
-  const [before, after] = contains ? [`contains\\(${column},`, '\\)'] : [`${column} eq `, ''];
-  const one = new RegExp(`${before}${value}${after}(?: or |$)`, 'iy');
+// The values of `<column> eq <value> or <column> eq <value> ...`, or null for any other text.
+function valuesOf(text, { column, ids }) {
+  const one = new RegExp(`${column} eq (?:${ids ? `(${GUID_TEXT})` : "'((?:[^']|'')*)'"})(?: or |$)`, 'iy');
   const values = [];
   while (one.lastIndex < text.length) {
     const at = one.lastIndex;
@@ -193,7 +198,6 @@ function namesIn(spec, { solutionId, appId }) {
 function createTeardownInventoryReads(names, ids) {
   const groups = Object.fromEntries(Object.entries(names).map(([group, values]) => [group, new Set(values)]));
   const told = new Set(ids.filter((id) => typeof id === 'string' && GUID.test(id)).map((id) => id.toLowerCase()));
-  groups.linkTables = new Set(); // the link tables of the N:N relationships an answer told of
   const lookups = new Set(); // the lookup columns that relationships of the spec put on tables, as `table|column`
   const isTold = (id) => told.has(String(id).toLowerCase());
   const sets = [...new Set(Object.values(LISTS).map((list) => list.path.split('/')[0]).filter((set) => !set.endsWith('Definitions')))];
@@ -228,7 +232,7 @@ function createTeardownInventoryReads(names, ids) {
     const lookup = /^EntityDefinitions\(LogicalName='([a-z0-9_]+)'\)\/Attributes\(LogicalName='([a-z0-9_]+)'\)$/.exec(path);
     if (lookup !== null) return options.size === 1 && options.get('$select') === LOOKUP_COLUMNS && lookups.has(`${lookup[1]}|${lookup[2]}`) ? { list: 'lookup' } : null;
     const inside = /^EntityDefinitions\(LogicalName='([a-z0-9_]+)'\)$/.exec(path);
-    if (inside !== null) return options.size === 2 && options.get('$select') === 'LogicalName' && options.get('$expand') === INSIDE_EXPAND && groups.tables !== undefined && groups.tables.has(inside[1]) ? { list: 'inside' } : null;
+    if (inside !== null) return options.size === 2 && options.get('$select') === 'LogicalName' && options.get('$expand') === INSIDE_EXPAND && groups.tables !== undefined && groups.tables.has(inside[1]) ? { other: true } : null;
     const columns = /^EntityDefinitions\(LogicalName='([a-z0-9_]+)'\)\/Attributes$/.exec(path);
     if (columns !== null) return options.get('$select') === COLUMN_COLUMNS && !options.has('$filter') && !options.has('$expand') && groups.tables !== undefined && groups.tables.has(columns[1]) ? { other: true } : null;
     const [set, ...rest] = path.split('/');
@@ -247,13 +251,10 @@ function createTeardownInventoryReads(names, ids) {
       if (!read || !read.list || !answer || answer.status !== 200 || !answer.body || typeof answer.body !== 'object') return;
       const tell = (value) => { if (typeof value === 'string' && GUID.test(value)) told.add(value.toLowerCase()); };
       if (read.list === 'choice' || read.list === 'lookup') return void tell(answer.body.MetadataId);
-      const link = (row) => { if (isRow(row) && typeof row.IntersectEntityName === 'string' && row.IntersectEntityName !== '') groups.linkTables.add(row.IntersectEntityName.toLowerCase()); };
-      if (read.list === 'inside') return void (Array.isArray(answer.body.ManyToManyRelationships) && answer.body.ManyToManyRelationships.forEach(link));
       if (!Array.isArray(answer.body.value)) return;
       for (const row of answer.body.value) {
         if (row === null || typeof row !== 'object') continue;
         for (const column of LISTS[read.list].tells) tell(row[column]);
-        if (read.list === 'relationships') link(row);
         if (read.list === 'relationships' && typeof row.ReferencingEntity === 'string' && typeof row.ReferencingAttribute === 'string') lookups.add(`${row.ReferencingEntity.toLowerCase()}|${row.ReferencingAttribute.toLowerCase()}`);
       }
     },
