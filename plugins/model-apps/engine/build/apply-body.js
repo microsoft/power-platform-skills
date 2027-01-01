@@ -389,10 +389,10 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       // retry follows now (see settleOwedPublishes, sdk-build.js). Best-effort, so the halt below is still
       // what this run reports. The spec's tables ride along so the settle can say what they still hold saved and
       // not published - but only for a build that stopped BEFORE a publish phase it has: an apply with --publish
-      // and the phase in its range, not a halt before anything was written, and not one after the phase completed
+      // and the phase in its range, not a halt before anything was written (`beforeWriting`, writer/run.js, in the first attempt), and not one after the phase completed
       // (`owedPaid`: the halt of a step that runs after it, the AI features' re-confirmation, say). What the phase
       // published is live, and a line that says the build stopped before it would be false.
-      const hadPublishPhase = opts.apply && opts.publish && (opts.phases || PHASES).includes('publish') && !(err && err.phase === 'preflight') && !(err && err.owedPaid);
+      const hadPublishPhase = opts.apply && opts.publish && (opts.phases || PHASES).includes('publish') && !(err && err.phase === 'preflight') && !(err && err.beforeWriting && attempt === 1) && !(err && err.owedPaid);
       // A halt that ends the invocation before any service write (`stopsServiceWrites`: a dashboard or form retirement the build could not confirm, sdk-build.js haltOnUnconfirmedRetirements, or a publication risk accepted as the run
       // started, or whose recording could not be confirmed, acceptPublicationRiskAtStart, or an app whose component pin stayed unconfirmed, writer/run-publish-app.js finishPinHalt) sends nothing here either: neither the publish an EARLIER attempt of this run deferred, nor the name column length it owed. The store that attempt and
       // this one read can no longer be trusted, so this run stops sending. What is left is said instead, and stays recoverable: the next build reconciles the same views and forms and publishes their tables again (publishReconciled,

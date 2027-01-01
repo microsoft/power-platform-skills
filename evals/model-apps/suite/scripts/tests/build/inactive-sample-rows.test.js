@@ -55,8 +55,9 @@ function environment() {
   const outcome = async (run, answer = () => null) => {
     sent = [];
     intercept = answer;
-    const out = await withStderrLines([], run).catch((thrown) => ({ thrown }));
-    return { ...out, ok: Boolean(out.result && out.result.ok), sent, writes: sent.filter((l) => !l.startsWith('GET ')), said: String((out.thrown && out.thrown.message) || '') };
+    const lines = [];
+    const out = await withStderrLines(lines, run).catch((thrown) => ({ thrown }));
+    return { ...out, lines: lines.join('\n'), ok: Boolean(out.result && out.result.ok), sent, writes: sent.filter((l) => !l.startsWith('GET ')), said: String((out.thrown && out.thrown.message) || '') };
   };
   const build = (s, options = {}, answer) => outcome(() => harness.build(s, { verify: false, sleep: async () => {}, ...options }), answer);
   // The provision-entities command's own function, over the same environment.
@@ -74,6 +75,9 @@ function environment() {
 }
 const refusedBeforeAnyWrite = (r, words = FINDING) => {
   assert.equal(r.ok, false);
+  // Nothing was saved, so nothing is left to publish, and nothing is read to say so.
+  assert.doesNotMatch(r.lines, /publish phase|publish these tables/);
+  assert.deepEqual(r.sent.filter((l) => /^GET \/(savedqueries|systemforms|savedqueryvisualizations)\/.*RetrieveUnpublishedMultiple.*componentstate/.test(l)), []);
   assert.deepEqual(r.writes, [], 'nothing is written');
   assert.ok(r.said && r.said.includes(words) && r.said.includes('Nothing was written.'), r.said);
 };
