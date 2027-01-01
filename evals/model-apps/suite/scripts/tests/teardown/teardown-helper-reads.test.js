@@ -10,7 +10,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { teardownModelApp } = require('../../../../../../plugins/model-apps/scripts/teardown-model-app.js');
+const { teardownModelApp: productTeardownModelApp } = require('../../../../../../plugins/model-apps/scripts/teardown-model-app.js');
+const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const teardownModelApp = answeringPreflight(productTeardownModelApp);
 
 const SAMPLE = path.join(PLUGIN_ROOT, 'samples', 'app-spec.support-desk.json');
 const sample = () => JSON.parse(fs.readFileSync(SAMPLE, 'utf8'));

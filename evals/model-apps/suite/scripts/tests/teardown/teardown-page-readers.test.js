@@ -18,8 +18,11 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { runTeardown, KIND_HANDLERS } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
-const { teardownModelApp } = require('../../../../../../plugins/model-apps/scripts/teardown-model-app.js');
+const { runTeardown: productRunTeardown, KIND_HANDLERS } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { answeringPreflight, withPreflightAnswers } = require('../helpers/teardown-preflight-answers.js');
+const runTeardown = answeringPreflight(productRunTeardown);
+const { teardownModelApp: productTeardownModelApp } = require('../../../../../../plugins/model-apps/scripts/teardown-model-app.js');
+const teardownModelApp = answeringPreflight(productTeardownModelApp);
 const { previewTeardown } = require('../../../../../../plugins/model-apps/engine/teardown/preview.js');
 const { checkedRecords, pageNamesOf, createPageReaders } = require('../../../../../../plugins/model-apps/engine/teardown/page-readers.js');
 const { recordName, environmentFingerprint } = require('../../../../../../plugins/model-apps/engine/features/pages/ownership-records.js');
@@ -100,7 +103,7 @@ async function runOn(state, mode) {
   for (const kind of state.guarded || []) KIND_HANDLERS[kind] = { ...loaded[kind], guarded: true, receipt: (answer) => (answer && answer.receipt) || null };
   try {
     const result = mode === 'preview'
-      ? await previewTeardown(spec, { sdk: world.sdk, readers, handlers: KIND_HANDLERS })
+      ? await previewTeardown(spec, { sdk: withPreflightAnswers(world.sdk), readers, handlers: KIND_HANDLERS })
       : await runTeardown(spec, { apply: true, workspaceDir: dir, env: ENV, ...(readers ? { pageReaders: readers } : {}) }, { sdk: world.sdk, warn: (message) => warnings.push(message) });
     return { result, world, warnings };
   } finally {

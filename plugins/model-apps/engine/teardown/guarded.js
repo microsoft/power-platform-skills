@@ -8,7 +8,7 @@ const { serviceCodeOf } = require('../transport/retry-policy.js');
 const { FOREIGN_BAR_REASON } = require('../features/commands/bar-scope.js');
 const { FORM_GUID_RE, relationshipSchemaName, manyToManySchemaName } = require('../contract/app-spec.js');
 const { errMsg } = require('../support/err-msg.js');
-const { restoreStockMainForm } = require('./stock-main-form.js');
+const { switchOtherMainFormsOn } = require('./stock-main-form.js');
 const { collectionRows } = require('../managed/app-components.js');
 const { hasMoreOf } = require('../support/query-completeness.js');
 const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
@@ -97,10 +97,10 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
     chart: { del: (sdk, item) => holdThenDelete(sdk, 'chart', item.id, `chart ${item.id}`), receipt: resolvedDelete, confirmAbsent: savedLayerAbsent('savedqueryvisualizations', 'savedqueryvisualizationid') },
     dashboard: { del: (sdk, item) => holdThenDelete(sdk, 'dashboard', item.id, `dashboard ${item.id}`), receipt: resolvedDelete, confirmAbsent: forms, keptShared },
     form: {
-      // The stock main form is restored FIRST, so the version the fetch holds is the form as it is after that restore (which demotes it).
+      // The forms the build switched off are switched on again FIRST, as in the handler this one stands in for (engine/teardown/apply.js).
       // The last-Main-form refusal of its delete is passed on for the run to settle (lastMainFormRefused above).
       async del(sdk, item) {
-        if (item.isMain) await restoreStockMainForm(sdk, item.entity, item.id);
+        if (item.switchesBackOn) await switchOtherMainFormsOn(sdk, item.entity, item.id);
         return holdThenDelete(sdk, 'form', item.id, `form ${item.id}`, (err) => lastMainFormRefused(err, item));
       },
       receipt: resolvedDelete,

@@ -8,7 +8,8 @@ const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
 const { planTeardown, runTeardown: engineTeardown, deleteStep, odataStr, KIND_HANDLERS } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-teardown.js'));
-const runTeardown = (spec, opts, deps) => engineTeardown(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
+const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const runTeardown = (spec, opts, deps) => answeringPreflight(engineTeardown)(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
 const { appUniqueName } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-build.js'));
 const { SDK_ROLE_MARKER } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
 const { isFormScan, noFormRows } = require('../helpers/form-scan.js');
@@ -680,9 +681,9 @@ test('runTeardown reports ok=false and records the app step when a deleteAppCasc
   assert.deepStrictEqual(solutionDeletes, [], 'the solution survives for the re-run');
 });
 
-// A main form the build promoted to the entity default (Gap 2) can't be deleted until a stock form
-// is restored as the active default. The form handler reverses that before deleting.
-test('form teardown restores a stock main form (reactivate + re-default) BEFORE deleting a promoted main form', async () => {
+// No form is ever made the default, and only one kind is switched on: those the build itself switched off (`deactivateOtherMainForms`), on a table that goes
+// with them (`switchesBackOn`, engine/teardown/preflight.js), so that ours is not the last one on.
+test('form teardown changes no other form, but for those its own build switched off on a table that goes too, which are on again BEFORE ours goes', async () => {
   const calls = [];
   const sdk = {
     queryRecords: async (e) => { calls.push(['queryRecords', e]); return [{ formid: 'ours', formactivationstate: 1, isdefault: true }, { formid: 'stock', formactivationstate: 0, isdefault: false }]; },
@@ -690,11 +691,13 @@ test('form teardown restores a stock main form (reactivate + re-default) BEFORE 
     deleteRemoteArtifact: async (t, id) => { calls.push(['delete', id]); },
   };
   await KIND_HANDLERS.form.del(sdk, { id: 'ours', name: 'F', entity: 'new_x', isMain: true });
+  assert.deepEqual(calls.splice(0), [['delete', 'ours']], 'only our form is touched');
+  await KIND_HANDLERS.form.del(sdk, { id: 'ours', name: 'F', entity: 'new_x', isMain: true, switchesBackOn: true });
   assert.ok(calls.some((c) => c[0] === 'updateRecord' && c[1] === 'stock' && c[2].formactivationstate === 1), 'the deactivated stock form is reactivated');
-  assert.ok(calls.some((c) => c[0] === 'updateRecord' && c[1] === 'stock' && c[2].isdefault === true), 'the stock form is re-defaulted (demoting ours)');
-  const reIdx = calls.findIndex((c) => c[0] === 'updateRecord' && c[2].isdefault === true);
+  assert.deepEqual(calls.filter((c) => c[0] === 'updateRecord'), [['updateRecord', 'stock', { formactivationstate: 1 }]], 'and nothing else is written');
+  const reIdx = calls.findIndex((c) => c[0] === 'updateRecord');
   const delIdx = calls.findIndex((c) => c[0] === 'delete');
-  assert.ok(reIdx !== -1 && reIdx < delIdx, 'the stock form is restored before our form is deleted');
+  assert.ok(reIdx !== -1 && reIdx < delIdx, 'before our form is deleted');
 });
 
 test('form teardown of a non-main form does not touch systemform default/activation', async () => {
@@ -1481,6 +1484,7 @@ function ruleEnvironment({ rules, failNextDelete = [], failQueryFor = [], ...sta
     rows.delete(String(id));
   };
   sdk.workflowIds = () => [...rows.keys()];
+  sdk.workflowState = (id) => rows.get(id).statecode;
   // An activated copy whose table is gone: undeletable, so it is what a teardown must never leave behind.
   sdk.stranded = () => [...rows.values()].filter((r) => r.type === 2 && !sdk.db.tables.has(r.primaryentity)).map((r) => r.workflowid);
   return sdk;
@@ -1764,10 +1768,10 @@ const serviceAnswer = (status, error) => {
   return Object.assign(new Error(`HTTP ${status} from ${url}: ${text}`), { code: 'CONNECTION_ERROR', statusCode: status, url, cause: { error } });
 };
 const noTransaction = (error = { code: '0x80040251', message: NO_TRANSACTION_WORDS }) => serviceAnswer(500, error);
-const flowWorld = (answers) => {
+const flowWorld = (answers, statecode = 0) => {
   const sdk = ruleEnvironment({
     tables: ['new_ticket'],
-    rules: [{ workflowid: 'flow-def', name: 'Flow', primaryentity: 'new_ticket', category: 4, type: 1, statecode: 0 }],
+    rules: [{ workflowid: 'flow-def', name: 'Flow', primaryentity: 'new_ticket', category: 4, type: 1, statecode }],
   });
   const delivered = sdk.deleteRecord;
   const queue = [...answers];
@@ -1808,6 +1812,24 @@ test('a flow delete answered "There is no active transaction" once is sent again
   assert.deepStrictEqual(sdk.workflowIds(), []);
   assert.deepStrictEqual([...sdk.db.tables], []);
   assert.deepStrictEqual(Object.keys(sdk.db.solutions), [], 'the solution is not kept: no step failed');
+});
+
+// Measured live: another app uses the flow's table, and the delete - for which the flow has to be switched off - is refused.
+test('a flow whose delete is refused is switched on again, and the error says how it was left', async () => {
+  const inUse = () => serviceAnswer(400, { code: '0x8004f01f', message: 'The Workflow(flow-def) component cannot be deleted because it is referenced by 2 other components.' });
+  for (const [what, wasOn, comesBack, says] of [
+    ['on before', true, true, /The flow and its table stay\. It is switched on again, as it was\.$/],
+    ['on before, and the switch fails', true, false, /could NOT be switched on again \(.*503.*\): switch it on in Power Apps\.$/],
+    ['off before', false, true, /referenced by 2 other components\.$/],
+  ]) {
+    const sdk = flowWorld([inUse()], wasOn ? 1 : 0);
+    const update = sdk.updateRecord;
+    sdk.updateRecord = async (entity, id, data) => { if (!comesBack && data.statecode === 1) throw serviceAnswer(503, { message: 'HTTP 503 Service Unavailable' }); return update(entity, id, data); };
+    const { res } = await runFlowTeardown(sdk);
+    assert.strictEqual(res.ok, false, what);
+    assert.match(res.errors[0].message, says, what);
+    assert.strictEqual(sdk.workflowState('flow-def'), wasOn && comesBack ? 1 : 0, what);
+  }
 });
 
 test('a flow delete answered that twice is sent a third time, on a growing wait', async () => {

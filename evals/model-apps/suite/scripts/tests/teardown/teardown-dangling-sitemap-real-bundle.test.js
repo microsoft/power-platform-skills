@@ -141,6 +141,12 @@ const proofReads = (app) => [PUBLISHED_SITEMAP(app.sitemapId), SAVED_SITEMAP(app
 // sitemap); then the generated web resources and the solution (the collection names of those tables are known, so
 // none is read). On the guarded route (helpers/guarded-route.js) the page manifest is planned after the last
 // step, so its read comes after the solution's.
+// Before any of its steps a teardown asks whether its app (both layers) and its solution are managed (engine/teardown/preflight.js).
+const PREFLIGHT_READS = ['GET appmodules', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET solutions'];
+function readsAfterPreflight(reads) {
+  assert.deepEqual(reads.slice(0, 3), PREFLIGHT_READS);
+  return reads.slice(3);
+}
 const ORDINARY_READS = [
   'GET webresourceset', 'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodules',
   'GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple', 'GET appmodulecomponents', 'GET sitemaps', 'GET sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple',
@@ -239,8 +245,8 @@ test('a dangling link on this spec\'s own app: teardown deletes exactly that app
   for (const read of [PUBLISHED_APP(app.id), SAVED_APP(app.id)]) assert.ok(at(`GET ${read}`) > deleted, `${read} after the delete`);
   assert.ok(at(`GET ${APP_ROW(app.id)}`) < at(`GET ${LINK(app.layer)}`), 'the app\'s row version is read BEFORE the proof begins: the delete is conditioned on the app as it was proven');
   assert.equal(sent.filter((line) => line === `GET ${LINK(app.layer)}`).length, 2, 'the link is read again after the sitemap, as the SDK reads it again');
-  assert.deepEqual(env.org.readNames(run.mark), DANGLING_READS);
-  assert.equal(run.end - run.mark, 23, 'the reads, the app\'s delete, and the two deletes after it');
+  assert.deepEqual(readsAfterPreflight(env.org.readNames(run.mark)), DANGLING_READS);
+  assert.equal(run.end - run.mark, 26, 'the reads, the app\'s delete, and the two deletes after it');
 
   assert.equal(env.org.rowsOf('appmodules').has(app.id), false, 'the app is gone');
   backToSeed(env);
@@ -563,9 +569,9 @@ test('unchanged: an ordinary teardown sends exactly the requests it sent before 
   assert.deepEqual(run.writes, { 'DELETE appmodules': 1, 'DELETE sitemaps': 1, 'DELETE webresourceset': 1, 'DELETE solutions': 1 });
   assert.deepEqual(env.org.writes(run.mark).filter((w) => /^\/(appmodules|sitemaps)\(/.test(w.path)).map((w) => `${w.method} ${w.path} ${w.batched ? 'in a change set' : 'alone'}`),
     [`DELETE /appmodules(${app.id}) in a change set`, `DELETE /sitemaps(${app.sitemapId}) in a change set`]);
-  assert.deepEqual(env.org.readNames(run.mark), ORDINARY_READS);
-  assert.equal(run.reads, 14);
-  assert.equal(run.end - run.mark, 17, 'requests in all');
+  assert.deepEqual(readsAfterPreflight(env.org.readNames(run.mark)), ORDINARY_READS);
+  assert.equal(run.reads, 17);
+  assert.equal(run.end - run.mark, 20, 'requests in all');
   const sent = env.org.since(run.mark).map((r) => r.path);
   for (const read of proofReads(app)) assert.ok(!sent.includes(read), `not sent: ${read}`);
   assert.equal(result.warnings, undefined, 'and nothing to warn about');
@@ -584,7 +590,7 @@ test('unchanged: a sitemap another app\'s current layer shares is refused by the
   assert.deepEqual(result.errors, [{ step: `app module "${APP_NAME}"`, message: `Refusing to delete app '${app.id}': its sitemap '${app.sitemapId}' is also the navigation of app '${OTHER_APP}'. The delete removes an app's sitemap with it, and the platform does not stop that for a sitemap another app uses, so those apps would be left without navigation. Nothing was deleted. Remove the sitemap from the other app first, then retry.` }]);
   assert.deepEqual(env.org.writes(run.mark), []);
   assert.deepEqual(env.org.contents(), before);
-  assert.deepEqual(env.org.readNames(run.mark), [...ORDINARY_READS.slice(0, 11), ...Array(3).fill('GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')]);
+  assert.deepEqual(readsAfterPreflight(env.org.readNames(run.mark)), [...ORDINARY_READS.slice(0, 11), ...Array(3).fill('GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')]);
   const sent = env.org.since(run.mark).map((r) => r.path);
   for (const read of proofReads(app)) assert.ok(!sent.includes(read), `not sent: ${read}`);
 });
@@ -605,7 +611,7 @@ test('unchanged: a link that changes while the SDK reads it is refused by the SD
   assert.equal(result.ok, false);
   assert.deepEqual(result.errors, [{ step: `app module "${APP_NAME}"`, message: `Refusing to delete app '${app.id}': its sitemap link changed while it was read (sitemap '${app.sitemapId}' by component, then '${ELSEWHERE}' by component). Deleting the app would destroy the only pointer to its sitemap, stranding that row and reserving its unique name forever. Retry.` }]);
   assert.deepEqual(env.org.writes(run.mark), []);
-  assert.deepEqual(env.org.readNames(run.mark), [...ORDINARY_READS.slice(0, 10), ...Array(2).fill('GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')]);
+  assert.deepEqual(readsAfterPreflight(env.org.readNames(run.mark)), [...ORDINARY_READS.slice(0, 10), ...Array(2).fill('GET appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')]);
   const sent = env.org.since(run.mark).map((r) => r.path);
   for (const read of proofReads(app)) assert.ok(!sent.includes(read), `not sent: ${read}`);
 });

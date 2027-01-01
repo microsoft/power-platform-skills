@@ -9,7 +9,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { runTeardown: productRunTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const runTeardown = answeringPreflight(productRunTeardown);
 const { recordPageCreation } = require('../../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
 const { isFormScan, noFormRows } = require('../helpers/form-scan.js');
 
@@ -80,7 +82,8 @@ test('the preview keeps the command line\'s schedule: no promise turn is added b
   assert.equal(result.dryRun, true);
   assert.ok(result.plan.some((line) => line.includes(`${RECEIPTED} "Detail" (would delete)`)), result.plan.join('\n'));
   assert.ok(result.plan.some((line) => line.includes(`${OTHER} "Contoso Draft" (kept`)), result.plan.join('\n'));
-  assert.deepEqual(ticker.marks, EXPECTED_MARKS);
+  // Counted from the preview's first read of its own: the answers of the preflight (engine/teardown/preflight.js) take 16 turns here before it.
+  assert.deepEqual(ticker.marks.map((mark) => mark.replace(/@(\d+)$/, (_, turn) => `@${turn - 16}`)), EXPECTED_MARKS);
 });
 
 // Measured on the command line's preview before any of its code moved.

@@ -1533,6 +1533,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/teardown/teardown-navigation-proof-real-bundle.test.js`
     - `scripts/tests/teardown/teardown-never-published-real-bundle.test.js`
     - `scripts/tests/teardown/teardown-page-readers.test.js`
+    - `scripts/tests/teardown/teardown-preflight-real-bundle.test.js`
     - `scripts/tests/teardown/teardown-rerun-gone-table.test.js`
     - `scripts/tests/teardown/teardown-resume.test.js`
     - `scripts/tests/teardown/teardown-row-summary-removal.test.js`

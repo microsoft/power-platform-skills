@@ -20,42 +20,17 @@ const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's me
 //     refuse to guess rather than reconcile an arbitrary form (fail-closed).
 async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent', pinNotThere = null } = {}) {
   if (def.formId) {
-    if (!FORM_GUID_RE.test(String(def.formId))) throw refusal(`form "${def.name}": formId '${def.formId}' is not a valid GUID`);
-    const rows = await familiesOf(provision).records.queryRecords('systemform', { select: ['formid', 'objecttypecode', 'type', 'name'], filter: `formid eq ${odataGuid(def.formId)}`, top: 1 });
-    const row = rows && rows[0];
-    // A pinned id names an EXISTING form to reconcile. If it's ABSENT this is a stale/wrong pin, NOT a
-    // create trigger - returning null would drop to the create path and mint a NEW form on EVERY rerun
-    // (the pin stays in the spec), silently accumulating duplicate forms. Fail loud instead.
+    const rows = await familiesOf(provision).records.queryRecords('systemform', { select: ['formid', 'objecttypecode', 'type', 'name'], filter: formFilterOf(def), top: 1 });
     // `pinNotThere(formId)` (the teardown, which makes nothing) is asked for a second answer, by the row's saved layer: a pinned form an earlier run deleted
     // is then null, nothing to delete, as a form found by its name is. No other form is looked for in its place.
-    if (!row && pinNotThere && Array.isArray(rows) && require('../../support/query-completeness.js').hasMoreOf(rows) !== true && (await pinNotThere(def.formId)) === true) return null;
-    if (!row) throw refusal(`form "${def.name}": pinned formId ${def.formId} does not exist on this environment \u2014 remove the pin to create a new form, or correct the id`);
-    // The pin must point at the SAME (table, type, name) the spec intends. reconcileForm blindly pushes the
-    // spec layout onto whatever id it gets, so a wrong pin (a Quick View id under formType:"Main", a form on
-    // another table, or an unrelated form) would CORRUPT that form. The pin's only legitimate use - two
-    // forms with identical (entity, type, name) - matches all three, so validating all three never rejects
-    // a valid pin, only a mistaken one.
-    const wantType = FORM_TYPE_CODE[def.formType || 'Main'];
-    if (String(row.objecttypecode).toLowerCase() !== String(def.entityLogicalName).toLowerCase()) {
-      throw refusal(`form "${def.name}": formId ${def.formId} belongs to table '${row.objecttypecode}', not '${def.entityLogicalName}'`);
-    }
-    if (wantType != null && row.type != null && Number(row.type) !== wantType) {
-      throw refusal(`form "${def.name}": formId ${def.formId} is a type-${row.type} form but the spec declares formType "${def.formType || 'Main'}" (type ${wantType}) \u2014 pin a form of the matching type`);
-    }
-    if (row.name != null && String(row.name).toLowerCase() !== String(def.name).toLowerCase()) {
-      throw refusal(`form "${def.name}": formId ${def.formId} is named '${row.name}', not '${def.name}' \u2014 pin the form whose name matches the spec`);
-    }
-    return String(row.formid);
+    if (!(rows && rows[0]) && pinNotThere && Array.isArray(rows) && require('../../support/query-completeness.js').hasMoreOf(rows) !== true && (await pinNotThere(def.formId)) === true) return null;
+    return formIdFrom(def, rows);
   }
-  const typeCode = FORM_TYPE_CODE[def.formType || 'Main'];
-  // A known formType always maps to a code; an unknown one falls back to a name-only match (no worse than
-  // the old behavior, and authored formType is lint-constrained to Main/QuickCreate/QuickView anyway).
-  const typeFilter = typeCode != null ? ` and type eq ${typeCode}` : '';
   let rows;
   try {
     rows = await familiesOf(provision).records.queryRecords('systemform', {
       select: ['formid'],
-      filter: `objecttypecode eq '${odataLit(def.entityLogicalName)}' and name eq '${odataLit(def.name)}'${typeFilter}`,
+      filter: formFilterOf(def),
       top: 2,
     });
   } catch (err) {
@@ -81,6 +56,47 @@ async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent
     }
     throw err;
   }
+  return formIdFrom(def, rows);
+}
+
+// The filter that finds the form, by its pinned id or else by table, name and type (see resolveExistingFormId).
+function formFilterOf(def) {
+  if (def.formId) {
+    if (!FORM_GUID_RE.test(String(def.formId))) throw refusal(`form "${def.name}": formId '${def.formId}' is not a valid GUID`);
+    return `formid eq ${odataGuid(def.formId)}`;
+  }
+  const typeCode = FORM_TYPE_CODE[def.formType || 'Main'];
+  // A known formType always maps to a code; an unknown one falls back to a name-only match (no worse than
+  // the old behavior, and authored formType is lint-constrained to Main/QuickCreate/QuickView anyway).
+  const typeFilter = typeCode != null ? ` and type eq ${typeCode}` : '';
+  return `objecttypecode eq '${odataLit(def.entityLogicalName)}' and name eq '${odataLit(def.name)}'${typeFilter}`;
+}
+
+// The id of the one form the rows of that filter name, null when there is none; refused when they do not name exactly the one the spec means.
+function formIdFrom(def, rows) {
+  if (def.formId) {
+    const row = rows && rows[0];
+    // A pinned id names an EXISTING form to reconcile. If it's ABSENT this is a stale/wrong pin, NOT a
+    // create trigger - returning null would drop to the create path and mint a NEW form on EVERY rerun
+    // (the pin stays in the spec), silently accumulating duplicate forms. Fail loud instead.
+    if (!row) throw refusal(`form "${def.name}": pinned formId ${def.formId} does not exist on this environment \u2014 remove the pin to create a new form, or correct the id`);
+    // The pin must point at the SAME (table, type, name) the spec intends. reconcileForm blindly pushes the
+    // spec layout onto whatever id it gets, so a wrong pin (a Quick View id under formType:"Main", a form on
+    // another table, or an unrelated form) would CORRUPT that form. The pin's only legitimate use - two
+    // forms with identical (entity, type, name) - matches all three, so validating all three never rejects
+    // a valid pin, only a mistaken one.
+    const wantType = FORM_TYPE_CODE[def.formType || 'Main'];
+    if (String(row.objecttypecode).toLowerCase() !== String(def.entityLogicalName).toLowerCase()) {
+      throw refusal(`form "${def.name}": formId ${def.formId} belongs to table '${row.objecttypecode}', not '${def.entityLogicalName}'`);
+    }
+    if (wantType != null && row.type != null && Number(row.type) !== wantType) {
+      throw refusal(`form "${def.name}": formId ${def.formId} is a type-${row.type} form but the spec declares formType "${def.formType || 'Main'}" (type ${wantType}) \u2014 pin a form of the matching type`);
+    }
+    if (row.name != null && String(row.name).toLowerCase() !== String(def.name).toLowerCase()) {
+      throw refusal(`form "${def.name}": formId ${def.formId} is named '${row.name}', not '${def.name}' \u2014 pin the form whose name matches the spec`);
+    }
+    return String(row.formid);
+  }
   if (!rows || !rows.length) return null;
   if (rows.length > 1) {
     throw refusal(`form "${def.name}" (${def.formType || 'Main'}) on ${def.entityLogicalName}: ${rows.length} forms share this table, type, and name \u2014 pin the exact one with forms[].formId (e.g. "${rows[0].formid}")`);
@@ -92,4 +108,4 @@ function normalizeFormId(value) {
   return String(value || '').trim().replace(/^\{+|\}+$/g, '').toLowerCase();
 }
 
-module.exports = { resolveExistingFormId, normalizeFormId };
+module.exports = { resolveExistingFormId, formFilterOf, formIdFrom, normalizeFormId };

@@ -393,7 +393,7 @@ describe('declared differences: where only the engine\'s checked readers refuse'
     const both = await previewOn(env);
     assert.equal(both.exitCode, 1, both.stderr);
     assert.deepEqual(both.result.errors, [{ step: PAGES_STEP, message: words }], 'the preview says the same');
-    assert.deepEqual(both.sent, [], 'before any request');
+    assert.deepEqual(both.sent.filter((method) => method !== 'GET'), [], 'and sends nothing but reads');
 
     const aside = makeTempDir('contoso-records-set-aside-');
     move(stray, env.workspaceDir, aside);

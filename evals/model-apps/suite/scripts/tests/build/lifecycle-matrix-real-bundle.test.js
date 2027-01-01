@@ -178,7 +178,6 @@ const TEARDOWN_WRITES = {
   'DELETE agentconversationmessages': 2, // ...and its conversation, which a project delete does not cascade
   'DELETE systemforms': 5, // the dashboard and the four forms
   'DELETE appactions': 4,
-  'PATCH systemforms': 2, // the stock Main forms made the default again before the build's Main forms go
   'DELETE roles': 1, // the persona's role (the grant on Basic User is one-way: references/app-spec-schema-advanced.md)
   'DELETE savedqueryvisualizations': 1,
   'DELETE savedqueries': 3,

@@ -9,12 +9,14 @@
 //      a plan it refuses is a failed preview - the refused step kept, every other step "not attempted" (stoppedLabel) - and nothing
 //      is read, as the command line's refusedPlan answers (with the guard's survivors, as its runner adds them). `handlers` is the table whose `guarded` flags the plan is judged by; the
 //      flags are read once, when the guard is made, so the preview and an apply judge one frozen set;
-//   2. each generative-page step is resolved, through the guard's `effect('read')`, by the shared resolver (page-preview.js
+//   2. what must be known before anything goes is read (preflight.js, the run's own): a managed app or solution, or a fact that can not be read, is a
+//      failed preview; the forms that stay, with what they use, and the tables of process flows are said on their lines;
+//   3. each generative-page step is resolved, through the guard's `effect('read')`, by the shared resolver (page-preview.js
 //      resolvePageCandidates) with the caller's page-ownership readers; a step whose resolution throws, whatever it throws (a falsy
 //      value too: failedStep) - incomplete ownership evidence among them (features/pages/ownership-records.js refuses it) - is a
 //      FAILED step, never an empty one;
-//   3. the forms are scanned for the pages a step would delete (dryRunFormBlockers over pageDeletionReferences), through the guard;
-//   4. the lines are made (previewLines) and each is handed to `emit` as it is made.
+//   4. the forms are scanned for the pages a step would delete (dryRunFormBlockers over pageDeletionReferences), through the guard;
+//   5. the lines are made (previewLines) and each is handed to `emit` as it is made.
 // The answer is the command line's: { ok, dryRun: true, plan: [label...], errors?: [{ step, message }] }.
 
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
@@ -24,6 +26,7 @@ const { createRunGuard, planFor } = require('./run-guard.js');
 const { stoppedLabel } = require('./delete-outcomes.js');
 const { resolvePageCandidates, dryRunFormBlockers, previewLines } = require('./page-preview.js');
 const { pageDeletionReferences } = require('../features/forms/page-reference-guard.js');
+const { preflightTeardown, refusedLines } = require('./preflight.js');
 
 // What a page step that THREW is recorded as: failed, whatever was thrown. The catch is what says the step failed - never the thrown
 // value's truthiness: a reader or a port may reject with undefined, null, '' or 0, and a resolution stored as `{ error }` and later
@@ -96,6 +99,11 @@ async function previewTeardown(spec, { sdk, readers, handlers = {}, emit = () =>
     labels.forEach((label, i) => emit({ phase: plan[i].phase, status: 'skip', skip: plan[i].label === at ? refusal.keptRows : 'not-attempted', label, n: i + 1, total: plan.length }));
     return { ok: false, dryRun: true, plan: labels, errors: [{ step: at, message: errMsg(refusal) }], survivors: guard.survivors() };
   }
+  const facts = await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk)));
+  if (facts.refusal) {
+    const { labels, errors } = refusedLines(plan, facts.refusal, emit);
+    return { ok: false, dryRun: true, plan: labels, errors };
+  }
   const pageResolutions = new Map();
   for (const step of plan.filter((p) => p.kind === 'genpage')) {
     try {
@@ -105,7 +113,7 @@ async function previewTeardown(spec, { sdk, readers, handlers = {}, emit = () =>
     }
   }
   const formBlockers = await dryRunFormBlockers(plan, pageResolutions, (ids) => guard.effect('read', () => pageDeletionReferences(requestClientOf(sdk), ids)));
-  const { labels, errors } = previewLines(plan, pageResolutions, formBlockers, emit);
+  const { labels, errors } = previewLines(plan, pageResolutions, formBlockers, emit, facts);
   return { ok: errors.length === 0, dryRun: true, plan: labels, ...(errors.length ? { errors } : {}) };
 }
 

@@ -85,8 +85,9 @@ module.exports = {
     ["SDK"," and componenttype eq ","COMPONENT_TYPE.dashboard"],
     ["SDK"," and (","chunk.map((id)=>objectid eq odataGuid(id)).join( or )"],
   ] },
-  "engine/features/forms/form-lookup.js": { why: "The optional filter clause uses the numeric form-type table.", sites: [
-    ["SDK","'","typeFilter"],
+  "engine/features/forms/form-lookup.js": { why: "formFilterOf escapes the table and the name; its type is a number of the form-type table.", sites: [
+    ["SDK","filter:","formFilterOf(def)"],
+    ["SDK","filter:","formFilterOf(def)"],
     ["SDK"," and type eq ","typeCode"],
   ] },
   "engine/features/process-flows/bpf-settlement.js": { why: "bpfFilter and bpfBackingFilter escape names in the complete SDK filter.", sites: [
@@ -152,6 +153,12 @@ module.exports = {
   ] },
   "engine/teardown/guarded.js": { why: "The ID column comes from the fixed teardown route.", sites: [
     ["URL","","idField"],
+  ] },
+  "engine/teardown/preflight.js": { why: "bpfFilter and formFilterOf build complete predicates from checked values; MAIN is the fixed number of a main form.", sites: [
+    ["URL","","encodeURIComponent(bpfFilter(target.name,target.entity))"],
+    ["URL","","encodeURIComponent(formFilterOf(def))"],
+    ["URL"," and type eq ","MAIN"],
+    ["URL"," and type ne ","MAIN"],
   ] },
   "engine/verify/dashboard-checks.js": { why: "The ID column is selected from the fixed dashboard records map.", sites: [
     ["SDK","","idColumn"],

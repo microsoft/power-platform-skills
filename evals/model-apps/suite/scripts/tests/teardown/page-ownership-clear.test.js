@@ -1,5 +1,6 @@
 'use strict'; // @test area=teardown layer=unit kind=behaviour
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
+const { withPreflightAnswers } = require('../helpers/teardown-preflight-answers.js');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -364,7 +365,7 @@ for (const outcome of ['deleted', 'confirmed absent']) {
     assert.equal(ownership.readPageOwnership(dir, APP, ENV).created.length, 1);
     assert.equal(ownership.checkPageOwnershipClearable(dir).ok, false);
     if (outcome === 'confirmed absent') state.page = false;
-    const log = await runClear(dir, { sdk, spec, realEngine: true });
+    const log = await runClear(dir, { sdk: withPreflightAnswers(sdk), spec, realEngine: true });
     assert.equal(state.deletes, outcome === 'deleted' ? 1 : 0);
     assert.equal(state.page, false);
     assert.equal(state.manifest, null);

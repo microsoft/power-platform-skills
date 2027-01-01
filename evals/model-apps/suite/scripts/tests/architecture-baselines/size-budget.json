@@ -31,7 +31,7 @@
       "engine/managed/app-components.js": 865,
       "engine/managed/managed-bindings.js": 2973,
       "engine/managed/managed-feature-contract.js": 1527,
-      "engine/teardown/apply.js": 1607,
+      "engine/teardown/apply.js": 1670,
       "engine/transport/http-client.js": 1070,
       "engine/transport/run-transport.js": 631,
       "scripts/host/apply-snapshot-store.js": 773,

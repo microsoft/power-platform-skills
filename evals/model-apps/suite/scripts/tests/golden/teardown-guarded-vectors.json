@@ -751,7 +751,8 @@
    "item": {
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
-    "isMain": true
+    "isMain": true,
+    "switchesBackOn": true
    },
    "case": "fetch ok, delete ok",
    "calls": [
@@ -761,8 +762,7 @@
      {
       "select": [
        "formid",
-       "formactivationstate",
-       "isdefault"
+       "formactivationstate"
       ],
       "filter": "objecttypecode eq 'contoso_project' and type eq 2",
       "top": 50
@@ -774,14 +774,6 @@
      "other",
      {
       "formactivationstate": 1
-     }
-    ],
-    [
-     "updateRecord",
-     "systemform",
-     "other",
-     {
-      "isdefault": true
      }
     ],
     [
@@ -809,7 +801,8 @@
    "item": {
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
-    "isMain": true
+    "isMain": true,
+    "switchesBackOn": true
    },
    "case": "fetch not found",
    "calls": [
@@ -819,8 +812,7 @@
      {
       "select": [
        "formid",
-       "formactivationstate",
-       "isdefault"
+       "formactivationstate"
       ],
       "filter": "objecttypecode eq 'contoso_project' and type eq 2",
       "top": 50
@@ -832,14 +824,6 @@
      "other",
      {
       "formactivationstate": 1
-     }
-    ],
-    [
-     "updateRecord",
-     "systemform",
-     "other",
-     {
-      "isdefault": true
      }
     ],
     [
@@ -861,7 +845,8 @@
    "item": {
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
-    "isMain": true
+    "isMain": true,
+    "switchesBackOn": true
    },
    "case": "fetch fails",
    "calls": [
@@ -871,8 +856,7 @@
      {
       "select": [
        "formid",
-       "formactivationstate",
-       "isdefault"
+       "formactivationstate"
       ],
       "filter": "objecttypecode eq 'contoso_project' and type eq 2",
       "top": 50
@@ -884,14 +868,6 @@
      "other",
      {
       "formactivationstate": 1
-     }
-    ],
-    [
-     "updateRecord",
-     "systemform",
-     "other",
-     {
-      "isdefault": true
      }
     ],
     [
@@ -915,7 +891,8 @@
    "item": {
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
-    "isMain": true
+    "isMain": true,
+    "switchesBackOn": true
    },
    "case": "fetch fails with a non-error",
    "calls": [
@@ -925,8 +902,7 @@
      {
       "select": [
        "formid",
-       "formactivationstate",
-       "isdefault"
+       "formactivationstate"
       ],
       "filter": "objecttypecode eq 'contoso_project' and type eq 2",
       "top": 50
@@ -938,14 +914,6 @@
      "other",
      {
       "formactivationstate": 1
-     }
-    ],
-    [
-     "updateRecord",
-     "systemform",
-     "other",
-     {
-      "isdefault": true
      }
     ],
     [
@@ -969,7 +937,8 @@
    "item": {
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
-    "isMain": true
+    "isMain": true,
+    "switchesBackOn": true
    },
    "case": "delete conflict",
    "calls": [
@@ -979,8 +948,7 @@
      {
       "select": [
        "formid",
-       "formactivationstate",
-       "isdefault"
+       "formactivationstate"
       ],
       "filter": "objecttypecode eq 'contoso_project' and type eq 2",
       "top": 50
@@ -992,14 +960,6 @@
      "other",
      {
       "formactivationstate": 1
-     }
-    ],
-    [
-     "updateRecord",
-     "systemform",
-     "other",
-     {
-      "isdefault": true
      }
     ],
     [
@@ -1026,7 +986,8 @@
    "item": {
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
-    "isMain": true
+    "isMain": true,
+    "switchesBackOn": true
    },
    "case": "delete last main form",
    "calls": [
@@ -1036,8 +997,7 @@
      {
       "select": [
        "formid",
-       "formactivationstate",
-       "isdefault"
+       "formactivationstate"
       ],
       "filter": "objecttypecode eq 'contoso_project' and type eq 2",
       "top": 50
@@ -1049,14 +1009,6 @@
      "other",
      {
       "formactivationstate": 1
-     }
-    ],
-    [
-     "updateRecord",
-     "systemform",
-     "other",
-     {
-      "isdefault": true
      }
     ],
     [
@@ -1088,7 +1040,8 @@
    "item": {
     "id": "11111111-2222-3333-4444-555555555555",
     "entity": "contoso_project",
-    "isMain": true
+    "isMain": true,
+    "switchesBackOn": true
    },
    "case": "delete history not deleted",
    "calls": [
@@ -1098,8 +1051,7 @@
      {
       "select": [
        "formid",
-       "formactivationstate",
-       "isdefault"
+       "formactivationstate"
       ],
       "filter": "objecttypecode eq 'contoso_project' and type eq 2",
       "top": 50
@@ -1111,14 +1063,6 @@
      "other",
      {
       "formactivationstate": 1
-     }
-    ],
-    [
-     "updateRecord",
-     "systemform",
-     "other",
-     {
-      "isdefault": true
      }
     ],
     [
@@ -2592,8 +2536,7 @@
      {
       "select": [
        "formid",
-       "formactivationstate",
-       "isdefault"
+       "formactivationstate"
       ],
       "filter": "objecttypecode eq 'contoso_project' and type eq 2",
       "top": 50
@@ -2631,8 +2574,7 @@
      {
       "select": [
        "formid",
-       "formactivationstate",
-       "isdefault"
+       "formactivationstate"
       ],
       "filter": "objecttypecode eq 'contoso_project' and type eq 2",
       "top": 50
@@ -2644,14 +2586,6 @@
      "other",
      {
       "formactivationstate": 1
-     }
-    ],
-    [
-     "updateRecord",
-     "systemform",
-     "other",
-     {
-      "isdefault": true
      }
     ],
     [
@@ -2686,8 +2620,7 @@
      {
       "select": [
        "formid",
-       "formactivationstate",
-       "isdefault"
+       "formactivationstate"
       ],
       "filter": "objecttypecode eq 'contoso_project' and type eq 2",
       "top": 50
@@ -2699,14 +2632,6 @@
      "other",
      {
       "formactivationstate": 1
-     }
-    ],
-    [
-     "updateRecord",
-     "systemform",
-     "other",
-     {
-      "isdefault": true
      }
     ],
     [
@@ -2741,8 +2666,7 @@
      {
       "select": [
        "formid",
-       "formactivationstate",
-       "isdefault"
+       "formactivationstate"
       ],
       "filter": "objecttypecode eq 'contoso_project' and type eq 2",
       "top": 50

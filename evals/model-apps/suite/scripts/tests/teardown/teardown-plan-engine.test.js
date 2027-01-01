@@ -16,6 +16,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { recordPlan, planBuilds, runPlanInNode } = require('../helpers/teardown-plan-replay.js');
+const { isPreflightRead } = require('../helpers/known-lookups.js');
 const { hostAnswering } = require('../helpers/app-read-replay.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { storedName, storedPath, copyFixture } = require('../helpers/digest-fixture-names.js');
@@ -166,7 +167,7 @@ test('a receipt that loses its link once opened fails the preview, though the en
   assert.equal(answer.ok, true, JSON.stringify(answer.error));
   assert.equal(answer.result.ok, false, JSON.stringify(answer.result.plan));
   assert.deepEqual(answer.result.errors, [{ step: PAGES_STEP, message: 'the page-ownership records could not be listed (not a plain file)' }]);
-  assert.equal(answering.sentCount(), 0, 'the preview stops at the pages step');
+  assert.equal(answering.sentCount() - recorded.sent.filter((s) => isPreflightRead(s.url)).length, 0, 'the preview stops at the pages step, with only the preflight read');
 });
 
 // A listing or a record the host is DENIED (EACCES, injected deterministically on every platform) fails the preview on both
@@ -309,7 +310,7 @@ for (const [label, spell] of SPELLINGS) for (const [store, records] of Object.en
     assert.equal(stored.length, 1, JSON.stringify(stored));
     assert.equal(receiptNameKind(stored[0]), 'alias', `the folder holds ${JSON.stringify(stored[0])}`);
     if (stored[0] !== variant) t.diagnostic(`${label}: this volume stored ${JSON.stringify(variant)} as ${JSON.stringify(stored[0])}`);
-    assert.equal(answering.sentCount(), 0, 'the preview stops at the pages step');
+    assert.equal(answering.sentCount() - recorded.sent.filter((s) => isPreflightRead(s.url)).length, 0, 'the preview stops at the pages step, with only the preflight read');
     assert.equal(answer.result.ok, false);
     assert.deepEqual(answer.result.errors, [{ step: PAGES_STEP, message: anotherSpelling(stored[0]) }]);
     const at = recorded.result.plan.findIndex((l) => l.startsWith(PAGES_STEP));

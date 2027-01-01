@@ -9,7 +9,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { runTeardown, KIND_HANDLERS } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { runTeardown: productRunTeardown, KIND_HANDLERS } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const runTeardown = answeringPreflight(productRunTeardown);
 const { recordPageCreation, recordPagePending } = require('../../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { ENV, APP_UNIQUE, pageSpec, pageWorld, ticking } = require('../helpers/page-teardown-world.js');
@@ -126,10 +128,15 @@ const MEASURED = {
   },
 };
 
+// The turns are counted from the run's first read of its own: before it come the answers of the preflight (engine/teardown/preflight.js), which this
+// test's stand-in gives in this many turns.
+const PREFLIGHT_TURNS = 16;
+const afterPreflight = (marks) => marks.map((mark) => mark.replace(/@(\d+)$/, (_, turn) => `@${turn - PREFLIGHT_TURNS}`));
+
 for (const [name, world] of Object.entries(CASES)) {
   test(`without pageReaders the apply's sends, lines and answer keep their turns: ${name}`, async () => {
     const run = await scheduled(world);
-    assert.deepEqual(run.marks, MEASURED[name].marks);
+    assert.deepEqual(afterPreflight(run.marks), MEASURED[name].marks);
     assert.deepEqual(run.result, MEASURED[name].result);
     assert.deepEqual(run.events, MEASURED[name].events);
     assert.deepEqual(run.left, MEASURED[name].left);

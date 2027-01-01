@@ -1523,7 +1523,22 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   are deleted **explicitly before tables** (a table delete does not reliably cascade cross-references; it
   does remove the table's own columns). A business rule and a business process flow are `workflows` rows
   bound to the entity, so they too are deleted before their table — and each is **deactivated first**,
-  because Dataverse refuses to delete an activated process. A business rule is TWO rows (the definition and
+  because Dataverse refuses to delete an activated process. **Before the first step, `engine/teardown/preflight.js` settles what would
+  otherwise be found out half way**, by the same code for the dry run (`preview.js`, `app.teardown.plan`) and the run
+  (`runTeardownSteps`): (1) the solution and the app of the spec's names are asked for `ismanaged`, each on its own and the app in both
+  layers; a managed one refuses the run — deleting a managed solution uninstalls the product with its data; (2) on a table that
+  STAYS (`existing: true`, not declared, not custom, or managed) no other form is switched on or made the default: a Main form of the spec
+  that is the default or the last active one, saved or published, is kept, with every step whose part its FormXML names (web
+  resource, role, relationship, quick view, view, chart) and the tables those need, each as a `(kept — …)` skip, and the solution with
+  them; the run is `ok`. A kept table's own Main forms are judged the same way. (3) A process flow's step names the backing table that
+  goes with it (`deleted.processFlowTables`). A read that fails, is cut short or lacks the flag asked for refuses the run with nothing
+  sent: `undefined` is not `false`. On a table the run deletes, too, no form is made the default: Dataverse deletes a default form, and makes no other one the
+  default (measured live). `stock-main-form.js` switches forms on in one case only: on a table the run deletes, those this app's build
+  switched off itself (`deactivateOtherMainForms`). Ours would else be the last one on, which Dataverse does not delete, and a sub-grid on it
+  and the lookup behind that sub-grid would each keep the other's table. **A flow whose delete is refused is switched on again**: it has to be
+  switched off for the delete, and the platform leaves it off (measured live: another app uses the flow's table, 400); the step fails and says how
+  the flow was left. A stand-in SDK in a test answers these reads through `tests/helpers/teardown-preflight-answers.js`; the behaviour is
+  pinned in `teardown-preflight-real-bundle.test.js`. A business rule is TWO rows (the definition and
   the activated copy the platform makes of it), deleted in that order, and the copy can no longer be deleted
   once its table is gone (400 `0x80041102`), so **a table whose business-rule step failed is kept** (see the
   solution, below). Deleting an activated BPF is also what

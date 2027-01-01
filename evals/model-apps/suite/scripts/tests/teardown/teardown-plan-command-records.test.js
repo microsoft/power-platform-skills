@@ -50,6 +50,7 @@ const { execFileSync } = require('node:child_process');
 const oracle = require('../helpers/teardown-plan-oracle.js');
 const pages = require('../../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { isPreflightRead } = require('../helpers/known-lookups.js');
 const { copyFixture } = require('../helpers/digest-fixture-names.js');
 const { WHOLE_PLAN } = require('../../../../../../plugins/model-apps/scripts/host/app-teardown-plan.js');
 const { LOCAL_RECORD_LIMITS } = require('../../../../../../plugins/model-apps/scripts/host/node-command-run.js');
@@ -211,7 +212,7 @@ function disagreeingRefused({ record }, volume) {
   const line = discoveryFailed(record);
   assert.match(line, /: This app's records \(page-ownership\.created\.[0-9a-f]{64}\.json, page-ownership\.created\.[0-9a-f]{64}\.json\) disagree about which names identify page [0-9a-f-]{36}; run the same teardown command again when no build or other teardown is using this workspace\. If it refuses again, move aside all but one of the listed files \(keep them, unedited; touch no other file\) and preview without --apply\. Apply only after a successful preview lists the page as "would delete"; if it fails or omits the page, stop; if not proven, try another listed file\. If none says "would delete", the apply leaves the page: remove it only if yours\. Re-preview after any change; unsure where a record came from\? Check the page in Power Apps first\.\)$/);
   assert.ok(line.includes(`(${names.join(', ')})`), line);
-  assert.equal(record.requests.length, 0, 'nothing is sent once the evidence disagrees');
+  assert.deepEqual(record.requests.filter((request) => !isPreflightRead(request)), [], 'nothing but the preflight\'s reads is sent once the evidence disagrees');
 }
 
 // What the route does at each of the command line's limits: plan.
@@ -426,7 +427,7 @@ for (const [what, between] of [
       const refused = discoveryFailed(newer.record);
       assert.match(refused, new RegExp(`: This app's records \\(page-ownership\\.pending\\.[0-9a-f]{64}\\.json, page-ownership\\.pending\\.[0-9a-f]{64}\\.json\\) disagree about which names identify page ${BETWEEN.pageId}; run the same teardown command again when no build or other teardown is using this workspace\\. If it refuses again, move aside all but one of the listed files \\(keep them, unedited; touch no other file\\) and preview without --apply\\. Apply only after a successful preview lists the page as "would delete"; if it fails or omits the page, stop; if not proven, try another listed file\\. If none says "would delete", the apply leaves the page: remove it only if yours\\. Re-preview after any change; unsure where a record came from\\? Check the page in Power Apps first\\.\\)$`), refused);
       assert.equal((refused.match(/page-ownership\.pending\.[0-9a-f]{64}\.json/g) || []).length, 2, refused);
-      assert.equal(newer.record.requests.length, 0, 'nothing is sent once the evidence disagrees');
+      assert.deepEqual(newer.record.requests.filter((request) => !isPreflightRead(request)), [], 'nothing but the preflight\'s reads is sent once the evidence disagrees');
       assertNoFileEffects(newer);
     }
   });

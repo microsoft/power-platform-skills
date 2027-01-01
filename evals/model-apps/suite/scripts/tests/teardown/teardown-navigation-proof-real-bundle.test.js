@@ -57,7 +57,7 @@ async function world(t, { xml = navigation(entry(PAGE_A), entry(PAGE_B)), sitema
   const manifest = Buffer.from(JSON.stringify({ schemaVersion: 1, pages: [{ key: 'a', name: 'Page A', pageId: PAGE_A }, { key: 'b', name: 'Page B', pageId: PAGE_B }] })).toString('base64');
   const org = createFakeAppsOrg({
     solutions: [{ solutionid: SOLUTION_ID, uniquename: 'ContosoCore', friendlyname: 'Contoso Core', ismanaged: false }],
-    apps: [{ appmoduleid: APP, appmoduleidunique: LAYER, name: 'Contoso Probe', uniquename: APP_NAME, componentstate: layer, '@odata.etag': 'W/"1001"' }, ...(others.apps || [])],
+    apps: [{ appmoduleid: APP, appmoduleidunique: LAYER, name: 'Contoso Probe', uniquename: APP_NAME, ismanaged: false, componentstate: layer, '@odata.etag': 'W/"1001"' }, ...(others.apps || [])],
     sitemaps: [...(sitemaps || [sitemapRow({ sitemapxml: xml, componentstate: layer, '@odata.etag': 'W/"2001"' })]), ...(others.sitemaps || [])],
     pages: [{ id: PAGE_A, name: 'Page A' }, { id: PAGE_B, name: 'Page B' }],
     answer: (req) => {
@@ -189,7 +189,7 @@ for (const [what, rows] of DISAGREEING) {
 // The unique name is the app's identity, not its display name: another app that is called the same, and whose sitemap holds the other page, is not this app, and neither is its sitemap.
 test('REAL BUNDLE: another app with the same display name and another unique name is not this app — only this app\'s page is deleted, and the other app and its sitemap stay', async (t) => {
   const others = {
-    apps: [{ appmoduleid: '99999999-9999-4999-8999-999999999999', appmoduleidunique: '99999999-9999-4999-8999-999999999999', name: 'Contoso Probe', uniquename: FOREIGN_NAME, componentstate: 1 }],
+    apps: [{ appmoduleid: '99999999-9999-4999-8999-999999999999', appmoduleidunique: '99999999-9999-4999-8999-999999999999', name: 'Contoso Probe', uniquename: FOREIGN_NAME, ismanaged: false, componentstate: 1 }],
     sitemaps: [{ sitemapid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', sitemapnameunique: FOREIGN_NAME, sitemapxml: navigation(entry(PAGE_B)), componentstate: 1, '@odata.etag': 'W/"3001"' }],
   };
   const { org, teardown, writes } = await world(t, { componentLinked: false, xml: navigation(entry(PAGE_A)), others });
@@ -402,9 +402,9 @@ const REFUSED_SAVED_LAYER = (req) => (req.method === 'GET' && req.path.startsWit
 // A bundle whose deletes are guarded (compat `guardedDeletesOf`) fetches each page once before its one delete, so it has its own
 // sequence and golden; today's bundle keeps the sequence above, byte for byte.
 const PUBLISHED_SCENARIOS = [
-  ['its published navigation names both pages', { published: true }, { requests: 39, guarded: 52, ok: true }],
-  ['its published navigation names one page and its saved navigation, which is read for the other, names both', { published: true, xml: navigation(entry(PAGE_A)), answer: savedLayer(navigation(entry(PAGE_A), entry(PAGE_B))) }, { requests: 43, guarded: 56, ok: true }],
-  ['its published navigation names one page and its saved navigation cannot be read', { published: true, xml: navigation(entry(PAGE_A)), answer: REFUSED_SAVED_LAYER }, { requests: 18, guarded: 14, ok: false }],
+  ['its published navigation names both pages', { published: true }, { requests: 42, guarded: 55, ok: true }],
+  ['its published navigation names one page and its saved navigation, which is read for the other, names both', { published: true, xml: navigation(entry(PAGE_A)), answer: savedLayer(navigation(entry(PAGE_A), entry(PAGE_B))) }, { requests: 46, guarded: 59, ok: true }],
+  ['its published navigation names one page and its saved navigation cannot be read', { published: true, xml: navigation(entry(PAGE_A)), answer: REFUSED_SAVED_LAYER }, { requests: 21, guarded: 17, ok: false }],
 ];
 
 test('REAL BUNDLE: published teardown pins the SDK identity proofs, unchanged navigation reads and every conditional write', async (t) => {

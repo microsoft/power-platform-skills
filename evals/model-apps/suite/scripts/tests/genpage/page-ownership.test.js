@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { reconcilePageIds } = require('../../../../../../plugins/model-apps/engine/features/pages/manifest.js');
 const { runTeardown: realRunTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
 const { runSdkBuild } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { shortRenameWait } = require('../helpers/short-rename-wait.js');
 const { fakeGenpage } = require('../helpers/fake-genpage.js');
@@ -24,7 +25,7 @@ function workspace() {
   return dir;
 }
 test.after(() => { for (const dir of workspaces) fs.rmSync(dir, { recursive: true, force: true }); });
-const runTeardown = (s, opts, deps) => realRunTeardown(s, {
+const runTeardown = (s, opts, deps) => answeringPreflight(realRunTeardown)(s, {
   env: ENV, ...opts, workspaceDir: Object.prototype.hasOwnProperty.call(opts, 'workspaceDir') ? opts.workspaceDir : workspace(),
 }, deps);
 

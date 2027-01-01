@@ -94,7 +94,7 @@ test('a read of a listed target is admitted whatever its query: the options shap
 test('anything else is refused: an unlisted target or Function, a navigation, a batch, another root, a non-read option or header', () => {
   const refused = [
     // A set the preview does not read, and data-changing or unlisted Functions, bound or unbound — never admitted by pattern.
-    [`${API}/solutions?$select=uniquename`, BASE, /'solutions' is not a target the teardown preview reads/],
+    [`${API}/publishers?$select=uniquename`, BASE, /'publishers' is not a target the teardown preview reads/],
     // The pages' set is read only through its saved layer's Function, so a plain read of it is not a target.
     [`${API}/uxagentprojects?$select=name`, BASE, /'uxagentprojects' is not a target/],
     [`${API}/CalculateRollupField(Target=@t,FieldName='x')`, BASE, /not a target the teardown preview reads/],
@@ -143,9 +143,9 @@ test('anything else is refused: an unlisted target or Function, a navigation, a 
 
 test('each operation is held to its own shapes: the download\'s reads are not the preview\'s, and an unknown operation has no policy', () => {
   // A read the download sends (read-policy.js) and the preview does not, and the preview's form scan, which the download never sends.
-  const downloadRead = `${API}/solutions?$select=uniquename,version&$filter=solutionid%20eq%20${G}`;
+  const downloadRead = `${API}/publishers?$select=uniquename&$filter=publisherid%20eq%20${G}`;
   assert.equal(judge(downloadRead, BASE, { operation: 'app.read' }), null);
-  assert.match(String(judge(downloadRead, BASE)), /'solutions' is not a target the teardown preview reads/);
+  assert.match(String(judge(downloadRead, BASE)), /'publishers' is not a target the teardown preview reads/);
   // No operation is no policy (fail-closed): a session is always made for one, and none is assumed for it.
   assert.match(String(readShapeRefusal({ method: 'GET', url: downloadRead, headers: {} }, { origin: ORIGIN, signed: false })), /no read policy is made for undefined/);
   assert.match(String(judge(downloadRead, BASE, { operation: 'app.teardown' })), /no read policy is made for app.teardown/);

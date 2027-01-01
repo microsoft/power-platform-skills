@@ -43,6 +43,8 @@ async function world({ tableList, stale = () => false, spec = SPEC, words = (ans
     const named = /^\/EntityDefinitions\(LogicalName='(new_\w+)'\)/.exec(at);
     if (named && method === 'DELETE') return state.tables.delete(named[1]) ? { status: 204, headers: {}, body: {} } : odata(404, '0x80040217', `Could not find an entity with specified entity logicalname: ${named[1]}`);
     if (named && !state.tables.has(named[1])) return odata(404, '0x80060888', `EntityMetadata With Id = LogicalName='${named[1]}' does not exist.`);
+    // What the run asks of a table it deletes before its first delete (engine/teardown/preflight.js): a custom one, no installed product's.
+    if (named && method === 'GET' && /IsManaged/.test(at)) return { status: 200, headers: {}, body: { LogicalName: named[1], IsCustomEntity: true, IsManaged: false } };
     if (method === 'GET' && stale(at)) return at === LIST ? listOf([]) : at.startsWith('/EntityDefinitions?') ? { status: 200, headers: {}, body: { value: ['account', 'new_order'].map((t) => ({ LogicalName: t, SchemaName: t, EntitySetName: `${t}s`, IsCustomEntity: t !== 'account' })) } } : notInCache('new_item');
     if (at === LIST) return state.tables.has('new_item') ? listOf(['new_item']) : tableList ? tableList() : listOf([]);
     const other = /^\/EntityDefinitions\?.*LogicalName eq '(new_\w+)'/.exec(at);

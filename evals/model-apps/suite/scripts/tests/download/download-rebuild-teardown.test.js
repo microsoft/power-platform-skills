@@ -9,7 +9,8 @@ const { migrateAppSpec, validateAppSpec } = require('../../../../../../plugins/m
 const { runSdkBuild, appUniqueName } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { planTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
 const { teardownModelApp: engineTeardownModelApp } = require('../../../../../../plugins/model-apps/scripts/teardown-model-app.js');
-const teardownModelApp = (spec, opts, deps) => engineTeardownModelApp(spec, { env: ENV, ...opts }, deps);
+const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const teardownModelApp = (spec, opts, deps) => answeringPreflight(engineTeardownModelApp)(spec, { env: ENV, ...opts }, deps);
 const snapshot = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot.js');
 const snapshotStore = require('../../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
 const { makeSimpleMockSdk } = require('../helpers/mock-sdk.js');

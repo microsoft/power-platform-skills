@@ -10,7 +10,9 @@ const path = require('node:path');
 const { enrichTableDefaultViews } = require('../../../../../../plugins/model-apps/engine/features/views/default-view-enrich-step.js');
 const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 const { defaultViewHolds, holdPersistedDefaultViews, readDefaultViewHolds } = require('../../../../../../plugins/model-apps/scripts/host/default-view-holds.js');
-const { runTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { runTeardown: productRunTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const runTeardown = answeringPreflight(productRunTeardown);
 const { markGuardedDeletes } = require('../../../../../../plugins/model-apps/engine/transport/push-result.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

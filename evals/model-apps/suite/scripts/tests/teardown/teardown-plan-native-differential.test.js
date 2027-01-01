@@ -32,7 +32,7 @@ const { recordPlan, planBuilds, runPlanInNode, wire } = require('../helpers/tear
 const { hostAnswering } = require('../helpers/app-read-replay.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { onRoute } = require('../helpers/guarded-route.js');
-const { recordWithoutKnownLookups, firstReadOf, refusedAtFirstRead } = require('../helpers/known-lookups.js');
+const { recordWithoutKnownLookups, firstReadOf, refusedAtFirstRead, isPreflightRead, assertRefusedInPreflight } = require('../helpers/known-lookups.js');
 const { cliEmit } = require('../../../../../../plugins/model-apps/scripts/teardown-model-app.js');
 
 // The cases plan over builds made once for the file (helpers/teardown-plan-replay.js planBuilds): a dry run changes nothing there.
@@ -123,6 +123,11 @@ for (const name of Object.keys(CASES)) {
     if (ran.skipped) { t.skip(ran.skipped); return; }
     const { answer, warnings, sends, host, cli, cliTokens, normalize, recorded } = ran;
     const g = golden(name);
+    if (name === 'unauthorized') {
+      const { lines, ...result } = answer.result;
+      assertRefusedInPreflight({ ...streamsOf(result, lines, warnings), requests: sends.map((s) => `${s.method} ${normalize(wire(s.url))}`) }, g);
+      return;
+    }
     assert.deepEqual(warnings, [], 'no committed case has a warning, and the operation warns none');
 
     // Requests, in order, with their raw header pairs.
@@ -134,12 +139,16 @@ for (const name of Object.keys(CASES)) {
     const refused = name === 'alias-receipt' || name === 'overflow';
     const envelope = name === 'invalid-spec';
     if (refused || envelope) {
-      // Approved pair: the command line sent these; the operation stops before the first.
+      // Approved pair: the command line sent these; the operation stops before the first, with only the preflight's reads made.
       assert.ok(refused ? expected.length > 0 : expected.length === 0);
-      assert.deepEqual(sends, []);
+      assert.deepEqual(sends.filter((s) => !isPreflightRead(s.url)), []);
     } else {
-      assert.deepEqual(sends.map((s) => `${s.method} ${normalize(wire(s.url))}`), expected.map((e) => e.request), 'the same requests, in order');
-      assert.deepEqual(sends.map(pairsOf), expected.map((e) => e.pairs.slice(0, -2)), 'the same raw header pairs, in order and case');
+      // The preflight's reads (engine/teardown/preflight.js), which the committed record is older than, come first.
+      const asked = sends.filter((s) => isPreflightRead(s.url)).length;
+      assert.ok(asked >= 3 && sends.slice(0, asked).every((s) => isPreflightRead(s.url)), 'the preflight comes first');
+      const own = sends.slice(asked);
+      assert.deepEqual(own.map((s) => `${s.method} ${normalize(wire(s.url))}`), expected.map((e) => e.request), 'the same requests, in order');
+      assert.deepEqual(own.map(pairsOf), expected.map((e) => e.pairs.slice(0, -2)), 'the same raw header pairs, in order and case');
     }
 
     // Token identity: each request carries the token issued last; a new one is read for the run and after each 401, exactly as the
@@ -147,7 +156,7 @@ for (const name of Object.keys(CASES)) {
     for (const s of sends) assert.equal(s.headers.find(([key]) => key === 'Authorization')[1], `Bearer ${s.token}`);
     // A request that follows a 401 is the one sent with a replaced token (the last 401 of a run is followed by none).
     const replaced = recorded.sent.filter((x, i) => i > 0 && recorded.sent[i - 1].status === 401).length;
-    if (sends.length) {
+    if (sends.length && !refused) {
       assert.equal(host.issued.length, 1 + replaced, 'one token for the run, and one more for each request that follows a 401');
       assert.equal(cli.issued.length, host.issued.length, 'as many as the command line\'s client asked for');
       const position = (tokens, list) => tokens.map((token) => list.findIndex((x) => token.endsWith(x)));

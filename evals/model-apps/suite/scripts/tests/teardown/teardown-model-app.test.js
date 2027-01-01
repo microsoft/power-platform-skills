@@ -9,7 +9,8 @@ const path = require('node:path');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { teardownModelApp: engineTeardownModelApp, cliEmit } = require(path.join(PLUGIN_ROOT, 'scripts', 'teardown-model-app.js'));
-const teardownModelApp = (spec, opts, deps) => engineTeardownModelApp(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
+const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const teardownModelApp = (spec, opts, deps) => answeringPreflight(engineTeardownModelApp)(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
 const { validateFlagsFromParsed } = require('../helpers/fake-auth.js');
 const { validateAppSpec } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
 

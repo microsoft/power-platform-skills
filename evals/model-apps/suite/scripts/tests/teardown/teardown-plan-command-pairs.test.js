@@ -125,7 +125,7 @@ const FROZEN_AT = '2025-01-01T00:00:00Z';
 const ZONE = 'America/Los_Angeles';
 // The plan's lines and answer when the run read the whole app.
 const PLANNED = /"ok":true,"dryRun":true/;
-const failedRead = (why) => new RegExp(`page discovery failed: could not read the page manifest[^"]*${why}`);
+const failedRead = (why) => new RegExp(`whether app '[^']+' is an installed product could not be read [^"]*${why}[^"]*Nothing was deleted`, 'i');
 
 // Each scenario: how its environment, CLI and arguments differ from the 'pages' case, what the route must do (`exit`, `stdout`,
 // `waits` — the waits the older client waited, which the route still waits, to the millisecond, at a jitter of one half — `azCalls`), and `order` to compare when

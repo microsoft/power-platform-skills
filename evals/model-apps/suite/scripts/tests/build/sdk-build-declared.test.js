@@ -629,12 +629,13 @@ test('a build, applying or planning, refuses two same-key declared views or char
 
 test('teardown still plans a spec with two same-key declared views or charts: the structural profile takes the finding as a warning', async () => {
   const { teardownModelApp } = require('../../../../../../plugins/model-apps/scripts/teardown-model-app.js');
+  const { withPreflightAnswers } = require('../helpers/teardown-preflight-answers.js');
   for (const [family, name] of [['view', 'Declared Items'], ['chart', 'By Kind']]) {
     const spec = sameKeySpec(family);
     const structural = validateAppSpec(spec, { profile: 'structural' });
     assert.equal(structural.ok, true, JSON.stringify(structural.errors));
     assert.deepEqual(structural.warnings.filter((w) => w.includes('same key')), [sameKeyMessage(family, name)]);
-    const r = await teardownModelApp(spec, { apply: false }, { sdk: {}, log: () => {} });
+    const r = await teardownModelApp(spec, { apply: false }, { sdk: withPreflightAnswers({}), log: () => {} });
     assert.equal(r.ok, true, `${family}: ${JSON.stringify(r.errors)}`);
   }
 });

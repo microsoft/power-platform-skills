@@ -13,7 +13,9 @@ const path = require('node:path');
 const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { makeGenpageSdk } = require('../../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
-const { runTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { runTeardown: productRunTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const runTeardown = answeringPreflight(productRunTeardown);
 const { manifestResourceName } = require('../../../../../../plugins/model-apps/engine/features/pages/manifest.js');
 const { createFakeAppsOrg, json } = require('../helpers/fake-apps-org.js');
 const { appSitemapLinkRows } = require('../helpers/app-sitemap-link-rows.js');
@@ -72,7 +74,7 @@ test(`the modelled environment ends an UNPAGED saved-layer read of ${FORMS} form
 async function deleteWorld(t, forms, alter = null) {
   // One app (an environment always has some), whose navigation names no page: the navigation check the delete makes first passes.
   const org = createFakeAppsOrg({
-    apps: [{ appmoduleid: APP, appmoduleidunique: LAYER, name: 'Contoso Probe', uniquename: APP_NAME, componentstate: 0, '@odata.etag': 'W/"1001"' }],
+    apps: [{ appmoduleid: APP, appmoduleidunique: LAYER, name: 'Contoso Probe', uniquename: APP_NAME, ismanaged: false, componentstate: 0, '@odata.etag': 'W/"1001"' }],
     sitemaps: [{ sitemapid: SITEMAP, sitemapnameunique: APP_NAME, sitemapxml: '<SiteMap><Area Id="a"><Group Id="g"><SubArea Id="s" Entity="account"/></Group></Area></SiteMap>', componentstate: 0, '@odata.etag': 'W/"2001"' }],
     pages: [{ id: PAGE, name: 'Overview' }],
     answer: (req) => {
@@ -118,7 +120,7 @@ async function teardownWorld(t, forms, alter = null) {
   const manifest = Buffer.from(JSON.stringify({ schemaVersion: 1, pages: [{ key: 'overview', name: 'Overview', pageId: PAGE }] })).toString('base64');
   const org = createFakeAppsOrg({
     solutions: [{ solutionid: SOLUTION_ID, uniquename: 'ContosoCore', friendlyname: 'Contoso Core', ismanaged: false }],
-    apps: [{ appmoduleid: APP, appmoduleidunique: LAYER, name: 'Contoso Probe', uniquename: APP_NAME, componentstate: 0, '@odata.etag': 'W/"1001"' }],
+    apps: [{ appmoduleid: APP, appmoduleidunique: LAYER, name: 'Contoso Probe', uniquename: APP_NAME, ismanaged: false, componentstate: 0, '@odata.etag': 'W/"1001"' }],
     sitemaps: [{ sitemapid: SITEMAP, sitemapnameunique: APP_NAME, sitemapxml: `<SiteMap><Area Id="a"><Group Id="g"><SubArea Id="p" GenPageId="${PAGE}" Title="Overview"/></Group></Area></SiteMap>`, componentstate: 0, '@odata.etag': 'W/"2001"' }],
     pages: [{ id: PAGE, name: 'Overview' }],
     answer: (req) => {

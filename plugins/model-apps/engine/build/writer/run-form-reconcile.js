@@ -331,7 +331,7 @@ function setupFormReconcile(run) {
   // #6 (opt-in): when a form sets `deactivateOtherMainForms: true`, we ALSO deactivate every OTHER
   // active main form on the entity so only our form ships active (no blank "Information" form
   // competing in the switcher). This is gated to our OWN custom table (call-site) AND the explicit
-  // flag, because it is destructive. Teardown's restoreStockMainForm reactivates a stock main form
+  // flag, because it is destructive. Teardown's switchOtherMainFormsOn reactivates the other main forms
   // before deleting ours so the table can be torn down - note that is a delete-enabler, NOT a perfect
   // restore of pre-build activation state (a form that was inactive before this build may be left
   // active after teardown).

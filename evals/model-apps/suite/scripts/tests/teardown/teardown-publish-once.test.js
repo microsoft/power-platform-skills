@@ -6,8 +6,9 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { runTeardown: engineTeardown, KIND_HANDLERS } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
 
-const runTeardown = (spec, opts, deps) => engineTeardown(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
+const runTeardown = (spec, opts, deps) => answeringPreflight(engineTeardown)(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
 const PARTIAL_ENRICHMENT = Symbol.for('cds-maker-sdk.partialDefaultViewEnrichment');
 const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
 // A publish the service refused by its answer (an HTTP 400): nothing was applied, so the teardown may send it again on its own. A failure

@@ -200,7 +200,7 @@ test('a port that fails as the run starts — the token read, the records store 
   const tokens = await runChild('pages', { kind: 'init', what: 'tokens' });
   assert.ok(failedPlan(tokens.answer), brief(tokens));
   assert.deepEqual(tokens.sends, [], 'no request is sent without a token');
-  assert.match(JSON.stringify(tokens.answer.result.plan), /page discovery failed: [^"]*token/);
+  assert.match(JSON.stringify(tokens.answer.result.errors), /is an installed product could not be read \([^"]*token/, 'the first question of the preflight (engine/teardown/preflight.js) is refused');
   assertNothingAttempted(tokens);
   const records = await runChild('pages', { kind: 'init', what: 'records' });
   assert.ok(failedPlan(records.answer), brief(records));

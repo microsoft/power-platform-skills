@@ -4,6 +4,7 @@
 // goldens, the read trail of the retired SDK home) are compared through it, so they stay the bytes they were and any other difference
 // still fails. One such lookup, as a request line, a URL or a path:
 //   GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName
+const assert = require('node:assert/strict');
 const { KNOWN_SET_NAMES } = require('../../../../../../plugins/model-apps/engine/transport/dataverse-shim.js');
 
 const QUOTE = "(?:'|%27)";
@@ -26,9 +27,10 @@ function withoutKnownLookups(value) {
  * again by first use (`h1`, `h2`, ...) and its socket runs (`<count> x <socket> <method> <host>`, one dispatch per request) counted again,
  * as the record of a run that did not send them is.
  */
-function recordWithoutKnownLookups(record) {
+const recordWithoutKnownLookups = (record) => recordWithout(record, isKnownLookup);
+function recordWithout(record, isTaken) {
   if (!Array.isArray(record.requests)) return record;
-  const keep = record.requests.map((line) => !isKnownLookup(line));
+  const keep = record.requests.map((line) => !isTaken(line));
   if (keep.every(Boolean)) return record;
   const names = new Map();
   const requests = record.requests.filter((_, i) => keep[i]).map((line) => line.replace(/ \[(h\d+)\]/, (_, name) => {
@@ -42,6 +44,27 @@ function recordWithoutKnownLookups(record) {
     else runs.push({ line, n: 1 });
   }
   return { ...record, headerSets: Object.fromEntries([...names].map(([was, now]) => [now, record.headerSets[was]])), requests, sockets: runs.map(({ line, n }) => `${n} \u00d7 ${line}`) };
+}
+
+// What a teardown asks before its first step (engine/teardown/preflight.js): whether its app, in both layers, and its solution are managed, and whether each
+// table with a main form of the spec is one it deletes. The teardown-plan goldens are older than these reads.
+const PREFLIGHT = /\/(?:solutions|appmodules(?:\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?)\?(?:\$|%24)select=(?:solutionid|appmoduleid),uniquename,ismanaged(?:&|%26)|EntityDefinitions\(LogicalName=(?:'|%27)\w+(?:'|%27)\)\?(?:\$|%24)select=LogicalName(?:,|%2C)IsCustomEntity(?:,|%2C)IsManaged/;
+const isPreflightRead = (text) => typeof text === 'string' && PREFLIGHT.test(text);
+/** A teardown-plan record of today without those reads, which must be there and come first. */
+function recordWithoutPreflight(record) {
+  const asked = record.requests.filter(isPreflightRead).length;
+  if (record.requests.length && (asked < 3 || !record.requests.slice(0, asked).every(isPreflightRead))) throw new Error(`the record does not begin with the preflight's reads:\n${record.requests.join('\n')}`);
+  return recordWithout(record, isPreflightRead);
+}
+
+/** That a record of today is a preview refused at the preflight's first question, where the older `was` failed at its first read. */
+function assertRefusedInPreflight(record, was) {
+  const said = JSON.parse(record.stdout);
+  assert.deepEqual([record.exit, said.ok, said.dryRun, said.errors.length], [1, false, true, 1]);
+  assert.match(said.errors[0].message, /^Whether app '\w+' is an installed product could not be read \(HTTP 401 from \S+\/appmodules: .*\)\. Nothing was deleted\. Run the teardown again\.$/);
+  assert.ok(said.plan.length === JSON.parse(was.stdout).plan.length && said.plan.every((label) => / \((?:kept|not attempted) \u2014 the teardown was refused\)$/.test(label)), said.plan.join('\n'));
+  assert.equal(record.requests.length, was.requests.length, 'one read, sent again as often');
+  assert.ok(record.requests.every((line) => line === record.requests[0] && isPreflightRead(line)), record.requests.join('\n'));
 }
 
 /** The first request of a record that is not such a lookup: `{ request, headers }`. */
@@ -68,11 +91,14 @@ function refusedAtFirstRead(record, read) {
  * A list of calls (`{ ev: 'offer', o, url }`, then `{ ev: 'settle', o }`) without those requests: an offer's settle goes with it, and the
  * calls that stay are numbered again in the order they were offered.
  */
-function callsWithoutKnownLookups(calls) {
+const callsWithoutKnownLookups = (calls) => callsWithout(calls, isKnownLookup);
+/** The same for the preflight's reads (isPreflightRead). */
+const callsWithoutPreflight = (calls) => callsWithout(calls, isPreflightRead);
+function callsWithout(calls, isTaken) {
   const numbers = new Map();
   let offered = 0;
-  for (const call of calls) if (call.ev === 'offer') numbers.set(call.o, isKnownLookup(call.url) ? null : (offered += 1));
+  for (const call of calls) if (call.ev === 'offer') numbers.set(call.o, isTaken(call.url) ? null : (offered += 1));
   return calls.filter((call) => numbers.get(call.o) !== null).map((call) => (numbers.has(call.o) ? { ...call, o: numbers.get(call.o) } : call));
 }
 
-module.exports = { firstReadOf, refusedAtFirstRead, isKnownLookup, withoutKnownLookups, recordWithoutKnownLookups, callsWithoutKnownLookups };
+module.exports = { callsWithoutPreflight, isPreflightRead, recordWithoutPreflight, assertRefusedInPreflight, firstReadOf, refusedAtFirstRead, isKnownLookup, withoutKnownLookups, recordWithoutKnownLookups, callsWithoutKnownLookups };

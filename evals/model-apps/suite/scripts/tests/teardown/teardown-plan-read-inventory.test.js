@@ -79,6 +79,8 @@ const FORWARDS = Object.freeze({
   'managed/app-components.js collectionRows': Object.freeze({ argument: 1, param: 'path' }),
   'managed/systemform-inventory.js readSystemFormLayer': Object.freeze({ argument: 1, option: 'path', param: 'path' }),
   'managed/systemform-inventory.js budgeted': Object.freeze({ wrapper: true }),
+  'teardown/preflight.js rowsOf': Object.freeze({ argument: 1, param: 'path' }),
+  'teardown/preflight.js watched': Object.freeze({ wrapper: true }),
 });
 const READ_METHODS = new Set(['get', 'getAbsolute']);
 const WRITE_METHODS = new Set(['post', 'patch', 'put', 'delete', 'postRaw', 'patchRaw']);
@@ -102,6 +104,8 @@ const NOT_SENDS = Object.freeze({
   'teardown/page-preview.js dryRunFormBlockers refs.references.get': 'the `references` Map pageDeletionReferences answers (a page id -> the forms that embed it)',
   'teardown/page-preview.js previewLines pageResolutions.get': 'its parameter: the Map preview.js builds (a plan step -> the page resolved for it)',
   'teardown/page-preview.js previewLines formBlockers.get': 'its parameter: the Map dryRunFormBlockers answers',
+  'teardown/page-preview.js previewLines facts.kept.get': 'its parameter: a Map preflight.js answers (a plan step -> why it stays)',
+  'teardown/page-preview.js previewLines facts.notes.get': 'its parameter: a Map preflight.js answers (a plan step -> the tables that go with it)',
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -541,13 +545,13 @@ test('the walk sees a computed target and a member it cannot place (planted cont
   const anchor = /\nasync function readSystemFormLayer\([^)]*\) \{\r?\n/.exec(text);
   assert.ok(anchor, 'the helper the controls plant into');
   const plantIn = (body) => new Map([[file, text.slice(0, anchor.index + anchor[0].length) + body + text.slice(anchor.index + anchor[0].length)]]);
-  const solutions = inventory(plantIn("  void client.get('/solutions?$select=uniquename');\n"));
-  assert.deepEqual([...solutions.found.get('solutions')], ['managed/systemform-inventory.js readSystemFormLayer']);
+  const solutions = inventory(plantIn("  void client.get('/publishers?$select=uniquename');\n"));
+  assert.deepEqual([...solutions.found.get('publishers')], ['managed/systemform-inventory.js readSystemFormLayer']);
   const site = 'managed/systemform-inventory.js readSystemFormLayer';
   assert.ok(inventory(plantIn('  void client.get(`/${client.set}?$select=name`);\n')).dynamic.has(site), 'a computed set is a site to list by hand');
   assert.deepEqual([...inventory(plantIn("  void client.queryRecords('solution', { select: ['uniquename'] });\n")).unresolved.keys()], [site], 'a table with no known set fails');
-  const unreached = inventory(new Map([[file, `${text}\nfunction unreachedRead(client) { return client.get('/solutions'); }\n`]]));
-  assert.equal(unreached.found.has('solutions'), false);
+  const unreached = inventory(new Map([[file, `${text}\nfunction unreachedRead(client) { return client.get('/publishers'); }\n`]]));
+  assert.equal(unreached.found.has('publishers'), false);
   inventory();
 });
 
@@ -567,7 +571,7 @@ test('no send is dropped: each one the walk meets is a listed target, a computed
     assert.equal(listed().includes('contoso_widgets'), false);
   }
   // A path made with `+` from a constant is the constant's target; from a value the code computes, a site to list by hand.
-  assert.deepEqual(sitesOf(planted("  const set = 'solutions';\n  void sdk.dataverse.get('/' + set + '?$select=uniquename');\n").found, 'solutions'), [site]);
+  assert.deepEqual(sitesOf(planted("  const set = 'publishers';\n  void sdk.dataverse.get('/' + set + '?$select=uniquename');\n").found, 'publishers'), [site]);
   assert.ok(planted("  void sdk.dataverse.get('/' + client.set + '?$select=uniquename');\n").dynamic.has(site));
   // What it cannot trace fails, by name.
   assert.match(unresolvedAt("  void client.get('https://contoso.crm.dynamics.com/api/data/v9.0/solutions');\n"), /an absolute URL/);

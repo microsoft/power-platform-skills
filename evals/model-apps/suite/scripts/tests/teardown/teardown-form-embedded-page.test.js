@@ -14,7 +14,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { runTeardown: productRunTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
+const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const runTeardown = answeringPreflight(productRunTeardown);
 const { appUniqueName } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

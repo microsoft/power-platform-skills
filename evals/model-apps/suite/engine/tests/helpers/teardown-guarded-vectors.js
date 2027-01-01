@@ -73,7 +73,7 @@ async function guardedVectors(guardedHandlers) {
   };
   const items = {
     view: [{ id: GUID }], chart: [{ id: GUID }], dashboard: [{ id: GUID }],
-    form: [{ id: GUID, entity: 'contoso_project', isMain: false }, { id: GUID, entity: 'contoso_project', isMain: true }],
+    form: [{ id: GUID, entity: 'contoso_project', isMain: false }, { id: GUID, entity: 'contoso_project', isMain: true, switchesBackOn: true }],
     genpage: [{ id: GUID }], commands: [{ id: 'bar', entity: 'contoso_project', kind: 'bar' }], role: [{ id: GUID }],
   };
   for (const kind of vectors.kinds) {
@@ -149,7 +149,7 @@ async function guardedVectors(guardedHandlers) {
 // resolved without its table or over a resolve that throws, and an absence read that fails or finds the row on the second page.
 async function edgeVectors(handlers) {
   const out = [];
-  const main = { id: GUID, entity: 'contoso_project', isMain: true };
+  const main = { id: GUID, entity: 'contoso_project', isMain: true, switchesBackOn: true };
   const stock = [{ formid: GUID, formactivationstate: 1 }, { formid: 'other', formactivationstate: 0 }];
   const record = async (label, kind, answers, call, options) => {
     const thrown = [];

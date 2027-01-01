@@ -111,6 +111,11 @@ const RULES = [
   [/^GET \/EntityDefinitions\(LogicalName='(\w+)'\)\?\$select=EntitySetName$/, (m) => json(200, { EntitySetName: m[1] === 'webresource' ? 'webresourceset' : `${m[1]}s` })],
   // The page manifest teardown reads to prove the app's pages: this app never had one.
   [/^GET \/webresourceset\?\$select=content&\$filter=name eq '\w+'&\$top=1$/, () => rows([])],
+  // Whether the app (in either layer) and the solution are managed: asked before the first step (engine/teardown/preflight.js).
+  [/^GET \/appmodules(?:\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?\?\$select=appmoduleid,uniquename,ismanaged&\$filter=uniquename eq '(\w+)'$/,
+    (m) => rows(m[1] === APP_UNIQUE_NAME ? [{ appmoduleid: APP, uniquename: APP_UNIQUE_NAME, ismanaged: false }] : [])],
+  [/^GET \/solutions\?\$select=solutionid,uniquename,ismanaged&\$filter=uniquename eq '(\w+)'$/,
+    (m) => rows(m[1] === SOLUTION_UNIQUE_NAME ? [{ solutionid: SOLUTION, uniquename: SOLUTION_UNIQUE_NAME, ismanaged: false }] : [])],
   [/^GET \/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=appmoduleid,name,appmoduleidunique&\$filter=uniquename eq '(\w+)'&\$top=1$/,
     (m, req, st) => rows(m[1] === APP_UNIQUE_NAME && !st.gone.has(`/appmodules(${APP})`) ? [{ appmoduleid: APP, name: SPEC.app.name, appmoduleidunique: APP_LAYER }] : [])],
   [/^GET \/appmodules\((\S+)\)\?\$select=appmoduleid,name,uniquename,description,aiappdescription$/,
