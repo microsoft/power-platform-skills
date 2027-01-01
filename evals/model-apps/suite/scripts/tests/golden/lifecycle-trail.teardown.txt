@@ -1,4 +1,4 @@
-# 149 requests, 1 publishes
+# 148 requests, 1 publishes
 ## up to publish 1: importexportxml(entities(entity=contoso_project entity=contoso_task))
   4x DELETE /agentconversationmessages(<id>) -> 204
   1x DELETE /roles(<id>) -> 204
@@ -20,11 +20,10 @@
   1x GET /appmodules(<id>)?$select=appmoduleid,name,uniquename,description,aiappdescription -> 200
   1x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique eq <id> -> 200
   2x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id> -> 200
-  1x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
+  1x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique,ismanaged&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
   1x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_kitchensink' -> 200
   1x GET /appmodules?$select=appmoduleid&$filter=appmoduleroles_association/any(x:x/roleid eq <id>)&$top=1 -> 200
   1x GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
-  1x GET /appmodules?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_kitchensink' -> 200
   1x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
   1x GET /roles(<id>)?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value -> 200
   1x GET /roles?$select=roleid&$filter=roleid eq <id> -> 200

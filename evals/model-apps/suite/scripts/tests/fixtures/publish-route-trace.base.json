@@ -152,8 +152,8 @@
   },
   "teardown": {
    "stream": {
-    "sha256": "71d01c264f177bc7cd78ed6594078bab2f5a55ffd4d1f10b3cfa818d98a20fd2",
-    "size": 431
+    "sha256": "327d52e72b9e9cd70cb6aad6e0b0d13063067b2e85dfc41e77d9e45cb06c26d6",
+    "size": 427
    },
    "exit": {
     "sha256": "2ec609998ce235304f1ad6349751ff172d6b042da39e0da338fa78eeabe57004",
@@ -164,19 +164,19 @@
     "size": 336
    },
    "exports": {
-    "sha256": "bcdaf27d9ce4ec5acabf772496e827cada3359df0df38d55e37d60e9c06babb6",
-    "size": 103
+    "sha256": "a08f7dde81e7c6bf729ef5bcc3ac98c8c1378c0a2a55c755946db6e13d7fe6c3",
+    "size": 102
    },
    "client": {
-    "sha256": "c6c011b4c71f7338f3890ecf5b7e50b8793f79c17b8d19d97b8ed7c5ef04c824",
-    "size": 133
+    "sha256": "fc30712a04a3dd58737195276493fa33531fd4a0444505ffe274ff720325536b",
+    "size": 132
    },
    "waits": {
     "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     "size": 0
    },
    "counts": {
-    "sha256": "22a4762fb10e82b2ac9a17062f5e06a0ba821a723da2136c3e8455a586a92532",
+    "sha256": "6ef069365feb10eec9182f1c93e5a0eb111be48618e3189466a473661a899e70",
     "size": 8
    }
   },
@@ -242,8 +242,8 @@
   },
   "teardown plan": {
    "stream": {
-    "sha256": "697a5d45ac5f373fbe9baa5ea4ff46eeaa1726700fb991cb8775027e0c29a363",
-    "size": 32
+    "sha256": "65b80b3036a20d27f4e07d1a907b67ff71a4d74e482d67cdfef7c63b19d9e9f8",
+    "size": 30
    },
    "exit": {
     "sha256": "2ec609998ce235304f1ad6349751ff172d6b042da39e0da338fa78eeabe57004",
@@ -254,19 +254,19 @@
     "size": 306
    },
    "exports": {
-    "sha256": "a48f12ac2f8368a316e4b4a4da94317da728a44456709be24b0ad0e5ca5b5217",
-    "size": 181
+    "sha256": "b1f0d265d0f13046dc5bd96824ee888a88bcb80be61fb083282e9135e2ab4dfe",
+    "size": 164
    },
    "client": {
-    "sha256": "98a1cdf74b4ff60b2c71dd1f038fb2e94a084ff69fca026f1c293bfdc3ca145d",
-    "size": 112
+    "sha256": "8bc37c097fc124a39ef0a4ddf3a489bb00ddedb91d6b76360fbde2d9c0a16a08",
+    "size": 88
    },
    "waits": {
     "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     "size": 0
    },
    "counts": {
-    "sha256": "3430dbe2e99bce2a6ab04d3d478c628463d4b3dfe46d3cec2902bd3465df28da",
+    "sha256": "608d547a54faf0adb09beb677c2346230e23c0d3bceb70eb28bceca9ec31288c",
     "size": 2
    }
   },

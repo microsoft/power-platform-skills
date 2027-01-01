@@ -1,7 +1,4 @@
-## its published navigation names both pages (42 requests)
-GET /appmodules?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_probe'
-GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_probe'
-GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoCore'
+## its published navigation names both pages (41 requests)
 GET /EntityDefinitions(LogicalName='webresource')?$select=EntitySetName
 GET /webresourceset?$select=content&$filter=name eq 'contoso_probe_pagemanifest'&$top=1
 GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq 11111111-1111-4111-8111-111111111111 or uxagentprojectid eq 22222222-2222-4222-8222-222222222222
@@ -11,6 +8,8 @@ GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName
 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 44444444-4444-4444-8444-444444444444 and componenttype eq 62&$top=1
 GET /EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName
 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq 55555555-5555-4555-8555-555555555555&$top=1
+GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_probe'
+GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoCore'
 GET /systemforms?$select=formid,objecttypecode,name,type,formxml
 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml
 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique,ismanaged&$filter=uniquename eq 'contoso_probe'&$top=1
@@ -42,10 +41,7 @@ GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName
 GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoCore'&$top=1
 DELETE /solutions(88888888-8888-4888-8888-888888888888)
 
-## its published navigation names one page and its saved navigation, which is read for the other, names both (46 requests)
-GET /appmodules?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_probe'
-GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_probe'
-GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoCore'
+## its published navigation names one page and its saved navigation, which is read for the other, names both (45 requests)
 GET /EntityDefinitions(LogicalName='webresource')?$select=EntitySetName
 GET /webresourceset?$select=content&$filter=name eq 'contoso_probe_pagemanifest'&$top=1
 GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq 11111111-1111-4111-8111-111111111111 or uxagentprojectid eq 22222222-2222-4222-8222-222222222222
@@ -59,6 +55,8 @@ GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_probe'&$top=1
 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 33333333-3333-4333-8333-333333333333
 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 44444444-4444-4444-8444-444444444444 and componenttype eq 62&$top=1
 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq 55555555-5555-4555-8555-555555555555
+GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_probe'
+GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoCore'
 GET /systemforms?$select=formid,objecttypecode,name,type,formxml
 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml
 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique,ismanaged&$filter=uniquename eq 'contoso_probe'&$top=1
@@ -90,10 +88,7 @@ GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName
 GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoCore'&$top=1
 DELETE /solutions(88888888-8888-4888-8888-888888888888)
 
-## its published navigation names one page and its saved navigation cannot be read (21 requests)
-GET /appmodules?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_probe'
-GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_probe'
-GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoCore'
+## its published navigation names one page and its saved navigation cannot be read (20 requests)
 GET /EntityDefinitions(LogicalName='webresource')?$select=EntitySetName
 GET /webresourceset?$select=content&$filter=name eq 'contoso_probe_pagemanifest'&$top=1
 GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq 11111111-1111-4111-8111-111111111111 or uxagentprojectid eq 22222222-2222-4222-8222-222222222222
@@ -112,3 +107,5 @@ GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitem
 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq 55555555-5555-4555-8555-555555555555
 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq 55555555-5555-4555-8555-555555555555
 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq 55555555-5555-4555-8555-555555555555
+GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_probe'
+GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoCore'

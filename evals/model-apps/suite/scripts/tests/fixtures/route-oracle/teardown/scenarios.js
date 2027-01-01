@@ -118,6 +118,10 @@ const RULES = [
     (m) => rows(m[1] === SOLUTION_UNIQUE_NAME ? [{ solutionid: SOLUTION, uniquename: SOLUTION_UNIQUE_NAME, ismanaged: false }] : [])],
   [/^GET \/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=appmoduleid,name,appmoduleidunique(?:,ismanaged)?&\$filter=uniquename eq '(\w+)'&\$top=1$/,
     (m, req, st) => rows(m[1] === APP_UNIQUE_NAME && !st.gone.has(`/appmodules(${APP})`) ? [{ appmoduleid: APP, name: SPEC.app.name, appmoduleidunique: APP_LAYER, ...(m[0].includes(',ismanaged&') ? { ismanaged: false } : {}) }] : [])],
+  // The app by its id, asked for after a delete that failed: only its own 404 says that it is gone.
+  [/^GET \/appmodules\((\S+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?\$select=appmoduleid,name,appmoduleidunique,ismanaged$/,
+    (m, req, st) => (m[1] === APP && !st.gone.has(`/appmodules(${APP})`) ? json(200, { appmoduleid: APP, name: SPEC.app.name, appmoduleidunique: APP_LAYER, ismanaged: false })
+      : json(404, { error: { code: '0x80040217', message: `appmodule With Id = ${m[1]} Does Not Exist` } }))],
   [/^GET \/appmodules\((\S+)\)\?\$select=appmoduleid,name,uniquename,description,aiappdescription$/,
     (m) => (m[1] === APP ? json(200, { appmoduleid: APP, name: SPEC.app.name, uniquename: APP_UNIQUE_NAME, description: SPEC.app.description, aiappdescription: null }, { ETag: 'W/"5001"' }) : null)],
   // The app's sitemap link (its type-62 component, by layer and by reverse owner): helpers/app-sitemap-link-rows.js filters it.

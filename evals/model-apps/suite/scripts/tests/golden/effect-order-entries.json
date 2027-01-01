@@ -715,7 +715,7 @@
     "contract/without-spec": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "fake/401": {"exit":1,"events":[[6,"err"],[6,"out"],[6,"err"],[6,"end"]]},
     "fake/404": {"exit":1,"events":[[1,"err"],[1,"out"],[1,"err"],[1,"end"]]},
-    "fake/exit0-preview": {"exit":0,"events":[[4,"err"],[4,"out"],[4,"end"]]}
+    "fake/exit0-preview": {"exit":0,"events":[[3,"err"],[3,"out"],[3,"end"]]}
   },
   "verify-model-app.js": {
     "contract/bad-env": {"exit":1,"events":[[0,"err"],[0,"end"]]},
