@@ -221,8 +221,8 @@ function textFor(raw, code, column, condition) {
   }
   if (code === '2') return dateText(text, condition);
   if (code !== '10') return numberText(text, code === '5');
-  if (!numberText(text, true).problem) return { text };
-  return optionText(text, column);
+  const number = numberText(text, true);
+  return number.problem ? optionText(text, column) : number;
 }
 // A choice named by a label: the number of the ONE option with exactly that label, in any language it has. Two options with the label, or none,
 // is a problem and never a guess. The spec check looks in the spec; the build looks in the environment (rule-column-types.js), which alone

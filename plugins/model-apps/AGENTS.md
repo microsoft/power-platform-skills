@@ -5114,7 +5114,7 @@ rejected a complete page saved with CRLF endings.
   getter, a computed key, a spread — can make `pageType` something else, and a guess can hide that member),
   so a call is trusted only when ALL of it lies before the frontier: the object from its `{` to the `}` the
   lexer found, and the call from its `(` to its `)`. Deciding by where the `pageId` lies rewrote
-  `navigateTo({ pageType: "generative", pageId: "PAGEREF_detail", data: {literalOf(){return 12;}}/2, r: /\/*$/,
+  `navigateTo({ pageType: "generative", pageId: "PAGEREF_detail", data: {valueOf(){return 12;}}/2, r: /\/*$/,
   get [typeKey]() { … } })`, whose getter the guess had hidden, and which navigates as another `pageType`.
   - every raw `PAGEREF_` token at or after the frontier is stray — a recognised call's included — and so is
     the token of a call that reaches it, though the token lies before it. The report names the frontier's
@@ -5431,7 +5431,7 @@ rejected a complete page saved with CRLF endings.
 
   | kind | what the lexer cannot tell | example |
   |---|---|---|
-  | `brace` | `}` ends a block (a `/` then starts a regex) or an object/function expression (it divides) | `{literalOf(){return 12;}}/2; … /x/` |
+  | `brace` | `}` ends a block (a `/` then starts a regex) or an object/function expression (it divides) | `{valueOf(){return 12;}}/2; … /x/` |
   | `paren` | `)` ends an `if`/`for`/`while` head (a regex follows) or an operand, and its `(` is beyond the 2,000-character look-behind | `if (true /* …2,100 chars… */) /re/.test(x)` |
   | `keyword` | a word that is a keyword in some places and a name in others (`of` `await` `yield` `let` `async` `static` `get` `set` `as` `satisfies` `type` `from` `declare` `abstract` `readonly` `keyof` `infer` `is` `asserts` `override` `accessor` `using` `out` `module` `namespace` `global` `unique` `implements`); `of` only where its immediate context cannot prove it is no `for…of` keyword — its nearest open bracket is a `(` right after `for` or `await` (a loop head or not), the word before that `(` cannot be read whole, or the bracket lies beyond the scan's reach; anywhere else it is a name, for certain (`ofTakesOperand`), so `type of<T> = T` and `fn<of<Row>>()` open no element | `for (const x of of/2 + "") {} … /x/` |
   | `angle` | a `>` closes type arguments, a JSX tag or a comparison; the `>` of `=>`, the closer of a cast the lexer proves is one (`castKeywordIsCertain`) and the end of an element or a regex it read are certain, and so is a `>` run after one of those — and any other `>` before a `/` or a `<` is reported | `total as Types . Alias<number> / 2`, `f<A> / x / 2` |
