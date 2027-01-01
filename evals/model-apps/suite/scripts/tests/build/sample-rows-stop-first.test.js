@@ -80,6 +80,25 @@ test('a table that reads as missing for a moment refuses nothing: its rows are l
   }
 });
 
+test('a table whose answer is unsure leaves out its own rows and those below them, and the others are judged', { timeout: 240000 }, async () => {
+  const { org, rows, harness } = await pairThere([NOT_THERE]);
+  // The unsure log and the entry below it have a reason nobody declared as well, which may never be looked at: only the other tables' are named.
+  const spec = rows({ statusReason: 'Nope' }, { statusReason: 'Nope' });
+  spec.entities.push(table('contoso_memo'), table('contoso_page'));
+  spec.relationships.push(lookup('contoso_memo', 'contoso_page', 'contoso_MemoId'));
+  Object.assign(spec.sampleData, { contoso_memo: [{ contoso_note: 'm', statusReason: 'Typo' }], contoso_page: [{ contoso_name: 'P', statusReason: 'Typo', $parent: { entity: 'contoso_memo', match: { contoso_note: 'm' } } }] });
+  const from = org.requests.length;
+  const stopped = await run(harness, spec, PHASES);
+  assert.equal(stopped.code, 'sample-rows-refused', saidBy(stopped));
+  assert.deepEqual([...saidBy(stopped).matchAll(/sampleData\['(\w+)'\]/g)].map((m) => m[1]), ['contoso_memo', 'contoso_page'], saidBy(stopped));
+  assert.deepEqual(writesOf(org, from), []);
+  // The same with the new table alone, which no row refers to.
+  delete spec.sampleData.contoso_page;
+  const again = await pairThere([NOT_THERE]);
+  const alone = await run(again.harness, spec, PHASES);
+  assert.deepEqual([alone.code, [...saidBy(alone).matchAll(/sampleData\['(\w+)'\]/g)].map((m) => m[1])], ['sample-rows-refused', ['contoso_memo']], saidBy(alone));
+});
+
 test('rows an apply does not come to stop nothing, and the plan does not say that they do', { timeout: 240000 }, async () => {
   const { rows, harness } = await pairThere([]);
   const spec = rows({}, { statusReason: 'Nope' });

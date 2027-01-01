@@ -8,14 +8,15 @@
 //
 // Not every row comes so far. The step leaves out rows without a key where their table has rows, and the rows below those that are there, as the look before the first
 // write decided (unkeyed-sample-rows.js). That look takes one 404 for a table still to be made, and a table just made can answer one; so before anything is
-// refused on that word the table is asked about again (marked-tables.js), and where it is there after all nothing is refused here: the step looks again, and may
-// well have nothing to do. Nothing that 2.31.1 finished is stopped.
+// refused on that word the table is asked about again (marked-tables.js), and where it is there after all its rows and those below them are not judged here: the
+// step looks again, and may well have nothing to do. Nothing that 2.31.1 finished is stopped.
 
 const { sampleRecordsFor } = require('../../contract/app-spec.js');
 const { statusReasonTargets } = require('../../contract/sample-row-key.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { RETRY } = require('../../transport/retry-policy.js');
 const { sampleKeyTables } = require('./unkeyed-sample-rows.js');
+const { parentsOf } = require('./sample-row-reads.js');
 const { sampleBinds } = require('./entity-provision.js');
 
 const ROWS_NAMED = 10;
@@ -49,6 +50,17 @@ function rowsThatStop(spec, comesTo) {
   });
 }
 
+// These tables and all whose sample rows are below theirs, directly or through another table.
+function withRowsBelow(spec, tables) {
+  const found = new Set(tables);
+  const above = new Map(sampleKeyTables(spec).map(({ logical, records }) => [logical, parentsOf(records).map((parent) => String(parent.entity).toLowerCase())]));
+  for (let size = -1; size !== found.size;) {
+    size = found.size;
+    for (const [logical, parents] of above) if (parents.some((parent) => found.has(parent))) found.add(logical);
+  }
+  return found;
+}
+
 /**
  * Stops the build at them. `decided`: what the look before decided for the rows without a key and those below them (unkeyed-sample-rows.js); `notThere(entities)`:
  * the logical names of those of these tables that are not there, asked about more than once.
@@ -64,8 +76,9 @@ async function checkRowsBeforeWriting({ spec, decided, notThere }) {
   const taken = [...(decided || new Map())].filter(([, entry]) => entry.state === 'new').map(([logical]) => logical);
   const ask = new Set([...taken, ...possible.filter((t) => undecided(t.logical) && keyless.has(t.logical)).map((t) => t.logical)]);
   const absent = ask.size ? await notThere(spec.entities.filter((e) => ask.has(e.schemaName.toLowerCase()))) : new Set();
-  if (taken.some((logical) => !absent.has(logical))) return; // what was decided, was decided on a wrong answer
-  const found = rowsThatStop(spec, (logical, isKeyless) => (undecided(logical) ? !isKeyless || absent.has(logical) : isAdded(logical))).flatMap((t) => t.problems);
+  // What was decided for one of these on a wrong answer may be otherwise when the step looks again, and with it what becomes of the rows below it. Only they are left out.
+  const unsure = withRowsBelow(spec, taken.filter((logical) => !absent.has(logical)));
+  const found = rowsThatStop(spec, (logical, isKeyless) => !unsure.has(logical) && (undecided(logical) ? !isKeyless || absent.has(logical) : isAdded(logical))).flatMap((t) => t.problems);
   if (found.length) throw new BuildHalt(`sample-data cannot be finished: ${found.join(' ')} Nothing was written. Correct the App Spec, or run the command without --sample-data.`, { phase: 'preflight', code: 'sample-rows-refused', recoverable: false, retry: RETRY.NEVER });
 }
 
