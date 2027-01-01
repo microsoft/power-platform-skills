@@ -3763,7 +3763,7 @@ test('the verify options carry the ACTUAL phase list, not a constant', () => {
   // Asserted on the SOURCE because the value has to be the caller's own `opts.phases`: a test that
   // merely passes a phase list through would still accept `phases: PHASES`.
   const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'build', 'apply-body.js'), 'utf8');
-  assert.match(src, /deps\.verify\(spec, \{ environmentSkipped: r\.skipped, phases: opts\.phases(, baselineSpec: opts\.baselineSpec)?(, languageCode: opts\.languageCode, preResolvedLanguageCode: opts\.preResolvedLanguageCode)?(, appDir: opts\.appDir)?(, configurationBindings: opts\.configurationBindings)?(, managedManifest)?, insideBuild: true \}\)/,
+  assert.match(src, /deps\.verify\(spec, \{ environmentSkipped: r\.skipped, phases: opts\.phases(, baselineSpec: opts\.baselineSpec)?(, languageCode: opts\.languageCode, preResolvedLanguageCode: opts\.preResolvedLanguageCode)?(, appDir: opts\.appDir)?(, configurationBindings: opts\.configurationBindings)?(, managedManifest)?, insideBuild: true(, formWrites: r\[FORM_WRITES\])? \}\)/,
     'verify must receive the invocation\'s OWN phases — a constant re-breaks the --changed-only fast path');
 });
 
@@ -3834,7 +3834,7 @@ test('the build hands verify the language it wrote its labels in', async (t) => 
   // The rest of the options are exactly what they were, and the app folder, from which verify reads a web resource's contentPath to
   // compare its deployed content, and the workspace's managed manifest (read afresh after the build, as the standalone verify reads it), and that it is a build's own verify
   // (which warns of a key whose index failed, where the verify command fails).
-  assert.deepStrictEqual(Object.keys(received).sort(), ['appDir', 'baselineSpec', 'configurationBindings', 'environmentSkipped', 'insideBuild', 'languageCode', 'managedManifest', 'phases', 'preResolvedLanguageCode']);
+  assert.deepStrictEqual(Object.keys(received).sort(), ['appDir', 'baselineSpec', 'configurationBindings', 'environmentSkipped', 'formWrites', 'insideBuild', 'languageCode', 'managedManifest', 'phases', 'preResolvedLanguageCode']);
   // A folder of the test's own: a build with an app folder and no workspace takes its build lease in <appDir>/.maker-workspace, and the
   // samples folder (what this once passed) is walked by other tests running at the same time.
   const appDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'verify-appdir-'));

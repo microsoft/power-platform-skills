@@ -13,6 +13,7 @@ const { attemptProvenUnsent } = require('../../managed/binding-facts.js');
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { resolveExistingFormId, normalizeFormId } = require('../../features/forms/form-lookup.js');
+const { partsOfNewForm, FORM_WRITES } = require('../../features/forms/form-parts.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
@@ -223,6 +224,7 @@ function setupArtifacts(run) {
       await addSubgrids(id, def, null);
     } else id = (viewCreates.kept(def) || viewCreates.drafted(def, await provision.createArtifact(type, def))).id;
     let pushed; try { pushed = await viewCreates.push(def, () => provision.pushArtifact(type, id, type === 'view' ? { recoverLostView: 'adoptExact' } : undefined), { type, id, name: def.name }); } catch (error) { throw viewCreates.lost(def, error, { type, id, name: def.name }); } pushed = requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, { ownCreate: true }); // awaited here, unwrapped, so a healthy push costs no promise turn and the build's writes keep their recorded order; a view this run's SDK just drafted may be adopted by one read of its id when the create's answer was lost - never re-sent; a form is not (it stops with its id); an answer that says nothing of whether the create ran (502/503/504, a timeout) stops it too, never run again under a new id, and a stopped view's id is kept for the maker's rerun
+    if (type === 'form' && pushed.saved === true) result[FORM_WRITES].sent(pushed.id, partsOfNewForm(def, result[FORM_WRITES]));
     if (type === 'form' && def.description && pushed.saved === true) require('../../state/deployed-baseline.js').noteFormDescription(result.created, normalizeFormId(pushed.id), def.description);
     noteSaved(def.entityLogicalName, `${type} ${def.name}`);
     await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE[type], solutionUniqueName: sol.uniqueName });

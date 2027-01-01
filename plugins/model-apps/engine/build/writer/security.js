@@ -17,6 +17,7 @@ const { RETRY, retryPolicyFor, refusal } = require('../../transport/retry-policy
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { personaRoleSpecFor } = require('../../features/app/persona-role-spec.js');
+const { FORM_WRITES } = require('../../features/forms/form-parts.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../features/security/role-lookup.js');
 const { BuildHalt, roleGrantLabel } = require('./common.js');
 const { assignFieldSecurityProfiles } = require('./field-security-steps.js');
@@ -495,6 +496,7 @@ async function securitySteps(callInputs, attemptState, boundary) {
         if (sr.fallbackForm !== undefined) opts2.fallbackForm = sr.fallbackForm;
         if (sr.order !== undefined) opts2.order = sr.order;
         await provision.setFormSecurityRoles(formId, opts2);
+        result[FORM_WRITES].rewritten(formId);
         return sr.everyone === true ? 'every role' : `${opts2.roleIds.length} role(s)`;
       });
     }

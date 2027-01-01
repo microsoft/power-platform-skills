@@ -188,7 +188,14 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   fields and `fieldOptions[x].after` share a copied occupancy-checked plan, committed as one artifact
   edit so an interrupted split cannot persist duplicated cells. Anchors run in dependency order
   after new-field insertion; remaining unsatisfied requests are warned in `skipped.layout`.
-  Existing fields are not list-reordered. Verify checks form-wide cell/control ID uniqueness,
+  Existing fields are not list-reordered. **Verify also checks what is on a form** (`engine/verify/form-content-checks.js`, kind `form-content`,
+  reported only where something is missing): the sub-grids, quick views and event handlers `forms[]` names fail when neither layer of exactly that
+  form has them; a field of an automatic layout only warns. Both layers must answer for the form, and the published one is read again before a
+  failure, so an unreadable, foreign or changing answer is "not compared". **Alone, verify judges the spec as it is now**, so it may fail an app
+  whose earlier build left a named part out. **The verify a build ends with judges only what that build sent**: the build notes the parts of each
+  acknowledged push of a form's XML (`features/forms/form-parts.js` `createFormWrites`, on the result under a symbol that is never printed); a form
+  it did not send, a part it left out, and a form whose XML a later call rewrote (roles, order, embedded pages) never fail. Both sides take a part's
+  key from `form-parts.js`. Verify checks form-wide cell/control ID uniqueness,
   including auto forms, and the tab and section **labels** a layout authors, each in the language the build wrote
   it: a string label in the build's authoring language — the language the build was handed (its `--language-code`,
   which `verify-model-app.js` takes too, and, for the build's own `--verify`, what its SDK was made for), else the

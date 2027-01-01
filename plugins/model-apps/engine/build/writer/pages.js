@@ -11,6 +11,7 @@ const { requireSuccessfulPush, reportPartialPush } = require('../../features/tab
 const { unescapePacName, holdsWhatWasSent, describeDivergence } = require('../../features/app/genpage-sdk.js');
 const { hasFormPageEmbeds } = require('../../contract/form-page-embeds.js');
 const { runFormPageEmbeds } = require('../../features/app/form-page-embeds.js');
+const { FORM_WRITES } = require('../../features/forms/form-parts.js');
 const { typescriptProviderOptions } = require('../../features/pages/typescript-provider.js');
 const { manifestResourceName, reconcilePageIds } = require('../../features/pages/manifest.js');
 // MEMBERSHIP authority (the app's live sitemap) + the cross-app shared-page scan. fetchSitemap is
@@ -529,6 +530,7 @@ async function pagesPhase(callInputs, attemptState) {
             // create port every add is refused (`create-port-unavailable`); without a store every embed is unknown (`managed-bindings-unavailable`,
             // nothing read or written) - the CLI build has no store in this release - and either halts the phase.
             creates: opts.creates,
+            formWrites: result[FORM_WRITES],
             managed: featureCtx.managed,
             publication: { queue: ({ id, table, label }) => publishReconciled('form', id, table, label) },
             // Called before any halt or rethrown failure too, so a partial save's bindings are recorded with the store before the build stops.

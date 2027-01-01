@@ -40,6 +40,7 @@ function registerForms(ctx) {
   };
   const canReadDefault = useCombinedFormRead || typeof read.formDefaultState === 'function';
   const resolvedMainFormsByIndex = [];
+  const formIds = []; // by the form's index in the spec: the row it is, once `formsResolved`
   const formsResolved = plan.each(spec.forms || [], async ({ add, unverified }, forms, formIndex) => {
   for (const f of forms) {
     const name = f.name || `${f.entity} form`;
@@ -53,6 +54,7 @@ function registerForms(ctx) {
       let bound = null;
       let detail = '';
       try { bound = await readBoundFormId(f, who); } catch (e) { detail = e.message; }
+      formIds[formIndex] = bound;
       add('form', name, !!bound, bound ? '' : detail || boundFormAbsent(who));
       continue;
     }
@@ -65,6 +67,7 @@ function registerForms(ctx) {
     try {
       id = await resolveExistingFormId(read, { entityLogicalName: String(f.entity).toLowerCase(), name, formType: f.formType, formId: f.formId });
     } catch { id = null; }
+    formIds[formIndex] = id;
     add('form', name, id);
     const entityLogical = String(f.entity || '').toLowerCase();
     if (id && (declaredMainFormsByEntity.get(entityLogical) || []).includes(f)) {
@@ -208,7 +211,14 @@ function registerForms(ctx) {
     }
     });
   }
-  return { useCombinedFormRead, readFormXml };
+  // The id of the quick view form `quickViews[]` names, as the pass resolved it, or null: at once where that form is resolved, else a promise of it.
+  const quickViewFormId = (qv) => {
+    const lower = (value) => String(value || '').toLowerCase();
+    const index = (spec.forms || []).findIndex((f) => f && f.name === qv.form && lower(f.entity) === lower(qv.targetEntity) && (f.formType || 'Main') === 'QuickView');
+    const idOf = () => (formIds[index] ? lower(formIds[index]).replace(/[{}]/g, '') : null);
+    return index < 0 || index in formIds ? idOf() : formsResolved.then(idOf);
+  };
+  return { useCombinedFormRead, readFormXml, quickViewFormId };
 }
 
 module.exports = { registerForms };

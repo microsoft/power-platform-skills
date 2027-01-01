@@ -290,6 +290,7 @@ async function applyFormPageEmbeds(plan, ctx) {
       if (!sent.pushed) continue;
       const { requireSuccessfulPush } = require('../../managed/push-outcome.js');
       requireSuccessfulPush(pushed, `form ${ops[0].target.formKey} page embeds`, ctx.warn);
+      if (ctx.formWrites) ctx.formWrites.rewritten(formId);
     } catch (error) {
       for (const op of [...updates, ...adds]) result.unknown.push({ key: op.key, kind: op.kind, reason: 'form-push-failed' });
       throw withEmbeds(error, result);

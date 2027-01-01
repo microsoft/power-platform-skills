@@ -120,7 +120,6 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     return catalogP;
   };
 
-
   const base = {
     // findTables scans the whole EntityDefinitions catalog and filters client-side, so one
     // unfiltered read serves every findTable in this verify run. Caching a filtered page would
@@ -271,6 +270,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
       const row = rows && rows[0];
       return (row && row.formxml) || null;
     },
+    formLayer: (formId, layer, afterMs) => require('./form-content-checks.js').readFormLayer(requestClientOf(sdk), formId, layer, afterMs, taken.setTimer), // one layer of exactly this form, past every cache
     // translationLabels(solutionUniqueName): the captions of the solution's forms in EVERY provisioned language, from ONE translation export of the solution
     // (host/translation-labels.js) - what a tab's or a section's caption is compared with in a language the form's own read does not carry. Answers
     // { ok: true, languages, lookup } or { ok: false, reason } and never throws. verifySpec asks for it at most once a pass, and only when a caption needs it; it is not cached

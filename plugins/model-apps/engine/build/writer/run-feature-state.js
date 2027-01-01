@@ -12,6 +12,7 @@ const { captionSharingNoteOf, attachFormCaptionSharing } = require('../../manage
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { createFormWrites, FORM_WRITES } = require('../../features/forms/form-parts.js');
 const { BuildHalt, isDeclaredBpfOn, isDeclaredRuleOn } = require('./common.js');
 const { callsProtectedHookup } = require('./when-used.js');
 const { createBindingGroupOpeners } = require('./binding-groups.js');
@@ -32,6 +33,7 @@ function setupFeatureState(run) {
   // `entity|name` pairs, none of which can be such a member.
   const result = { ok: true, created: { entities: {}, relationships: {}, records: {}, webResources: {}, views: {}, charts: {}, forms: {}, formIds: {}, businessRules: {}, businessProcessFlows: {}, bpfBackingTables: {}, commands: {}, dashboards: Object.create(null), pages: Object.create(null), pageDeployedShas: Object.create(null), pageSourceShas: Object.create(null), ai: { appFeatures: null, summaries: {} }, roles: Object.create(null), roleGrants: {}, bpfRoleGrants: Object.create(null), app: null }, skipped: { businessRules: [], aiSummaries: [], layout: [], unauthorizedRemovals: [] } };
   run.result = result;
+  Object.defineProperty(result, FORM_WRITES, { value: createFormWrites() }); // what this run sends for each form, for the verify it may end with
   // A declared view, chart, command bar or Quick Find that ended refused or unknown is required work this run did not finish. It joins
   // the run's incomplete list (markIncomplete, below: called only once the phases run, after it is initialised) with its code and
   // what unlocks it, so every later artifact and phase still runs and the run then ends with the one halt that list makes.

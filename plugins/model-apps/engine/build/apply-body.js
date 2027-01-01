@@ -32,6 +32,7 @@ const { makeThrottleBudget, waitDoesNotFit } = require('../transport/throttle-bu
 const { finalOutcomesOf } = require('../support/push-facts.js');
 const { DESTRUCTIVE_APPROVAL_FILE } = require('./apply-approvals.js');
 const { destructivePreflight } = require('./apply-preflight.js');
+const FORM_WRITES = Symbol.for('power-platform-skills.model-apps.form-writes'); // features/forms/form-parts.js, which a dry run does not load
 // Loaded at the first call that needs them, as the entry loaded them.
 const { commandStateMode, createCommandStatePublicationObserver } = lazyFunctions(() => require('../features/commands/command-state-run.js'));
 const { specTables } = lazyFunctions(() => require('../managed/table-publish.js'));
@@ -477,7 +478,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
           const managedManifest = spec.solution && spec.solution.uniqueName
             ? readVerifyManifest({ workspaceDir: applyWorkspaceOf(opts), environment: opts.env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution.uniqueName })
             : undefined;
-          const vr = await deps.verify(spec, { environmentSkipped: r.skipped, phases: opts.phases, baselineSpec: opts.baselineSpec, languageCode: opts.languageCode, preResolvedLanguageCode: opts.preResolvedLanguageCode, appDir: opts.appDir, configurationBindings: opts.configurationBindings, managedManifest, insideBuild: true });
+          const vr = await deps.verify(spec, { environmentSkipped: r.skipped, phases: opts.phases, baselineSpec: opts.baselineSpec, languageCode: opts.languageCode, preResolvedLanguageCode: opts.preResolvedLanguageCode, appDir: opts.appDir, configurationBindings: opts.configurationBindings, managedManifest, insideBuild: true, formWrites: r[FORM_WRITES] });
           const present = vr.checks.length - vr.missing.length;
           log(`\n${vr.ok ? '\u2713 verify PASS' : `\u2717 verify FAIL \u2014 ${vr.missing.length} missing`} (${present}/${vr.checks.length} present)`);
           // Named explicitly rather than folded into the pass, so a green verify never reads as
