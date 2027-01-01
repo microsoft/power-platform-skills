@@ -25,6 +25,7 @@ const spec = (sampleData, more = {}) => ({
   relationships: [under(LOG, LOG, 'contoso_above'), under(LOG, ENTRY, 'contoso_logref'), under(ENTRY, LINE, 'contoso_entryref')],
   sampleData, appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: LOG, title: 'Logs' }] }] }] }, ...more,
 });
+const ID = (n) => `00000000-0000-4000-8000-00000000000${n}`;
 const LOGS = [row('a'), row('b')];
 const ENTRIES = [named('E1', 'e1', below(LOG, 'a')), named('E2', 'e2', below(LOG, 'b'))];
 const LINES = [named('L1', 'l1', below(ENTRY, 'e1')), named('L2', 'l2', below(ENTRY, 'e2'))];
@@ -102,6 +103,8 @@ function rowScenarios() {
     // Somebody renames a row.
     ...[['child', ENTRY, 'e1', spec(THREE)], ['grandchild', LINE, 'l1', spec(THREE)]].map(([what, logical, note, of]) => scenario(`rows-renamed-${what}`, `somebody renames a ${what} row; the same command again, twice`, of, ({ build }) => [
       build('first'), build('same', { then: ({ rename }) => rename(logical, note, 'Renamed') }), build('same-again')])),
+    scenario('rows-renamed-and-reused', 'two rows get new names, and one of them the name the other had; the same command again, twice', spec(THREE), ({ build }) => [
+      build('first'), build('same', { then: both(({ rename }) => rename(LINE, 'l1', 'Renamed'), ({ rename }) => rename(LINE, 'l2', 'L1')) }), build('same-again')]),
     scenario('rows-renamed-and-a-column', 'a grandchild row is renamed and its table gets a column: the refusal is an SQL error', spec(THREE), ({ build }) => [
       build('first'), build('same', { then: both(({ rename }) => rename(LINE, 'l1', 'Renamed'), newColumn(LINE)) }), build('same-again')]),
 
@@ -114,6 +117,10 @@ function rowScenarios() {
       build('released', { by: 'released' }), build('same'), build('one-more-below', { then: ({ edit }) => edit((s) => s.sampleData[ENTRY].push(named('E3', 'e3', below(LOG, 'a')))) })]),
     scenario('rows-of-the-release-answer-lost', 'the released version lost the answer to its first insert; the same command, twice', spec(THREE), ({ build, rules }) => [
       build('released', { by: 'released', meets: [rules.answerLost(LOG)] }), build('same'), build('same-again')]),
+
+    // Rows that state their own ids, two of them the same one: Dataverse has one row for it.
+    scenario('rows-one-id-twice', 'two sample rows state one id; then each its own', spec({ [ENTRY]: [named('E1', 'e1', { contoso_entryid: ID(1) }), named('E2', 'e2', { contoso_entryid: ID(1) })] }), ({ build }) => [
+      build('one-id'), build('put-right', { then: ({ edit }) => edit((s) => { s.sampleData[ENTRY][1].contoso_entryid = ID(2); }) })]),
 
     scenario('rows-value-refused', 'text in a number column of a row that is there', spec({ [ENTRY]: [named('E1', 'e1', { contoso_qty: 7 })] }), ({ build }) => [
       build('first'), build('bad-value', { then: ({ edit }) => edit((s) => { s.sampleData[ENTRY][0].contoso_qty = 'n/a'; }) }), build('put-right', { then: ({ edit }) => edit((s) => { s.sampleData[ENTRY][0].contoso_qty = 7; }) })]),
