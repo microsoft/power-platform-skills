@@ -41,7 +41,8 @@ function sampleGroupDigests(spec, bindsOf) {
     const records = sampleRecordsFor(spec, e);
     const binds = bindsOf(e);
     const { statusOf } = sampleRowWrites(spec, e, records);
-    const rows = sampleRowsResolved(e, records, spec).map(({ $parent, $parents, ...values }, i) => ({ values, status: statusOf(i), binds: binds[i].map((b) => [b.navProperty, b.parentEntity, b.parentIndex, digestOf(b.parentEntity)]) }));
+    // A reason is one value in whatever language a row names it: written as its label, so that the digest is that of the row that names it by that one.
+    const rows = sampleRowsResolved(e, records, spec).map(({ $parent, $parents, ...values }, i) => ({ values: statusOf(i) ? { ...values, statusReason: statusOf(i).label } : values, status: statusOf(i), binds: binds[i].map((b) => [b.navProperty, b.parentEntity, b.parentIndex, digestOf(b.parentEntity)]) }));
     const { column, ask = [] } = sampleRowKeyResolved(e, records, spec);
     done.set(logical, sha256(stableStringify({ foundBy: [column, ask], rows })));
     return done.get(logical);

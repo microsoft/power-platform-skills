@@ -389,19 +389,19 @@ function sampleRowWrites(spec, entity, rows, relationshipOf) {
     statusOf(i) {
       const rec = list[i];
       if (!rec || typeof rec !== 'object' || !rec.statusReason) return undefined;
-      if (reasons === undefined) reasons = declaredStatusReasons(entity);
+      if (reasons === undefined) reasons = declaredStatusReasons(entity, spec && spec.languageCode);
       const label = String(rec.statusReason);
       return reasons && Object.hasOwn(reasons, label) ? reasons[label] : null;
     },
   };
 }
 // A table's declared status reasons by each text that names one (status-reason-texts.js), as the data-model phase records them for the
-// loader (entity-provision.js applyStatusReasons): a null-prototype map to what statusOf answers, a reason's first text its label. Null when the
-// declaration cannot be read: the build refuses it in its own words.
-function declaredStatusReasons(entity) {
+// loader (entity-provision.js applyStatusReasons): a null-prototype map to what statusOf answers, its label the reason's text in `languageCode`, else its first
+// that is no other reason's. Null when the declaration cannot be read: the build refuses it in its own words.
+function declaredStatusReasons(entity, languageCode) {
   try {
     const [byText, targets] = [Object.create(null), statusReasonTargets(entity).map(({ stateCode, value }) => ({ label: undefined, statuscode: value, statecode: stateCode }))];
-    for (const [text, index] of Object.entries(require('./status-reason-texts.js').statusReasonTexts(entity))) if (index !== null) (byText[text] = targets[index]).label ??= text;
+    for (const [text, index] of Object.entries(require('./status-reason-texts.js').statusReasonTexts(entity))) if (index !== null && ((byText[text] = targets[index]).label === undefined || entity.statusReasons[index].label[languageCode] === text)) targets[index].label = text;
     return byText;
   } catch {
     return null;

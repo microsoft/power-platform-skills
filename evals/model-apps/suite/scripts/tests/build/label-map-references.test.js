@@ -11,6 +11,7 @@ const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
 const { validateAppSpec } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
+const { sampleGroupDigests } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'sample-row-ids.js'));
 const { lintAppSpec } = require(path.join(PLUGIN_ROOT, 'engine', 'contract', 'spec-lint.js'));
 
 const WAITING = { 1031: 'Wartet', 1033: 'Waiting' };
@@ -50,6 +51,16 @@ test('two rows whose whole key differs only in the language their reason is name
   });
   assert.match(validateAppSpec(s('Wartet')).errors.join('\n'), /contoso_codekey/);
   accepted(s('Ruht'));
+});
+
+// The digest of a table with no key says whether its rows were created already (sample-row-ids.js): another one creates them again.
+test('rows without a key are the same rows whichever language they name a reason in, and as before where the reason has one label', () => {
+  const digest = (statusReasons, ...named) => sampleGroupDigests(spec({ statusReasons, rows: named.map((text, i) => row('AB'[i], text)) }), (e) => named.map(() => []))('contoso_ticket');
+  const plain = digest([{ label: 'Waiting', state: 'Active' }, { label: 'Done', state: 'Inactive' }], 'Waiting', 'Done');
+  assert.equal(plain, '0054bba8e0924014d3829da84c8f1d956b52fcbf0f48f989cb3eb3934bd9dee3', 'taken from the code before a reason could be named in several languages');
+  const translated = [{ label: WAITING, state: 'Active' }, { label: { 1031: 'Fertig', 1033: 'Done' }, state: 'Inactive' }];
+  for (const named of [['Waiting', 'Done'], ['Wartet', 'Done'], ['Wartet', 'Fertig']]) assert.equal(digest(translated, ...named), plain, named.join());
+  assert.notEqual(digest(translated, 'Done', 'Done'), plain);
 });
 
 const AMBIGUOUS = [{ label: { 1031: 'Offen', 1033: 'Pending' } }, { label: { 1031: 'Wartet', 1033: 'Offen' } }];
