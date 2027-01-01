@@ -86,12 +86,13 @@ function insertedIds(res) {
 // `sqlNumber` only where the message ends as the service ends it, with its own three numbers: `... CRM ErrorCode: -2147012606 Sql ErrorCode: -2146232060 Sql Number: 2627`. The text in front of them can quote a row's value, and so
 // any number. A deadlock victim is told by the same ending (answer-evidence.js DEADLOCK_TRAILER, which has to stand alone, and governed-answer.js VICTIM_TRAILER).
 const SQL_ENDING = /(?:^|\s)CRM ErrorCode: -?\d+ Sql ErrorCode: -?\d+ Sql Number: (\d+)\s*$/;
+// `rows`, where keyed-sample-rows.js sent an insert again with fewer rows: the indexes of those the refused one held.
 function insertAnswer(res) {
   const { answerStatus, answerBody, answerFailure } = require('./dataverse-requests.js');
   const history = (answerBody(res) || {})[HTTP_SEND_HISTORY];
   const { code, message } = answerFailure(res) || {};
   const [, sqlNumber] = (typeof message === 'string' && SQL_ENDING.exec(message)) || [];
-  return { status: answerStatus(res), code, earlierAmbiguous: history ? history.earlierAmbiguous : undefined, ...(sqlNumber ? { sqlNumber } : {}) };
+  return { status: answerStatus(res), code, earlierAmbiguous: history ? history.earlierAmbiguous : undefined, ...(sqlNumber ? { sqlNumber } : {}), ...(res.rows ? { rows: res.rows } : {}) };
 }
 // Joins the ids an insert handed back (`got`, one per row of it, in order) to the rows at `indexes`: answers the step's map of ids and their rows with
 // this insert's added, or null when one id is not proved to be its row's - and then none of them is. Each must be usable, and:
@@ -181,13 +182,24 @@ function sampleInsertUnknown(error, unanswered, { table, matchOn, names, earlier
 const ROW_IS_THERE = ['0x80040237', '0x80060892'];
 // The words of an insert that was answered 412: the service undid it whole, so nothing of it was written. The SDK hands on neither the status nor the address of a 412, so its error alone reads as an answer that never came. Said only where no
 // earlier send was left open (`refused`, insertAnswer), and with ways that end green: a row can be there under an id the App Spec states and have another key, which no lookup by the key finds (keyed-sample-rows.js); of any other nothing is known.
-function sampleInsertRefused(error, { code }, { table, matchOn, earlier, rows }) {
+// `rows`: those the refused request held; `there`: how many others of this insert the lookup found.
+function sampleInsertRefused(error, { code }, { table, matchOn, earlier, rows, there }) {
+  const one = rows.length === 1;
   const own = matchOn ? rows.filter((row) => Object.keys(row).some((column) => column.toLowerCase() === `${table.toLowerCase()}id`)).map((row) => `'${row[matchOn.toLowerCase()]}'`) : [];
-  const why = ROW_IS_THERE.includes(String(code).toLowerCase()) ? ': a row that is there has the id or a key of one of them' : '';
-  const next = own.length ? `These have an id of their own in the App Spec: ${own.slice(0, 10).join(', ')}${own.length > 10 ? ` and ${own.length - 10} more` : ''}. A build looks for rows by their ${matchOn} only, so find the row with that id in the ${table} table, with an account that reads every row. `
-    + `If it has another ${matchOn}, give it the one in the App Spec, or write the one it has now into the App Spec, unless another sample row has that. Then run the same command again with that account. Until then it stops here again. Or run it without --sample-data.`
+  const why = ROW_IS_THERE.includes(String(code).toLowerCase()) ? `: a row that is there has the id or a key of ${one ? 'it' : 'one of them'}` : '';
+  const others = there ? ` ${there} other sample row${there === 1 ? ' is' : 's are'} there already.` : '';
+  const next = own.length ? `The App Spec states ${own.length === 1 ? 'an id' : 'ids'} for ${own.slice(0, 10).join(', ')}${own.length > 10 ? ` and ${own.length - 10} more` : ''}, so the row in the way may be ${own.length === 1 ? 'the one with that id' : 'one with such an id'}. `
+    + `A build looks for rows by their ${matchOn} only. If this account does not read every row of ${table}, run the same command with one that does. `
+    + `If the row has another ${matchOn}, give it the one in the App Spec. Or write the one it has now into the App Spec, unless another sample row has that: in its sample row, and in every $parent.match and $parents match that names it. Then run the same command again, with an account that reads every row. `
+    + 'Until then it stops here again. Or run it without --sample-data.'
     : `${why ? 'Nothing shows which row that is. ' : ''}If another build is adding the same rows, let it finish, then run the same command again. If it stops here again, run it without --sample-data.`;
-  return refusal(`Dataverse refused the ${rows.length} sample row(s) for ${table} (HTTP 412${code ? `, ${code}` : ''})${why}. None of them was added${earlierWords(earlier, table)}. ${next}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN, cause: error });
+  return refusal(`Dataverse refused the ${one ? 'sample row' : `${rows.length} sample rows`} this build sent for ${table} (HTTP 412${code ? `, ${code}` : ''})${why}. ${one ? 'It was not' : `None of these ${rows.length} was`} added${earlierWords(earlier, table)}.${others} ${next}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN, cause: error });
+}
+// The rows of one insert at `indexes` that its refused request held: those the answer names (`answer.rows`, keyed-sample-rows.js), else all but the ones the lookup `found`. The SDK sends rows with one key value once. And how many others are there.
+function refusedOf(indexes, { answer, found }, keyOf) {
+  const distinct = indexes.filter((i, at) => keyOf(i) === null || indexes.findIndex((other) => keyOf(other) === keyOf(i)) === at);
+  const sent = distinct.filter((i) => (answer.rows ? answer.rows.includes(i) : keyOf(i) === null || !found.has(keyOf(i))));
+  return { sent, there: distinct.length - sent.length };
 }
 // The words of a step that sent no insert - the lookup found its rows - and was not answered with an id of its own for each: this call wrote nothing.
 function sampleRowsNotIdentified({ table, matchOn, names, earlier, seeded }) {
@@ -261,7 +273,10 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, late = () => null,
       const waited = late(err, inserted);
       if (waited) throw waited;
       if (!matchOn && inserted > 0) throw sampleInsertPartial(err, { table, earlier: inserted, seeded, rerun });
-      if (refused) throw sampleInsertRefused(err, answer, { table, matchOn, earlier, rows: seedGroup.records.map((record) => record.body) });
+      if (refused) {
+        const { sent, there } = refusedOf(indexes, heard(), matchOn ? keyOf : () => null);
+        throw sampleInsertRefused(err, answer, { table, matchOn, earlier, there, rows: sent.map((i) => seedGroup.records[indexes.indexOf(i)].body) });
+      }
       throw err;
     }
     const got = isObject(out) && isObject(out.createdIds) ? out.createdIds[String(table).toLowerCase()] : undefined;

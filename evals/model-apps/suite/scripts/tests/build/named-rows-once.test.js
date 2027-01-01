@@ -196,7 +196,7 @@ test('an id the spec states is the spec\'s word: a row under it with another nam
 });
 
 // A 412 is an answer: nothing was written. The stop says so, and names only ways that end green when they are followed.
-const NO_ANSWER = /no answer|may already be in|A re-run/, NONE_ADDED = / None of them was added\. /;
+const NO_ANSWER = /no answer|may already be in|A re-run/, NONE_ADDED = / None of these 2 was added\. /;
 const OWN_ID = 'cccccccc-0000-4000-8000-000000000003';
 const stating = (name = 'A') => spec([{ contoso_name: name, contoso_note: 'a', contoso_logid: OWN_ID }, ...named('B')], { entries: [under(name, 'a1')] });
 // A build added both rows; the one that states its id was renamed since, and the other removed.
@@ -211,13 +211,14 @@ test('a row that states its own id and was renamed: the stop says that Dataverse
   for (let again = 0; again < 2; again += 1) {
     const r = await build(stating());
     assert.deepEqual([r.ok, r.code, r.inserts.length, names(org)], [false, 'SAMPLE_DATA_OUTCOME_UNKNOWN', 1, ['Mine']]);
-    assert.equal(r.message, "sample-data failed: Dataverse refused the 2 sample row(s) for contoso_log (HTTP 412, 0x80040237): a row that is there has the id or a key of one of them. None of them was added. "
-      + "These have an id of their own in the App Spec: 'A'. A build looks for rows by their contoso_name only, so find the row with that id in the contoso_log table, with an account that reads every row. If it has another contoso_name, give it the one in the App Spec, or write the one it has now into the App Spec, unless another sample row has that. Then run the same command again with that account. Until then it stops here again. Or run it without --sample-data.");
+    assert.equal(r.message, "sample-data failed: Dataverse refused the 2 sample rows this build sent for contoso_log (HTTP 412, 0x80040237): a row that is there has the id or a key of one of them. None of these 2 was added. "
+      + "The App Spec states an id for 'A', so the row in the way may be the one with that id. A build looks for rows by their contoso_name only. If this account does not read every row of contoso_log, run the same command with one that does. "
+      + "If the row has another contoso_name, give it the one in the App Spec. Or write the one it has now into the App Spec, unless another sample row has that: in its sample row, and in every $parent.match and $parents match that names it. Then run the same command again, with an account that reads every row. "
+      + 'Until then it stops here again. Or run it without --sample-data.');
   }
 });
 for (const [way, follow, after] of [
   ['the row is given its name back', async ({ org, build }) => { await rename(org, 'Mine', 'A'); return build(stating()); }, { rows: ['A', 'B'], links: { a1: 'A' } }],
-  ['the App Spec takes the name it has now', ({ build }) => build(stating('Mine')), { rows: ['B', 'Mine'], links: { a1: 'Mine' } }],
   ['without --sample-data', ({ build }) => build(stating(), () => null, { sampleData: false }), { rows: ['Mine'], links: { a1: 'Mine' } }],
 ]) {
   test(`the ways out of that stop end green when they are followed: ${way}`, LIMIT, async () => {
@@ -227,12 +228,45 @@ for (const [way, follow, after] of [
     assert.deepEqual([r.ok, names(w.org), links(w.org)], [true, after.rows, after.links], r.message);
   });
 }
-test('so does the way for an account that is not shown the row: nothing has to be changed, and one that reads every row goes through', LIMIT, async () => {
+test('the App Spec takes the name the row has now, in every place the stop names: the build ends green, and with the sample row alone it is refused before it asks anything', LIMIT, async () => {
+  const { org, build } = await world({ ...stating(), sampleData: { ...stating().sampleData, contoso_entry: [under('A', 'a1'), { contoso_name: 'a2', $parents: [under('A').$parent] }] } });
+  await rename(org, 'A', 'Mine');
+  const s = { ...stating(), sampleData: { contoso_log: [...stating().sampleData.contoso_log, ...named('C')], contoso_entry: [under('A', 'a1'), { contoso_name: 'a2', $parents: [under('A').$parent] }] } };
+  const stop = await build(s);
+  const [, name] = /states an id for '([^']+)'/.exec(stop.message), now = rows(org).find((row) => row.contoso_logid === OWN_ID).contoso_name;
+  s.sampleData.contoso_log.find((row) => row.contoso_name === name).contoso_name = now;
+  const half = await build(s);
+  assert.deepEqual([half.ok, half.writes, names(org)], [false, [], ['B', 'Mine']]);
+  const places = /App Spec, unless another sample row has that: in its sample row, and in every (\S+)\.match and (\S+) match that names it\. /.exec(stop.message).slice(1);
+  for (const child of s.sampleData.contoso_entry) for (const place of places) for (const bind of [].concat(child[place] || [])) if (bind.match.contoso_name === name) bind.match.contoso_name = now;
+  const r = await build(s);
+  assert.deepEqual([r.ok, names(org), links(org)], [true, ['B', 'C', 'Mine'], { a1: 'Mine', a2: 'Mine' }], r.message);
+});
+test('the stop counts only the rows the refused request held, and names of these only the ones that state an id: rows that were found are said to be there', LIMIT, async () => {
+  const own = (n, name) => ({ contoso_name: name, contoso_logid: `cccccccc-0000-4000-8000-00000000000${n}` });
+  const { org, build } = await world(spec([own(3, 'A'), own(4, 'Kept'), ...named('B')]));
+  await rename(org, 'A', 'Mine');
+  const one = await build(spec([own(3, 'A'), own(4, 'Kept'), ...named('B')]));
+  assert.match(one.message, /refused the sample row this build sent for contoso_log \(HTTP 412, 0x80040237\): a row that is there has the id or a key of it\. It was not added\. 2 other sample rows are there already\. The App Spec states an id for 'A', so the row in the way may be the one with that id\. /);
+  const r = await build(spec([own(3, 'A'), own(4, 'Kept'), own(5, 'New'), ...named('C')]));
+  assert.match(r.message, /refused the 3 sample rows this build sent for contoso_log .* None of these 3 was added\. 1 other sample row is there already\. The App Spec states ids for 'A', 'New', so the row in the way may be one with such an id\. /);
+  assert.deepEqual([one.inserts.map((sent) => sent.length), r.inserts.map((sent) => sent.length), names(org)], [[1], [3], ['B', 'Kept', 'Mine']]);
+});
+test('rows another build added in between are not counted as refused: the insert went out again without them', LIMIT, async () => {
+  const { org, build } = await renamedOwnId();
+  let raced = null;
+  const r = await build(stating(), async (req) => { if (isInsert(req) && !raced) raced = await maker(org)(spec(named('B'))); return null; });
+  assert.deepEqual([raced.ok, r.ok, r.inserts.map((sent) => sent.map((row) => row.contoso_name)), names(org)], [true, false, [['A', 'B'], ['A']], ['B', 'Mine']], r.message);
+  assert.match(r.message, /refused the sample row this build sent for contoso_log .* It was not added\. 1 other sample row is there already\. The App Spec states an id for 'A', /);
+});
+test('an account that is not shown the row stops each time although no name is wrong, and is told so by itself: nothing has to be changed, and one that reads every row goes through', LIMIT, async () => {
   const { org, build } = await world(stating());
   assert.equal((await call(org, 'DELETE', `contoso_logs(${rowNamed(org, 'B').contoso_logid})`)).statusCode, 204);
-  const stop = await build(stating(), hiding(org, () => rows(org).filter((row) => row.contoso_logid === OWN_ID)));
-  assert.deepEqual([stop.ok, names(org)], [false, ['A']]);
-  assert.match(stop.message, /with an account that reads every row\. If it has another contoso_name, /);
+  for (let again = 0; again < 2; again += 1) {
+    const stop = await build(stating(), hiding(org, () => rows(org).filter((row) => row.contoso_logid === OWN_ID)));
+    assert.deepEqual([stop.ok, names(org)], [false, ['A']]);
+    assert.match(stop.message, / If this account does not read every row of contoso_log, run the same command with one that does\. If the row has another contoso_name, /);
+  }
   const r = await build(stating());
   assert.deepEqual([r.ok, names(org), links(org)], [true, ['A', 'B'], { a1: 'A' }], r.message);
 });
@@ -266,7 +300,7 @@ test('the smaller commands say the same of a row that states its own id and was 
     const text = `${r.ok} ${r.message} ${r.said}`;
     assert.deepEqual([r.ok === true, r.inserts.length, names(org)], [false, 1, ['Mine']], `${entry}: ${text}`);
     assert.match(text, NONE_ADDED, entry);
-    assert.match(text, /These have an id of their own in the App Spec: 'A'\./, entry);
+    assert.match(text, /The App Spec states an id for 'A', so /, entry);
     assert.doesNotMatch(text, NO_ANSWER, entry);
   }
 });

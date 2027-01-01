@@ -304,7 +304,7 @@ function keyedRows({ e, table: name, known, who, say, there, before = null }) {
           rest = rest.filter((row) => !row.there);
           moved = hidden || seen;
           if (seen) continue;
-          if (!moved) return res; // nothing of these rows is there, so another rule refused them: the step ends on that
+          if (!moved) return { ...res, rows: rest.map((row) => row.i) }; // nothing of these rows is there, so another rule refused them: the step ends on that, and says which they were
         }
       } catch (thrown) {
         rows.failed = thrown;
