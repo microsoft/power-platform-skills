@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
 // Sample rows whose status reason belongs to the Inactive state (engine/features/tables/inactive-sample-rows.js). Dataverse refuses to add such a row, and
-// said so only once the solution, the tables and their columns were there. A build that has to add one now stops before its first write. A row that is
-// there already, or left out, is not sent, and goes on building as it did.
+// said so only once other rows were there. A build that has to add one now stops: before its first write where the table is there and answers, else right
+// before the first row. A row that is there already, or left out, is not sent, and goes on building as it did.
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,10 +34,9 @@ const SHIPPED = { contoso_name: 'B', statusReason: 'Shipped' };
 const FINDING = "sampleData['contoso_order'][1]: the status reason 'Shipped' is one of the Inactive state, and Dataverse refuses to add a row in that state.";
 
 const isInsert = (line) => line.includes('CreateMultiple');
-// The table is asked for as the list of tables filtered to its name, and then its views: only the two answers together prove that it is not there.
-const TABLE_READ = "GET /EntityDefinitions?$select=LogicalName,EntitySetName,PrimaryIdAttribute,TableType&$filter=LogicalName eq 'contoso_order'";
-const VIEWS_READ = "GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_order'&$top=1";
-const ownReads = (sent) => sent.filter((l) => l === TABLE_READ || l === VIEWS_READ || /^GET \/contoso_orders\?/.test(l));
+const TABLE_READ = "GET /EntityDefinitions(LogicalName='contoso_order')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,TableType";
+const STATUS_READ = "GET /EntityDefinitions(LogicalName='contoso_order')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)";
+const ownReads = (sent) => sent.filter((l) => l === TABLE_READ || l === STATUS_READ || /^GET \/contoso_orders\?/.test(l));
 
 // One environment over a run of builds. It refuses an inactive row as Dataverse does (live).
 function environment() {
@@ -49,10 +48,6 @@ function environment() {
     sent.push(`${req.method} ${decodeURIComponent(u.pathname + u.search).replace(/^\/api\/data\/v9\.\d/, '')}`);
     if (/CreateMultiple$/.test(u.pathname) && JSON.parse(req.body).Targets.some((row) => row.statecode === 1)) {
       return { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80048408', message: '100000001 is not a valid status code for state code contoso_orderState.Active on contoso_order.' } }) };
-    }
-    // The shared fake answers the views of a table it does not have with an empty list; Dataverse refuses that list (live).
-    if (sent.at(-1) === VIEWS_READ && !JSON.parse((await org.request({ ...req, url: `${org.origin}/api/data/v9.0/EntityDefinitions?$select=LogicalName&$filter=${encodeURIComponent("LogicalName eq 'contoso_order'")}` })).body).value.length) {
-      return { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80041102', message: "The entity with a name = 'contoso_order' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 1 and timestamp 1" } }) };
     }
     return intercept(req) || org.request(req);
   };
@@ -83,23 +78,49 @@ const refusedBeforeAnyWrite = (r, words = FINDING) => {
   assert.ok(r.said && r.said.includes(words) && r.said.includes('Nothing was written.'), r.said);
 };
 
-test('a first build with a row of an inactive status reason stops before its first write, after two reads', TIMEOUT, async () => {
+const refusedBeforeAnyRow = (r, words = FINDING) => {
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.sent.filter(isInsert), [], 'no row is sent');
+  assert.ok(r.said && r.said.includes(words) && r.said.includes('No sample row was written.'), r.said);
+};
+
+// That a table is not there proves nothing before the first write: for some seconds after it is made every answer can say so.
+test('a first build with a row of an inactive status reason stops before its first row, in its own words', TIMEOUT, async () => {
   const env = environment();
   const r = await env.build(spec([ACTIVE, SHIPPED, { ...SHIPPED, contoso_name: 'C' }]));
-  refusedBeforeAnyWrite(r);
+  refusedBeforeAnyRow(r);
   assert.match(r.said, /Give it an Active status reason or none, and deactivate the row in the app after the build\. The same goes for row 2\./);
-  assert.deepEqual(ownReads(r.sent), [TABLE_READ, VIEWS_READ]);
+  assert.deepEqual([r.sent.filter((l) => l === TABLE_READ).length, r.sent.filter((l) => l === STATUS_READ).length], [1, 1], 'one read before the first write, one before the rows');
   assert.equal(r.thrown.code, 'SAMPLE_DATA_INACTIVE_STATUS');
   // The way forward: the same spec with an active reason.
   const active = await env.build(spec([ACTIVE, { ...SHIPPED, statusReason: 'In Review' }]));
   assert.equal(active.ok, true, active.said);
-  assert.deepEqual(ownReads(active.sent.slice(0, active.sent.findIndex(isInsert))).filter((l) => l.startsWith(TABLE_READ)), [], 'no read of its own for rows that are active');
   assert.deepEqual(env.rows().sort(), ['A', 'B']);
 });
 
-test('provision-entities stops at the same row, with nothing written', TIMEOUT, async () => {
-  refusedBeforeAnyWrite(await environment().provision(spec([ACTIVE, SHIPPED])));
+test('provision-entities stops at the same row, before any is written', TIMEOUT, async () => {
+  refusedBeforeAnyRow(await environment().provision(spec([ACTIVE, SHIPPED])));
 });
+
+// A server that has not caught up, about a table and a row that are there.
+for (const [what, answer] of [
+  ['the definition of the table is not found', (at) => at === TABLE_READ && { statusCode: 404, body: { error: { code: '0x80060888', message: 'x' } } }],
+  ['the lookup of the rows is an empty page of more', (at) => /^GET \/contoso_orders\?/.test(at) && { statusCode: 206, body: { value: [] } }],
+  ['the lookup of the rows names more rows and no next page', (at) => /^GET \/contoso_orders\?/.test(at) && { statusCode: 200, body: { value: [], '@Microsoft.Dynamics.CRM.morerecords': true } }],
+]) {
+  test(`a row that is there already builds when the first look does not say: ${what}`, TIMEOUT, async () => {
+    const env = environment();
+    assert.equal((await env.build(spec([ACTIVE]))).ok, true);
+    await env.add({ contoso_name: 'B' });
+    let stale = 0;
+    const r = await env.build(spec([ACTIVE, SHIPPED]), {}, (req) => {
+      const own = stale === 0 && answer(`${req.method} ${decodeURIComponent(new URL(req.url).pathname + new URL(req.url).search).replace(/^\/api\/data\/v9\.\d/, '')}`);
+      if (own) stale += 1;
+      return own ? { ...own, headers: { 'content-type': 'application/json' }, body: JSON.stringify(own.body) } : null;
+    });
+    assert.deepEqual([stale, r.ok, r.sent.filter(isInsert)], [1, true, []], r.said);
+  });
+}
 
 test('in a table that is there, a row that is there already goes on building, and one that is missing stops the build before its first write', TIMEOUT, async () => {
   const env = environment();
@@ -108,7 +129,8 @@ test('in a table that is there, a row that is there already goes on building, an
   const there = await env.build(spec([ACTIVE, SHIPPED]));
   assert.equal(there.ok, true, there.said);
   assert.deepEqual(there.sent.filter(isInsert), []);
-  refusedBeforeAnyWrite(await env.build(spec([ACTIVE, { ...SHIPPED, contoso_name: 'C' }])));
+  // Only the row to add is named.
+  refusedBeforeAnyWrite(await env.build(spec([ACTIVE, SHIPPED, { ...SHIPPED, contoso_name: 'C' }])), FINDING.replace('[1]', '[2]'));
 });
 
 test('rows without a key stop the build while their table is empty, and are left out as before once it has rows', TIMEOUT, async () => {
@@ -135,26 +157,31 @@ test('what cannot be read stops nothing: the build goes on as it did', TIMEOUT, 
 });
 
 const { refuseInactiveSampleRows } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'inactive-sample-rows.js'));
-// Two answers together prove a table absent: a whole, empty list of tables filtered to its name, and the refusal of the list of its views. Nothing is
-// decided by the words of an answer.
-test('only the two answers of a missing table together stop the run, and not for a table this run made', async () => {
-  const NONE = { status: 200, body: { value: [] } };
-  const UNKNOWN = { status: 400, body: { error: { code: '0x80041102', message: 'La entidad no se ha encontrado.' } } };
-  const VIEWS = "/savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_order'&$top=1";
-  const look = async (tables, views, options = {}) => {
+// What the spec calls a reason is not read as what the deployed one is: it stops only for a code that Dataverse lists under the Inactive state.
+test('only a code that is listed under the Inactive state now stops the run, whatever the spec calls it', async () => {
+  const look = async (options, rows = [ACTIVE, SHIPPED], more = {}) => {
     const asked = [];
-    const get = async (at) => { asked.push(at); const answer = at === VIEWS ? views : tables; if (answer instanceof Error) throw answer; return answer; };
-    const stopped = await refuseInactiveSampleRows({ spec: spec([ACTIVE, SHIPPED]), provision: { dataverse: { get } }, ...options }).then(() => false, (e) => e.code);
+    const get = async (at) => {
+      asked.push(`GET ${at}`);
+      if (at.includes('StatusAttributeMetadata')) { if (options instanceof Error) throw options; return options; }
+      return { status: 200, body: at.startsWith('/EntityDefinitions') ? { LogicalName: 'contoso_order', EntitySetName: 'contoso_orders', PrimaryIdAttribute: 'contoso_orderid', TableType: 'Standard' } : { value: [] } };
+    };
+    const stopped = await refuseInactiveSampleRows({ spec: spec(rows), provision: { dataverse: { get } }, ...more }).then(() => false, (e) => e.code);
     return [stopped, asked.length];
   };
-  assert.deepEqual(await look(NONE, UNKNOWN), ['SAMPLE_DATA_INACTIVE_STATUS', 2]);
-  assert.deepEqual(await look(NONE, UNKNOWN, { made: (name) => name === 'contoso_order' }), [false, 1]);
-  for (const views of [NONE, { status: 404, body: '<html>' }, { status: 400, body: { error: { code: '0x80060888' } } }, { status: 403, body: {} }, undefined, new Error('socket hang up')]) assert.deepEqual(await look(NONE, views), [false, 2], JSON.stringify(views));
-  for (const tables of [
-    { status: 404, body: '<html><body>Not found</body></html>' }, { status: 404, body: { error: { code: '0x80060888', message: "EntityMetadata With Id = LogicalName='contoso_order' does not exist." } } },
-    { status: 200, body: { value: [], '@odata.nextLink': 'https://contoso.crm.dynamics.com/x' } }, { status: 200, body: { value: [], '@Microsoft.Dynamics.CRM.morerecords': true } },
-    { status: 200, body: {} }, { status: 204 }, { status: 403, body: {} }, undefined, new Error('socket hang up'),
-  ]) assert.deepEqual(await look(tables, UNKNOWN), [false, 1], JSON.stringify(tables));
+  const listed = (...options) => ({ status: 200, body: { value: [{ LogicalName: 'statuscode', OptionSet: { Options: options.map(([Value, State]) => ({ Value, State })) } }] } });
+  const STOPS = 'SAMPLE_DATA_INACTIVE_STATUS';
+  assert.deepEqual(await look(listed([1, 0], [2, 1], [100000001, 1])), [STOPS, 3]);
+  for (const options of [listed([1, 0], [2, 1], [100000001, 0]), listed([1, 0], [2, 1]), { status: 403, body: {} }, { status: 200, body: {} }, new Error('socket hang up')]) assert.deepEqual(await look(options), [false, 3], JSON.stringify(options));
+  // A code of the row's own.
+  assert.deepEqual(await look(listed([1, 0], [2, 1]), [{ contoso_name: 'A', statuscode: 2 }]), [STOPS, 3]);
+  assert.deepEqual(await look(listed([1, 0], [2, 0]), [{ contoso_name: 'A', statuscode: 2 }]), [false, 3]);
+  // A table this run made holds none of the rows, and its options are read all the same.
+  const made = { made: (name) => name === 'contoso_order' };
+  assert.deepEqual(await look(listed([100000001, 1]), undefined, made), [STOPS, 1]);
+  assert.deepEqual(await look(listed([100000001, 0]), undefined, made), [false, 1]);
+  // The value the run read for the reason, where it is another than the declared one.
+  assert.deepEqual(await look(listed([100000001, 0], [100000007, 1]), undefined, { ...made, captured: { contoso_order: { Shipped: { value: 100000007, stateCode: 1 } } } }), [STOPS, 1]);
 });
 
 // Measured live: a new row with an inactive status code is refused with every state code, and one with `statecode: 1` alone is stored as Active.
@@ -166,11 +193,12 @@ test('a status code a row states itself is judged like a status reason, where it
   for (const row of [{ statuscode: 1 }, { statuscode: 100000000 }, { statuscode: 7 }, { statuscode: null }, { statuscode: 2, statusReason: 'In Review' }]) assert.deepEqual(refused(one(row)), [], JSON.stringify(row));
   assert.deepEqual(refused(one({ statuscode: 2 }, { existing: true })), [], 'a table the app did not make can have another code 2');
 
-  const missing = { get: async (at) => (at.startsWith('/savedqueries') ? { status: 400, body: { error: { code: '0x80041102' } } } : { status: 200, body: { value: [] } }) };
+  const empty = { get: async (at) => ({ status: 200, body: at.includes('StatusAttributeMetadata') ? { value: [{ LogicalName: 'statuscode', OptionSet: { Options: [{ Value: 2, State: 1 }] } }] }
+    : at.startsWith('/EntityDefinitions') ? { LogicalName: 'contoso_order', EntitySetName: 'contoso_orders', PrimaryIdAttribute: 'contoso_orderid', TableType: 'Standard' } : { value: [] } }) };
   const check = require(path.join(PLUGIN_ROOT, 'engine', 'build', 'writer', 'sample-data.js')).checkInactiveSampleRows;
   // Without the data-model phase too: such a row is sent as it is.
   for (const has of [() => true, (phase) => phase === 'sample-data']) {
-    await assert.rejects(check({ spec: one({ statuscode: 2 }), provision: { dataverse: missing }, sampleData: true, has, opts: {} }), { code: 'SAMPLE_DATA_INACTIVE_STATUS' });
+    await assert.rejects(check({ spec: one({ statuscode: 2 }), provision: { dataverse: empty }, sampleData: true, has, opts: {} }), { code: 'SAMPLE_DATA_INACTIVE_STATUS' });
   }
 });
 
@@ -217,7 +245,7 @@ test('rows with a text key the spec does not declare are not looked up in a tabl
   assert.equal(r.sent.filter(isInsert).length, 1);
   assert.match(r.said, /is not a valid status code/);
   const guide = require('node:fs').readFileSync(path.join(PLUGIN_ROOT, 'references', 'app-spec-schema.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.match(guide, /when they are found by a key on a column the spec does not declare, or when the environment does not answer, Dataverse refuses the row instead, after the tables were written/);
+  assert.match(guide, /when rows are found by a key on a column the spec does not declare, or when the environment does not answer, Dataverse refuses the row instead, after the tables were written/);
 });
 
 test('a build that adds no sample row asks nothing and goes on; the check of the spec warns wherever it is judged', TIMEOUT, async () => {

@@ -34,8 +34,8 @@ async function tableOf(client, logical, also = null) {
 // Whether a table is there, by the list of tables filtered to its name (lower case), and by nothing else: a table Dataverse does not have is 200 with no row (live),
 //   GET /EntityDefinitions?$select=LogicalName&$filter=LogicalName eq 'contoso_item'   ->   { "value": [] }
 // and only that whole, empty list is the proof that it is not there. A 404 of its definition is none: a gateway gives one too, and which of them is the platform's word
-// for a missing table only its message says, in the environment's base language. `select` takes names of plain values only, never a label (entity-provision.js findExistingTable).
-const tableListPath = (logical, select = 'LogicalName') => `/EntityDefinitions?$select=${select}&$filter=LogicalName eq ${odataFilterLiteral(logical)}`;
+// for a missing table only its message says, in the environment's base language.
+const tableListPath = (logical) => `/EntityDefinitions?$select=LogicalName&$filter=LogicalName eq ${odataFilterLiteral(logical)}`;
 // { absent: true }, { row } of the table, or {} for an answer that says neither.
 function listedTable(answer, logical) {
   if (!ok(answer) || answer.status !== 200 || !Array.isArray(answer.body.value) || goesOn(answer.body)) return {};

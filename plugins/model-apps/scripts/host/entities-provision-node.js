@@ -19,6 +19,7 @@
 function entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, provisionSampleData, checkLocalizedLabelLanguages }) {
   let taken = null;
   let identity = null; // the run's one WhoAmI, for the look before the first write and the rows' own step
+  let settledRows = null; // the tables that look settled; null when the run made none, which has no such row
   const whoAmI = () => { identity = identity || require('../../engine/features/tables/unkeyed-sample-rows.js').identityReader(take().provision); return identity(); };
   const take = () => {
     if (taken) return taken;
@@ -41,7 +42,8 @@ function entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, p
     },
     checkSampleRows: async (spec) => {
       const { provision } = take();
-      await require('../../engine/features/tables/inactive-sample-rows.js').refuseInactiveSampleRows({ spec, provision });
+      settledRows = new Set();
+      await require('../../engine/features/tables/inactive-sample-rows.js').refuseInactiveSampleRows({ spec, provision, settled: settledRows });
       return require('../../engine/features/tables/unkeyed-sample-rows.js').decideUnkeyedSampleRows({ spec, provision, stage: 'run', bindsOf: require('../../engine/features/tables/entity-provision.js').sampleBinds(spec), whoAmI });
     },
     provisionSolution: ({ runner, solution }) => {
@@ -64,8 +66,13 @@ function entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, p
         warn,
       });
     },
-    provisionSampleData: ({ runner, spec, dataModel, unkeyed }) => {
+    provisionSampleData: async ({ runner, spec, dataModel, unkeyed }) => {
       const { sdk, provision } = take();
+      if (settledRows) {
+        // A table has its MetadataId only from the acknowledged answer of this run's own create of it.
+        const made = (logical) => Object.values(dataModel.entities).some((t) => t && t.metadataId && t.logicalName === logical);
+        await require('../../engine/features/tables/inactive-sample-rows.js').refuseInactiveSampleRows({ spec, provision, settled: settledRows, made, seeding: true, captured: dataModel.statusReasonValues });
+      }
       return provisionSampleData({ sdk, provision, runner, spec, dataModel, unkeyed, whoAmI });
     },
   };

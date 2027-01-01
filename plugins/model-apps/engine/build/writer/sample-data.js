@@ -22,13 +22,20 @@ async function checkUnkeyedSampleRows({ spec, provision, sampleData, has, opts }
   return decideUnkeyedSampleRows({ spec, provision, known, seeded: seededOf(opts), made: (logical) => createdTables instanceof Set && createdTables.has(logical), stage: 'run', bindsOf: sampleBinds(spec), whoAmI: opts.whoAmI });
 }
 
-// A row to add in an inactive status, which Dataverse refuses, stops the build here too, before anything is written. A run without the data-model phase has
-// no value for a declared reason and stops on such a row by itself (entity-provision.js buildSeedGroup), with nothing written; a status code is sent as it is.
-async function checkInactiveSampleRows({ spec, provision, sampleData, has, opts }) {
-  if (!has('sample-data') || !sampleData) return;
+// A row to add in an inactive status, which Dataverse refuses, stops the build here too, before anything is written where that is known, and else right before
+// the rows (`run` then has the attempt's state). A run without the data-model phase has no value for a declared reason and stops on such a row by itself
+// (entity-provision.js buildSeedGroup), with nothing written; a status code is sent as it is. Answers the tables that are settled, for the second look.
+async function checkInactiveSampleRows({ spec, provision, sampleData, has, opts }, run = null) {
+  if (!has('sample-data') || !sampleData) return undefined;
   const reasons = has('data-model') && (spec.entities || []).some((e) => (e.statusReasons || []).some((r) => r && r.state === 'Inactive'));
-  if (!reasons && !Object.values(spec.sampleData || {}).some((rows) => Array.isArray(rows) && rows.some((row) => row && typeof row.statuscode === 'number'))) return;
-  await require('../../features/tables/inactive-sample-rows.js').refuseInactiveSampleRows({ spec, provision, made: (logical) => opts.createdTables instanceof Set && opts.createdTables.has(logical) });
+  if (!reasons && !Object.values(spec.sampleData || {}).some((rows) => Array.isArray(rows) && rows.some((row) => row && typeof row.statuscode === 'number'))) return undefined;
+  const createdTables = run ? run.createdTables : opts.createdTables;
+  const settled = (run && run.settledInactiveRows) || new Set();
+  await require('../../features/tables/inactive-sample-rows.js').refuseInactiveSampleRows({
+    spec, provision, settled, made: (logical) => createdTables instanceof Set && createdTables.has(logical),
+    ...(run ? { seeding: true, captured: (run.dataModel && run.dataModel.statusReasonValues) || {} } : {}),
+  });
+  return settled;
 }
 
 // The sample-data phase.
@@ -41,6 +48,7 @@ async function sampleDataPhase(callInputs, attemptState) {
   // 3. Sample data (opt-in): topological, $parent -> @odata.bind on the lookup nav prop.
   {
     if (!has('data-model')) await refuseSeedIntoUnsecuredColumns({ runner, spec, provision });
+    await checkInactiveSampleRows(callInputs, attemptState);
     const seeded = seededOf(opts);
     // The waits for a lookup this run has just made (features/tables/new-metadata-lag.js): only a run whose data-model phase, which takes the same port, came first can have made one.
     const lag = has('data-model') ? takePorts('sampleDataPhase', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag : {};

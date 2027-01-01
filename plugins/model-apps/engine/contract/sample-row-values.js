@@ -201,9 +201,9 @@ function sampleRowValueFindings(spec, entity, rows, table = Object.keys(spec.sam
 }
 
 // The rows (their indexes) in an inactive status: by a status reason the table declares under the Inactive state, or by a `statuscode` of the row's own that
-// is known to be one - such a reason's value, or 2, the platform's own Inactive, in a table the app makes. Dataverse adds a row only in the Active state, and
+// is declared to be one - such a reason's value, or 2, the platform's own Inactive, in a table the app makes. Dataverse adds a row only in the Active state, and
 // refuses these with every state code: 400 0x80048408 (live). It is no finding of the rows' values above, which stop a build wherever they are: a row
-// that is there already, or left out, is not sent, so only a look at the environment tells (features/tables/inactive-sample-rows.js).
+// that is there already, or left out, is not sent, and a deployed reason can have another state than the spec's, so only a look at the environment tells (features/tables/inactive-sample-rows.js).
 function inactiveStatusRows(spec, entity, rows) {
   const { statusOf } = sampleRowWrites(spec, entity, rows);
   let inactive = null; // the codes known to be inactive ones
