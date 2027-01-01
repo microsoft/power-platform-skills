@@ -844,6 +844,13 @@ the `overwrite:` key the refusal prints (`--authorize overwrite:view:<table>/<na
 `overwrite:chart:<table>/<name>`, or `overwrite:quickfind:<table>` for a table's Quick Find). **Publishing.** A table is published only when every declared change on it succeeded: when one
 fails, the build reports the table as withheld, publishes the other tables, and exits non-zero.
 
+**Unpublished changes of a view or chart.** Publishing a table also publishes what other people saved on its
+views and charts and did not publish, those the spec does not name included. A build that would publish such a
+change stops before that (`others-unpublished-work`) and names each one. That maker publishes or undoes it, or
+you accept it with the key the build prints: `--authorize adopt:view:<table>/<name>` (or `adopt:chart:`) for
+one the spec names, `publish:view:<view id>` or `publish:chart:<chart id>` for any other. Your own unpublished
+changes are never asked about.
+
 **Unpublished changes of a form.** Publishing a table also publishes what anyone saved on its forms and did
 not publish, forms the spec does not name included, and publishing the app does the same for its dashboards.
 A build that would publish such a change stops before it writes anything and names the form or dashboard

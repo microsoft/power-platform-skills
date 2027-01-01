@@ -231,7 +231,8 @@ async function publishDefinitionTables({ tables, label, barrier, look, publish }
 // says the failure from them alone (describeSavedNotPublished, `checked`). Without it the answer is exactly what it always was.
 //
 // `kinds` reads only those of the three; `modifier: true` also answers each record's `id` and its `modifiedBy`, the account that last changed it (`_modifiedby_value`), when the answer names one.
-async function readSavedNotPublished(client, tables, { facts = false, kinds = null, modifier = false } = {}) {
+// `perRead`: how many tables one request names.
+async function readSavedNotPublished(client, tables, { facts = false, kinds = null, modifier = false, perRead = TABLES_PER_READ } = {}) {
   const wanted = [...new Set((Array.isArray(tables) ? tables : []).map((t) => String(t).toLowerCase()))];
   if (!wanted.length) return { ok: true, byTable: new Map() };
   if (!client || typeof client.get !== 'function') return { ok: false, reason: 'no client to read with', ...(facts ? { facts: { problem: 'unexpected' } } : {}) };
@@ -266,8 +267,8 @@ async function readSavedNotPublished(client, tables, { facts = false, kinds = nu
   try {
     for (const layer of kinds ? LAYERED.filter(({ kind }) => kinds.includes(kind)) : LAYERED) {
       reading = layer.label;
-      for (let start = 0; start < wanted.length; start += TABLES_PER_READ) {
-        const filter = wanted.slice(start, start + TABLES_PER_READ).map((table) => `${layer.tableField} eq ${odataFilterLiteral(table, { preserveSpelling: true })}`).join(' or ');
+      for (let start = 0; start < wanted.length; start += perRead) {
+        const filter = wanted.slice(start, start + perRead).map((table) => `${layer.tableField} eq ${odataFilterLiteral(table, { preserveSpelling: true })}`).join(' or ');
         failure = null;
         const rows = await collectionRows(reader,
           `/${layer.collection}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${layer.idField},name,${layer.tableField},componentstate${modifier ? ',_modifiedby_value' : ''}&$filter=${filter}`,
@@ -342,6 +343,17 @@ async function readAppFormChartTables(sdk, appId) {
   } catch (e) {
     return none(clipReason((e && e.message) || e));
   }
+}
+
+// readAppFormChartTables for one run, made once for each app, whoever asks first: the look for unpublished changes before anything of the run is published (build/writer/others-work.js), or the publish
+// before the app (build/writer/run-publish-app.js). No step in between writes the app. An answer that failed is asked again.
+function appHoldingsOnce(sdk) {
+  const read = new Map();
+  return (appId) => {
+    const id = String(appId).toLowerCase();
+    if (!read.has(id)) read.set(id, readAppFormChartTables(sdk, appId).then((answer) => { if (!answer.ok) read.delete(id); return answer; }));
+    return read.get(id);
+  };
 }
 
 // How much of a list a message carries: six records to a table, ten tables, twenty table names.
@@ -442,5 +454,5 @@ function describeUnreadAppComponents({ reason, added } = {}) {
 
 module.exports = { publishDefinitionTables, clipReason,
   specTables, appWriteTables, appPushTables, preAppTables, tableList, publishTablesXml, tablesPublishXml, readSavedNotPublished, describeSavedNotPublished,
-  readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents,
+  readAppFormChartTables, appHoldingsOnce, describePreAppRefusal, describeUnreadAppComponents,
 };

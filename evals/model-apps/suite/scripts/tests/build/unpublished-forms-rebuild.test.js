@@ -11,7 +11,7 @@ const { makeTempDir } = require('../helpers/temp-dirs.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const TABLE = 'contoso_order';
-const LIST = '/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,type,objecttypecode,versionnumber&$filter=componentstate eq 1';
+const LIST = '/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,type,objecttypecode&$filter=componentstate eq 1';
 const entityOf = (name, label, more = {}, note = false) => ({ schemaName: name, displayName: label, pluralName: `${label}s`, primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [{ schemaName: 'contoso_city', displayName: 'City', type: 'Choice', options: ['Oslo', 'Bergen'] }, ...(note ? [{ schemaName: 'contoso_note', displayName: 'Note', type: 'Text' }] : [])], ...more });
 const specOf = ({ fields = ['contoso_name', 'contoso_city'], note = false, table = {}, second = false, dashboard = false, chart = {}, tab = null, forms = true, view = ['contoso_name'] } = {}) => ({
   schemaVersion: 2, solution: { uniqueName: 'ContosoOrders', displayName: 'Contoso Orders', publisherPrefix: 'contoso' }, app: { name: 'Orders', uniqueName: 'contoso_orders' },

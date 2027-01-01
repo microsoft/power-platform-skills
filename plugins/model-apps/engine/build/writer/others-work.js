@@ -4,11 +4,12 @@
 // A view or chart is found by its table and its name, whoever made it, and a table's PublishXml ships everything saved on the table, whoever saved it.
 // So a rebuild could add its columns to a colleague's view, and put live an edit that colleague had saved and not finished. Two questions, each asked only
 // where the harm is:
-//   createOthersLook          before a table is written or published: is a view or chart the spec declares on it saved and not published, and last changed by another account? A
+//   createOthersLook          before a table is written or published: is a view or chart on it, whether or not the spec names it, saved and not published, and last changed by another account? A
 //                             change that is what this build would write, or that was undone, is no stop (others-pending.js). Any other holds its table for the rest of the run (a
 //                             halt's clean-up publishes nothing of it either) and stops the build. Asked of a table once, and only of a table this run writes or publishes: in one
-//                             read per kind for the tables whose views and forms it reconciles (writtenTables, steps.js), and before any other publish of a table, wherever that is
-//                             (publication.js createTablePublication, and the data model's own, managed/table-publish.js publishDefinitionTables). None for a table this run made.
+//                             read per kind for all it is certain to publish (certainTables, and the tables the app holds a form or chart of), after the data model and before
+//                             any view is written; and before any other publish of a table, wherever that is (publication.js createTablePublication, and the data model's own,
+//                             managed/table-publish.js publishDefinitionTables). None for a table this run made.
 //   madeByAnother             of one existing view or chart this build is about to CHANGE: is it positively somebody else's? Only when ALL of these hold: it was
 //                             made by an account that is neither this one nor the one that made the app; before the app was made (or there is no app); it is
 //                             not managed; and it was not made with its table, as the platform's own "Active ..." views are. Everything else - a co-maker's
@@ -18,7 +19,7 @@
 // build adds a row it reuses.
 // A form is another matter - the platform does not say who saved it - and has a look of its own (unpublished-forms.js), which the first of these takes along: one message, and one line
 // that accepts everything found.
-// WHAT IS NOT KNOWN stops nothing: with no identity of the signed-in account nothing is read, and a read that fails is said once and the build goes on.
+// WHAT IS NOT KNOWN stops nothing: with no identity of the signed-in account nothing is read; a read that fails, and a row whose answer names no account, are said once and the build goes on.
 const { readSavedNotPublished } = require('../../managed/table-publish.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { isApproved } = require('../../contract/declared-reconcile.js');
@@ -34,13 +35,16 @@ const { BuildHalt } = require('../../transport/halt.js');
 const { hasLabelUses, viewsForLabels, resolveViewFilterLabels } = require('../../features/tables/filter-labels.js');
 const { localizedLabelLcidsInSpec } = require('../../features/tables/entity-provision.js');
 const { viewLabelReaders } = require('./view-defs.js');
-const { createFormsLook, formsWords, formFlag } = require('./unpublished-forms.js');
+const { createFormsLook, certainTables, formsWords, formFlag, APPROVAL } = require('./unpublished-forms.js');
 const { RETRY, refusal, serviceFailure } = require('../../transport/retry-policy.js');
 
 const lower = (value) => String(value === undefined || value === null ? '' : value).replace(/[{}]/g, '').trim().toLowerCase();
 const KINDS = Object.freeze({ view: { list: 'views', set: 'savedqueries', id: 'savedqueryid', published: (id) => `/savedqueries?$filter=savedqueryid eq ${odataGuid(id)}` }, chart: { list: 'charts', set: 'savedqueryvisualizations', id: 'savedqueryvisualizationid', published: (id) => `/savedqueryvisualizations?$filter=savedqueryvisualizationid eq ${odataGuid(id)}` } });
 // The platform makes a table's own views in the request that makes the table. A solution import writes both within the same run.
 const WITH_ITS_TABLE_MS = 5 * 60 * 1000;
+// Tables one request of the look names: a clause is some 55 characters, so 60 are far below the 32 KB a GET may be long, and no app but the largest needs a second one.
+// https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/overview
+const TABLES_PER_LOOK = 60;
 const keyOf = (table, name) => `${lower(table)}/${String(name)}`;
 // The ways on from a view or chart somebody else MADE: with another name in the spec the build makes one of its own and leaves this one alone.
 const waysOn = (kind, key) => `give the ${kind} in the App Spec another name, or - once you have checked it - accept it with ${authorizeFlag(`adopt:${kind}:${key}`)}`;
@@ -91,15 +95,16 @@ async function viewLabelsNow(spec, provision, view, phase) {
 
 const listed = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
 // One message for everything found, each name once, and one line that accepts it all. Another name in the spec is no way on: the change would be published with its table all the same.
-// Nor is an approval for a deletion: the row the build would work on is going. Answers the message and the approvals it goes on with.
+// Nor is an approval for the deletion of a row the spec names: the row the build would work on is going. One the spec does not name is approved by its id, which a new name does not change.
+// Answers the message and the approvals it goes on with.
 function unpublishedWords(found) {
   const tables = [...new Set(found.map((f) => f.table))];
-  const where = tables.map((table) => `on ${table} ${listed(found.filter((f) => f.table === table).map((f) => `${f.kind} "${f.name}"${f.deleted ? ' (deleted)' : ''}`))}`);
-  const changed = found.filter((f) => !f.deleted);
+  const where = tables.map((table) => `on ${table} ${listed(found.filter((f) => f.table === table).map((f) => `${f.kind} "${f.name}"${f.deleted ? ' (deleted)' : f.was ? ` (published as "${f.was}")` : ''}`))}`);
+  const changed = found.filter((f) => !f.deleted || !f.key);
   const gone = found.length - changed.length;
   return { text: `another account saved ${found.length === 1 ? 'a change' : 'changes'} and did not publish ${found.length === 1 ? 'it' : 'them'}: ${where.join('; ')}. This build publishes ${listed(tables)}, which would put ${found.length === 1 ? 'that' : 'those'} live, so it stopped before that: nothing of ${tables.length === 1 ? 'that table' : 'those tables'} was published by this run. `
     + `To go on, ask that maker to publish or undo ${found.length === 1 ? 'it' : 'them'}${gone ? ` (${gone === 1 ? 'the deletion' : 'a deletion'} can only be settled that way)` : ''}, and run the same command again.`,
-  flags: changed.map(({ kind, key }) => authorizeFlag(`adopt:${kind}:${key}`)) };
+  flags: changed.map(({ kind, key, id }) => authorizeFlag(key ? `adopt:${kind}:${key}` : `publish:${kind}:${id}`)) };
 }
 
 // The stop for what was found before the run published it: forms by `forms.hold`, views and charts here. `before`: nothing was written yet.
@@ -118,7 +123,7 @@ function unpublishedHalt({ found, forms, pending, phase, before, barrier }) {
 /**
  * The run's look at tables before it writes or publishes them: `look(tables, phase)` answers a promise that resolves, or stops the build - or nothing when there is nothing to wait
  * for, so that a publish with no such table goes out in the turn it always did. A table is asked of once, whoever asks first. `look.first()` is the one before the run's first write: of
- * the forms, and, when it found one, of the views and charts too, so that the maker is asked once. `look.notes` keeps what this run writes on forms.
+ * the forms, and, when it found one, of the views and charts too, so that the maker is asked once; `look.beforeViews()` the one of everything this run is certain to publish. `look.notes` keeps what this run writes on forms.
  */
 function createOthersLook(callInputs, attemptState) {
   const { spec, opts, provision } = callInputs;
@@ -137,51 +142,71 @@ function createOthersLook(callInputs, attemptState) {
   const forms = createFormsLook(callInputs, attemptState);
   const asked = new Map(); // table -> its look, until it ended well
   const clear = new Set();
-  async function findViews(tables, phase) {
+  let said = false; // what could not be told is said once for the run
+  const say = (words) => { if (!said && typeof opts.warn === 'function') opts.warn(words); said = true; };
+  // `sure`: the tables that are there for certain, where `tables` may name one the environment does not hold yet, for which the service refuses the whole read: they are asked of alone then.
+  async function findViews(tables, phase, sure = null) {
     const caller = tables.length ? await callerOf(opts) : null;
     if (!caller) return [];
     const client = requestClientOf(provision);
+    const kinds = Object.keys(KINDS);
+    const read = (names) => Promise.all(kinds.map((kind) => readSavedNotPublished(client, names, { kinds: [kind], modifier: true, perRead: TABLES_PER_LOOK })));
+    let answers = await read(tables);
+    if (sure && answers.some((saved) => !saved.ok)) answers = sure.length ? await read(sure) : [];
+    const failed = answers.find((saved) => !saved.ok);
+    if (failed && !sure) say(`could not check whether another maker left unpublished changes on views and charts (${failed.reason}); the build goes on, and a publish of their tables also publishes such changes.`);
     const found = [];
-    for (const kind of Object.keys(KINDS)) {
-      const open = (table) => on.get(table).filter((d) => d.kind === kind && !isApproved(featureCtx.authorizedAdoption, kind, d.key));
-      const wanted = tables.filter((table) => open(table).length);
-      if (!wanted.length) continue;
-      const saved = await readSavedNotPublished(client, wanted, { kinds: [kind], modifier: true });
-      if (!saved.ok) {
-        if (typeof opts.warn === 'function') opts.warn(`could not check whether another maker left unpublished changes on the App Spec's ${KINDS[kind].list} (${saved.reason}); the build goes on, and a publish of their tables also publishes such changes.`);
-        continue;
-      }
-      for (const [table, records] of saved.byTable) {
+    const unnamed = [];
+    for (const [at, saved] of answers.entries()) {
+      const kind = kinds[at];
+      for (const [table, records] of saved.ok ? saved.byTable : []) {
         for (const record of records) {
-          const entries = open(table).filter((d) => d.key.toLowerCase() === keyOf(table, record.name).toLowerCase());
-          // An answer that names no account says nothing about whose change it is.
-          if (!entries.length || !record.modifiedBy || lower(record.modifiedBy) === caller) continue;
+          const entries = (on.get(table) || []).filter((d) => d.kind === kind && d.key.toLowerCase() === keyOf(table, record.name).toLowerCase());
+          if (lower(record.modifiedBy) === caller || isApproved(featureCtx.authorizedAdoption, APPROVAL, record.id) || entries.some((d) => isApproved(featureCtx.authorizedAdoption, kind, d.key))) continue;
+          // An answer that names no account, as an account with few rights may get it, says nothing about whose change it is.
+          if (!record.modifiedBy) { unnamed.push(`${kind} "${record.name}" on ${table}`); continue; }
+          let was;
           if (!record.deleted) {
             // Two entries of one name are two views, and which this row is cannot be told here; a row that cannot be read or compared is somebody's change.
-            const layers = entries.length === 1 ? await bothLayers(client, KINDS[kind], record.id).catch(() => null) : null;
-            if (layers && await builds(phase, { kind, item: entries[0].item, ...layers })) continue;
+            const layers = entries.length < 2 ? await bothLayers(client, KINDS[kind], record.id).catch(() => null) : null;
+            if (layers && await builds(phase, { kind, item: entries.length ? entries[0].item : null, ...layers })) continue;
+            if (layers && layers.published.name !== layers.saved.name) was = layers.published.name;
           }
-          if (!found.some((f) => f.kind === kind && f.key === entries[0].key)) found.push({ kind, key: entries[0].key, table, name: record.name, deleted: record.deleted === true });
+          found.push({ kind, id: record.id, key: entries.length ? entries[0].key : null, table, name: record.name, deleted: record.deleted === true, ...(was ? { was } : {}) });
         }
       }
     }
+    if (unnamed.length && !sure) say(`could not tell who saved ${listed(unnamed.slice(0, 6))}${unnamed.length > 6 ? ` and ${unnamed.length - 6} more` : ''} and did not publish ${unnamed.length === 1 ? 'it' : 'them'}; the build goes on, and a publish of ${unnamed.length === 1 ? 'its table' : 'their tables'} also publishes ${unnamed.length === 1 ? 'it' : 'them'}.`);
     return found;
   }
-  const ofViews = (tables) => tables.filter((table) => on.has(table));
   async function read(tables, phase) {
     const pending = await forms.on(tables);
-    const found = await findViews(ofViews(tables), phase);
+    const found = await findViews(tables, phase);
     if (found.length || pending.length) throw unpublishedHalt({ found, forms, pending, phase, barrier: owed.barrier });
   }
+  // The tables this run is certain to publish: those known without a request, and those the app holds a form or chart of (`held`), when that could be read.
+  async function publishedTables() {
+    const { tables, appId } = certainTables(callInputs, writtenTables(callInputs));
+    const answer = appId ? await attemptState.appHoldings(appId) : null;
+    const held = answer && answer.ok ? [...answer.tables] : [];
+    return { tables: [...new Set([...tables, ...held])], held };
+  }
   async function first() {
-    const written = writtenTables(callInputs);
-    const pending = await forms.first(written);
+    const pending = await forms.first(writtenTables(callInputs));
     if (!pending.length) return;
-    const found = await findViews(ofViews([...new Set([...written, ...pending.map(({ table }) => table)])]), 'data-model');
+    const { tables, held } = await publishedTables();
+    const there = [...new Set([...held, ...pending.map(({ table }) => table).filter((table) => table !== 'none')])];
+    const found = await findViews([...new Set([...tables, ...there])], 'data-model', there);
     throw unpublishedHalt({ found, forms, pending, phase: 'solution', before: true, barrier: owed.barrier });
   }
+  // Before any view is written: all this run is certain to publish, in one read per kind. Nothing is read when it is certain of nothing.
+  async function beforeViews() {
+    if (!(await callerOf(opts))) return;
+    const waiting = look((await publishedTables()).tables);
+    if (waiting) await waiting;
+  }
   const look = (tables, phase = 'views') => {
-    const mine = [...new Set(tables.map(lower))].filter((table) => (on.has(table) || forms.holds(table)) && !clear.has(table) && !attemptState.createdTables.has(table));
+    const mine = [...new Set(tables.map(lower))].filter((table) => !clear.has(table) && !attemptState.createdTables.has(table));
     if (!mine.length) return undefined;
     const fresh = mine.filter((table) => !asked.has(table));
     if (fresh.length) {
@@ -191,7 +216,7 @@ function createOthersLook(callInputs, attemptState) {
     }
     return Promise.all([...new Set(mine.map((table) => asked.get(table)))]).then(() => undefined);
   };
-  return Object.assign(look, { first, notes: forms.notes });
+  return Object.assign(look, { first, beforeViews, notes: forms.notes });
 }
 
 // The run's judge of one existing row: `(kind, id, def) -> null | words`, over the attempt's shared state. The app and each table are read once for the run, and only for a row in doubt.

@@ -226,13 +226,13 @@ function formOrderSpecStep(callInputs, attemptState) {
   return undefined;
 }
 
-// 3y. The same look at the tables whose views and forms this run is about to write, in one read per kind.
+// 3y. The same look at every table this run is certain to publish, in one read per kind, before any view or form is written.
 function othersWorkStep(callInputs, attemptState) {
   const { spec, opts, apply } = callInputs;
   const { lookForOthers } = attemptState;
   const fast = apply && opts.changedOnly && opts.changedOnly.fastApply ? opts.changedOnly.resolvedAppId : null;
   if (fast && spec.app && spec.app.mainFormsOnUpdate === 'exact') attemptState.appPublication.expectExact(fast, { name: spec.app.name, mainFormsByTable: attemptState.resolvedMainForms });
-  return lookForOthers && lookForOthers(require('./others-work.js').writtenTables(callInputs));
+  return lookForOthers && lookForOthers.beforeViews();
 }
 
 // 3z. The recovery of undeclared views and charts a stable build changed, before any view or chart of this spec is planned.

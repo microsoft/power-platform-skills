@@ -11,7 +11,7 @@ const {
   appWriteTables,
   appPushTables,
   preAppTables,
-  readAppFormChartTables,
+  appHoldingsOnce,
   describePreAppRefusal,
   describeUnreadAppComponents,
 } = require('../../managed/table-publish.js');
@@ -266,7 +266,7 @@ function setupPublishAndApp(run) {
   // phase (the changed-only re-upload of a page) and still writes the app is protected when it was asked to publish. It is checked FIRST: what a write adds (`addedTables`, a function
   // for that reason) is worked out only once the request is going to be made, so a run that does not publish prepares nothing for it - and a writer that applies none of the spec's
   // `app.mainForms` list never looks its names up, which would fail a repair over a form renamed on the server that the repair has no use for.
-  const namedBeforeApp = new Set();
+  const namedBeforeApp = new Set(); run.appHoldings = appHoldingsOnce(provision);
   let appHolds; // what the app holds, read by the first writer that finds the app on the server: { tables, forms }, or {} when it could not be read or there was nothing to read
   let beforeApp = Promise.resolve();
   // The tables whose Main forms this run's writes of the app added: the app holds them from then on.
@@ -281,7 +281,7 @@ function setupPublishAndApp(run) {
         if (!appHolds) {
           appHolds = {};
           if (existingAppId) {
-            const read = await readAppFormChartTables(provision, existingAppId);
+            const read = await run.appHoldings(existingAppId);
             if (read.ok) appHolds = { tables: read.tables, forms: read.forms };
             else {
               appHolds = { unread: true };

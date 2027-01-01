@@ -184,7 +184,8 @@ prod-ready** app; don't under-build (a bare table list) or over-build (surfaces 
   it prints (`overwrite:quickfind:<table>` for search columns); pass a key exactly as printed. A build that
   stops on a form's or dashboard's unpublished changes wrote nothing: tell the maker which form it is and that
   the changes may be their own, and let them publish or undo them in Power Apps or accept them with the printed
-  `--authorize publish:form:<id>`; never pass it unasked. Never write
+  `--authorize publish:form:<id>`; never pass it unasked. One that stops on a view or chart another account
+  changed is handled the same way, and that maker should be asked first. Never write
   `reconcile` on a web resource except as the web-resource bullet above says, on a form, a dashboard, a business
   rule or a business process flow except as their bullets below say, and never write a command `key` (keyed command bars are refused
   in this version). Leave a downloaded or older spec without these fields as it is — see the advanced reference.

@@ -9,6 +9,8 @@
 // write laid over it is compared with the saved one, member by member, so that a part nobody thought of cannot pass unseen. Whatever does not come out the same, cannot be read, or
 // that the steps refuse, is no proof, and the build stops as it did.
 // So an existing view's or chart's parts that a plain build never writes (a view's filters and sort, a chart's query and type) may not differ at all, though they were the spec's.
+// A build also writes views the spec does not name: a table's own default views ("Active ...", "Inactive ...") and its Quick Find view. A colleague's build of the same spec leaves those changed too, and they
+// are compared the same way, by the calls of those steps. Any other view or chart the spec does not name is written by no build, so a change in it is always somebody's.
 // Asked only of a row that was found changed (others-work.js), which is read whole in each layer first. A declared view that filters on an option's label costs the read of
 // that column's options, as in the views step; where they are not known, it is no proof.
 const { viewDef, resolveFilterValue, primaryNameOf } = require('../../features/views/view-def.js');
@@ -18,6 +20,9 @@ const { isDeclaredChart, planChartReconcile, applyChartReconcile } = require('..
 const { pushIfChanged } = require('../../contract/declared-reconcile.js');
 const { readOnlyHttpClient } = require('../../support/readonly-operations.js');
 const { familiesOf } = require('../../support/sdk-families.js');
+const { planQuickFind, applyQuickFind } = require('../../features/views/quick-find.js');
+const { defaultViewColumns, enrichesDefaultViews } = require('../../features/views/default-view-enrichment.js');
+const { odataFilterLiteral } = require('../../contract/odata.js');
 const { withMemorySdk } = require('../../transport/memory-sdk.js');
 const { readXmlElements } = require('../../codec/strict-xml.js');
 const { canonicalJson } = require('../../contract/canonical.js');
@@ -27,6 +32,7 @@ const MAX_DEPTH = 32;
 const MOVES_BY_ITSELF = new Set(['modifiedon', 'versionnumber', 'componentstate', 'overwritetime', 'solutionid', '_modifiedby_value', '_modifiedonbehalfby_value', 'layoutjson']);
 const DOCUMENTS = new Set(['fetchxml', 'layoutxml', 'datadescription', 'presentationdescription']);
 const ROWS = Object.freeze({ view: { set: 'savedqueries', id: 'savedqueryid' }, chart: { set: 'savedqueryvisualizations', id: 'savedqueryvisualizationid' } });
+const API_ROOT = /^https?:\/\/[^/]+\/api\/data\/v\d+\.\d+(?=\/)/i;
 const text = (value) => (value === undefined || value === null ? '' : String(value));
 const same = (a, b) => canonicalJson(a) === canonicalJson(b);
 
@@ -49,7 +55,8 @@ function sameRow(a, b) {
 }
 
 // The client of that SDK: the row's own requests are answered from `published`, its PATCH is kept in `written`, any other read goes to the environment and no other write anywhere.
-function publishedRowClient(client, kind, published) {
+// `listedRows`: what a list of the set answers, where a step needs the row's neighbours to find it.
+function publishedRowClient(client, kind, published, listedRows = null) {
   const { set, id } = ROWS[kind];
   const byId = new RegExp(`/${set}\\(${published[id]}\\)`, 'i');
   const listed = new RegExp(`/${set}(?:/Microsoft\\.Dynamics\\.CRM\\.RetrieveUnpublishedMultiple\\(\\))?\\?`, 'i');
@@ -60,7 +67,7 @@ function publishedRowClient(client, kind, published) {
     ...beside,
     get: async (url, options) => {
       const row = () => ({ ...published, ...written });
-      return byId.test(url) ? answer(200, row()) : listed.test(url) ? answer(200, { value: [row()] }) : beside.get(url, options);
+      return byId.test(url) ? answer(200, row()) : listed.test(url) ? answer(200, { value: listedRows || [row()] }) : beside.get(url.replace(API_ROOT, ''), options); // the build's client is asked by path, where the SDK names the whole url
     },
     patch: async (url, body, options) => {
       if (!byId.test(url)) return beside.patch(url, body, options);
@@ -86,21 +93,51 @@ async function chartEdits(sdk, { spec, item }) {
   const plan = await planChartReconcile({ chart: item, sdk, chartArtifact: chartDef(spec, item) }, { authorizedAdoption: true });
   return settled(await applyChartReconcile(plan, { sdk }));
 }
+// The table's own views, as quickFindPhase and enrichTableDefaultViews write them.
+async function quickFindEdits(sdk, { table, entity, destructive }) {
+  return settled(await applyQuickFind(await planQuickFind({ entity: table, quickFind: entity.quickFind, sdk }, { authorizedDestructive: destructive }), { sdk }));
+}
+async function defaultViewEdits(sdk, { table, spec, entity, id, neighbours }) {
+  const { results } = await sdk.enrichDefaultViews(table, defaultViewColumns(spec, entity), { excludeViewIds: neighbours.filter((other) => other !== id), publish: false });
+  return (results || []).length === 1 && results[0].saved === true ? 'saved' : 'unchanged';
+}
+// What the SDK finds the pair of default views by, as it asks for it: both, as they are published.
+async function viewsOf(client, table) {
+  const answer = await client.get(`/savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq ${odataFilterLiteral(table)} and querytype eq 0`);
+  return answer && answer.status === 200 && Array.isArray(Object(answer.body).value) ? answer.body.value : [];
+}
 const settled = (result) => (result.refused.length || result.unknown.length ? 'refused' : 'saved');
 
 /**
- * @param {{ spec: object, kind: 'view'|'chart', item: object, saved: object, published: object, client: object, makerSdk: { load(): object }, env: string, language?: number,
- *   labels: (view: object) => Promise<object|null>, destructive?: Set<string>|boolean }} row - the spec's entry, the whole row in its saved and its published layer, the build's own client, the
+ * @param {{ spec: object, kind: 'view'|'chart', item: object|null, saved: object, published: object, client: object, makerSdk: { load(): object }, env: string, language?: number,
+ *   labels: (view: object) => Promise<object|null>, destructive?: Set<string>|boolean }} row - the spec's entry (null for a row it does not name), the whole row in its saved and its published layer, the build's own client, the
  *   port that loads the maker SDK, what a view's option labels resolve to in the environment (rejects when that is not known), and the run's approval of removals
  * @returns {Promise<boolean>} whether what is saved and not published is nothing, or what this build would write
  */
 async function pendingIsTheBuilds({ spec, kind, item, saved, published, client, makerSdk: { load }, env, language, labels, destructive }) {
   if (sameRow(saved, published)) return true;
+  if (!item) return kind === 'view' && stockViewIsTheBuilds({ spec, saved, published, client, load, env, language, destructive });
   if (kind === 'chart' && !isDeclaredChart(item)) return sameRow(saved, { ...published, ...chartDescriptionEdit(published, chartDef(spec, item)) });
   const row = publishedRowClient(client, kind, published);
   return withMemorySdk(load().createMakerSdk, { instanceUrl: env, httpClient: row.client, language }, async (sdk) => {
     const outcome = await (kind === 'view' ? viewEdits : chartEdits)(sdk, { spec, item, id: published[ROWS[kind].id], labels, destructive });
     return ['saved', 'unchanged'].includes(outcome) && sameRow(saved, { ...published, ...row.written });
+  });
+}
+
+// The same of a view the spec does not name: only a default view or the Quick Find view, of a table whose spec has the build write it.
+async function stockViewIsTheBuilds({ spec, saved, published, client, load, env, language, destructive }) {
+  const table = text(published.returnedtypecode).toLowerCase();
+  const entity = (spec.entities || []).find((e) => e && text(e.schemaName).toLowerCase() === table);
+  const id = text(published.savedqueryid).toLowerCase();
+  const type = Number(published.querytype);
+  const edits = !entity ? null : type === 4 && entity.quickFind ? quickFindEdits : type === 0 && enrichesDefaultViews(spec, entity) ? defaultViewEdits : null;
+  if (!edits) return false;
+  const views = edits === defaultViewEdits ? await viewsOf(client, table) : null;
+  const row = publishedRowClient(client, 'view', published, views);
+  return withMemorySdk(load().createMakerSdk, { instanceUrl: env, httpClient: row.client, language }, async (sdk) => {
+    const outcome = await edits(sdk, { table, spec, entity, id, destructive, neighbours: (views || []).map((view) => text(view.savedqueryid).toLowerCase()) });
+    return outcome === 'saved' && sameRow(saved, { ...published, ...row.written });
   });
 }
 

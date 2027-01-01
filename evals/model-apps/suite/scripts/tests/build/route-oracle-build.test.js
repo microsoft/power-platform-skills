@@ -1044,7 +1044,7 @@ test('the data recordings reach a cold and a warm stage, samples off, a refused 
   // 16: 19 with the platform tables' collection names, which are known now.
   assert.ok(stage.length >= 16);
   // But one: the build, which publishes its tables and app, first asks which forms are saved and not published (engine/build/writer/unpublished-forms.js); the stage publishes none.
-  const forms = (s) => /\/systemforms\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=formid,name,type,objecttypecode,versionnumber&/.test(s.url);
+  const forms = (s) => /\/systemforms\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=formid,name,type,objecttypecode&/.test(s.url);
   const embedded = sendsOf('data', 'build-embedded');
   assert.deepEqual([stage.filter(forms).length, embedded.filter(forms).length], [0, 1]);
   assert.deepEqual(embedded.filter((s) => !forms(s)).slice(0, stage.length).map(wire), stage);

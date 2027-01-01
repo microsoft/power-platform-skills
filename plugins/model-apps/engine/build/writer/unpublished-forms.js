@@ -6,8 +6,8 @@
 // others-work.js), so this says "unpublished changes" and no more: they may be the maker's own.
 //
 // ONE request, before the first write of a run that is certain to publish something (else before its first publish), lists the forms saved and not published:
-//   GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,type,objecttypecode,versionnumber&$filter=componentstate eq 1
-//   { "value": [ { "formid": "11111111-...", "name": "Order", "type": 2, "objecttypecode": "contoso_order", "versionnumber": 1234567 } ] }
+//   GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,type,objecttypecode&$filter=componentstate eq 1
+//   { "value": [ { "formid": "11111111-...", "name": "Order", "type": 2, "objecttypecode": "contoso_order", "@odata.etag": "W/\"1234567\"" } ] }
 // It names no table: a name the environment does not hold yet makes the service refuse the whole read, and the list is short, since a publish empties it. With no such form on what this
 // run publishes, nothing more is read. Otherwise each is read in both layers and its form XML, name and activation state are compared: a change undone by hand is still listed, and a
 // published read can for a moment answer what was there before, so the list decides who is looked at and the comparison whether there is a change at all.
@@ -16,7 +16,7 @@
 // (`--authorize publish:form:<id>`); one that was never published, which has no live version to replace; and a form or dashboard the spec declares, whose own reconcile has judged
 // another's change all along. What cannot be read or compared is a change. A list that cannot be read stops nothing: it is said once.
 // A save made after the list was read is not seen, and neither is one between the build's own version check and its write: the service offers no condition for a saved form.
-const { readAppFormChartTables, appWriteTables, clipReason } = require('../../managed/table-publish.js');
+const { appWriteTables, clipReason } = require('../../managed/table-publish.js');
 const { collectionRows } = require('../../managed/app-components.js');
 const { comparableSavedFormXml } = require('../../managed/formxml-layers.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
@@ -36,9 +36,9 @@ const { existingAppSitemapIsWritten } = require('./page-checks.js');
 
 const lower = (value) => String(value === undefined || value === null ? '' : value).replace(/[{}]/g, '').trim().toLowerCase();
 const DASHBOARD = 0;
-const SAVED = '/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,type,objecttypecode,versionnumber&$filter=componentstate eq 1';
+const SAVED = '/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,type,objecttypecode&$filter=componentstate eq 1';
 const ROW = '$select=formid,name,formxml,formactivationstate,type,objecttypecode,componentstate';
-const APPROVAL = 'form-changes'; // the family `publish:form:<id>` and `publish:dashboard:<id>` are kept under (contract/reconcile-common.js)
+const APPROVAL = 'unpublished'; // the family `publish:form:<id>` and its like are kept under (contract/reconcile-common.js)
 const versionOf = (tag) => (/^(?:W\/)?"?(\d+)"?$/.exec(String(tag)) || [])[1] || null;
 
 // Both layers of one form, or null when it was never published or has been published since the list was read.
@@ -75,11 +75,24 @@ async function sentByUs({ saved, published }, notes, { makerSdk: { load }, env, 
 }
 
 /**
+ * The tables this run is certain to publish, as far as they are known without a request: `written` (others-work.js writtenTables) and, with --publish and the app step, those of the navigation it writes to
+ * the app, whose forms go in with them. `appId`: the app that is there, whose own tables are published before it too (run-publish-app.js publishTablesBeforeApp); null when this run publishes none.
+ */
+function certainTables({ spec, opts, has, phases, publish }, written) {
+  const tables = new Set(written);
+  if (!publish || !has('app-shell')) return { tables, appId: null };
+  const appId = (appJudged(opts.createdTables) || {}).id || null;
+  const mainForms = Object.fromEntries(Object.entries((spec.app && spec.app.mainForms) || {}).map(([table, list]) => [table.toLowerCase(), list]));
+  if (!appId || existingAppSitemapIsWritten(spec, phases, opts.changedOnly)) for (const table of appWriteTables(spec, mainForms)) tables.add(table);
+  return { tables, appId };
+}
+
+/**
  * The run's forms saved and not published: `first()` answers the changes on what this run is certain to publish, and asks nothing when that is nothing (a data stage);
- * `on(tables)` those on tables it comes to publish besides, from the same list. `holds`: whether there is anything to ask of a table. Each form is judged once.
+ * `on(tables)` those on tables it comes to publish besides, from the same list. Each form is judged once.
  */
 function createFormsLook(callInputs, attemptState) {
-  const { spec, opts, provision, has, phases, publish, ports } = callInputs;
+  const { spec, opts, provision, has, publish, ports } = callInputs;
   const { featureCtx, owed } = attemptState;
   const notes = ports.formWrites && ports.formWrites.open({ workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env, app: require('../../contract/app-unique-name.js').appUniqueName(spec) });
   const formKey = (table, type, name) => `${lower(table)}|${type}|${lower(name)}`;
@@ -96,7 +109,7 @@ function createFormsLook(callInputs, attemptState) {
       if (typeof opts.warn === 'function') opts.warn(`could not check whether forms have unpublished changes (${clipReason(errMsg(error))}); the build goes on, and a publish of their tables also publishes such changes.`);
       return;
     }
-    const all = rows.map((row) => ({ kind: Number(row.type) === DASHBOARD ? 'dashboard' : 'form', id: lower(row.formid), name: String(row.name), type: Number(row.type), table: lower(row.objecttypecode), version: versionOf(row.versionnumber) }));
+    const all = rows.map((row) => ({ kind: Number(row.type) === DASHBOARD ? 'dashboard' : 'form', id: lower(row.formid), name: String(row.name), type: Number(row.type), table: lower(row.objecttypecode), version: versionOf(row['@odata.etag']) }));
     if (notes) notes.keep(new Set(all.map(({ id }) => id)));
     open = all.filter((row) => (row.kind === 'dashboard' && row.table === 'none' ? !declaredDashboards.has(dashboardNameKey(row.name)) : !declaredForms.has(formKey(row.table, row.type, row.name)) && !made().has(row.table)));
   }
@@ -121,25 +134,19 @@ function createFormsLook(callInputs, attemptState) {
   return {
     notes,
     async first(written) {
-      const app = has('app-shell') ? appJudged(opts.createdTables) : null;
       if (!written.length && !(publish && has('app-shell'))) return [];
       await load();
       if (!open.length) return [];
-      const appId = app && app.id;
-      const mainForms = Object.fromEntries(Object.entries((spec.app && spec.app.mainForms) || {}).map(([table, list]) => [table.toLowerCase(), list]));
-      const sure = new Set(written);
-      // With --publish, the tables whose forms the app holds, or this run's write of it adds, are published before the app (run-publish-app.js publishTablesBeforeApp).
-      if (publish && has('app-shell') && (!appId || existingAppSitemapIsWritten(spec, phases, opts.changedOnly))) for (const table of appWriteTables(spec, mainForms)) sure.add(table);
+      const { tables: sure, appId } = certainTables(callInputs, written);
       const ours = open.filter((row) => sure.has(row.table));
       const perhaps = open.filter((row) => !sure.has(row.table) && (row.table !== 'none' || dashboards.has(dashboardNameKey(row.name))));
-      if (publish && appId && perhaps.length) {
-        const held = await readAppFormChartTables(provision, appId);
+      if (appId && perhaps.length) {
+        const held = await attemptState.appHoldings(appId);
         // An app that cannot be read is published without those tables (the build says so then).
         if (held.ok) ours.push(...perhaps.filter((row) => (row.table === 'none' ? held.formIds.has(row.id) : held.tables.has(row.table))));
       }
       return judge(ours);
     },
-    holds: (table) => !list || open.some((row) => row.table === table),
     async on(tables) {
       await load();
       const wanted = new Set(tables.map(lower));
@@ -166,4 +173,4 @@ function formsWords(found, { before = false } = {}) {
 }
 const formFlag = ({ kind, id }) => authorizeFlag(`publish:${kind}:${id}`);
 
-module.exports = { createFormsLook, formsWords, formFlag };
+module.exports = { createFormsLook, certainTables, formsWords, formFlag, APPROVAL };
