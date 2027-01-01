@@ -1525,8 +1525,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   bound to the entity, so they too are deleted before their table — and each is **deactivated first**,
   because Dataverse refuses to delete an activated process. **Before the first step, `engine/teardown/preflight.js` settles what would
   otherwise be found out half way**, by the same code for the dry run (`preview.js`, `app.teardown.plan`) and the run
-  (`runTeardownSteps`): (1) the solution and the app of the spec's names are asked for `ismanaged`, each on its own and the app in both
-  layers; a managed one refuses the run — deleting a managed solution uninstalls the product with its data (measured live: one that held a
+  (`runTeardownSteps`): (1) the solution and the app of the spec's names are asked for `ismanaged`, each on its own, the app in the
+  saved layer, which has every app; a managed one refuses the run — deleting a managed solution uninstalls the product with its data (measured live: one that held a
   single column of a table took the whole table). The solution step asks once more, in the find it makes anyway, and never deletes a solution
   that it does not read as `ismanaged: false`: managed is a skip, and the run stays `ok`; no answer to it fails the step; (2) on a table that
   STAYS (`existing: true`, not declared, not custom, or managed) no other form is switched on or made the default: a Main form of the spec
@@ -1541,9 +1541,11 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   either** (a default form can be deleted, and no other becomes the default; measured live). When ours is the last one on, Dataverse refuses its
   delete and it goes with its table (`settleDeferredForms`); what it shows is refused as long as it is there, so `last-forms.js`
   puts that, and the tables it is on, after the form's table. Only when no order is left - a sub-grid of a child table needs the relationship,
-  which the form's own table can not go before - is OUR form written with the table's name column alone and published; if its table then stays,
-  the run names it and a build fills it again. **The app that was asked about is the app that is deleted**: its step reads id and `ismanaged`
-  once more in the find it makes anyway, and any other id, `true` or no answer ends the run before its first delete. **A flow whose delete is
+  which the form's own table can not go before - is OUR form written with the table's name column alone and published (`If-Match`; not when it has
+  an unpublished change). If its table then stays, for whatever reason, a stopped run included (`guard.undo`), the form gets its content back, without the
+  controls of what the run had deleted by then, and is published - only while it is still what the run wrote; the run says so, or why not. **The app that was asked about is the app that is deleted**: its step reads id and `ismanaged`
+  once more in the find it makes anyway, and any other id, `true` or no answer ends the run before its first delete; no row
+  there is no absence when the first look saw the app: it is then read by its id, and only its own 404 counts. **A flow whose delete is
   refused is switched on again** only when this run is known to have switched it off and nobody changed it since (`flow-ends.js`): its
   switch-off was answered, and the write is held to the version that answer gave (`If-Match`). Else - no answer, a changed row, off before
   the run - it is left as it is, and the step says what is known and how to switch it on. **A view that came with its table** (`Active <plural>`), which a build adopts

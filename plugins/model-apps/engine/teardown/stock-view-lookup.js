@@ -57,7 +57,7 @@ async function takeLookupOffStockViews(sdk, schemaName, publishes, settle) {
     (publishes.resetSaved || (publishes.resetSaved = new Map())).set(low(id), { name: view.name, fetchxml, layoutxml });
     written.push(id);
     say(publishes, `${plan.column} was taken out of view "${view.name}" of ${plan.table}, which came with the table, so that the lookup can be deleted. It now shows: ${cellsOf(layoutxml).join(', ') || 'no column'}. `
-      + 'If columns are missing there, an early version of this tool replaced them when it built the app; what they were is not known here. Add them in Power Apps');
+      + 'If columns are missing there, an early version of this tool replaced them when it built the app; what they were is not known here. Add them in Power Apps. ' + `The publish of ${plan.table} also puts live what else was changed and not published on the table itself, its columns for example`);
   }
   if (!written.length) return false;
   publishes.owedByTable.set(plan.table, { table: plan.table, type: 'view', id: written[0], views: written, what: `the views of ${plan.table} without ${plan.column}` });

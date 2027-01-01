@@ -18,7 +18,8 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 // disagree with each other (live: up to 3.4 s and 4.6 s), so a question whose answers do is asked again, a few times, before it refuses the run (settled).
 //
 // The answer: { refusal: { step, message } | null, kept: Map(step -> why), notes: Map(step -> { tables }), apps: Set(the ids
-// of the apps that were asked about), useOf (whether something uses a step's part, for last-forms.js), gone: Set(logical names of the tables that a find
+// of the apps that were asked about), useOf and relationshipOf (whether something uses a step's part, and what
+// a relationship is made of, for last-forms.js), gone: Set(logical names of the tables that a find
 // answered for as not there and that the list of tables does not have, which the run takes for gone as if its own find had met it: guarded.js goneTables) }.
 // The steps are the plan's own objects (plan.js planTeardown).
 const { odataFilterLiteral, odataLit } = require('../contract/odata.js');
@@ -109,7 +110,7 @@ async function preflightTeardown(plan, spec, client, { wait = null } = {}) {
   const read = new Map(); // what useOf read of a step's part
   const inventories = new Map(); // the main forms of a table
   const gone = new Set();
-  if (plan.length === 0) return { refusal: null, kept, notes, apps, gone, useOf };
+  if (plan.length === 0) return { refusal: null, kept, notes, apps, gone, useOf, relationshipOf };
   let asking = plan[0]; // the step whose fact is being read, for the refusal
   try {
     if (!client || typeof client.get !== 'function') throw new Unread('whether the app is an installed product', 'this connection can not read it');
@@ -128,7 +129,7 @@ async function preflightTeardown(plan, spec, client, { wait = null } = {}) {
     if (!error || error.unread !== true) throw error;
     return { refusal: { step: asking, message: `${error.message}. Nothing was deleted. Run the teardown again.` }, kept: new Map(), notes: new Map(), apps: new Set(), gone: new Set() };
   }
-  return { refusal: null, kept, notes, apps, gone, useOf };
+  return { refusal: null, kept, notes, apps, gone, useOf, relationshipOf };
 
   // What `ask` answers, asked again while its answers disagree.
   async function settled(ask) {
@@ -291,15 +292,12 @@ async function managedSolution(client, { target }) {
   return rows.some((row) => row.ismanaged) ? `Solution '${target.uniqueName}' is installed here as a managed solution. ${MANAGED_RISK} ${UNINSTALL}` : null;
 }
 
-// In both layers: an app is in the saved one before it is published, and either row may be the one that says it is managed.
-// `apps` is given the id of each.
+// In the saved layer, which has every app, published or not; one with a change that is not published can have a row there for each layer, and any of them may say
+// that it is managed. `apps` is given the id of each.
 async function managedApp(client, { target }, apps) {
-  for (const { layer } of [{ layer: '' }, { layer: SAVED }]) {
-    const rows = await rowsOf(client, `/appmodules${layer}?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq ${odataFilterLiteral(target.uniqueName)}`, `whether app '${target.uniqueName}' is an installed product`, (row) => isId(row.appmoduleid) && isYesNo(row.ismanaged));
-    if (rows.some((row) => row.ismanaged)) return MANAGED_APP(target.uniqueName);
-    for (const row of rows) apps.add(low(row.appmoduleid));
-  }
-  return null;
+  const rows = await rowsOf(client, `/appmodules${SAVED}?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq ${odataFilterLiteral(target.uniqueName)}`, `whether app '${target.uniqueName}' is an installed product`, (row) => isId(row.appmoduleid) && isYesNo(row.ismanaged));
+  for (const row of rows) apps.add(low(row.appmoduleid));
+  return rows.some((row) => row.ismanaged) ? MANAGED_APP(target.uniqueName) : null;
 }
 
 // The id of the app the app step found, or the error that keeps it: only an app that was asked about before the first step (`target.checked`) and still reads as
@@ -311,6 +309,22 @@ function checkedAppId(row, { uniqueName, checked }) {
   if (row.ismanaged !== false) throw kept('the answer does not say whether it is managed');
   if (!checked || !checked.has(low(id))) throw kept(`app '${uniqueName}' (${id}) is not the one that was looked at before the first delete`);
   return id;
+}
+
+// The apps that were asked about before the first step, when the app step's own find has none: one empty answer to a find by name does not make an app that was
+// just seen gone, and what follows would take its parts away. Each is read by its id, in the saved layer, which every app has:
+//   GET /appmodules(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()  ->  200, or 404 { "error": { "code": "0x80040217", "message": "appmodule With Id = ... Does Not Exist" } }
+// Only that 404 is its absence; any other answer ends the run here, before its first delete.
+async function checkedApps(client, { uniqueName, checked }) {
+  const rows = [];
+  for (const id of checked) {
+    const unread = (why) => new Error(`whether app '${uniqueName}' (${id}), which was there before the first delete, still is could not be read (${why}), so it is kept. Nothing was deleted. Run the teardown again`);
+    const { status, body } = await client.get(`/appmodules(${odataGuid(id)})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=appmoduleid,name,appmoduleidunique,ismanaged`).catch((error) => { throw unread(errMsg(error)); });
+    if (status === 404 && low(body && body.error && body.error.code) === '0x80040217') continue;
+    if (status !== 200 || low(body && body.appmoduleid) !== id) throw unread(`HTTP ${status}`);
+    rows.push(body);
+  }
+  return rows;
 }
 
 // Whether a table is proven not to be there: by the list of tables filtered to its name, whole and empty (as guarded.js tableProvenGone asks it). A list that
@@ -454,4 +468,4 @@ function refusedLines(plan, { step, message }, emit) {
 // A run that reads nothing (a dry run with no connection) knows none of it.
 const NOTHING_READ = Object.freeze({ refusal: null, kept: new Map(), notes: new Map(), apps: new Set(), gone: new Set() });
 
-module.exports = { preflightTeardown, refusedLines, flowNote, rowsOf, isFormRow, names, low, SAVED, MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, NOTHING_READ };
+module.exports = { preflightTeardown, refusedLines, flowNote, rowsOf, isFormRow, names, low, SAVED, MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, checkedApps, NOTHING_READ };

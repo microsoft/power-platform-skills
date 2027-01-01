@@ -97,7 +97,7 @@ const { createPageOwnershipRecords } = require('../state/page-ownership-records.
 const { takePorts } = require('../support/required-ports.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../features/app/app-sitemap-dangling.js');
 const { flowEnds } = require('./flow-ends.js');
-const { MANAGED_RISK, MANAGED_SOLUTION, checkedAppId } = require('./preflight.js');
+const { MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, checkedApps } = require('./preflight.js');
 const { guardedHandlers, tableProvenGone, goneTables, findStep, stillGone, foundAfterAll, pinnedFormGone } = require('./guarded.js');
 const { lastForms: lastFormsOf } = require('./last-forms.js');
 const { takeLookupOffStockViews } = require('./stock-view-lookup.js');
@@ -458,7 +458,8 @@ function createTeardownApply(ports) {
       async resolve(sdk, target) {
         // The find the SDK's own resolveArtifact sends, with one column more, as the solution step has it: only an app that was asked about before the first
         // step (`checked`, preflight.js) and still reads as unmanaged is deleted. Anything else ends the run here, before its first delete.
-        const rows = await collectionRows(requestClientOf(sdk), `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique,ismanaged&$filter=uniquename eq ${odataFilterLiteral(target.uniqueName)}&$top=1`, `app '${target.uniqueName}'`);
+        let rows = await collectionRows(requestClientOf(sdk), `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique,ismanaged&$filter=uniquename eq ${odataFilterLiteral(target.uniqueName)}&$top=1`, `app '${target.uniqueName}'`);
+        if (!rows.length && target.checked && target.checked.size) rows = await checkedApps(requestClientOf(sdk), target);
         // `uniqueName` is carried so `confirmAbsent` below can re-query this exact app.
         return rows.map((row) => ({ id: checkedAppId(row, target), name: row.name, appModuleIdUnique: row.appmoduleidunique, uniqueName: target.uniqueName }));
       },
@@ -1420,7 +1421,7 @@ function createTeardownApply(ports) {
     // The tables this run deleted, or found already gone: lower-cased logical names.
     const tablesGone = new Set();
     // What such a form shows waits for its table (last-forms.js); the run around the steps says what became of it (run.js).
-    const lastForms = holder.lastForms = lastFormsOf({ plan, spec, facts, sdk, guard, tablesGone, owe: (table, target) => deferredResetPublishes.owedByTable.set(table, target) });
+    const lastForms = holder.lastForms = lastFormsOf({ plan, spec, facts, sdk, guard, tablesGone, publishes: deferredResetPublishes, settle: settleDeferredResetPublishes });
     const provenGone = goneTables(plan, spec); // of a table whose find failed: whether a read then proved it gone, by logical name (tableProvenGone)
     for (const table of facts.gone) provenGone.set(table, true); // proven before the first step, by the same read (preflight.js goneTable)
     const settleDeferredForms = async () => {

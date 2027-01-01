@@ -356,6 +356,7 @@ function asDataverse(org, more = () => undefined) {
   };
 }
 const asColleague = async (org, set, id, body) => { const { statusCode } = await org.real({ method: 'PATCH', url: `https://contoso.crm.dynamics.com/api/data/v9.0/${set}(${id})`, headers: {}, body: JSON.stringify(body) }); assert.ok(statusCode < 300, String(statusCode)); };
+const publishTable = async (org, name) => { const { statusCode } = await org.real({ method: 'POST', url: 'https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml', headers: {}, body: JSON.stringify({ ParameterXml: `<importexportxml><entities><entity>${name}</entity></entities></importexportxml>` }) }); assert.ok(statusCode < 300, String(statusCode)); };
 const formWrites = (writes) => writes.filter((one) => /^PATCH \/systemforms/.test(one));
 // A parent with a sub-grid of its child, each with a form that is the only one on: neither table can go first.
 const PARENT = {
@@ -373,6 +374,7 @@ for (const both of [true, false]) test(`two tables that hold each other through 
   const ours = mains(world.org, 'contoso_ticket').find((form) => form.name === 'Desk ticket').formid;
   // The form as a maker of another language has it: what is written keeps to that language.
   await asColleague(world.org, 'systemforms', ours, { formxml: mains(world.org, 'contoso_ticket').find((form) => form.formid === ours).formxml.replace(/languagecode="1033"/g, 'languagecode="1031"') });
+  await publishTable(world.org, 'contoso_ticket');
   asDataverse(world.org);
   const { result, writes } = await teardown(world);
   assert.equal(result.ok, true, JSON.stringify(result.errors));
@@ -412,8 +414,15 @@ test('what the only form that is on shows of another table goes after its table,
   assert.equal(world.org.find('solutions', (one) => one.uniquename === 'ContosoDesk').length, 0);
 });
 
-test('a colleague\'s form that is off is never switched on, also when the table is then refused; our emptied form is named', async () => {
-  const world = await built(specOf(PARENT));
+const contentsOf = async (org, id) => { const out = []; for (const layer of ['/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()', '']) out.push(...JSON.parse((await org.real({ method: 'GET', url: `https://contoso.crm.dynamics.com/api/data/v9.0/systemforms${layer}?$select=formid,formxml&$filter=formid eq ${id}`, headers: {} })).body).value.map((row) => row.formxml)); return out; };
+test('a colleague\'s form that is off is never switched on, also when the table is then refused; our emptied form gets its content back', async () => {
+  const world = await built(specOf({
+    ...PARENT,
+    webResources: [{ name: 'contoso_desk.js', displayName: 'Desk', type: 'js', content: 'var Desk={on:function(c){}};' }],
+    forms: PARENT.forms.map((form, i) => (i ? form : { ...form, events: [{ event: 'onload', library: 'contoso_desk.js', function: 'Desk.on' }] })),
+  }));
+  const ours = mains(world.org, 'contoso_ticket').find((form) => form.name === 'Desk ticket').formid;
+  const content = await contentsOf(world.org, ours);
   world.org.seedRow('systemforms', { objecttypecode: 'contoso_ticket', type: 2, name: 'Colleague', formactivationstate: 0, isdefault: false, formxml: '<form/>', ismanaged: false }, { published: true });
   const before = stateOf(world.org, 'contoso_ticket');
   asDataverse(world.org, (req) => (req.method === 'DELETE' && at(req).startsWith("/EntityDefinitions(LogicalName='contoso_ticket')") ? json(IN_USE, 400) : undefined));
@@ -421,13 +430,39 @@ test('a colleague\'s form that is off is never switched on, also when the table 
   assert.equal(result.ok, false);
   assert.ok(!writes.some((one) => /formactivationstate|isdefault/.test(one)), formWrites(writes).join('\n'));
   assert.deepEqual(stateOf(world.org, 'contoso_ticket'), before);
-  assert.match(text, /form "Desk ticket" of contoso_ticket was emptied .*the table stays.*[Bb]uild the app again/);
-  // What it says of a build is so, and a teardown after that goes through.
+  assert.match(text, /form "Desk ticket" of contoso_ticket was emptied .*the table stays\. Its content was put back and published, but for what this run has deleted of what it showed; a build puts that back/);
+  assert.match(text, /web resource contoso_desk\.js \(kept \u2014 form "Desk ticket" of contoso_ticket stays and uses it\)/);
+  assert.equal(world.org.find('webresourceset', (one) => one.name === 'contoso_desk.js').length, 1);
+  // All of it but the sub-grid, whose view and relationship are gone by then, saved and published.
+  const bare = content[0].replace(/<control\s(?:[^>]*?\/>|[\s\S]*?<\/control>)/gi, (control) => (/<ViewId>/i.test(control) ? '' : control));
+  assert.notEqual(bare, content[0]);
+  assert.deepEqual(await contentsOf(world.org, ours), [bare, bare]);
+  // A build after that goes through.
   world.org.answer = null;
   const again = (await world.harness.build(world.spec, {})).result;
   assert.equal(again.ok, true, JSON.stringify(again.errors || again.error));
   const notes = world.org.find('savedqueries', (view) => view.name === 'Open notes')[0].savedqueryid;
   assert.ok(mains(world.org, 'contoso_ticket').find((form) => form.name === 'Desk ticket').formxml.toLowerCase().includes(notes));
+});
+
+const TICKET = (req) => req.method === 'DELETE' && at(req).startsWith("/EntityDefinitions(LogicalName='contoso_ticket')");
+for (const [what, arrange, says, kept] of [
+  ['somebody changed the emptied form meanwhile: it is left as it is', (org, ours) => async (req) => { if (!TICKET(req)) return undefined; await asColleague(org, 'systemforms', ours, { formxml: '<form><tabs><!-- theirs --></tabs></form>' }); return json(IN_USE, 400); }, /was emptied .*could NOT be put back \(it is no longer as this teardown left it, so it is left as it is\)/, (now) => /theirs/.test(now[0])],
+  ['the emptying got no answer, and had been done', (org) => { let lost = false; return async (req, real) => { if (TICKET(req)) return json(IN_USE, 400); if (lost || req.method !== 'PATCH' || !at(req).startsWith('/systemforms(')) return undefined; lost = true; await real(); throw new Error('socket hang up'); }; }, /was emptied .*Its content was put back and published/, (now, before) => now[0] === before[0] && now[1] === before[1]],
+  ['the form had a change that is not published: it is not emptied', (org, ours) => asColleague(org, 'systemforms', ours, { formxml: mains(org, 'contoso_ticket').find((form) => form.formid === ours).formxml.replace('Notes', 'Our notes') }).then(() => (req) => (TICKET(req) ? json(IN_USE, 400) : undefined)), /could not be emptied \(it has a change that is saved and not published\)/, (now, before) => now[0] === before[0] && now[1] === before[1]],
+  ['somebody published a change just before the emptying: nothing is written', (org, ours) => { let first = true; return async (req) => { if (TICKET(req)) return json(IN_USE, 400); if (!first || req.method !== 'PATCH' || !at(req).startsWith('/systemforms(')) return undefined; first = false; await asColleague(org, 'systemforms', ours, { formxml: '<form><tabs><!-- theirs --></tabs></form>' }); await publishTable(org, 'contoso_ticket'); return undefined; }; }, /could not be emptied \(somebody changed it meanwhile\)/, (now) => now.every((xml) => /theirs/.test(xml))],
+  ['putting it back is refused', () => { let n = 0; return (req) => { if (TICKET(req)) return json(IN_USE, 400); return req.method === 'PATCH' && at(req).startsWith('/systemforms(') && (n += 1) === 2 ? json({ error: { code: '0x80040220', message: 'missing prvWriteForm' } }, 403) : undefined; }; }, /was emptied .*could NOT be put back \(missing prvWriteForm\): look at it in Power Apps, or build the app again/, () => true],
+]) test(`an emptied form whose table stays - ${what}`, async () => {
+  const world = await built(specOf(PARENT));
+  const ours = mains(world.org, 'contoso_ticket').find((form) => form.name === 'Desk ticket').formid;
+  const answer = await arrange(world.org, ours);
+  const before = await contentsOf(world.org, ours);
+  asDataverse(world.org, answer);
+  const { result, text } = await teardown(world);
+  assert.equal(result.ok, false);
+  assert.match(text, says);
+  const now = await contentsOf(world.org, ours);
+  assert.ok(kept(now, before), now.join('\n'));
 });
 
 test('when Dataverse refuses to empty our own form, no other form is written for it, and the run says what to do', async () => {
@@ -552,6 +587,29 @@ test('the app that was looked at before the first delete is the app that is dele
       assert.equal(result.ok, false);
       assert.deepEqual(writes, []);
       assert.match(result.errors[0].message, says);
+    });
+  }
+});
+
+test('an empty find does not make an app that was just seen gone: it is asked for by its id', async (t) => {
+  const isStepFind = (req) => req.method === 'GET' && /^\/appmodules\/[^?]*\?\$select=[^&]*appmoduleidunique,ismanaged/.test(at(req)) && /uniquename eq 'contoso_desk'/.test(at(req));
+  const isExact = (req) => req.method === 'GET' && /^\/appmodules\([0-9a-f-]{36}\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)/.test(at(req)) && /ismanaged/.test(at(req));
+  for (const [what, exact, ok, appLeft] of [
+    ['it is there, and is deleted by that id', null, true, 0],
+    ['its own 404: it is gone, and the run goes on', () => json({ error: { code: '0x80040217', message: 'appmodule With Id = x Does Not Exist' } }, 404), true, 1],
+    ['another 404 is no proof', () => json({ error: { code: '0x80060888', message: 'Resource not found' } }, 404), false, 1],
+    ['it can not be read', () => json({ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, 500), false, 1],
+  ]) {
+    await t.test(what, async () => {
+      const world = await built(specOf());
+      world.org.answer = (req) => (isStepFind(req) ? json({ value: [] }) : exact && isExact(req) ? exact() : undefined);
+      const { result, writes } = await teardown(world);
+      assert.equal(result.ok, ok, JSON.stringify(result.errors));
+      assert.equal(world.org.find('appmodules', (one) => one.uniquename === 'contoso_desk').length, appLeft);
+      if (!ok) {
+        assert.deepEqual(writes, []);
+        assert.match(result.errors[0].message, /which was there before the first delete, still is could not be read .*Nothing was deleted/);
+      }
     });
   }
 });
