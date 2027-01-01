@@ -224,7 +224,7 @@ function createDashboardPlainPublication(ports) {
    *   create(dash, artId, push)        the guarded create, its publication and its solution add; answers the id
    *   leftover()                       [label, hold] for entries whose name the spec no longer has
    */
-  function openPlainDashboardPublication({ workspaceDir, environment, appUniqueName, solutionUniqueName, barrier, dataverse, warn, markIncomplete, settle, buildLease, leaseOk = () => false, recordLease, creations, members, add, ordinary, retained } = {}) {
+  function openPlainDashboardPublication({ workspaceDir, environment, appUniqueName, solutionUniqueName, barrier, dataverse, warn, markIncomplete, settle, buildLease, leaseOk = () => false, recordLease, creations, members, add, ordinary, retained, beforePublish = null } = {}) {
     const invocation = invocationOf(buildLease);
     const journal = (0, dashboardJournal.openDashboardJournal)({ workspaceDir, environment, appUniqueName, solutionUniqueName, revoked: invocation.revoked, leaseOk, recordLease });
     const gated = () => Boolean(barrier) && typeof barrier.pinCreate === 'function' && typeof barrier.gatesTransport === 'function' && barrier.gatesTransport();
@@ -356,6 +356,7 @@ function createDashboardPlainPublication(ports) {
       return ordinary.publication(sel).permit(args, (child) => postPublishXml(ordinary.dataverseOf(child), xml));
     };
     async function publish(e) {
+      if (beforePublish) await beforePublish(e.id); // the publish of one dashboard puts every other one live too: the build looks at those first, and may stop here
       const scope = { type: 'dashboard', id: e.id };
       const token = ordinary !== undefined ? `dashboard-plain-publication:${e.id}#${invocation.ordinary = (invocation.ordinary || 0) + 1}` : `dashboard-plain-publication:${e.id}`;
       let dispatched = false;

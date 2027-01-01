@@ -25,7 +25,7 @@ const specOf = ({ fields = ['contoso_name', 'contoso_city'], note = false, table
 const WIDER = { fields: ['contoso_name', 'contoso_city', 'contoso_note'], note: true };
 const jsonOf = (answer) => (typeof answer.body === 'string' ? JSON.parse(answer.body) : answer.body);
 const refusedPublish = { statusCode: 403, headers: { 'content-type': 'application/json' }, body: { error: { code: '0x80040220', message: 'This account may not publish.' } } };
-// The service stores form XML in words of its own: here, a tab's and a section's attributes in another order.
+// The service stores form XML in words of its own (a dashboard's create is proved by what it reads back, so only a form's here): a tab's and a section's attributes in another order.
 const inItsOwnWords = (xml) => xml.replace(/<(tab|section) (id="[^"]*") (name="[^"]*")/g, '<$1 $3 $2');
 // Ends the process it is loaded into once the folder it runs in holds the file `die`: a build killed while it waits for an answer.
 const PROBE = "setInterval(() => { if (require('node:fs').existsSync('die')) process.kill(process.pid, 'SIGKILL'); }, 10).unref();";
@@ -33,19 +33,20 @@ const PROBE = "setInterval(() => { if (require('node:fs').existsSync('die')) pro
 /**
  * The run of `after` over the app built from `first`. `middle`: a spec the same workspace builds in between, by a run that stops: every publish of it is refused, or, with `killed`, its
  * process dies right after the form was written, as its next write (the default form) was applied and not answered. `between(edit, run)` then acts: `edit(name, patch)` saves a form, as anybody's hand does, and `edit.publish()` puts all live.
+ * `first: null`: there is no earlier build but that one. `meanwhile(org, at)` acts right after that run's first change of a form was applied, before it is answered.
  * `answer(request, org, at)` answers for the service in the measured run.
  */
-async function rebuild(after, { first = specOf(), middle = null, killed = false, between = null, more = [], answer = () => undefined, plugin, middlePlugin } = {}) {
+async function rebuild(after, { first = specOf(), middle = null, killed = false, meanwhile = null, between = null, more = [], answer = () => undefined, plugin, middlePlugin } = {}) {
   const command = (spec, flags = [], publish = true) => (run) => {
     fs.writeFileSync(path.join(run, 'app', 'app-spec.json'), JSON.stringify(spec));
     return ['--env', ENV, '--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--workspace', path.join(run, 'workspace'), '--apply', ...(publish ? ['--publish'] : []), ...flags];
   };
   const root = makeTempDir('unpublished-forms-');
   fs.writeFileSync(path.join(root, 'probe.js'), PROBE);
-  let stage = 'first';
+  let stage = first ? 'first' : 'middle';
   const sent = [];
-  const built = { script: 'build-model-app.js', args: command(first) };
-  const stopped = middle && { script: 'build-model-app.js', stops: true, args: (run) => { stage = 'middle'; stopped.run = run; return command(middle)(run); }, setup: built };
+  const built = first && { script: 'build-model-app.js', args: command(first) };
+  const stopped = middle && { script: 'build-model-app.js', stops: true, args: (run) => { stage = 'middle'; stopped.run = run; return command(middle)(run); }, ...(first ? { setup: built } : {}) };
   const result = await measure({
     command: { name: 'unpublished-forms', script: 'build-model-app.js', setup: stopped || built, args: command(after, more) },
     input: 'small', root, traceGc: false, closeStdin: true, timeoutMs: 120000, setupNodeFlags: ['--require', path.join(root, 'probe.js')],
@@ -61,13 +62,14 @@ async function rebuild(after, { first = specOf(), middle = null, killed = false,
       if (between) await between(edit, run);
       stage = 'measured';
     },
-    inspect: ({ run }) => ({
+    inspect: ({ run }) => ({ 
       code: fs.readFileSync(path.join(run, 'workspace', 'build-log.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line).code).filter(Boolean).pop(),
       notes: fs.readdirSync(path.join(run, 'workspace')).filter((name) => name.startsWith('form-writes.')),
     }),
     answer: async (request, org) => {
       const at = decodeURIComponent(new URL(request.url, ENV).pathname + new URL(request.url, ENV).search).replace(/^\/api\/data\/v9\.\d/, '');
       if (stage === 'middle') {
+        if (meanwhile && request.method === 'PATCH' && /^\/systemforms\(/.test(at) && /formxml/.test(String(request.body))) { const whole = await org.request(request); const act = meanwhile; meanwhile = null; await act(org, at.replace(/\?.*$/, '')); return whole; }
         if (/PublishXml/.test(at)) return refusedPublish;
         if (killed && request.method === 'PATCH' && /^\/systemforms\(/.test(at) && /isdefault/.test(String(request.body))) { await org.request(request); fs.writeFileSync(path.join(stopped.run, 'die'), ''); return new Promise(() => {}); }
       }
@@ -79,7 +81,7 @@ async function rebuild(after, { first = specOf(), middle = null, killed = false,
       const whole = await org.request(request);
       if (stage === 'first' || request.method !== 'GET' || !/^\/systemforms/.test(at) || whole.statusCode !== 200) return whole;
       const body = jsonOf(whole);
-      for (const row of Array.isArray(body.value) ? body.value : [body]) if (typeof row.formxml === 'string') row.formxml = inItsOwnWords(row.formxml);
+      for (const row of Array.isArray(body.value) ? body.value : [body]) if (typeof row.formxml === 'string' && Number(row.type) !== 0) row.formxml = inItsOwnWords(row.formxml);
       return { ...whole, body };
     },
     ...(plugin ? { plugin } : {}),
@@ -88,10 +90,10 @@ async function rebuild(after, { first = specOf(), middle = null, killed = false,
   return { status: result.status, said: `${result.stderr}\n${result.stdout}`, error: result.stderr, sent, writes, ...result.inspected,
     lists: sent.filter((r) => r.at === LIST).length, published: (table = TABLE) => sent.filter((r) => /PublishXml/.test(r.at) && r.body.includes(`<entity>${table}</entity>`)).length,
     // The reads that compare one form in its two layers.
-    compared: sent.filter((r) => r.method === 'GET' && /^\/systemforms\([^)]{36}\)/.test(r.at) && r.at.endsWith('$select=formid,name,formxml,formactivationstate,type,objecttypecode,componentstate')).length };
+    compared: sent.filter((r) => r.method === 'GET' && /^\/systemforms\([^)]{36}\)/.test(r.at) && r.at.endsWith('$select=formid,name,description,formxml,formactivationstate,type,objecttypecode,componentstate')).length };
 }
 const passes = (run, what) => assert.equal(run.status, 0, `${what || ''} ${run.said.slice(-1800)}`);
-const stops = (run, what) => { assert.deepEqual([run.status, run.code], [1, 'unpublished-form-changes'], `${what || ''} ${run.said.slice(-1800)}`); assert.deepEqual(run.writes, [], 'nothing was written'); };
+const stops = (run, what) => { assert.deepEqual([run.status, run.code], [1, 'unpublished-form-changes'], `${what || ''} ${run.said.slice(-1800)}`); assert.deepEqual(run.writes, [], 'nothing was written'); assert.doesNotMatch(run.said, /was not published/, 'and no line says what was not published'); };
 const printedFlags = (said) => {
   const lines = said.split('\n').filter((line) => /^\s*--authorize /.test(line));
   assert.ok(new Set(lines).size <= 1, 'one line holds them all');
@@ -149,12 +151,32 @@ test('a run that publishes no table asks nothing about its forms; one that comes
   assert.match(defined.error, /so it stopped before that\. They may be your own/);
 });
 
-test('a changed dashboard of the app is named as one', async () => {
+const reshaped = (row) => ({ formxml: row.formxml.replace('<form', '<form headerdensity="HighWithControls"') });
+const more = (spec, ...names) => ({ ...spec, dashboards: [...spec.dashboards, ...names.map((name) => ({ ...spec.dashboards[0], name }))] });
+test('a changed dashboard of the spec stops only a build that publishes a dashboard, which puts every one live; a publish of the tables and the app puts none live', async () => {
   const spec = specOf({ dashboard: true });
-  const stopped = await rebuild(spec, { first: spec, between: (edit) => edit('Operations', (row) => ({ formxml: row.formxml.replace('<form', '<form headerdensity="HighWithControls"') })) });
+  const without = await rebuild(spec, { first: spec, between: (edit) => edit('Operations', reshaped) });
+  passes(without, 'this build publishes no dashboard');
+  assert.ok(without.published() > 0);
+  let id;
+  const stopped = await rebuild(more(spec, 'Sales'), { first: spec, between: async (edit) => { id = await edit('Operations', reshaped); } });
   stops(stopped);
-  assert.match(stopped.error, /dashboard "Operations" has unpublished changes: saved, and not published\. This build publishes the app,/);
-  assert.match(printedFlags(stopped.error)[1], /^publish:dashboard:/);
+  assert.match(stopped.error, /dashboard "Operations" has unpublished changes: saved, and not published\. This build publishes a dashboard, which would put them live, so it stopped before it wrote anything\. Dataverse publishes every dashboard when one is published\./);
+  assert.deepEqual(printedFlags(stopped.error), ['--authorize', `publish:dashboard:${id}`]);
+});
+
+test('other dashboards with unpublished changes are named once before a dashboard is published, ten at most, and stop nothing', async () => {
+  const spec = specOf({ dashboard: true });
+  const others = Array.from({ length: 12 }, (_, at) => `Board ${String(at + 1).padStart(2, '0')}`);
+  const named = await rebuild(more(spec, 'Sales', 'Service'), { first: more(spec, ...others), between: async (edit) => { for (const name of others) await edit(name, reshaped); }, more: ['--allow-destructive'] });
+  passes(named);
+  const said = named.error.split('Dataverse publishes every dashboard of the environment when one is published');
+  assert.equal(said.length, 2, 'once');
+  assert.match(said[1], /also publishes what is saved and not published in "Board 01", (?:"Board \d\d", ){8}"Board \d\d" and 2 more\./);
+  assert.equal(named.lists, 1, 'from the one list');
+  const unread = await rebuild(more(spec, 'Sales'), { first: spec, answer: async (request, org, at) => (at === LIST ? { statusCode: 403, headers: { 'content-type': 'application/json' }, body: { error: { code: '0x80040220', message: 'Not allowed.' } } } : undefined) });
+  passes(unread, 'unread');
+  assert.equal(unread.error.split('could not check whether forms and dashboards have unpublished changes').length, 2, 'once');
 });
 
 test('a form and a view with unpublished changes are one message with one line that accepts both', async () => {
@@ -178,7 +200,7 @@ test('what this workspace\'s own build wrote on a form and did not publish is fi
     const next = await rebuild(specOf(WIDER), { middle: specOf(WIDER), killed });
     passes(next, killed ? 'killed' : 'stopped');
     assert.ok(next.published() > 0);
-    assert.equal(next.compared, killed ? 2 : 0, 'a version read back after the write needs no comparison');
+    assert.equal(next.compared, 2, 'by what it sent, compared with both layers');
     const touched = await rebuild(specOf(WIDER), { middle: specOf(WIDER), killed, between: (edit) => edit('Order main', caption) });
     stops(touched, 'and changed by a hand since');
   }
@@ -194,7 +216,7 @@ test('a workspace an older version left half done holds no note of its form writ
 test('a list of forms that cannot be read stops nothing, and is said', async () => {
   const failed = await rebuild(specOf(), { answer: async (request, org, at) => (at === LIST ? { statusCode: 403, headers: { 'content-type': 'application/json' }, body: { error: { code: '0x80040220', message: 'Not allowed.' } } } : undefined) });
   passes(failed);
-  assert.match(failed.said, /could not check whether forms have unpublished changes \(the saved forms: HTTP 403: Not allowed\.\); the build goes on/);
+  assert.match(failed.said, /could not check whether forms and dashboards have unpublished changes \(the saved forms: HTTP 403: Not allowed\.\); the build goes on/);
 });
 
 test('a declared chart or view the service would not write over, since somebody changed it meanwhile, holds its table: their change is not published', async () => {
@@ -217,4 +239,39 @@ test('a tab label the App Spec names is put back, and only then a line says so',
   const same = await rebuild(spec, { first: spec });
   passes(same);
   assert.doesNotMatch(same.said, /the tab label/);
+});
+
+test('somebody\'s save between this build\'s write and its read-back is that somebody\'s, not the build\'s', async () => {
+  const renamed = async (org, at) => { const answer = await org.request({ method: 'PATCH', url: `${ENV}/api/data/v9.0${at}`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Order theirs' }) }); assert.ok(answer.statusCode < 300); };
+  const stopped = await rebuild(specOf(WIDER), { middle: specOf(WIDER), meanwhile: renamed });
+  stops(stopped);
+  assert.match(stopped.error, /form "Order theirs" \(published as "Order main"\)/);
+});
+
+test('a new description alone is an unpublished change', async () => {
+  stops(await rebuild(specOf(), { between: (edit) => edit('Information', { description: 'Half a sentence' }) }));
+});
+
+test('a first build killed before its publish meets its own forms without a question, made the default form or not', async () => {
+  const next = await rebuild(specOf(WIDER), { first: null, middle: specOf(WIDER), killed: true, more: ['--allow-destructive'] });
+  passes(next);
+  assert.ok(next.published() > 0);
+});
+
+// Declared forms: their own settlement stops at a saved change it did not make, where it comes first. A publish before it, or a form it is not bound to, is the look's.
+const declared = (spec, more = {}) => ({ ...spec, forms: spec.forms.map((form) => ({ ...form, reconcile: 'declared' })), ...more });
+const fresh = (edit, run) => { for (const name of fs.readdirSync(path.join(run, 'workspace'))) if (name !== 'build-log.jsonl') fs.rmSync(path.join(run, 'workspace', name), { recursive: true, force: true }); };
+test('a declared form is left to its own settlement only where that judges the change before the table is published', async () => {
+  const spec = declared(specOf({ tab: 'Work' }));
+  const own = await rebuild(spec, { first: spec, between: (edit) => edit('Order main', caption) });
+  assert.equal(own.status, 1);
+  assert.match(own.said, /has a saved change this build did not make/, 'its own settlement says it');
+  assert.equal(own.published(), 0);
+  const deactivated = await rebuild(spec, { first: spec, between: (edit) => edit('Order main', { formactivationstate: 0 }) });
+  stops(deactivated, 'no settlement compares whether a form is active');
+  const defined = declared(specOf({ tab: 'Work', table: { duplicateDetectionEnabled: true } }));
+  for (const between of [(edit) => edit('Order main', caption), async (edit, run) => { await edit('Order main', caption); fresh(edit, run); }]) {
+    const data = await rebuild(defined, { first: spec, between, more: ['--stage', 'data'] });
+    assert.deepEqual([data.status, data.code, data.published()], [1, 'unpublished-form-changes', 0], data.said.slice(-1500));
+  }
 });

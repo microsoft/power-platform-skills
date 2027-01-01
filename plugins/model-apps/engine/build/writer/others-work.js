@@ -107,10 +107,14 @@ function unpublishedWords(found) {
   flags: changed.map(({ kind, key, id }) => authorizeFlag(key ? `adopt:${kind}:${key}` : `publish:${kind}:${id}`)) };
 }
 
-// The stop for what was found before the run published it: forms by `forms.hold`, views and charts here. `before`: nothing was written yet.
-function unpublishedHalt({ found, forms, pending, phase, before, barrier }) {
-  for (const { kind, name, table } of found) barrier.block(table, `${kind} "${name}" ${OTHERS_CHANGE}`);
-  forms.hold(pending);
+// The stop for what was found before the run published it: forms by `forms.hold`, views and charts here. `first`: the look before the first write. Then nothing was saved, so there is nothing to
+// hold and no table to say was not published - unless an earlier attempt of this build wrote something, whose clean-up must not publish these.
+function unpublishedHalt({ found, forms, pending, phase, first, owed }) {
+  const before = Boolean(first) && !owed.tables.size && !owed.carriedIn;
+  if (!before) {
+    for (const { kind, name, table } of found) owed.barrier.block(table, `${kind} "${name}" ${OTHERS_CHANGE}`);
+    forms.hold(pending);
+  }
   const views = found.length ? unpublishedWords(found) : { text: '', flags: [] };
   const flags = [...pending.map(formFlag), ...views.flags];
   const texts = [...(pending.length ? [`${formsWords(pending, { before })} To go on, publish or undo them in Power Apps, and run the same command again.`] : []), ...(views.text ? [`${pending.length ? 'Also, ' : ''}${views.text}`] : [])];
@@ -123,7 +127,7 @@ function unpublishedHalt({ found, forms, pending, phase, before, barrier }) {
 /**
  * The run's look at tables before it writes or publishes them: `look(tables, phase)` answers a promise that resolves, or stops the build - or nothing when there is nothing to wait
  * for, so that a publish with no such table goes out in the turn it always did. A table is asked of once, whoever asks first. `look.first()` is the one before the run's first write: of
- * the forms, and, when it found one, of the views and charts too, so that the maker is asked once; `look.beforeViews()` the one of everything this run is certain to publish. `look.notes` keeps what this run writes on forms.
+ * the forms, and, when it found one, of the views and charts too, so that the maker is asked once; `look.beforeViews()` the one of everything this run is certain to publish; `look.beforeDashboard(id)` the one before a dashboard is published. `look.notes` keeps what this run writes on forms.
  */
 function createOthersLook(callInputs, attemptState) {
   const { spec, opts, provision } = callInputs;
@@ -180,9 +184,9 @@ function createOthersLook(callInputs, attemptState) {
     return found;
   }
   async function read(tables, phase) {
-    const pending = await forms.on(tables);
+    const pending = await forms.on(tables, phase);
     const found = await findViews(tables, phase);
-    if (found.length || pending.length) throw unpublishedHalt({ found, forms, pending, phase, barrier: owed.barrier });
+    if (found.length || pending.length) throw unpublishedHalt({ found, forms, pending, phase, owed });
   }
   // The tables this run is certain to publish: those known without a request, and those the app holds a form or chart of (`held`), when that could be read.
   async function publishedTables() {
@@ -197,7 +201,12 @@ function createOthersLook(callInputs, attemptState) {
     const { tables, held } = await publishedTables();
     const there = [...new Set([...held, ...pending.map(({ table }) => table).filter((table) => table !== 'none')])];
     const found = await findViews([...new Set([...tables, ...there])], 'data-model', there);
-    throw unpublishedHalt({ found, forms, pending, phase: 'solution', before: true, barrier: owed.barrier });
+    throw unpublishedHalt({ found, forms, pending, phase: 'solution', first: true, owed });
+  }
+  // Right before this run publishes the dashboard `id`, which puts every other one live too.
+  async function beforeDashboard(id) {
+    const pending = await forms.dashboards(id);
+    if (pending.length) throw unpublishedHalt({ found: [], forms, pending, phase: 'dashboards', owed });
   }
   // Before any view is written: all this run is certain to publish, in one read per kind. Nothing is read when it is certain of nothing.
   async function beforeViews() {
@@ -216,7 +225,7 @@ function createOthersLook(callInputs, attemptState) {
     }
     return Promise.all([...new Set(mine.map((table) => asked.get(table)))]).then(() => undefined);
   };
-  return Object.assign(look, { first, beforeViews, notes: forms.notes });
+  return Object.assign(look, { first, beforeViews, beforeDashboard, notes: forms.notes });
 }
 
 // The run's judge of one existing row: `(kind, id, def) -> null | words`, over the attempt's shared state. The app and each table are read once for the run, and only for a row in doubt.

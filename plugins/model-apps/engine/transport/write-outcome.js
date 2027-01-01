@@ -240,42 +240,40 @@ function refusedWrite(refusals, sent, verb, args, send) {
   if (!ONE_WRITE.test(String(args[0])) || (/\/systemforms(?:\?|$)/.test(args[0]) && String(args[1]?.type) === '0') || !retry.hasNewMetadata()) return sent;
   return Promise.resolve(sent).then((answer) => (refusals.retry === retry && answer && answer.status === 400 && !(NOT_READY in Object(answer.body)) ? retry.later(answer, verb, args, send, refusals.copyOf) : answer));
 }
-// A write of a form that exists, and a read of its saved layer, told to what the build gave the session for them (`refusals.formNotes`: state/form-writes.js). A write is noted before it
-// leaves, so that a build killed at any point of it is known by it, and the note is taken back when the service refused the write. Where the build then reads the row back, the version of
-// the saved row is noted too: the write's own answer names the published row's. A request handed on by one view of a session to another is heard twice and noted once.
-const ONE_FORM = /\/systemforms\(([0-9a-f-]{36})\)(?:\?.*)?$/i;
-const SAVED_FORM = /\/systemforms\(([0-9a-f-]{36})\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)/i;
+// A write of a form or dashboard, told to what the build gave the session for them (`refusals.formNotes`: state/form-writes.js). It is noted before it leaves, so that a build killed at any
+// point of it is known by it, and the note is taken back when the service refused the write. A create whose body names no id is noted once its answer does. A request handed on by one view of a
+// session to another is heard twice and noted once.
+const ONE_FORM = /\/systemforms(?:\(([0-9a-f-]{36})\))?(?:\?.*)?$/i;
 const succeeded = (answer) => Boolean(answer) && answer.status >= 200 && answer.status < 300;
+const bareId = (value) => String(value || '').replace(/[{}]/g, '').toLowerCase();
+// The id of a row just made, from the answer: its key where a representation was asked for, else the header `OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(<id>)`.
+function madeForm(answer) {
+  const headers = Object(answer.headers);
+  return bareId(Object(answer.body).formid || (/\(([0-9a-f-]{36})\)$/i.exec(String(headers['odata-entityid'] || headers['OData-EntityId'])) || [])[1]);
+}
 function notedForm(refusals, verb, args, send) {
   const notes = refusals.formNotes;
-  const named = notes && (verb === 'patch' ? ONE_FORM : verb === 'get' ? SAVED_FORM : null)?.exec(String(args[0]));
-  if (!named) return send();
-  const id = named[1].toLowerCase();
-  const before = notes.lastOf(id);
-  if (verb === 'get') {
-    if (!before || !before.taken || before.saved) return send();
-    const read = send();
-    Promise.resolve(read).then((answer) => { const version = succeeded(answer) && Object(answer.body)['@odata.etag']; if (typeof version === 'string' && version) notes.saved(before, version); }, () => {});
-    return read;
-  }
+  const named = notes && (verb === 'patch' || verb === 'post') ? ONE_FORM.exec(String(args[0])) : null;
+  if (!named || Boolean(named[1]) !== (verb === 'patch')) return send();
   let body = args[1];
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { return send(); } }
+  const id = bareId(named[1] || Object(body).formid);
+  if (!id) {
+    const made = send();
+    Promise.resolve(made).then((answer) => { if (succeeded(answer)) notes.sending(madeForm(answer), body); }, () => {});
+    return made;
+  }
+  const before = notes.lastOf(id);
   const text = JSON.stringify(body);
   if (before && !before.answered && before.text === text) return send();
   const note = notes.sending(id, body);
-  if (!note) {
-    // A write of something else - the default form - moves the saved row's version as well: the next read back of it is this build's own again.
-    const sent = send();
-    if (before) Promise.resolve(sent).then((answer) => { if (succeeded(answer)) before.saved = false; }, () => {});
-    return sent;
-  }
+  if (!note) return send();
   note.text = text;
   const sent = send();
   Promise.resolve(sent).then((answer) => {
     note.answered = true;
-    note.taken = succeeded(answer);
     // What a 408, a 429 or a 5xx leaves open may have been applied: the note stays, and the next build looks whether the form says it.
-    if (!note.taken && answer && answer.status >= 400 && answer.status < 500 && answer.status !== 408 && answer.status !== 429) notes.refused(note);
+    if (answer && answer.status >= 400 && answer.status < 500 && answer.status !== 408 && answer.status !== 429) notes.refused(note);
   }, () => { note.answered = true; });
   return sent;
 }

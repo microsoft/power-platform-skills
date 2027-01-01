@@ -852,13 +852,14 @@ one the spec names, `publish:view:<view id>` or `publish:chart:<chart id>` for a
 changes are never asked about.
 
 **Unpublished changes of a form.** Publishing a table also publishes what anyone saved on its forms and did
-not publish, forms the spec does not name included, and publishing the app does the same for its dashboards.
-A build that would publish such a change stops before it writes anything and names the form or dashboard
-(`unpublished-form-changes`). Power Apps does not say who saved it, so it may be your own, or what an
+not publish, forms the spec does not name included. A build that would publish such a change stops before it
+writes anything and names the form (`unpublished-form-changes`). Publishing one dashboard publishes the saved
+changes of every dashboard in the environment: a build that makes or changes a dashboard stops the same way at
+a changed dashboard of the spec, and names the others in a warning before it publishes. Power Apps does not say who saved it, so it may be your own, or what an
 earlier build left when it stopped. Publish or undo it in Power Apps, or accept it with the key the build
 prints, `--authorize publish:form:<form id>` or `publish:dashboard:<dashboard id>`. A change that was undone,
-and a form this workspace's own stopped build wrote, are not asked about. A declared form or dashboard
-keeps the rules of its own section below. A build without prompts stops the same way.
+and a form this workspace's own stopped build wrote, are not asked about. A declared form that this workspace
+manages keeps the rules of its own section below. A build without prompts stops the same way.
 
 Declared upkeep of web resources is described with `webResources[]` above, of form layouts with
 `forms[].reconcile` below, of dashboards with `dashboards[].reconcile` below, and of business rules with

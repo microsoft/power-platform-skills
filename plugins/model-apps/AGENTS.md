@@ -4225,18 +4225,26 @@ from the sign-in check, so it costs no request; without it nothing is asked, and
 
 ### A form with unpublished changes
 
-A form saved and not published goes live with its table's publish, or the app's, whoever saved it and whether or not the spec names it. The platform names no account for a saved form, so
+A form saved and not published goes live with its table's publish, whoever saved it and whether or not the spec names it. The platform names no account for a saved form, so
 `build/writer/unpublished-forms.js` asks another question than the one above and the text says "unpublished changes": they may be the maker's own.
+
+What puts what live was measured in an environment: the publish of a table its forms; a publish that names only the app neither its forms nor its dashboards; a publish that names ONE dashboard the
+saved changes of EVERY dashboard, of the app or not. Add no stop for what only an app publish would touch.
 
 - **When.** The first step of an apply (`unpublished-work`), before anything is written: ONE request lists the forms saved and not published (`componentstate eq 1`, no table filter: a name the
   environment does not hold yet makes the service refuse the whole read). With none on what the run publishes, nothing more is read. What it publishes: the tables whose views or forms it reconciles,
-  those of the navigation it writes, and, only when a listed form is on another table and the app exists, those the app holds (`readAppFormChartTables`). A table that turns out to be published later
+  those of the navigation it writes, and, only when a listed form is on another table and the app exists, those the app holds (`attemptState.appHoldings`). A table that turns out to be published later
   (a changed definition) is judged then, from the same list. A run that is certain to publish nothing (`--stage data`) asks for the list only then.
-- **What counts.** Both layers of each such form are read and compared in form XML, name and activation state. Equal - undone by hand - is nothing. Declared forms and dashboards are left to their own
-  reconcile. Look at the list first: a published read can for a moment answer the content from before a publish.
-- **Our own work.** `state/form-writes.js` keeps what each write of an existing form said, before it leaves, and the version the service then gave the saved row, in `form-writes.<hash>.jsonl` in
-  the workspace; every write passes `transport/write-outcome.js notedForm`, so a new way of writing a form needs nothing of its own. The next run knows the form by that version, or - after a kill in the
-  middle of the write - by what it says, compared as the SDK lays a form out, since the service rewrites form XML. The notes go with a clean publish.
+- **What counts.** Both layers of each such form are read and compared in form XML, name, description and activation state. Equal - undone by hand - is nothing. Look at the list first: a published read can
+  for a moment answer the content from before a publish.
+- **Declared forms** are left to their own settlement only where that judges the very change before any publish of the table: the form is bound in the managed store, the run settles forms, and its tables are
+  published after them (not the data model's own publish, and not a run that publishes step by step). A deactivation, which no settlement compares, and a form that is not bound yet are looked at like
+  any other. When in doubt the build asks once more rather than publish unasked.
+- **Dashboards** are looked at only by a build that publishes one: `beforeDashboard(id)`, right before that publish, or at the start when the spec has a dashboard that is not there. A changed dashboard of the spec
+  stops it. The others are named in one warning, ten at most, from the same list (one request at most; it cannot tell a change from one that was undone).
+- **Our own work.** `state/form-writes.js` keeps what each create and change of a form said, before it leaves, in `form-writes.<hash>.jsonl` in the workspace; every write passes `transport/write-outcome.js
+  notedForm`, so a new way of writing a form needs nothing of its own. Only the CONTENT proves a form ours: a version read back after the write can be somebody else's save. It is compared as the SDK lays
+  a form out, attributes in any order, since the service rewrites form XML. The notes go with a clean publish.
 - **Ways on.** Publish or undo the changes, or the one printed line of `--authorize publish:form:<id>` / `publish:dashboard:<id>`, by id because a new name can be the very change. Found together with a
   view's or chart's change, it is one message and one line. A workspace a version before these notes left half done asks once about its own form.
 - **Not covered.** A save made after the list was read, and one between the SDK's version check and its write: the service takes no condition on a saved form.

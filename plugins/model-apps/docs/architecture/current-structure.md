@@ -104,7 +104,7 @@ else, tracked or new, whatever this doc says.
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 15 | ~3,400 |
 | `engine/operations/` | 7 | 44 | ~5,000 |
-| `engine/build/` | 6 | 102 | ~25,800 |
+| `engine/build/` | 6 | 102 | ~25,900 |
 | `engine/data/` | 6 | 7 | ~2,300 |
 | `engine/read/` | 6 | 24 | ~6,200 |
 | `engine/teardown/` | 6 | 14 | ~3,800 |
@@ -125,7 +125,7 @@ else, tracked or new, whatever this doc says.
 | `engine/features/web-resources/` | 5 | 2 | ~620 |
 | `engine/managed/` | 4 | 54 | ~16,700 |
 | `engine/gates/` | 3 | 41 | ~9,800 |
-| `engine/state/` | 3 | 17 | ~2,900 |
+| `engine/state/` | 3 | 17 | ~2,800 |
 | `engine/transport/` | 2 | 47 | ~12,300 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |

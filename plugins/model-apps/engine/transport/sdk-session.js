@@ -333,7 +333,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
           return refusedWrite(refusals, sent, key, args, () => (assertLive(), notedForm(refusals, key, args, () => value.apply(target, args))));
         };
       }
-      return exit ? (...args) => { const send = () => (assertLive(), typedExit(notedForm(refusals, key, args, () => value.apply(target, args)))); return refusedWrite(refusals, send(), key, args, send); } : watched && key === 'get' ? (...args) => (assertLive(), notedForm(refusals, key, args, () => value.apply(target, args))) : (...args) => (assertLive(), value.apply(target, args));
+      return exit ? (...args) => { const send = () => (assertLive(), typedExit(notedForm(refusals, key, args, () => value.apply(target, args)))); return refusedWrite(refusals, send(), key, args, send); } : (...args) => (assertLive(), value.apply(target, args));
     },
   }));
   const defined = (o) => Object.fromEntries(Object.entries(o).filter(([, value]) => value !== undefined));
