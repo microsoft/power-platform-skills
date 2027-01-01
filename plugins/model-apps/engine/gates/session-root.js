@@ -146,7 +146,7 @@ function readPrepared(answer) {
  * @param {number} parts.drainMs     how long a drain may wait, per wait
  * @param {'local' | 'hosting'} parts.profile the host's profile
  * @param {ReadonlyArray<object>} parts.offers what the host offers (capabilities.js `composeHost(ports).offers`, and the sdk)
- * @param {'app.read' | 'app.teardown.plan'} [parts.operation] the one operation it runs (default app.read): its policy and surface
+ * @param {'app.read' | 'app.teardown.plan' | 'data.plan'} [parts.operation] the one operation it runs (default app.read): its policy and surface; `parts.reads`, what a data.plan's may read
  * @param {string} [parts.boundApp]  the app the host opened the run for: read only by a surface that measures a lookup of it (teardown preview)
  * @returns {{ run(declaration: object, use: (sessions: object, themes: object) => unknown, options?: { prepare?: (get: Function) => unknown }): Promise<object>, fault(): (Error|null), refuse(error: Error): Error }} `refuse`: a refused credential (native-views.js): faults the run and stops its sends
  */
@@ -175,7 +175,7 @@ function createSessionRoot(parts) {
   const storage = ports.storage.port;
   const cancel = ports.cancel.port;
   const clock = ports.clock.port;
-  const policy = createReadPolicy({ origin: transport.origin, makeError, operation, profile, managed, signing: signingOf(transport) });
+  const policy = createReadPolicy({ origin: transport.origin, makeError, operation, profile, managed, signing: signingOf(transport), reads: parts.reads });
   const surface = managed ? MANAGED_READ_SURFACE : OPERATION_SURFACES[operation]; // managed: a local app.read's only (the policy throws else)
   // Kept past `run`: a call after close still faults what is published. Sealed by the cancel (session-fault.js).
   const fault = createSessionFault({ sealed: () => cancel.isCancelled() === true });

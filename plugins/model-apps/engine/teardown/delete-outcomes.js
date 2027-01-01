@@ -155,8 +155,8 @@ const textOf = (err) => { try { return String((err && err.message) || err); } ca
 //                        delete, for one, answers void after a re-send's 404 too
 //   confirmAbsent(item)  the authoritative read of this exact row: true only when it is proven gone
 //   statusOf(err), notFoundOf(err), trustWords   the caller's readings of an error (classifyRefusedDelete)
-//   ownReading(err)      for a 4xx answer no class reads: 'referenced' when the handler reads it so today - never 'undeletable' (a
-//                        system row is a positive finding no guarded answer's words make)
+//   ownReading(err)      for a 4xx answer no class reads: 'referenced' when the handler reads it so today, 'stock-view' for the platform's code that a view
+//                        came with its table - never 'undeletable' (a system row is a positive finding no guarded answer's words make)
 //   sharedUse(err, item) for a 400 no class or ownReading reads: true (or a promise of exactly true) only when the handler proves
 //                        another app still uses this row - the row is then foreign, cause 'shared', and the step goes on
 //   handled, keyOf(id)   the run's Map of ids already sent a delete, and the run's key of an id (engine/teardown/run-guard.js): such
@@ -223,7 +223,7 @@ async function attempt(item, hooks, read) {
     // own reason, never a survivor's. A 5xx or a transport failure is never read so - its text proves nothing - and no answer's words
     // make a row "undeletable" here: "failed to verify whether system-managed" is no finding that it is.
     const own = verdict.cause === 'ambiguous' && status >= 400 && status < 500 ? read(hooks.ownReading, err) : null;
-    if (own === 'referenced') return { list: 'skipped', entry: { id: item.id, reason: own } };
+    if (own === 'referenced' || own === 'stock-view') return { list: 'skipped', entry: { id: item.id, reason: own } };
     // A 400 the handler proves is another app's use of the row (the guarded dashboard's keptShared: the service's in-use code, and a
     // dependency read naming apps only) is KEPT-SHARED - foreign, as a role another app uses: not a survivor, so the step goes on. The hook
     // answers false at once for every other error, so only that refusal ever waits on a read; a read that fails or proves less is no proof.

@@ -6,7 +6,7 @@
 // what is compared is what it asks for: each SDK call in order, each journal call, each printed line, and the answer.
 //
 // Pure, so a hosted realm (helpers/hosted-realm.js) runs it on the engine's own bundled copy and Node runs it on the modules: the two
-// lists are the same (scripts/tests/teardown-op-hosted.test.js). Only the URL parser crosses, as JSON text (`urlText(text, base)`).
+// lists are the same (scripts/tests/teardown/teardown-op-hosted.test.js). Only the URL parser crosses, as JSON text (`urlText(text, base)`).
 //
 //   await teardownOpVectors(urlText) → [{ name, answer, sdk, journal, printed }]
 //   teardownOpCase(url, how) → { input, ports, ... }: one scenario's request and in-memory ports, for a test that runs it its own way
@@ -50,12 +50,23 @@ function recordingSdk(failAt, live, failMessage = 'HTTP 503: Service Unavailable
       const row = `${args[0]}:${args[1].name || args[1].uniqueName}`;
       return live.includes(row) ? [{ id: row, name: args[1].name || args[1].uniqueName }] : [];
     }
+    // The solution step reads `ismanaged` with the solution it finds.
+    if (prefix === '' && name === 'queryRecords' && args[0] === 'solution') {
+      const uniqueName = /^uniquename eq '(.*)'$/.exec(args[1].filter)[1];
+      return live.includes(`solution:${uniqueName}`) ? [{ solutionid: `solution:${uniqueName}`, uniquename: uniqueName, ismanaged: false }] : [];
+    }
+    // The preflight's reads (engine/teardown/preflight.js): no managed app or solution, and every table a custom one.
+    if (prefix === 'dataverse.' && name === 'get') {
+      const table = /^\/EntityDefinitions\(LogicalName='([^']+)'\)/.exec(args[0]);
+      return { status: 200, headers: {}, body: table ? { LogicalName: table[1], IsCustomEntity: true, IsManaged: false } : { value: [] } };
+    }
     return LIST_NAME.test(name) ? [] : undefined;
   };
   const surface = (prefix) => new Proxy({}, {
     get(target, name) {
       if (typeof name !== 'string' || name === 'then') return undefined;
       if (name === 'dataverse' && prefix === '') return surface('dataverse.');
+      if (name === 'chain' && prefix === 'dataverse.') return undefined; // a client that reads each page as it is asked (managed/app-components.js collectionRows)
       return method(prefix, name);
     },
   });

@@ -3,69 +3,69 @@
 2 a1 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o1
 3 a1 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62&$top=1 #- o1
 4 a1 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq <id>&$top=1 #- o1
-5 a1 GET /systemforms?$select=formid,objecttypecode,name,type,formxml #- o1
-6 a1 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml #- o1
-7 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o1
-8 a1 GET /appmodules(<id>)?$select=appmoduleid,name,uniquename,description,aiappdescription #- o1
-9 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id> #- o1
-10 a1 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62 #- o1
-11 a1 GET /sitemaps(<id>)?$select=sitemapid #- o1
-12 a1 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique,sitemapxml&$filter=sitemapid eq <id>&$top=1 #- o1
-13 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id> #- o2
-14 a1 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62 #- o2
-15 a1 GET /appmodulecomponents?$select=_appmoduleidunique_value&$filter=componenttype eq 62 and objectid eq <id> #- o1
-16 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique eq <id> #- o1
-17 a1 POST /$batch #8af25aef5f21 o1
-18 a1 GET /uxagentprojects(<id>)?$select=uxagentprojectid,name #- o1
-19 a1 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <id> #- o1
-20 a1 GET /uxagentprojectfiles(<id>)/filecontent/$value #- o1
-21 a1 GET /uxagentprojectfiles(<id>)/filecontent/$value #- o2
-22 a1 GET /uxagentprojectfiles(<id>)/filecontent/$value #- o3
-23 a1 GET /uxagentprojectfiles(<id>)/filecontent/$value #- o4
-24 a1 GET /agentconversationmessages?$select=agentconversationmessageid,message,messagesender,createdon&$filter=_regardingobjectid_value eq <id>&$orderby=createdon asc,versionnumber asc #- o1
-25 a1 GET /agentconversationmessages?$select=agentconversationmessageid,message,messagesender,createdon&$filter=_regardingobjectid_value eq <id>&$orderby=createdon asc,versionnumber asc #- o2
-26 a1 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <id> #- o2
-27 a1 GET /uxagentprojects(<id>)?$select=uxagentprojectid,name #- o2
-28 a1 DELETE /uxagentprojects(<id>) #- o1
-29 a1 GET /agentconversationmessages?$select=agentconversationmessageid,message,messagesender,createdon&$filter=_regardingobjectid_value eq <id>&$orderby=createdon asc,versionnumber asc #- o3
-30 a1 DELETE /agentconversationmessages(<id>) #- o1
-31 a1 DELETE /agentconversationmessages(<id>) #- o2
-32 a1 DELETE /agentconversationmessages(<id>) #- o3
-33 a1 DELETE /agentconversationmessages(<id>) #- o4
-34 a1 GET /systemforms?$select=formid,name&$filter=name eq 'Kitchen Overview' and type eq 0 #- o1
-35 a1 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #- o1
-36 a1 GET /solutioncomponents?$select=objectid&$filter=_solutionid_value eq <id> and componenttype eq 60 and (objectid eq <id>)&$top=50 #- o1
-37 a1 GET /systemforms(<id>)?$select=formid #- o1
-38 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled,iscustomizable,componentstate,versionnumber #- o1
-39 a1 GET /systemforms(<id>)?$select=formid #- o2
-40 a1 GET /systemforms(<id>)?$select=formid #- o3
-41 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #- o1
-42 a1 DELETE /systemforms(<id>) #- o1
-43 a1 GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 #- o1
-44 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId #- o1
-45 a1 GET /appactions?$expand=OnClickEventJavaScriptWebResourceId($select=name,webresourceid),IconWebResourceId($select=name,webresourceid)&$filter=_contextentity_value eq <id> #- o1
-46 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId #- o2
-47 a1 GET /appactions?$select=appactionid,type,_parentappactionid_value&$filter=_contextentity_value eq <id> #- o1
-48 a1 POST /$batch #782f18479983 o1
-49 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #- o1
-50 a1 GET /systemforms?$select=formid,formactivationstate,isdefault&$filter=objecttypecode eq 'contoso_project' and type eq 2&$top=50 #- o1
-51 a1 PATCH /systemforms(<id>) #976cc15936c2 o1
-52 a1 GET /systemforms(<id>)?$select=formid #- o4
-53 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #- o1
-54 a1 GET /systemforms(<id>)?$select=formid #- o5
-55 a1 GET /systemforms(<id>)?$select=formid #- o6
-56 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #- o2
-57 a1 DELETE /systemforms(<id>) #- o2
-58 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #- o1
-59 a1 GET /systemforms(<id>)?$select=formid #- o7
-60 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #- o2
-61 a1 GET /systemforms(<id>)?$select=formid #- o8
-62 a1 GET /systemforms(<id>)?$select=formid #- o9
-63 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #- o3
-64 a1 DELETE /systemforms(<id>) #- o3
-65 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #- o1
-66 a1 GET /systemforms?$select=formid,formactivationstate,isdefault&$filter=objecttypecode eq 'contoso_task' and type eq 2&$top=50 #- o1
-67 a1 PATCH /systemforms(<id>) #976cc15936c2 o2
+5 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq 'contoso_kitchensink' #- o1
+6 a1 GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoKitchen' #- o1
+7 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,IsCustomEntity,IsManaged #- o1
+8 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,IsCustomEntity,IsManaged #- o1
+9 a1 GET /systemforms?$select=formid,objecttypecode,name,type,formxml #- o1
+10 a1 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml #- o1
+11 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique,ismanaged&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o1
+12 a1 GET /appmodules(<id>)?$select=appmoduleid,name,uniquename,description,aiappdescription #- o1
+13 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id> #- o1
+14 a1 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62 #- o1
+15 a1 GET /sitemaps(<id>)?$select=sitemapid #- o1
+16 a1 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique,sitemapxml&$filter=sitemapid eq <id>&$top=1 #- o1
+17 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id> #- o2
+18 a1 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62 #- o2
+19 a1 GET /appmodulecomponents?$select=_appmoduleidunique_value&$filter=componenttype eq 62 and objectid eq <id> #- o1
+20 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique eq <id> #- o1
+21 a1 POST /$batch #8af25aef5f21 o1
+22 a1 GET /uxagentprojects(<id>)?$select=uxagentprojectid,name #- o1
+23 a1 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <id> #- o1
+24 a1 GET /uxagentprojectfiles(<id>)/filecontent/$value #- o1
+25 a1 GET /uxagentprojectfiles(<id>)/filecontent/$value #- o2
+26 a1 GET /uxagentprojectfiles(<id>)/filecontent/$value #- o3
+27 a1 GET /uxagentprojectfiles(<id>)/filecontent/$value #- o4
+28 a1 GET /agentconversationmessages?$select=agentconversationmessageid,message,messagesender,createdon&$filter=_regardingobjectid_value eq <id>&$orderby=createdon asc,versionnumber asc #- o1
+29 a1 GET /agentconversationmessages?$select=agentconversationmessageid,message,messagesender,createdon&$filter=_regardingobjectid_value eq <id>&$orderby=createdon asc,versionnumber asc #- o2
+30 a1 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <id> #- o2
+31 a1 GET /uxagentprojects(<id>)?$select=uxagentprojectid,name #- o2
+32 a1 DELETE /uxagentprojects(<id>) #- o1
+33 a1 GET /agentconversationmessages?$select=agentconversationmessageid,message,messagesender,createdon&$filter=_regardingobjectid_value eq <id>&$orderby=createdon asc,versionnumber asc #- o3
+34 a1 DELETE /agentconversationmessages(<id>) #- o1
+35 a1 DELETE /agentconversationmessages(<id>) #- o2
+36 a1 DELETE /agentconversationmessages(<id>) #- o3
+37 a1 DELETE /agentconversationmessages(<id>) #- o4
+38 a1 GET /systemforms?$select=formid,name&$filter=name eq 'Kitchen Overview' and type eq 0 #- o1
+39 a1 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #- o1
+40 a1 GET /solutioncomponents?$select=objectid&$filter=_solutionid_value eq <id> and componenttype eq 60 and (objectid eq <id>)&$top=50 #- o1
+41 a1 GET /systemforms(<id>)?$select=formid #- o1
+42 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled,iscustomizable,componentstate,versionnumber #- o1
+43 a1 GET /systemforms(<id>)?$select=formid #- o2
+44 a1 GET /systemforms(<id>)?$select=formid #- o3
+45 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #- o1
+46 a1 DELETE /systemforms(<id>) #- o1
+47 a1 GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 #- o1
+48 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId #- o1
+49 a1 GET /appactions?$expand=OnClickEventJavaScriptWebResourceId($select=name,webresourceid),IconWebResourceId($select=name,webresourceid)&$filter=_contextentity_value eq <id> #- o1
+50 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId #- o2
+51 a1 GET /appactions?$select=appactionid,type,_parentappactionid_value&$filter=_contextentity_value eq <id> #- o1
+52 a1 POST /$batch #782f18479983 o1
+53 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #- o1
+54 a1 GET /systemforms(<id>)?$select=formid #- o4
+55 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #- o1
+56 a1 GET /systemforms(<id>)?$select=formid #- o5
+57 a1 GET /systemforms(<id>)?$select=formid #- o6
+58 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #- o2
+59 a1 DELETE /systemforms(<id>) #- o2
+60 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #- o1
+61 a1 GET /systemforms(<id>)?$select=formid #- o7
+62 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #- o2
+63 a1 GET /systemforms(<id>)?$select=formid #- o8
+64 a1 GET /systemforms(<id>)?$select=formid #- o9
+65 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #- o3
+66 a1 DELETE /systemforms(<id>) #- o3
+67 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #- o1
 68 a1 GET /systemforms(<id>)?$select=formid #- o10
 69 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #- o3
 70 a1 GET /systemforms(<id>)?$select=formid #- o11
@@ -142,7 +142,7 @@
 141 a1 GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_icon'&$top=1 #- o1
 142 a1 DELETE /webresourceset(<id>) #- o3
 143 a1 DELETE /GlobalOptionSetDefinitions(Name='contoso_stage') #- o1
-144 a1 GET /solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoKitchen'&$top=1 #- o1
+144 a1 GET /solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq 'ContosoKitchen'&$top=1 #- o1
 145 a1 DELETE /solutions(<id>) #- o1
 146 a1 GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 #- o1
 147 a1 DELETE /webresourceset(<id>) #- o4

@@ -838,6 +838,10 @@ function createLifecycleOrg(options = {}) {
       delete own[name];
     }
     const data = { ...(CREATE_DEFAULTS[set] ? CREATE_DEFAULTS[set]() : {}), ...coerce(bindLookups(set, own)) };
+    // A Main form created through the Web API returns ClassicForm (0) when
+    // presentation is omitted; the platform-generated Information form is AirForm (1).
+    // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/systemform#BKMK_FormPresentation
+    if (set === 'systemforms' && data.type === 2 && data.formpresentation === undefined) data.formpresentation = 0;
     // A dashboard is a form of no table: the platform stores `objecttypecode` "none" for it.
     if (set === 'systemforms' && Number(data.type) === 0 && !data.objecttypecode) data.objecttypecode = 'none';
     const id = bare(data[info.id] || randomUUID());
@@ -937,8 +941,7 @@ function createLifecycleOrg(options = {}) {
     if (set === 'roles') row.data._modifiedby_value = IDS.user;
     row.version = nextVersion();
     row.data.versionnumber = row.version;
-    // A table has ONE default form of each type: making a form the default takes the flag off the one that had it (the teardown's
-    // restore of the stock Main form relies on that to demote the build's form — engine/teardown/stock-main-form.js restoreStockMainForm).
+    // A table has ONE default form of each type: making a form the default takes the flag off the one that had it.
     if (set === 'systemforms' && body && body.isdefault === true) {
       for (const other of rowsOf('systemforms').values()) {
         if (other.id === row.id || other.data.objecttypecode !== row.data.objecttypecode || Number(other.data.type) !== Number(row.data.type) || other.data.isdefault !== true) continue;

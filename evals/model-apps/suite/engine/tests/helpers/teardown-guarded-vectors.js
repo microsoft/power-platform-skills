@@ -83,7 +83,6 @@ async function guardedVectors(guardedHandlers) {
         : fetchCases;
       for (const [name, make] of Object.entries(cases)) {
         const answers = make();
-        if (kind === 'form' && item.isMain) answers.queryRecords = [{ value: [{ formid: GUID, formactivationstate: 1 }, { formid: 'other', formactivationstate: 0 }] }];
         const thrown = [];
         for (const list of Object.values(answers)) for (const a of list) if (a.error) thrown.push(a.error);
         const { sdk, calls } = scriptedSdk(answers);
@@ -144,13 +143,10 @@ async function guardedVectors(guardedHandlers) {
   return vectors;
 }
 
-// Edges recorded after the first golden, from the same unchanged module: the stock main form's restore failing after (or instead of)
-// the delete, a history the page delete left behind with no ctx (or no warn) to tell, a delete that answers not-found, a command bar
+// Edges recorded after the first golden, from the same unchanged module: a history the page delete left behind with no ctx (or no warn) to tell, a delete that answers not-found, a command bar
 // resolved without its table or over a resolve that throws, and an absence read that fails or finds the row on the second page.
 async function edgeVectors(handlers) {
   const out = [];
-  const main = { id: GUID, entity: 'contoso_project', isMain: true };
-  const stock = [{ formid: GUID, formactivationstate: 1 }, { formid: 'other', formactivationstate: 0 }];
   const record = async (label, kind, answers, call, options) => {
     const thrown = [];
     for (const list of Object.values(answers)) for (const a of list) if (a.error) thrown.push(a.error);
@@ -160,13 +156,6 @@ async function edgeVectors(handlers) {
   };
   const ctxOf = () => { const ctx = { warnings: [], warned: [] }; ctx.warn = (m) => ctx.warned.push(m); return ctx; };
   const del = (kind, item, ctx) => (sdk) => handlers[kind].del(sdk, item, ctx).then((value) => ({ value: value === undefined ? '<undefined>' : value, ctx }));
-  if (handlers.form) {
-    const lastMain = () => ({ fetchArtifact: [{ value: {} }], deleteRemoteArtifact: [{ error: lastMainForm() }] });
-    await record('main form: stock form read fails', 'form', { ...lastMain(), queryRecords: [{ error: new Error('HTTP 503 Service Unavailable') }] }, del('form', main, ctxOf()));
-    await record('main form: stock form restore fails', 'form', { ...lastMain(), queryRecords: [{ value: stock }], updateRecord: [{ error: new Error('HTTP 500 restore refused') }] }, del('form', main, ctxOf()));
-    await record('main form: delete ok, restore fails', 'form', { fetchArtifact: [{ value: {} }], deleteRemoteArtifact: [{ value: { kind: 'deleted' } }], queryRecords: [{ value: stock }], updateRecord: [{ error: new Error('HTTP 500 restore refused') }] }, del('form', main, ctxOf()));
-    await record('main form: no stock form to restore', 'form', { ...lastMain(), queryRecords: [{ value: [] }] }, del('form', main, ctxOf()));
-  }
   if (handlers.genpage) {
     const history = () => ({ fetchArtifact: [{ value: {} }], deleteRemoteArtifact: [{ error: Object.assign(new Error('history left'), { code: 'GENPAGE_HISTORY_NOT_DELETED' }) }] });
     await record('page history left, no ctx', 'genpage', history(), del('genpage', { id: GUID }, undefined));

@@ -867,7 +867,9 @@ could **not decide** (it is in the JSON result's `unverified` list): it is neith
 was and what settles it — the language of the captions, which `--language-code` gives, or captions in a language the environment's
 form read does not carry that the translation export could not settle (the line says why), which only Power Apps can show, or a declared
 form (or its Quick View target) whose managed binding is pending or unusable, which only a build that settles it does — a form of
-the same name never does — never report the run as "everything deployed" while one is listed.
+the same name never does, or which form a table opens with right after a publish, which the same verify run again a moment later settles — never report the run as "everything deployed" while one is listed.
+`⊘ N not available here` (`environmentSkipped` in the JSON) names business rules that the last build in this workspace left out because the
+environment cannot host them: say that the app works without them. In a workspace without that build's record they count as missing.
 Declared views that share one name on one table are a case of this: a view no managed binding, `viewId` or stable id
 identifies is checked only as present — its `✓` line ends `present only: a distinct row is available, but view key "<key>"
 is not attributed to a row` — and its content is listed as `⊘`. Tell the user to keep the workspace's settled bindings
@@ -908,7 +910,18 @@ roles come **after forms** because a form assigned to a role names it inside its
 the platform counts as a dependency, and **before** relationships/tables because a role holding a
 table's privileges can block that table's delete. A command
 bar is deleted only on a table this spec created — the bar and its bound command rows, children before their parents;
-a command on any other table is skipped and reported, so its buttons stay. **Teardown only
+a command on any other table is skipped and reported, so its buttons stay. **What teardown settles before its first
+delete**, in the dry run and the run alike: an app or a solution of the spec's name that is installed as **managed** is
+never deleted — the whole run is refused, and nothing is sent; tell the user to uninstall the product in Power Apps
+instead. Teardown changes **no other form**. On a table that stays (`contact`, say) the spec's Main form is kept when it is the
+table's default or its only Main form that is on, and the scripts, roles, lookups and tables it uses are kept with it,
+each line saying why. The run still succeeds. Tell the user to do what the line says in Power Apps (make another
+form the default, or switch one on and publish it) and run the teardown again. A **process flow** is deleted with the table that holds where every record stands
+in it; both runs name that table — point it out before the user approves. When Dataverse refuses that delete because another app uses
+the table, the flow is switched on again, unless somebody changed it meanwhile, and the step says how it was left. When one of these facts cannot be read, nothing
+is deleted and the message says so. When a step says that a flow is or **may be switched off**, or a warning names a form
+that **was emptied** and not given its content back, or a standard view that **lost columns** to an early version of this tool,
+tell the user which one and what the message says to do. **Teardown only
 deletes tables this build created** — a **system/standard table** (account, contact, …) is
 auto-detected and **skipped**, and a **reused custom table** is skipped when its entity is flagged
 `"existing": true`, so pre-existing data survives. The same flag protects **relationships and global

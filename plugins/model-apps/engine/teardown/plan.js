@@ -135,8 +135,7 @@ function planTeardown(spec) {
     ...namedForms.filter((f) => isReferencedQv(f)),
   ];
   for (const f of orderedForms) {
-    // Main forms get promoted to the entity default at build time; teardown reverses that before
-    // deleting (restoreStockMainForm), so flag them here.
+    // A table needs a main form, so whether this one may go is asked before the first delete (preflight.js).
     const isMain = String(f.formType || f.type || 'main').toLowerCase() === 'main';
     steps.push({ kind: 'form', phase: 'forms', label: `form "${f.name}" (${f.entity})`, target: { name: f.name, entity: String(f.entity).toLowerCase(), formType: f.formType, formId: f.formId, isMain } });
   }
