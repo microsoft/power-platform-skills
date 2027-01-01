@@ -195,6 +195,8 @@ function stateOf(value) {
   return null;
 }
 // A malformed field is read for shapes WHOLE, then cut to 40 characters: a credential-named member cut before its closing quote is no longer a shape.
+const shown = (value) => (typeof value === 'string' ? `'${diagnosticText(value).slice(0, 40)}'` : diagnosticText(String(JSON.stringify(value, shapeReplacer))).slice(0, 40));
+
 // Publishes the tables whose definition the data model changed (`publish(tables)`), less those `barrier` withholds. `look(tables)` is asked first, and may refuse: the tables it did not
 // put on the barrier are published all the same - their definition is saved, and no later run would find it changed - and then its refusal is thrown.
 async function publishDefinitionTables({ tables, label, barrier, look, publish }) {
@@ -206,8 +208,6 @@ async function publishDefinitionTables({ tables, label, barrier, look, publish }
   if (list.length) await publish(list);
   if (refused) throw refused;
 }
-
-const shown = (value) => (typeof value === 'string' ? `'${diagnosticText(value).slice(0, 40)}'` : diagnosticText(String(JSON.stringify(value, shapeReplacer))).slice(0, 40));
 
 // Which forms, views and charts on `tables` are saved but not published: the SAVED layer of each collection, which the platform answers with a
 // `componentstate` for every record:
