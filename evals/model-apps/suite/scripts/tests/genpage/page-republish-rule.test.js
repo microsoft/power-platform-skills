@@ -1153,3 +1153,104 @@ test('a page that reads no table is kept with the one command left, and only wha
   const none = failed(await keep());
   assert.match(none.error, /nothing to keep/);
 });
+
+// A draft's edit that leaves a field someone changed as it is. Off (the page recorded as the draft leaves it, their field included): theirs counts as sent, and the next upload publishes it
+// unseen, or writes the older value over it.
+for (const [how, turn] of Object.entries(TURNS)) {
+  const draft = ['--draft', ...(turn.length ? OTHER_TURN : [])];
+  const NO_MODEL = ['--data-sources', 'account'];
+  const drafted = async (args = NO_MODEL, ...more) => {
+    const env = await owedUpdate({ turn });
+    THEIR_MODEL.make(env, env.page());
+    ok(await env.edit('Stock, a draft').again(...args, ...draft, ...more));
+    assert.strictEqual(configOf(env, env.page()).model, 'their-model');
+    env.sent = [];
+    return env;
+  };
+  for (const [next, args] of Object.entries({ 'that leaves it out again': NO_MODEL, 'that gives it': TABLE })) {
+    test(`a draft ${how} beside a model someone set: the next upload ${next} stops, and each way it names ends`, async () => {
+      for (const way of ['keep', 'replace']) {
+        const env = await drafted();
+        const layers = layersOf(env, env.page());
+        const out = failed(await env.again(...args));
+        assert.deepStrictEqual([out.code, env.sent, layersOf(env, env.page())], ['deployed-changed', [], layers], JSON.stringify(out));
+        if (way === 'keep') await keepIt(env, out.error);
+        else assert.match(out.error, / --overwrite-deployed added/);
+        ok(await (way === 'keep' ? env.again(...NO_MODEL) : env.again(...args, '--overwrite-deployed')));
+        assert.deepStrictEqual([liveConfig(env).model, owedOf(env).publishOwed], [way === 'replace' && args === TABLE ? 'our-model' : 'their-model', undefined]);
+        assert.match(layersOf(env, env.page())[1]['src/pages/page.tsx'], /Stock, a draft/);
+      }
+    });
+  }
+
+  test(`a draft ${how} told to leave a changed model out, one that replaces the page, and one after the change was kept: each ends`, async () => {
+    // The way of the stop that leaves the field out, and then the publish.
+    const env = await owedUpdate({ turn });
+    THEIR_MODEL.make(env, env.page());
+    const out = failed(await env.edit('Stock, a draft').again(...TABLE, ...draft));
+    assert.match(out.error, /run this same command again without --model(?: and --turn-id)?: the page is then saved with the model it has now\./);
+    ok(await env.again(...NO_MODEL, '--draft'));
+    await keepIt(env, failed(await env.again(...NO_MODEL)).error);
+    ok(await env.again(...NO_MODEL));
+    assert.strictEqual(liveConfig(env).model, 'their-model');
+    // What a command that replaces the page leaves out stays as the page has it, as the words say: that page is the maker's choice.
+    const replaced = await drafted(NO_MODEL, '--overwrite-deployed');
+    ok(await replaced.again(...NO_MODEL));
+    assert.strictEqual(liveConfig(replaced).model, 'their-model');
+    // Kept first: the draft leaves the model as its maker accepted it.
+    const kept = await owedUpdate({ turn });
+    THEIR_MODEL.make(kept, kept.page());
+    await keepIt(kept, failed(await kept.again(...TABLE)).error);
+    ok(await kept.edit('Stock, a draft').again(...NO_MODEL, ...draft));
+    ok(await kept.again(...NO_MODEL));
+    assert.deepStrictEqual([liveConfig(kept).model, owedOf(kept).publishOwed], ['their-model', undefined]);
+  });
+}
+
+// Off (the turn said to finish whenever the command gives no field that was changed): the same command under its turn stops again, or writes over what was kept.
+test('a stop says that the command finishes its turn once the change is kept only where it does', async () => {
+  const unreadable = (env) => { const marker = readMarker(env.file); fs.writeFileSync(path.join(path.dirname(env.file), `.${path.basename(env.file)}.genpage-base.json`), JSON.stringify({ ...marker, later: [{}] })); };
+  const compiled = (env) => THEIRS['compiled output'].make(env);
+  const model = (env) => THEIRS.model.make(env);
+  const applied = ['--turn-id', TURN];
+  const CASES = {
+    'the compiled output, its turn in the history': { first: applied, change: compiled, turn: applied, finishes: true },
+    'the compiled output, a turn of its own': { change: compiled, turn: OTHER_TURN, finishes: true },
+    'a model the command leaves out': { change: model, args: ['--data-sources', 'account'], turn: OTHER_TURN, finishes: true },
+    'a record that cannot be read, and nothing to write': { change: unreadable, turn: OTHER_TURN, finishes: true },
+    'the compiled output, and an edit': { change: compiled, edit: true, turn: OTHER_TURN },
+    'a record that cannot be read, and a model it gives': { change: (env) => { unreadable(env); model(env); }, turn: OTHER_TURN },
+    'a record that cannot be read, and a model it gives, its turn in the history': { first: applied, change: (env) => { unreadable(env); model(env); }, turn: applied },
+  };
+  for (const [name, { first = [], change, edit, args = TABLE, turn, finishes = false }] of Object.entries(CASES)) {
+    const env = await owedUpdate({ turn: first });
+    change(env);
+    if (edit) env.edit('Stock, edited once more');
+    const out = failed(await env.again(...args, ...turn));
+    assert.strictEqual(out.code, 'deployed-changed', name);
+    assert.strictEqual(/this command, run again under its turn id, finishes the turn/.test(out.error), finishes, `${name}: ${out.error}`);
+    assert.strictEqual(/That finishes the page, not the turn: /.test(out.error), !finishes, name);
+    const words = out.error.replace('To keep what it holds', 'To keep that change');
+    await keepIt(env, words);
+    const kept = wholePage(env);
+    if (finishes) {
+      ok(await env.again(...args, ...turn));
+      assert.deepStrictEqual(wholePage(env), kept, `${name}: what was kept is live`);
+      assert.strictEqual(owedOf(env).publishOwed, undefined, name);
+    } else {
+      if (/still stops here/.test(out.error)) assert.strictEqual(failed(await env.again(...args, ...turn)).code, 'deployed-changed', name);
+      ok(await env.edit('Stock, the next edit').again('--data-sources', 'account'));
+      assert.deepStrictEqual(liveConfig(env), JSON.parse(kept[1][1]['config.json']), name);
+    }
+  }
+});
+
+test('check --keep is a switch like the others: with =false it keeps nothing', async () => {
+  const env = await owedUpdate();
+  THEIRS.model.make(env);
+  const before = readMarker(env.file);
+  const check = (keep) => baseMain(['check', keep, '--env', INSTANCE, '--app-id', APP_ID, '--page-id', env.page(), '--file', env.file], env.deps);
+  for (const no of ['--keep=false', '--keep=no']) assert.deepStrictEqual([ok(await check(no)).kept, readMarker(env.file)], [undefined, before], no);
+  assert.strictEqual(ok(await check('--keep=true')).kept, true);
+  assert.notDeepStrictEqual(readMarker(env.file).sent, before.sent);
+});

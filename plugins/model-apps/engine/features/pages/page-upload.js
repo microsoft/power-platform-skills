@@ -435,10 +435,11 @@ async function deploy(context) {
     const unfinished = finishing ? (placementWanted ? 'place' : (publishFailed ? 'publish' : undefined)) : undefined;
     // What the run that finishes it is held to: the page as this one leaves it (`held`, the backend's), the compiled output included.
     // A backend that cannot say it leaves the fields as they were given; for an update, which gives only some, nothing.
-    // A draft over a publish that is owed leaves it owed, for the page as the draft leaves it; one that wrote nothing leaves the marker as it is.
+    // A draft over a publish that is owed leaves it owed, for the page as the draft leaves it - but for a field someone changed that it left alone, which it did not send (`sending`): the
+    // next upload would publish that one unseen, or write over it. One that replaces the page takes it as it is, as its words say; one that wrote nothing leaves the marker as it is.
     const owed = draft && owedMarker;
-    const held = (owed || (!draft && (unfinished || publishFailed))) && written.held ? await written.held().catch(() => null) : null;
-    const left = unfinished ? { unfinished, sent: held || contentMarks(createdFieldsOf(sentContent)) } : held || owed ? { publishOwed: true, sent: held || owed.sent } : {};
+    const held = ((owed && overwriteDeployed) || (!draft && (unfinished || publishFailed))) && written.held ? await written.held().catch(() => null) : null;
+    const left = unfinished ? { unfinished, sent: held || contentMarks(createdFieldsOf(sentContent)) } : held || owed ? { publishOwed: true, sent: held || sending || owed.sent } : {};
     const recorded = owed && written.unchanged ? owed : pageId ? await recordObservedBase({ genpage, flags, pageId, base, warnings, checkedText, left }) : null;
     const tables = clearDataSources ? [] : (flags['data-sources'] || (deployed && deployed.dataSources) || []);
     const reads = !!flags['app-id'] && (dataSourcesOf(tables) || []).length > 0;

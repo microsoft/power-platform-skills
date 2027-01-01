@@ -131,10 +131,10 @@ async function check(flags, emit, deps) {
     throw 'cause' in answer.error ? answer.error.cause : Object.assign(new Error(answer.error.message), { code: answer.error.code });
   }
   const { comparison, deployedSha256, localSha256, contentSame, lines, deployedText, deployedCopyPath, downloadError } = answer.result;
-  const refused = flags.keep && page ? keepPage({ codeFile: flags.file, pageId: flags['page-id'], appId: flags['app-id'], page }) : null;
-  const kept = Boolean(flags.keep && page && !refused);
+  const keep = (flags.keep === true || flags.keep === 'true') && page; // read as the upload reads its switches
+  const refused = keep ? keepPage({ codeFile: flags.file, pageId: flags['page-id'], appId: flags['app-id'], page }) : null;
   let deployedCopy, copyError;
-  if (deployedText !== undefined && !kept) {
+  if (deployedText !== undefined && (!keep || refused)) {
     try {
       deployedCopy = writeFileSafe(deployedCopyPath, deployedText, { encoding: 'utf8' });
     } catch (e) {
@@ -142,7 +142,7 @@ async function check(flags, emit, deps) {
     }
   }
   const payload = {
-    ...comparison, ...(kept ? { kept } : {}),
+    ...comparison, ...(keep && !refused ? { kept: true } : {}),
     deployedSha256,
     localSha256,
     contentSame,

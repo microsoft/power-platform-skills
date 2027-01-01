@@ -131,9 +131,10 @@ function changedPageWays(error, { flags, pageId, solution, placing, replaceable,
   const newTurn = flags['turn-id'] ? ' and --turn-id left out' : '';
   const leaveOut = (error.leaveOut || []).flatMap((key) => GIVEN_BY[key]).filter((flag) => flags[flag] !== undefined);
   const keep = owed ? `, and then run ${commandLine('node scripts/genpage-base.js check --keep', [['--env', flags.env, '<env>'], ['--app-id', flags['app-id'], '<app-id>'], ['--page-id', pageId, '<page-id>'], ['--file', flags['code-file'], '<file>']])}, which lets your next upload start from the page as it is then` : '';
-  const given = (error.conflicts || []).flatMap((key) => GIVEN_BY[key] || []).some((flag) => flags[flag] !== undefined);
-  const turn = !flags['turn-id'] ? '' : !owed || (given && error.applied) ? ' That finishes the page, not the turn: this command, run again under its turn id, still stops here.'
-    : given ? ' That finishes the page, not the turn: do not run this command again under its turn id then, for it gives what you did not keep.' : ' After that, this command, run again under its turn id, finishes the turn.';
+  // Once the change is kept, the command finishes its turn only when it has nothing to write: with an edit it writes over what was kept, and one the page's history holds stops again (`applied`).
+  const turn = !flags['turn-id'] ? '' : !owed || error.applied ? ' That finishes the page, not the turn: this command, run again under its turn id, still stops here.'
+    : error.edits || error.turnOpen ? ' That finishes the page, not the turn: do not run this command again under its turn id then, for it could write over what you kept.'
+      : ' After that, this command, run again under its turn id, finishes the turn.';
   const without = [...leaveOut, ...(flags['turn-id'] ? ['turn-id'] : [])].map((flag) => `--${flag}`).join(' and ');
   const settable = (error.putBack || error.first) && error.differing.every((name) => ['name', 'model'].includes(name));
   const settle = settleTurn(settable && `in Maker, set the ${error.differing.join(' and the ')} to what ${error.putBack ? 'this command' : 'your last answered upload of the page'} gives, and save it`);
