@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
 const { planTeardown, runTeardown: engineTeardown, deleteStep, odataStr, KIND_HANDLERS } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-teardown.js'));
-const { answeringPreflight } = require('../helpers/teardown-preflight-answers.js');
+const { answeringPreflight, withPreflightAnswers } = require('../helpers/teardown-preflight-answers.js');
 const runTeardown = (spec, opts, deps) => answeringPreflight(engineTeardown)(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
 const { appUniqueName } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-build.js'));
 const { SDK_ROLE_MARKER } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
@@ -580,32 +580,32 @@ test('app target uses the derived app uniquename, solution target the solution u
 
 // --- app teardown (via resolveArtifact + deleteAppCascade) ------------------------------
 
-test('app teardown resolves via resolveArtifact and delegates the full cascade to deleteAppCascade', async () => {
+test('app teardown finds the app that was checked and delegates the full cascade to deleteAppCascade', async () => {
   const cascadeCalls = [];
-  const sdk = {
+  const sdk = withPreflightAnswers({
     resolveArtifact: async (kind, identity) => {
-      if (kind === 'app') return [{ id: 'app-1', name: 'A', appModuleIdUnique: 'u-1' }];
+      if (kind === 'app') return [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'A', appModuleIdUnique: 'u-1' }];
       return [];
     },
     deleteAppCascade: async (appModuleId, appModuleIdUnique) => { cascadeCalls.push({ appModuleId, appModuleIdUnique }); },
-  };
+  });
   const h = KIND_HANDLERS.app;
-  const items = await h.resolve(sdk, { uniqueName: 'new_a' });
+  const items = await h.resolve(sdk, { uniqueName: 'new_a', checked: new Set(['00000000-0000-4000-8000-0000000000a1']) });
   assert.strictEqual(items.length, 1);
-  assert.strictEqual(items[0].id, 'app-1');
+  assert.strictEqual(items[0].id, '00000000-0000-4000-8000-0000000000a1');
   assert.strictEqual(items[0].appModuleIdUnique, 'u-1');
   await h.del(sdk, items[0]);
   assert.strictEqual(cascadeCalls.length, 1, 'deleteAppCascade called once');
-  assert.strictEqual(cascadeCalls[0].appModuleId, 'app-1', 'app module id passed');
+  assert.strictEqual(cascadeCalls[0].appModuleId, '00000000-0000-4000-8000-0000000000a1', 'app module id passed');
   assert.strictEqual(cascadeCalls[0].appModuleIdUnique, 'u-1', 'unique id passed (deleteAppCascade removes the sitemap; generative pages are a separate step)');
 });
 
 test('app teardown skips when app not found (resolve returns [])', async () => {
   const cascadeCalls = [];
-  const sdk = {
+  const sdk = withPreflightAnswers({
     resolveArtifact: async () => [],
     deleteAppCascade: async (...args) => { cascadeCalls.push(args); },
-  };
+  });
   const h = KIND_HANDLERS.app;
   const items = await h.resolve(sdk, { uniqueName: 'new_a' });
   assert.strictEqual(items.length, 0, 'empty resolve when app not found');
@@ -620,12 +620,12 @@ test('app teardown surfaces a genuine deleteAppCascade cascade failure (orphaned
   const sdk = {
     deleteAppCascade: async () => ({
       success: false,
-      deleted: [{ type: 'app', id: 'app-1' }],
+      deleted: [{ type: 'app', id: '00000000-0000-4000-8000-0000000000a1' }],
       failures: [{ operation: 'delete', type: 'sitemap', id: 'sm-1', error: new Error('server exploded') }],
     }),
   };
   await assert.rejects(
-    () => KIND_HANDLERS.app.del(sdk, { id: 'app-1', name: 'A', appModuleIdUnique: 'u-1' }),
+    () => KIND_HANDLERS.app.del(sdk, { id: '00000000-0000-4000-8000-0000000000a1', name: 'A', appModuleIdUnique: 'u-1' }),
     /orphaned rows remain.*sitemap sm-1: server exploded/,
     'a real child-cleanup failure must be surfaced, not swallowed'
   );
@@ -637,34 +637,34 @@ test('app teardown tolerates a not-found deleteAppCascade child failure (already
   const sdk = {
     deleteAppCascade: async () => ({
       success: false,
-      deleted: [{ type: 'app', id: 'app-1' }],
+      deleted: [{ type: 'app', id: '00000000-0000-4000-8000-0000000000a1' }],
       failures: [{ operation: 'delete', type: 'sitemap', id: 'sm-1', error: notFound }],
     }),
   };
   await assert.doesNotReject(
-    () => KIND_HANDLERS.app.del(sdk, { id: 'app-1', name: 'A', appModuleIdUnique: 'u-1' }),
+    () => KIND_HANDLERS.app.del(sdk, { id: '00000000-0000-4000-8000-0000000000a1', name: 'A', appModuleIdUnique: 'u-1' }),
     'a not-found child (already gone) is not a leftover and must not fail the step'
   );
 });
 
 test('app teardown treats a clean deleteAppCascade result and a void return alike (no throw)', async () => {
-  const cleanSdk = { deleteAppCascade: async () => ({ success: true, deleted: [{ type: 'app', id: 'app-1' }], failures: [] }) };
+  const cleanSdk = { deleteAppCascade: async () => ({ success: true, deleted: [{ type: 'app', id: '00000000-0000-4000-8000-0000000000a1' }], failures: [] }) };
   const voidSdk = { deleteAppCascade: async () => undefined }; // older bundle contract
-  await assert.doesNotReject(() => KIND_HANDLERS.app.del(cleanSdk, { id: 'app-1', name: 'A', appModuleIdUnique: 'u-1' }));
-  await assert.doesNotReject(() => KIND_HANDLERS.app.del(voidSdk, { id: 'app-1', name: 'A', appModuleIdUnique: 'u-1' }));
+  await assert.doesNotReject(() => KIND_HANDLERS.app.del(cleanSdk, { id: '00000000-0000-4000-8000-0000000000a1', name: 'A', appModuleIdUnique: 'u-1' }));
+  await assert.doesNotReject(() => KIND_HANDLERS.app.del(voidSdk, { id: '00000000-0000-4000-8000-0000000000a1', name: 'A', appModuleIdUnique: 'u-1' }));
 });
 
 test('runTeardown reports ok=false and records the app step when a deleteAppCascade child cleanup fails, but continues to later steps', async () => {
   const solutionDeletes = [];
   const sdk = {
     resolveArtifact: async (kind) => {
-      if (kind === 'app') return [{ id: 'app-1', name: 'A', appModuleIdUnique: 'u-1' }];
+      if (kind === 'app') return [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'A', appModuleIdUnique: 'u-1' }];
       if (kind === 'solution') return [{ id: 'sol-1', name: 'ContosoApp' }];
       return [];
     },
     deleteAppCascade: async () => ({
       success: false,
-      deleted: [{ type: 'app', id: 'app-1' }],
+      deleted: [{ type: 'app', id: '00000000-0000-4000-8000-0000000000a1' }],
       failures: [{ operation: 'delete', type: 'genPage', id: 'gp-1', error: new Error('locked') }],
     }),
     deleteSolution: async (id) => { solutionDeletes.push(id); },
@@ -681,37 +681,15 @@ test('runTeardown reports ok=false and records the app step when a deleteAppCasc
   assert.deepStrictEqual(solutionDeletes, [], 'the solution survives for the re-run');
 });
 
-// No form is ever made the default, and only one kind is switched on: those the build itself switched off (`deactivateOtherMainForms`), on a table that goes
-// with them (`switchesBackOn`, engine/teardown/preflight.js), so that ours is not the last one on.
-test('form teardown changes no other form, but for one its own build switched off on a table that goes too, which is on again BEFORE ours goes', async () => {
-  const calls = [];
-  const [OURS, FIRST, SECOND] = ['1', '2', '3'].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
-  const states = { [OURS]: 1, [FIRST]: 0, [SECOND]: 0 };
-  const sdk = {
-    dataverse: { get: async () => ({ status: 200, headers: {}, body: { value: Object.entries(states).map(([formid, formactivationstate]) => ({ formid, name: 'F', formactivationstate, isdefault: formid === OURS })) } }) },
-    updateRecord: async (e, id, data) => { calls.push(['updateRecord', id, data]); },
-    deleteRemoteArtifact: async (t, id) => { calls.push(['delete', id]); },
-  };
-  const switched = [];
-  await KIND_HANDLERS.form.del(sdk, { id: OURS, name: 'F', entity: 'new_x', isMain: true });
-  assert.deepEqual(calls.splice(0), [['delete', OURS]], 'only our form is touched');
-  await KIND_HANDLERS.form.del(sdk, { id: OURS, name: 'F', entity: 'new_x', isMain: true, switchesBackOn: switched });
-  assert.deepEqual(calls.splice(0), [['updateRecord', FIRST, { formactivationstate: 1 }], ['delete', OURS]], 'one form is enough, and nothing else is written');
-  assert.deepEqual(switched, [{ id: FIRST, name: 'F', table: 'new_x', published: false }], 'and it is noted, to be switched off again when the table stays');
-  states[SECOND] = 1;
-  await KIND_HANDLERS.form.del(sdk, { id: OURS, name: 'F', entity: 'new_x', isMain: true, switchesBackOn: switched });
-  assert.deepEqual([calls, switched.length], [[['delete', OURS]], 1], 'none when another one is on');
-});
-
-test('form teardown of a non-main form does not touch systemform default/activation', async () => {
+test('form teardown touches no other form', async () => {
   const calls = [];
   const sdk = {
     queryRecords: async () => { calls.push('q'); return []; },
     updateRecord: async () => { calls.push('u'); },
     deleteRemoteArtifact: async () => { calls.push('d'); },
   };
-  await KIND_HANDLERS.form.del(sdk, { id: 'qc', name: 'QC', entity: 'new_x', isMain: false });
-  assert.deepStrictEqual(calls, ['d'], 'only the delete runs for a non-main (quick-create/quick-view) form');
+  for (const isMain of [false, true]) await KIND_HANDLERS.form.del(sdk, { id: 'f', name: 'F', entity: 'new_x', isMain });
+  assert.deepStrictEqual(calls, ['d', 'd'], 'only the delete runs');
 });
 
 // Gap 6: before deleting a relationship, teardown resets the child entity's un-deletable default
@@ -1745,8 +1723,8 @@ test('a failure in a step that is NOT a business rule keeps no table — only th
 test('a failed business PROCESS FLOW keeps no table — the keep is scoped to business rules', async () => {
   const sdk = ruleEnvironment({
     tables: ['new_ticket'],
-    rules: [{ workflowid: 'flow-def', name: 'Flow', primaryentity: 'new_ticket', category: 4, type: 1, statecode: 0 }],
-    failNextDelete: ['flow-def'],
+    rules: [{ workflowid: '00000000-0000-4000-8000-0000000000f1', name: 'Flow', primaryentity: 'new_ticket', category: 4, type: 1, statecode: 0 }],
+    failNextDelete: ['00000000-0000-4000-8000-0000000000f1'],
   });
   const spec = ruleSpec({
     entities: [{ schemaName: 'new_ticket', primaryAttribute: { schemaName: 'new_name' } }],
@@ -1766,7 +1744,7 @@ test('a failed business PROCESS FLOW keeps no table — the keep is scoped to bu
 // choices and the solution, and a second run deleted everything). That one answer — by its code, or by its words when the body has no code — is sent again for the flow only, a few times.
 const NO_TRANSACTION_WORDS = 'There is no active transaction. This error is usually caused by custom plug-ins that ignore errors from service calls and continue processing.';
 const serviceAnswer = (status, error) => {
-  const url = 'https://contoso.crm.dynamics.com/api/data/v9.0/workflows(flow-def)';
+  const url = 'https://contoso.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-4000-8000-0000000000f1)';
   const text = error && error.message ? error.message : 'An unexpected error occurred.';
   return Object.assign(new Error(`HTTP ${status} from ${url}: ${text}`), { code: 'CONNECTION_ERROR', statusCode: status, url, cause: { error } });
 };
@@ -1774,16 +1752,16 @@ const noTransaction = (error = { code: '0x80040251', message: NO_TRANSACTION_WOR
 const flowWorld = (answers, statecode = 0) => {
   const sdk = ruleEnvironment({
     tables: ['new_ticket'],
-    rules: [{ workflowid: 'flow-def', name: 'Flow', primaryentity: 'new_ticket', category: 4, type: 1, statecode }],
+    rules: [{ workflowid: '00000000-0000-4000-8000-0000000000f1', name: 'Flow', primaryentity: 'new_ticket', category: 4, type: 1, statecode }],
   });
   const delivered = sdk.deleteRecord;
   const queue = [...answers];
   sdk.deleteRecord = async (entitySet, id) => {
-    if (id !== 'flow-def' || !queue.length) return delivered(entitySet, id);
+    if (id !== '00000000-0000-4000-8000-0000000000f1' || !queue.length) return delivered(entitySet, id);
     sdk.calls.push({ method: 'deleteRecord', entitySet, id });
     throw queue.shift();
   };
-  sdk.flowDeletes = () => sdk.calls.filter((c) => c.method === 'deleteRecord' && c.id === 'flow-def').length;
+  sdk.flowDeletes = () => sdk.calls.filter((c) => c.method === 'deleteRecord' && c.id === '00000000-0000-4000-8000-0000000000f1').length;
   return sdk;
 };
 const flowSpec = () => ruleSpec({
@@ -1819,7 +1797,7 @@ test('a flow delete answered "There is no active transaction" once is sent again
 
 // Measured live: another app uses the flow's table, and the delete - for which the flow has to be switched off - is refused.
 test('a flow whose delete is refused is switched on again, and the error says how it was left', async () => {
-  const inUse = () => serviceAnswer(400, { code: '0x8004f01f', message: 'The Workflow(flow-def) component cannot be deleted because it is referenced by 2 other components.' });
+  const inUse = () => serviceAnswer(400, { code: '0x8004f01f', message: 'The Workflow(00000000-0000-4000-8000-0000000000f1) component cannot be deleted because it is referenced by 2 other components.' });
   for (const [what, wasOn, comesBack, says] of [
     ['on before', true, true, /The flow and its table stay\. It is switched on again, as it was\.$/],
     ['on before, and the switch fails', true, false, /could NOT be switched on again \(.*503.*\): switch it on in Power Apps\.$/],
@@ -1831,7 +1809,7 @@ test('a flow whose delete is refused is switched on again, and the error says ho
     const { res } = await runFlowTeardown(sdk);
     assert.strictEqual(res.ok, false, what);
     assert.match(res.errors[0].message, says, what);
-    assert.strictEqual(sdk.workflowState('flow-def'), wasOn && comesBack ? 1 : 0, what);
+    assert.strictEqual(sdk.workflowState('00000000-0000-4000-8000-0000000000f1'), wasOn && comesBack ? 1 : 0, what);
   }
 });
 
@@ -1898,7 +1876,7 @@ test('the same answer on any other step is not sent again', async () => {
 });
 
 test('a re-send answered 404 means the first delete had committed: the flow is gone and the run goes on', async () => {
-  const gone = Object.assign(new Error('HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows(flow-def): Does Not Exist'), { code: 'CONNECTION_ERROR', statusCode: 404, cause: { error: { code: '0x80040217', message: 'Does Not Exist' } } });
+  const gone = Object.assign(new Error('HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-4000-8000-0000000000f1): Does Not Exist'), { code: 'CONNECTION_ERROR', statusCode: 404, cause: { error: { code: '0x80040217', message: 'Does Not Exist' } } });
   const sdk = flowWorld([noTransaction(), gone]);
   const { res } = await runFlowTeardown(sdk);
   assert.strictEqual(res.ok, true, JSON.stringify(res.errors));
@@ -3170,7 +3148,7 @@ test('#587 a role whose sharing check cannot be read is retained, not deleted', 
 // strand the rest); it is wrong for the root itself.
 test('#587 a failed app delete stops dependent teardown instead of stripping a live app', async () => {
   const seed = {
-    appmodules: { [appUniqueName(desk)]: { appmoduleid: 'app-1', name: 'Support Desk' } },
+    appmodules: { [appUniqueName(desk)]: { appmoduleid: '00000000-0000-4000-8000-0000000000a1', name: 'Support Desk' } },
     tables: ['new_customer', 'new_ticket', 'new_comment'],
     solutions: { ContosoSupportDesk: { solutionid: 'sol-1', uniquename: 'ContosoSupportDesk' } },
   };
@@ -3194,7 +3172,7 @@ test('#587 a failed app delete stops dependent teardown instead of stripping a l
 // the abort is conditioned on the app not being proven deleted, not on "the app step threw".
 test('#587 a cascade-cleanup failure still lets teardown continue — the app itself is gone', async () => {
   const seed = {
-    appmodules: { [appUniqueName(desk)]: { appmoduleid: 'app-1', name: 'Support Desk' } },
+    appmodules: { [appUniqueName(desk)]: { appmoduleid: '00000000-0000-4000-8000-0000000000a1', name: 'Support Desk' } },
     tables: ['new_customer', 'new_ticket', 'new_comment'],
     solutions: { ContosoSupportDesk: { solutionid: 'sol-1', uniquename: 'ContosoSupportDesk' } },
   };
@@ -3219,7 +3197,7 @@ test('#587 a cascade-cleanup failure still lets teardown continue — the app it
 // while reporting the app as still there.
 test('an app delete that fails AFTER the app is gone still tears down its dependents, and says so', async () => {
   const seed = {
-    appmodules: { [appUniqueName(desk)]: { appmoduleid: 'app-1', name: 'Support Desk' } },
+    appmodules: { [appUniqueName(desk)]: { appmoduleid: '00000000-0000-4000-8000-0000000000a1', name: 'Support Desk' } },
     tables: ['new_customer', 'new_ticket', 'new_comment'],
     solutions: { ContosoSupportDesk: { solutionid: 'sol-1', uniquename: 'ContosoSupportDesk' } },
   };
@@ -3245,7 +3223,7 @@ test('an app delete that fails AFTER the app is gone still tears down its depend
 // verified) by deleteStep — it must not be turned into the "failed after the delete" error.
 test('a 404 from an app delete whose app is confirmed gone is still a clean delete', async () => {
   const seed = {
-    appmodules: { [appUniqueName(desk)]: { appmoduleid: 'app-1', name: 'Support Desk' } },
+    appmodules: { [appUniqueName(desk)]: { appmoduleid: '00000000-0000-4000-8000-0000000000a1', name: 'Support Desk' } },
     tables: ['new_customer', 'new_ticket', 'new_comment'],
     solutions: { ContosoSupportDesk: { solutionid: 'sol-1', uniquename: 'ContosoSupportDesk' } },
   };
@@ -3275,7 +3253,7 @@ test('a 404 from an app delete whose app is confirmed gone is still a clean dele
 // For the dependency ROOT, "not found" must be MEASURED, not inferred.
 test('#587 a rolled-back atomic app delete is not mistaken for a successful one', async () => {
   const seed = {
-    appmodules: { [appUniqueName(desk)]: { appmoduleid: 'app-1', name: 'Support Desk' } },
+    appmodules: { [appUniqueName(desk)]: { appmoduleid: '00000000-0000-4000-8000-0000000000a1', name: 'Support Desk' } },
     tables: ['new_customer', 'new_ticket', 'new_comment'],
     solutions: { ContosoSupportDesk: { solutionid: 'sol-1', uniquename: 'ContosoSupportDesk' } },
   };
@@ -3304,7 +3282,7 @@ test('#587 a rolled-back atomic app delete is not mistaken for a successful one'
 // teardown) must still be tolerated, or every second teardown would fail.
 test('#587 an app that is genuinely absent is still tolerated as already deleted', async () => {
   const base = mockSdk({
-    appmodules: { [appUniqueName(desk)]: { appmoduleid: 'app-1', name: 'Support Desk' } },
+    appmodules: { [appUniqueName(desk)]: { appmoduleid: '00000000-0000-4000-8000-0000000000a1', name: 'Support Desk' } },
     tables: ['new_customer', 'new_ticket', 'new_comment'],
     solutions: { ContosoSupportDesk: { solutionid: 'sol-1', uniquename: 'ContosoSupportDesk' } },
   });
@@ -3410,8 +3388,8 @@ test('the refusal of a table\'s only Main form is settled by the table delete: o
     [['start', 'form "Information" (new_ticket)'], ['ok', 'form "Information" (new_ticket) (1 deleted — removed with its table new_ticket)']]);
   assert.deepStrictEqual(counts, { ok: 3, skip: 0, error: 0 }, 'form, table and solution are all deleted: the closing summary reads 3 deleted, 0 failed');
   assert.ok(lines.some((l) => l.includes('✓') && l.includes('form "Information"')), lines.join('\n'));
-  assert.deepStrictEqual(sdk.formReads.length, 2, 'the exact id is read once per layer');
-  assert.ok(sdk.formReads.every((u) => u.includes(`/systemforms(${MAIN_FORM_ID})`)));
+  assert.deepStrictEqual(sdk.formReads.filter((u) => u.includes(`/systemforms(${MAIN_FORM_ID})`)).length, 2, 'the exact id is read once per layer');
+  assert.ok(sdk.formReads.every((u) => u.includes(`/systemforms(${MAIN_FORM_ID})`) || /\?\$select=formid,formxml&/.test(u)), 'and what the refused form shows');
 });
 
 test('the same refusal does not settle when the form\'s table is retained: the failure stands, nothing is sent to the form\'s id again, and the solution is kept', async () => {
@@ -3432,7 +3410,7 @@ test('the refusal stands when the table delete failed: the form is not read, the
   const { res } = await runMainFormTeardown(sdk);
   assert.strictEqual(res.ok, false);
   assert.deepStrictEqual(res.errors.map((e) => e.step), ['form "Information" (new_ticket)', 'table new_ticket']);
-  assert.deepStrictEqual(sdk.formReads, []);
+  assert.deepStrictEqual(sdk.formReads.filter((u) => u.includes(`/systemforms(${MAIN_FORM_ID})`)), []);
   assert.deepStrictEqual(solutionLeft(sdk), ['S']);
 });
 

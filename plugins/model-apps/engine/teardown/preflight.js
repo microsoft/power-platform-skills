@@ -5,8 +5,8 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 //   1. MANAGED. The solution and the app of the spec's names are what a build makes only when they are unmanaged. A managed one is an installed
 //      product: deleting the solution uninstalls it, with the rows of its tables. Each is asked on its own, so that a run whose app is gone (or has
 //      another name here) still never reaches a managed solution. Either refuses the whole run.
-//   2. MAIN FORMS THAT STAY. On a table that stays, a teardown changes no other form: it neither switches one on nor makes one the default, because
-//      whose they are, and how they were before the build, is not known. So a form of the spec that is the table's default is kept, and one of them when
+//   2. MAIN FORMS THAT STAY. A teardown changes no other form on any table: it neither switches one on nor makes one the default, because
+//      whose they are, and how they were before the build, is not known. So on a table that stays, a form of the spec that is the table's default is kept, and one of them when
 //      no main form that is on would be left. What that form uses (scripts, roles, lookups, quick views, views, charts) can not go while it is there -
 //      Dataverse refuses it - so it is kept as well, and with it the tables that holds. All of it is decided here, so that the run neither fails on it nor stops half way.
 //   3. PROCESS FLOWS. A flow keeps where every record stands in it in a table of its own, which Dataverse deletes with the flow. The table is named.
@@ -17,8 +17,8 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 // the list of tables proves it (goneTable), never a 404 or the code of a failed find. For some seconds after a create or a delete Dataverse's answers
 // disagree with each other (live: up to 3.4 s and 4.6 s), so a question whose answers do is asked again, a few times, before it refuses the run (settled).
 //
-// The answer: { refusal: { step, message } | null, kept: Map(step -> why), notes: Map(step -> { tables }), switchesBackOn: Set(form steps
-// that switched the other main forms of a table off, which the run deletes), gone: Set(logical names of the tables that a find
+// The answer: { refusal: { step, message } | null, kept: Map(step -> why), notes: Map(step -> { tables }), apps: Set(the ids
+// of the apps that were asked about), useOf (whether something uses a step's part, for last-forms.js), gone: Set(logical names of the tables that a find
 // answered for as not there and that the list of tables does not have, which the run takes for gone as if its own find had met it: guarded.js goneTables) }.
 // The steps are the plan's own objects (plan.js planTeardown).
 const { odataFilterLiteral, odataLit } = require('../contract/odata.js');
@@ -105,18 +105,18 @@ const names = (text, name) => {
 async function preflightTeardown(plan, spec, client, { wait = null } = {}) {
   const kept = new Map();
   const notes = new Map();
-  const switchesBackOn = new Set();
+  const apps = new Set();
   const read = new Map(); // what useOf read of a step's part
   const inventories = new Map(); // the main forms of a table
   const gone = new Set();
-  if (plan.length === 0) return { refusal: null, kept, notes, switchesBackOn, gone };
+  if (plan.length === 0) return { refusal: null, kept, notes, apps, gone, useOf };
   let asking = plan[0]; // the step whose fact is being read, for the refusal
   try {
     if (!client || typeof client.get !== 'function') throw new Unread('whether the app is an installed product', 'this connection can not read it');
     for (const step of plan) {
       asking = step;
-      const managed = step.kind === 'solution' ? await managedSolution(client, step) : step.kind === 'app' ? await managedApp(client, step) : null;
-      if (managed) return { refusal: { step, message: managed }, kept, notes, switchesBackOn, gone };
+      const managed = step.kind === 'solution' ? await managedSolution(client, step) : step.kind === 'app' ? await managedApp(client, step, apps) : null;
+      if (managed) return { refusal: { step, message: managed }, kept, notes, apps, gone };
     }
     for (const step of plan.filter((one) => one.kind === 'businessProcessFlows')) {
       asking = step;
@@ -126,9 +126,9 @@ async function preflightTeardown(plan, spec, client, { wait = null } = {}) {
     await keepForms((step) => { asking = step; });
   } catch (error) {
     if (!error || error.unread !== true) throw error;
-    return { refusal: { step: asking, message: `${error.message}. Nothing was deleted. Run the teardown again.` }, kept: new Map(), notes: new Map(), switchesBackOn: new Set(), gone: new Set() };
+    return { refusal: { step: asking, message: `${error.message}. Nothing was deleted. Run the teardown again.` }, kept: new Map(), notes: new Map(), apps: new Set(), gone: new Set() };
   }
-  return { refusal: null, kept, notes, switchesBackOn, gone };
+  return { refusal: null, kept, notes, apps, gone, useOf };
 
   // What `ask` answers, asked again while its answers disagree.
   async function settled(ask) {
@@ -205,7 +205,6 @@ async function preflightTeardown(plan, spec, client, { wait = null } = {}) {
         changed = true;
       }
     }
-    for (const step of mains) if (going.includes(low(step.target.entity)) && switchedOthersOff(step)) switchesBackOn.add(step);
     if (kept.size === 0) return;
     // What Dataverse does not delete while a table is there (plan.js `heldBy`), and the resets of default views whose lookups all stay.
     for (const step of plan) {
@@ -217,19 +216,15 @@ async function preflightTeardown(plan, spec, client, { wait = null } = {}) {
     }
   }
 
-  // Whether the build of this spec switched the other main forms of the form's table off.
-  function switchedOthersOff({ target }) {
-    return (spec.forms || []).some((form) => form.deactivateOtherMainForms === true && form.name === target.name && low(form.entity) === low(target.entity));
-  }
-
-  // Whether what stays uses this step's part: { by, tables, text, as } - the tables that must stay with it and what it uses itself - or null.
+  // Whether what stays uses this step's part: { by, tables, text, as, lookedUp } - the tables that must stay with it, what it uses itself, and the table
+  // that can not go before it (Dataverse refuses a table that another one looks up) - or null.
   async function useOf(step, usedBy) {
     const { target } = step;
     if (step.kind === 'webResource') { const by = usedBy(target.name); return by ? { by } : null; }
     if (step.kind === 'relationship' && !target.existing) {
-      const { rel, lookup, ends } = relationshipOf(target.schemaName);
+      const { rel, lookup, ends, lookedUp } = relationshipOf(target.schemaName);
       const by = rel ? usedBy(target.schemaName, lookup) : null;
-      return by ? { by, tables: ends } : null;
+      return by ? { by, tables: ends, lookedUp } : null;
     }
     if (step.kind === 'role') {
       // By name alone, in any business unit: a role too many here only keeps one that could have gone.
@@ -264,7 +259,7 @@ async function preflightTeardown(plan, spec, client, { wait = null } = {}) {
     const prefix = spec.solution && spec.solution.publisherPrefix;
     const rel = (spec.relationships || []).find((one) => (one.type === 'ManyToMany' ? manyToManySchemaName(one, prefix) : relationshipSchemaName(one, prefix)) === schemaName);
     if (!rel) return { rel: null };
-    return rel.type === 'ManyToMany' ? { rel, ends: [low(rel.entity1), low(rel.entity2)] } : { rel, lookup: rel.lookup && rel.lookup.schemaName, ends: [low(rel.referenced), low(rel.referencing)] };
+    return rel.type === 'ManyToMany' ? { rel, ends: [low(rel.entity1), low(rel.entity2)] } : { rel, lookup: rel.lookup && rel.lookup.schemaName, ends: [low(rel.referenced), low(rel.referencing)], lookedUp: low(rel.referenced) === low(rel.referencing) ? null : low(rel.referenced) };
   }
 
   // Whether the run deletes a relationship that has its lookup on `table`.
@@ -287,6 +282,7 @@ const PARTS = Object.freeze({
 // Measured live: deleting a managed solution that held one column of a table removed the whole table.
 const MANAGED_RISK = 'Deleting a managed solution would also remove its tables and their rows.';
 const MANAGED_SOLUTION = `kept \u2014 it is installed as managed here. ${MANAGED_RISK} Whoever wants that uninstalls it in Power Apps (Solutions)`;
+const MANAGED_APP = (name) => `App '${name}' is installed here as part of a managed solution. ${UNINSTALL}`;
 const UNINSTALL = 'A teardown removes what a build made, not an installed product. Nothing was deleted. To remove it, uninstall its solution in Power Apps (Solutions).';
 
 async function managedSolution(client, { target }) {
@@ -296,12 +292,25 @@ async function managedSolution(client, { target }) {
 }
 
 // In both layers: an app is in the saved one before it is published, and either row may be the one that says it is managed.
-async function managedApp(client, { target }) {
+// `apps` is given the id of each.
+async function managedApp(client, { target }, apps) {
   for (const { layer } of [{ layer: '' }, { layer: SAVED }]) {
     const rows = await rowsOf(client, `/appmodules${layer}?$select=appmoduleid,uniquename,ismanaged&$filter=uniquename eq ${odataFilterLiteral(target.uniqueName)}`, `whether app '${target.uniqueName}' is an installed product`, (row) => isId(row.appmoduleid) && isYesNo(row.ismanaged));
-    if (rows.some((row) => row.ismanaged)) return `App '${target.uniqueName}' is installed here as part of a managed solution. ${UNINSTALL}`;
+    if (rows.some((row) => row.ismanaged)) return MANAGED_APP(target.uniqueName);
+    for (const row of rows) apps.add(low(row.appmoduleid));
   }
   return null;
+}
+
+// The id of the app the app step found, or the error that keeps it: only an app that was asked about before the first step (`target.checked`) and still reads as
+// unmanaged is deleted.
+function checkedAppId(row, { uniqueName, checked }) {
+  const id = String(row.appmoduleid);
+  const kept = (why) => new Error(`${why}, so it is kept. Nothing was deleted. Run the teardown again`);
+  if (row.ismanaged === true) throw new Error(MANAGED_APP(uniqueName));
+  if (row.ismanaged !== false) throw kept('the answer does not say whether it is managed');
+  if (!checked || !checked.has(low(id))) throw kept(`app '${uniqueName}' (${id}) is not the one that was looked at before the first delete`);
+  return id;
 }
 
 // Whether a table is proven not to be there: by the list of tables filtered to its name, whole and empty (as guarded.js tableProvenGone asks it). A list that
@@ -382,6 +391,7 @@ async function mainFormId(client, { target }, unlessGone) {
     return null;
   }
 }
+const isFormRow = (id) => (row) => low(row.formid) === low(id) && typeof row.formxml === 'string';
 const formWords = (target) => `form "${target.name}" (${low(target.entity)})`;
 
 // The main forms of the spec that stay on a table that stays: Map(step -> { why, text: what it is made of }). They are judged together, by what is left once
@@ -418,7 +428,7 @@ async function mainFormsThatStay(client, table, steps, { ask, mainFormsOf, unles
     const alone = layers.filter((forms) => isOn(forms, id) && ![...forms.keys()].some((other) => isOn(forms, other) && !ours.has(other)));
     const only = alone.every((forms) => [...forms.keys()].every((other) => other === id || !isOn(forms, other)));
     const texts = [];
-    for (const { layer } of [{ layer: SAVED }, { layer: '' }]) texts.push(...await rowsOf(client, `/systemforms${layer}?$select=formid,formxml&$filter=formid eq ${odataGuid(id)}`, formWords(step.target), (row) => low(row.formid) === id && typeof row.formxml === 'string'));
+    for (const { layer } of [{ layer: SAVED }, { layer: '' }]) texts.push(...await rowsOf(client, `/systemforms${layer}?$select=formid,formxml&$filter=formid eq ${odataGuid(id)}`, formWords(step.target), isFormRow(id)));
     if (texts.length === 0) throw new Unread(formWords(step.target), 'one answer has it, and another does not', { disagrees: true });
     // Switching a form on is live only once it is published; making it the default is at once (measured live).
     const [is, todo] = alone.length
@@ -442,6 +452,6 @@ function refusedLines(plan, { step, message }, emit) {
   return { labels, errors: [{ step: step.label, message }] };
 }
 // A run that reads nothing (a dry run with no connection) knows none of it.
-const NOTHING_READ = Object.freeze({ refusal: null, kept: new Map(), notes: new Map(), switchesBackOn: new Set(), gone: new Set() });
+const NOTHING_READ = Object.freeze({ refusal: null, kept: new Map(), notes: new Map(), apps: new Set(), gone: new Set() });
 
-module.exports = { preflightTeardown, refusedLines, flowNote, mainFormsIn, MANAGED_RISK, MANAGED_SOLUTION, NOTHING_READ };
+module.exports = { preflightTeardown, refusedLines, flowNote, rowsOf, isFormRow, names, low, SAVED, MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, NOTHING_READ };

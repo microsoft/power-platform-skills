@@ -1285,9 +1285,8 @@ why they need naming here at all.
   form as the entity default, deactivate every OTHER active main form on the entity — i.e. hide the
   blank stock "Information" form so only this form ships active. **Destructive**, so it is OFF by
   default and only ever applies to a table THIS build owns (a custom, publisher-prefixed, non-`existing`
-  table); it never touches a reused/system table. Teardown switches one of
-  those forms on again before it deletes ours, only on a table it deletes too, and off again if that table then stays; on any other table it
-  switches no form on.
+  table); it never touches a reused/system table. Teardown does not
+  switch them on again: which were on before is not recorded, and on a table it deletes this form goes with the table.
 - **`isDefault`** *(optional, boolean, Main forms only)* — which Main form the table **opens with**:
   the build marks it `systemform.isdefault` **and** puts it first in the table's Main Form Set order —
   the flag alone does not decide what opens (see *Which form a table opens with* below). Exactly one

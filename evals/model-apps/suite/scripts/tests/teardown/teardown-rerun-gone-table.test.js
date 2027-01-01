@@ -244,14 +244,15 @@ test('REAL BUNDLE: the next run finishes in an environment of another base langu
   assert.strictEqual(tableReads(sent).length, 3, 'one more than without a form: whether its table stays is asked before the first delete');
 });
 
-// Right after a table is made, or deleted, the answers go back and forth for some seconds (live), so one good answer outweighs the bad ones after it.
-test('REAL BUNDLE: a table that a find of this run already read is never taken for gone, and its list is not asked for', async () => {
+// Right after a table is made, or deleted, the answers go back and forth for some seconds (live). No rows say nothing of the table; rows do, at whatever step.
+test('REAL BUNDLE: a find with no rows does not prove the table, so its list is asked for later; rows stop the run before the table goes', async () => {
   const spec = { ...SPEC, forms: [{ name: 'Item', entity: 'new_Item' }] };
   const { state, run } = await world({ spec, stale: (r) => /^\/savedqueryvisualizations\?/.test(r) || isTableRead(r) });
   state.ruleDeletes = [];
   const { result, sent, lines } = await run();
-  assert.deepStrictEqual((result.survivors || []).map((r) => r.step), [CHART], lines.join('\n'));
-  assert.strictEqual(tableReads(sent).length, 0);
+  assert.deepStrictEqual((result.survivors || []).map((r) => r.step), ['view "Open items" (new_Item)'], lines.join('\n'));
+  assert.strictEqual(tableReads(sent).length, 1);
+  assert.match(result.errors.at(-1).message, LATER);
   assert.deepStrictEqual([...state.tables], ['new_order', 'new_item']);
 });
 

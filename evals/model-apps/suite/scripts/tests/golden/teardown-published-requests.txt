@@ -13,7 +13,7 @@ GET /EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName
 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq 55555555-5555-4555-8555-555555555555&$top=1
 GET /systemforms?$select=formid,objecttypecode,name,type,formxml
 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml
-GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique&$filter=uniquename eq 'contoso_probe'&$top=1
+GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique,ismanaged&$filter=uniquename eq 'contoso_probe'&$top=1
 GET /appmodules(33333333-3333-4333-8333-333333333333)?$select=appmoduleid,name,uniquename,description,aiappdescription
 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 33333333-3333-4333-8333-333333333333
 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq 44444444-4444-4444-8444-444444444444 and componenttype eq 62
@@ -61,7 +61,7 @@ GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleiduniq
 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq 55555555-5555-4555-8555-555555555555
 GET /systemforms?$select=formid,objecttypecode,name,type,formxml
 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml
-GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique&$filter=uniquename eq 'contoso_probe'&$top=1
+GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique,ismanaged&$filter=uniquename eq 'contoso_probe'&$top=1
 GET /appmodules(33333333-3333-4333-8333-333333333333)?$select=appmoduleid,name,uniquename,description,aiappdescription
 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 33333333-3333-4333-8333-333333333333
 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq 44444444-4444-4444-8444-444444444444 and componenttype eq 62

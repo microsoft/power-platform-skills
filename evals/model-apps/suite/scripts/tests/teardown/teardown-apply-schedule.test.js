@@ -66,11 +66,11 @@ const MEASURED = {
       'query:appmodulecomponent@5 query:sitemap@7 query:appmodule@9',
       'get:/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@10 query:appmodulecomponent@13',
       'get:/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@15 get:/systemforms@20',
-      'get:/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@24 emit:1:start@32 resolve:app@32 delete:app@34',
-      'emit:1:ok@37 emit:2:start@38 delete:genPage:11111111-1111-4111-8111-111111111111@38',
-      'delete:genPage:22222222-2222-4222-8222-222222222222@40 emit:2:ok@43 emit:3:start@44 resolve:webResource@44',
-      'delete:webresource:wr-icon@46 emit:3:ok@48 emit:4:start@49 resolve:webResource@49 delete:webresource:wr-manifest@51',
-      'emit:4:ok@53 emit:5:start@54 resolve:solution@54 delete:solution@57 emit:5:ok@59 answer@62',
+      'get:/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@24 emit:1:start@32 delete:app@36',
+      'emit:1:ok@39 emit:2:start@40 delete:genPage:11111111-1111-4111-8111-111111111111@40',
+      'delete:genPage:22222222-2222-4222-8222-222222222222@42 emit:2:ok@45 emit:3:start@46 resolve:webResource@46',
+      'delete:webresource:wr-icon@48 emit:3:ok@50 emit:4:start@51 resolve:webResource@51 delete:webresource:wr-manifest@53',
+      'emit:4:ok@55 emit:5:start@56 resolve:solution@56 delete:solution@59 emit:5:ok@61 answer@64',
     ].join(' ').split(' '),
     result: {"ok":true,"dryRun":false,"deleted":{"app":["33333333-3333-4333-8333-333333333333"],"genpage":["11111111-1111-4111-8111-111111111111","22222222-2222-4222-8222-222222222222"],"webResource":["wr-icon","wr-manifest"],"solution":["sol-1"]},"skipped":[],"errors":[]},
     events: ["app module \"Contoso Pages\"","app module \"Contoso Pages\" (1 deleted)","generative pages proven for this app","generative pages proven for this app (2 deleted)","web resource contoso_pages_icon (generated app icon)","web resource contoso_pages_icon (generated app icon) (1 deleted)","web resource contoso_pages_pagemanifest (page manifest)","web resource contoso_pages_pagemanifest (page manifest) (1 deleted)","solution ContosoPages","solution ContosoPages (1 deleted)"],
@@ -82,14 +82,14 @@ const MEASURED = {
       'query:appmodulecomponent@5 query:sitemap@7 query:appmodule@9',
       'get:/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@10 query:appmodulecomponent@13',
       'get:/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@15 get:/systemforms@20',
-      'get:/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@24 emit:1:start@32 resolve:app@32 delete:app@34',
-      'emit:1:ok@37 emit:2:start@38 delete:genPage:11111111-1111-4111-8111-111111111111@38',
-      'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@40',
-      'delete:genPage:22222222-2222-4222-8222-222222222222@44',
-      'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@46 emit:2:ok@51 emit:3:start@52',
-      'resolve:webResource@52 delete:webresource:wr-icon@54 emit:3:ok@56 emit:4:start@57 resolve:webResource@57',
-      'delete:webresource:wr-manifest@59 emit:4:ok@61 emit:5:start@62 resolve:solution@62 delete:solution@65 emit:5:ok@67',
-      'answer@70',
+      'get:/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@24 emit:1:start@32 delete:app@36',
+      'emit:1:ok@39 emit:2:start@40 delete:genPage:11111111-1111-4111-8111-111111111111@40',
+      'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@42',
+      'delete:genPage:22222222-2222-4222-8222-222222222222@46',
+      'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@48 emit:2:ok@53 emit:3:start@54',
+      'resolve:webResource@54 delete:webresource:wr-icon@56 emit:3:ok@58 emit:4:start@59 resolve:webResource@59',
+      'delete:webresource:wr-manifest@61 emit:4:ok@63 emit:5:start@64 resolve:solution@64 delete:solution@67 emit:5:ok@69',
+      'answer@72',
     ].join(' ').split(' '),
     result: {"ok":true,"dryRun":false,"deleted":{"app":["33333333-3333-4333-8333-333333333333"],"genpage":["11111111-1111-4111-8111-111111111111","22222222-2222-4222-8222-222222222222"],"webResource":["wr-icon","wr-manifest"],"solution":["sol-1"]},"skipped":[],"errors":[]},
     events: ["app module \"Contoso Pages\"","app module \"Contoso Pages\" (1 deleted)","generative pages proven for this app","generative pages proven for this app (2 deleted)","web resource contoso_pages_icon (generated app icon)","web resource contoso_pages_icon (generated app icon) (1 deleted)","web resource contoso_pages_pagemanifest (page manifest)","web resource contoso_pages_pagemanifest (page manifest) (1 deleted)","solution ContosoPages","solution ContosoPages (1 deleted)"],
@@ -103,13 +103,13 @@ const MEASURED = {
       'query:appmodulecomponent@5 query:sitemap@7 query:appmodule@9',
       'get:/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@10 query:appmodulecomponent@13',
       'get:/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@15 get:/systemforms@20',
-      'get:/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@24 emit:1:start@32 resolve:app@32 delete:app@34',
-      'emit:1:ok@37 emit:2:start@38 delete:genPage:11111111-1111-4111-8111-111111111111@38',
-      'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@40',
-      'delete:genPage:22222222-2222-4222-8222-222222222222@47',
-      'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@49 emit:2:ok@58 emit:3:start@59',
-      'resolve:webResource@59 delete:webresource:wr-icon@61 emit:3:ok@63 emit:4:start@64 resolve:solution@64 delete:solution@67',
-      'emit:4:ok@69 emit:5:start@70 resolve:webResource@70 delete:webresource:wr-manifest@72 emit:5:ok@74 answer@77',
+      'get:/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@24 emit:1:start@32 delete:app@36',
+      'emit:1:ok@39 emit:2:start@40 delete:genPage:11111111-1111-4111-8111-111111111111@40',
+      'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@42',
+      'delete:genPage:22222222-2222-4222-8222-222222222222@49',
+      'get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@51 emit:2:ok@60 emit:3:start@61',
+      'resolve:webResource@61 delete:webresource:wr-icon@63 emit:3:ok@65 emit:4:start@66 resolve:solution@66 delete:solution@69',
+      'emit:4:ok@71 emit:5:start@72 resolve:webResource@72 delete:webresource:wr-manifest@74 emit:5:ok@76 answer@79',
     ].join(' ').split(' '),
     result: {"ok":true,"dryRun":false,"deleted":{"app":["33333333-3333-4333-8333-333333333333"],"genpage":[],"webResource":["wr-icon","wr-manifest"],"solution":["sol-1"]},"skipped":[],"errors":[]},
     events: ["app module \"Contoso Pages\"","app module \"Contoso Pages\" (1 deleted)","generative pages proven for this app","generative pages proven for this app (0 deleted, 2 gone after its delete answered (a read proved them gone))","web resource contoso_pages_icon (generated app icon)","web resource contoso_pages_icon (generated app icon) (1 deleted)","solution ContosoPages","solution ContosoPages (1 deleted)","web resource contoso_pages_pagemanifest (page manifest)","web resource contoso_pages_pagemanifest (page manifest) (1 deleted)"],
@@ -118,9 +118,9 @@ const MEASURED = {
   "no page to delete": {
     marks: [
       'query:webresource@0 get:/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()@1 emit:1:start@6',
-      'resolve:app@6 delete:app@8 emit:1:ok@11 emit:2:start@12 emit:2:skip@12 emit:3:start@13 resolve:webResource@13',
-      'delete:webresource:wr-icon@15 emit:3:ok@17 emit:4:start@18 resolve:webResource@18 delete:webresource:wr-manifest@20',
-      'emit:4:ok@22 emit:5:start@23 resolve:solution@23 delete:solution@26 emit:5:ok@28 answer@31',
+      'delete:app@10 emit:1:ok@13 emit:2:start@14 emit:2:skip@14 emit:3:start@15 resolve:webResource@15',
+      'delete:webresource:wr-icon@17 emit:3:ok@19 emit:4:start@20 resolve:webResource@20 delete:webresource:wr-manifest@22',
+      'emit:4:ok@24 emit:5:start@25 resolve:solution@25 delete:solution@28 emit:5:ok@30 answer@33',
     ].join(' ').split(' '),
     result: {"ok":true,"dryRun":false,"deleted":{"app":["33333333-3333-4333-8333-333333333333"],"webResource":["wr-icon","wr-manifest"],"solution":["sol-1"]},"skipped":["generative pages proven for this app"],"errors":[]},
     events: ["app module \"Contoso Pages\"","app module \"Contoso Pages\" (1 deleted)","generative pages proven for this app","generative pages proven for this app (not found)","web resource contoso_pages_icon (generated app icon)","web resource contoso_pages_icon (generated app icon) (1 deleted)","web resource contoso_pages_pagemanifest (page manifest)","web resource contoso_pages_pagemanifest (page manifest) (1 deleted)","solution ContosoPages","solution ContosoPages (1 deleted)"],
@@ -132,8 +132,9 @@ const MEASURED = {
 // test's stand-in gives in this many turns.
 // The marks after `delete:solution` are one turn later than they were first measured: the stand-in answers the solution's find with `ismanaged` out of its
 // SDK's own find (helpers/teardown-preflight-answers.js), one promise further.
-const PREFLIGHT_TURNS = 16;
-const afterPreflight = (marks) => marks.map((mark) => mark.replace(/@(\d+)$/, (_, turn) => `@${turn - PREFLIGHT_TURNS}`));
+// The same holds for the app, two turns: its find is answered out of the SDK's own find, which the stand-in makes for the preflight - the first mark.
+const PREFLIGHT_TURNS = 18;
+const afterPreflight = ([first, ...marks]) => (assert.match(first, /^resolve:app@/), marks).map((mark) => mark.replace(/@(\d+)$/, (_, turn) => `@${turn - PREFLIGHT_TURNS}`));
 
 for (const [name, world] of Object.entries(CASES)) {
   test(`without pageReaders the apply's sends, lines and answer keep their turns: ${name}`, async () => {

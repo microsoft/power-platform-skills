@@ -331,10 +331,8 @@ function setupFormReconcile(run) {
   // #6 (opt-in): when a form sets `deactivateOtherMainForms: true`, we ALSO deactivate every OTHER
   // active main form on the entity so only our form ships active (no blank "Information" form
   // competing in the switcher). This is gated to our OWN custom table (call-site) AND the explicit
-  // flag, because it is destructive. Teardown's switchOtherMainFormsOn reactivates the other main forms
-  // before deleting ours so the table can be torn down - note that is a delete-enabler, NOT a perfect
-  // restore of pre-build activation state (a form that was inactive before this build may be left
-  // active after teardown).
+  // flag, because it is destructive. Nothing switches them on again, teardown neither: which were on before is not
+  // recorded, and ours then goes with its table (engine/teardown/last-forms.js).
   const promoteDefaultForm = async (formId, entityLogical, deactivateOthers, siblingFormIds = []) => {
     // Deactivating the OTHER main forms is only safe once OUR form is the entity default: if the
     // isdefault promote failed we must NOT deactivate the others, or the entity could be left with its

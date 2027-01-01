@@ -56,7 +56,7 @@ function presentSdk() {
       if (method === 'then' || typeof method !== 'string') return undefined;
       return async (...args) => {
         calls.push(method);
-        if (method === 'resolveArtifact') return [{ id: `id-${args[0]}`, name: String(args[0]), appModuleIdUnique: 'unique-id', entity: args[1] && args[1].entity }];
+        if (method === 'resolveArtifact') return [{ id: '00000000-0000-4000-8000-0000000000a1', name: String(args[0]), appModuleIdUnique: 'unique-id', entity: args[1] && args[1].entity }];
         if (method === 'queryRecords') return [];
         return undefined;
       };

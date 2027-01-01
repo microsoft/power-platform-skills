@@ -116,16 +116,23 @@ function portable(run) {
   return { requests, calls, stdout: text(stdout), stderr: text(stderr), status, signal, workspace, temp: pruned(temp), home: pruned(home), cancel };
 }
 
-// The expected runs are older than the solution step's question whether the solution is managed, which is one column more in the find it always made, and so
-// another answer to that one find (`value` holds the answer's digest). Everything else of them is compared as it is.
+// The expected runs are older than the question of the app step and of the solution step whether theirs is managed, which is one column more in the find each
+// always made (the app's is now sent by the engine's own client, which hands the query on as it is written), and so another answer to that one find (`value` holds the answer's digest). Everything else of them is compared as it is.
 const SOLUTION_FIND = ['/solutions?$select=solutionid%2Cuniquename&', '/solutions?$select=solutionid%2Cuniquename%2Cismanaged&'];
+const APP_FIND = '?$select=appmoduleid%2Cname%2Cappmoduleidunique&';
 function withManagedAsked(recorded, ran) {
-  const asked = (entry) => (typeof entry.url === 'string' && entry.url.includes(SOLUTION_FIND[0]) ? { ...entry, url: entry.url.replace(...SOLUTION_FIND) } : entry);
-  const calls = recorded.calls.map(asked);
-  const at = calls.findIndex((call, i) => call !== recorded.calls[i]);
-  const settled = at < 0 ? -1 : calls.findIndex((call, i) => i > at && call.ev === 'settle' && call.o === calls[at].o);
-  if (settled >= 0) calls[settled] = { ...calls[settled], value: ran.calls[settled] && ran.calls[settled].value };
-  return { ...recorded, requests: recorded.requests.map(asked), calls };
+  // Only the first find of the app is the step's; a later one is the SDK's own, which proves the app gone.
+  const askedIn = (entries, appUrl) => {
+    const app = entries.findIndex(({ url }) => typeof url === 'string' && url.includes(APP_FIND));
+    return entries.map((entry, i) => (i === app ? { ...entry, url: appUrl(entry.url.replace(APP_FIND, '?$select=appmoduleid,name,appmoduleidunique,ismanaged&')) }
+      : typeof entry.url === 'string' && entry.url.includes(SOLUTION_FIND[0]) ? { ...entry, url: entry.url.replace(...SOLUTION_FIND) } : entry));
+  };
+  const calls = askedIn(recorded.calls, (url) => url.replaceAll('%20', ' '));
+  for (const { o } of calls.filter((call, i) => call !== recorded.calls[i])) {
+    const settled = calls.findIndex((call) => call.ev === 'settle' && call.o === o);
+    if (settled >= 0) calls[settled] = { ...calls[settled], value: ran.calls[settled] && ran.calls[settled].value };
+  }
+  return { ...recorded, requests: askedIn(recorded.requests, (url) => url), calls };
 }
 
 const expectedOf = (name) => JSON.parse(fs.readFileSync(path.join(EXPECTED, `${name}.json`), 'utf8'));

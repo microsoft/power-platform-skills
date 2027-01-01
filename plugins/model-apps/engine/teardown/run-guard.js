@@ -9,8 +9,6 @@
 //                      returns, synchronously - the very value or promise, so the guard adds no promise turn and reorders nothing
 //                      (scripts/tests/teardown-run-guard.test.js measures that). After the stop it runs nothing and returns STOPPED.
 //                      scripts/tests/teardown-run-guard.test.js also scans host/sdk-teardown.js for an effectful call outside it.
-//   undo(fn)           runs `fn()` whether or not the run has stopped. Only for putting back what this run itself changed on a row it does not own (the
-//                      main forms it switched on, engine/teardown/run.js): left as they are, a stop would leave somebody else's form changed.
 //   stop(rows)         records the survivor rows - { step, id, outcome, cause } - and latches. It is the FIRST thing done on meeting
 //                      a survivor, before any bookkeeping or I/O, so an error thrown after or during the stop can never replace or
 //                      drop it: later stops append (deduplicated), nothing removes a row, and the run's result is built from
@@ -73,7 +71,6 @@ function createRunGuard({ handlers = {} } = {}) {
     handler: (kind) => views.get(kind),
     get stopped() { return latched; },
     effect: (kind, fn) => (latched ? STOPPED : fn()),
-    undo: (fn) => fn(),
     stop,
     raise(err) {
       stop(err && err.survivorRows);

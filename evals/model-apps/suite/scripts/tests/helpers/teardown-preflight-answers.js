@@ -18,14 +18,33 @@ function answerOf(path) {
 function withPreflightAnswers(sdk) {
   if (sdk === null || typeof sdk !== 'object' || sdk[REQUEST_PORT] !== undefined) return sdk;
   const own = sdk.dataverse;
+  // The app the stand-in's SDK finds is an unmanaged one. It is asked for once: for the saved layer of the first look, and handed on to the app step's own find,
+  // where a find that fails fails (the first look then has none).
+  let app = null;
+  const appRows = async (path) => {
+    const first = path.includes('$select=appmoduleid,uniquename,');
+    const asked = (!first && app) || Promise.resolve(typeof sdk.resolveArtifact === 'function' ? sdk.resolveArtifact('app', { uniqueName: /uniquename eq '([^']*)'/.exec(path)[1] }) : []).then((found) => ({ found: found || [] }), (error) => ({ error }));
+    app = first ? asked : null;
+    const { found = [], error } = await asked;
+    if (error && !first) throw error;
+    return { status: 200, headers: {}, body: { value: found.map((row) => ({ appmoduleid: row.id, uniquename: 'app', name: row.name, appmoduleidunique: row.appModuleIdUnique, ismanaged: false })) } };
+  };
   const client = {
     ...(own && typeof own === 'object' ? own : {}),
     // Not async: a request of the stand-in's own keeps its promise turns (teardown-apply-schedule.test.js counts them).
     get(path, ...rest) {
+      if (/^\/appmodules\/[^?]*\?\$select=[a-z,]*\bismanaged&/.test(path)) return appRows(path);
       const answer = answerOf(path);
       if (answer) return Promise.resolve(answer);
       if (!own || typeof own.get !== 'function') return Promise.reject(new Error('this stand-in SDK has no request client'));
       return own.get(path, ...rest);
+    },
+    // A process flow is switched off and on through this client; a stand-in that has none takes it as the write of its SDK.
+    async patch(path, body, ...rest) {
+      if (own && typeof own.patch === 'function') return own.patch(path, body, ...rest);
+      const [, id] = /^\/workflows\(([0-9a-f-]{36})\)/.exec(path);
+      await sdk.updateRecord('workflow', id, body);
+      return { status: 200, headers: {}, body: { '@odata.etag': 'W/"1"', workflowid: id } };
     },
   };
   // The solution step reads `ismanaged` with the solution (engine/teardown/apply.js): a stand-in that answers its SDK's find of it has an unmanaged one.

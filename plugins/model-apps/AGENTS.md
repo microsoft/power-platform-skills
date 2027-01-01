@@ -1536,18 +1536,23 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   the only ones on, the default one stays, else the first of the spec. A kept table's own Main forms are judged the same way. (3) A process flow's step names the backing table that
   goes with it (`deleted.processFlowTables`). A read that fails, is cut short or lacks the flag asked for refuses the run with nothing
   sent: `undefined` is not `false`. A table that is not there (a build that stopped early, a teardown run again) is no failure, and only the list of
-  tables proves it, as for the steps (`tableProvenGone`); answers that contradict each other, as they do for some seconds after a delete, are asked for
-  again a few times first. On a table the run deletes, too, no form is made the default: Dataverse deletes a default form, and makes no other one the
-  default (measured live). `stock-main-form.js` switches a form on in one case only: on a table the run deletes, one of those this app's build
-  switched off itself (`deactivateOtherMainForms`) when none is on. Ours would else be the last one on, which Dataverse does not delete, and a sub-grid on
-  it and the lookup behind that sub-grid would each keep the other's table. Which forms the build switched off is not recorded, so it can be somebody
-  else's: the run notes it before it sends, and when the table then stays, for whatever reason, `run.js` switches exactly that form off again (through
-  `guard.undo`, which a stopped run still does) and names one it could not. **A flow whose delete is refused is switched on again**: it has to be
-  switched off for the delete, and the platform leaves it off (measured live: another app uses the flow's table, 400); the step fails and says how
-  the flow was left (`flow-ends.js`). A switch-off that got no answer is read back first, and a flow that was off before the run is not switched on: both
-  say that it may be off and how to switch it on. **A view that came with its table** (`Active <plural>`), which a build adopts
+  tables proves it, as for the steps (`tableProvenGone`): an empty answer to a find by table proves nothing either way; answers that contradict each other, as they do for some seconds after a delete, are asked for
+  again a few times first. **No other form is switched on or made the default on a table the run deletes
+  either** (a default form can be deleted, and no other becomes the default; measured live). When ours is the last one on, Dataverse refuses its
+  delete and it goes with its table (`settleDeferredForms`); what it shows is refused as long as it is there, so `last-forms.js`
+  puts that, and the tables it is on, after the form's table. Only when no order is left - a sub-grid of a child table needs the relationship,
+  which the form's own table can not go before - is OUR form written with the table's name column alone and published; if its table then stays,
+  the run names it and a build fills it again. **The app that was asked about is the app that is deleted**: its step reads id and `ismanaged`
+  once more in the find it makes anyway, and any other id, `true` or no answer ends the run before its first delete. **A flow whose delete is
+  refused is switched on again** only when this run is known to have switched it off and nobody changed it since (`flow-ends.js`): its
+  switch-off was answered, and the write is held to the version that answer gave (`If-Match`). Else - no answer, a changed row, off before
+  the run - it is left as it is, and the step says what is known and how to switch it on. **A view that came with its table** (`Active <plural>`), which a build adopts
   when a view of the spec has its name, is not deleted by Dataverse (400 `0x8004022f`, measured live): its step leaves it to the table, and the run goes
-  on. A stand-in SDK in a test answers these reads through `tests/helpers/teardown-preflight-answers.js`; the behaviour is
+  on. **A lookup that stands on such views of a
+  table that stays** is refused for ever, and the looked-up table with it: a build by 2.4.0 replaced the columns of four stock `contact` views by the
+  name and its lookup (measured live; not 2.6.0 nor 2.31.1). After that refusal `stock-view-lookup.js` takes that one column out of them (`If-Match`),
+  publishes the table and sends the delete once more - only when such views are all that holds it and none sorts or filters by it. Which columns
+  they had is not recorded, so none is put back and a warning names each view. A stand-in SDK in a test answers these reads through `tests/helpers/teardown-preflight-answers.js`; the behaviour is
   pinned in `teardown-preflight-real-bundle.test.js`. A business rule is TWO rows (the definition and
   the activated copy the platform makes of it), deleted in that order, and the copy can no longer be deleted
   once its table is gone (400 `0x80041102`), so **a table whose business-rule step failed is kept** (see the

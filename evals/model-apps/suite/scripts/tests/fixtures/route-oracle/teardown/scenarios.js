@@ -116,8 +116,8 @@ const RULES = [
     (m) => rows(m[1] === APP_UNIQUE_NAME ? [{ appmoduleid: APP, uniquename: APP_UNIQUE_NAME, ismanaged: false }] : [])],
   [/^GET \/solutions\?\$select=solutionid,uniquename,ismanaged&\$filter=uniquename eq '(\w+)'$/,
     (m) => rows(m[1] === SOLUTION_UNIQUE_NAME ? [{ solutionid: SOLUTION, uniquename: SOLUTION_UNIQUE_NAME, ismanaged: false }] : [])],
-  [/^GET \/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=appmoduleid,name,appmoduleidunique&\$filter=uniquename eq '(\w+)'&\$top=1$/,
-    (m, req, st) => rows(m[1] === APP_UNIQUE_NAME && !st.gone.has(`/appmodules(${APP})`) ? [{ appmoduleid: APP, name: SPEC.app.name, appmoduleidunique: APP_LAYER }] : [])],
+  [/^GET \/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=appmoduleid,name,appmoduleidunique(?:,ismanaged)?&\$filter=uniquename eq '(\w+)'&\$top=1$/,
+    (m, req, st) => rows(m[1] === APP_UNIQUE_NAME && !st.gone.has(`/appmodules(${APP})`) ? [{ appmoduleid: APP, name: SPEC.app.name, appmoduleidunique: APP_LAYER, ...(m[0].includes(',ismanaged&') ? { ismanaged: false } : {}) }] : [])],
   [/^GET \/appmodules\((\S+)\)\?\$select=appmoduleid,name,uniquename,description,aiappdescription$/,
     (m) => (m[1] === APP ? json(200, { appmoduleid: APP, name: SPEC.app.name, uniquename: APP_UNIQUE_NAME, description: SPEC.app.description, aiappdescription: null }, { ETag: 'W/"5001"' }) : null)],
   // The app's sitemap link (its type-62 component, by layer and by reverse owner): helpers/app-sitemap-link-rows.js filters it.

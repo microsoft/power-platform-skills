@@ -21,6 +21,7 @@ const specOf = (parts = {}) => ({
 function organization() {
   const org = createLifecycleOrg();
   const real = org.request.bind(org);
+  org.real = real;
   org.request = async (req) => (org.answer && await org.answer(req, () => real(req))) || real(req);
   return org;
 }
@@ -85,22 +86,6 @@ for (const [what, answered] of [
     }
   });
 }
-
-test('on a table that goes no form is made the default; only the forms the build itself switched off are on again', async (t) => {
-  for (const [off, patches] of [[false, []], [true, ['{"formactivationstate":1}']]]) {
-    await t.test(off ? 'deactivateOtherMainForms' : 'an ordinary form', async () => {
-      const world = await built(specOf({ forms: [{ entity: 'contoso_ticket', name: 'Desk ticket', layout: 'auto', columns: ['contoso_name'], ...(off ? { deactivateOtherMainForms: true } : {}) }] }));
-      // Somebody switched the stock form off by hand: not this build's doing, so it stays off, and ours goes with the table.
-      const others = mains(world.org, 'contoso_ticket').map((form) => form.name).filter((name) => name !== 'Desk ticket');
-      assert.ok(others.length);
-      await arrange(world.org, { table: 'contoso_ticket', off: others, byDefault: 'Desk ticket' });
-      const { result, writes } = await teardown(world);
-      assert.equal(result.ok, true, JSON.stringify(result.errors));
-      assert.deepEqual(writes.filter((one) => /^PATCH \/systemforms/.test(one)).map((one) => one.replace(/^\S+ \S+ /, '')), patches);
-      assert.equal(world.org.find('solutions', (one) => one.uniquename === 'ContosoDesk').length, 0, 'everything went');
-    });
-  }
-});
 
 const FORM = { entity: 'contact', name: 'Desk contact', layout: 'auto', columns: ['fullname'] };
 const mains = (org, table = 'contact') => org.find('systemforms', (form) => form.objecttypecode === table && Number(form.type) === 2);
@@ -291,63 +276,6 @@ test('of two forms of ours that are the only ones on, one stays: the default one
 });
 
 const IN_USE = { error: { code: '0x8004f01f', message: 'The component cannot be deleted because it is referenced by 2 other components.' } };
-test('forms switched on for a table that is then not deleted are switched off again, exactly those; one that can not be is named', async (t) => {
-  const form = { entity: 'contoso_ticket', name: 'Desk ticket', layout: 'auto', columns: ['contoso_name'], deactivateOtherMainForms: true };
-  for (const [what, refused, stopped] of [['the table is refused', false, false], ['the run stops before it', false, true], ['the switch-off is refused', true, false]]) {
-    await t.test(what, async () => {
-      const world = await built(specOf({ forms: [form], views: [{ entity: 'contoso_ticket', name: 'My tickets', columns: ['contoso_name'] }] }));
-      // A colleague's form, switched off by hand after the build: nothing tells it from one that the build switched off.
-      world.org.seedRow('systemforms', { objecttypecode: 'contoso_ticket', type: 2, name: 'Colleague', formactivationstate: 0, isdefault: false, formxml: '<form/>', ismanaged: false }, { published: true });
-      const before = stateOf(world.org, 'contoso_ticket');
-      assert.deepEqual([before.Information[0], before.Colleague[0]], [0, 0]);
-      world.org.answer = (req) => (req.method === 'DELETE' && (stopped ? /^\/savedqueries/ : /^\/EntityDefinitions/).test(at(req)) ? json(IN_USE, 400)
-        : refused && req.method === 'PATCH' && /"formactivationstate":0/.test(String(req.body)) ? json({ error: { code: '0x8004F661', message: 'You must have at least one active Main form.' } }, 400) : undefined);
-      const { result, writes, text } = await teardown(world);
-      assert.equal(result.ok, false);
-      assert.equal(Boolean(result.survivors), stopped);
-      assert.ok(!writes.some((one) => /isdefault/.test(one)));
-      const after = stateOf(world.org, 'contoso_ticket');
-      const on = ['Information', 'Colleague'].filter((name) => after[name][0] === 1);
-      const switched = writes.filter((one) => /^PATCH \/systemforms.*"formactivationstate":1/.test(one));
-      assert.equal(switched.length, 1, 'one form that is on is enough');
-      assert.equal(on.length, refused ? 1 : 0);
-      const named = (text.match(/form "[^"]*" of contoso_ticket \([^)]*\) was switched off before this teardown.*could not be switched off again/g) || []).map((one) => /"([^"]*)"/.exec(one)[1]);
-      assert.deepEqual(named, on);
-    });
-  }
-});
-
-test('a flow whose switch-off got no answer is switched on again when the delete is refused, or the step says that it may be off', async (t) => {
-  for (const [what, readBack, on, says] of [
-    ['the row says it is off', null, 1, /switched on again, as it was/],
-    ['the row can not be read', () => json({ error: { code: '0x80040220', message: 'denied' } }, 403), 0, /may be switched off.*[Ss]witch it on in Power Apps/],
-  ]) {
-    await t.test(what, async () => {
-      const world = await built(specOf({ businessProcessFlows: [{ ...FLOW, entity: 'contoso_ticket', name: 'Handle ticket' }] }));
-      const flow = () => world.org.find('workflows', (row) => row.name === 'Handle ticket' && Number(row.type) === 1)[0];
-      assert.equal(flow().statecode, 1);
-      let lost = false;
-      world.org.answer = async (req, real) => {
-        const path = at(req);
-        if (!path.startsWith('/workflows')) return undefined;
-        if (req.method === 'PATCH' && !lost) { await real(); lost = true; return json({ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, 500); }
-        if (req.method === 'DELETE') return json(IN_USE, 400);
-        return lost && readBack && req.method === 'GET' ? readBack() : undefined;
-      };
-      const { result } = await teardown(world);
-      assert.equal(result.ok, false);
-      assert.match(result.errors[0].message, says);
-      assert.equal(flow().statecode, on);
-      if (on) return;
-      // Run again: a flow that is off already may have been switched off by the run before. It is not switched on on a guess.
-      world.org.answer = (req) => (req.method === 'DELETE' && at(req).startsWith('/workflows') ? json(IN_USE, 400) : undefined);
-      const again = await teardown(world);
-      assert.match(again.result.errors[0].message, /was off before this teardown.*an earlier teardown may have switched it off.*[Ss]witch it on in Power Apps/);
-      assert.equal(flow().statecode, 0);
-    });
-  }
-});
-
 test('the solution step deletes only a solution that it reads as unmanaged, whatever was true before the run', async (t) => {
   for (const [what, change, ok, says] of [
     ['installed as managed meanwhile', (row) => { row.ismanaged = true; }, true, /solution ContosoDesk \(.*installed as managed.*would also remove its tables and their rows.*Power Apps.*\)/],
@@ -391,4 +319,223 @@ test('a view that came with its table is left to it: it goes with a table that g
   const stopped = await teardown(other);
   assert.equal(stopped.result.ok, false);
   assert.equal(other.org.find('solutions', (one) => one.uniquename === 'ContosoDesk').length, 1);
+});
+
+// What Dataverse refuses of a delete, over the forms as saved and as published (the facts are measured live): the last main form that is on of a table; a view
+// or a quick view form that a form shows; a relationship that a form uses; and a table while another table's lookup points at it or another table's form shows it.
+function asDataverse(org, more = () => undefined) {
+  const inUse = (what) => json({ error: { code: '0x8004f01f', message: `The ${what} component cannot be deleted because it is referenced by 1 other components.` } }, 400);
+  org.answer = async (req, real) => {
+    const own = await more(req, real);
+    if (own || req.method !== 'DELETE') return own;
+    const path = at(req);
+    const id = (/\(([0-9a-f-]{36})\)/i.exec(path) || [])[1];
+    const rows = async (layer) => JSON.parse((await org.real({ method: 'GET', url: `https://contoso.crm.dynamics.com/api/data/v9.0/systemforms${layer}?$select=formid,objecttypecode,type,formactivationstate,formxml`, headers: {} })).body).value;
+    const forms = [...await rows('/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()'), ...await rows('')].map((form) => ({ ...form, xml: String(form.formxml).toLowerCase() }));
+    const shownBy = (text, but = () => false) => forms.some((form) => !but(form) && form.xml.includes(String(text).toLowerCase()));
+    if (path.startsWith('/systemforms(')) {
+      const form = forms.find((one) => one.formid === id);
+      if (!form) return undefined;
+      const on = new Set(forms.filter((one) => one.objecttypecode === form.objecttypecode && Number(one.type) === 2 && one.formactivationstate === 1).map((one) => one.formid));
+      if (Number(form.type) === 2 && on.size === 1 && on.has(id)) return json({ error: { code: '0x8004F661', message: 'You must have at least one active Main form.' } }, 400);
+      return shownBy(id, (one) => one.formid === id) ? inUse('SystemForm') : undefined;
+    }
+    if (path.startsWith('/savedqueries(')) return shownBy(id) ? inUse('SavedQuery') : undefined;
+    const relationships = [...org.metadata.relationships.values()];
+    if (path.startsWith('/RelationshipDefinitions(')) {
+      const gone = relationships.find((one) => String(one.MetadataId).toLowerCase() === String(id).toLowerCase());
+      return gone && (shownBy(gone.SchemaName) || (gone.ReferencingAttribute && shownBy(`"${gone.ReferencingAttribute}"`))) ? inUse('EntityRelationship') : undefined;
+    }
+    const table = (/^\/EntityDefinitions\(LogicalName='(\w+)'\)/.exec(path) || [])[1];
+    if (!table) return undefined;
+    const pointed = relationships.some((one) => one.ReferencedEntity === table && one.ReferencingEntity !== table && /^contoso_/.test(one.SchemaName));
+    const others = (form) => form.objecttypecode === table;
+    const views = org.find('savedqueries', (view) => view.returnedtypecode === table).map((view) => view.savedqueryid);
+    const quick = forms.filter((form) => form.objecttypecode === table && Number(form.type) !== 2).map((form) => form.formid);
+    return pointed || [...views, ...quick].some((one) => shownBy(one, others)) ? inUse('Entity') : undefined;
+  };
+}
+const formWrites = (writes) => writes.filter((one) => /^PATCH \/systemforms/.test(one));
+// A parent with a sub-grid of its child, each with a form that is the only one on: neither table can go first.
+const PARENT = {
+  entities: [table('contoso_ticket'), table('contoso_note')],
+  relationships: [{ type: 'OneToMany', referenced: 'contoso_ticket', referencing: 'contoso_note', lookup: { schemaName: 'contoso_TicketId', displayName: 'Ticket' } }],
+  views: [{ entity: 'contoso_note', name: 'Open notes', columns: ['contoso_name'] }],
+  forms: [
+    { entity: 'contoso_ticket', name: 'Desk ticket', layout: 'auto', columns: ['contoso_name'], deactivateOtherMainForms: true, subgrids: [{ childEntity: 'contoso_note', view: 'Open notes', label: 'Notes' }] },
+    { entity: 'contoso_note', name: 'Desk note', layout: 'auto', columns: ['contoso_name', 'contoso_ticketid'], deactivateOtherMainForms: true },
+  ],
+};
+
+for (const both of [true, false]) test(`two tables that hold each other through our ${both ? 'two forms, each the only one' : 'form, the only one of the parent'} that is on, go completely: our own form is emptied, and no other form is written`, async () => {
+  const world = await built(specOf({ ...PARENT, forms: PARENT.forms.map((form, i) => (i && !both ? { ...form, deactivateOtherMainForms: false } : form)) }));
+  const ours = mains(world.org, 'contoso_ticket').find((form) => form.name === 'Desk ticket').formid;
+  asDataverse(world.org);
+  const { result, writes } = await teardown(world);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.deepEqual(formWrites(writes).map((one) => one.includes(ours) && /^PATCH \S+ \{"formxml":/.test(one)), [true]);
+  assert.deepEqual([...world.org.metadata.tables.keys()].filter((name) => /^contoso_/.test(name)), []);
+  assert.equal(world.org.find('solutions', (one) => one.uniquename === 'ContosoDesk').length, 0);
+});
+
+test('what the only form that is on shows of another table goes after its table, and no form is written; it stays when that table does', async () => {
+  const world = await built(specOf({
+    entities: [table('contoso_client'), table('contoso_ticket')],
+    relationships: [{ type: 'OneToMany', referenced: 'contoso_client', referencing: 'contoso_ticket', lookup: { schemaName: 'contoso_ClientId', displayName: 'Client' } }],
+    forms: [
+      { entity: 'contoso_client', name: 'Client card', formType: 'QuickView', columns: ['contoso_name'] },
+      { entity: 'contoso_ticket', name: 'Desk ticket', layout: 'auto', columns: ['contoso_name', 'contoso_clientid'], deactivateOtherMainForms: true, quickViews: [{ lookup: 'contoso_clientid', targetEntity: 'contoso_client', form: 'Client card' }] },
+    ],
+  }));
+  const sent = [];
+  let refuses = true;
+  asDataverse(world.org, (req) => {
+    if (req.method === 'DELETE') sent.push(at(req));
+    return refuses && req.method === 'DELETE' && at(req).startsWith("/EntityDefinitions(LogicalName='contoso_ticket')") ? json(IN_USE, 400) : undefined;
+  });
+  const card = world.org.find('systemforms', (form) => form.name === 'Client card')[0].formid;
+  const first = await teardown(world);
+  assert.equal(first.result.ok, false);
+  assert.match(first.text, /form "Client card" \(contoso_client\) \(kept \u2014 form "Desk ticket" of contoso_ticket stays and uses it\)/);
+  assert.match(first.text, /table contoso_client \(kept \u2014 /);
+  assert.ok(!sent.some((path) => path.includes(card) || path.includes('contoso_client')), sent.join('\n'));
+  refuses = false;
+  const { result, writes } = await teardown(world);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.deepEqual(formWrites([...first.writes, ...writes]), []);
+  assert.deepEqual([...world.org.metadata.tables.keys()].filter((name) => /^contoso_/.test(name)), []);
+  assert.equal(world.org.find('solutions', (one) => one.uniquename === 'ContosoDesk').length, 0);
+});
+
+test('a colleague\'s form that is off is never switched on, also when the table is then refused; our emptied form is named', async () => {
+  const world = await built(specOf(PARENT));
+  world.org.seedRow('systemforms', { objecttypecode: 'contoso_ticket', type: 2, name: 'Colleague', formactivationstate: 0, isdefault: false, formxml: '<form/>', ismanaged: false }, { published: true });
+  const before = stateOf(world.org, 'contoso_ticket');
+  asDataverse(world.org, (req) => (req.method === 'DELETE' && at(req).startsWith("/EntityDefinitions(LogicalName='contoso_ticket')") ? json(IN_USE, 400) : undefined));
+  const { result, writes, text } = await teardown(world);
+  assert.equal(result.ok, false);
+  assert.ok(!writes.some((one) => /formactivationstate|isdefault/.test(one)), formWrites(writes).join('\n'));
+  assert.deepEqual(stateOf(world.org, 'contoso_ticket'), before);
+  assert.match(text, /form "Desk ticket" of contoso_ticket was emptied .*the table stays.*[Bb]uild the app again/);
+  // What it says of a build is so, and a teardown after that goes through.
+  world.org.answer = null;
+  const again = (await world.harness.build(world.spec, {})).result;
+  assert.equal(again.ok, true, JSON.stringify(again.errors || again.error));
+  const notes = world.org.find('savedqueries', (view) => view.name === 'Open notes')[0].savedqueryid;
+  assert.ok(mains(world.org, 'contoso_ticket').find((form) => form.name === 'Desk ticket').formxml.toLowerCase().includes(notes));
+});
+
+test('when Dataverse refuses to empty our own form, no other form is written for it, and the run says what to do', async () => {
+  const world = await built(specOf(PARENT));
+  asDataverse(world.org, (req) => (req.method === 'PATCH' && at(req).startsWith('/systemforms(') ? json({ error: { code: '0x80048417', message: 'The form XML is not valid.' } }, 400) : undefined));
+  const { result, writes, text } = await teardown(world);
+  assert.equal(result.ok, false);
+  assert.deepEqual(formWrites(writes), [], 'the refused one is not listed');
+  assert.match(text, /form "Desk ticket" of contoso_ticket shows what has to be deleted before its table, and could not be emptied \(.*not valid.*\): take the sub-grids off it/);
+  assert.equal(world.org.find('solutions', (one) => one.uniquename === 'ContosoDesk').length, 1);
+  world.org.answer = null;
+  asDataverse(world.org);
+  assert.equal((await teardown(world)).result.ok, true, 'and once it can be, the next run finishes');
+});
+
+// A build by 2.4.0 replaced the columns of stock views of a table it only added a lookup to by the name and the lookup (measured live).
+test('a lookup that stands on stock views of a table that stays is taken out of them, and only that; anything else that holds it is left and named', async (t) => {
+  const LAYOUT = (...columns) => `<grid name="resultset" object="2"><row name="result" id="contactid">${columns.map((name) => `<cell name="${name}" width="150" />`).join('')}</row></grid>`;
+  const FETCH = (...columns) => `<fetch><entity name="contact">${columns.map((name) => `<attribute name="${name}" />`).join('')}</entity></fetch>`;
+  for (const [what, view, goes] of [
+    ['stock views alone', {}, true],
+    ['a stock view that filters by it', { fetchxml: FETCH('fullname').replace('</entity>', '<filter><condition attribute="contoso_ticketid" operator="not-null" /></filter></entity>') }, false],
+    ['a view of somebody else', { ismanaged: false, canbedeleted: { Value: true, CanBeChanged: true } }, false],
+  ]) {
+    await t.test(what, async () => {
+      const world = await built(specOf({ entities: [table('contoso_ticket'), CONTACT], relationships: [{ type: 'OneToMany', referenced: 'contoso_ticket', referencing: 'contact', lookup: { schemaName: 'contoso_TicketId', displayName: 'Ticket' } }] }));
+      const columns = ['fullname', 'contoso_ticketid'];
+      const seed = (name, more = {}) => world.org.seedRow('savedqueries', { name, description: null, returnedtypecode: 'contact', querytype: 0, isdefault: false, isquickfindquery: false, ismanaged: true, canbedeleted: { Value: false, CanBeChanged: false }, fetchxml: FETCH(...columns), layoutxml: LAYOUT(...columns), ...more }, { published: true });
+      for (const [name, more] of [['Active Contacts', {}], ['Inactive Contacts', view]]) seed(name, more);
+      const shown = async (layer) => JSON.parse((await world.org.real({ method: 'GET', url: `https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries${layer}?$select=savedqueryid,name,fetchxml,layoutxml&$filter=returnedtypecode eq 'contact'`, headers: {} })).body).value;
+      const holding = async () => [...await shown('/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()'), ...await shown('')].filter((row) => `${row.fetchxml}${row.layoutxml}`.includes('contoso_ticketid')).map((row) => row.savedqueryid);
+      world.org.answer = async (req) => {
+        const path = at(req);
+        if (path.startsWith('/RetrieveDependenciesForDelete(') && path.includes('ComponentType=10')) return json({ value: [...new Set(await holding())].map((id) => ({ dependentcomponenttype: 26, dependentcomponentobjectid: id, requiredcomponenttype: 10 })) });
+        const relationship = [...world.org.metadata.relationships.values()].find((one) => /^contoso_/.test(one.SchemaName) && one.ReferencingEntity === 'contact');
+        if (req.method === 'DELETE' && ((path.startsWith('/RelationshipDefinitions(') && (await holding()).length) || (path.startsWith("/EntityDefinitions(LogicalName='contoso_ticket')") && relationship))) return json({ error: { code: '0x8004f01f', message: 'The component cannot be deleted because it is referenced by 2 other components.' } }, 400);
+        return undefined;
+      };
+      const before = await shown('');
+      const { result, writes, text } = await teardown(world);
+      const viewWrites = writes.filter((one) => /^PATCH \/savedqueries/.test(one));
+      assert.equal(result.ok, goes, JSON.stringify(result.errors));
+      if (!goes) {
+        assert.deepEqual(viewWrites, []);
+        assert.deepEqual(await shown(''), before);
+        assert.match(JSON.stringify(result.errors), /Still referenced by: view/);
+        return;
+      }
+      assert.equal(viewWrites.length, 2);
+      for (const row of await shown('')) assert.deepEqual([row.fetchxml, row.layoutxml], [FETCH('fullname'), LAYOUT('fullname')], row.name);
+      assert.match(text, /contoso_ticketid was taken out of view "Active Contacts" of contact.*It now shows: fullname\. If columns are missing there, an early version of this tool replaced them.*Add them in Power Apps/);
+      assert.equal(world.org.metadata.tables.has('contoso_ticket'), false);
+      assert.equal(world.org.find('solutions', (one) => one.uniquename === 'ContosoDesk').length, 0);
+    });
+  }
+});
+
+const ticketFlow = (org) => org.find('workflows', (row) => row.name === 'Handle ticket' && Number(row.type) === 1)[0];
+test('a flow whose delete is refused is switched on again only when this run is known to have switched it off and nobody touched it since', async (t) => {
+  const refuse = (req) => (req.method === 'DELETE' && at(req).startsWith('/workflows') ? json(IN_USE, 400) : undefined);
+  const switchesOff = (req) => req.method === 'PATCH' && at(req).startsWith('/workflows') && /"statecode":0/.test(String(req.body));
+  const byColleague = (org) => org.real({ method: 'PATCH', url: `https://contoso.crm.dynamics.com/api/data/v9.0/workflows(${ticketFlow(org).workflowid})`, headers: {}, body: JSON.stringify({ statecode: 0, statuscode: 1 }) });
+  for (const [what, answer, on, says] of [
+    ['answered, and untouched', () => refuse, 1, /It is switched on again, as it was\./],
+    ['answered, and then changed by somebody else', (org) => async (req) => { const refused = refuse(req); if (refused) await byColleague(org); return refused; }, 0, /somebody changed it since.*left as it is.*switch it on in Power Apps/],
+    ['never arrived, and a colleague switched it off', (org) => async (req) => { if (switchesOff(req)) { await byColleague(org); return json({ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, 500); } return refuse(req); }, 0, /switch-off for the delete got no answer.*is off now.*not known.*switch it on in Power Apps/],
+    ['arrived, and its answer was lost', () => async (req, real) => { if (switchesOff(req)) { await real(); return json({ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, 500); } return refuse(req); }, 0, /switch-off for the delete got no answer.*is off now.*not known.*switch it on in Power Apps/],
+  ]) {
+    await t.test(what, async () => {
+      const world = await built(specOf({ businessProcessFlows: [{ ...FLOW, entity: 'contoso_ticket', name: 'Handle ticket' }] }));
+      assert.equal(ticketFlow(world.org).statecode, 1);
+      world.org.answer = answer(world.org);
+      const { result } = await teardown(world);
+      assert.equal(result.ok, false);
+      assert.match(result.errors[0].message, says);
+      assert.equal(ticketFlow(world.org).statecode, on);
+    });
+  }
+});
+
+test('an empty answer to one query by a table proves nothing: the run goes on when the list of tables does not have it', async () => {
+  const world = await built(specOf());
+  const rule = { entity: 'contoso_note', name: 'Lock note', conditions: [{ field: 'contoso_name', operator: 'ContainsData' }], actions: [{ type: 'LockUnlock', field: 'contoso_name', lock: true }] };
+  world.spec = specOf({ entities: NOTE_PARTS.entities, businessRules: [rule], businessProcessFlows: [FLOW] });
+  let looked = false; // the look before the first delete is over
+  world.org.answer = (req) => {
+    const path = at(req);
+    if (req.method === 'DELETE') looked = true;
+    if (req.method !== 'GET' || !path.includes('contoso_note')) return undefined;
+    if (isListOf(path, 'contoso_note')) return json({ value: [] });
+    if (path.startsWith('/EntityDefinitions(')) return json({ error: { code: '0x80060888', message: 'not found' } }, 404);
+    if (/category eq 2/.test(path)) return json({ value: [] });
+    return typedBy(path, 'contoso_note') ? (looked || !/uniquename/.test(path) ? json(NO_TABLE, 400) : json({ value: [] })) : undefined;
+  };
+  const { result } = await teardown(world);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(world.org.find('solutions', (one) => one.uniquename === 'ContosoDesk').length, 0);
+});
+
+test('the app that was looked at before the first delete is the app that is deleted', async (t) => {
+  const isStepFind = (req) => req.method === 'GET' && /^\/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=[^&]*appmoduleidunique/.test(at(req)) && /uniquename eq 'contoso_desk'/.test(at(req));
+  for (const [what, change, says] of [
+    ['another one has the name by then', (row) => ({ ...row, appmoduleid: '00000000-0000-4000-8000-0000000000c1' }), /is not the one that was looked at before the first delete/],
+    ['it is managed by then', (row) => ({ ...row, ismanaged: true }), /installed here as part of a managed solution/],
+    ['the answer does not say', ({ ismanaged, ...row }) => row, /does not say whether it is managed/],
+  ]) {
+    await t.test(what, async () => {
+      const world = await built(specOf());
+      world.org.answer = async (req, real) => (isStepFind(req) ? json({ value: JSON.parse((await real()).body).value.map(change) }) : undefined);
+      const { result, writes } = await teardown(world);
+      assert.equal(result.ok, false);
+      assert.deepEqual(writes, []);
+      assert.match(result.errors[0].message, says);
+    });
+  }
 });

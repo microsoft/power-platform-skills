@@ -8,7 +8,6 @@ const { serviceCodeOf } = require('../transport/retry-policy.js');
 const { FOREIGN_BAR_REASON } = require('../features/commands/bar-scope.js');
 const { FORM_GUID_RE, relationshipSchemaName, manyToManySchemaName } = require('../contract/app-spec.js');
 const { errMsg } = require('../support/err-msg.js');
-const { switchOtherMainFormsOn } = require('./stock-main-form.js');
 const { collectionRows } = require('../managed/app-components.js');
 const { hasMoreOf } = require('../support/query-completeness.js');
 const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
@@ -97,12 +96,8 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
     chart: { del: (sdk, item) => holdThenDelete(sdk, 'chart', item.id, `chart ${item.id}`), receipt: resolvedDelete, confirmAbsent: savedLayerAbsent('savedqueryvisualizations', 'savedqueryvisualizationid') },
     dashboard: { del: (sdk, item) => holdThenDelete(sdk, 'dashboard', item.id, `dashboard ${item.id}`), receipt: resolvedDelete, confirmAbsent: forms, keptShared },
     form: {
-      // The forms the build switched off are switched on again FIRST, as in the handler this one stands in for (engine/teardown/apply.js).
       // The last-Main-form refusal of its delete is passed on for the run to settle (lastMainFormRefused above).
-      async del(sdk, item) {
-        if (item.switchesBackOn) await switchOtherMainFormsOn(sdk, item.entity, item.id, item.switchesBackOn);
-        return holdThenDelete(sdk, 'form', item.id, `form ${item.id}`, (err) => lastMainFormRefused(err, item));
-      },
+      del: (sdk, item) => holdThenDelete(sdk, 'form', item.id, `form ${item.id}`, (err) => lastMainFormRefused(err, item)),
       receipt: resolvedDelete,
       confirmAbsent: forms,
     },
@@ -195,11 +190,11 @@ function goneTables(plan, spec) {
 }
 // A table counts as gone only until a later read of the run finds it: then its forms, charts and views may have been passed over while they are there, and the run
 // stops (`stopsTeardown`: whatever the step's kind) before anything more is deleted; a run again reads them all.
-// The other way round, a table one of its own finds was answered for is there: after that it is never taken for gone, and not asked about. Right after a table
-// is made or deleted these answers go back and forth for some seconds (live: up to 3.4 s after a create, 4.6 s after a delete).
+// Only rows say so. A find that answers with none says nothing of the table: right after a table is made or deleted these answers go back and forth for some
+// seconds (live: up to 3.4 s after a create, 4.6 s after a delete).
 const stopsWith = (words) => Object.assign(new Error(words), { stopsTeardown: true });
 const foundAfterAll = (table) => stopsWith(`Dataverse answered earlier in this run that table '${table}' does not exist, and now that it is there, so its forms, views and charts may have been passed over, and the table is kept. Run the teardown again`);
-const FOUND_BY_TABLE = new Set(['form', 'view', 'chart', 'businessRules', 'businessProcessFlows']); // a form with a pinned id is found by that
+const FOUND_BY_TABLE = new Set(['form', 'view', 'chart', 'businessRules', 'businessProcessFlows']);
 // Whether the form a pinned id names is gone, once its published layer was read and does not have it: a whole, empty answer of the saved layer, which every row
 // has (savedLayerAbsent above). Anything else - a row, a refusal, a 404, a page that is not the last - is no proof, and the pin stops the run as a wrong one does.
 async function pinnedFormGone(sdk, id) {
@@ -222,13 +217,10 @@ async function lastLook(sdk, table) {
   if (listed.absent) return [];
   throw listed.row ? foundAfterAll(table) : stopsWith(`whether table '${table}', which Dataverse answered earlier in this run does not exist, is there could not be read again, so it is kept. Run the teardown again once the environment answers`);
 }
-// What a step's find answered, handed on, or the error that stops the run: a find of a form, view or chart by its table that is answered at all says the table
-// is there; of a rule, a flow or a form with a pinned id, only its row does.
+// What a step's find answered, handed on, or the error that stops the run: it has a part of a table that was read as gone.
 function stillGone(step, found, known) {
-  const { entity, formId } = step.target || {};
-  if (!entity || !FOUND_BY_TABLE.has(step.kind)) return found;
-  if (!formId && !known.has(entity)) known.set(entity, false);
-  if (known.get(entity) === true && ((['form', 'view', 'chart'].includes(step.kind) && !formId) || !Array.isArray(found) || found.length)) throw foundAfterAll(entity);
+  const { entity } = step.target || {};
+  if (FOUND_BY_TABLE.has(step.kind) && known.get(entity) === true && (!Array.isArray(found) || found.length)) throw foundAfterAll(entity);
   return found;
 }
 module.exports = { guardedHandlers, tableProvenGone, goneTables, findStep, stillGone, foundAfterAll, pinnedFormGone };

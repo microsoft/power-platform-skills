@@ -7,7 +7,7 @@
 // over the steps, the managed fence and the held default views as ports (FACTORY names both factories). Each is scanned on its own.
 //
 // Guarded regions — where an effectful call may stand:
-//   - the argument list of `guard.effect(…)`, or of `guard.undo(…)`, which puts back what the run itself changed on a row it does not own;
+//   - the argument list of `guard.effect(…)`;
 //   - the argument list of a FACTORY call (`createTeardownRun({ fence: { open: … } })`): a port handed over is called where the factory
 //     calls it, and that file is scanned for it (a PORT_SITES call below);
 //   - the `KIND_HANDLERS = { … }` table and the `GUARDED_HANDLERS = { … }` table (the handlers a guarded SDK's run uses in their place,
@@ -37,9 +37,12 @@ const EFFECT_MODULES = [
   'engine/teardown/reset-publishes.js', 'engine/teardown/page-preview.js',
   'engine/managed/app-components.js', 'engine/features/app/sitemap-pages.js', 'engine/features/dashboards/dashboard-lookup.js',
   'engine/features/forms/form-lookup.js', 'engine/managed/systemform-published.js', 'engine/features/security/role-lookup.js',
-  // The guarded handlers' bodies: named only inside the GUARDED_HANDLERS table, and called only as handlers are; and the main
-  // form's stock-default restore, which writes, named only inside the handler tables.
-  'engine/teardown/guarded.js', 'engine/teardown/stock-main-form.js',
+  // The guarded handlers' bodies: named only inside the GUARDED_HANDLERS table, and called only as handlers are.
+  'engine/teardown/guarded.js',
+  // What a table's last main form shows, which it reads, and the form it may write, through the guard it is handed.
+  'engine/teardown/last-forms.js',
+  // A lookup on stock views, which it reads and writes, named only inside the handler table.
+  'engine/teardown/stock-view-lookup.js',
   // The delete of a business rule's row, which reads the row before it sends it again: named only inside the handler table.
   'engine/teardown/rule-delete.js',
   // What becomes of a flow whose delete did not go through, which reads and writes its row, named only inside the handler table.
@@ -70,6 +73,7 @@ const resolveFrom = (file, specifier) => (specifier.startsWith('.') ? path.posix
 
 // Names imported from an effect module, or handed the SDK, that are pure: each takes data and returns data, sending, reading and writing nothing.
 const PURE = new Map([
+  ['lastFormsOf', 'makes the object whose `refused` reads and writes, a call that stands in `guard.effect`; making it does no I/O'],
   ['formText', 'renders a form\'s XML to text for the reference search; no I/O'],
   ['roleBuClause', 'builds an OData filter clause from a business-unit id; no I/O'],
   ['navigationProof', 'judges an already-read sitemap against a page id; no I/O'],
@@ -190,7 +194,7 @@ function unguardedEffects(src, file) {
 
   const spans = [];
   for (let k = 0; k < tokens.length; k++) {
-    if (name(tokens[k], 'guard') && punct(tokens[k + 1], '.') && (name(tokens[k + 2], 'effect') || name(tokens[k + 2], 'undo')) && punct(tokens[k + 3], '(')) spans.push([k + 3, closer(tokens, k + 3)]);
+    if (name(tokens[k], 'guard') && punct(tokens[k + 1], '.') && name(tokens[k + 2], 'effect') && punct(tokens[k + 3], '(')) spans.push([k + 3, closer(tokens, k + 3)]);
     if (name(tokens[k], 'KIND_HANDLERS') && punct(tokens[k + 1], '=') && punct(tokens[k + 2], '{')) spans.push([k + 2, closer(tokens, k + 2)]);
     if (name(tokens[k], 'GUARDED_HANDLERS') && punct(tokens[k + 1], '=') && punct(tokens[k + 2], '{')) spans.push([k + 2, closer(tokens, k + 2)]);
     if (name(tokens[k]) && FACTORY.includes(tokens[k].value) && !name(tokens[k - 1], 'function') && punct(tokens[k + 1], '(')) spans.push([k + 1, closer(tokens, k + 1)]);

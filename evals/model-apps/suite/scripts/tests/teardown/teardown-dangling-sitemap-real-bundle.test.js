@@ -493,7 +493,7 @@ test('the refusal is final: it is marked so, the build\'s retry policy never run
   env.add('GET', (w) => w === SAVED_SITEMAP(app.sitemapId), refusedWith(503, '0x80040216', 'Service Unavailable'));
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('teardown-dangling-sdk-')), instanceUrl: env.org.origin, httpClient: env.harness.client });
   await sdk.initWorkspace();
-  const [item] = await KIND_HANDLERS.app.resolve(sdk, { uniqueName: APP });
+  const [item] = await KIND_HANDLERS.app.resolve(sdk, { uniqueName: APP, checked: new Set([app.id]) });
   assert.equal(item.id, app.id);
   const error = await KIND_HANDLERS.app.del(sdk, item, { warnings: [] }).then(() => null, (e) => e);
   assert.ok(error, 'the app step fails');
@@ -520,7 +520,7 @@ test('every error the dangling-link path throws is marked failClosed; a proof th
     arrange(env, app);
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('teardown-dangling-sdk-')), instanceUrl: env.org.origin, httpClient: env.harness.client });
     await sdk.initWorkspace();
-    const [item] = await KIND_HANDLERS.app.resolve(sdk, { uniqueName: APP });
+    const [item] = await KIND_HANDLERS.app.resolve(sdk, { uniqueName: APP, checked: new Set([app.id]) });
     const error = await KIND_HANDLERS.app.del(sdk, item, { warnings: [] }).then(() => null, (e) => e);
     assert.ok(error, `${what}: the app step fails`);
     assert.equal(error.failClosed, true, `${what}: marked failClosed`);

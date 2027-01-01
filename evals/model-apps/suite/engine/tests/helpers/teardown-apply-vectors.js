@@ -57,7 +57,7 @@ const DELETE_NAME = /^(delete|remove)/i;
 const LIST_NAME = /^(query|resolve|list|retrieve|find|read|fetch)/i;
 
 // An SDK that answers every method: a delete-like method throws the scripted failure while row `b` is being deleted (`at.id`, set by
-// `rowAware`), a list-like method answers an empty list, anything else nothing. `sdk.dataverse.<m>` likewise. Every call is logged.
+// `rowAware`), a list-like method answers an empty list, a PATCH its row's version, anything else nothing. `sdk.dataverse.<m>` likewise. Every call is logged.
 function recordingSdk(failure) {
   const calls = [];
   const at = { id: null };
@@ -65,6 +65,7 @@ function recordingSdk(failure) {
   const method = (prefix, name) => async (...args) => {
     calls.push([prefix + name, ...args.map(brief)]);
     if (DELETE_NAME.test(name) && at.id === 'b' && failure !== null) throw failure;
+    if (prefix + name === 'dataverse.patch') return { status: 200, headers: {}, body: { '@odata.etag': 'W/"1"' } }; // a flow switched off or on
     return LIST_NAME.test(name) ? [] : undefined;
   };
   const surface = (prefix) => new Proxy({}, {
@@ -211,7 +212,7 @@ async function flowVectors(api, waits) {
     const sdk = {
       deleteRecord: async (...a) => { calls.push(['deleteRecord', ...a]); const next = deletes.length ? deletes.shift() : null; if (next) throw next; return undefined; },
       queryRecords: async (table, q) => { calls.push(['queryRecords', table, q.filter]); const next = probes.length ? probes.shift() : []; if (next instanceof Error) throw next; return next; },
-      updateRecord: async (...a) => { calls.push(['updateRecord', ...a]); if (script.update) throw script.update; },
+      dataverse: { patch: async (...a) => { calls.push(['dataverse.patch', ...a]); if (script.update) throw script.update; return { status: 200, headers: {}, body: { '@odata.etag': 'W/"1"' } }; } },
     };
     waits.length = 0;
     const outcome = await run(() => handler.del(sdk, { id: FLOW_IDS.b, statecode: 1 }));

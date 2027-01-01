@@ -213,7 +213,7 @@ test('after the stop, a form deferred to the tables step is not read again', asy
   });
   const { result } = await world.run({ sdk: { dataverse: { get: async (...a) => { reads.push(a); return { status: 404, body: {} }; } } } });
   assert.strictEqual(result.survivors.length, 1);
-  assert.deepStrictEqual(reads, [], 'no saved-layer or published-layer read of the deferred form');
+  assert.deepStrictEqual(reads.filter(([path]) => path.includes(`(${G(3)})`)), [], 'no saved-layer or published-layer read of the deferred form');
 });
 
 test('after the stop, a reset that queued its table\'s publish is not published; it is said to stay saved', async (t) => {

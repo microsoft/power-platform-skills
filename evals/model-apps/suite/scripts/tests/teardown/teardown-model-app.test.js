@@ -25,7 +25,7 @@ function presentSdk() {
   const deletedRelationships = new Set();
   const resolveArtifact = async (kind, identity) => {
     calls.push({ method: 'resolveArtifact', kind, identity });
-    if (kind === 'app') return [{ id: 'id1', name: 'App', appModuleIdUnique: 'unique-id1' }];
+    if (kind === 'app') return [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'App', appModuleIdUnique: 'unique-id1' }];
     if (kind === 'dashboard') return [{ id: 'id2', name: 'Dash' }];
     if (kind === 'form') return [{ id: 'id-form', name: 'Form' }];
     if (kind === 'chart') return [{ id: 'id-chart', name: 'Chart' }];

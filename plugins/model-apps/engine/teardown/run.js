@@ -13,7 +13,6 @@
 const runGuard = require('./run-guard.js');
 const { canBatchResetDefaultViewPublishes, settleDeferredResetPublishes, warnStoppedResetPublishes } = require('./reset-publishes.js');
 const { planTeardown } = require('./apply.js');
-const { switchMainFormsOffAgain, stillPublishedOn } = require('./stock-main-form.js');
 const { errMsg } = require('../support/err-msg.js');
 const { takePorts } = require('../support/required-ports.js');
 
@@ -84,12 +83,8 @@ function createTeardownRun(ports) {
       result.errors.push({ step: '(teardown)', message: errMsg(error) });
       return result;
     } finally {
-      // First: what this run switched on for the delete of a table that then stayed is put back, before the publish below could put it live.
-      const stays = (holder.switchedOn || []).filter((form) => !holder.tablesGone.has(form.table));
-      const back = stays.length ? await guard.undo(() => switchMainFormsOffAgain(deps.sdk, stays)) : { off: [], says: [] };
       await guard.effect('publish', () => settleDeferredResetPublishes(deps.sdk, deferredResetPublishes));
-      const live = back.off.length ? await guard.undo(() => stillPublishedOn(deps.sdk, back.off)) : [];
-      for (const message of [...back.says, ...live]) {
+      for (const message of holder.lastForms ? holder.lastForms.says() : []) {
         deferredResetPublishes.warnings.push(message);
         if (typeof deps.warn === 'function') deps.warn(message);
       }
