@@ -65,6 +65,7 @@ const LACKS = Object.freeze({
   'app.teardown.plan': ['sdk'],
   'app.teardown': ['sdk', 'authority'],
   'data.plan': ['sdk'],
+  'app.list': ['sdk'], // as a hosted engine runs it, as for data.plan: the command line's own list takes the environment port and no SDK
   'data.add': ['sdk', 'authority'],
 });
 const missingPorts = (views) => Object.keys(views).filter((key) => !views[key]).sort();
