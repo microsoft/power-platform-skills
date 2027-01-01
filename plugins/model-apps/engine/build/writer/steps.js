@@ -68,8 +68,8 @@ const BUILD_STEPS = Object.freeze([
   step('publish', 'publish', publishStep),
 ]);
 
-// The solution's creation record (creation-record.js): a run whose own creates made something it lists keeps that in the workspace, step by step, and sends it once it is finished; a
-// finished run that made nothing looks once on the disk for what an earlier one still owes it. Any other loads and sends nothing for it, and it never throws.
+// The solution's creation record (creation-record.js): a run whose own creates made something it lists keeps that in the workspace, step by step, and sends it once it is finished
+// (sendCreationRecord); a finished run that made nothing looks once on the disk for what an earlier one still owes it. Any other loads and sends nothing for it, and it never throws.
 const hasCreations = ({ createdTables }) => createdTables instanceof Set && creationsOf(createdTables).created.length > 0;
 // The workspace's file of what this app's builds owe the record, or undefined where there is none and none is to be made, or the host keeps none.
 const recordFileOf = ({ spec, ports, opts }, { sol }) => (create) => {
@@ -77,6 +77,12 @@ const recordFileOf = ({ spec, ports, opts }, { sol }) => (create) => {
     return ports.creationRecordFile && opts.env
       ? ports.creationRecordFile.open({ workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env, solution: sol.uniqueName, app: spec.app ? appUniqueName(spec) : null, create }) : undefined;
   } catch { return undefined; }
+};
+// Called where nothing can stop the build any more (run.js): a run that stops after its last step - an app's publish still owed, a theme that does not read back - has not
+// finished either, and leaves what it made in the workspace, where driveBuildSteps kept it. Answers undefined, like a step, where there is nothing to do.
+const sendCreationRecord = (callInputs, attemptState) => {
+  const openFile = recordFileOf(callInputs, attemptState);
+  return hasCreations(attemptState) || openFile(false) !== undefined ? require('./creation-record.js').finishCreations(callInputs, attemptState, openFile) : undefined;
 };
 // Runs the steps in order, each to completion before the next, and stops at the first that throws or rejects.
 //
@@ -100,7 +106,6 @@ async function driveBuildSteps(steps, callInputs, attemptState) {
       if (pending) await pending;
       if (hasCreations(attemptState)) require('./creation-record.js').keepCreations(callInputs, attemptState, openFile);
     }
-    if (hasCreations(attemptState) || openFile(false) !== undefined) await require('./creation-record.js').finishCreations(callInputs, attemptState, openFile);
   } catch (err) {
     settleHaltDebts(err, attemptState.owed);
     // A run that stopped sends nothing for it. A managed attempt can still have its window open, and counts every write that leaves in it as possibly its own
@@ -347,4 +352,4 @@ function publishStep(callInputs, attemptState) {
   return undefined;
 }
 
-module.exports = { BUILD_STEPS, driveBuildSteps };
+module.exports = { BUILD_STEPS, driveBuildSteps, sendCreationRecord };

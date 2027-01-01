@@ -47,10 +47,13 @@ function parseRecord(json, { organization, solution }) {
   return { record };
 }
 
+const answered = (e) => Date.parse(e.answeredAt) || 0;
+
 /**
  * `record` with `entries` in it, or the same object when it holds them all already - so it can be applied again to whatever another build wrote in
- * between, and no entry of that build is lost. What this `run` made takes the place of an older entry of the same kind and id: its create was answered, so
- * the thing the older one spoke of was gone. An entry of an earlier run only comes in where there is none, and only gives its own twin the app.
+ * between, and no entry of that build is lost. Of two creates of one kind and id the one the service answered later stays, whichever run writes last: it was answered, so the
+ * thing the earlier one spoke of was gone. One with no time loses against one with a time; where the times do not tell, what this `run` made stays. Within one run an
+ * entry only comes to name its app.
  */
 function withCreations(record, entries, run) {
   const next = [...record.entries];
@@ -58,7 +61,7 @@ function withCreations(record, entries, run) {
   for (const e of entries) {
     const at = next.findIndex((other) => other.kind === e.kind && other.id === e.id);
     if (at < 0) next.push(e);
-    else if (next[at].run === e.run ? next[at].app === null && e.app !== null : e.run === run) next[at] = e;
+    else if (next[at].run === e.run ? next[at].app === null && e.app !== null : answered(e) === answered(next[at]) ? e.run === run : answered(e) > answered(next[at])) next[at] = e;
     else continue;
     changed = true;
   }

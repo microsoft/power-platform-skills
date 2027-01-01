@@ -1,12 +1,12 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// The solution's creation record (engine/build/writer/creation-record.js), driven as a build drives it (steps.js driveBuildSteps), over a store that keeps rows, layers and
+// The solution's creation record (engine/build/writer/creation-record.js), driven as a build drives it (steps.js driveBuildSteps, then sendCreationRecord), over a store that keeps rows, layers and
 // versions as the service was measured to: what it records and for which app, what two builds at once leave behind, what a later build from the same workspace makes up
 // for, what it does with a row that is not its own, and that nothing of it reaches the build.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { driveBuildSteps } = require('../../../../../plugins/model-apps/engine/build/writer/steps.js');
+const { driveBuildSteps, sendCreationRecord } = require('../../../../../plugins/model-apps/engine/build/writer/steps.js');
 const { openCreationRecordFile } = require('../../../../../plugins/model-apps/engine/state/creation-record-file.js');
-const { noteCreation } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
+const { noteAnswer, noteCreation } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
 const { sha256Hex } = require('../../../../../plugins/model-apps/engine/support/sha256.js');
 
 const guid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -85,8 +85,8 @@ function workspace() {
 }
 
 // One build of the app `appName` from the workspace `ws`. `makes`: a step for each thing it creates, `[kind, id, name, more]`; `app`: the app it creates (`made`) or finds;
-// `fails`: what its last step stops with.
-function build(env, ws, { appName = 'contoso_tasks', makes = [], app = null, made = false, fails, warn, now = () => Date.UTC(2026, 9, 1), sleep = async () => undefined, more = {}, ...rest } = {}) {
+// `fails`: what its last step stops with; `answered`: when the service answered its creates.
+function build(env, ws, { appName = 'contoso_tasks', makes = [], app = null, made = false, fails, answered, warn, now = () => Date.UTC(2026, 9, 1), sleep = async () => undefined, more = {}, ...rest } = {}) {
   const solutionId = 'solutionId' in rest ? rest.solutionId : SOLUTION;
   const warnings = [];
   const waits = [];
@@ -98,13 +98,16 @@ function build(env, ws, { appName = 'contoso_tasks', makes = [], app = null, mad
   };
   const state = { createdTables: new Set(), sol: callInputs.spec.solution, solutionId, result: { created: {} } };
   const steps = [
-    ...makes.map((what) => ({ run: () => noteCreation(state.createdTables, ...what) })),
+    ...makes.map((what) => ({ run: async () => {
+      if (answered) await noteAnswer(state.createdTables, { status: 204, headers: { 'odata-entityid': `https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(${what[1]})`, date: new Date(answered).toUTCString() } });
+      noteCreation(state.createdTables, ...what);
+    } })),
     ...(app ? [{ run: () => { if (made) noteCreation(state.createdTables, 'app', app, appName); state.result.created.app = app; } }] : []),
     ...(fails ? [{ run: () => { throw fails; } }] : []),
   ];
   const from = env.sent.length;
   const over = () => ({ warnings, waits, sent: METHODS(env.sent.slice(from)) });
-  return driveBuildSteps(steps, callInputs, state).then(over, (error) => ({ ...over(), error }));
+  return driveBuildSteps(steps, callInputs, state).then(() => sendCreationRecord(callInputs, state)).then(over, (error) => ({ ...over(), error }));
 }
 const METHODS = (sent) => sent.map(({ method, path }) => `${method} ${path === '/PublishXml' ? 'publish' : path.includes('RetrieveUnpublished') ? 'saved' : path.startsWith('/webresourceset') ? 'record' : path.replace(/[?(].*/, '')}`);
 const READ = ['GET record', 'GET saved'];
@@ -217,6 +220,21 @@ test('the same id created again: the newer create takes the place of the older e
   assert.deepEqual([there.record().entries.map((e) => [e.at, e.app]), late.files.size], [[['2026-10-02T00:00:00.000Z', guid(22)]], 0]);
 });
 
+test('of two creates of one id the later one stays, whichever build writes last: a delayed build does not push it out, and a time wins over none', async () => {
+  const [early, late] = [Date.UTC(2026, 9, 1, 10), Date.UTC(2026, 9, 1, 11)];
+  for (const [mine, other, stays] of [[early, late, 22], [late, early, 21], [undefined, late, 22], [early, undefined, 21], [early, early, 21], [undefined, undefined, 21]]) {
+    const env = environment();
+    let between = true;
+    // The other build creates the id and writes the record while this one is about to.
+    env.before = async (method, path) => {
+      if (between && path.startsWith('/webresourceset')) { between = false; await build(env, workspace(), { makes: [TASK], app: guid(22), answered: other, now: () => Date.UTC(2026, 9, 2) }); }
+      return undefined;
+    };
+    const ws = workspace();
+    const b = await build(env, ws, { makes: [TASK], ...APP, answered: mine });
+    assert.deepEqual([env.record().entries.map((e) => e.app), b.warnings, ws.files.size], [[guid(stays)], [], 0], `${mine} ${other}`);
+  }
+});
 test('two first builds of two apps in one solution, at once or one shortly after the other: one row, and neither loses an entry of the other', async () => {
   for (const atOnce of [true, false]) {
     const env = environment();

@@ -137,6 +137,7 @@ async function bringUp({ sha256Hex }, requests, place, account) {
     const had = await readRecord(requests, place);
     // Refused for the name while this id has no row: another web resource has it.
     if (!had && taken) throw new LeftAlone('name');
+    // A saved, unpublished list with other entries is added to and published along: it is another build's that was refused the lock. A hand edit of it goes live with them.
     const next = withCreations(had ? had.record : newRecord(place), account.entries, account.run);
     if (had && next === had.record) {
       if (had.published) return true;
@@ -188,6 +189,7 @@ function accountOf({ spec, ports }, attemptState, openFile, solution = guid(atte
   let held = (file && quietly(() => file.read())) || null;
   if (held && solution && held.solution !== solution) { quietly(() => file.drop()); held = null; } // a solution made again since has a record of its own
   const earlier = held ? held.entries.filter((e) => e.appName === appName && !own.some((c) => c.kind === e.kind && c.id === e.id)) : [];
+  // Also where somebody else made an app of that name since: the build takes it over as its own, and the record follows the build.
   const named = earlier.map((e) => (app && e.app === null ? { ...e, app } : e));
 
   const write = (entries, owed, saved) => (file && solution ? quietly(() => file.write({ solution, owed, saved, entries })) === true : false);
