@@ -91,6 +91,7 @@ else, tracked or new, whatever this doc says.
 | Place | What it holds |
 |---|---|
 | `scripts/*.js` | entry scripts |
+| `scripts/package.json` | says that the modules below are CommonJS, whatever lies above the install |
 | `scripts/playwright-mcp-fullscreen.config.json` | the browser settings `scripts/launch-playwright-mcp.js` reads |
 | `scripts/lib/telemetry/` | telemetry (copied from the repository's shared/telemetry) |
 | `scripts/lib/` | only the files kept at released paths (helpers/released-paths.js) |

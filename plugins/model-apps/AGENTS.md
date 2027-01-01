@@ -4364,6 +4364,7 @@ REVIEW.md                      ← How to review a change to this plugin (commen
 review-agents/                 ← Four focused reviewer prompts (NOT plugin agents: never loaded by a host)
 README.md                      ← User-facing intro and prereqs
 CHANGELOG.md                   ← Keep-a-Changelog
+engine/, hooks/, scripts/      ← each holds a package.json of `{ "private": true, "type": "commonjs" }` and nothing else: a package.json above the install cannot turn its modules into ES modules, and Node 22 stops its search there. A new top folder with modules needs one (`architecture/module-folders.test.js`); the plugin root has none
 feature-flags.json             ← Feature flags (custom-telemetry, dataverse-operations)
 .claude-plugin/plugin.json     ← Legacy plugin metadata mirror
 docs/

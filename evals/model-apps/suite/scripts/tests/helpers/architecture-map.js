@@ -36,6 +36,7 @@ const COPIES = path.join(arch.PLUGIN_ROOT, '..', '..', 'scripts', 'validate-plug
 // is in no place and fails here, as no-tests-in-plugin.test.js fails it too.
 const SCRIPT_PLACES = Object.freeze([
   { where: 'scripts/*.js', what: 'entry scripts', holds: (rel) => /^scripts\/[^/]+\.js$/.test(rel) },
+  { where: 'scripts/package.json', what: 'says that the modules below are CommonJS, whatever lies above the install', holds: (rel) => rel === 'scripts/package.json' },
   { where: 'scripts/playwright-mcp-fullscreen.config.json', what: 'the browser settings `scripts/launch-playwright-mcp.js` reads', holds: (rel) => rel === 'scripts/playwright-mcp-fullscreen.config.json' },
   { where: 'scripts/lib/telemetry/', what: 'telemetry (copied from the repository\'s shared/telemetry)', holds: (rel) => rel.startsWith(TELEMETRY) },
   { where: 'scripts/lib/', what: 'only the files kept at released paths (helpers/released-paths.js)', holds: (rel) => KEPT_PATHS.has(rel) },
