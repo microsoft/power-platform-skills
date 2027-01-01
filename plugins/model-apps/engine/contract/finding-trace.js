@@ -1,39 +1,85 @@
 'use strict';
 // Which rule each finding of the spec's gates is of, and where in the spec, for a hosted engine's answers. The gates name both where they make a message
-// (spec-shape.js tag, each); this keeps them for one run, and answers them by the message when the answer is projected (safe-envelope.js). Only the
-// public entry names this file (engine/index.js EMBEDDING), so the command line cannot load it.
+// (spec-shape.js tag, each), and what they name TRAVELS BESIDE the message: every list of messages has a second list, of what is known of each, at the same
+// index (`of`). The answer is projected from the two side by side (safe-envelope.js). No text is ever looked up, so a message somebody else wrote - a build's,
+// a service's - that is letter for letter one of the gates' has nothing beside it. Only the public entry names this file (engine/index.js EMBEDDING), so the
+// command line cannot load it.
 //
-// NOTHING of a message, and no name or value of the spec, comes out of here: a place is made of the spec format's own words (KEYS), indexes, and the
-// POSITION of a key that is somebody's own (a table under sampleData, a column in a row, a language code), counted from 0 as the spec lists them.
-//
-// Two findings with one text are told apart by their order: the gates make them in the order they list them, and they are answered in it.
+// NOTHING of a message, and no name or value of the spec, comes out of here: a place is made of the spec format's own words, where the FORMAT has them
+// (FORMAT), of indexes, and of the POSITION of every key that is somebody's own (a table under sampleData, a column in a row, a language code, a property the
+// format does not have there), counted from 0 as the spec lists them.
 
 const { TOP_LEVEL_KEYS } = require('./spec-features.js');
 const { TRACE } = require('./spec-shape.js');
 
-const KEYS = new Set([...TOP_LEVEL_KEYS, ...`$parent $parents access accentColor action actionBindings actions activeOnly additionalPrivileges after ai aiDescription
-  allowedProcessingSteps alternateKeys app appAccess appFeatures areas assignTo attr autoNumberFormat autoSubgrids before behavior binding boundEntityLogicalName
-  businessUnitId buttons chart chartType childEntity children codeFile color colspan column columns componentId conditionLogic conditions connectionId
-  connectorBindings connectorId content contentBase64 contentPath cornerRadius customerId darkMode dashboard dashboardId data dataSources dataType dataset
-  dateFormat dateTimeBehavior deactivateOtherMainForms default defaultValue density depth description detail dir directEntry displayName duplicateDetectionEnabled
-  enabled enabledForWorkflow enrichDefaultViews entity entity1 entity2 errorMessage event events excludes existing external falseLabel field fieldOptions fields
-  filter filters findColumns form formId formType format formula from function genPages globalChoice groupBy groups hasNotes headerNavigationRefresh hidden icon
-  iconDescription id inputData instruction integerFormat isDefault isFunction isOptional isPrimaryImage isPrivate isRequired isSecured isValidForCreate
-  isValidForRead isValidForUpdate jobs key kind label layout library linkEntities linkType location lock logicalName lookup mainFormOrder mainForms
-  mainFormsOnUpdate match maxLength maxSizeKb maxValue measure messageText minValue model name navigatesTo newLook note notes op operations operator options order
-  overview page pageId pageInput parameterKey parameterKinds parentSchemaName passExecutionContext permissions persona pinDeclaredArtifacts placement pluralName
-  precision primaryAttribute privileges prompt prune publisherName publisherPrefix purpose quickCreate quickFind quickViews read readOnly recommendationTitle
-  reconcile referenced referencing relatedEntity requestParameters required responseProperties role roleId rowId rowSummaries rowspan schemaName scope
-  searchEnabled section sections securityRoles showLabel sort source stages state status statusReason statusReasons steps style subAreas subgrids summaries surfaces
-  tab table tables tabs targetEntity targetKey teams theme tiles title to trueLabel type uniqueName url users value valueSchema values vectorIcon version view viewId
-  visible visualization visualizationId width`.split(/\s+/)]);
+// Which keys are the format's own, by where they are: { its words: what each holds }. A list is what each of its entries is. What is not here has no words of its
+// own, so a key left out is told by its position: too little is said of a place, and never somebody's own key, though it be spelled as a word the format has elsewhere
+// ({ "sampleData": { "users": [...] } } is a table's rows). `any`: what somebody's own key holds.
+const words = (names, holds = {}) => ({ ...Object.fromEntries(names.split(/\s+/).filter(Boolean).map((name) => [name, null])), ...holds });
+const any = Symbol('what somebody\'s own key holds');
+const COLUMN = words('schemaName displayName description type required maxLength minValue maxValue precision format dateFormat dateTimeBehavior defaultValue default trueLabel falseLabel globalChoice source formula autoNumberFormat isSecured isValidForCreate isValidForRead isValidForUpdate isPrimaryImage maxSizeKb targets external visualization externalType dataType', { options: words('value label color') });
+const PRIVILEGES = words('entity access scope');
+const PARENT = words('entity lookup', { match: {} });
+const FIELD = words('name readOnly hidden after colspan rowspan');
+const SECTIONS = { sections: words('name label columns showLabel visible expanded', { fields: FIELD }) };
+const BUTTON = words('key name label entity location library function icon vectorIcon iconDescription tooltip order hidden disabled rowId reconcile scope url type passExecutionContext parameters');
+const FILTER = words('attr op value values relatedEntity');
+const APPLY = words('key field value dataType');
+const ASSIGN = words('users teams');
+const PARAMETER = words('uniqueName type isOptional entityLogicalName name displayName description');
+const BINDING = words('name displayName key logicalName connectorId connectionId tableName dataset table operations operation isFunction boundEntityLogicalName parameterKinds bindingType parameters requiresExplicitSelection excludes');
+const FORMAT = words(TOP_LEVEL_KEYS.join(' '), {
+  solution: words('uniqueName displayName publisherPrefix publisherName description version'),
+  app: words('name uniqueName description icon aiDescription tables mainFormsOnUpdate pinDeclaredArtifacts newLook headerNavigationRefresh', {
+    mainForms: {}, theme: words('basePaletteColor accentColor darkMode', { appHeader: words('background foreground'), logo: words('webResourceName tooltip') }),
+  }),
+  entities: words('schemaName displayName pluralName description hasNotes quickCreate existing enrichDefaultViews vectorIcon iconDescription icon mainFormOrder searchEnabled changeTrackingEnabled duplicateDetectionEnabled', {
+    primaryAttribute: words('schemaName displayName autoNumberFormat required maxLength'), columns: COLUMN, statusReasons: words('label state value color'),
+    alternateKeys: words('schemaName displayName columns'), quickFind: words('reconcile viewId columns findColumns sort', { filters: FILTER }),
+  }),
+  relationships: words('type schemaName referenced referencing entity1 entity2 existing displayName description behavior', { lookup: words('schemaName displayName description required') }),
+  globalChoices: words('name displayName description external', { options: words('value label color') }),
+  webResources: words('name displayName description type content contentBase64 contentPath'),
+  views: words('entity name description columns activeOnly reconcile key viewId', {
+    columns: words('name width relatedEntity'), sort: words('attr dir relatedEntity'), filters: FILTER, linkEntities: words('name from to alias linkType', { filters: FILTER }),
+  }),
+  charts: words('entity name title description chartType type groupBy measure reconcile key visualizationId'),
+  forms: words('entity name description formType layout notes prune autoSubgrids deactivateOtherMainForms isDefault formId reconcile style', {
+    fields: FIELD, fieldOptions: { [any]: FIELD }, tabs: words('name label expanded visible', { ...SECTIONS, columns: words('width', SECTIONS) }),
+    subgrids: words('childEntity view label tab column after before'), events: words('event library function attr field passExecutionContext parameters'),
+    quickViews: words('lookup targetEntity form label section tab after'), genPages: words('key page tab section after', { inputData: {} }), securityRoles: words('personas fallbackForm order'),
+  }),
+  commands: { ...BUTTON, children: BUTTON, buttons: { ...BUTTON, children: BUTTON } },
+  commandStates: words('entity location scope rowId hidden disabled'),
+  businessRules: words('name entity description scope status conditionLogic reconcile key', {
+    conditions: words('key field operator value dataType'), actions: words('key type field value dataType messageText level title required visible locked recommendationTitle', { applyActions: APPLY, fields: null }),
+  }),
+  businessProcessFlows: words('name entity reconcile description status order key', { stages: words('key name entity', { steps: words('key name field required') }), securityRoles: words('personas') }),
+  dashboards: words('name description dashboardId reconcile key', { tiles: words('type name title key chart view entity viewId visualizationId url webResource rowspan colspan height width') }),
+  pages: words('key name purpose prompt pageId model placement codeFile description', {
+    dataSources: null, source: words('kind codeFile'), navigatesTo: words('targetKey page name', { data: {} }), pageInput: words('name', { data: {} }), directEntry: words('behavior message'), connectorBindings: BINDING, actionBindings: BINDING,
+  }),
+  appShell: { areas: words('label icon vectorIcon iconDescription', { groups: words('label iconDescription', { subAreas: words('title entity dashboard url page icon vectorIcon iconDescription') }) }) },
+  sampleData: { [any]: { ...words('statusReason _seedKey'), $parent: PARENT, $parents: PARENT } },
+  ai: { appFeatures: {}, summaries: { default: null, tables: { [any]: words('enabled instruction columns') } } },
+  personas: words('persona appAccess businessUnitId', { jobs: words('name description surfaces', { privileges: PRIVILEGES }), additionalPrivileges: PRIVILEGES, assignTo: ASSIGN, excludes: PRIVILEGES }),
+  roleGrants: words('role roleId businessUnitId description', { privileges: PRIVILEGES }),
+  fieldSecurityProfiles: words('key name description', { permissions: words('table column read create update'), assignTo: ASSIGN }),
+  environmentVariables: words('schemaName type name description defaultValue isRequired valueSchema connectorId parameterKey parentSchemaName'),
+  connectionReferences: words('logicalName connectorId name description customConnectorId'),
+  customApis: words('uniqueName name displayName description binding boundEntityLogicalName isFunction isPrivate allowedProcessingSteps enabledForWorkflow executePrivilegeName', { requestParameters: PARAMETER, responseProperties: PARAMETER }),
+  duplicateDetectionRules: words('key name entity matchingEntity description caseSensitive excludeInactiveRecords status', { conditions: words('key column matchingColumn match characters ignoreBlankValues') }),
+  design: words('style darkMode layout density accentColor cornerRadius theme navigation note notes overview'),
+});
+const holds = (format, key) => (format !== null && typeof format === 'object' && typeof key === 'string' && Object.prototype.hasOwnProperty.call(format, key));
+
 const MAX_PLACE = 12;
 const isObject = (v) => v !== null && typeof v === 'object';
 const own = (o, k) => (isObject(o) && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 
 function createFindingTrace() {
-  const said = new Map(); // a message -> what is known of each finding with that text, in order
-  const tagged = new Map(); // a message -> what its maker said of it, until it is listed
+  const beside = new WeakMap(); // a list of messages -> what is known of each, at its index: { rule, path, related }, or null
+  let tagged = []; // what the makers of the messages being listed now said of them, in order: a message is listed as soon as it is made
   let roots = [];
   let places = null; // object -> its keys from the root
   let here = null; // the entry being checked: { outer, list, i, object }, placed only when a finding asks
@@ -84,27 +130,32 @@ function createFindingTrace() {
     return from.length || TOP_LEVEL_KEYS.includes(first) ? [...from, ...at] : from;
   }
 
-  // As it may be shown. A key that is none of the format's words is its position in the object that has it, or ends the place.
+  // As it may be shown: a key that is none of the format's words THERE is its position in the object that has it, or ends the place. So does a word of something
+  // that is not in the spec, but as the last of the place: a property that is missing is named, and nothing is said to be inside it.
   function shown(keys) {
     const out = [];
-    let holder = roots[roots.length - 1];
+    let holder = roots[0];
+    let format = FORMAT;
     for (const key of keys.slice(0, MAX_PLACE)) {
+      if (!isObject(holder)) break;
       if (Array.isArray(holder)) {
         const index = Number(key);
         if (!Number.isSafeInteger(index) || index < 0) break;
         out.push(index);
-      } else if (KEYS.has(key)) out.push(key);
-      else {
-        const position = isObject(holder) ? Object.keys(holder).indexOf(String(key)) : -1;
+      } else if (holds(format, key)) {
+        out.push(key);
+        format = format[key];
+      } else {
+        const position = Object.keys(holder).indexOf(String(key));
         if (position < 0) break;
         out.push(position);
+        format = (format && format[any]) || null;
       }
       holder = own(holder, key);
     }
     return out;
   }
-  const known = (rule, at, related) => ({ rule, path: shown(resolve(at)), related: (related || []).map((r) => shown(resolve(r))).filter((r) => r.length) });
-  const keep = (map, message, value) => { if (map.has(message)) map.get(message).push(value); else map.set(message, [value]); };
+  const known = (rule, at, related) => Object.freeze({ rule, path: shown(resolve(at)), related: (related || []).map((r) => shown(resolve(r))).filter((r) => r.length) });
 
   const trace = Object.freeze({
     run(spec, judge) {
@@ -113,18 +164,19 @@ function createFindingTrace() {
       here = null;
       standing = null;
       lists = [];
+      tagged = [];
       try {
         return judge();
       } finally {
-        for (const list of lists) { delete list.push; delete list[TRACE]; } // the lists are part of the answer, which is plain data
+        for (const list of lists) { delete list.push; delete list.checkEach; delete list[TRACE]; } // the lists are part of the answer, which is plain data
         roots = [];
         places = null;
         lists = [];
-        tagged.clear();
+        tagged = [];
       }
     },
     knows(spec) { roots.push(spec); places = null; },
-    tag(rule, at, message, related) { keep(tagged, message, known(rule, at, related)); },
+    tag(rule, at, message, related) { tagged.push({ message, said: known(rule, at, related) }); },
     * each(list, objectOf) {
       const outer = here;
       let i = 0;
@@ -143,24 +195,48 @@ function createFindingTrace() {
     },
     list() {
       const list = [];
+      const facts = [];
+      beside.set(list, facts);
       const push = (...messages) => {
         for (const message of messages) {
-          const waiting = tagged.get(message);
-          keep(said, message, (waiting && waiting.shift()) || standing || known(null, null));
+          const mine = tagged.length && tagged[0].message === message ? tagged.shift().said : standing || known(null, null);
+          facts[list.length] = mine;
+          Array.prototype.push.call(list, message);
         }
-        return Array.prototype.push.apply(list, messages);
+        tagged = [];
+        return list.length;
       };
-      Object.defineProperties(list, { push: { value: push, configurable: true }, [TRACE]: { value: trace, configurable: true } });
+      // The same as trace.each, for a check that is made with forEach, also in a file that does not load spec-shape.js.
+      const checkEach = (entries, body) => entries.forEach((object, i) => {
+        const outer = here;
+        here = { outer, list: entries, i, object };
+        try { body(object, i); } finally { here = outer; }
+      });
+      Object.defineProperties(list, { push: { value: push, configurable: true }, checkEach: { value: checkEach, configurable: true }, [TRACE]: { value: trace, configurable: true } });
       lists.push(list);
       return list;
     },
-    // What is known of the next finding with this text, or null when no gate of this run made it.
-    take(message) {
-      const found = said.get(message);
-      return found ? (found.length > 1 ? found.shift() : found[0]) : null;
+    // `list` takes over the messages of `from`, each with what is known of it.
+    add(list, from) {
+      const [facts, theirs] = [beside.get(list), beside.get(from) || []];
+      from.forEach((message, i) => { facts[list.length] = theirs[i] || null; Array.prototype.push.call(list, message); });
     },
+    // The messages of several lists as one new list, each written anew by `write`: [[list, write], ...].
+    joined(parts) {
+      const list = [];
+      const facts = [];
+      for (const [from, write] of parts) from.forEach((message, i) => { facts[list.length] = (beside.get(from) || [])[i] || null; list.push(write(message)); });
+      beside.set(list, facts);
+      return list;
+    },
+    // What is known of each message of a list, at its index; null for a list no gate of this run made.
+    of: (list) => (isObject(list) && beside.get(list)) || null,
   });
   return trace;
 }
+
+// Every word a place may hold, wherever the format has it.
+const wordsOf = (format) => [...Object.entries(format).flatMap(([key, inner]) => [key, ...(inner ? wordsOf(inner) : [])]), ...(format[any] ? wordsOf(format[any]) : [])];
+const KEYS = new Set(wordsOf(FORMAT));
 
 module.exports = { createFindingTrace, KEYS };

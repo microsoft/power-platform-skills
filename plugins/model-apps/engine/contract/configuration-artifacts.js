@@ -80,6 +80,9 @@ function notNull(entry, keys, where, errors) {
   for (const key of keys) if (has(entry, key) && entry[key] === null) errors.push(`${where}.${key} must not be null (omit it to leave it unchanged)`);
 }
 
+// `errors` of a hosted engine's run knows which entry is being checked (spec-shape.js eachOf); this file is loaded without that one as well.
+const eachOf = (errors, entries, check) => (errors.checkEach ? errors.checkEach(entries, check) : entries.forEach(check));
+
 function closedKeys(entry, allowed, where, errors) {
   for (const key of Object.keys(entry)) {
     if (!allowed.has(key)) errors.push(`${where}: '${key}' is not a supported property`);
@@ -135,7 +138,7 @@ function validateEnvironmentVariables(spec, profile, errors) {
   if (!Array.isArray(list)) { errors.push('environmentVariables must be an array'); return; }
   const prefix = spec.solution && spec.solution.publisherPrefix;
   const byName = new Map();
-  list.forEach((entry, i) => {
+  eachOf(errors, list, (entry, i) => {
     const where = `environmentVariables[${i}]`;
     if (!isObject(entry)) { errors.push(`${where} must be an object`); return; }
     if (has(entry, 'value') || has(entry, 'currentValue')) {
@@ -176,7 +179,7 @@ function validateEnvironmentVariables(spec, profile, errors) {
   // A data-source variable's parent is another data-source variable (a SharePoint list's parent is its
   // site). The parent must be declared here so its type is known, and the chain must end, because the
   // definitions are created parent-first.
-  list.forEach((entry, i) => {
+  eachOf(errors, list, (entry, i) => {
     if (!isObject(entry) || typeof entry.parentSchemaName !== 'string' || entry.type !== 'dataSource') return;
     const parent = byName.get(lower(entry.parentSchemaName));
     if (!parent) errors.push(`environmentVariables[${i}].parentSchemaName '${entry.parentSchemaName}' is not declared in environmentVariables`);
@@ -199,7 +202,7 @@ function validateConnectionReferences(spec, errors) {
   if (!Array.isArray(list)) { errors.push('connectionReferences must be an array'); return; }
   const prefix = spec.solution && spec.solution.publisherPrefix;
   const seen = new Set();
-  list.forEach((entry, i) => {
+  eachOf(errors, list, (entry, i) => {
     const where = `connectionReferences[${i}]`;
     if (!isObject(entry)) { errors.push(`${where} must be an object`); return; }
     if (has(entry, 'connectionId')) errors.push(`${where}: an App Spec does not carry a connection; bind it per environment in deployment settings (ConnectionReferences)`);
@@ -224,7 +227,7 @@ function validateApiChildren(list, allowed, where, isRequest, errors) {
   if (list === undefined) return;
   if (!Array.isArray(list)) { errors.push(`${where} must be an array`); return; }
   const seen = new Set();
-  list.forEach((child, j) => {
+  eachOf(errors, list, (child, j) => {
     const at = `${where}[${j}]`;
     if (!isObject(child)) { errors.push(`${at} must be an object`); return; }
     closedKeys(child, allowed, at, errors);
@@ -249,7 +252,7 @@ function validateCustomApis(spec, errors) {
   if (!Array.isArray(list)) { errors.push('customApis must be an array'); return; }
   const prefix = spec.solution && spec.solution.publisherPrefix;
   const seen = new Set();
-  list.forEach((entry, i) => {
+  eachOf(errors, list, (entry, i) => {
     const where = `customApis[${i}]`;
     if (!isObject(entry)) { errors.push(`${where} must be an object`); return; }
     // The implementation (a plug-in type) is deployed separately; the App Spec declares the contract only.
@@ -313,7 +316,7 @@ function validateDuplicateRules(spec, errors) {
   const keys = new Set();
   const names = new Set();
   const publishedPerTable = new Map();
-  list.forEach((rule, i) => {
+  eachOf(errors, list, (rule, i) => {
     const where = `duplicateDetectionRules[${i}]`;
     if (!isObject(rule)) { errors.push(`${where} must be an object`); return; }
     closedKeys(rule, RULE_KEYS, where, errors);
@@ -348,7 +351,7 @@ function validateDuplicateRules(spec, errors) {
     if (!Array.isArray(rule.conditions)) { errors.push(`${where}.conditions must be an array`); return; }
     if (rule.conditions.length === 0 && rule.status === 'published') errors.push(`${where}.conditions: a published rule needs at least one condition`);
     const conditionKeys = new Set();
-    rule.conditions.forEach((condition, j) => {
+    eachOf(errors, rule.conditions, (condition, j) => {
       const at = `${where}.conditions[${j}]`;
       if (!isObject(condition)) { errors.push(`${at} must be an object`); return; }
       closedKeys(condition, CONDITION_KEYS, at, errors);
@@ -387,15 +390,16 @@ function validateSolutionVersion(spec, errors) {
 // `profile` says where the spec lives: 'portable' (the default - a file that moves between
 // environments) refuses a secret default outright; 'environment' (an environment-bound workspace)
 // accepts one only as a Key Vault reference.
-function validateConfiguration(spec, { profile = 'portable' } = {}) {
-  const errors = [];
-  const warnings = [];
+// `newList`: a list for messages (spec-shape.js findingList), else a plain one.
+function validateConfiguration(spec, { profile = 'portable', newList = () => [] } = {}) {
+  const errors = newList();
+  const warnings = newList();
   if (!hasConfigurationFields(spec)) return { errors, warnings };
   validateEnvironmentVariables(spec, profile, errors);
   validateConnectionReferences(spec, errors);
   validateCustomApis(spec, errors);
   validateDuplicateRules(spec, errors);
-  validateSolutionVersion(spec, errors);
+  eachOf(errors, [spec.solution], () => validateSolutionVersion(spec, errors));
   // Same capability gate as app.tables: an older plugin's closed-key check would refuse the spec, or
   // an older build would skip the fields.
   const { isPluginVersion, compareVersions } = appSpec();

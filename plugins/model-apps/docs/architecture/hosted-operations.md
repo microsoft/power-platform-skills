@@ -106,16 +106,18 @@ command line says in its own:
 | | |
 |---|---|
 | `rule` | a stable id of the rule. Left out where the rule is not named yet: `message` is then a general one, and `path` the entry that was checked |
-| `path` | where to correct the spec. It has only the format's own words, indexes, and, for a key that is the maker's own (a table under `sampleData`, a column in a row, a language), that key's position, counted from 0. It ends where the place is not known for certain |
+| `path` | where to correct the spec. It has the format's own words where the format has them, indexes, and, for every other key (a table under `sampleData`, a column in a row, a language, a property that is not supported there), that key's position, counted from 0, also when it is spelled as a word the format has elsewhere. Every step but the last is there in the spec. It ends where the place is not known for certain |
 | `related` | other places the finding is about, such as the table in `entities` whose rows these are |
 | `message` | what is wrong, and what to do. It never holds a name or a value, of the spec or the environment: a host that wants to show one looks it up at `path` |
 
 - **The rule and the place are named where the message is made** (`engine/contract/spec-shape.js` `tag` and `each`), not read out of it, so two
-  equal messages about two views are two findings. A run hands the gates a trace in its `facts` (`engine/contract/finding-trace.js`); the
-  command line hands none, and gets the same messages as before.
+  equal messages about two views are two findings. A run hands the gates a trace in its `facts` (`engine/contract/finding-trace.js`), which keeps what is
+  known of each message BESIDE it, at its index in the list, up to the answer. Nothing is ever looked up by a message's text. The command line hands no
+  trace, and gets the same messages as before.
 - **The words are `engine/contract/finding-rules.js`.** A new message names its rule there. `engine/tests/finding-text.test.js` holds the
   gates to that, with the messages that do not yet in `engine/tests/findings-untagged.json`, and holds every place to its message over the corpus.
-- A text no gate of the run made (a build's own refusal, a file check's) has the general message. A verification's findings have a code only.
+- A text no gate of the run made (a build's own refusal, a file check's) has no rule and no place, whatever it starts with, and a message of its own, which
+  does not say that the spec is wrong. A verification's findings have a code only.
 
 ## The sample-data plan
 

@@ -37,7 +37,9 @@ function findingSites() {
         const [first, named] = node.arguments; // tag(list, rule, ...), during(list, rule, ...)
         if (ts.isIdentifier(called) && ['tag', 'during'].includes(called.text) && named && ts.isStringLiteral(named)) rules.add(named.text);
         const lists = (ts.isPropertyAccessExpression(called) && called.name.text === 'push') || (ts.isIdentifier(called) && ['E', 'W', 'warn', 'error'].includes(called.text));
-        const text = lists && node.arguments.length === 1 ? textOf(first) : null;
+        // tag(list, null, at, text): its place is known, and no rule.
+        const placed = first && ts.isCallExpression(first) && ts.isIdentifier(first.expression) && first.expression.text === 'tag' && first.arguments[1].kind === SyntaxKind.NullKeyword ? first.arguments[3] : first;
+        const text = lists && node.arguments.length === 1 ? textOf(placed) : null;
         // A text of one word is a value of some other list.
         if (text !== null && /[A-Za-z]{2,}[\s\S]* [\s\S]*[A-Za-z]{2,}/.test(text)) (untagged[file] = untagged[file] || []).push(text.length > 160 ? `${text.slice(0, 160)}...` : text);
       }

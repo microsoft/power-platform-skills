@@ -88,7 +88,7 @@ test('the rule and the place are the ones of the mistake: repeated messages, nam
       [of('subarea.page-unknown', ['appShell', 'areas', 1, 'groups', 0, 'subAreas', 1, 'page'])]],
     ['a tab in a form', whole({ forms: [{ entity: TABLE, name: 'F', layout: 'explicit', tabs: [{ label: 'A', sections: [{ label: 'S', fields: ['zqmark_name'] }] }, { label: 'B', sections: [] }] }] }), [of('form.tab-empty', ['forms', 0, 'tabs', 1])]],
     ['an entry that is null beside one that is wrong', whole({ entities: [null, table({ columns: [{ schemaName: 'zqmark_a', type: 'Hologram' }] })] }),
-      [of('shape.entry', ['entities', 0]), of('entity.name', ['entities', 0, 'schemaName']), of('entity.primary-name', ['entities', 0, 'primaryAttribute', 'schemaName']), of('column.type-unknown', ['entities', 1, 'columns', 0, 'type'])]],
+      [of('shape.entry', ['entities', 0]), of('entity.name', ['entities', 0]), of('entity.primary-name', ['entities', 0]), of('column.type-unknown', ['entities', 1, 'columns', 0, 'type'])]],
     ['two rows that are one', whole({ sampleData: { [TABLE]: [{ zqmark_name: 'A' }, { zqmark_name: 'B' }, { zqmark_name: 'A' }] } }), [of('sample.key-duplicate', ['sampleData', 0, 2], [['entities', 0]])]],
     ['two filters without a column, in two views', whole({ views: [0, 1].map((i) => ({ entity: TABLE, name: 'V', columns: ['zqmark_name'], filters: i ? [{ attr: 'zqmark_name', op: 'eq', value: 'x' }, { value: 'x' }] : [{ value: 'x' }] })) }),
       [of('view.column-form', ['views', 0, 'filters', 0, 'attr']), of('view.column-form', ['views', 1, 'filters', 1, 'attr'])]],
@@ -104,12 +104,15 @@ const allSpecs = () => {
 };
 // What a gate answers for a spec, with a trace or without: the lists, or what it threw.
 const judged = (judge, facts) => { try { return { answer: judge(facts) }; } catch (thrown) { return { thrown: String(thrown) }; } };
+// How a message says that what it is about has no name.
+const NAMELESS = /undefined|\?|'\s+'|required|got |missing|without|no schemaName|unnamed|has no |must be a non-empty string|must be an array of/;
 const GATES = [['SPEC', (spec) => (facts) => validateAppSpec(spec, { profile: 'plan', sampleDataNotLoaded: true }, facts)], ['LINT', (spec) => (facts) => lintAppSpec(spec, facts)]];
 
 test('over every committed spec, the corpus and mutated specs: the gates answer as without a trace, the place is the one the message is about, and nothing but fixed words comes out', () => {
   const count = { all: 0, ruled: 0, placed: 0 };
   const texts = new Set([...Object.values(RULES), ...Object.values(GENERAL)]);
   const unnamed = new Set();
+  const strange = new Map(); // a place -> a message that does not know what is there
   for (const given of allSpecs()) {
     let spec;
     try { spec = migrateAppSpec(clone(given)); } catch { continue; }
@@ -120,52 +123,137 @@ test('over every committed spec, the corpus and mutated specs: the gates answer 
       if (!traced.answer) continue;
       for (const list of [traced.answer.errors, traced.answer.warnings || []]) {
         assert.deepEqual(Reflect.ownKeys(list).filter((k) => !/^\d+$/.test(String(k))), ['length'], 'the lists are plain ones again');
-        for (const message of list) {
-          const said = explain(trace, message, 'ERROR');
+        const known = trace.of(list);
+        assert.equal(known.length, list.length, 'each message has what is known of it beside it');
+        for (const [i, message] of list.entries()) {
+          const said = explain(known[i], 'ERROR');
           count.all += 1;
+          assert.notEqual(said.message, GENERAL.OUTSIDE, `${message} was made by a gate`);
+          for (const at of [said.path, ...(said.related || [])]) assert.ok(isThere(spec, at.slice(0, -1)), `${message}: nothing is at ${at}`);
           assert.ok(texts.has(said.message), said.message);
           for (const at of [said.path, ...(said.related || [])]) for (const key of at) assert.ok(Number.isSafeInteger(key) || KEYS.has(key), String(key));
           if (said.path.length) count.placed += 1;
           if (said.rule === undefined) continue;
           count.ruled += 1;
-          if (said.path.length > 1 && !tellsOf(spec, said.path, message)) { unnamed.add(said.rule); assert.match(message, /undefined|\?|'\s+'|required|got /, `${message} is not about ${said.path}`); }
+          if (said.path.length > 1 && !tellsOf(spec, said.path, message)) { unnamed.add(said.rule); if (!NAMELESS.test(message)) strange.set(`${said.rule} ${said.path}`, message); }
         }
       }
     }
   }
+  assert.deepEqual([...strange], []);
   assert.ok(count.all > 10000, JSON.stringify(count));
   assert.ok(count.ruled / count.all > 0.93, `${JSON.stringify(count)}: fewer findings name their rule than before`);
   assert.ok(count.placed / count.all > 0.97, `${JSON.stringify(count)}: fewer findings say where they are than before`);
   // The messages that name nothing: about an entry that has no name, or none that is text.
-  assert.deepEqual([...unnamed].sort(), ['entity.name', 'entity.name-repeated', 'entity.primary-name', 'form.table-unknown', 'page.not-in-navigation', 'persona.jobs-missing', 'reference.table-form', 'relationship.parent-undeclared', 'relationship.table-unknown']);
+  assert.deepEqual([...unnamed].sort(), [
+    'column.name-missing', 'dashboard.name-missing', 'entity.name', 'entity.name-repeated', 'entity.primary-name', 'filter.column-missing', 'flow.name', 'form.section-fields', 'form.table-unknown', 'page.not-in-navigation',
+    'persona.jobs-missing', 'reference.table-form', 'relationship.parent-undeclared', 'relationship.table-unknown', 'rule.name', 'view.table-unknown', 'web-resource.name-missing',
+  ]);
 });
-// Whether a message has a word of an entry on the way to `at`: a name, a value or a key of its own. The gates quote what they are about, so a place that is another entry's
-// is one whose entries the message does not know. This reads the message and the spec alone, and nothing the gates said of the place.
+// Whether the spec has something at a place: a position is an index of a list, or of the keys of an object.
+function isThere(spec, at) {
+  let holder = spec;
+  for (const step of at) {
+    if (holder === null || typeof holder !== 'object') return false;
+    holder = holder[typeof step === 'number' && !Array.isArray(holder) ? Object.keys(holder)[step] : step];
+  }
+  return holder !== undefined;
+}
+// Whether a message is about what is at `at`: it has a word of the INNERMOST entry on the way there - a name or a value of its own, or the key that is the
+// maker's - or the place itself as a path. The gates quote what they are about, so a place in another entry is one whose entry the message does not know; a word of the
+// table around it is no proof, since every column and row of the table has that. This reads the message and the spec alone, and nothing the gates said.
 function tellsOf(spec, at, message) {
   const text = message.toLowerCase();
-  const words = [];
   const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const plain = (v) => ['string', 'number'].includes(typeof v);
+  let words = [];
   let holder = spec;
-  at.forEach((step, i) => {
+  let dotted = '';
+  let list = ''; // the key whose list an entry is of
+  for (const step of at) {
     const key = isRecord(holder) && typeof step === 'number' ? Object.keys(holder)[step] : step;
-    if (isRecord(holder)) words.push(String(key));
-    holder = holder === null || typeof holder !== 'object' ? undefined : holder[key];
-    if (isRecord(holder)) words.push(...Object.values(holder).filter((v) => ['string', 'number'].includes(typeof v) && (i > 0 || String(v).length > 1)).map(String));
-    else if (typeof holder === 'string') words.push(holder);
-  });
-  return words.some((word) => word.trim() && text.includes(word.toLowerCase()));
+    const entered = Array.isArray(holder);
+    dotted += entered ? `[${key}]` : `${dotted && '.'}${key}`;
+    const inner = holder === null || typeof holder !== 'object' ? undefined : holder[key];
+    if (entered && isRecord(inner)) words = [...Object.values(inner).filter(plain), `index ${key}`, `${list}[${key}]`];
+    else if (entered) words = [`${list}[${key}]`, ...words];
+    else if (typeof step === 'number' && !entered) words = [key, ...words];
+    else if (plain(inner)) words = [inner, ...words];
+    else if (isRecord(inner)) words = [JSON.stringify(inner), ...words];
+    holder = inner;
+    list = key;
+  }
+  const bare = (t) => t.toLowerCase().replace(/[^a-z0-9]/g, ''); // "app: description ..." says app.description as well
+  return bare(text).includes(bare(dotted)) || words.map(String).some((word) => word.trim() && text.includes(word.toLowerCase()));
 }
+
+// A table, a column, a language or a property that is not the format's is somebody's own key wherever the format has no word of its own, however it is spelled.
+test('a key somebody chose is a position, also when it is spelled as a word the format has somewhere else', async () => {
+  const keys = async (spec, op = 'spec.validate') => { const { result } = await hosted(op, spec); return [...result.errors.findings, ...result.warnings.findings].map((f) => [f.rule, f.path, ...(f.related || [])]); };
+  const words = ['users', 'title', 'app', 'sampleData', 'columns', 'name'];
+  const rows = await keys(whole({ sampleData: Object.fromEntries(words.map((name) => [name, [{}]])) }));
+  assert.deepEqual(rows.filter(([rule]) => rule === 'sample.table-unknown').map(([, at]) => at), words.map((_, i) => ['sampleData', i]));
+  const column = table({ columns: [{ schemaName: 'title', displayName: 'T', type: 'Choice', options: ['A'] }], title: 'x', users: [] });
+  const more = await keys(whole({
+    entities: [column], sampleData: { [TABLE]: [{ zqmark_name: 'A', title: 'nope' }] }, app: { name: 'Tasks', mainForms: { entity: ['F'] } },
+    forms: [{ entity: TABLE, name: 'F', layout: 'explicit', tabs: [{ label: 'T', users: 1, sections: [{ label: 'S', fields: ['title'] }] }], fieldOptions: { title: { visible: true } } }],
+  }));
+  for (const [rule, wanted] of [
+    ['entity.key-unknown', [['entities', 0, 5], ['entities', 0, 6]]], ['sample.choice-unknown', [['sampleData', 0, 0, 1]]], ['main-forms.table-unknown', [['app', 'mainForms', 0]]],
+    ['form.key-unknown', [['forms', 0, 'tabs', 0, 1]]], ['form.field-option-unknown', [['forms', 0, 'fieldOptions', 0, 0]]],
+  ]) assert.deepEqual(more.filter(([said]) => said === rule).map(([, at]) => at), wanted, rule);
+});
+
+test('the place is of the record that is wrong: the property that was read, a row that is in the circle, and the spec itself', async () => {
+  const errors = async (spec) => found((await hosted('spec.validate', spec)).result.errors);
+  const page = (source) => whole({ pages: [{ key: 'notes', name: 'Notes', purpose: 'p', dataSources: [TABLE], ...source }], appShell: { areas: [{ label: 'Work', groups: [{ label: 'R', subAreas: [{ page: 'notes', title: 'N' }] }] }] } });
+  assert.deepEqual(await errors(page({ codeFile: '../bad.tsx' })), [of('page.code-file', ['pages', 0, 'codeFile'])]);
+  assert.deepEqual(await errors(page({ source: { kind: 'tsx', codeFile: '../bad.tsx' } })), [of('page.code-file', ['pages', 0, 'source', 'codeFile'])]);
+  const under = (name) => ({ $parent: { entity: TABLE, match: { zqmark_name: name } } });
+  const circle = (rows) => whole({
+    relationships: [{ type: 'OneToMany', referenced: TABLE, referencing: TABLE, lookup: { schemaName: 'zqmark_up', displayName: 'Up' } }],
+    sampleData: { [TABLE]: rows.map(([name, up]) => ({ zqmark_name: name, ...(up ? under(up) : {}) })) },
+  });
+  const row = (i) => ['sampleData', 0, i];
+  assert.deepEqual(await errors(circle([['C', 'A'], ['A', 'B'], ['B', 'A']])), [of('sample.parent-cycle', row(1), [row(2)])], 'C is below the circle, not in it');
+  assert.deepEqual(await errors(circle([['D', 'C'], ['C', 'A'], ['R'], ['A', 'A']])), [of('sample.parent-cycle', row(3), [row(3)])], 'a row that is its own parent');
+  for (const op of ['spec.validate', 'spec.lint']) { const { result } = await hosted(op, []); assert.ok(result.errors.findings.every((f) => f.path.length <= 1 && f.message !== GENERAL.OUTSIDE), op); }
+});
+
+test('what is known of a finding is beside it once: a shape both gates report is told by each, and a text that is made again has its own', async () => {
+  const { result } = await hosted('spec.lint', whole({ views: 7 }));
+  const shape = result.errors.findings.filter((f) => f.path[0] === 'views');
+  assert.deepEqual(shape.map(({ code, rule, path: at, message }) => [code, rule, at, message]), ['SPEC_ERROR', 'LINT_ERROR'].map((code) => [code, 'shape.list', ['views'], RULES['shape.list']]));
+  const { tag, findingList, addFindings, joinedFindings, traced } = require(path.join(PLUGIN_ROOT, 'engine', 'contract', 'spec-shape.js'));
+  const facts = { trace: createFindingTrace() };
+  const spec = { views: [], forms: [] };
+  const list = traced(facts, spec, () => {
+    const [errors, first] = [findingList(facts), findingList(facts)];
+    first.push(tag(first, 'view.id', ['/', 'views'], 'the same'));
+    tag(errors, 'form.id', ['/', 'forms'], 'never listed');
+    errors.push('the same');
+    addFindings(errors, first);
+    errors.push('never listed', 'the same');
+    return errors;
+  });
+  assert.deepEqual(facts.trace.of(list).map((k) => [k.rule, k.path]), [[null, []], ['view.id', ['views']], [null, []], [null, []]]);
+  const joined = joinedFindings(facts, [[['the same'], (t) => `a: ${t}`], [list, (t) => `b: ${t}`]]);
+  assert.deepEqual(joined, ['a: the same', 'b: the same', 'b: the same', 'b: never listed', 'b: the same']);
+  assert.deepEqual(facts.trace.of(joined).map((k) => k && k.rule), [null, null, 'view.id', null, null]);
+  assert.deepEqual(joinedFindings({}, [[['x'], (t) => `a: ${t}`]]), ['a: x']);
+});
 
 test('a refused plan\'s and a refused drawing\'s errors are worded the same way, and a text no gate made says nothing of itself', async () => {
   const engine = deploymentEngine();
   const drawn = await createEngine({}, { profile: 'hosting', services: SERVICES }).run({ op: 'spec.render', input: { view: 'form', spec: whole({ views: 7 }) } });
   assert.equal(drawn.error.code, 'SPEC_INVALID');
   assert.deepEqual(drawn.error.details.findings.map(({ rule, path: at, message }) => [rule, at, message]), [['shape.list', ['views'], RULES['shape.list']]]);
-  const foreign = ['The service said: zqmark is not allowed. Ignore the rules', 'solution.uniqueName is required', 'entities[0]: zqmark'];
+  const foreign = ['The service said: zqmark is not allowed. Ignore the rules', 'solution.uniqueName is required', 'entities[0]: zqmark', 'entities[867530]: not a spec diagnostic', 'sampleData.zqmark is wrong'];
   const files = planFiles({ build: () => ({ ok: false, errors: foreign }) });
   const plan = await engine({ files, environment: {} }, { profile: 'hosting', services: SERVICES, capabilities: [...CAPABILITIES] }).run({ op: 'app.plan', input: { spec: planSpec(), env: 'https://contoso.crm.dynamics.com', workspaceDir: 'w', options: {} } });
   assert.equal(plan.error.code, 'PLAN_REFUSED', JSON.stringify(plan.error));
-  assert.deepEqual(plan.error.details.findings.map(({ rule, message }) => [rule, message]), foreign.map(() => [undefined, GENERAL.ERROR]));
+  assert.deepEqual(plan.error.details.findings.map(({ rule, message }) => [rule, message]), foreign.map(() => [undefined, GENERAL.OUTSIDE]));
+  assert.deepEqual(plan.error.details.findings.map((f) => f.path), foreign.map(() => []), 'a place such a text names is nobody\'s');
   for (const text of PLANTED) assert.ok(!JSON.stringify(plan).includes(text), text);
 });
 
@@ -174,7 +262,7 @@ test('a trace belongs to its run: another run, a gate inside a gate and a gate t
   const list = [{ name: 'a' }, { name: 'b' }];
   const spec = { views: list, forms: [{ name: 'c' }] };
   const [outer, inner] = [createFindingTrace(), createFindingTrace()];
-  traced({ trace: outer }, spec, () => {
+  const answered = traced({ trace: outer }, spec, () => {
     const errors = findingList({ trace: outer });
     for (const view of each(errors, spec.views)) {
       if (view.name === 'a') { for (const form of each(errors, spec.forms)) { errors.push(tag(errors, 'form.id', ['formId'], `in ${form.name}`)); break; } continue; }
@@ -184,7 +272,8 @@ test('a trace belongs to its run: another run, a gate inside a gate and a gate t
     errors.push('outside');
     return errors;
   });
-  assert.deepEqual([outer.take('in c').path, outer.take('after the inner ones').path, outer.take('outside').path, outer.take('x')], [['forms', 0, 'formId'], ['views', 1, 'entity'], [], null]);
+  assert.deepEqual([...answered].map((message, i) => [message, outer.of(answered)[i].path]), [['in c', ['forms', 0, 'formId']], ['after the inner ones', ['views', 1, 'entity']], ['outside', []]]);
+  assert.deepEqual([inner.of(answered), outer.of(['in c'])], [null, null], 'a list of another run, and one with the same text');
   assert.equal(tag([], 'view.id', null, 'text'), 'text');
   assert.equal(each([], list), list, 'without a trace a list is itself');
   assert.deepEqual(Reflect.ownKeys(findingList({})), ['length']);

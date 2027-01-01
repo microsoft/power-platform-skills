@@ -5,7 +5,7 @@
 // relationship schema-name vs lookup-name collision Dataverse rejects.
 const { relationshipSchemaName, relationshipFor, invalidChoiceSampleTokens, sampleRowKeyResolved, isPlatformIconRef, labelText, derivedPluralName, appMembershipWarnings, subgridPlacementProblems, subgridDuplicateProblems, subgridUnknownKeys } = require('./app-spec.js');
 const { compileFormIntent, formFieldLogicals, NON_FORM_RENDERABLE_TYPES } = require('./artifact-intent.js');
-const { normalizeSpecShape, tag, each, findingList, traced } = require('./spec-shape.js');
+const { normalizeSpecShape, tag, each, findingList, addFindings, traced } = require('./spec-shape.js');
 const { resolveSurfaces, unresolvedSurfaceMessage } = require('./surface-resolver.js');
 const { nearestName } = require('./nearest-name.js');
 const { declaredFeatureOn } = require('./declared-features.js');
@@ -92,7 +92,8 @@ function lintSpec(spec, facts) {
   const E = (m) => errors.push(m);
   const W = (m) => warnings.push(m);
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
-    return { ok: false, errors: ['spec is not an object'], warnings };
+    E(tag(errors, 'document.form', ['/'], 'spec is not an object'));
+    return { ok: false, errors, warnings };
   }
   const lc = (s) => String(s || '').toLowerCase();
   // Lint runs on WORK-IN-PROGRESS specs (it is the gate the author hits before plan mode), so a
@@ -100,7 +101,7 @@ function lintSpec(spec, facts) {
   // Shared with validateAppSpec so the two gates can never disagree about what a malformed spec is.
   const arrOf = (v) => (Array.isArray(v) ? v : []);
   const shape = normalizeSpecShape(spec, facts);
-  for (const m of shape.errors) E(m);
+  addFindings(errors, shape.errors);
   spec = shape.spec;
   appMembershipWarnings(spec, warnings);
 
@@ -580,7 +581,7 @@ function lintSpec(spec, facts) {
   // nothing; seen live: `prompt` for the prompt, under `default: "off"`, planned no summary at all. A warning, as the schema accepts it.
   const SUMMARY_TABLE_KEYS = ['enabled', 'instruction', 'columns'];
   if (spec.ai && spec.ai.summaries && spec.ai.summaries.tables && typeof spec.ai.summaries.tables === 'object') {
-    for (const [k, v] of Object.entries(spec.ai.summaries.tables)) {
+    for (const [k, v] of each(warnings, Object.entries(spec.ai.summaries.tables), ([, table]) => table)) {
       if (D365_OWNED_SUMMARY_TABLES.has(lc(k))) {
         W(`Summary table '${k}' is a Dynamics 365 app table (Case/Lead/Opportunity) \u2014 it provides its own summaries; the row-summary feature isn't available for it`);
       }

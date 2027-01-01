@@ -2,7 +2,7 @@
 // What a hosted engine says of each rule a finding of the spec's gates names (spec-shape.js tag): what is wrong, and what to do about it. The gates' own
 // words quote the spec, so they stay in the engine; these are fixed, and the finding's `path` says where. A rule both gates check has one text here.
 //
-// The rules the gates do not name yet are answered with GENERAL and the entry they are about; the evaluation suite lists them (finding-rules.test.js).
+// The rules the gates do not name yet are answered with GENERAL and the entry they are about; the evaluation suite lists them (finding-text.test.js).
 
 const { createFindingTrace } = require('./finding-trace.js');
 
@@ -13,6 +13,7 @@ const SAMPLE_KEY = 'Give every row its own value in the primary name column, or 
 const RELATIONSHIP = 'Add a relationship of type "OneToMany" to relationships[], with the parent table as referenced, the child table as referencing, and a lookup';
 
 const RULES = Object.freeze({
+  'document.form': 'The App Spec is not an object. Write it as one JSON object, with solution, app and entities.',
   'shape.list': 'This has to be a list. Write it as an array, with one entry or none if need be.',
   'shape.entry': 'This entry is empty or null. Write it as an object, or take it out of the list.',
 
@@ -204,15 +205,18 @@ const RULES = Object.freeze({
   'design.style': 'design.style has to be text: the look the maker asked for, in words. Write it, or leave it out.',
 });
 
-// Of a rule no gate names yet. The place is still right: the entry that was checked.
+// Of a rule no gate names yet: the place is still right, the entry that was checked. OUTSIDE is of a text no gate of the run made - a build's, or a look at the
+// app's files - which may be no fault of the spec at all, so it does not say that it is one, and has no place.
 const GENERAL = Object.freeze({
   ERROR: 'This part of the App Spec breaks a rule this answer has no words for. Hold it against the App Spec format: the properties it needs, the values each takes, and that every table, column or component it names is declared.',
   WARNING: 'This part of the App Spec is accepted, and something about it may not do what was meant. Hold it against the App Spec format before the build.',
+  OUTSIDE: 'Something other than the checks of the App Spec said this, such as the planning of the build or a look at the app\'s files, and this answer has no words for it. The App Spec may be right. Do not change it for this alone: ask the operator of the service what was said.',
 });
 
-/** What a finding with this text says: { rule?, path, related?, message }. A text no gate of the run made (a build's, or a file check's) has no place. */
-function explain(trace, text, severity) {
-  const { rule, path, related } = trace.take(text) || { rule: null, path: [], related: [] };
+/** What a finding says: { rule?, path, related?, message }. `known`: what is beside its text (finding-trace.js), null when no gate of the run made it. */
+function explain(known, severity) {
+  if (!known) return { path: [], message: GENERAL.OUTSIDE };
+  const { rule, path, related } = known;
   const message = rule !== null && Object.hasOwn(RULES, rule) ? RULES[rule] : null;
   return { ...(message ? { rule } : {}), path, ...(related.length ? { related } : {}), message: message || GENERAL[severity] };
 }

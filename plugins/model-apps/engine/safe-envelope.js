@@ -151,9 +151,10 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
   const finding = (raw) => ({ code: FINDING_CODES.has(data(raw, 'code')) ? data(raw, 'code') : 'invalid', path: path(data(raw, 'path')) });
   // At most MAX_FINDINGS findings of an array of raw ones, each made by `make`, and the real number of raw ones: read once from the
   // array's own length, never by walking it, so a count is never capped below the truth however long the list is.
+  // `make` is handed each one's place in the list as well, by which what is known of it is found.
   const bounded = (raw, make) => {
     const total = sized(raw);
-    return { findings: items(raw, MAX_FINDINGS).map(make), count: total, truncated: total > MAX_FINDINGS };
+    return { findings: items(raw, MAX_FINDINGS).map((r, i) => make(r, i)), count: total, truncated: total > MAX_FINDINGS };
   };
   const describeFindings = (shown) => shown.map((f) => `${f.code} at ${f.path.length ? f.path.join('/') : 'the top'}`).join('; ');
 
@@ -166,27 +167,32 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
     return match[2] === undefined ? [match[1]] : [match[1], Number(match[2])];
   }
   // On a hosted engine a finding also says, in fixed words, what is wrong and what to do (contract/finding-rules.js): { code, rule?, path, related?, message }.
-  // Its text is only looked up, never quoted. The place is the one the gate named; what the text starts with is used where it says more of that same place.
-  function worded(text, severity, finding) {
-    if (!told || typeof text !== 'string') return finding;
-    const { rule, path: named, related, message } = findings().explain(told, text, severity);
-    const deeper = rule === undefined && named.every((key, i) => finding.path[i] === key);
-    return { code: finding.code, ...(rule ? { rule } : {}), path: named.length === 0 || deeper ? finding.path : named, ...(related ? { related } : {}), message };
+  // All of it is what the gate that made the text put BESIDE it, at its index in the list (contract/finding-trace.js). The text itself is not read, not even for
+  // a place: one from outside the gates could name any ("entities[867530]: ..."). So a list no gate of this run made has no places.
+  const besides = (raw) => (told ? told.of(raw) : null) || [];
+  function worded(code, severity, known) {
+    const { rule, path: at, related, message } = findings().explain(known || null, severity);
+    return { code, ...(rule ? { rule } : {}), path: at, ...(related ? { related } : {}), message };
   }
-  const specFinding = (raw) => worded(raw, 'ERROR', { code: 'SPEC_ERROR', path: specPath(raw) });
+  const specFindings = (raw) => {
+    const known = besides(raw);
+    return bounded(raw, (r, i) => (findings ? worded('SPEC_ERROR', 'ERROR', known[i]) : { code: 'SPEC_ERROR', path: specPath(r) }));
+  };
   // A lint report's lines say which gate found them: "schema: entities[0] ..." (the validator) or "lint: ..." (the guardrails).
   const SOURCE = /^(schema|lint): /;
-  function textFinding(raw, severity) {
+  function textFinding(raw, severity, known) {
     const match = typeof raw === 'string' ? SOURCE.exec(raw) : null;
     const source = match && match[1] === 'lint' ? 'LINT' : 'SPEC';
-    const said = match ? raw.slice(match[0].length) : raw;
-    return worded(said, severity, { code: `${source}_${severity}`, path: specPath(said) });
+    if (findings) return worded(`${source}_${severity}`, severity, known);
+    return { code: `${source}_${severity}`, path: specPath(match ? raw.slice(match[0].length) : raw) };
   }
   // A schema's findings field (result-schema.js): the validator's or the lint report's lines by the gate that found them, or a
   // verification's errors, each { code, path } - bounded, and counted from the array's own length.
-  const findingsOf = (raw, source, severity) => (source === 'VERIFY'
-    ? bounded(raw, () => ({ code: 'VERIFY_ERROR', path: [] }))
-    : bounded(raw, (r) => textFinding(r, severity)));
+  const findingsOf = (raw, source, severity) => {
+    if (source === 'VERIFY') return bounded(raw, () => ({ code: 'VERIFY_ERROR', path: [] }));
+    const known = besides(raw);
+    return bounded(raw, (r, i) => textFinding(r, severity, known[i]));
+  };
 
   const reasonFor = (id) => text(data(profile.reasons, id)) && profile.reasons[id];
   const cellFor = (section, id) => oneOf(data(profile[section], id), ['off', 'later']);
@@ -206,11 +212,11 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
       return { message: `invalid input${where}${details.count ? `: ${describeFindings(details.findings)}${details.truncated ? '; \u2026' : ''}` : ''}`, details };
     },
     [CODES.SPEC_INVALID]: (error, opId) => {
-      const details = bounded(data(data(error, 'details'), 'errors'), specFinding);
+      const details = specFindings(data(data(error, 'details'), 'errors'));
       return { message: `the App Spec is not valid for '${opId}' (${details.count} finding${details.count === 1 ? '' : 's'})`, details };
     },
     [CODES.PLAN_REFUSED]: (error) => {
-      const details = bounded(data(data(error, 'details'), 'errors'), specFinding);
+      const details = specFindings(data(data(error, 'details'), 'errors'));
       return { message: `the build refused to plan this App Spec (${details.count} finding${details.count === 1 ? '' : 's'})`, details };
     },
     [CODES.POLICY_REFUSED]: (error, opId) => {

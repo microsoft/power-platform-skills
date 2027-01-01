@@ -3,7 +3,7 @@
 // the app-builder's LLM proposal and the deterministic builder.
 
 const { isAppSourcePath, normalizePosix } = require('./app-source-path.js');
-const { normalizeSpecShape, tag, each, during, findingList, traced } = require('./spec-shape.js');
+const { normalizeSpecShape, tag, each, eachOf, during, findingList, addFindings, traced } = require('./spec-shape.js');
 const { isMainForm, selectDefaultForm, ordersByHand } = require('./form-order.js');
 const { AUTO_TAB_NAME, AUTO_SECTION_NAME, placementOf, resolvePlacement } = require('./form-subgrid-placement.js');
 const { PAGE_BINDINGS, pageBindingsProblem, statedPageBindings, statableBinding, bindingProblemText } = require('./page-bindings.js');
@@ -2166,7 +2166,7 @@ function usesDeclaredReconcile(spec) {
 const DECLARED_DASHBOARD_KEY_RE = /^[A-Za-z0-9_.-]{1,64}$/;
 function validateDeclaredDashboards(spec, errors, findings) {
   const first = new Map();
-  (Array.isArray(spec.dashboards) ? spec.dashboards : []).forEach((d, i) => {
+  eachOf(errors, Array.isArray(spec.dashboards) ? spec.dashboards : [], (d, i) => {
     if (!d || typeof d !== 'object' || d.reconcile === undefined) return;
     const label = `dashboards[${i}] '${d.name || '(unnamed)'}'`;
     if (!isDeclaredDashboard(d)) { errors.push(`${label}: reconcile must be "declared" (or left out)`); return; }
@@ -2201,7 +2201,7 @@ function validateDeclaredForms(spec, errors, findings) {
   const forms = Array.isArray(spec.forms) ? spec.forms : [];
   const lc = (v) => String(v == null ? '' : v).toLowerCase();
   const first = new Map();
-  forms.forEach((f, i) => {
+  eachOf(errors, forms, (f, i) => {
     if (!f || typeof f !== 'object' || f.reconcile === undefined) return;
     const label = `forms[${i}] '${f.name || f.entity || '(unnamed)'}'`;
     if (!isDeclaredForm(f)) { errors.push(`${label}: reconcile must be "declared" (or left out)`); return; }
@@ -2327,7 +2327,7 @@ function appMembershipWarnings(spec, warnings = []) {
   const navigated = new Set(sitemapEntityTables(spec));
   for (const table of Array.isArray(app.tables) ? app.tables : []) {
     if (typeof table === 'string' && navigated.has(table.toLowerCase())) {
-      warnings.push(`app.tables: '${table.toLowerCase()}' is already in the navigation; listing it again is redundant`);
+      warnings.push(tag(warnings, null, ['/', 'app', 'tables'], `app.tables: '${table.toLowerCase()}' is already in the navigation; listing it again is redundant`));
     }
   }
   if (!app.mainForms || typeof app.mainForms !== 'object' || Array.isArray(app.mainForms)) return warnings;
@@ -2341,7 +2341,7 @@ function appMembershipWarnings(spec, warnings = []) {
     const defaults = new Set([flagged && flagged.name, ordered].filter(Boolean));
     for (const name of defaults) {
       if (!allowed.has(dashboardNameKey(name))) {
-        warnings.push(`app.mainForms['${table}'] excludes '${name}', the explicit default or first mainFormOrder form \u2014 the app cannot offer that form`);
+        warnings.push(tag(warnings, null, ['/', 'app', 'mainForms', table], `app.mainForms['${table}'] excludes '${name}', the explicit default or first mainFormOrder form \u2014 the app cannot offer that form`));
       }
     }
   }
@@ -2831,13 +2831,14 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     return { ok: false, errors: [`unknown validation profile '${profile}' (valid: ${VALIDATION_PROFILES.join(', ')})`], warnings };
   }
   if (!spec || typeof spec !== 'object') {
-    return { ok: false, errors: ['spec is not an object'], warnings };
+    errors.push(tag(errors, 'document.form', ['/'], 'spec is not an object'));
+    return { ok: false, errors, warnings };
   }
   // Structural normalization (shared with lintAppSpec) so a half-typed collection produces findings
   // rather than a raw TypeError. Covers NESTED collections too - `entity.columns: {}` and
   // `appShell.areas: {}` are realistic mid-edit states that reach `for...of` and throw.
   const shape = normalizeSpecShape(spec, facts);
-  errors.push(...shape.errors);
+  addFindings(errors, shape.errors);
   spec = shape.spec;
   // CAPABILITY GATE (#584 item 5). A spec may declare the minimum plugin version that can build it;
   // an older plugin refuses rather than mis-compiling it.
@@ -2898,9 +2899,9 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   if (!spec.app || !spec.app.name) {
     errors.push(tag(errors, 'app.name-missing', ['/', 'app', 'name'], 'app.name is required'));
   }
-  validateDescription(spec.solution && spec.solution.description, 'solution', errors);
+  during(errors, null, ['/', 'solution', 'description'], null, () => validateDescription(spec.solution && spec.solution.description, 'solution', errors));
   // allowEmpty: `app.description: ""` is the established shape (download-model-app emits it).
-  validateDescription(spec.app && spec.app.description, 'app', errors, { allowEmpty: true });
+  during(errors, null, ['/', 'app', 'description'], null, () => validateDescription(spec.app && spec.app.description, 'app', errors, { allowEmpty: true }));
   for (const gc of each(errors, spec.globalChoices || [])) {
     validateDescription(gc && gc.description, `globalChoice '${(gc && gc.name) || '(unnamed)'}'`, errors);
     // Choice labels may be localized (AB#6686428). The SDK serializes an LCID map into a multi-entry
@@ -2912,17 +2913,17 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   }
   // 2.21.0 schema fields: explicit option values, dateTimeBehavior, isSecured, the table flags and fieldSecurityProfiles.
   {
-    const features = validateSchemaFeatures(spec);
-    errors.push(...features.errors);
-    warnings.push(...features.warnings);
+    const features = validateSchemaFeatures(spec, { newList: () => findingList(facts) });
+    addFindings(errors, features.errors);
+    addFindings(warnings, features.warnings);
   }
   // 2.21.0 configuration kinds: environmentVariables, connectionReferences, customApis, duplicateDetectionRules and solution.version
   // (host/configuration-artifacts.js). The App Spec is the portable file, so a secret default is refused outright. The structural profile
   // (teardown, preview) reads a spec only for what it names, so there its findings are warnings, as for the column rules above.
   {
-    const configuration = validateConfiguration(spec, { profile: 'portable' });
-    (profile === 'structural' ? warnings : errors).push(...configuration.errors);
-    warnings.push(...configuration.warnings);
+    const configuration = validateConfiguration(spec, { profile: 'portable', newList: () => findingList(facts) });
+    addFindings(profile === 'structural' ? warnings : errors, configuration.errors);
+    addFindings(warnings, configuration.warnings);
   }
   // The modern ("new look") shell is an opt-in per-app SETTING, not an appmodule column -
   // `navigationtype` only selects Single/Multi session and is unrelated. Boolean-only: a string
@@ -2938,9 +2939,9 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     errors.push(tag(errors, 'app.flag', ['/', 'app', 'headerNavigationRefresh'], 'app.headerNavigationRefresh must be a boolean'));
   }
   // app.theme (Preview): validated by app-theme.js. The build's own plan refuses an invalid theme too, before it reads or writes anything.
-  if (spec.app && spec.app.theme !== undefined) errors.push(...validateAppTheme(spec.app.theme).errors);
-  validateAiDescription(spec.app && spec.app.aiDescription, errors);
-  if (profile !== 'structural') validateAppMembership(spec, errors);
+  if (spec.app && spec.app.theme !== undefined) during(errors, null, ['/', 'app', 'theme'], null, () => errors.push(...validateAppTheme(spec.app.theme).errors));
+  during(errors, null, ['/', 'app', 'aiDescription'], null, () => validateAiDescription(spec.app && spec.app.aiDescription, errors));
+  if (profile !== 'structural') during(errors, null, ['/', 'app'], null, () => validateAppMembership(spec, errors));
   if (spec.languageCode !== undefined && normalizeLanguageCode(spec.languageCode) === null) {
     // Keep the leading clause stable - the CLI flag and two test suites match on it. The appended
     // guidance exists because the bare message named the mistake without naming the fix, and a
@@ -2951,7 +2952,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     // wrong guess would not fail - it would build every label in the wrong language, which is the
     // same silent-corruption class this validator exists to prevent. Naming the LCID is safe;
     // inferring one is not.
-    errors.push(invalidLanguageCodeMessage(spec.languageCode));
+    errors.push(tag(errors, null, ['/', 'languageCode'], invalidLanguageCodeMessage(spec.languageCode)));
   }
   const entityNames = new Set();
   const entityByLower = new Map(); // logical (lowercased schemaName) -> entity
@@ -3201,7 +3202,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   }
   for (const group of webResourcesByFoldedName.values()) {
     if (group.length < 2 || !group.some((wr) => wr.reconcile === 'declared')) continue;
-    errors.push(`webResources: ${group.map((wr) => `'${wr.name}'`).join(' and ')} name one web resource (Dataverse matches web resource names without regard to letter case), so a declared web resource (reconcile: "declared") needs a name no other entry shares`);
+    errors.push(tag(errors, null, [group[1], 'name'], `webResources: ${group.map((wr) => `'${wr.name}'`).join(' and ')} name one web resource (Dataverse matches web resource names without regard to letter case), so a declared web resource (reconcile: "declared") needs a name no other entry shares`));
   }
   // AB#6686426: `isDefault` picks which Main form a table opens with. Explicit beats the fallback
   // (first Main form in spec order), and both are order-independent - which is the property the old
@@ -4114,7 +4115,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     // lowercasing for cross-platform-safe comparison in the set.
     if (src && src.kind === 'tsx' && typeof src.codeFile === 'string' && src.codeFile) {
       if (!isAppSourcePath(src.codeFile)) {
-        errors.push(tag(errors, 'page.code-file', ['source', 'codeFile'], `page '${p.key || p.name}': codeFile '${src.codeFile}' must be a workspace-confined relative path (no parent escape, rooted or drive path, or alternate stream)`));
+        errors.push(tag(errors, 'page.code-file', p.source && typeof p.source === 'object' ? ['source', 'codeFile'] : ['codeFile'], `page '${p.key || p.name}': codeFile '${src.codeFile}' must be a workspace-confined relative path (no parent escape, rooted or drive path, or alternate stream)`));
       }
       const cfNorm = normalizePosix(src.codeFile.replace(/\\/g, '/')).toLowerCase();
       if (pageCodeFilesNorm.has(cfNorm)) errors.push(`page '${p.key || p.name}': duplicate codeFile '${src.codeFile}' (another page already uses this path)`);
@@ -4384,12 +4385,12 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // self-contained on export/import; when omitted, the build generates a default icon in-solution.
   if (spec.app && spec.app.icon) {
     const ai = String(spec.app.icon).toLowerCase();
-    if (!webResourceNames.has(ai)) errors.push(`app.icon '${spec.app.icon}' is not a declared web resource`);
-    else if (!imageWebResourceNames.has(ai)) errors.push(`app.icon '${spec.app.icon}' must be an image web resource (png/jpg/gif/svg/ico)`);
+    if (!webResourceNames.has(ai)) errors.push(tag(errors, null, ['/', 'app', 'icon'], `app.icon '${spec.app.icon}' is not a declared web resource`));
+    else if (!imageWebResourceNames.has(ai)) errors.push(tag(errors, null, ['/', 'app', 'icon'], `app.icon '${spec.app.icon}' must be an image web resource (png/jpg/gif/svg/ico)`));
   }
   if (spec.sampleData !== undefined) {
     if (typeof spec.sampleData !== 'object' || spec.sampleData === null || Array.isArray(spec.sampleData)) {
-      errors.push('sampleData must be an object keyed by entity schemaName');
+      errors.push(tag(errors, null, ['/', 'sampleData'], 'sampleData must be an object keyed by entity schemaName'));
     } else {
       const lower = new Set([...entityNames].map((n) => n.toLowerCase()));
       for (const [k, v] of each(errors, Object.entries(spec.sampleData), ([, held]) => held)) {
@@ -4519,7 +4520,12 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
             remaining = remaining.filter((i) => !readySet.has(i));
           }
           if (remaining.length) {
-            errors.push(tag(errors, 'sample.parent-cycle', [v, remaining[0]], `sampleData['${k}']: $parent cycle among its own rows (record index ${remaining.join(', ')}) \u2014 a row cannot be created before its parent. Break the cycle, or set the lookup after the build.`));
+            // `remaining` holds the rows below a circle as well: followed from parent to unsettled parent, a row comes back to one that is in it.
+            const above = (i) => selfIdx[i].find((p) => !settled[p]);
+            const met = new Set();
+            let inCircle = remaining[0];
+            while (!met.has(inCircle)) { met.add(inCircle); inCircle = above(inCircle); }
+            errors.push(tag(errors, 'sample.parent-cycle', [v, inCircle], `sampleData['${k}']: $parent cycle among its own rows (record index ${remaining.join(', ')}) \u2014 a row cannot be created before its parent. Break the cycle, or set the lookup after the build.`, [[v, above(inCircle)]]));
           }
         }
       }
@@ -4533,10 +4539,10 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       const AI_FEATURE_KEYS_LIST = [...AI_FEATURE_KEYS].join(', ');
       if (spec.ai.appFeatures !== undefined) {
         if (!spec.ai.appFeatures || typeof spec.ai.appFeatures !== 'object' || Array.isArray(spec.ai.appFeatures)) {
-          errors.push('ai.appFeatures must be an object');
+          errors.push(tag(errors, null, ['/', 'ai', 'appFeatures'], 'ai.appFeatures must be an object'));
         } else {
           for (const [k, v] of Object.entries(spec.ai.appFeatures)) {
-            if (!AI_FEATURE_KEYS.has(k)) errors.push(`ai.appFeatures: unknown key '${k}' (allowed: ${AI_FEATURE_KEYS_LIST})`);
+            if (!AI_FEATURE_KEYS.has(k)) errors.push(tag(errors, null, ['/', 'ai', 'appFeatures', k], `ai.appFeatures: unknown key '${k}' (allowed: ${AI_FEATURE_KEYS_LIST})`));
             // These map to NUMERIC Dataverse app settings, not booleans: `true`/`false` are the
             // ergonomic spellings of each setting's On/Off value (see AI_SETTING_CODEC), but every one
             // of them is a tri-state, and a boolean-only contract made the third state - notably `0`,
@@ -4560,14 +4566,14 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       }
       if (spec.ai.summaries !== undefined) {
         if (!spec.ai.summaries || typeof spec.ai.summaries !== 'object' || Array.isArray(spec.ai.summaries)) {
-          errors.push('ai.summaries must be an object');
+          errors.push(tag(errors, null, ['/', 'ai', 'summaries'], 'ai.summaries must be an object'));
         } else {
           if (spec.ai.summaries.default !== undefined && !['auto', 'off'].includes(spec.ai.summaries.default)) {
-            errors.push(`ai.summaries.default must be 'auto' or 'off'`);
+            errors.push(tag(errors, null, ['/', 'ai', 'summaries', 'default'], `ai.summaries.default must be 'auto' or 'off'`));
           }
           if (spec.ai.summaries.tables !== undefined) {
             if (!spec.ai.summaries.tables || typeof spec.ai.summaries.tables !== 'object' || Array.isArray(spec.ai.summaries.tables)) {
-              errors.push('ai.summaries.tables must be an object');
+              errors.push(tag(errors, null, ['/', 'ai', 'summaries', 'tables'], 'ai.summaries.tables must be an object'));
             } else {
               for (const [k, v] of each(errors, Object.entries(spec.ai.summaries.tables), ([, held]) => held)) {
                 const ent = entityByLower.get(k.toLowerCase());
@@ -4610,7 +4616,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // Gated on isV2 so a hand-authored legacy spec is not rejected for a v2-only field.
   if (isV2 && spec.design !== undefined) {
     if (typeof spec.design !== 'object' || spec.design === null || Array.isArray(spec.design)) {
-      errors.push('design must be an object');
+      errors.push(tag(errors, null, ['/', 'design'], 'design must be an object'));
     } else {
       const allowed = new Set(['accentColor', 'density', 'cornerRadius', 'darkMode', 'layout', 'style']);
       for (const k of Object.keys(spec.design)) if (!allowed.has(k)) errors.push(tag(errors, 'design.key-unknown', ['/', 'design', k], `design: unknown key '${k}' (allowed: ${[...allowed].join(', ')})`));
@@ -4734,7 +4740,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // Lookup + alternate-key labels may be localized too (AB#6686428). Validated in one pass here
   // rather than inside the entities loop, because relationships[] is a top-level block and an
   // entity's alternateKeys[] have no other label check.
-  (spec.relationships || []).forEach((r, i) => {
+  eachOf(errors, spec.relationships || [], (r, i) => {
     if (r && r.lookup) validateLabel(r.lookup.displayName, `relationships[${i}] (${r.lookup.schemaName || '?'}): lookup.displayName`, errors, { warnings, baseLanguageCode: spec.languageCode });
   });
   // Structural is teardown: an already-built colliding spec must still tear down. Read-only verify
@@ -4745,12 +4751,12 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     const prefix = spec.solution && spec.solution.publisherPrefix;
     for (const hit of relationshipNameCollisions(spec.relationships, prefix)) {
       const msg = relationshipCollisionMessage(spec.relationships, hit);
-      if (opts.relationshipCollisions === 'warn') warnings.push(msg);
-      else errors.push(msg);
+      if (opts.relationshipCollisions === 'warn') warnings.push(tag(warnings, null, ['/', 'relationships', hit.second], msg));
+      else errors.push(tag(errors, null, ['/', 'relationships', hit.second], msg));
     }
   }
   for (const e of spec.entities || []) {
-    (e && Array.isArray(e.alternateKeys) ? e.alternateKeys : []).forEach((k, i) => {
+    eachOf(errors, e && Array.isArray(e.alternateKeys) ? e.alternateKeys : [], (k, i) => {
       if (k) validateLabel(k.displayName, `entity ${e.schemaName}: alternateKeys[${i}] displayName`, errors, { warnings, baseLanguageCode: spec.languageCode });
     });
   }
@@ -4838,7 +4844,7 @@ function validateRoleGrants(spec, errors, grantTableFindings) {
   const grants = spec && spec.roleGrants;
   if (grants === undefined) return;
   if (!Array.isArray(grants)) {
-    errors.push('roleGrants must be an array of { role | roleId, privileges[] } entries');
+    errors.push(tag(errors, null, ['/', 'roleGrants'], 'roleGrants must be an array of { role | roleId, privileges[] } entries'));
     return;
   }
   // A role's identity is (trimmed+folded NAME, business unit) - the same key the SDK uses. Two roles
@@ -4859,7 +4865,7 @@ function validateRoleGrants(spec, errors, grantTableFindings) {
       .map((p) => personaKey(canonicalPersonaName(p), p.businessUnitId)),
   );
   const seenTargets = new Set();
-  grants.forEach((g, i) => {
+  eachOf(errors, grants, (g, i) => {
     if (!g || typeof g !== 'object' || Array.isArray(g)) { errors.push(`roleGrants[${i}]: each entry must be an object`); return; }
     for (const k of Object.keys(g)) {
       if (!ROLE_GRANT_KEYS.has(k)) errors.push(`roleGrants[${i}]: unknown key '${k}' (allowed: ${[...ROLE_GRANT_KEYS].join(', ')})`);
