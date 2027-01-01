@@ -25,6 +25,13 @@ function insideOf(facts, logical) {
   return whole ? { keys: Keys, links, managed: [...Keys, ...ManyToManyRelationships].some((one) => one.IsManaged) } : { why: 'partial', contradicts: true };
 }
 
+/** The link table of an N:N by its name: { id }, or { why, contradicts? } as insideOf: a relationship named it, so a list without it is not whole. */
+function linkTableOf(read, logical) {
+  const hits = [...read.byId].filter(([, row]) => low(row.LogicalName) === logical);
+  if (hits.length === 1 && hits[0][1].IsIntersect) return { id: hits[0][0] };
+  return read.complete ? { why: 'partial', contradicts: true } : { why: read.why };
+}
+
 /**
  * The columns of a table: { ids, others, managed }, `others` those the spec does not name, or { why, contradicts? } as insideOf. Every table has the column
  * of its id, and that of each lookup a relationship put on it. A column the platform keeps for another one (the name of a lookup or choice, the id of an
@@ -83,4 +90,4 @@ function otherRulesOf(workflows, logical, known) {
   return { rules, managed: definitions.some(([id, row]) => !known.has(id) && row.ismanaged), why: orphan ? 'rule-copy-unclear' : rules.map((rule) => rule.why).find(Boolean) || null };
 }
 
-module.exports = { insideOf, columnsOf, copiesOf, ruleEffects, otherRulesOf, RULE, AS_LEFT };
+module.exports = { insideOf, linkTableOf, columnsOf, copiesOf, ruleEffects, otherRulesOf, RULE, AS_LEFT };

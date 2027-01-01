@@ -21,7 +21,7 @@ const { composePorts } = require('../../../engine/tests/helpers/native-run-ports
 const { registeredEngine } = require('../../../engine/tests/helpers/registered-engine.js');
 const { teardownOrg, ROOT, SAVED, ME } = require('../../../engine/tests/helpers/teardown-org.js');
 const nodeEngine = require('../../../../../../plugins/model-apps/engine/index.js');
-const { createTeardownInventoryReads, namesIn, listPath, lookupPath, dependentsPath, rowIsWhole } = require('../../../../../../plugins/model-apps/engine/transport/teardown-inventory-reads.js');
+const { createTeardownInventoryReads, namesIn, listPath, lookupPath, insidePath, dependentsPath, rowIsWhole } = require('../../../../../../plugins/model-apps/engine/transport/teardown-inventory-reads.js');
 const { runTeardown } = require('../../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
 
 const CORE = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs');
@@ -221,7 +221,8 @@ const STAYS = {
   'two tables a relationship is between that the spec only reuses': [({ spec }) => { spec.relationships[0].existing = true; }, { relationship: 'kept: existing', table: 'kept: holds-kept, kept: holds-kept' }],
   'both tables of an N:N one of which another app uses': [({ spec, org }) => {
     spec.relationships = [{ type: 'ManyToMany', entity1: 'contoso_ticket', entity2: 'contoso_customer', schemaName: 'contoso_ticket_customer' }];
-    org.lists.relationships = [{ MetadataId: org.id(), SchemaName: 'contoso_ticket_customer', IntersectEntityName: 'contoso_ticket_customer', IsManaged: false, Entity1LogicalName: 'contoso_ticket', Entity2LogicalName: 'contoso_customer' }];
+    org.lists.relationships = [];
+    org.linkOf('contoso_ticket_customer', 'contoso_ticket', 'contoso_customer');
     org.addApp('Sales', [[1, org.ids.tables.contoso_customer]]);
   }, { relationship: 'kept: table-stays', table: 'kept: used-by-app, kept: holds-kept' }],
   'a table with a view in another app': [({ org }) => org.addApp('Sales', [[26, org.ids.views[0]]]), { view: 'kept: used-by-app', 'table contoso_ticket': 'kept: used-by-app' }],
@@ -361,21 +362,72 @@ function linked({ theirs = false, other = 'contoso_customer', managed = false } 
   const { spec, org } = env;
   const name = theirs ? 'mine_ticket_link' : 'contoso_ticket_customer';
   if (!theirs) spec.relationships.push({ type: 'ManyToMany', entity1: 'contoso_ticket', entity2: other, schemaName: name });
-  const relationship = org.id();
-  org.lists.relationships.push({ MetadataId: relationship, SchemaName: name, IntersectEntityName: name, IsManaged: managed, Entity1LogicalName: 'contoso_ticket', Entity2LogicalName: other });
-  return { env, relationship };
+  return { env, ...org.linkOf(name, 'contoso_ticket', other, managed) };
 }
 const tablesOf = (result) => ['contoso_ticket', 'contoso_customer'].map((name) => brief(result, 'table', name));
-test('a table with an N:N is not decided: no read shows that no view, a personal one among them, joins its link table', async () => {
-  for (const made of [linked(), linked({ theirs: true })]) {
-    const result = await answered(made.env);
-    assert.deepEqual([result.status, result.approval, tablesOf(result)], ['undecided', undefined, ['undecided: link-use-unproven', 'undecided: link-use-unproven']]);
+const UNTOLD = ['personal-view', 'personal-chart', 'personal-dashboard', 'flow'];
+test('a table with an N:N is decided by what still needs its link table, and says what no answer tells', async () => {
+  for (const options of [{}, { theirs: true }]) {
+    const { env, link } = linked(options);
+    const { result, sent } = await preview(env);
+    assert.deepEqual([result.status, tablesOf(result)], ['ready', ['removed', 'removed']]);
+    assert.deepEqual(result.items.filter((item) => item.untold).map((item) => [item.name, item.untold]).sort(), [['contoso_customer', UNTOLD], ['contoso_ticket', UNTOLD]]);
+    assert.equal(sent.filter((url) => url === `RetrieveDependenciesForDelete(ObjectId=${link},ComponentType=1)`).length, 1, 'asked once for both ends');
+    assert.deepEqual(result.other, [], 'the link table is not told as something that stays');
   }
+  assert.ok((await answered(teardownOrg())).items.every((item) => item.untold === undefined), 'without an N:N there is nothing to say');
+  // A system view or chart of a table that stays joins the link table: it would be broken. Its own table and the relationship do not name it (live-verified).
+  for (const type of [26, 59]) {
+    const { env, link } = linked();
+    const user = env.org.id();
+    env.org.dependents.set(link, [[type, user, OTHER_ID]]);
+    const result = await answered(env);
+    assert.deepEqual([tablesOf(result), result.items.find((item) => item.name === 'contoso_ticket').neededBy], [['kept: needed-by', 'kept: needed-by'], [{ type, id: user }]]);
+    assert.equal(result.items.find((item) => item.name === 'contoso_ticket').untold, undefined, 'said of what is removed');
+  }
+  // One that goes as well, by itself or with its table, keeps nothing.
+  const { env: own, link: ownLink } = linked();
+  own.org.dependents.set(ownLink, [[26, own.org.ids.views[0], own.org.ids.tables.contoso_ticket], [26, own.org.id(), own.org.ids.tables.contoso_customer]]);
+  assert.deepEqual(tablesOf(await answered(own)), ['removed', 'removed']);
   // One that a product brought keeps the table, and so does another maker's to a table that stays: its links would go without a refusal.
   assert.deepEqual(tablesOf(await answered(linked({ theirs: true, managed: true }).env)), ['kept: holds-kept', 'kept: holds-kept']);
   const { env, relationship } = linked({ theirs: true, other: 'account' });
   const result = await answered(env);
   assert.deepEqual([tablesOf(result)[0], result.items.find((item) => item.name === 'contoso_ticket').neededBy], ['kept: needed-by', [{ type: 10, id: relationship }]]);
+});
+
+test('an N:N with a table that stays is removed by itself, unless a view or chart still joins its link table', async () => {
+  const made = () => { const one = linked(); one.env.spec.entities[1].existing = true; one.env.org.part(10, one.relationship); one.env.spec.relationships.shift(); return one; };
+  const free = made();
+  const result = await answered(free.env);
+  const item = result.items.find((one) => one.kind === 'relationship');
+  assert.deepEqual([result.status, item.outcome, item.effects, item.changes, item.untold], ['ready', 'removed', [{ action: 'delete', kind: 'relationship', id: free.relationship }], ['contoso_customer'], UNTOLD]);
+  const held = made();
+  const view = held.env.org.viewOn('contoso_customer', 'Customers with tickets');
+  held.env.org.dependents.set(held.link, [[26, view, held.env.org.ids.tables.contoso_customer]]);
+  const kept = await answered(held.env);
+  assert.deepEqual([brief(kept, 'relationship'), tablesOf(kept)[0], kept.items.find((one) => one.kind === 'relationship').neededBy], ['kept: needed-by', 'kept: needed-by', [{ type: 26, id: view }]]);
+});
+
+test('a link table that is not read whole leaves its tables undecided, and is told', async () => {
+  const { env, link } = linked();
+  const table = (change) => (url) => (/IsIntersect/.test(url) ? change(org_(env, url)) : undefined);
+  const needs = (change) => (url) => (url.includes(link) && /RetrieveDependenciesForDelete/.test(url) ? change(org_(env, url)) : undefined);
+  const ok = (change) => (body) => ({ status: 200, body: change(body) });
+  const refused = () => ({ status: 403, body: { error: { code: '0x80040220', message: 'no' } } });
+  for (const [what, [answer, read, why, reason]] of Object.entries({
+    'it may not be read': [table(refused), 'linkTables', 'forbidden', 'forbidden'],
+    'it is not answered': [table(ok(() => ({ value: [] }))), 'linkTables', 'partial', 'partial'],
+    'two are answered': [table(ok(({ value }) => ({ value: [...value, { ...value[0], MetadataId: OTHER_ID }] }))), 'linkTables', 'partial', 'partial'],
+    'it is no link table': [table(ok(({ value }) => ({ value: value.map((row) => ({ ...row, IsIntersect: false })) }))), 'linkTables', 'partial', 'partial'],
+    'it does not say whether it is one': [table(ok(({ value }) => ({ value: value.map(({ IsIntersect, ...row }) => row) }))), 'linkTables', 'partial', 'partial'],
+    'what needs it may not be read': [needs(refused), 'dependents', 'forbidden', 'dependents-unread'],
+    'what needs it goes on': [needs(ok((body) => ({ ...body, '@Microsoft.Dynamics.CRM.morerecords': true }))), 'dependents', 'partial', 'dependents-unread'],
+  })) {
+    const { result } = await preview(env, { answer });
+    assert.deepEqual([result.status, result.approval, tablesOf(result)], ['undecided', undefined, [`undecided: ${reason}`, `undecided: ${reason}`]], what);
+    assert.deepEqual(result.unread, [{ read, why, count: 1 }], what);
+  }
 });
 
 test('what is cut short or contradicts itself about the keys, relationships and columns of a table is not decided, and told', async () => {
@@ -654,6 +706,8 @@ test('the digest is the same for the same environment, and another for whatever 
     'the navigation was changed': ({ org }) => { org.lists.publishedSitemaps[0].sitemapxml = xml('<SubArea Id="x" Entity="contoso_customer"/>'); },
     'another thing of the app needs one': ({ org }) => org.dependents.set(org.ids.webResources[0], [[61, org.ids.webResources[1]]]),
     'an item is kept': ({ org }) => org.addApp('Sales', [[1, org.ids.tables.contoso_ticket]]),
+    'a colleague linked the tables': ({ org }) => org.linkOf('mine_ticket_link', 'contoso_ticket', 'contoso_customer'),
+    'a view joins the link table': ({ org }) => { const { link } = org.linkOf('mine_ticket_link', 'contoso_ticket', 'contoso_customer'); org.dependents.set(link, [[26, org.ids.views[0], org.ids.tables.contoso_ticket]]); },
     'one app uses the role': users(1),
     'two apps use the role': users(2),
     'the spec says more': ({ spec }) => { spec.app.description = 'Desk'; },
@@ -713,6 +767,21 @@ test('a host is refused before anything is read: the cell, the kinds it enabled,
   const more = teardownOrg();
   more.spec.commands = [{ entity: 'contoso_ticket', label: 'Escalate', library: 'contoso_icon0.svg', function: 'x.y' }];
   assert.equal((await answered(more)).status, 'ready');
+});
+
+test('the session asks for a link table only once a table of the spec named it, and then for what needs it', () => {
+  const { spec, org } = linked().env;
+  const { names, ids } = namesIn(spec, { solutionId: org.ids.solution, appId: org.ids.app });
+  const reads = createTeardownInventoryReads(names, ids);
+  const ask = (at) => { const [set, query = ''] = at.slice(1).split(/\?(.*)/s); return reads.refusal('/api/data/v9.0/', set, query) === null; };
+  const [link] = org.lists.tables.filter((row) => row.IsIntersect);
+  const path_ = listPath('linkTables', [link.LogicalName]);
+  assert.deepEqual([ask(path_), ask(dependentsPath(link.MetadataId, 1))], [false, false]);
+  const inside = insidePath('contoso_ticket');
+  reads.observe(`${ROOT}${inside.slice(1)}`, { status: 200, body: org.answer(`${ROOT}${inside.slice(1)}`).body });
+  assert.deepEqual([ask(path_), ask(listPath('linkTables', ['account'])), ask(dependentsPath(link.MetadataId, 1))], [true, false, false]);
+  reads.observe(`${ROOT}${path_.slice(1)}`, { status: 200, body: { value: [link] } });
+  assert.equal(ask(dependentsPath(link.MetadataId, 1)), true);
 });
 
 test('the session sends the reads of the preview, for the names of the spec and the ids it was told, and nothing else', () => {

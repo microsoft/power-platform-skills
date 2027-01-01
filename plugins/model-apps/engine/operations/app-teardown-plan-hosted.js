@@ -35,18 +35,21 @@ const REASONS = Object.freeze([
   // undecided: a read, then what the reads say, then what this preview does not remove yet
   'forbidden', 'failed', 'partial', 'limit', 'app-use-unread', 'dependents-unread', 'version-unread', 'ownership-unread',
   'ambiguous', 'other-item', 'pin-missing', 'two-sitemaps', 'navigation-unclear', 'navigation-unreadable', 'needed-by-undecided', 'table-undecided', 'holds-undecided',
-  'contents-unproven', 'pages', 'row-summary', 'origin-unproven', 'link-use-unproven', 'publish-unproven', 'rule-copy-unclear',
+  'contents-unproven', 'pages', 'row-summary', 'origin-unproven', 'publish-unproven', 'rule-copy-unclear',
 ]);
 const CONTENTS = Object.freeze(['rows', 'columns', 'keys', 'relationships', 'forms', 'views', 'charts']);
+// What may use an N:N that goes, and no read tells of (teardown/inventory-coverage.js): another person's own views, charts and dashboards, and flows.
+const UNTOLD = Object.freeze(['personal-view', 'personal-chart', 'personal-dashboard', 'flow']);
 // The reads that may be missing, as transport/teardown-inventory-reads.js names them, and the answer itself.
 const READS = Object.freeze([
   'solution', 'appSaved', 'appPublished', 'components', 'links', 'sitemapSaved', 'sitemapPublished', 'sitemapNamedSaved', 'sitemapNamedPublished', 'tables', 'inside', 'columns', 'workflows', 'holders', 'solutionNames', 'forms', 'views',
-  'charts', 'buttons', 'summaries', 'models', 'relationships', 'lookup', 'webResources', 'dashboards', 'pinned', 'choice', 'caller', 'rootUnit', 'roles', 'roleUse', 'usage', 'dependents', 'answer',
+  'charts', 'buttons', 'summaries', 'models', 'relationships', 'linkTables', 'lookup', 'webResources', 'dashboards', 'pinned', 'choice', 'caller', 'rootUnit', 'roles', 'roleUse', 'usage', 'dependents', 'answer',
 ]);
 
 // The answer for one item. What goes with a table and the spec does not name is listed by name (`beside`): a column, view or rule of another maker's is
 // removed too, and a host shows it as a warning, with `includes`, which says that every row is. `releases`: the pending changes that a publish among the effects puts in force. The
-// table that would go with a process flow is named (`backing`), and the other solutions that hold the flow (`alsoIn`).
+// table that would go with a process flow is named (`backing`), and the other solutions that hold the flow (`alsoIn`). `untold`: what may use an N:N that
+// goes, and would break, without a way to know: a host shows that on the card.
 function describe(item, { facts, named }) {
   const apps = [...item.usedBy].sort().map((layer) => facts.layerNames.get(layer));
   const byId = new Map(apps.filter(Boolean).map((app) => [app.id, app]));
@@ -64,6 +67,7 @@ function describe(item, { facts, named }) {
     ...(item.alsoIn ? { alsoIn: [...item.alsoIn] } : {}),
     ...(removed && item.tables.length ? { includes: [...CONTENTS], beside } : {}),
     ...(removed && item.releases ? { releases: item.releases.map(({ kind, id, name }) => ({ kind, id, name })) } : {}),
+    ...(removed && item.untold ? { untold: [...UNTOLD] } : {}),
     ...(removed && item.changes ? { changes: [...item.changes] } : {}),
     ...(byId.size ? { usedBy: [...byId.values()] } : {}),
     ...(apps.includes(undefined) ? { usedByUnnamed: apps.filter((app) => app === undefined).length } : {}),
@@ -105,7 +109,7 @@ function withinBudget(answer) {
 function digestOf({ op, spec, facts, decided, environment, version, solutionId, appId }) {
   const item = (one) => ({
     kind: one.kind, name: one.name, table: one.table, id: one.id, outcome: OUTCOMES[one.state], reason: one.reason || undefined, version: one.version || undefined,
-    also: [...one.also].sort(), backing: one.backing, alsoIn: one.alsoIn, changes: one.changes, columns: one.columns && one.columns.map((column) => column.id).sort(), versions: one.versions, releases: one.releases, evidence: decided.evidenceOf(one),
+    also: [...one.also].sort(), backing: one.backing, alsoIn: one.alsoIn, changes: one.changes, untold: one.untold && one.state === 'remove' ? [...UNTOLD] : undefined, columns: one.columns && one.columns.map((column) => column.id).sort(), versions: one.versions, releases: one.releases, evidence: decided.evidenceOf(one),
   });
   return sha256Hex(canonicalJson({
     digest: DIGEST_VERSION,
@@ -205,6 +209,7 @@ module.exports = {
       includes: R.list(R.engine(CONTENTS)),
       beside: R.list(R.object({ kind: R.engine(['form', 'view', 'chart', 'business-rule', 'column']), id: R.requested, name: R.requested })),
       releases: R.list(R.object({ kind: R.engine(['form', 'view', 'chart']), id: R.requested, name: R.requested })),
+      untold: R.list(R.engine(UNTOLD)),
       changes: R.list(R.authored),
       usedBy: R.list(R.object({ id: R.requested, name: R.requested })),
       usedByUnnamed: R.count,

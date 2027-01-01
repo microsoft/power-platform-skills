@@ -61,6 +61,8 @@ const LISTS = Object.freeze({
   sitemapNamedSaved: { path: `sitemaps${SAVED}`, columns: SITEMAP, column: 'sitemapnameunique', group: 'app', tells: ['sitemapid'] },
   sitemapNamedPublished: { path: 'sitemaps', columns: SITEMAP, column: 'sitemapnameunique', group: 'app', tells: ['sitemapid'] },
   tables: { path: 'EntityDefinitions', columns: { MetadataId: 'id', LogicalName: 'name', IsManaged: 'yes', IsCustomEntity: 'yes' }, column: 'LogicalName', group: 'tables', tells: ['MetadataId'] },
+  // The link tables of N:N relationships, each a table of its own, by the names that a table or relationship of this session gave them (`observe`).
+  linkTables: { path: 'EntityDefinitions', columns: { MetadataId: 'id', LogicalName: 'name', IsIntersect: 'yes' }, column: 'LogicalName', group: 'linkTables', tells: ['MetadataId'] },
   // Without $select: the tables at the ends are properties of the two derived types, which a select on the base type cannot name.
   relationships: {
     path: 'RelationshipDefinitions', select: null, columns: { MetadataId: 'id', SchemaName: 'name', IsManaged: 'yes' }, column: 'SchemaName', group: 'relationships', tells: ['MetadataId'],
@@ -196,7 +198,7 @@ function namesIn(spec, { solutionId, appId }) {
  * @param {unknown[]} ids the ids the host and the spec name
  */
 function createTeardownInventoryReads(names, ids) {
-  const groups = Object.fromEntries(Object.entries(names).map(([group, values]) => [group, new Set(values)]));
+  const groups = { ...Object.fromEntries(Object.entries(names).map(([group, values]) => [group, new Set(values)])), linkTables: new Set() };
   const told = new Set(ids.filter((id) => typeof id === 'string' && GUID.test(id)).map((id) => id.toLowerCase()));
   const lookups = new Set(); // the lookup columns that relationships of the spec put on tables, as `table|column`
   const isTold = (id) => told.has(String(id).toLowerCase());
@@ -232,7 +234,7 @@ function createTeardownInventoryReads(names, ids) {
     const lookup = /^EntityDefinitions\(LogicalName='([a-z0-9_]+)'\)\/Attributes\(LogicalName='([a-z0-9_]+)'\)$/.exec(path);
     if (lookup !== null) return options.size === 1 && options.get('$select') === LOOKUP_COLUMNS && lookups.has(`${lookup[1]}|${lookup[2]}`) ? { list: 'lookup' } : null;
     const inside = /^EntityDefinitions\(LogicalName='([a-z0-9_]+)'\)$/.exec(path);
-    if (inside !== null) return options.size === 2 && options.get('$select') === 'LogicalName' && options.get('$expand') === INSIDE_EXPAND && groups.tables !== undefined && groups.tables.has(inside[1]) ? { other: true } : null;
+    if (inside !== null) return options.size === 2 && options.get('$select') === 'LogicalName' && options.get('$expand') === INSIDE_EXPAND && groups.tables !== undefined && groups.tables.has(inside[1]) ? { list: 'inside' } : null;
     const columns = /^EntityDefinitions\(LogicalName='([a-z0-9_]+)'\)\/Attributes$/.exec(path);
     if (columns !== null) return options.get('$select') === COLUMN_COLUMNS && !options.has('$filter') && !options.has('$expand') && groups.tables !== undefined && groups.tables.has(columns[1]) ? { other: true } : null;
     const [set, ...rest] = path.split('/');
@@ -250,11 +252,14 @@ function createTeardownInventoryReads(names, ids) {
       const read = readOf(path, query);
       if (!read || !read.list || !answer || answer.status !== 200 || !answer.body || typeof answer.body !== 'object') return;
       const tell = (value) => { if (typeof value === 'string' && GUID.test(value)) told.add(value.toLowerCase()); };
+      const tellLink = (one) => { if (isRow(one) && HOLDS.name(one.IntersectEntityName)) groups.linkTables.add(lowerOf(one.IntersectEntityName)); };
       if (read.list === 'choice' || read.list === 'lookup') return void tell(answer.body.MetadataId);
+      if (read.list === 'inside') return void list(answer.body.ManyToManyRelationships).forEach(tellLink);
       if (!Array.isArray(answer.body.value)) return;
       for (const row of answer.body.value) {
         if (row === null || typeof row !== 'object') continue;
         for (const column of LISTS[read.list].tells) tell(row[column]);
+        if (read.list === 'relationships') tellLink(row);
         if (read.list === 'relationships' && typeof row.ReferencingEntity === 'string' && typeof row.ReferencingAttribute === 'string') lookups.add(`${row.ReferencingEntity.toLowerCase()}|${row.ReferencingAttribute.toLowerCase()}`);
       }
     },

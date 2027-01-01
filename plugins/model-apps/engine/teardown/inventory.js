@@ -28,7 +28,7 @@ const { navigationGenPageIds } = require('../features/app/sitemap-pages.js');
 const { manifestResourceName } = require('../features/pages/manifest.js');
 const { pinProblem } = require('../features/forms/form-lookup.js');
 const { recordsOf, low, byText, UNREAD } = require('./inventory-records.js');
-const { insideOf, columnsOf, copiesOf, ruleEffects, otherRulesOf, RULE, AS_LEFT } = require('./inventory-parts.js');
+const { insideOf, linkTableOf, columnsOf, copiesOf, ruleEffects, otherRulesOf, RULE, AS_LEFT } = require('./inventory-parts.js');
 const { settleRoleRows, roleDeleteVerdict } = require('./delete-outcomes.js');
 const { TYPE, FLOW, HELD_BY_APPS, summaryName, modelName } = require('../transport/teardown-inventory-reads.js');
 
@@ -127,10 +127,17 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin, publishIsTol
       if (read.managed) raise(item, 'keep', 'holds-kept');
     }
     if (!covers.includes('columns') || ((inside.keys || []).length && !covers.includes('keys'))) raise(item, 'undecided', 'contents-unproven');
-    // A view that joins only the link table of an N:N is named by no answer and breaks with the table (live-verified), and no read tells of every view.
     item.links = inside.links || [];
-    if (item.links.length) raise(item, 'undecided', 'link-use-unproven');
+    for (const link of item.links) takeLinkTable(item, link.table);
     Object.assign(item, { columns: columns.others || [], implied: [...(columns.ids || []), ...item.links.map((one) => one.id)] });
+  };
+  // The link table of an N:N goes with the relationship. A view or chart that joins only that one breaks then, and nothing but the link table's own answer
+  // names it (inventory-coverage.js), so it is asked about like anything else that goes. `untold`: the item has uses that no answer names.
+  const takeLinkTable = (item, logical) => {
+    const link = linkTableOf(records('linkTables', 'MetadataId'), logical);
+    item.untold = true;
+    if (link.contradicts && !gaps.some((gap) => gap.read === 'linkTables')) gaps.push({ read: 'linkTables', why: link.why });
+    if (link.id) item.things.push({ type: TYPE.table, id: link.id, ask: true }); else raise(item, 'undecided', link.why);
   };
   const byTable = new Map();
   const findTable = (step) => {
@@ -325,7 +332,7 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin, publishIsTol
     if (column) item.things.push({ type: TYPE.column, id: column, ask: true });
     if (owners.some((table) => table && table.state === 'undecided' && !table.ours)) raise(item, 'undecided', 'table-undecided');
     if (!provesOrigin('relationship', id)) raise(item, 'undecided', 'origin-unproven');
-    if (!isLookup) raise(item, 'undecided', 'link-use-unproven');
+    if (!isLookup) takeLinkTable(item, low(row.IntersectEntityName));
     item.changes = on.filter((logical) => goingTable(logical).length === 0);
     item.watches = owners.filter((table) => table && table.ours);
     return item;
@@ -575,7 +582,7 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin, publishIsTol
       component: component ? component.rootcomponentbehavior : undefined,
       apps: [...(usersOf.get(`${type}|${id}`) || [])].sort(),
       ...(role ? { roleApps: [role.saved, role.published].map((layer) => layer.rows.map((row) => low(row.appmoduleid)).sort()) } : {}),
-      ...(type === TYPE.table && item.links.length ? { links: item.links.map((one) => [one.id, one.table].join('|')).sort() } : {}),
+      ...(id === item.id && item.links.length ? { links: item.links.map((one) => [one.id, one.table].join('|')).sort() } : {}),
       dependents: read ? read.rows.map((row) => [low(row.dependentcomponentobjectid), row.dependentcomponenttype, low(row.dependentcomponentparentid)].join('|')).sort() : null,
     };
   }).sort((a, b) => byText(a.id, b.id));

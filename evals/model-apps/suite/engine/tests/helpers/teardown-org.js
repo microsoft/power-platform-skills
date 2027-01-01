@@ -146,6 +146,13 @@ function teardownOrg(size = {}) {
     return { id: other, layer };
   };
   for (let at = 0; at < otherApps; at += 1) org.addApp(`Other ${at}`, times(componentsOfOthers, () => [26, id()]));
+  // An N:N between two tables: the relationship, and the link table that holds its rows, which is a table like another one (live-verified).
+  org.linkOf = (name, one, other, IsManaged = false) => {
+    const [relationship, link] = [id(), id()];
+    lists.relationships.push({ MetadataId: relationship, SchemaName: name, IntersectEntityName: name, IsManaged, Entity1LogicalName: one, Entity2LogicalName: other });
+    lists.tables.push({ MetadataId: link, LogicalName: name, IsManaged, IsCustomEntity: true, IsIntersect: true });
+    return { relationship, link };
+  };
   org.id = id;
   org.row = row;
   org.part = part;

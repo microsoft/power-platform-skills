@@ -6,9 +6,13 @@
 // and by nothing else. A form, view or chart that were not listed would be asked about by itself; columns are too many for that.
 //   relationships  NOT covered: a lookup on another table, in a form or view there, is not named. A table that is removed answers for its own lookups as
 //                  for any column of it; and one on a table that stays is an item of its own, asked about by itself. What only joins the link table
-//                  of an N:N is named by no answer at all, and is broken by the removal. To look for it would take every view, each maker's own
-//                  among them, so a table with an N:N is not decided (inventory.js `link-use-unproven`).
+//                  of an N:N is named by neither answer, and is broken by the removal; the link table's own answer names it, as below.
 //   keys           not shown either way: nothing that refers to a key could be made. A table that has one is not decided.
+//
+// THE LINK TABLE of an N:N is a table too, and its own answer names every system view and chart that joins it: saved or published, also while a join that
+// was removed is not published yet, and a chart that spells the name in another way (live-verified; an N:N that nothing joins has none). It does not stop
+// the removal, and it names no personal view, chart or dashboard and no flow. Those break as well, and not even an administrator can list another person's:
+// the list is empty, without an error. So a removal that takes an N:N along says so beside it (`untold`), for the person who approves it.
 const TABLE_ANSWER_COVERS = Object.freeze(['columns', 'forms', 'views', 'charts']);
 
 // Whether something PROVES that a build of this app made a table or relationship. That the app's solution holds it does not: what a maker added by hand is

@@ -105,6 +105,9 @@ async function discoverInventory(plan, spec, dataverse, { solutionId, appId, ...
 
   // --- the rest by name
   facts.relationships = await list('relationships', named('relationship', 'schemaName'));
+  // The link table of each N:N, of the spec's and of those the tables have: what still joins it is named by its own answer alone (inventory-coverage.js).
+  const ofTables = [...facts.inside.values()].flatMap((read) => (read.row ? read.row.ManyToManyRelationships : []));
+  facts.linkTables = await list('linkTables', [...ofTables, ...facts.relationships.rows].map((one) => low(one.IntersectEntityName)));
   // The lookup column of one that is on a table which stays is removed from it, so it is asked about like anything else.
   facts.lookups = new Map();
   await inTurns(facts.relationships.rows.filter((one) => one.ReferencingAttribute && !own.includes(low(one.ReferencingEntity))), async (one) => {

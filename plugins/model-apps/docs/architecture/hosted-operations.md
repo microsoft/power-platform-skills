@@ -285,8 +285,10 @@ each copy deleted, before the table. A copy without its rule, of a product, or o
 What the solution holds beside the app is in `other` and is not removed.
 
 **What the platform's answers do not say** was measured, and is read otherwise:
-- a view that joins only the link table of an N:N is named by no answer about dependents, and is broken once the table is gone. Showing that there is none
-  would take every view, each maker's personal ones among them, so a table with an N:N is undecided (`link-use-unproven`);
+- a view or chart that joins only the link table of an N:N is named neither by the tables nor by the relationship, and is broken once the N:N is gone. The
+  link table's own answer names it, so that one is asked too: a system view or chart that stays keeps the table, or the relationship (`needed-by`);
+- **no answer names a personal view, chart or dashboard, or a flow, that uses an N:N**, and not even an administrator can list another person's. So an item
+  that takes an N:N along says so in `untold`, and a host shows it on the card: these would stop working, and nobody can tell which there are;
 - another maker's N:N to a table that stays loses its links without a refusal, so it keeps the table;
 - the list of what apps hold keeps the rows of every earlier layer of an app for good. Only a layer that an app has now counts as an app. What a layer
   holds that no app is answered for is asked about by itself: an app that this account cannot open is named there;
@@ -320,7 +322,7 @@ anything is removed: another digest is another decision.
 
 **Limits.** A preview makes at most 1,000 requests and reads at most 20 pages of a list, and the lists of its answer hold at most 10,000 entries together. What meets one is
 `undecided`, and `unread` says which read it was, with `limit`: its `kind` (`requests`, `pages`, `entries`), the `maximum`, and how much was
-`observed`, at least. It costs one request for each thing that would be removed, sent four at a time, two for each table, and about twenty-three beside them, and
+`observed`, at least. It costs one request for each thing that would be removed, sent four at a time, two for each table, one for each link table of an N:N, and about twenty-three beside them, and
 one for each thing an earlier layer of an app holds; a request that the transport sends again is counted once. How long that takes is for the host to measure against its own time limit.
 
 `scripts/tests/teardown/teardown-plan-hosted.test.js` holds each of these, the numbers, and the effects to the command line's.
