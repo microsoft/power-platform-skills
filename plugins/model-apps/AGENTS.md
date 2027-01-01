@@ -1545,7 +1545,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `guard.undo`, which a stopped run still does) and names one it could not. **A flow whose delete is refused is switched on again**: it has to be
   switched off for the delete, and the platform leaves it off (measured live: another app uses the flow's table, 400); the step fails and says how
   the flow was left (`flow-ends.js`). A switch-off that got no answer is read back first, and a flow that was off before the run is not switched on: both
-  say that it may be off and how to switch it on. A stand-in SDK in a test answers these reads through `tests/helpers/teardown-preflight-answers.js`; the behaviour is
+  say that it may be off and how to switch it on. **A view that came with its table** (`Active <plural>`), which a build adopts
+  when a view of the spec has its name, is not deleted by Dataverse (400 `0x8004022f`, measured live): its step leaves it to the table, and the run goes
+  on. A stand-in SDK in a test answers these reads through `tests/helpers/teardown-preflight-answers.js`; the behaviour is
   pinned in `teardown-preflight-real-bundle.test.js`. A business rule is TWO rows (the definition and
   the activated copy the platform makes of it), deleted in that order, and the copy can no longer be deleted
   once its table is gone (400 `0x80041102`), so **a table whose business-rule step failed is kept** (see the

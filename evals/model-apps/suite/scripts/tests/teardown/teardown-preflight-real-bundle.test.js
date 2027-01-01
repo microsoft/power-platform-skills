@@ -370,3 +370,25 @@ test('the solution step deletes only a solution that it reads as unmanaged, what
     });
   }
 });
+
+test('a view that came with its table is left to it: it goes with a table that goes, stays on one that stays, and the teardown goes on', async () => {
+  const refusal = { error: { code: '0x8004022f', message: 'System-defined views cannot be deleted.' } };
+  const view = (entity, name, column) => ({ entity, name, columns: [column] });
+  const world = await built(specOf({ entities: [table('contoso_ticket'), CONTACT], views: [view('contoso_ticket', 'Active tickets', 'contoso_name'), view('contoso_ticket', 'My tickets', 'contoso_name'), view('contact', 'Active Contacts', 'fullname')] }));
+  const stock = world.org.find('savedqueries', (row) => /^Active (tickets|Contacts)$/.test(row.name)).map((row) => row.savedqueryid.toLowerCase());
+  assert.equal(stock.length, 2, 'the build took the stock views over');
+  world.org.answer = (req) => (req.method === 'DELETE' && stock.some((id) => req.url.toLowerCase().includes(`savedqueries(${id})`)) ? json(refusal, 400) : undefined);
+  const { result, text } = await teardown(world);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.match(text, /view "Active tickets" \(contoso_ticket\) \(0 deleted, 1 left to its table: the view came with the table, and goes or stays with it\)/);
+  assert.deepEqual(world.org.find('savedqueries', (row) => /^(Active|My) (tickets|Contacts)$/.test(row.name)).map((row) => row.name), ['Active Contacts']);
+  assert.equal(world.org.find('solutions', (one) => one.uniquename === 'ContosoDesk').length, 0, 'the steps after it ran');
+  assert.equal((await teardown(world)).result.ok, true, 'and so does a teardown run again');
+
+  // The same words under another code are another failure: the run stops there, as before.
+  const other = await built(specOf({ views: [view('contoso_ticket', 'My tickets', 'contoso_name')] }));
+  other.org.answer = (req) => (req.method === 'DELETE' && /savedqueries\(/.test(req.url) ? json({ error: { ...refusal.error, code: '0x80040265' } }, 400) : undefined);
+  const stopped = await teardown(other);
+  assert.equal(stopped.result.ok, false);
+  assert.equal(other.org.find('solutions', (one) => one.uniquename === 'ContosoDesk').length, 1);
+});

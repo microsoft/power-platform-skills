@@ -211,6 +211,14 @@ function isInUseRefusal(err) {
   return httpStatus(err) === 400 && serviceCodeOf(err) === IN_USE_CODE;
 }
 
+// The refusal of the delete of a view that came with its table ("Active Tickets"), which a build adopts when a view of the spec has its name. HTTP 400, whose body is
+//   {"error":{"code":"0x8004022f","message":"System-defined views cannot be deleted."}}
+// (measured live). The view is the table's: it goes with the table, or stays with it. Recognised by status and CODE only, as above.
+const STOCK_VIEW_CODE = '0x8004022f';
+function isStockViewRefusal(err) {
+  return httpStatus(err) === 400 && serviceCodeOf(err) === STOCK_VIEW_CODE;
+}
+
 // Marks an error FAIL-CLOSED: what the step could not prove is itself the failure, so deleteStep passes it on before any of its shortcuts. Those read
 // an error's WORDS and status - "not found", "referenced by", "system-managed", a 404 - and the words of such an error can be a maker's (an app named
 // "System Managed Ops") or a proxy's ("Resource not found for the segment ..."): read as a shortcut, it turned the refusal of a live app into an
@@ -309,11 +317,11 @@ async function deleteStep(sdk, handler, items, ctx, run = {}) {
     return runGuard.isStopped(absent) ? false : absent; // a read the guard did not make proves nothing
   } : null;
   // A conditional handler's answers follow their own total, fail-closed rules, none of the shortcuts below (engine/teardown/delete-outcomes.js); its row is "referenced"
-  // only on the platform's own dependency refusal - a 400 that says it is referenced by N other components - and never "undeletable".
+  // only on the platform's own dependency refusal - a 400 that says it is referenced by N other components - and "stock-view" only on the platform's own code for a view that came with its table; no words make it "undeletable".
   if (handler.guarded === true) {
     return guardedDeleteStep(items, {
       handled: guard.handled, keyOf: (id) => guard.keyOf(run.kind, id), del: send, receipt: handler.receipt, confirmAbsent, statusOf: httpStatus, notFoundOf: isNotFound, trustWords: handler.trustWords,
-      ownReading: (err) => (handler.tolerateDependencyBlock && httpStatus(err) === 400 && /cannot be deleted because it is referenced by \d+ other component/i.test(errMsg(err)) ? 'referenced' : null),
+      ownReading: (err) => (run.kind === 'view' && isStockViewRefusal(err) ? 'stock-view' : handler.tolerateDependencyBlock && httpStatus(err) === 400 && /cannot be deleted because it is referenced by \d+ other component/i.test(errMsg(err)) ? 'referenced' : null),
       // Only a handler that can prove the refusal means "another app still uses it" (the guarded dashboard's keptShared) answers here; its
       // read is an effect like any other, and it answers false at once for every other error, so no other answer waits for anything more.
       sharedUse: typeof handler.keptShared === 'function' ? (err, item) => {
@@ -398,10 +406,12 @@ async function deleteStep(sdk, handler, items, ctx, run = {}) {
 function stepParts(keptLabels, skipped, handledIds, notAttemptedIds) {
   const referenced = skipped.filter((s) => s.reason === 'referenced').length;
   const undeletable = skipped.filter((s) => s.reason === 'undeletable').length;
+  const stockViews = skipped.filter((s) => s.reason === 'stock-view').length;
   const notRemoved = skipped.filter((s) => s.reason === 'failed');
   const parts = [];
   if (keptLabels.length) parts.push(`${keptLabels.length} kept: ${keptLabels.join('; ')}`);
   if (undeletable) parts.push(`${undeletable} undeletable`);
+  if (stockViews) parts.push(`${stockViews} left to its table: the view came with the table, and goes or stays with it`);
   if (referenced) parts.push(`${referenced} still referenced`);
   if (notRemoved.length) parts.push(`${notRemoved.length} not removed: ${notRemoved.map((s) => s.detail).join('; ')}`);
   parts.push(...refusalParts(skipped));
