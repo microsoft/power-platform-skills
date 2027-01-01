@@ -1,0 +1,104 @@
+'use strict';
+// A spec with a column of every kind, and a build of its business rules through the real engine, the real vendored SDK and an in-memory
+// workflow table (workflow-wire.js). Shared by the two files that test the values of business rules.
+const assert = require('node:assert/strict');
+const { runSdkBuild } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { validateAppSpec } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
+const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const { createDeferredWorkflowGate } = require('../../../../../../plugins/model-apps/scripts/host/deferred-workflow-gate.js');
+const { createWorkflowWire, ORIGIN } = require('./workflow-wire.js');
+const { sdkOver } = require('./managed-wire.js');
+const { makeTempDir } = require('./temp-dirs.js');
+
+const COLUMNS = [
+  { schemaName: 'new_Count', displayName: 'Count', type: 'Integer' },
+  { schemaName: 'new_rate', displayName: 'Rate', type: 'Decimal' },
+  { schemaName: 'new_ratio', displayName: 'Ratio', type: 'Double' },
+  { schemaName: 'new_price', displayName: 'Price', type: 'Money' },
+  { schemaName: 'new_done', displayName: 'Done', type: 'Boolean' },
+  { schemaName: 'new_status', displayName: 'Status', type: 'Choice', options: ['New', 'Closed'] },
+  { schemaName: 'new_due', displayName: 'Due', type: 'DateTime' },
+  { schemaName: 'new_owner', displayName: 'Owner', type: 'Text' },
+  { schemaName: 'new_notes', displayName: 'Notes', type: 'Memo' },
+];
+function specWith(rules, { columns = COLUMNS, entity = {}, ...rest } = {}) {
+  return {
+    solution: { uniqueName: 'BR', displayName: 'BR', publisherPrefix: 'new' },
+    app: { name: 'BR App', uniqueName: 'new_brapp', description: '' },
+    minimumPluginVersion: '2.21.0',
+    entities: [{
+      schemaName: 'new_ticket', displayName: 'Ticket', pluralName: 'Tickets',
+      primaryAttribute: { schemaName: 'new_subject', displayName: 'Subject' }, columns, ...entity,
+    }],
+    appShell: { areas: [{ label: 'Main', groups: [{ label: 'Records', subAreas: [{ entity: 'new_ticket', title: 'Tickets' }] }] }] },
+    businessRules: rules,
+    ...rest,
+  };
+}
+const when = (field, value, more = {}) => ({ field, operator: 'Equals', value, ...more });
+const ruleOf = (condition, more = {}) => ({ entity: 'new_ticket', name: 'A rule', conditions: [condition], actions: [{ type: 'SetVisibility', field: 'new_notes', visible: false }], ...more });
+// The same rule as a declared one: a key on every node, and the switch.
+const declared = (rule) => ({
+  ...rule, reconcile: 'declared',
+  conditions: rule.conditions.map((c, i) => ({ key: `c${i}`, ...c })), actions: rule.actions.map((a, i) => ({ key: `a${i}`, ...a })),
+});
+const PATHS = [['an undeclared rule', (r) => r], ['a declared rule', declared]];
+
+// The build's own read of column types. The SDK's push makes one of its own (it asks for the display names too), as it always did.
+const ownRead = (e) => /\/Attributes$/.test(e.path) && !/DisplayName/.test(e.query || '');
+async function build(spec, { wire = createWorkflowWire(), dir = makeTempDir('rule-values-'), ...opts } = {}) {
+  const barrier = createPublicationBarrier();
+  const sendObserver = createAttemptSendObserver();
+  const workflowEffectGate = createDeferredWorkflowGate();
+  const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, workflowEffectGate });
+  const mark = wire.log.length;
+  const warnings = [];
+  let err;
+  let out;
+  try {
+    out = await runSdkBuild(spec, { sdk, apply: true, publish: false, workspaceDir: dir, appDir: dir, env: ORIGIN, warn: (w) => warnings.push(String(w)), phases: ['business-rules'], publicationBarrier: barrier, sendObserver, workflowEffectGate, ...opts });
+  } catch (e) { err = e; }
+  const log = wire.log.slice(mark);
+  const creates = log.filter((c) => /CreateProcessWithWfomJson/.test(c.path));
+  return { err, out, warnings, log, creates, reads: log.filter((c) => c.method === 'GET' && ownRead(c)), wire, dir };
+}
+const textOf = (err) => { const all = []; for (let e = err; e && all.length < 8; e = e.cause) all.push(e.message); return all.join('\n'); };
+// Every comparison a create's content makes, in order: the column, and the value as [type, text].
+//   { "__class": "BinaryExpression:#…", "left": { "attributeName": "new_count", … }, "right": [{ "primitiveValue": "5", "type": "5" }] }
+function comparisons(create) {
+  const found = [];
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (n.left && n.left.attributeName && Array.isArray(n.right) && n.right[0]) found.push([n.left.attributeName, n.right[0].type, String(n.right[0].primitiveValue)]);
+    Object.values(n).forEach(walk);
+  };
+  walk(JSON.parse(create.body.WfomJson));
+  return found;
+}
+// Every value its actions write, in order: the column, and the value as [type, text].
+//   { "specification": { "propertyName": "new_rate", "propertyValueExpr": { "primitiveValue": "12.5", "type": "14" } } }
+function writtenValues(wfom) {
+  const found = [];
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (n.propertyName && n.propertyValueExpr) found.push([n.propertyName, n.propertyValueExpr.type, String(n.propertyValueExpr.primitiveValue)]);
+    Object.values(n).forEach(walk);
+  };
+  walk(JSON.parse(wfom));
+  return found;
+}
+const sentBy = async (spec, opts) => {
+  const b = await build(spec, opts);
+  assert.equal(b.err, undefined, textOf(b.err));
+  assert.equal(b.creates.length, 1);
+  return { ...b, sent: comparisons(b.creates[0]) };
+};
+const notesOf = (rule, more) => {
+  const v = validateAppSpec(specWith([rule], more), { profile: 'plan' });
+  assert.deepEqual(v.errors, []);
+  return v.warnings.filter((w) => w.startsWith("business rule 'A rule'"));
+};
+
+
+module.exports = { COLUMNS, specWith, when, ruleOf, declared, PATHS, ownRead, build, textOf, comparisons, writtenValues, sentBy, notesOf };

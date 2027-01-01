@@ -10,6 +10,9 @@ module.exports = {
   "engine/build/writer/business-process-flows.js": { why: "The process-flow builder quotes both names and supplies a complete SDK filter.", sites: [
     ["SDK","filter:","bpfFilter(flow.name,entityLogical)"],
   ] },
+  "engine/build/writer/business-rule-values.js": { why: "The business-rule builder quotes both names for SDK encoding.", sites: [
+    ["SDK","filter:","businessRuleFilter(rule.name,lower(rule.entity))"],
+  ] },
   "engine/build/writer/business-rules.js": { why: "The business-rule builder quotes both names for SDK encoding.", sites: [
     ["SDK","filter:","businessRuleFilter(name,entityLogical)"],
     ["SDK","filter:","businessRuleFilter(rule.name,entityLogical)"],

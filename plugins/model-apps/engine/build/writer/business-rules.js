@@ -182,12 +182,10 @@ async function businessRulesPhase(callInputs, attemptState) {
     // adopted, or one an earlier run created that this run only proved: only a create this invocation sent and saw answered counts.
     let businessRulesCreated = 0;
     let businessRulesSwitchedOff = false;
-    // The values of a rule that is about to be created, typed by their columns. Made at first use: a build that creates no rule loads and reads nothing for it.
-    let typer = null;
-    const valuesOf = (rule) => {
-      typer = typer || require('../../features/process-flows/rule-column-types.js').createRuleTyper({ spec, client: requestClientOf(provision), warn: opts.warn });
-      return typer(rule);
-    };
+    // A rule's values, typed by their columns, and the rules whose values this version cannot write right (business-rule-values.js).
+    // Made for the first rule: a build without rules loads nothing for them.
+    let made = null;
+    const values = () => made || (made = require('./business-rule-values.js').createRuleValueSteps({ spec, provision, warn: opts.warn, result, runner, readFresh, createdTables }));
     // A rule is skipped only for this ONE reason; anything else still halts. Matching is on the
     // SDK's documented `code`, never on `err.name` - the bundle is minified, so the class name is a
     // rebuild-unstable string (`Xe`, which is really the base SdkError), and matching it would
@@ -283,6 +281,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         runner.skip('business-rules', `${label} (unsupported in this environment)`);
         return;
       }
+      if (bindingGroups && bindingGroups.store && await values().leaveOutDeclared(rule, bindingGroups.store.readGroup('rule', key))) return;
       let unavailable = null;
       await runner.run('business-rules', label, async () => {
         const store = bindingGroups && bindingGroups.store;
@@ -309,7 +308,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         try {
           out = await settleDeclaredRule({
             // Typed where the rule may be compiled or compared: a bound one is neither, unless its adoption is approved.
-            literalOf: before.committed && !isApproved(featureCtx.authorizedAdoption, 'rule', approvalId) ? undefined : await valuesOf(rule),
+            literalOf: before.committed && !isApproved(featureCtx.authorizedAdoption, 'rule', approvalId) ? undefined : await values().valuesOf(rule),
             rule,
             warn: opts.warn,
             sdk: provision,
@@ -356,6 +355,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         // is not a proof of an earlier run's attempt (`recovered` without `resumed` or `continued`, which re-send under its token).
         if (out && out.committed && !out.noop && createdThisRun(store, key, before, out)) businessRulesCreated += 1;
         if (out && out.id) result.created.businessRules[`${entityLogical}|${rule.name}`] = out.id;
+        if (out && out.id && (rule.status || 'Active') === 'Active') await values().checkStored(rule, out.id, { running: true });
       }, {
         skipIf: (err) => {
           if (!unavailable || err !== unavailable) return false;
@@ -421,7 +421,10 @@ async function businessRulesPhase(callInputs, attemptState) {
         // rebuild. So reconcile the one thing that is cheap and safe to converge - its state.
         const wantActive = (rule.status || 'Active') === 'Active';
         const isActive = existing[0].statecode === 1;
-        if (wantActive !== isActive) {
+        const off = wantActive ? await values().checkStored(rule, existingId, { running: isActive }) : '';
+        if (off) {
+          runner.skip('business-rules', `business rule "${rule.name}" on ${rule.entity} (exists, switched off \u2014 stays off: ${off})`);
+        } else if (wantActive !== isActive) {
           // Converge in BOTH directions. Activating a Draft rule was handled from the start; the
           // reverse was not, so a spec changed to `status: "Draft"` left the deployed rule ACTIVE and
           // still firing - a rebuild that silently ignores the one property it claims to reconcile.
@@ -473,11 +476,12 @@ async function businessRulesPhase(callInputs, attemptState) {
         runner.skip('business-rules', `business rule "${rule.name}" on ${rule.entity} (unsupported in this environment)`);
         continue;
       }
+      const literalOf = await values().valuesOf(rule);
+      if (values().leaveOut(rule, literalOf)) continue;
       // Set by the create step when the switched-off answer was checked against a fresh read of this rule's definitions and nothing
       // was created (refusedCreateWroteNothing); read by the step's skipIf, which is synchronous and cannot read the service itself.
       let refusedRuleWroteNothing = false;
       await runner.run('business-rules', `business rule "${rule.name}" on ${rule.entity}`, async () => {
-        const literalOf = await valuesOf(rule);
         const unfit = unfitValue(rule, literalOf);
         if (unfit) throw refusal(`business rule "${rule.name}" on ${entityLogical}: ${unfit}`);
         const def = businessRuleDef(rule, literalOf);

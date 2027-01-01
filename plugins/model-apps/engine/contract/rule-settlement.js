@@ -183,10 +183,15 @@ const keepsType = (code, operator) => code === '14' || OPERATORS[code].includes(
 
 // The text of a value in the form the platform reads for the column: { text }, or { problem } when it is none. A text that already works
 // is kept byte for byte; only one the platform or the SDK would refuse is rewritten.
-const GROUPED = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/; // 1,000 and 12,345.5
-const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
+//
+// What leaves here is a number the SDK takes: a sign, digits without a leading zero (the platform writes the text into the form's script,
+// where 010 is eight), at most one point, and at most 28 digits before it. A whole number also has to fit the column.
+const GROUPED = /^[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/; // 1,000 and 12,345.5
+const NUMBER = /^[+-]?(?:\d{1,28}(?:\.\d*)?|\.\d+)$/;
 const INT32 = 2147483647;
 function numberText(text, whole) {
+  // One comma and no point is two numbers, by who writes it: 1,234 is 1234 to one maker and 1.234 to another.
+  if (!whole && /^[+-]?\d{1,3},\d{3}$/.test(text)) return { problem: `can be read as ${text.replace(',', '')} or as ${text.replace(',', '.')}: write the one you mean` };
   const plain = (GROUPED.test(text) ? text.replace(/,/g, '') : text).replace(/^([+-]?)0+(?=\d)/, '$1');
   const right = whole ? /^[+-]?\d+$/.test(plain) && Math.abs(Number(plain)) <= INT32 + (plain.startsWith('-') ? 1 : 0) : NUMBER.test(plain);
   return right ? { text: plain } : { problem: whole ? 'is not a whole number' : 'is not a number: write it with a point and nothing between the digits, like 1234.5' };
@@ -217,15 +222,31 @@ function textFor(raw, code, column, condition) {
   if (code === '2') return dateText(text, condition);
   if (code !== '10') return numberText(text, code === '5');
   if (!numberText(text, true).problem) return { text };
-  const value = (column.options ? column.options() : Object.create(null))[text];
-  return value !== undefined ? { text: String(value) } : { problem: `is no option of the column: write ${column.options ? 'the label of one, or ' : ''}its number` };
+  return optionText(text, column);
+}
+// A choice named by a label: the number of the ONE option with exactly that label, in any language it has. Two options with the label, or none,
+// is a problem and never a guess. The spec check looks in the spec; the build looks in the environment (rule-column-types.js), which alone
+// knows the numbers of the options that are there.
+function optionText(text, { named, unreadable }) {
+  if (!named) return { problem: unreadable ? `could not be looked up among the options of the column (${unreadable}): write the number of the option` : 'is not the number of an option: write the number' };
+  const numbers = named(text);
+  if (numbers.length === 1) return { text: String(numbers[0]) };
+  return { problem: numbers.length ? `is the label of more than one option (${numbers.join(', ')}): write the number of the one you mean` : 'is no option of the column: write the label of one, or its number' };
+}
+/** `named` over options given as [{ value, labels }]: the numbers of those with a label, each once. */
+const optionsNamed = (options) => (label) => [...new Set(options.filter((o) => o.labels.includes(label)).map((o) => o.value))];
+function declaredOptions(column, spec) {
+  const { normalizeChoiceOptions } = require('./schema-feature-contract.js');
+  const shared = column.globalChoice && listOf(spec.globalChoices).find((g) => lc(g.name) === lc(column.globalChoice));
+  const options = Array.isArray(column.options) && column.options.length ? column.options : shared && shared.options;
+  return Array.isArray(options) ? optionsNamed(normalizeChoiceOptions(options).map(({ value, label }) => ({ value, labels: appSpec().labelAliases(label) }))) : null;
 }
 
 const listOf = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []);
 const PRESENCE = new Set(['ContainsData', 'DoesNotContainData']);
 
 /**
- * What the spec says of a table's columns: logical name -> { type, options, table }: for a choice, the number of each option label; for a relationship's lookup, the table it points at; the spec's column type, or null where the spec lists a column of a
+ * What the spec says of a table's columns: logical name -> { type, named, table }: for a choice, the numbers of the options with a label (optionText), and whether they are the column's `own`; for a relationship's lookup, the table it points at; the spec's column type, or null where the spec lists a column of a
  * table that is already there without a type (only the environment knows it then). A column with two declarations of different types
  * is null too: the build makes one of them and keeps it.
  */
@@ -242,9 +263,8 @@ function declaredColumnTypes(spec, table) {
   for (const entity of listOf(spec && spec.entities).filter((e) => lc(e.schemaName) === lc(table))) {
     if (entity.primaryAttribute) declare(entity.primaryAttribute.schemaName, 'Text');
     for (const c of listOf(entity.columns)) {
-      // app-spec.js requires this module, so its map is asked for when a label is looked up.
-      const options = c.type === 'Choice' ? () => appSpec().choiceValueMap(entity, spec)[lc(c.schemaName)] || Object.create(null) : undefined;
-      declare(c.schemaName, c.type || (entity.existing === true ? null : 'Text'), options && { options });
+      const type = c.type || (entity.existing === true ? null : 'Text');
+      declare(c.schemaName, type, type === 'Choice' ? { named: declaredOptions(c, spec), own: !c.globalChoice } : undefined);
     }
   }
   return types;
@@ -329,6 +349,73 @@ function unfitValue(rule, literalOf) {
   return refused ? `${bad.what}: ${refused}` : `${bad.what}: "${bad.node.value}" ${problem}. Nothing of this rule was sent: as it is, no record of ${lc(rule.entity)} could be saved while the rule is on`;
 }
 
+// What the SDK this plugin carries does with the type of an ACTION's value. `false`: it writes every one as text, whatever it is given. The
+// one place to change when a bundle that keeps the type comes in: business-rule-value-types.test.js holds this to the real bundle and
+// fails until both say the same. With `true`, no new rule has a fault below, and a build creates the rules it left out.
+const BUNDLED_SDK = { typesActionValues: false };
+// What a value written as text does to a column of another type, live-measured for each. `breaks`: the platform refuses to save a record the
+// rule applies to. `never`: it saves the record and leaves the column as it was. A whole number works, and so does a lookup, which is no
+// text. A floating point default was not tried, and is taken as the other number kinds are.
+const AS_TEXT = {
+  SetFieldValue: { breaks: ['0', '2', '3', '4'], never: ['7', '10'] },
+  SetDefaultValue: { breaks: ['2', '3', '4'], never: ['0', '7', '10'] },
+};
+const effectAsText = (action, code) => ['breaks', 'never'].find((effect) => AS_TEXT[action] && AS_TEXT[action][effect].includes(code)) || null;
+const wordsOf = (code) => (Object.values(COLUMN_VALUES).find((v) => v.code === code) || { words: 'its value' }).words;
+
+/** What is wrong with the values of a rule this build would create: [{ effect, what, words }], for the actions the SDK cannot write right. */
+function newRuleFaults(rule, literalOf) {
+  if (BUNDLED_SDK.typesActionValues) return [];
+  return ruleLiterals(rule).filter(({ operator }) => operator === null).map(({ node, what }) => ({ effect: effectAsText(node.type, literalOf(node).code), what, words: wordsOf(literalOf(node).code) })).filter((f) => f.effect);
+}
+/**
+ * The same of a rule that is there, from its condition tree as the SDK reads it: { faults, unsure }, `unsure` naming the values whose
+ * type is not the column's in a way nobody measured. Only a value whose column the spec types is judged.
+ */
+function storedRuleFaults(root, columns) {
+  const found = { faults: [], unsure: [] };
+  const judge = (node, what, operator) => {
+    const column = (node.valueType || 'Value') === 'Value' && columns.get(lc(node.field));
+    const values = column && columnValuesOf(column.type);
+    const live = String(node.valueWorkflowType || '14');
+    if (!values || live === values.code || (operator !== null && !keepsType(values.code, operator))) return;
+    const effect = live !== '14' ? null : operator !== null ? 'breaks' : effectAsText(node.type, values.code);
+    if (effect) found.faults.push({ effect, what, words: values.words, condition: operator !== null });
+    else if (live !== '14' || !AS_TEXT[node.type]) found.unsure.push(`${what} holds ${wordsOf(live)}, and the column ${values.words}`);
+  };
+  const walk = (branch) => {
+    for (const c of listOf(branch && branch.clauses)) if (!PRESENCE.has(c.operator)) judge(c, `the condition on '${c.field}'`, c.operator);
+    for (const a of [...listOf(branch && branch.trueBranch), ...listOf(branch && branch.falseBranch)]) {
+      if (AS_TEXT[a.type]) judge(a, `the action ${a.type} on '${a.field}'`, null);
+      else if (a.type === 'Recommendation') for (const p of listOf(a.applyActions)) judge(p, `the recommendation's change of '${p.field}'`, null);
+      else walk(a); // a nested condition, which only Maker makes
+    }
+  };
+  walk(root);
+  return found;
+}
+/** One fault in the words a maker reads, the same wherever it is said. */
+function faultText({ effect, what, words, condition }, table) {
+  if (effect === 'never') return `${what} sets nothing: it holds ${words}, written as text, which the platform ignores`;
+  return `${condition ? `no record of ${table} could` : `records of ${table} it applies to could not`} be saved while this rule is on: ${what} holds ${words}, written as text`;
+}
+// What to do about a rule this build does not create. A declared rule cannot be made in Maker instead: the build stops at one of that name.
+const leftOutAdvice = (rule) => `Take the action out of it${isDeclaredRule(rule) ? '' : ', or make the rule in Maker under this name, which a build then keeps'}; once a version of this plugin can write the value, a full build creates the rule`;
+
+/** What to do about a rule that is there with such faults; each way is followed to its end in business-rule-value-types.test.js. */
+function storedRuleAdvice(rule, faults) {
+  const breaking = faults.filter((f) => f.effect === 'breaks');
+  if (!breaking.length) return 'Set the column another way; the rule harms nothing as it is';
+  const declared = isDeclaredRule(rule);
+  const off = declared
+    ? `switch it off in Maker, set its status to "Draft" in the spec and build with --authorize "adopt:rule:${lc(rule.entity)}/${rule.name}"`
+    : 'set its status to "Draft" in the spec and build again, which switches it off';
+  // Made anew, a condition is written right; an action only once the SDK keeps its type.
+  if (!BUNDLED_SDK.typesActionValues && breaking.some((f) => !f.condition)) return `To switch it off, ${off}`;
+  const anew = declared ? 'delete it in Maker, build once with the rule taken out of the spec, then put it back and build again' : 'delete it in Maker and build again';
+  return `To correct it, ${anew}: this version writes it right. To only switch it off, ${off}`;
+}
+
 /** What the spec alone shows of a rule's values, each a whole sentence part after the rule's label: { notes, errors }. */
 function ruleValueFindings(spec, rule) {
   const columns = declaredColumnTypes(spec, rule.entity);
@@ -340,6 +427,9 @@ function ruleValueFindings(spec, rule) {
     if (note) found.notes.push(`${what}: ${note}`);
     if (problem) found.notes.push(`${what}: "${node.value}" ${problem}. A build that has to create this rule stops at it`);
   }
+  const faults = newRuleFaults(rule, ruleValues(rule, columns));
+  const breaks = faults.filter((f) => f.effect === 'breaks');
+  found.notes.push(...(breaks.length ? breaks : faults).map((f) => `${faultText(f, lc(rule.entity))}. ${breaks.length ? `So a build does not create it. ${leftOutAdvice(rule)}` : 'A build creates the rule all the same'}`));
   // Live-measured: the platform refuses the create of one without it ("The label ... is not set"), which leaves the build with a create it can
   // neither finish nor drop. An undeclared rule takes no recommendation at all.
   for (const a of isDeclaredRule(rule) ? listOf(rule.actions) : []) {
@@ -366,4 +456,11 @@ module.exports = {
   recordOfLookup,
   isRecordValue,
   ruleValueFindings,
+  optionsNamed,
+  BUNDLED_SDK,
+  newRuleFaults,
+  storedRuleFaults,
+  faultText,
+  leftOutAdvice,
+  storedRuleAdvice,
 };

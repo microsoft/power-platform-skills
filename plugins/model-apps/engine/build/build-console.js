@@ -97,6 +97,14 @@ function printCommandStatePlan(plan, log) {
   }
 }
 
+// The business rules an apply left out (result.skipped.rulesLeftOut, business-rule-values.js), each with why and what to do: the app is complete but for them.
+function printRulesLeftOut(skipped, log) {
+  const left = (skipped && skipped.rulesLeftOut) || [];
+  if (!left.length) return;
+  log(`\n\u26a0 ${left.length === 1 ? '1 business rule was' : `${left.length} business rules were`} left out:`);
+  for (const { rule, why } of left) log(`  \u2298 ${rule.replace('|', ': ')} \u2014 ${why}`);
+}
+
 // commandStates after an apply: each row's outcome and its history, worded from the row's facts (engine/features/commands/command-state-run.js ROW_MESSAGES), and each
 // declared table's publication, in fixed words.
 function printCommandStateResult(states, log) {
@@ -159,4 +167,4 @@ function printPushPreview(p, log) {
   if (p.disclaimer) log(`  ${p.disclaimer}`);
 }
 
-module.exports = { cliEmit, printDryRunSummary, printPushPreview, printCommandStatePlan, printCommandStateResult, reportCommandStatesOfHalt, PREVIEW_REASON_WORDS };
+module.exports = { cliEmit, printDryRunSummary, printPushPreview, printCommandStatePlan, printCommandStateResult, printRulesLeftOut, reportCommandStatesOfHalt, PREVIEW_REASON_WORDS };

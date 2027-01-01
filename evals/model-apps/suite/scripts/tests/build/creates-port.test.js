@@ -436,9 +436,11 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 811 with engine/features/tables/keyed-sample-rows.js, the ids of sample rows with a key below rows without one: a lazy edge, taken only when such rows are
 // added - no stable-identity module.
 // 812 with engine/features/tables/sample-row-reads.js, the reads it shares with unkeyed-sample-rows.js (already on the route), moved out of that - no stable-identity module.
-// 814 with engine/features/process-flows/rule-column-types.js, which reads the column types a business rule's values need and the spec does
-// not say, and engine/contract/rule-settlement.js, the pure contract that types those values - no stable-identity module.
-const TODAYS_ROUTE = { modules: 814, sha256: 'c1721db8de0c41663f146c38ab633e78bcd05b8ee5957d4f72aff3b85db27f9f' };
+// 816 with engine/features/process-flows/rule-column-types.js, which reads the column types a business rule's values need and the spec does
+// not say, engine/contract/rule-settlement.js, the pure contract that types those values, engine/build/writer/business-rule-values.js, which
+// leaves out a rule whose values cannot be written right, and engine/features/process-flows/declared-rule-io.js, its read of one that is
+// there - no stable-identity module.
+const TODAYS_ROUTE = { modules: 816, sha256: 'c91a3fd7caf7ce08b70336d17085d6c2597ec6aa5062c3d1df85068d01e97de5' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

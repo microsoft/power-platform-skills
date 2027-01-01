@@ -289,9 +289,15 @@ picked by its row id. Nothing else about the button changes, and a row is never 
 - **A `value` takes the type of its column**, which the spec gives: leave `dataType` out. The platform
   runs an active rule on every create and update of its table, and a value of another type makes it
   refuse the record, also one the rule does not match. Write a whole number as `42`, a decimal,
-  floating point or currency amount as `1234.5`, yes/no as `true` or `false`, a choice by its label or
-  its number, and a date as `2026-03-15` or `2026-03-15T10:30:00Z`. A value that is none of its
-  column's is a warning of the spec check, and a build does not create a rule with it.
+  floating point or currency amount as `1234.5`, yes/no as `true` or `false`, a choice by its number or
+  its label, and a date as `2026-03-15` or `2026-03-15T10:30:00Z`. A label is looked up in the
+  environment; one that two options share stops the rule, so write the number then. A value that is
+  none of its column's is a warning of the spec check, and a build does not create a rule with it.
+- **Some actions cannot be written yet.** `SetFieldValue` on a decimal, floating point, date or yes/no
+  column, and `SetDefaultValue` on a decimal, floating point or date column, would stop records from
+  being saved. A build leaves such a rule out, goes on, and names it at its end and in `verify`. On a
+  currency or choice column (and a yes/no default) the rule is created and sets nothing. Text, whole
+  numbers and lookups work, and so does every condition.
 - **A lookup's `value` names a record:** `{ "table": "account", "id": "<the id of the record>" }`,
   with an optional `label`, for `Equals`, `DoesNotEqual` and the actions that set a value. A text is an
   error. `ContainsData` and `DoesNotContainData` work on a lookup without a value.

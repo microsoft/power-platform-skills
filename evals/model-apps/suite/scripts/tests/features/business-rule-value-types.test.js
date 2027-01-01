@@ -8,94 +8,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { runSdkBuild, businessRuleDef } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { businessRuleDef } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { validateAppSpec } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
-const { openManagedBindings } = require('../../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
-const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
-const { createAttemptSendObserver } = require('../../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
-const { createDeferredWorkflowGate } = require('../../../../../../plugins/model-apps/scripts/host/deferred-workflow-gate.js');
 const { literalFor, ruleValues } = require('../../../../../../plugins/model-apps/engine/contract/rule-settlement.js');
 const { canonicalJson } = require('../../../../../../plugins/model-apps/engine/contract/canonical.js');
 const { createWorkflowWire, ORIGIN } = require('../helpers/workflow-wire.js');
-const { sdkOver } = require('../helpers/managed-wire.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
-
-const COLUMNS = [
-  { schemaName: 'new_Count', displayName: 'Count', type: 'Integer' },
-  { schemaName: 'new_rate', displayName: 'Rate', type: 'Decimal' },
-  { schemaName: 'new_ratio', displayName: 'Ratio', type: 'Double' },
-  { schemaName: 'new_price', displayName: 'Price', type: 'Money' },
-  { schemaName: 'new_done', displayName: 'Done', type: 'Boolean' },
-  { schemaName: 'new_status', displayName: 'Status', type: 'Choice', options: ['New', 'Closed'] },
-  { schemaName: 'new_due', displayName: 'Due', type: 'DateTime' },
-  { schemaName: 'new_owner', displayName: 'Owner', type: 'Text' },
-  { schemaName: 'new_notes', displayName: 'Notes', type: 'Memo' },
-];
-function specWith(rules, { columns = COLUMNS, entity = {}, ...rest } = {}) {
-  return {
-    solution: { uniqueName: 'BR', displayName: 'BR', publisherPrefix: 'new' },
-    app: { name: 'BR App', uniqueName: 'new_brapp', description: '' },
-    minimumPluginVersion: '2.21.0',
-    entities: [{
-      schemaName: 'new_ticket', displayName: 'Ticket', pluralName: 'Tickets',
-      primaryAttribute: { schemaName: 'new_subject', displayName: 'Subject' }, columns, ...entity,
-    }],
-    appShell: { areas: [{ label: 'Main', groups: [{ label: 'Records', subAreas: [{ entity: 'new_ticket', title: 'Tickets' }] }] }] },
-    businessRules: rules,
-    ...rest,
-  };
-}
-const when = (field, value, more = {}) => ({ field, operator: 'Equals', value, ...more });
-const ruleOf = (condition, more = {}) => ({ entity: 'new_ticket', name: 'A rule', conditions: [condition], actions: [{ type: 'SetVisibility', field: 'new_notes', visible: false }], ...more });
-// The same rule as a declared one: a key on every node, and the switch.
-const declared = (rule) => ({
-  ...rule, reconcile: 'declared',
-  conditions: rule.conditions.map((c, i) => ({ key: `c${i}`, ...c })), actions: rule.actions.map((a, i) => ({ key: `a${i}`, ...a })),
-});
-const PATHS = [['an undeclared rule', (r) => r], ['a declared rule', declared]];
-
-// The build's own read of column types. The SDK's push makes one of its own (it asks for the display names too), as it always did.
-const ownRead = (e) => /\/Attributes$/.test(e.path) && !/DisplayName/.test(e.query || '');
-async function build(spec, { wire = createWorkflowWire(), dir = makeTempDir('rule-types-'), ...opts } = {}) {
-  const barrier = createPublicationBarrier();
-  const sendObserver = createAttemptSendObserver();
-  const workflowEffectGate = createDeferredWorkflowGate();
-  const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, workflowEffectGate });
-  const mark = wire.log.length;
-  const warnings = [];
-  let err;
-  let out;
-  try {
-    out = await runSdkBuild(spec, { sdk, apply: true, publish: false, workspaceDir: dir, appDir: dir, env: ORIGIN, warn: (w) => warnings.push(String(w)), phases: ['business-rules'], publicationBarrier: barrier, sendObserver, workflowEffectGate, ...opts });
-  } catch (e) { err = e; }
-  const log = wire.log.slice(mark);
-  const creates = log.filter((c) => /CreateProcessWithWfomJson/.test(c.path));
-  return { err, out, warnings, log, creates, reads: log.filter((c) => c.method === 'GET' && ownRead(c)), wire, dir };
-}
-const textOf = (err) => { const all = []; for (let e = err; e && all.length < 8; e = e.cause) all.push(e.message); return all.join('\n'); };
-// Every comparison a create's content makes, in order: the column, and the value as [type, text].
-//   { "__class": "BinaryExpression:#…", "left": { "attributeName": "new_count", … }, "right": [{ "primitiveValue": "5", "type": "5" }] }
-function comparisons(create) {
-  const found = [];
-  const walk = (n) => {
-    if (!n || typeof n !== 'object') return;
-    if (n.left && n.left.attributeName && Array.isArray(n.right) && n.right[0]) found.push([n.left.attributeName, n.right[0].type, String(n.right[0].primitiveValue)]);
-    Object.values(n).forEach(walk);
-  };
-  walk(JSON.parse(create.body.WfomJson));
-  return found;
-}
-const sentBy = async (spec, opts) => {
-  const b = await build(spec, opts);
-  assert.equal(b.err, undefined, textOf(b.err));
-  assert.equal(b.creates.length, 1);
-  return { ...b, sent: comparisons(b.creates[0]) };
-};
-const notesOf = (rule, more) => {
-  const v = validateAppSpec(specWith([rule], more), { profile: 'plan' });
-  assert.deepEqual(v.errors, []);
-  return v.warnings.filter((w) => w.startsWith("business rule 'A rule'"));
-};
+const { COLUMNS, specWith, when, ruleOf, declared, PATHS, ownRead, build, textOf, comparisons, writtenValues, sentBy, notesOf } = require('../helpers/rule-values.js');
 
 const KINDS = [
   ['a whole number', 'new_Count', 42, '5', '42'],
@@ -165,7 +84,7 @@ for (const [path, shape] of PATHS) {
 const TEXTS = [
   ['new_Count', '5', '42', '42'], ['new_Count', '5', '1,000', '1000'], ['new_Count', '5', '-12,345,678', '-12345678'], ['new_Count', '5', '007', '7'], ['new_Count', '5', ' 5 ', '5'],
   ['new_rate', '3', '12.5', '12.5'], ['new_rate', '3', '1,234.50', '1234.50'], ['new_rate', '3', '00.5', '0.5'], ['new_rate', '3', 0.25, '0.25'],
-  ['new_ratio', '4', '3.25', '3.25'], ['new_price', '7', '99.5', '99.5'], ['new_price', '7', '12,345', '12345'],
+  ['new_ratio', '4', '3.25', '3.25'], ['new_price', '7', '99.5', '99.5'], ['new_price', '7', '12,345.00', '12345.00'],
   ['new_done', '0', 'Yes', '1', 'true'], ['new_done', '0', false, '0', 'false'], ['new_done', '0', 'TRUE', '1', 'true'], ['new_done', '0', '0', '0', 'false'],
   ['new_status', '10', '100000001', '100000001'], ['new_status', '10', 'Closed', '100000001'],
   ['new_due', '2', '2026-03-15', '2026-03-15'], ['new_due', '2', '2026/3/5', '2026-03-05'], ['new_due', '2', '2026-03-15T10:30:00Z', '2026-03-15T10:30:00', '2026-03-15T10:30:00Z'],
@@ -191,7 +110,7 @@ test('each value is sent in the form its column takes: through the SDK, each con
   assert.deepEqual(rule.actions.map((a) => values(a).text), TEXTS.map(([, , , sent, inAction = sent]) => inAction));
 });
 
-const UNFIT = [['new_Count', 'many', /"many" is not a whole number/], ['new_Count', '1.5', /is not a whole number/], ['new_Count', '3000000000', /is not a whole number/], ['new_rate', '12,5', /is not a number: write it with a point/],
+const UNFIT = [['new_Count', 'many', /"many" is not a whole number/], ['new_Count', '1.5', /is not a whole number/], ['new_Count', '3000000000', /is not a whole number/], ['new_rate', '12,5', /is not a number: write it with a point/], ['new_rate', '1,234', /can be read as 1234 or as 1\.234: write the one you mean/], ['new_Count', '0,123', /is not a whole number/], ['new_rate', '1'.repeat(29), /is not a number/],
   ['new_price', '5 EUR', /is not a number/], ['new_done', 'maybe', /is not yes or no: write true or false/], ['new_status', 'Gone', /is no option of the column: write the label of one, or its number/],
   ['new_due', '15.03.2026', /is not a date: write it as 2026-03-15/], ['new_due', '2026-02-30', /is not a date/], ['new_due', 'today', /is not a date/]];
 test('a value that is none of its column\'s is named by the spec check, which does not stop: the rule may be there already', () => {
@@ -314,7 +233,8 @@ test('an action keeps its text and carries the type of its column to the SDK, wh
   const apply = { key: 'p', field: 'new_rate', value: 1 };
   assert.equal(ruleValues({ actions: [{ type: 'Recommendation', field: 'new_rate', applyActions: [apply] }] }, new Map([['new_rate', { type: 'Decimal' }]]))(apply).code, '3');
   assert.match(notesOf(rule)[0], /the action SetFieldValue on 'new_Count': dataType "String" does not fit/);
-  await sentBy(specWith([rule]));
+  const whole = ruleOf(when('new_owner', 'x'), { actions: [rule.actions[1]] });
+  assert.deepEqual(writtenValues((await sentBy(specWith([whole]))).creates[0].body.WfomJson), [['new_count', '14', '5']]);
 });
 
 test('the value types are never part of the declaration: what is recorded and compared is what the maker wrote', () => {
