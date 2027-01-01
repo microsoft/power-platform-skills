@@ -83,7 +83,7 @@ async function lookUpRows(client, table, keyFold) {
       if (!ok(page) || !Array.isArray(page.body.value)) return { unread: { status: page && page.status } };
       for (const row of page.body.value) {
         ids.set(String(row[column]), row[table.id]);
-        named = named && typeof row[table.id] === 'string' && row[table.id] !== '' && row[column] !== undefined && row[column] !== null;
+        named = named && typeof row[table.id] === 'string' && row[table.id] !== '' && ![undefined, null, ''].includes(row[column]);
       }
       const next = page.body['@odata.nextLink'];
       if (!next) break;

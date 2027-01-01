@@ -200,7 +200,7 @@ test('an answer with a row that does not say its id or its key is no answer abou
     return { stopped, statusReads, settled: settled.size };
   };
   const row = (contoso_name, contoso_orderid) => ({ ...(contoso_name ? { contoso_name } : {}), ...(contoso_orderid ? { contoso_orderid } : {}) });
-  for (const rows of [[row('B')], [row('B', 'id-b'), row('C')], [row('B', 7)], [row(null, 'id-b')], [null], ['B'], [row('B', 'id-b'), {}]]) assert.deepEqual(await looked(...rows), { stopped: false, statusReads: 0, settled: 0 }, JSON.stringify(rows));
+  for (const rows of [[row('B')], [row('B', 'id-b'), row('C')], [row('B', 7)], [row(null, 'id-b')], [null], ['B'], [row('B', 'id-b'), {}], [{ contoso_name: '', contoso_orderid: 'id-b' }]]) assert.deepEqual(await looked(...rows), { stopped: false, statusReads: 0, settled: 0 }, JSON.stringify(rows));
   // Whole answers say what they said.
   assert.deepEqual(await looked(row('B', 'id-b'), row('C', 'id-c')), { stopped: false, statusReads: 0, settled: 1 });
   assert.match((await looked(row('B', 'id-b'))).stopped, /^sample-data failed: sampleData\['contoso_order'\]\[2\]: the status reason 'Shipped'/);
