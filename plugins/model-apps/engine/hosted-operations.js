@@ -24,6 +24,7 @@ module.exports = Object.freeze({
     implementation: () => {
       require('./contract/app-spec.js');
       require('./build/live-data-plan.js');
+      require('./build/live-data-approval.js');
     },
   }),
   'app.list': Object.freeze({

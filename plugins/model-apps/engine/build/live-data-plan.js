@@ -318,8 +318,10 @@ function optionsUsed({ spec, e, labels, authored, body, attributes, unlabelled, 
 }
 
 /**
- * One table of the plan: { facts, bound }. `facts` is what a person is shown (its rows by state, what is not decided and what would
- * stop the step); `bound` the same table as an approval has to hold it, null unless every part of it is decided and nothing stops it.
+ * One table of the plan: { facts, bound, frozen }. `facts` is what a person is shown (its rows by state, what is not decided and what would
+ * stop the step); `bound` the same table as an approval has to hold it, null unless every part of it is decided and nothing stops it;
+ * `frozen` a copy of what was planned, kept before and apart from both, by which they are checked (live-data-approval.js):
+ * { about: what the table is, options: those the rows to add send, rows: each as an approval has to hold it, or its state alone while it is not decided }.
  * `seededBefore(table)`: whether that table's rows have ids by the time the step comes to this one.
  */
 async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
@@ -331,7 +333,11 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
     return why;
   };
   // Every row not decided otherwise is not decided for the reason given.
-  const answered = (why, bound = null) => ({ facts: { ...facts, rows: rows.map((r) => (r.state === 'undecided' ? { row: r.row, state: r.state, why: r.why || why } : { row: r.row, state: r.state })) }, bound: facts.undecided.length || facts.stops.length ? null : bound });
+  const answered = (why, bound = null) => ({ facts: { ...facts, rows: rows.map((r) => (r.state === 'undecided' ? { row: r.row, state: r.state, why: r.why || why } : { row: r.row, state: r.state })) }, bound: facts.undecided.length || facts.stops.length ? null : bound, frozen: { about, options: sentOptions, rows: rows.map((r) => ({ row: r.row, state: r.state, ...chosen.get(r.row) })) } });
+  let about = null;
+  const sentOptions = [];
+  const chosen = new Map(); // of a decided row: its key, and its id or what is sent with its parents
+  const copyOf = (value) => JSON.parse(JSON.stringify(value)); // so that nothing done to a row afterwards changes what was planned of it
 
   if (records.length > MAX_SAMPLE_ROWS_PER_TABLE) return answered(notDecided('rows', 'limit')); // the hosting profile refuses it before the run
   let found;
@@ -420,7 +426,9 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
     lookup.release();
   }
   if (read.unread) return answered(notDecided('rows', read.unread.why || reader.why()));
-  read.ids.forEach((id, i) => { if (id !== undefined) rows[i].state = 'present'; });
+  about = copyOf({ tableId: definition.MetadataId, entitySet: found.set, owner: facts.owner, key: facts.key, statusReasons: facts.statusReasons });
+  const keyOf = (row) => String(group.records[row].body[facts.key]);
+  read.ids.forEach((id, i) => { if (id !== undefined) { rows[i].state = 'present'; chosen.set(i, { key: keyOf(i), id }); } });
   if (idStatedTwice(e, records, table, read.ids)) { facts.stops.push('rows-refused'); return answered('refused'); }
 
   // The option values matter for the rows that would be sent; one that is there is left as it is.
@@ -445,6 +453,9 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
       if (doubt) { rows[row].why = doubt; doubts.add(doubt); continue; }
       rows[row].state = 'missing';
       if (state !== 0 && !facts.stops.includes('status-inactive')) facts.stops.push('status-inactive');
+      const { body, binds } = group.records[row];
+      chosen.set(row, copyOf({ key: keyOf(row), send: body, parents: binds.map((b) => ({ lookup: b.navProperty, table: b.parentEntity, row: b.parentIndex })) }));
+      sentOptions.push(...copyOf(options));
       for (const option of options) used.set(`${option.column}=${option.value}`, option);
     }
     for (const why of doubts) notDecided('values', why);
@@ -461,7 +472,7 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
 }
 
 /**
- * The plan of a valid spec's sample rows over a read session's Dataverse client: { status, tables, bound }.
+ * The plan of a valid spec's sample rows over a read session's Dataverse client: { status, tables, bound, frozen }.
  *   'undecided'  something could not be decided: whatever else is known, there is nothing to approve;
  *   'stops'      the step would stop, for a reason that is certain;
  *   'nothing'    every row is there already;
@@ -479,7 +490,8 @@ async function planSampleData(spec, dataverse) {
   const status = tables.some((t) => t.undecided.length) ? 'undecided'
     : tables.some((t) => t.stops.length) ? 'stops'
       : tables.some((t) => t.rows.some((r) => r.state === 'missing')) ? 'ready' : 'nothing';
-  return { status, tables, bound: status === 'ready' ? planned.map((p) => p.bound) : null };
+  const frozen = inOrder.map(({ table, logical, records }, i) => ({ ...planned[i].frozen, table, logical, rows: records.map((_, row) => planned[i].frozen.rows[row]) }));
+  return { status, tables, bound: status === 'ready' ? planned.map((p) => p.bound) : null, frozen };
 }
 
 module.exports = { planSampleData, MAX_READS };

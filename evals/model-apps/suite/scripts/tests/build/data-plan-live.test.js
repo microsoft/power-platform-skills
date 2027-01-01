@@ -24,7 +24,7 @@ const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scr
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const nodeEngine = require('../../../../../../plugins/model-apps/engine/index.js');
 const { decideRequest } = require('../../../../../../plugins/model-apps/engine/contract/request-policy.js');
-const { planSampleData, MAX_READS } = require('../../../../../../plugins/model-apps/engine/build/live-data-plan.js');
+const planner = require('../../../../../../plugins/model-apps/engine/build/live-data-plan.js');
 const { createReadPolicy } = require('../../../../../../plugins/model-apps/engine/transport/read-policy.js');
 const { createDataPlanReads } = require('../../../../../../plugins/model-apps/engine/transport/data-plan-reads.js');
 const hostedReads = require('../../../../../../plugins/model-apps/engine/transport/hosted-reads.js');
@@ -41,6 +41,15 @@ const CORE = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs
 require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
 const core = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 const ORIGIN = 'https://contoso.crm.dynamics.com';
+// The operation takes the planner off its module at its first run and keeps it (support/lazy-functions.js), so what a test changes between a plan and its
+// approval goes through here from the start. `between` is null but in that test.
+const { planSampleData, MAX_READS } = planner;
+let between = null;
+planner.planSampleData = async (...given) => {
+  const plan = await planSampleData(...given);
+  if (between) between(plan);
+  return plan;
+};
 const GUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 // A project with a choice, a multi-select, a status reason and a parent of its own kind, and a task that looks a project up.
@@ -489,6 +498,72 @@ test('the approval holds the live option values and labels the rows use', { time
     { column: 'contoso_tags', value: 100000000, label: 'Red' }, { column: 'contoso_tags', value: 100000001, label: 'Blue' },
   ]);
   assert.deepEqual(first.rows[1].send, { contoso_name: 'Beta', contoso_tier: 100000001, contoso_tags: '100000000,100000001' });
+});
+
+// An approval that lost a part looks like a whole one to whoever reads it, and to the schema of the answer: what a list should have held is nowhere in
+// it. So the operation compares the approval with the plan it was made from. Each kind of part is taken out here, or is another one, between the two.
+test('a plan whose approval lost any part of it, or has one too many, is no answer', { timeout: 240000 }, async () => {
+  const env = await world({ built: specOf({ contoso_project: [{ contoso_name: 'Gamma' }] }) });
+  const rows = ROWS();
+  rows.contoso_project.push({ contoso_name: 'Gamma' });
+  rows.contoso_project[0].statusReason = 'In Review';
+  const spec = specOf(rows);
+  const changed = async (change) => {
+    between = change;
+    try { return await env.plan(spec); } finally { between = null; }
+  };
+  const whole = planned(await changed(() => {}));
+  assert.deepEqual([whole.status, whole.approval.tables[0].statusReasons.length], ['ready', 1]);
+  const missing = (p, table, row) => p.bound[table].rows[row];
+  const LOST = {
+    'a table of the approval': (p) => p.bound.pop(),
+    'every table of the approval': (p) => { p.bound = []; },
+    'the approval': (p) => { p.bound = null; },
+    'a table of the preview': (p) => p.tables.shift(),
+    'a row to add': (p) => p.bound[0].rows.splice(1, 1),
+    'a row that is there': (p) => p.bound[0].rows.splice(2, 1),
+    'a row of the preview': (p) => p.tables[1].rows.pop(),
+    'a row in both': (p) => { p.bound[1].rows.pop(); p.tables[1].rows.pop(); },
+    'the state of a row': (p) => { p.tables[0].rows[1].state = 'present'; },
+    'the number of a row': (p) => { missing(p, 1, 0).row = 1; },
+    'a choice': (p) => p.bound[0].options.splice(1, 1),
+    'a value of a multi-select': (p) => p.bound[0].options.pop(),
+    'a parent': (p) => missing(p, 1, 0).parents.pop(),
+    'a parent in its own table': (p) => missing(p, 0, 1).parents.pop(),
+    'the parent it says': (p) => { missing(p, 1, 0).parents[0].row = 1; },
+    'a column of a row to add': (p) => { delete missing(p, 1, 1).send.contoso_note; },
+    'the owner it says': (p) => { p.bound[0].owner = 'other'; },
+    'the key it says': (p) => { p.bound[0].key = 'contoso_code'; },
+    'a choice too many': (p) => p.bound[0].options.push({ column: 'contoso_tier', value: 7, label: 'Bronze' }),
+    'a row too many': (p) => p.bound[1].rows.push({ ...missing(p, 1, 1), row: 2 }),
+    'a table twice': (p) => p.bound.push(p.bound[1]),
+    'a table that stops': (p) => p.tables[0].stops.push('rows-refused'),
+    'another status': (p) => { p.status = 'nothing'; },
+    'the value of an option column': (p) => { missing(p, 0, 0).send.contoso_tier = null; },
+    'the value a row is found by': (p) => { missing(p, 0, 0).send.contoso_name = null; },
+    'the owner shown': (p) => { delete p.tables[0].owner; },
+    'the key shown': (p) => { delete p.tables[0].key; },
+    'the owner on both sides': (p) => { delete p.tables[0].owner; delete p.bound[0].owner; },
+    'another owner on both sides': (p) => { p.tables[0].owner = 'other'; p.bound[0].owner = 'other'; },
+    'the type of a value': (p) => { const { send } = missing(p, 0, 0); send.contoso_tier = String(send.contoso_tier); },
+    'a letter of a text': (p) => { missing(p, 1, 1).send.contoso_note = 'its'; },
+    'the key of a row': (p) => { missing(p, 0, 0).key = 'Beta'; },
+    'the id of a row that is there': (p) => { p.bound[0].rows[2].id = '00000000-0000-4000-8000-00000000dead'; },
+    'the lookup of a parent': (p) => { missing(p, 1, 0).parents[0].lookup = 'contoso_ParentId'; },
+    'the label of an option': (p) => { p.bound[0].options[0].label = 'Silver'; },
+    'the status reasons approved': (p) => { delete p.bound[0].statusReasons; },
+    'the status reasons shown': (p) => { delete p.tables[0].statusReasons; },
+    'the status reasons on both sides': (p) => { delete p.tables[0].statusReasons; delete p.bound[0].statusReasons; },
+    'the state of a status reason on both sides': (p) => { const other = p.bound[0].statusReasons.map((r) => ({ ...r, state: 1 })); p.tables[0].statusReasons = other; p.bound[0].statusReasons = other; },
+    'the id of a table': (p) => { p.bound[0].tableId = p.bound[1].tableId; },
+    'the set of a table': (p) => { p.bound[0].entitySet = p.bound[1].entitySet; },
+  };
+  const answered = [];
+  for (const [part, change] of Object.entries(LOST)) {
+    const { ok, error, result } = await changed(change);
+    if (ok || error.code !== 'OPERATION_FAILED' || error.outcome !== 'nothing' || result !== null) answered.push(part);
+  }
+  assert.deepEqual(answered, []);
 });
 
 test('two rows that could be one sample row: the plan does not decide, and the step stops without an insert', { timeout: 240000 }, async () => {

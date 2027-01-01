@@ -14,13 +14,15 @@
 // WHAT AN APPROVAL IS BOUND TO is `approval`, whole: the environment, the app and its solution, and for each table its id, key and owner, the
 // option values used with their live labels, the status reasons with their live values and states, the rows to add as they would be sent, and the ids of those already there. It is in the
 // answer only when `status` is 'ready', so an answer with anything undecided has nothing to approve. The engine signs nothing: the host
-// binds its own receipt to it, and plans again before it writes.
+// binds its own receipt to it, and plans again before it writes. No schema can say that a list lost an entry, so before it is answered the approval is
+// compared with the plan it was made from (build/live-data-approval.js); one that is not the whole plan is a failure.
 
 const { R } = require('../contract/result-schema.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { migrateAppSpec, validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
 const { planSampleData } = lazyFunctions(() => require('../build/live-data-plan.js'));
+const { approvalGap } = lazyFunctions(() => require('../build/live-data-approval.js'));
 
 const ROW_STATES = Object.freeze(['present', 'missing', 'undecided']);
 const DECIDED = Object.freeze(['present', 'missing']); // what an approval's row can be
@@ -69,7 +71,10 @@ module.exports = {
       return nothing(outcome.status !== 'ok' ? `the read session ended ${outcome.status}` : 'the read session did not close clean, so the plan is not answered');
     }
     if (outcome.value.refusal) return outcome.value.refusal;
-    const { origin, plan: { status, tables, bound } } = outcome.value;
+    const { origin, plan } = outcome.value;
+    const { status, tables, bound } = plan;
+    const gap = approvalGap(plan);
+    if (gap !== null) return nothing(`what an approval would hold is not the plan (${gap}), so the plan is not answered`);
     return copy.owned({ status, tables, ...(bound ? { approval: { environment: origin, app, solution: spec.solution.uniqueName, tables: bound } } : {}) });
   },
   // The answer (result-schema.js). Names, row numbers and values of the spec are the caller's own; what the environment said is the ids,

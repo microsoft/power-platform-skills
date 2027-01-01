@@ -45,6 +45,7 @@
       "engine/build/host-select.js": 0,
       "engine/build/js-scopes.js": 0,
       "engine/build/lease-makers.js": 0,
+      "engine/build/live-data-approval.js": 0,
       "engine/build/live-data-plan.js": 0,
       "engine/build/managed-lifecycle.js": 0,
       "engine/build/plan-body.js": 0,
