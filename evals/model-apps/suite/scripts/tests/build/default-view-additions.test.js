@@ -1,0 +1,292 @@
+'use strict'; // @test area=build layer=root kind=behaviour
+// The default views ("Active ..." and "Inactive ...") of a table that was there before the build: a column is only ever added to them, and only one nobody can have taken out
+// (engine/features/views/default-view-additions.js). Measured live before: every rebuild with an unchanged spec set their columns again, so a width somebody had changed was reset and a
+// column somebody had taken out came back, and nothing said so.
+//
+// Whole builds over the real vendored SDK, the plugin's own HTTP client and the stateful fake. One app is built once; each case starts from that app's views and record.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { world, creates, send } = require('../helpers/unfinished-app-build.js');
+const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+const { defaultViewAdditions } = require('../../../../../../plugins/model-apps/engine/features/views/default-view-additions.js');
+const { readBaseline, writeBaseline, baselineForBuild } = require('../../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
+
+const ITEM = 'contoso_item';
+const column = (name, type = 'Text') => ({ schemaName: `contoso_${name}`, displayName: name, type });
+// A table of its own, one it looks up to, and a table of no build.
+const specOf = (edit = () => {}) => {
+  const spec = {
+    schemaVersion: 2, minimumPluginVersion: '2.13.0',
+    solution: { uniqueName: 'ContosoItems', displayName: 'Contoso Items', publisherPrefix: 'contoso' },
+    app: { name: 'Items', uniqueName: 'contoso_kitchensink' },
+    entities: [
+      { schemaName: 'contoso_group', displayName: 'Group', pluralName: 'Groups', primaryAttribute: { schemaName: 'contoso_title', displayName: 'Title' }, columns: [] },
+      { schemaName: ITEM, displayName: 'Item', pluralName: 'Items', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [column('code'), column('place')] },
+    ],
+    relationships: [],
+    views: [{ entity: ITEM, name: 'Coded Items', columns: ['contoso_name', 'contoso_code'] }],
+    forms: [{ entity: ITEM, name: 'Item', layout: 'auto' }],
+    appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: ITEM, title: 'Items' }, { entity: 'contoso_group', title: 'Groups' }] }] }] },
+  };
+  edit(spec, spec.entities[1]);
+  return spec;
+};
+const withColumn = (name) => specOf((_, item) => item.columns.push(column(name)));
+
+const viewsOf = (w, table = ITEM) => [...w.env.org.rowsOf('savedqueries').values()].filter((v) => v.data.returnedtypecode === table && v.data.querytype === 0 && v.data.canbedeleted.Value === false);
+const viewOf = (w, name) => viewsOf(w).find((v) => v.data.name === name);
+const cells = (xml) => [...xml.matchAll(/<cell name="([^"]+)" width="(\d+)"/g)].map(([, name, width]) => `${name} ${width}`);
+/** What each default view shows, saved and published: `{ 'Active Items': ['contoso_name 300', ...], ... }`. */
+const shown = (w, layer = 'data') => Object.fromEntries(viewsOf(w).map((v) => [v.data.name, cells((v[layer] || v.data).layoutxml)]));
+const publishTable = (w, table = ITEM) => send(w, 'POST', '/PublishXml', { ParameterXml: `<importexportxml><entities><entity>${table}</entity></entities></importexportxml>` });
+// A maker's own change of a view, in Power Apps: its layout, and the attributes it reads.
+const change = async (w, name, { layout, fetch = (xml) => xml, published = true }) => {
+  const view = viewOf(w, name);
+  const [before, after] = [view.data.layoutxml, layout(view.data.layoutxml)];
+  assert.notEqual(after, before, 'the change changes something');
+  await send(w, 'PATCH', `/savedqueries(${view.id})`, { layoutxml: after, fetchxml: fetch(view.data.fetchxml) });
+  if (published) await publishTable(w);
+};
+const wider = (name) => ({ layout: (xml) => xml.replace(new RegExp(`(<cell name="${name}" width=")\\d+`), '$1420') });
+const without = (...names) => ({
+  layout: (xml) => names.reduce((text, name) => text.replace(new RegExp(`<cell name="${name}"[^>]*/>`), ''), xml),
+  fetch: (xml) => names.reduce((text, name) => text.replace(new RegExp(`<attribute name="${name}"[^>]*/>`), ''), xml),
+});
+const swapped = { layout: (xml) => xml.replace(/(<cell name="contoso_code"[^>]*\/>)(<cell name="contoso_place"[^>]*\/>)/, '$2$1') };
+
+const identity = (w, spec) => ({ environment: w.env.org.origin, appUniqueName: spec.app.uniqueName });
+const recordFile = (w) => path.join(w.folder.workspaceDir, 'last-applied.json');
+/** One run as the command makes it: it reads the record before and, when it succeeds, keeps the spec as the next one. */
+const build = async (w, spec, options = {}) => {
+  const baselineSpec = (w.folder && baselineForBuild(readBaseline(w.folder.workspaceDir, identity(w, spec)))) || undefined;
+  const run = await w.run(spec, { nonInteractive: true, allowDestructive: true, authorize: [], ...(baselineSpec ? { baselineSpec } : {}), ...options });
+  if (run.out && run.out.result.ok) writeBaseline(w.folder.workspaceDir, spec, { appDir: w.folder.appDir, ...identity(w, spec), created: run.out.result.created });
+  return run;
+};
+const ok = (run) => { assert.equal(run.halt, undefined, run.halt && run.halt.message); assert.equal(run.out.result.ok, true, JSON.stringify(run.out.result).slice(0, 600)); return run; };
+const ofDefaultViews = (w, run, table = ITEM) => {
+  const ids = viewsOf(w, table).map((v) => v.id);
+  const reads = (r) => r.where.startsWith('/savedqueries') && !r.where.includes('(') && r.where.includes('canbedeleted');
+  return run.sent.filter((r) => ids.some((id) => r.where.includes(`savedqueries(${id})`)) || (reads(r) && r.where.includes(`'${table}'`)) || (r.where.startsWith('/savedqueries/Microsoft') && r.where.includes('canbedeleted') && r.where.includes(`'${table}'`))).map((r) => `${r.method} ${r.where.split('?')[0]}`);
+};
+const said = (run) => run.out.warnings.concat(run.halt ? [run.halt.message] : []).filter((line) => /Active|default view/i.test(line));
+
+const BUILT = { 'Active Items': ['contoso_name 300', 'contoso_code 150', 'contoso_place 150'], 'Inactive Items': ['contoso_name 300', 'contoso_code 150', 'contoso_place 150'] };
+let app;
+let start;
+test.before(async () => {
+  app = world();
+  ok(await build(app, specOf()));
+  assert.deepEqual(shown(app), BUILT, 'the first build gives both views the whole set');
+  start = { views: viewsOf(app).map((row) => [row, structuredClone({ data: row.data, published: row.published })]), record: fs.readFileSync(recordFile(app)) };
+});
+/** The app as its first build left it. */
+const fresh = async () => {
+  for (const [row, { data, published }] of start.views) {
+    row.version += 1;
+    row.data = { ...structuredClone(data), versionnumber: row.version };
+    row.published = { ...structuredClone(published), versionnumber: row.version };
+    row.publishedVersion = row.version;
+  }
+  fs.writeFileSync(recordFile(app), start.record);
+  return app;
+};
+
+// Off (the views set again on every build): each of these is undone.
+for (const [what, edit, left] of [
+  ['a width changed', wider('contoso_code'), ['contoso_name 300', 'contoso_code 420', 'contoso_place 150']],
+  ['the order changed', swapped, ['contoso_name 300', 'contoso_place 150', 'contoso_code 150']],
+  ['a column taken out', without('contoso_place'), ['contoso_name 300', 'contoso_code 150']],
+]) {
+  test(`${what} in a default view stays through a rebuild of an unchanged spec, which sends nothing for the views and says nothing`, async () => {
+    const w = await fresh();
+    await change(w, 'Active Items', edit);
+    const run = ok(await build(w, specOf()));
+    assert.deepEqual(shown(w), { ...BUILT, 'Active Items': left });
+    assert.deepEqual(ofDefaultViews(w, run), []);
+    assert.deepEqual(said(run), []);
+  });
+}
+
+test('a new column of the spec is added at the end of both views and published, and all that somebody changed there stays', async () => {
+  const w = await fresh();
+  await change(w, 'Active Items', { layout: (xml) => wider('contoso_code').layout(without('contoso_place').layout(xml)), fetch: without('contoso_place').fetch });
+  await change(w, 'Inactive Items', swapped);
+  const run = ok(await build(w, withColumn('size')));
+  const expected = { 'Active Items': ['contoso_name 300', 'contoso_code 420', 'contoso_size 150'], 'Inactive Items': ['contoso_name 300', 'contoso_place 150', 'contoso_code 150', 'contoso_size 150'] };
+  assert.deepEqual(shown(w), expected);
+  assert.deepEqual(shown(w, 'published'), expected);
+  assert.deepEqual(said(run), []);
+  assert.match(viewOf(w, 'Active Items').data.fetchxml, /<attribute name="contoso_size"/);
+  // And it is part of what the next build finds there: taken out, it stays out.
+  await change(w, 'Active Items', without('contoso_size'));
+  const again = ok(await build(w, withColumn('size')));
+  assert.deepEqual(shown(w)['Active Items'], ['contoso_name 300', 'contoso_code 420']);
+  assert.deepEqual(ofDefaultViews(w, again), []);
+});
+
+test('a new lookup of the spec is added as well', async () => {
+  const w = await fresh();
+  await change(w, 'Active Items', wider('contoso_name'));
+  ok(await build(w, specOf((spec) => { spec.relationships = [{ type: 'OneToMany', referenced: 'contoso_group', referencing: ITEM, lookup: { schemaName: 'contoso_GroupId', displayName: 'Group' } }]; })));
+  assert.deepEqual(shown(w), { 'Active Items': ['contoso_name 420', 'contoso_code 150', 'contoso_place 150', 'contoso_groupid 150'], 'Inactive Items': [...BUILT['Inactive Items'], 'contoso_groupid 150'] });
+});
+
+const tellsOfIt = (run, names, columns) => {
+  const lines = said(run);
+  assert.equal(lines.length, 1, lines.join('\n'));
+  for (const text of [...names, ITEM, ...columns, 'Power Apps', /left as (?:it is|they are)/]) assert.match(lines[0], text instanceof RegExp ? text : new RegExp(text));
+};
+
+test('without a record of a last build, a missing column may have been taken out: the view is left, in one line', async () => {
+  const w = await fresh();
+  await change(w, 'Active Items', without('contoso_place'));
+  fs.rmSync(recordFile(w));
+  const run = ok(await build(w, specOf()));
+  assert.deepEqual(shown(w), { ...BUILT, 'Active Items': ['contoso_name 300', 'contoso_code 150'] });
+  tellsOfIt(run, ['"Active Items"'], ['contoso_place']);
+  assert.doesNotMatch(said(run)[0], /Inactive/);
+  // That build recorded the spec, so the next one knows, and is silent.
+  assert.deepEqual(said(ok(await build(w, specOf()))), []);
+});
+
+test('a column that is new in the spec and older than this run may have been added and taken out by another build: the views are left, in one line', async () => {
+  const w = await fresh();
+  const before = fs.readFileSync(recordFile(w));
+  ok(await build(w, withColumn('owner')));
+  fs.writeFileSync(recordFile(w), before); // this folder knows nothing of that build
+  await change(w, 'Active Items', without('contoso_owner'));
+  const run = ok(await build(w, withColumn('owner')));
+  assert.deepEqual(shown(w)['Active Items'], BUILT['Active Items']);
+  tellsOfIt(run, ['"Active Items"'], ['contoso_owner']);
+});
+
+test('a table the last build left alone gets its columns when the spec turns the enrichment on', async () => {
+  const w = await fresh();
+  await change(w, 'Active Items', without('contoso_place'));
+  const record = JSON.parse(fs.readFileSync(recordFile(w), 'utf8'));
+  record.entities.find((e) => e.schemaName === ITEM).enrichDefaultViews = false;
+  fs.writeFileSync(recordFile(w), JSON.stringify(record));
+  ok(await build(w, specOf()));
+  assert.deepEqual(shown(w)['Active Items'], BUILT['Active Items']);
+});
+
+test('a reused table marked for it gets the columns from the first build of an app, and keeps what it has; the rebuild without a record leaves what is missing', async () => {
+  const w = world();
+  ok(await build(w, specOf()));
+  await change(w, 'Active Items', { layout: (xml) => wider('contoso_code').layout(without('contoso_place').layout(xml)), fetch: without('contoso_place').fetch });
+  const other = () => specOf((spec, item) => {
+    Object.assign(spec.app, { name: 'Other', uniqueName: 'contoso_other' });
+    spec.solution = { ...spec.solution, uniqueName: 'ContosoOther', displayName: 'Contoso Other' };
+    Object.assign(item, { existing: true, enrichDefaultViews: true });
+    spec.entities = [item];
+    spec.appShell.areas[0].groups[0].subAreas.pop();
+  });
+  ok(await build(w, other()));
+  assert.deepEqual(shown(w)['Active Items'], ['contoso_name 300', 'contoso_code 420', 'contoso_place 150']);
+  await change(w, 'Active Items', without('contoso_place'));
+  fs.rmSync(recordFile(w));
+  tellsOfIt(ok(await build(w, other())), ['"Active Items"'], ['contoso_place']);
+  assert.deepEqual(shown(w)['Active Items'], ['contoso_name 300', 'contoso_code 420']);
+});
+
+// A first build that stopped: the run after it finds its tables, and no record.
+const savesDefaultView = (w) => (r) => r.method === 'PATCH' && viewsOf(w).some((v) => r.where.startsWith(`/savedqueries(${v.id})`));
+const afterTheFirst = (is) => { let n = 0; return (r) => is(r) && (n += 1) === 2; };
+for (const [what, stop] of [
+  ['before either view was reached', (w) => ({ when: savesDefaultView(w), how: 'killed before' })],
+  ['between the two', (w) => ({ when: afterTheFirst(savesDefaultView(w)), how: 'killed before' })],
+  ['after both, before any publish', (w) => ({ when: (r) => r.method === 'POST' && r.where.startsWith('/PublishXml'), how: 'killed before' })],
+]) {
+  test(`a first build killed ${what}: the same command finishes both views and publishes them`, async () => {
+    const w = world();
+    const first = await build(w, specOf(), { stop: stop(w) });
+    assert.equal(first.killed, true);
+    const run = ok(await build(w, specOf()));
+    assert.deepEqual(shown(w), BUILT);
+    assert.deepEqual(shown(w, 'published'), BUILT);
+    assert.deepEqual(said(run), []);
+  });
+}
+
+test('a default view that is saved and not published, on a table nothing else of the spec publishes, is published by the next build', async () => {
+  const bare = () => specOf((spec) => { spec.views = []; spec.forms = []; });
+  const w = world();
+  const first = await build(w, bare(), { stop: { when: creates('appmodules'), how: 'killed before' } });
+  assert.equal(first.killed, true);
+  assert.deepEqual(shown(w), BUILT);
+  const run = ok(await build(w, bare()));
+  assert.deepEqual(shown(w, 'published'), BUILT);
+  assert.equal(ofDefaultViews(w, run).filter((r) => r.startsWith('PATCH')).length, 0, 'nothing is saved again');
+});
+
+// Measured live before: the save was refused, and the table published all the same, with the other's unfinished change. Off (the table not held): "contoso_code 420" is live.
+for (const [what, fetch] of [['added to', null], ['given the whole set', 'whole']]) {
+  test(`a default view changed while it is ${what}: the build stops, publishes that table no more, and the change stays saved and unpublished`, async () => {
+    const w = fetch ? world() : await fresh();
+    if (fetch) {
+      const first = await build(w, specOf(), { stop: { when: creates('savedqueries'), how: 'killed before' } });
+      assert.equal(first.killed, true);
+      await publishTable(w);
+    }
+    const [edit, width] = fetch ? [wider('contoso_name'), 'contoso_name 420'] : [wider('contoso_code'), 'contoso_code 420'];
+    const run = await build(w, withColumn('colour'), { stop: { when: savesDefaultView(w), first: () => change(w, 'Active Items', { ...edit, published: false }) } });
+    assert.ok(run.halt, 'the build stops');
+    assert.equal(run.halt.code, 'version-conflict', run.halt.message);
+    assert.ok(shown(w)['Active Items'].includes(width), 'the change is kept');
+    assert.ok(!shown(w, 'published')['Active Items'].includes(width), 'and is not live');
+    assert.equal(run.sent.filter((r) => (r.xml || '').includes(`<entity>${ITEM}</entity>`)).length, 0);
+    // The next build is not stopped by the copy that was refused, and keeps the change.
+    ok(await build(w, withColumn('colour')));
+    assert.ok(shown(w)['Active Items'].includes(width));
+  });
+}
+
+// The record 2.28.0 left of this app; 2.31.1 left the same, byte for byte (each built it once, and this version then rebuilt it).
+test('the workspace record of 2.28.0 and 2.31.1 says the same: an unchanged spec leaves the views, a new column is added', async () => {
+  const w = await fresh();
+  const record = path.join(__dirname, '..', 'fixtures', 'last-applied', '2.28.0-and-2.31.1.json');
+  fs.copyFileSync(record, recordFile(w));
+  await change(w, 'Active Items', without('contoso_place'));
+  const same = ok(await build(w, specOf()));
+  assert.deepEqual([shown(w)['Active Items'], ofDefaultViews(w, same), said(same)], [['contoso_name 300', 'contoso_code 150'], [], []]);
+  fs.copyFileSync(record, recordFile(w));
+  ok(await build(w, withColumn('since')));
+  assert.deepEqual(shown(w)['Active Items'], ['contoso_name 300', 'contoso_code 150', 'contoso_since 150']);
+});
+
+// The build finds the pair in its own read; the SDK in another. Off (either rule changed alone): one of these rows is answered differently.
+test('the build takes the same two views for the default ones as the SDK does', async () => {
+  const w = await fresh();
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('default-view-pair-')), instanceUrl: w.env.org.origin, languageCode: 1033, httpClient: w.folder.client });
+  await sdk.initWorkspace();
+  const client = { get: (where) => w.folder.client.get(`${w.env.org.origin}/api/data/v9.0${where}`) };
+  const [active, inactive] = ['Active Items', 'Inactive Items'].map((name) => viewOf(w, name));
+  const rows = w.env.org.rowsOf('savedqueries');
+  const edit = (row, data) => { row.data = { ...row.data, ...data }; row.published = { ...row.published, ...data }; };
+  const inFetch = (row, from, to) => { const fetchxml = row.data.fetchxml.replace(from, to); assert.notEqual(fetchxml, row.data.fetchxml); edit(row, { fetchxml }); };
+  const join = (type) => `<link-entity name="contoso_group" from="contoso_groupid" to="contoso_groupid"${type} alias="g"><attribute name="contoso_title" /></link-entity></entity>`;
+  for (const [what, set, found] of [
+    ['as the platform makes them', () => {}, 2],
+    ['one of them renamed by a word', () => edit(active, { name: 'Current Items' }), 2],
+    ['one of them renamed altogether', () => edit(active, { name: 'What we have' }), 0],
+    ['one that may be deleted', () => edit(active, { canbedeleted: { Value: true } }), 0],
+    ['one made an hour later', () => edit(active, { createdon: '2026-10-01T01:00:00Z' }), 0],
+    ['one with a second condition', () => inFetch(active, '</filter>', '<condition attribute="contoso_code" operator="not-null" /></filter>'), 0],
+    ['one with an outer join', () => inFetch(active, '</entity>', join(' link-type="outer"')), 2],
+    ['one with an inner join', () => inFetch(active, '</entity>', join(' link-type="inner"')), 0],
+    ['one with a join that names no type', () => inFetch(active, '</entity>', join('')), 0],
+    ['a second pair', () => { for (const [row, id] of [[active, 'abcdef00-0000-4000-8000-0000000000a1'], [inactive, 'abcdef00-0000-4000-8000-0000000000a2']]) rows.set(id, { ...structuredClone(row), id, data: { ...row.data, savedqueryid: id }, published: { ...row.published, savedqueryid: id } }); }, 0],
+  ]) {
+    await fresh();
+    set();
+    const plan = await defaultViewAdditions(client, { logical: ITEM, cols: [{ name: 'contoso_name', width: 300 }, { name: 'contoso_code', width: 150 }], last: null, made: () => false, except: [], reused: null });
+    const ours = [...plan.whole, ...plan.add.map((v) => v.id), ...plan.untouched].sort();
+    const { updated } = await sdk.enrichDefaultViews(ITEM, [{ name: 'contoso_name', width: 300, order: 0 }], { publish: false });
+    assert.deepEqual([ours.length, ours], [found, [...updated].sort()], what);
+  }
+  for (const id of ['abcdef00-0000-4000-8000-0000000000a1', 'abcdef00-0000-4000-8000-0000000000a2']) rows.delete(id);
+});

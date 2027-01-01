@@ -2,27 +2,27 @@
 s1 GET /organizations?$select=languagecode&$top=1 #-
   <- s1 200 #af2f5e90257f
 s2 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-  <- s2 200 #ea20d044aee8
+  <- s2 200 #099270d7b795
 s3 GET /appmodules?$select=uniquename&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339&$top=1 #-
-  <- s3 200 #ea9e5c84e2d0
+  <- s3 200 #861935ae647b
 s4 GET /appmodules(bb7cadaa-4a1b-45ce-a8a4-f0c45e654339)?$select=appmoduleid #-
-  <- s4 200 #b04d882034a4
+  <- s4 200 #11e00f6f8e4e
 s5 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339&$top=1 #-
-  <- s5 200 #785669c3933d
+  <- s5 200 #9cef2078f8de
 s6 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339 #-
-  <- s6 200 #aee7b6eb11d8
+  <- s6 200 #33fb4ec420a7
 s7 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 62 #-
   <- s7 200 #793eae90679b
 s8 GET /sitemaps(adf13c0e-66ab-40fd-b959-b2e26e21690e)?$select=sitemapid #-
-  <- s8 200 #fc66dd5439e8
+  <- s8 200 #95144483ae69
 s9 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique,sitemapxml&$filter=sitemapid eq adf13c0e-66ab-40fd-b959-b2e26e21690e&$top=1 #-
-  <- s9 200 #93709fe91d27
+  <- s9 200 #2b54a5cf69df
 s10 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339 #-
-  <- s10 200 #aee7b6eb11d8
+  <- s10 200 #33fb4ec420a7
 s11 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 62 #-
   <- s11 200 #793eae90679b
 s12 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339 #-
-  <- s12 200 #aee7b6eb11d8
+  <- s12 200 #33fb4ec420a7
 s13 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 1 #-
   <- s13 200 #0e475bb7e37c
 s14 GET /EntityDefinitions(4553468d-c3f9-44ba-a721-829ad0f51f63)?$select=LogicalName,IsCustomEntity #-
@@ -36,19 +36,19 @@ s17 GET /EntityDefinitions(5c990ffc-069c-4b45-983f-2f545852048f)?$select=Logical
 s18 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 26 #-
   <- s18 200 #bb3db0cad7ba
 s19 GET /savedqueries?$select=savedqueryid,returnedtypecode&$filter=savedqueryid eq ff3aa0ec-c83e-4a7f-8a6e-1918342e41ca or savedqueryid eq 4022a791-dd56-442c-b108-bbbb40496416 or savedqueryid eq f7feffe8-eee3-4d98-b2dd-6cb79bed48f6 or savedqueryid eq 94718b8d-6e39-4c0b-ae37-67142ddfd6b3 or savedqueryid eq 10273f97-96f8-45f4-8179-9b4d31bba5df or savedqueryid eq 30a2bbe1-65ac-48e7-b0c4-dd2bde1898f2 or savedqueryid eq c1ca35bc-6629-40e2-abbb-7b317fe9c8ea or savedqueryid eq 083d3500-7d14-451e-8a4b-e6bfd3a5f327 or savedqueryid eq 155b648c-308c-44cb-9b32-372b3e3ef1b7 #-
-  <- s19 200 #29831438bc41
+  <- s19 200 #3b8dea0f2ec4
 s20 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 59 #-
   <- s20 200 #17a5dfbfa569
 s21 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,primaryentitytypecode&$filter=savedqueryvisualizationid eq bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c #-
-  <- s21 200 #eb9f0c5a6f41
+  <- s21 200 #b25d175d7b2a
 s22 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 60 #-
   <- s22 200 #07749796e8c8
 s23 GET /systemforms?$select=formid,objecttypecode&$filter=formid eq acf3b198-6c1b-4838-8dd8-1ae847617c4b or formid eq c6b5bf30-7dc5-485b-ba66-47e71928b795 or formid eq f66cab58-b9f8-44a5-8d96-043d2288e912 or formid eq 5073a99d-31d7-4e3a-848a-e5740459e876 or formid eq 711bc0f1-dc4b-4181-aa5c-860b76ece78c or formid eq 09988666-e62e-40ed-9e0d-56ead302f042 #-
-  <- s23 200 #cc3fa5208a64
+  <- s23 200 #0360a09a4289
 s24 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 62&$top=1 #-
   <- s24 200 #30e196ec0a16
 s25 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq adf13c0e-66ab-40fd-b959-b2e26e21690e #-
-  <- s25 200 #7d247c344db7
+  <- s25 200 #1f57ef91aa3f
 s26 GET /webresourceset?$select=content&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 #-
   <- s26 200 #1b53608a5183
 s27 GET /uxagentprojects?$select=uxagentprojectid,name #-
@@ -236,13 +236,13 @@ s115 GET /settingdefinitions?$select=settingdefinitionid,uniquename&$filter=uniq
 s116 GET /EntityDefinitions(LogicalName='appsetting')?$select=EntitySetName #-
   <- s116 200 #a9dff8ac8431
 s117 GET /appsettings?$select=value,_settingdefinitionid_value&$filter=_parentappmoduleid_value eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339 and (_settingdefinitionid_value eq f3e51bed-189f-47f9-bdf2-e82e2efb563b or _settingdefinitionid_value eq ccab2a68-79d4-45b9-ae98-ed41dc4277a1)&$top=10 #-
-  <- s117 200 #b1af7e407c47
+  <- s117 200 #b9c664ef388b
 s118 GET /savedqueries?$select=savedqueryid,name,returnedtypecode,description&$filter=savedqueryid eq ff3aa0ec-c83e-4a7f-8a6e-1918342e41ca or savedqueryid eq 4022a791-dd56-442c-b108-bbbb40496416 or savedqueryid eq f7feffe8-eee3-4d98-b2dd-6cb79bed48f6 or savedqueryid eq 94718b8d-6e39-4c0b-ae37-67142ddfd6b3 or savedqueryid eq 10273f97-96f8-45f4-8179-9b4d31bba5df or savedqueryid eq 30a2bbe1-65ac-48e7-b0c4-dd2bde1898f2 or savedqueryid eq c1ca35bc-6629-40e2-abbb-7b317fe9c8ea or savedqueryid eq 083d3500-7d14-451e-8a4b-e6bfd3a5f327 or savedqueryid eq 155b648c-308c-44cb-9b32-372b3e3ef1b7 #-
-  <- s118 200 #c401a175c149
+  <- s118 200 #cf152b95669d
 s119 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,name,primaryentitytypecode,description&$filter=savedqueryvisualizationid eq bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c #-
-  <- s119 200 #edefefbe9f2e
+  <- s119 200 #233a412b0cc8
 s120 GET /systemforms?$select=formid,name,objecttypecode,description,formxml&$filter=formid eq acf3b198-6c1b-4838-8dd8-1ae847617c4b or formid eq c6b5bf30-7dc5-485b-ba66-47e71928b795 or formid eq f66cab58-b9f8-44a5-8d96-043d2288e912 or formid eq 5073a99d-31d7-4e3a-848a-e5740459e876 or formid eq 711bc0f1-dc4b-4181-aa5c-860b76ece78c or formid eq 09988666-e62e-40ed-9e0d-56ead302f042 #-
-  <- s120 200 #0d8c0ba84ee9
+  <- s120 200 #0256ab9ad6e9
 s121 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #-
   <- s121 200 #78b9393f9499
 s122 GET /solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value eq 8dfa7272-513f-4749-bfd1-7e5cc7eee433 and componenttype eq 29 #-
@@ -256,13 +256,13 @@ s125 GET /appactions?$select=appactionid,name,buttonlabeltext,contextvalue,type,
 s126 GET /solutioncomponents?$select=objectid&$filter=_solutionid_value eq 8dfa7272-513f-4749-bfd1-7e5cc7eee433 and componenttype eq 70 #-
   <- s126 200 #c8b78defcc1b
 s127 GET /systemforms?$select=formid,name,type,objecttypecode&$filter=formid eq acf3b198-6c1b-4838-8dd8-1ae847617c4b or formid eq c6b5bf30-7dc5-485b-ba66-47e71928b795 or formid eq f66cab58-b9f8-44a5-8d96-043d2288e912 or formid eq 5073a99d-31d7-4e3a-848a-e5740459e876 or formid eq 711bc0f1-dc4b-4181-aa5c-860b76ece78c or formid eq 09988666-e62e-40ed-9e0d-56ead302f042 #-
-  <- s127 200 #6df8a20ca33d
+  <- s127 200 #7a5e541b7a8a
 s128 GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_project' and type eq 2 #-
-  <- s128 200 #39af1a47bcf2
+  <- s128 200 #601c5207ee62
 s129 GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_tag' and type eq 2 #-
   <- s129 200 #fb941a3b0680
 s130 GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_task' and type eq 2 #-
-  <- s130 200 #c7891f927caa
+  <- s130 200 #b0e12fb94027
 stderr WARNING: 1 form(s) are restricted to specific security roles (contoso_project.Project). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.
 stderr NOTE: this download does not reconstruct forms[], views[], charts[], commands[] — 5 forms, 9 views, 1 chart, 3 commands on 3 table(s) are absent from the rebuildable spec.
 stderr+   They are NOT lost: every one is listed under `descriptionInventory` in app-spec.json, and they remain on the deployed app.

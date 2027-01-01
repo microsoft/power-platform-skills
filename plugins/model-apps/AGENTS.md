@@ -879,8 +879,20 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   nothing, so what a reconcile had saved stays saved but unpublished until the next build, which
   publishes it (a clean workspace copy is still published, below): no marker outlives the process, the
   default-view enrichment has the same exposure, and the app-builder skill's recovery guidance says to
-  re-run. A default-view push refused by a concurrent edit fails the enrichment step, as any refused
-  push does. **A default view whose workspace copy names no table is never edited or sent** (the SDK's `enrichDefaultViews`, its stops answered by `defaultViewStop`,
+  re-run. A default-view push refused by a concurrent edit (412) fails the enrichment step, as any refused
+  push does, and blocks its table in the publication barrier: the settle after the halt would otherwise publish
+  the other person's unfinished change with what an earlier step owed the table.
+  **On a table the run did not create, the default views are only added to**
+  (`engine/features/views/default-view-additions.js`; `default-view-additions.test.js`). The SDK's
+  `enrichDefaultViews` sets the whole column list, which is right once, on a new table; repeated on every rebuild it
+  reset a width somebody had changed and brought back a column somebody had taken out (measured live). What is new is
+  decided against the last build's spec (`last-applied.json`, through `baselineForBuild`'s `defaultViews`): a wanted
+  column that spec already had is not looked for, so an unchanged spec sends nothing. Otherwise one read of the saved
+  pair decides per view: still the platform's own layout — the SDK gives it the whole set (a first build that stopped);
+  a missing column this run made, or on a table the last build did not enrich — added at the end; saved and not
+  published, with nothing missing — its table's publish is owed; any other missing column — left, in one warning,
+  because nothing tells whether it was taken out (no record of a last build, or a column older than this run that the
+  record does not know: a co-maker's build, or this folder's that stopped). **A default view whose workspace copy names no table is never edited or sent** (the SDK's `enrichDefaultViews`, its stops answered by `defaultViewStop`,
   `host/sdk-build.js`; `default-view-copy-real-bundle.test.js`). Measured live: a view of a table created moments
   before, read while the table is not yet in the answering server's metadata cache, comes back with
   `returnedtypecode: "none"`; the SDK's copy records that as its table, the save then carries returnedTypeCode 0 and is
@@ -939,8 +951,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   add is one of them — bound now, and not written again — so this is what adds it (one read for all
   pages; no write for a page the solution holds). A system solution is not added to,
   and an SDK double with no raw client adds no page. What an unchanged rebuild still sends: the
-  phase-8 envelope; the SDK's own default-view enrichment (it pushes both generated views of each table
-  it enriches); the default-form promotion of a table the build owns (`isdefault`); the existing app's
+  phase-8 envelope; the default-form promotion of a table the build owns (`isdefault`); the existing app's
   sitemap push with its component pins and publish; the AI-feature setting writes; and each persona
   role's privilege replace and app association.
   **The modern ("new look") shell is opt-in via `app.newLook`.** It is a per-app SETTING

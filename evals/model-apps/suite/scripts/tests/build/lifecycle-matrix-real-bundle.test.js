@@ -155,7 +155,6 @@ const BUILD_PUBLISHES = [
 const REBUILD_WRITES = {
   // Status values and key identities are proved equal before insert; icon publication still needs its own assignment/publish pair.
   'PUT EntityDefinitions': 2, // the quick-create flag and the table-icon assignment
-  'PATCH savedqueries': 4, // the SDK's default-view enrichment saves both generated views of each table on every build (rebuild-writes-real-bundle.test.js)
   'PATCH systemforms': 3, // isdefault is set again on each table's chosen Main form (promoteDefaultForm reads nothing first), and the form's security roles are rewritten byte for byte
   'PATCH sitemaps': 1, // the sitemap of an existing app is rewritten by the pages finalize, byte for byte
   'POST AddAppComponents': 1, // ...and the push re-adds the app's components

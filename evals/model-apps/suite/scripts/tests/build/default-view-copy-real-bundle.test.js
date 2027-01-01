@@ -252,7 +252,7 @@ test('default view copy: a copy naming no table that holds any other unsent chan
       assert.ok(halt, `${what}: the build stopped`);
       assert.equal(halt.code, 'workspace-copy-unsent-edits', `${what}: ${halt.message}`);
       assert.match(halt.message, new RegExp(`default view ${id} of ${TABLE}.*the local copy was kept`));
-      assert.match(halt.message, /a layout kept on the server survives the next build only with that table's enrichDefaultViews: false, since the build otherwise writes its own columns/);
+      assert.match(halt.message, /make it in Power Apps, where the next build leaves it as it is/);
       assert.deepEqual(env.saves, [], `${what}: nothing was saved`);
       assert.deepEqual(env.fake.writeCounts(mark), {}, `${what}: nothing was written`);
       assert.deepEqual(copyBytes(dir, id), before, `${what}: the copy and its record are kept byte for byte`);
@@ -263,7 +263,7 @@ test('default view copy: a copy naming no table that holds any other unsent chan
     }
   }
 });
-// Every request of the views step of a build whose views are healthy, the first build of the table and an unchanged rebuild alike: the
+// Every request of the views step of a build whose views are healthy. An unchanged rebuild without a record of the last build reads the saved pair once, and finds nothing to add. The first build of the table: the
 // lookup of the table's default views, then per view the SDK's fetch (its etag, then the saved layer) and the save; the publish the SDK
 // makes of the saved views, with the reads before it by which it checks what it publishes. The guard reads only the workspace, so this
 // is the trail of the build before it, request for request. (On the present SDK the table's publish goes through the first saved view, whose
@@ -286,6 +286,6 @@ test('default view copy: a healthy build sends exactly what it did before the gu
     const [active, inactive] = defaultViewIds(env);
     const label = (id) => (id.toLowerCase() === active ? '<active>' : id.toLowerCase() === inactive ? '<inactive>' : id);
     const trail = env.fake.since(mark).map((e) => `${e.method} ${e.path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, label)}`);
-    assert.deepEqual(trail, expected, `${pass}: ${trail.join('\n')}`);
+    assert.deepEqual(trail, pass === 'first build' ? expected : ['GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()'], `${pass}: ${trail.join('\n')}`);
   }
 });

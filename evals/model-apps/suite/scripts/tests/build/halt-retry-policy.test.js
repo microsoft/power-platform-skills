@@ -694,7 +694,8 @@ test('halt policy: the real SDK\'s sentence around a failed publish of the defau
     for (const [what, publishError, attempts] of CASES) {
       const enriching = await bundleWrapper(table, publishError);
       const sdk = { enrichDefaultViews: enriching.enrichDefaultViews.bind(enriching) };
-      const halt = await buildHalt(defaultViewsSpec(table), sdk, ['views']);
+      // On a table the run made itself: the SDK publishes what it saved only there.
+      const halt = await haltOf(() => runSdkBuild(defaultViewsSpec(table), { sdk, provisionSdk: sdk, apply: true, phases: ['views'], createdTables: new Set([table]) }));
       assert.strictEqual(halt.code, 'ENRICH_DEFAULT_VIEWS_PUBLISH_FAILED', `${what}, ${table}: the halt the runner raises for the SDK's own error`);
       assert.match(halt.cause.message, new RegExp(`^enrichDefaultViews: 2 view\\(s\\) on '${table}' were saved but the (?:publish FAILED, so none of them is live|answer to the publish did not show whether it applied, so they may not be live) \\(`), `${what}, ${table}: the sentence is the bundle's`);
       assert.strictEqual(isTransientHalt(halt), attempts > 1, `${what}, ${table}`);
@@ -712,16 +713,17 @@ async function viewsReadFailing(answer) {
     httpClient: { get: async () => answer },
   });
   await sdk.initWorkspace();
-  return { enrichDefaultViews: sdk.enrichDefaultViews.bind(sdk) };
+  return sdk;
 }
-async function attemptsOfTheLoop(spec, sdk, phases) {
+// `made`: the run made the table itself, so the SDK reads its default views; of a table that was there the build reads them (default-view-additions.js).
+async function attemptsOfTheLoop(spec, sdk, phases, { made = false } = {}) {
   let attempts = 0;
   const lines = [];
   try {
     await buildModelApp(spec, { apply: true, env: ENV, retryDelayMs: 0, appDir: tempDir('halt-policy-app') }, {
       sdk, provisionSdk: sdk, sleep: async () => {}, log: (m) => lines.push(String(m)), warn: () => {}, verify: async () => ({ ok: true }),
       discoverOpDiffState: async () => ({ collision: { appExists: false, solutionExists: false }, forms: [], sitemap: null }),
-      runBuild: async (s, o) => { attempts += 1; return runSdkBuild(s, { ...o, phases }); },
+      runBuild: async (s, o) => { attempts += 1; if (made) s.entities.forEach((e) => o.createdTables.add(e.schemaName)); return runSdkBuild(s, { ...o, phases }); },
     });
   } catch { /* the halt the loop ends with */ }
   return attempts;
@@ -753,7 +755,7 @@ test('halt policy: the real SDK\'s read of a table called like a lock is run onc
     ];
     for (const [what, status, answerBody, attempts] of CASES) {
       const sdk = await viewsReadFailing({ status, headers: {}, body: answerBody });
-      assert.strictEqual(await attemptsOfTheLoop(defaultViewsSpec(table), sdk, ['views']), attempts, `${what}, ${table}`);
+      for (const made of [true, false]) assert.strictEqual(await attemptsOfTheLoop(defaultViewsSpec(table), sdk, ['views'], { made }), attempts, `${what}, ${table}, ${made ? 'the SDK\'s read' : 'the build\'s'}`);
     }
   }
 });
@@ -828,8 +830,7 @@ test('halt policy: a certificate failure whose names spell a transport code is r
       const httpClient = createAzHttpClient(ENV, { getToken: () => 'TOK', sleep: async () => {}, random: () => 0, request: async () => failure });
       const sdk = createMakerSdk({ instanceUrl: ENV, workspaceStorage: createNodeWorkspaceStorage(tempDir('halt-policy-sdk')), httpClient });
       await sdk.initWorkspace();
-      const enriching = { enrichDefaultViews: sdk.enrichDefaultViews.bind(sdk) };
-      assert.strictEqual(await attemptsOfTheLoop(defaultViewsSpec(table), enriching, ['views']), attempts, `${what}, ${table}`);
+      for (const made of [true, false]) assert.strictEqual(await attemptsOfTheLoop(defaultViewsSpec(table), sdk, ['views'], { made }), attempts, `${what}, ${table}, ${made ? 'the SDK\'s read' : 'the build\'s'}`);
     }
   }
 });

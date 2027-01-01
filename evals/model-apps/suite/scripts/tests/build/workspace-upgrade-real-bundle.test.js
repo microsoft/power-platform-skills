@@ -93,10 +93,13 @@ for (const release of PREVIOUS_RELEASES) {
       assert.deepEqual(upgrade.afterRebuild, upgrade.afterBuild, 'nothing created or deleted');
       assert.deepEqual(upgrade.rebuild.writes, control.rebuild.writes, 'the same writes as over a current workspace');
       // Every copy the rebuild edits is current afterwards (re-read where it was old), so no later push meets the refusal. A command
-      // bar is never re-pushed by a build (sdk-build.js: an existing bar is reused), so its copy is left as it was — and is never pushed.
+      // bar is never re-pushed by a build (sdk-build.js: an existing bar is reused), so its copy is left as it was — and is never pushed. Nor does an unchanged rebuild
+      // fetch the default views of the two tables it gives columns (default-view-additions.js): a later build that adds one fetches them anew.
       const [current] = versions(control.firstProjections);
+      const DEFAULT_VIEWS = 4;
       for (const kind of ['apps', 'forms', 'views', 'charts', 'dashboards']) {
-        assert.deepEqual([...new Set(upgrade.rebuildProjections[kind])], [current], `the ${kind} copies are at the current projection`);
+        const behind = upgrade.rebuildProjections[kind].filter((version) => version !== current).length;
+        assert.ok(upgrade.rebuildProjections[kind].length > behind && behind <= (kind === 'views' ? DEFAULT_VIEWS : 0), `the ${kind} copies are at the current projection: ${upgrade.rebuildProjections[kind]}`);
       }
     });
   }

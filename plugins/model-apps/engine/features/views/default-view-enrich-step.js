@@ -19,6 +19,7 @@
 // bundle) names none, and the table is owed and enriched exactly as before.
 const { unsettledEnrichmentOf } = require('../../support/push-facts.js');
 const { partialEnrichment } = require('./default-view-enrichment.js');
+const { familiesOf } = require('../../support/sdk-families.js');
 
 // The hold is the barrier's own block under this label, so it lives exactly as long as the invocation's barrier
 // (host/publication-barrier.js) and is read back from it (withheld()): an engine module keeps no table of its own between callers.
@@ -51,19 +52,60 @@ function namingUnsettled(err, ids) {
   return Object.assign(stop, { code: err && err.code, cause: err, transient: false });
 }
 
+// The views of a table that was there before this run (default-view-additions.js): the whole set to those nobody touched, by the SDK as on a new table, and to the others the new columns
+// alone, added to the copy just fetched, so that what is there - its columns, their order and widths - is sent as it came. `owe` is told of each save as it is made.
+async function addToDefaultViews(sdk, logical, cols, plan, { authorViewIds, owe, settled }) {
+  const updated = [];
+  const saved = (id) => { updated.push(id); owe({ pendingPublish: [{ artifacts: [{ type: 'view', id }] }] }); };
+  // Over whatever copy the workspace holds: in a default view that is only what an earlier build meant to write, and after a refused save (412) a plain fetch would stop every later build.
+  const fetchAnew = (id) => familiesOf(sdk).session.fetchArtifact('view', id, { overwrite: true });
+  if (plan.whole.length) {
+    const others = [...plan.add.map((view) => view.id), ...plan.untouched];
+    const record = await sdk.enrichDefaultViews(logical, cols, { excludeViewIds: [...authorViewIds, ...others], publish: false });
+    owe(record);
+    for (const pushed of record.results || []) settled(pushed, pushed && pushed.id);
+    updated.push(...record.updated);
+  }
+  for (const { id, columns } of plan.add) {
+    await fetchAnew(id);
+    const shown = (await familiesOf(sdk).session.getArtifact('view', id) || {}).columns || [];
+    const add = columns.filter((c) => !shown.some((have) => String(have.name).toLowerCase() === c.name));
+    if (!add.length) continue;
+    await sdk.updateElement('view', id, '/columns', [...shown, ...add.map((c, at) => ({ name: c.name, width: c.width, order: shown.length + at }))]);
+    const pushed = await sdk.pushArtifact('view', id);
+    owe({ results: [pushed] }); // a save in doubt holds the table, as the SDK's own record does
+    settled(pushed, id);
+    saved(id);
+  }
+  for (const id of plan.pending) { // saved by a build that stopped before its publish
+    await fetchAnew(id);
+    saved(id);
+  }
+  return { updated, pendingPublish: updated.length ? [{ artifacts: [{ type: 'view', id: updated[0] }] }] : [] };
+}
+
 /**
  * Enrich `logical`'s default views. `run` carries the phase's context: { authorViewIds, barrier, defer, typed (the SDK answers typed
  * outcomes: engine/transport/push-result.js typedOutcomesOf, which a feature module does not require), recordOwed(logical, record),
  * marked(err) (the build's stop for a default view), managed() (null unless the table is routed: its managed publication),
  * publishOne(type, id, label) (the build's table publication of one artifact), requireSuccessfulPush (host/push-outcome.js, the build's
  * stop for a push refused by value - handed in, as an engine module takes nothing from scripts/lib), holds (null, or the workspace's
- * record of held tables: { record(logical, ids) }, typed SDK only) }. Answers the ids of the views it updated.
+ * record of held tables: { record(logical, ids) }, typed SDK only), plan() (a table that was there before this run: what may be added to its
+ * views, default-view-additions.js; absent for one this run made, whose views get the whole set) }. Answers the ids of the views it updated.
  */
 async function enrichTableDefaultViews(sdk, logical, cols, run) {
   const { authorViewIds, barrier, defer, typed, recordOwed, marked, managed, publishOne, requireSuccessfulPush } = run;
   if (heldUnsettled(barrier, logical)) return [];
   const label = `default views of ${logical}`;
-  if (!defer && !typed) {
+  const plan = run.plan ? await run.plan() : null;
+  // A save the service refused (a concurrent edit's 412) leaves somebody else's change saved on the view: its table is published no more in this run, as by a halt's clean-up.
+  const settled = (pushed, id) => {
+    try { requireSuccessfulPush(pushed, `default view ${id} of ${logical}`); } catch (error) {
+      if (error.code === 'version-conflict') barrier.block(logical, `default view ${id} of ${logical}, which was changed while this build was writing it`);
+      throw error;
+    }
+  };
+  if (!defer && !typed && !plan) {
     // A table the barrier holds (a routed one among them) is saved without the SDK's publish; the managed publisher publishes a routed one.
     const enrichOpts = barrier.allow(logical, label) ? { excludeViewIds: authorViewIds } : { excludeViewIds: authorViewIds, publish: false };
     let updated;
@@ -81,13 +123,13 @@ async function enrichTableDefaultViews(sdk, logical, cols, run) {
   };
   let record;
   try {
-    record = await sdk.enrichDefaultViews(logical, cols, { excludeViewIds: authorViewIds, publish: false });
-    owe(record);
+    record = plan ? await addToDefaultViews(sdk, logical, cols, plan, { authorViewIds, owe, settled }) : await sdk.enrichDefaultViews(logical, cols, { excludeViewIds: authorViewIds, publish: false });
+    if (!plan) owe(record);
     // A view whose push was REFUSED - the SDK answers a concurrent edit's 412 by value, not with a throw - saved nothing, so it
     // fails the step as any other refused push does, rather than leave the table looking enriched. That is also what lets the CLI
-    // treat a completed publish phase as paying an earlier attempt's debt (`owedPaid`): every attempt that gets past this step has
-    // saved each table's default views again, so it owes, and publishes, the same tables.
-    for (const pushed of record.results || []) requireSuccessfulPush(pushed, `default view ${pushed && pushed.id} of ${logical}`);
+    // treat a completed publish phase as paying an earlier attempt's debt (`owedPaid`): an attempt that gets past this step has
+    // saved each table's default views again, or found them saved and not published (`plan.pending`), so it owes, and publishes, the same tables.
+    for (const pushed of record.results || []) settled(pushed, pushed && pushed.id);
   } catch (err) {
     const partial = partialEnrichment(err);
     owe(partial);
@@ -96,6 +138,7 @@ async function enrichTableDefaultViews(sdk, logical, cols, run) {
   if (!defer) {
     // The publish the eager form would have made: a routed table by the managed publisher, any other one artifact per envelope
     // (the SDK publishes a view's whole table envelope), and none for a table the barrier holds.
+    if (plan && !record.updated.length) return [];
     if (managed) await managed();
     else if (barrier.allow(logical, label)) {
       for (const pending of record.pendingPublish || []) {

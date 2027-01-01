@@ -971,11 +971,11 @@ test('the build recordings reach a cold build, unchanged rebuilds in full and ch
   const end = (name) => endOf('build', name).status;
   assert.deepEqual(outcomes('build', 'cold-representative', /^POST \/EntityDefinitions$/), [204]);
   assert.equal(end('cold-representative'), 0);
-  // A full reapply of an unchanged app creates nothing, and today writes again: the two default views, the form, the sitemap,
+  // A full reapply of an unchanged app creates nothing, and today writes again: the form, the sitemap,
   // the app's components and three publishes (pinned as it is).
   assert.equal(sent('build', 'full-reapply-unchanged', /^POST \/(publishers|solutions|EntityDefinitions|savedqueries|systemforms|appmodules|sitemaps)\b/).length, 0);
   assert.deepEqual(writesOf('build', 'full-reapply-unchanged').map((s) => bare(route(s))).sort(),
-    ['PATCH /savedqueries', 'PATCH /savedqueries', 'PATCH /sitemaps', 'PATCH /systemforms', 'POST /AddAppComponents', 'POST /PublishXml', 'POST /PublishXml', 'POST /PublishXml']);
+    ['PATCH /sitemaps', 'PATCH /systemforms', 'POST /AddAppComponents', 'POST /PublishXml', 'POST /PublishXml', 'POST /PublishXml']);
   assert.equal(end('full-reapply-unchanged'), 0);
   // --changed-only: a cold run records an eligible baseline; the next, the spec unchanged, reads and writes nothing.
   assert.match(stderrOf('build', 'changed-only-cold'), /baseline snapshot ELIGIBLE/);

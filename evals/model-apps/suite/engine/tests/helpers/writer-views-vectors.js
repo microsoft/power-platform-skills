@@ -156,7 +156,7 @@ async function enrichmentRun({ views, makeRunner, createDefaultViewHolds, markGu
   const result = { created: { views: { 'contoso_customer|Customers by city': GUID(21), 'contoso_ticket|Open tickets': GUID(23) }, sameNamedViews: [{ entity: 'contoso_ticket', name: 'Open tickets', key: 'open-a', id: GUID(22) }] } };
   const callInputs = { spec: viewsSpec(), provision: client.provision, opts, apply: true, ports: { stores: { defaultViewHolds: stores }, leases } };
   const attemptState = {
-    createdTables: new Set(['contoso_ticket']), owed: { barrier }, runner, result,
+    createdTables: new Set(['contoso_customer', 'contoso_ticket']), owed: { barrier }, runner, result,
     tablePublication: {
       one: async (type, id, table, label, how) => { out.notes.push(['publishOne', type, id, table, label, plain(how)]); },
       managed: async (tables, how) => { out.notes.push(['publishManaged', plain(tables), plain(how)]); },
