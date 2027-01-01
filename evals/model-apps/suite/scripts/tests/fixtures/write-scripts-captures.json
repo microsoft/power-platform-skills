@@ -1,5 +1,5 @@
 {
-  "about": "What each of the four write scripts' Node side captures, when, and how it calls it, as the scripts did before they ran their work as engine operations. 'import': destructured when the entry is required, so an export replaced afterwards is not the one used. 'first use': read when the run first needs it. 'bare': called as a plain function (a strict function sees this === undefined). 'callback': a function of the caller's, called bare with its own arguments only. scripts/tests/write-scripts-retained-calls.test.js probes every 'import' and 'callback' row.",
+  "about": "What each of the four write scripts' Node side captures, when, and how it calls it, as the scripts did before they ran their work as engine operations. 'import': destructured when the entry is required, so an export replaced afterwards is not the one used. 'first use': read when the run first needs it. 'bare': called as a plain function (a strict function sees this === undefined). 'callback': a function of the caller's, called bare with its own arguments only. scripts/tests/cli/write-scripts-retained-calls.test.js probes every 'import' and 'callback' row.",
   "scripts": {
     "apps.js": {
       "export": "createApp",

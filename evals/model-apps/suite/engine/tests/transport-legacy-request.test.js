@@ -2,7 +2,7 @@
 // engine/transport/legacy-request.js: the `request(opts)` the HTTP client policy sends through, made over an `http` port. These
 // cases hold what it hands the port for a request and what it gives back for each outcome, on a port written here that records
 // each call and answers a scripted outcome. What it does on a real socket, against the older helper, is in
-// scripts/tests/transport-wire-parity.test.js.
+// scripts/tests/hosts/transport-wire-parity.test.js.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

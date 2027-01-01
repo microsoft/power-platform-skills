@@ -212,6 +212,13 @@ function answerIn(failure) {
 /** The status the service answered this failure with, or 0 when it holds no answer (the rule above). */
 const answeredStatusOf = (failure) => (answerIn(failure).answered || { status: 0 }).status;
 
+// Whether a publish ended in a SQL deadlock, governed or not (the publish an app's create makes is not): it may be sent again, and may be live in part.
+function lostDeadlock(failure) {
+  if (classOf(failure) === 'victim') return true;
+  const { answered, history } = answerIn(failure);
+  return answered !== null && history !== null && classify(answered.status, answered.body, answered.res, history, () => NaN) === 'victim';
+}
+
 // Whether a governed publish that failed with `failure` may still have been applied, and so is owed: the customization lock's refusal and
 // every answer that proves nothing. A deadlock victim, a service protection refusal and a definitive refusal take the path they always took.
 const leftOpen = (failure, owner) => !notDispatchedFor(owner, failure) && ['lock', 'unknown'].includes(classOf(failure, owner));
@@ -235,4 +242,4 @@ function provedUnapplied(failure) {
   return (envelope !== null && PROTECTION_CODES.has(envelope.code)) || classify(answered.status, answered.body, answered.res, history, () => NaN) === 'victim';
 }
 
-module.exports = { rule, classOf, answeredStatusOf, leftOpen, lockHeld, provedUnapplied, envelopeOf, LOCK_ADVICE, PUBLISH_RESPONSE, VICTIM_TRAILER };
+module.exports = { rule, classOf, answeredStatusOf, leftOpen, lockHeld, lostDeadlock, provedUnapplied, envelopeOf, LOCK_ADVICE, PUBLISH_RESPONSE, VICTIM_TRAILER };

@@ -231,7 +231,7 @@ const RECORD_SCHEMA = {
   savedquery: { fields: ['savedqueryid', 'name', 'returnedtypecode', 'querytype', 'isdefault', 'isquickfindquery', 'isprivate', 'fetchxml', 'layoutxml', 'statecode', 'statuscode', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description'] },
   systemform: { fields: ['formid', 'formidunique', 'name', 'objecttypecode', 'type', 'formxml', 'isdefault', 'formactivationstate', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description', 'formpresentation', 'istabletenabled', 'uniquename', 'publishedon'] },
   savedqueryvisualization: { fields: ['savedqueryvisualizationid', 'name', 'primaryentitytypecode', 'datadescription', 'presentationdescription', 'isdefault', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description', 'charttype', 'type'] },
-  appmodule: { fields: ['appmoduleid', 'appmoduleidunique', 'name', 'uniquename', 'clienttype', 'ismanaged', 'statecode', 'statuscode', 'componentstate', ...AUDIT], nullable: ['description', 'aiappdescription', 'webresourceid', 'formfactor', 'navigationtype'], navigations: { appmoduleroles_association: 'roles' } },
+  appmodule: { fields: ['appmoduleid', 'appmoduleidunique', 'name', 'uniquename', 'clienttype', 'ismanaged', 'statecode', 'statuscode', 'componentstate', ...AUDIT], nullable: ['description', 'aiappdescription', 'webresourceid', 'formfactor', 'navigationtype', 'publishedon'], navigations: { appmoduleroles_association: 'roles' } },
   appmodulecomponent: { fields: ['appmodulecomponentid', '_appmoduleidunique_value', 'objectid', 'componenttype', 'rootcomponentbehavior', ...AUDIT], nullable: [] },
   sitemap: { fields: ['sitemapid', 'sitemapidunique', 'sitemapname', 'sitemapnameunique', 'sitemapxml', 'ismanaged', 'componentstate', ...AUDIT], nullable: [] },
   webresource: { fields: ['webresourceid', 'name', 'displayname', 'webresourcetype', 'content', 'ismanaged', 'iscustomizable', 'canbedeleted', ...AUDIT], nullable: ['description'] },
@@ -402,6 +402,7 @@ function createLifecycleOrg(options = {}) {
     const info = infoOfSet(row.set);
     if (!info || !info.layered) return;
     if (row.set === 'systemforms' && (Number(row.data.type) === 0 || !legacyForms) && row.publishedVersion !== row.version) row.data.publishedon = publishedStamp();
+    if (row.set === 'appmodules') row.data.publishedon = '2026-10-01T00:00:03Z'; // later than what its create made (live-verified); a fixed value, so that the clock of the forms reads as it did
     // Every row the publish names rotates, changed or not ("it rotates the project's token and EVERY row's", measured for pages; the
     // views and charts of a published table likewise). A form of a table does not: its token moves only when the publish takes a
     // pending saved edit live, to one new value on both reads; the first publish after its create (the creation alone pending) and a
@@ -838,6 +839,10 @@ function createLifecycleOrg(options = {}) {
       delete own[name];
     }
     const data = { ...(CREATE_DEFAULTS[set] ? CREATE_DEFAULTS[set]() : {}), ...coerce(bindLookups(set, own)) };
+    // A Main form created through the Web API returns ClassicForm (0) when
+    // presentation is omitted; the platform-generated Information form is AirForm (1).
+    // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/systemform#BKMK_FormPresentation
+    if (set === 'systemforms' && data.type === 2 && data.formpresentation === undefined) data.formpresentation = 0;
     // A dashboard is a form of no table: the platform stores `objecttypecode` "none" for it.
     if (set === 'systemforms' && Number(data.type) === 0 && !data.objecttypecode) data.objecttypecode = 'none';
     const id = bare(data[info.id] || randomUUID());
