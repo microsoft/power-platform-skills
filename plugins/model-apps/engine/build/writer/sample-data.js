@@ -19,7 +19,12 @@ async function checkUnkeyedSampleRows({ spec, provision, sampleData, has, opts }
   const { createdTables } = opts;
   // The types read of undeclared key columns are kept for the invocation, as the rows it proved are: its retry of the whole build does not read them again.
   const known = opts.sampleKeyTypes instanceof Map ? { types: opts.sampleKeyTypes } : null;
-  return decideUnkeyedSampleRows({ spec, provision, known, seeded: seededOf(opts), made: (logical) => createdTables instanceof Set && createdTables.has(logical), stage: 'run', bindsOf: sampleBinds(spec), whoAmI: opts.whoAmI });
+  try {
+    return await decideUnkeyedSampleRows({ spec, provision, known, seeded: seededOf(opts), made: (logical) => createdTables instanceof Set && createdTables.has(logical), stage: 'run', bindsOf: sampleBinds(spec), whoAmI: opts.whoAmI });
+  } catch (thrown) {
+    if (thrown && typeof thrown === 'object' && Object.isExtensible(thrown)) thrown.beforeWriting = true; // as writer/run.js marks every check it makes before the first write
+    throw thrown;
+  }
 }
 
 // A row to add in an inactive status, which Dataverse refuses, stops the build here too, before anything is written where that is known, and else right before

@@ -17,7 +17,14 @@ function formLayoutKey(form) {
   return `${tableOf(form)}/${lc(formTypeOf(form))}/${lc(form && form.name)}`;
 }
 
+// The File columns that the auto layout of a Quick Create form leaves out (artifact-intent.js refusedOnForm), for the spec gate to name: the maker would look for them there.
+function fileColumnsLeftOut(form, entity) {
+  if (form.formType !== 'QuickCreate' || form.layout === 'explicit' || Array.isArray(form.tabs)) return [];
+  return ((entity && entity.columns) || []).filter((c) => c && c.type === 'File').map((c) => c.schemaName);
+}
+
 module.exports = {
+  fileColumnsLeftOut,
   lc,
   isDeclaredForm,
   tableOf,

@@ -63,7 +63,7 @@ const { validateManagedCommands } = require('./command-reconcile.js');
 const { validateQuickFindSpec } = require('./quick-find.js');
 const { declaredFeatureOn } = require('./declared-features.js');
 const { isDeclaredDashboard, dashboardKey, validateDeclaredDashboard } = require('./dashboard-reconcile.js');
-const { isDeclaredForm, formLayoutKey } = require('./form-layout-reconcile.js');
+const { isDeclaredForm, formLayoutKey, fileColumnsLeftOut } = require('./form-layout-reconcile.js');
 const { validateConfiguration } = require('./configuration-artifacts.js');
 const { validateAppTheme } = require('./app-theme.js');
 const { validateCommandStates } = require('./command-state-contract.js');
@@ -2736,10 +2736,7 @@ function validateFormFieldOptions(f, entityByLower, errors, warnings, unknownKey
     }
   }
 
-  // What the auto layout of a Quick Create form leaves out (artifact-intent.js refusedOnForm), said so that the maker does not look for it there.
-  const files = f.formType === 'QuickCreate' && !explicit ? ((entity && entity.columns) || []).filter((c) => c && c.type === 'File').map((c) => c.schemaName) : [];
-  if (files.length) warnings.push(tag(warnings, 'form.file-column-left-out', [f], `${label}: Dataverse does not take a File column on a Quick Create form, so the generated layout leaves out ${files.join(', ')}. Users add the file on the Main form, once the row is saved.`));
-
+  const files = fileColumnsLeftOut(f, entity); if (files.length) warnings.push(tag(warnings, 'form.file-column-left-out', [f], `${label}: Dataverse does not take a File column on a Quick Create form, so the generated layout leaves out ${files.join(', ')}. Users add the file on the Main form, once the row is saved.`));
   // An explicit layout that names a BigInt column produces a broken control on a live record. It is a
   // warning, not an error: the author asked for it by name and may be pairing it with a custom control.
   if (explicit) {

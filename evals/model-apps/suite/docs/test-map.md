@@ -11,21 +11,21 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1352 stamped files.
+1372 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
-| architecture | 2 | 0 | 56 | 4 | 0 | 62 |
-| build | 316 | 63 | 10 | 39 | 1 | 429 |
+| architecture | 2 | 0 | 58 | 4 | 0 | 64 |
+| build | 322 | 63 | 10 | 39 | 1 | 435 |
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
-| engine-core | 120 | 11 | 8 | 5 | 0 | 144 |
-| features | 121 | 5 | 2 | 10 | 0 | 138 |
+| engine-core | 123 | 11 | 8 | 5 | 0 | 147 |
+| features | 124 | 5 | 2 | 10 | 0 | 141 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 100 | 3 | 0 | 10 | 0 | 113 |
-| hosts | 135 | 4 | 16 | 8 | 0 | 163 |
+| hosts | 136 | 4 | 19 | 9 | 0 | 168 |
 | support | 51 | 4 | 8 | 1 | 0 | 64 |
-| teardown | 36 | 7 | 5 | 2 | 0 | 50 |
+| teardown | 37 | 7 | 5 | 2 | 0 | 51 |
 
 ## By area
 
@@ -53,6 +53,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/architecture/exit-writes-inventory.test.js`
     - `scripts/tests/architecture/fixed-issues-coverage.test.js`
     - `scripts/tests/architecture/localization-reference.test.js`
+    - `scripts/tests/architecture/module-folders.test.js`
     - `scripts/tests/architecture/moved-modules-hosted.test.js`
     - `scripts/tests/architecture/no-tests-in-plugin.test.js`
     - `scripts/tests/architecture/odata-filter-values.test.js`
@@ -63,6 +64,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/architecture/supported-dependencies-docs.test.js`
     - `scripts/tests/architecture/test-stamps.test.js`
     - `scripts/tests/architecture/unattended-skill-contract.test.js`
+    - `scripts/tests/architecture/vendor-notices.test.js`
     - `scripts/tests/architecture/vendor-typescript.test.js`
     - `scripts/tests/architecture/write-authority-graph.test.js`
   - pin
@@ -359,6 +361,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/exact-edit-authority.test.js`
     - `scripts/tests/build/exact-edit-route-lock.test.js`
     - `scripts/tests/build/exact-publish-refused-build.test.js`
+    - `scripts/tests/build/form-content-real-bundle.test.js`
     - `scripts/tests/build/fresh-table-read-lag-real-bundle.test.js`
     - `scripts/tests/build/governed-raw-publish-evidence.test.js`
     - `scripts/tests/build/hardening2-real-bundle.test.js`
@@ -376,6 +379,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/managed-settlement-real-bundle.test.js`
     - `scripts/tests/build/metadata-create-settlement.test.js`
     - `scripts/tests/build/nav-titles-base-language-real-bundle.test.js`
+    - `scripts/tests/build/new-app-publish-deadlock.test.js`
     - `scripts/tests/build/new-metadata-lag-real-bundle.test.js`
     - `scripts/tests/build/new-metadata-write-lag-real-bundle.test.js`
     - `scripts/tests/build/new-metadata-write-lag-route.test.js`
@@ -404,6 +408,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/run-cleanup.test.js`
     - `scripts/tests/build/run-settlements.test.js`
     - `scripts/tests/build/sample-insert-once-real-bundle.test.js`
+    - `scripts/tests/build/save-conflict-rebuild-real-bundle.test.js`
     - `scripts/tests/build/schema-features-real-bundle.test.js`
     - `scripts/tests/build/settlement-capture-moment.test.js`
     - `scripts/tests/build/sitemap-adopt-real-bundle.test.js`
@@ -462,6 +467,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - entry
   - behaviour
     - `scripts/tests/build/app-source-path.test.js`
+    - `scripts/tests/build/apply-sign-in-beside.test.js`
     - `scripts/tests/build/build-bootstrap-today.test.js`
     - `scripts/tests/build/build-entry-copied-claim.test.js`
     - `scripts/tests/build/build-entry-cross-route.test.js`
@@ -476,9 +482,11 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/creates-identity.test.js`
     - `scripts/tests/build/grant-cli-handoff.test.js`
     - `scripts/tests/build/inactive-sample-rows.test.js`
+    - `scripts/tests/build/killed-build-baseline.test.js`
     - `scripts/tests/build/managed-bindings.test.js`
     - `scripts/tests/build/managed-create-batch.test.js`
     - `scripts/tests/build/missing-app-parts.test.js`
+    - `scripts/tests/build/named-rows-once.test.js`
     - `scripts/tests/build/pages-check-route.test.js`
     - `scripts/tests/build/publish-halt-warning.test.js`
     - `scripts/tests/build/sample-key-pass.test.js`
@@ -747,6 +755,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/app-build-bare.test.js`
     - `engine/tests/app-build-grant-admission.test.js`
     - `engine/tests/app-create-bare-v8.test.js`
+    - `engine/tests/app-list-hosted.test.js`
     - `engine/tests/app-list.test.js`
     - `engine/tests/app-plan-bare.test.js`
     - `engine/tests/app-read-op.test.js`
@@ -757,6 +766,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/engine-services.test.js`
     - `engine/tests/entities-provision-bare-v8.test.js`
     - `engine/tests/environment-port-conformance.test.js`
+    - `engine/tests/finding-text.test.js`
     - `engine/tests/managed-contract-ports.test.js`
     - `engine/tests/page-operation-input.test.js`
     - `engine/tests/page-upload-bare-v8-mutants-command.test.js`
@@ -785,6 +795,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/verify-reader-host.test.js`
     - `engine/tests/verify-spec-bare-v8.test.js`
     - `engine/tests/verify-spec-ports.test.js`
+    - `engine/tests/verify-warning-rules.test.js`
     - `engine/tests/write-operations-admission.test.js`
     - `engine/tests/write-ops-bare-v8.test.js`
     - `engine/tests/write-scripts-bare-v8.test.js`
@@ -928,6 +939,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/features/field-security.test.js`
     - `scripts/tests/features/form-caption-sharing.test.js`
     - `scripts/tests/features/form-container-order.test.js`
+    - `scripts/tests/features/form-content-verify.test.js`
     - `scripts/tests/features/form-occupancy.test.js`
     - `scripts/tests/features/form-order-build.test.js`
     - `scripts/tests/features/form-order-spec.test.js`
@@ -943,12 +955,14 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/features/role-grant-approval-keys.test.js`
     - `scripts/tests/features/role-grants.test.js`
     - `scripts/tests/features/role-privileges.test.js`
+    - `scripts/tests/features/save-conflict-facts.test.js`
     - `scripts/tests/features/view-assignment.test.js`
     - `scripts/tests/features/view-key-refusal.test.js`
 - root
   - behaviour
     - `scripts/tests/features/ai-app-features-real-bundle.test.js`
     - `scripts/tests/features/ai-preflight.test.js`
+    - `scripts/tests/features/app-role-link.test.js`
     - `scripts/tests/features/app-roles.test.js`
     - `scripts/tests/features/app-theme-port-lock.test.js`
     - `scripts/tests/features/app-theme-real-bundle.test.js`
@@ -1326,6 +1340,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/run-transport.test.js`
     - `scripts/tests/hosts/auth-token-characterization.test.js`
     - `scripts/tests/hosts/host-node-compose.test.js`
+    - `scripts/tests/hosts/hosting-package-hash-examples.test.js`
     - `scripts/tests/hosts/power-apps-service-client.test.js`
 - root
   - behaviour
@@ -1342,6 +1357,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/hosts/collection-answers.test.js`
     - `scripts/tests/hosts/engine-auth-isolation.test.js`
     - `scripts/tests/hosts/engine-route-parts.test.js`
+    - `scripts/tests/hosts/hosting-package-build.test.js`
     - `scripts/tests/hosts/output-token-real-bundle.test.js`
     - `scripts/tests/hosts/promotion-package-memory.test.js`
     - `scripts/tests/hosts/query-completeness.test.js`
@@ -1356,6 +1372,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - guard
     - `engine/tests/host-signed-reads.test.js`
     - `engine/tests/host-signed-signer.test.js`
+    - `scripts/tests/hosts/hosting-package-cases.test.js`
+    - `scripts/tests/hosts/hosting-package-ports.test.js`
+    - `scripts/tests/hosts/hosting-package-schema.test.js`
   - pin
     - `scripts/tests/hosts/sdk-publication-real-bundle.test.js`
     - `scripts/tests/hosts/upsert-created-real-bundle.test.js`
@@ -1533,6 +1552,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/teardown/teardown-navigation-proof-real-bundle.test.js`
     - `scripts/tests/teardown/teardown-never-published-real-bundle.test.js`
     - `scripts/tests/teardown/teardown-page-readers.test.js`
+    - `scripts/tests/teardown/teardown-plan-hosted.test.js`
     - `scripts/tests/teardown/teardown-rerun-gone-table.test.js`
     - `scripts/tests/teardown/teardown-resume.test.js`
     - `scripts/tests/teardown/teardown-row-summary-removal.test.js`

@@ -445,13 +445,13 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // no stable-identity module.
 // 816 with engine/contract/rule-settlement.js, which that record and verify take a rule's identity from (app-spec.js loads it already), and
 // engine/teardown/rule-delete.js, the re-send of a rule's delete, beside the rest of the teardown - no stable-identity module.
-// 815 with what verify says of the parts on a form: engine/verify/form-content-checks.js, engine/features/forms/form-parts.js (the parts and how they are read) and
+// 819 with what verify says of the parts on a form: engine/verify/form-content-checks.js, engine/features/forms/form-parts.js (the parts and how they are read) and
 // engine/features/forms/form-writes.js (what a build sent for its forms). Lazy edges: the last is taken only by a build that a verify follows - no stable-identity module.
-// 813 with engine/features/tables/named-since.js, which keyed-sample-rows.js (already on the route) asks for rows added before they had a name - no stable-identity module.
-// 817 with the saves that can meet a change made meanwhile: run-save-conflicts.js, which every build sets up; and by lazy edges, taken only when a folder of
+// 820 with engine/features/tables/named-since.js, which keyed-sample-rows.js (already on the route) asks for rows added before they had a name - no stable-identity module.
+// 825 with the saves that can meet a change made meanwhile: run-save-conflicts.js, which every build sets up; and by lazy edges, taken only when a folder of
 // such saves is looked for or there, engine/features/app/save-conflict.js, save-conflict-facts.js, save-conflict-note.js and scripts/host/save-conflicts.js - no
 // stable-identity module.
-const TODAYS_ROUTE = { modules: 816, sha256: '85958d4a4952e25f54a6245d81d455a9cb4dae00066ab1cfd65c90a78a83d857' };
+const TODAYS_ROUTE = { modules: 825, sha256: '968e4b1c3873e311369b7fbd7dd869b24a7fd1cb545d7da94d5a6aa802e53d0b' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

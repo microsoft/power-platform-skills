@@ -69,7 +69,7 @@ const PINS = Object.freeze({
   help: { first: 175, exit: 175 },
   lint: { first: 106, exit: 106 },
   'dry plan': { first: 250, exit: 250 },
-  'dry plan, whole composition': { first: 465, exit: 465 },
+  'dry plan, whole composition': { first: 466, exit: 466 },
   verify: { first: 135, exit: 135 },
   download: { first: 138, exit: 138 },
   'raw request usage': { first: 37, exit: 37 },

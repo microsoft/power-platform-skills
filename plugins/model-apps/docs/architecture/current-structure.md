@@ -11,8 +11,8 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
-| Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 252 | ~26,800 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 765 | ~194,200 |
+| Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 253 | ~27,000 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 788 | ~198,600 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
@@ -23,7 +23,7 @@ orchestration still lives in entry scripts rather than in the engine.
 
 | Folder | Modules | Lines |
 |---|---:|---:|
-| `scripts/host/` | 202 | ~21,000 |
+| `scripts/host/` | 203 | ~21,100 |
 | `scripts/host/build-writer/` | 3 | ~50 |
 | `scripts/host/node/` | 32 | ~5,400 |
 | `scripts/host/node/ports/` | 15 | ~350 |
@@ -81,6 +81,7 @@ its source, so a change here is copied there in the same change.
 - `scripts/resolve-interaction-mode.js`
 - `scripts/vendor/.gitattributes`
 - `scripts/vendor/cds-maker-sdk.core.cjs`
+- `scripts/vendor/cds-maker-sdk.notices.txt`
 - `scripts/vendor/cds-maker-sdk.provenance.json`
 
 ## Every file under scripts/
@@ -91,6 +92,7 @@ else, tracked or new, whatever this doc says.
 | Place | What it holds |
 |---|---|
 | `scripts/*.js` | entry scripts |
+| `scripts/package.json` | says that the modules below are CommonJS, whatever lies above the install |
 | `scripts/playwright-mcp-fullscreen.config.json` | the browser settings `scripts/launch-playwright-mcp.js` reads |
 | `scripts/lib/telemetry/` | telemetry (copied from the repository's shared/telemetry) |
 | `scripts/lib/` | only the files kept at released paths (helpers/released-paths.js) |
@@ -102,34 +104,34 @@ else, tracked or new, whatever this doc says.
 
 | Folder | Tier | Modules | Lines |
 |---|---:|---:|---:|
-| `(root files: the facade)` | top | 15 | ~3,400 |
-| `engine/operations/` | 7 | 44 | ~5,000 |
-| `engine/build/` | 6 | 99 | ~25,200 |
+| `(root files: the facade)` | top | 15 | ~3,500 |
+| `engine/operations/` | 7 | 46 | ~5,300 |
+| `engine/build/` | 6 | 101 | ~25,600 |
 | `engine/data/` | 6 | 7 | ~2,300 |
-| `engine/read/` | 6 | 24 | ~6,200 |
-| `engine/teardown/` | 6 | 15 | ~4,000 |
-| `engine/verify/` | 6 | 27 | ~6,300 |
+| `engine/read/` | 6 | 25 | ~6,300 |
+| `engine/teardown/` | 6 | 20 | ~4,900 |
+| `engine/verify/` | 6 | 28 | ~6,500 |
 | `engine/features/ai/` | 5 | 1 | ~80 |
-| `engine/features/app/` | 5 | 39 | ~11,800 |
+| `engine/features/app/` | 5 | 42 | ~12,300 |
 | `engine/features/charts/` | 5 | 3 | ~550 |
 | `engine/features/commands/` | 5 | 7 | ~2,200 |
 | `engine/features/configuration/` | 5 | 18 | ~11,900 |
 | `engine/features/dashboards/` | 5 | 9 | ~3,400 |
-| `engine/features/forms/` | 5 | 8 | ~3,700 |
+| `engine/features/forms/` | 5 | 10 | ~3,900 |
 | `engine/features/pages/` | 5 | 40 | ~16,200 |
 | `engine/features/process-flows/` | 5 | 9 | ~3,600 |
 | `engine/features/security/` | 5 | 4 | ~540 |
 | `engine/features/solution/` | 5 | 5 | ~1,400 |
-| `engine/features/tables/` | 5 | 28 | ~9,500 |
-| `engine/features/views/` | 5 | 8 | ~1,200 |
+| `engine/features/tables/` | 5 | 30 | ~9,900 |
+| `engine/features/views/` | 5 | 8 | ~1,300 |
 | `engine/features/web-resources/` | 5 | 2 | ~620 |
 | `engine/managed/` | 4 | 54 | ~16,600 |
 | `engine/gates/` | 3 | 41 | ~9,800 |
-| `engine/state/` | 3 | 17 | ~2,800 |
-| `engine/transport/` | 2 | 46 | ~12,200 |
+| `engine/state/` | 3 | 17 | ~2,900 |
+| `engine/transport/` | 2 | 49 | ~12,600 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
-| `engine/contract/` | 0 | 100 | ~19,100 |
+| `engine/contract/` | 0 | 102 | ~19,600 |
 | `engine/ports/` | 0 | 30 | ~5,400 |
 | `engine/support/` | 0 | 48 | ~5,900 |
 | `engine/pages/` | side | 2 | ~70 |
@@ -150,12 +152,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/host/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1088
+- Modules whose require closure reaches the SDK: 58 of 1112
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 856 of 1088.
+- Modules whose require closure reaches no hard I/O built-in: 879 of 1112.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
@@ -167,6 +169,7 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 | `.maker-workspace/last-applied.json` | the spec last applied or downloaded, stamped with its environment and app | `scripts/host/deployed-baseline.js` |
 | `.maker-workspace/apply-snapshot.json` | the identity-bound snapshot a `--changed-only` apply is gated on, written under `apply-snapshot.lock` | `scripts/host/apply-snapshot-store.js` |
 | `<dir>/build-status.json` | a best-effort snapshot of the running build, overwritten each step | `scripts/host/build-journal.js` |
+| `<workspace>/save-conflicts/<type>.<id>.<random>.json` | one save of an app or a default view that the service refused because the row had moved: what the build had read and the copy it could not save; the next build saves only when neither that edit nor the other change would be lost, and removes the record once it has | `scripts/host/save-conflicts.js` |
 | `<workspace>/default-view-holds.json` | per environment, the default views that may hold a write the workspace did not record (newer SDK bundle only); their table is neither enriched nor published, and a teardown stops, until the maker fetches each view with overwrite, reviews it, and removes its entry by hand | `scripts/host/default-view-holds.js` |
 | lease files in the workspace folder | keep two builds of one app from writing at the same time | `scripts/host/app-operation-lease.js` |
 | `~/.power-platform-skills/` | per-user telemetry choice, region cache and local diagnostic mirror | `scripts/lib/telemetry/region/region-cache.js` |

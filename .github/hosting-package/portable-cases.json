@@ -2768,30 +2768,32 @@
     "host"
    ],
    "replies": {
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "35453864-1aaf-4791-85bc-c3b3881df426",
+       "MetadataId": "2ecda98d-435e-42e1-a9de-eada2762b866",
        "LogicalName": "contoso_project",
        "EntitySetName": "contoso_projects",
        "PrimaryIdAttribute": "contoso_projectid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
     ],
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "793f2319-d141-4c21-9b3d-3ad6fa9fbb7f",
+       "MetadataId": "ba2b3704-a440-47c8-a278-7dcaf4582ec3",
        "LogicalName": "contoso_task",
        "EntitySetName": "contoso_tasks",
        "PrimaryIdAttribute": "contoso_taskid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
@@ -2803,7 +2805,7 @@
        "value": [
         {
          "@odata.etag": "W/\"5173\"",
-         "solutionid": "ac8ee83b-a3fc-4ca3-8bbc-3f1530455681",
+         "solutionid": "771cb936-b755-4a60-b558-61299f15518a",
          "uniquename": "ContosoTasks"
         }
        ]
@@ -2826,29 +2828,29 @@
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 35453864-1aaf-4791-85bc-c3b3881df426": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq 2ecda98d-435e-42e1-a9de-eada2762b866": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5174\"",
-         "solutioncomponentid": "c01b660e-4a72-4622-864d-7b539e1ffd78",
-         "objectid": "35453864-1aaf-4791-85bc-c3b3881df426"
+         "solutioncomponentid": "0d884661-bcdb-493c-a11e-8db16c322fc3",
+         "objectid": "2ecda98d-435e-42e1-a9de-eada2762b866"
         }
        ]
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 793f2319-d141-4c21-9b3d-3ad6fa9fbb7f": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq ba2b3704-a440-47c8-a278-7dcaf4582ec3": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5198\"",
-         "solutioncomponentid": "2d97a09a-5d8e-489f-92aa-fc72e9848d01",
-         "objectid": "793f2319-d141-4c21-9b3d-3ad6fa9fbb7f"
+         "solutioncomponentid": "e3fc199f-d0e2-4ea9-86d3-1270c11e707b",
+         "objectid": "ba2b3704-a440-47c8-a278-7dcaf4582ec3"
         }
        ]
       }
@@ -2861,10 +2863,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.PicklistAttributeMetadata",
-         "MetadataId": "d4cb80bb-7370-4f6f-8a37-1bd39db33ace",
+         "MetadataId": "e2d70761-39a1-4cce-96fb-988fd1364fd5",
          "LogicalName": "contoso_tier",
          "OptionSet": {
-          "MetadataId": "2a182132-d332-4804-91d0-0cdd87350e34",
+          "MetadataId": "264e2321-b004-4011-83a5-5e1fdec2fc34",
           "Options": [
            {
             "Value": 100000000,
@@ -2874,7 +2876,7 @@
                "Label": "Gold",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "885e34db-5bbb-4c30-87b9-52647ad71927",
+               "MetadataId": "102fc26c-c465-4125-ac3e-3e9d11af5545",
                "HasChanged": null
               }
              ],
@@ -2882,7 +2884,7 @@
               "Label": "Gold",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "885e34db-5bbb-4c30-87b9-52647ad71927",
+              "MetadataId": "102fc26c-c465-4125-ac3e-3e9d11af5545",
               "HasChanged": null
              }
             },
@@ -2902,7 +2904,7 @@
                "Label": "Silver",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "e870e94e-12fb-49bb-ae23-c3fa9e1fa4d9",
+               "MetadataId": "c864f065-e253-4443-a91b-92d9a0304152",
                "HasChanged": null
               }
              ],
@@ -2910,7 +2912,7 @@
               "Label": "Silver",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "e870e94e-12fb-49bb-ae23-c3fa9e1fa4d9",
+              "MetadataId": "c864f065-e253-4443-a91b-92d9a0304152",
               "HasChanged": null
              }
             },
@@ -2944,10 +2946,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StateAttributeMetadata",
-         "MetadataId": "79840cc6-fcbb-4b9a-8a9f-8b62e578560c",
+         "MetadataId": "5f32c5a4-5b46-4ef3-8abb-1c3735a6c34a",
          "LogicalName": "statecode",
          "OptionSet": {
-          "MetadataId": "97c9c51c-8b0c-4014-aef3-bc069585fc6d",
+          "MetadataId": "76310a6d-ff76-4dd4-8c71-f1907ac62000",
           "Options": [
            {
             "Value": 0,
@@ -2957,7 +2959,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "137c79ba-f858-4b34-b39f-44b24d6e40bc",
+               "MetadataId": "9e6288a6-548e-495e-94a1-1ffabff21860",
                "HasChanged": null
               }
              ],
@@ -2965,7 +2967,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "137c79ba-f858-4b34-b39f-44b24d6e40bc",
+              "MetadataId": "9e6288a6-548e-495e-94a1-1ffabff21860",
               "HasChanged": null
              }
             },
@@ -2986,7 +2988,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "8364d4df-94e9-4c73-b35b-0c1daa3c2d23",
+               "MetadataId": "19c12e32-07ee-4544-98cb-dcf0ff202f95",
                "HasChanged": null
               }
              ],
@@ -2994,7 +2996,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "8364d4df-94e9-4c73-b35b-0c1daa3c2d23",
+              "MetadataId": "19c12e32-07ee-4544-98cb-dcf0ff202f95",
               "HasChanged": null
              }
             },
@@ -3021,10 +3023,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StatusAttributeMetadata",
-         "MetadataId": "acb1b401-b87c-427a-830e-9c81a0df9a47",
+         "MetadataId": "12fc8787-d9e4-4d50-9e80-1ed06925dfaf",
          "LogicalName": "statuscode",
          "OptionSet": {
-          "MetadataId": "16df20e8-6ce4-4975-9443-07b8d85d1204",
+          "MetadataId": "63af239c-5073-4ce3-8dca-3e71c5f88a84",
           "Options": [
            {
             "Value": 1,
@@ -3034,7 +3036,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "a5743c45-4751-44bf-bd41-17c82c4d56e2",
+               "MetadataId": "a3edb714-dde0-4fd8-a4df-d14c1609e7d9",
                "HasChanged": null
               }
              ],
@@ -3042,7 +3044,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "a5743c45-4751-44bf-bd41-17c82c4d56e2",
+              "MetadataId": "a3edb714-dde0-4fd8-a4df-d14c1609e7d9",
               "HasChanged": null
              }
             },
@@ -3063,7 +3065,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "d88cedb5-59e7-4505-aa03-64061aa83673",
+               "MetadataId": "f7a162e9-ba23-4396-99d4-6776ecc2fcbb",
                "HasChanged": null
               }
              ],
@@ -3071,7 +3073,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "d88cedb5-59e7-4505-aa03-64061aa83673",
+              "MetadataId": "f7a162e9-ba23-4396-99d4-6776ecc2fcbb",
               "HasChanged": null
              }
             },
@@ -3114,10 +3116,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StateAttributeMetadata",
-         "MetadataId": "a0204c6c-2ae5-4a14-a95b-5873bdd23fd4",
+         "MetadataId": "6a1029b3-5129-4843-bfed-84c71726072c",
          "LogicalName": "statecode",
          "OptionSet": {
-          "MetadataId": "5206276f-7621-4ee4-aa2e-fe8227555e67",
+          "MetadataId": "47ee3f16-6d82-4208-bd6a-b912080a9d29",
           "Options": [
            {
             "Value": 0,
@@ -3127,7 +3129,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "91804b2e-5922-4615-988f-12515255c278",
+               "MetadataId": "b7087428-6aa0-4649-b713-7d3f0619aef0",
                "HasChanged": null
               }
              ],
@@ -3135,7 +3137,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "91804b2e-5922-4615-988f-12515255c278",
+              "MetadataId": "b7087428-6aa0-4649-b713-7d3f0619aef0",
               "HasChanged": null
              }
             },
@@ -3156,7 +3158,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "feb9a9a4-5ca3-476b-86bb-5ce4d00c6a5d",
+               "MetadataId": "e6e1a02c-975b-4de8-aed4-ad4100f3d1ba",
                "HasChanged": null
               }
              ],
@@ -3164,7 +3166,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "feb9a9a4-5ca3-476b-86bb-5ce4d00c6a5d",
+              "MetadataId": "e6e1a02c-975b-4de8-aed4-ad4100f3d1ba",
               "HasChanged": null
              }
             },
@@ -3191,10 +3193,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StatusAttributeMetadata",
-         "MetadataId": "c918c84c-f2d2-49ee-8ffe-132ed7a96ce0",
+         "MetadataId": "fdc92747-4e16-4594-9501-b8f854a2dd6f",
          "LogicalName": "statuscode",
          "OptionSet": {
-          "MetadataId": "37e9d13c-c202-48a9-99f8-7aead2ed161b",
+          "MetadataId": "ec7bf84b-ae94-4503-b28b-94d0a2d2d5e6",
           "Options": [
            {
             "Value": 1,
@@ -3204,7 +3206,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "071affec-7a62-411e-ab95-3059bf719793",
+               "MetadataId": "1d66e2a4-fbe9-4532-a49b-2b2396d17751",
                "HasChanged": null
               }
              ],
@@ -3212,7 +3214,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "071affec-7a62-411e-ab95-3059bf719793",
+              "MetadataId": "1d66e2a4-fbe9-4532-a49b-2b2396d17751",
               "HasChanged": null
              }
             },
@@ -3233,7 +3235,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "941f04aa-e267-4e26-b1da-ef85a646544f",
+               "MetadataId": "aa0389eb-0ba1-4f47-b55c-d9df7c83b310",
                "HasChanged": null
               }
              ],
@@ -3241,7 +3243,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "941f04aa-e267-4e26-b1da-ef85a646544f",
+              "MetadataId": "aa0389eb-0ba1-4f47-b55c-d9df7c83b310",
               "HasChanged": null
              }
             },
@@ -3304,7 +3306,7 @@
       "tables": [
        {
         "table": "contoso_project",
-        "tableId": "35453864-1aaf-4791-85bc-c3b3881df426",
+        "tableId": "2ecda98d-435e-42e1-a9de-eada2762b866",
         "entitySet": "contoso_projects",
         "owner": "app",
         "key": "contoso_name",
@@ -3320,6 +3322,7 @@
           "row": 0,
           "state": "missing",
           "key": "Alpha",
+          "renamed": "adopt",
           "send": {
            "contoso_name": "Alpha",
            "contoso_tier": 100000000
@@ -3330,7 +3333,7 @@
        },
        {
         "table": "contoso_task",
-        "tableId": "793f2319-d141-4c21-9b3d-3ad6fa9fbb7f",
+        "tableId": "ba2b3704-a440-47c8-a278-7dcaf4582ec3",
         "entitySet": "contoso_tasks",
         "owner": "app",
         "key": "contoso_name",
@@ -3340,6 +3343,7 @@
           "row": 0,
           "state": "missing",
           "key": "Zürich",
+          "renamed": "adopt",
           "send": {
            "contoso_name": "Zürich",
            "contoso_note": "it's"
@@ -3364,16 +3368,16 @@
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
     "GET /api/data/v9.0/contoso_projects?$select=contoso_projectid,contoso_name&$filter=contoso_name%20eq%20'Alpha'",
     "GET /api/data/v9.0/contoso_tasks?$select=contoso_taskid,contoso_name&$filter=contoso_name%20eq%20'Z%C3%BCrich'",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 35453864-1aaf-4791-85bc-c3b3881df426",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 793f2319-d141-4c21-9b3d-3ad6fa9fbb7f",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq 2ecda98d-435e-42e1-a9de-eada2762b866",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq ba2b3704-a440-47c8-a278-7dcaf4582ec3",
     "GET /api/data/v9.0/solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoTasks'"
    ]
   },
@@ -3490,30 +3494,32 @@
     "host"
    ],
    "replies": {
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "b0936d04-9e21-4800-9562-c94c3776431c",
+       "MetadataId": "b8b61ccb-d286-41df-96d4-2eb9df3f7d95",
        "LogicalName": "contoso_project",
        "EntitySetName": "contoso_projects",
        "PrimaryIdAttribute": "contoso_projectid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
     ],
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "e970f482-4928-4c69-a420-73ea7cae8e7a",
+       "MetadataId": "35d0a1ef-0f80-408f-ad14-612ba6ca576c",
        "LogicalName": "contoso_task",
        "EntitySetName": "contoso_tasks",
        "PrimaryIdAttribute": "contoso_taskid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
@@ -3525,7 +3531,7 @@
        "value": [
         {
          "@odata.etag": "W/\"5173\"",
-         "solutionid": "07b361a7-93ae-4d4a-8a3e-c96f3163e0d1",
+         "solutionid": "dc084a5c-87bb-4bc7-add8-f3def9e890d1",
          "uniquename": "ContosoTasks"
         }
        ]
@@ -3539,7 +3545,7 @@
        "value": [
         {
          "@odata.etag": "W/\"5223\"",
-         "contoso_projectid": "68353774-48f4-454a-94ab-0cfec45c48a3",
+         "contoso_projectid": "c27439db-9cf9-8830-b346-cc6cd3b4b958",
          "contoso_name": "Alpha"
         }
        ]
@@ -3554,29 +3560,29 @@
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 07b361a7-93ae-4d4a-8a3e-c96f3163e0d1 and componenttype eq 1 and objectid eq b0936d04-9e21-4800-9562-c94c3776431c": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq dc084a5c-87bb-4bc7-add8-f3def9e890d1 and componenttype eq 1 and objectid eq b8b61ccb-d286-41df-96d4-2eb9df3f7d95": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5174\"",
-         "solutioncomponentid": "85c8f501-abd3-4745-8b31-cbc26c11593c",
-         "objectid": "b0936d04-9e21-4800-9562-c94c3776431c"
+         "solutioncomponentid": "937498b7-725d-4fd9-af09-318b671062dc",
+         "objectid": "b8b61ccb-d286-41df-96d4-2eb9df3f7d95"
         }
        ]
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 07b361a7-93ae-4d4a-8a3e-c96f3163e0d1 and componenttype eq 1 and objectid eq e970f482-4928-4c69-a420-73ea7cae8e7a": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq dc084a5c-87bb-4bc7-add8-f3def9e890d1 and componenttype eq 1 and objectid eq 35d0a1ef-0f80-408f-ad14-612ba6ca576c": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5198\"",
-         "solutioncomponentid": "1774be4e-5508-4a94-93d1-d94d7ee49b29",
-         "objectid": "e970f482-4928-4c69-a420-73ea7cae8e7a"
+         "solutioncomponentid": "7ecdb339-2005-44dd-83d1-a18ac2472d5f",
+         "objectid": "35d0a1ef-0f80-408f-ad14-612ba6ca576c"
         }
        ]
       }
@@ -3605,10 +3611,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StateAttributeMetadata",
-         "MetadataId": "04d5a1b8-4332-499e-b86c-cd494d039c9d",
+         "MetadataId": "97500903-27a3-4d44-9c17-6d3d8539db71",
          "LogicalName": "statecode",
          "OptionSet": {
-          "MetadataId": "ef639ee3-fd51-4e81-9eb6-d1c7f8e0a07b",
+          "MetadataId": "c164d2c4-0323-4cd7-b6c9-dee7823298f6",
           "Options": [
            {
             "Value": 0,
@@ -3618,7 +3624,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "8c4d030c-179f-4f4d-885f-436dc76982f1",
+               "MetadataId": "25e3803a-409d-42f5-836a-69e28fcc485e",
                "HasChanged": null
               }
              ],
@@ -3626,7 +3632,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "8c4d030c-179f-4f4d-885f-436dc76982f1",
+              "MetadataId": "25e3803a-409d-42f5-836a-69e28fcc485e",
               "HasChanged": null
              }
             },
@@ -3647,7 +3653,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "c57f02da-3057-422b-8843-b90abea77323",
+               "MetadataId": "70ce611c-ff78-4d1c-a58d-feb2a874b220",
                "HasChanged": null
               }
              ],
@@ -3655,7 +3661,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "c57f02da-3057-422b-8843-b90abea77323",
+              "MetadataId": "70ce611c-ff78-4d1c-a58d-feb2a874b220",
               "HasChanged": null
              }
             },
@@ -3682,10 +3688,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StatusAttributeMetadata",
-         "MetadataId": "59cac330-4209-4b7c-9f9c-98cfc55efb06",
+         "MetadataId": "a2b2c4c9-2fe4-4d17-815c-355713b76868",
          "LogicalName": "statuscode",
          "OptionSet": {
-          "MetadataId": "3f91a6c7-380f-4a84-8e3d-69b3da82a9b0",
+          "MetadataId": "b5e6c154-45b3-42a3-a143-2b0df3197ca6",
           "Options": [
            {
             "Value": 1,
@@ -3695,7 +3701,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "02648012-c6e0-4fec-8fe8-ab66863abbb9",
+               "MetadataId": "dd85576f-a237-4472-8920-5f6c53a22e22",
                "HasChanged": null
               }
              ],
@@ -3703,7 +3709,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "02648012-c6e0-4fec-8fe8-ab66863abbb9",
+              "MetadataId": "dd85576f-a237-4472-8920-5f6c53a22e22",
               "HasChanged": null
              }
             },
@@ -3724,7 +3730,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "0a1e5d25-752c-493c-9742-ef6edae42ea2",
+               "MetadataId": "7e5010e7-06b5-4575-8c11-16e11a7a15fb",
                "HasChanged": null
               }
              ],
@@ -3732,7 +3738,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "0a1e5d25-752c-493c-9742-ef6edae42ea2",
+              "MetadataId": "7e5010e7-06b5-4575-8c11-16e11a7a15fb",
               "HasChanged": null
              }
             },
@@ -3795,7 +3801,7 @@
       "tables": [
        {
         "table": "contoso_project",
-        "tableId": "b0936d04-9e21-4800-9562-c94c3776431c",
+        "tableId": "b8b61ccb-d286-41df-96d4-2eb9df3f7d95",
         "entitySet": "contoso_projects",
         "owner": "app",
         "key": "contoso_name",
@@ -3805,13 +3811,13 @@
           "row": 0,
           "state": "present",
           "key": "Alpha",
-          "id": "68353774-48f4-454a-94ab-0cfec45c48a3"
+          "id": "c27439db-9cf9-8830-b346-cc6cd3b4b958"
          }
         ]
        },
        {
         "table": "contoso_task",
-        "tableId": "e970f482-4928-4c69-a420-73ea7cae8e7a",
+        "tableId": "35d0a1ef-0f80-408f-ad14-612ba6ca576c",
         "entitySet": "contoso_tasks",
         "owner": "app",
         "key": "contoso_name",
@@ -3821,6 +3827,7 @@
           "row": 0,
           "state": "missing",
           "key": "Zürich",
+          "renamed": "adopt",
           "send": {
            "contoso_name": "Zürich",
            "contoso_note": "it's"
@@ -3841,16 +3848,16 @@
     "warnings": []
    },
    "sends": [
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
     "GET /api/data/v9.0/contoso_projects?$select=contoso_projectid,contoso_name&$filter=contoso_name%20eq%20'Alpha'",
     "GET /api/data/v9.0/contoso_tasks?$select=contoso_taskid,contoso_name&$filter=contoso_name%20eq%20'Z%C3%BCrich'",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 07b361a7-93ae-4d4a-8a3e-c96f3163e0d1 and componenttype eq 1 and objectid eq b0936d04-9e21-4800-9562-c94c3776431c",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 07b361a7-93ae-4d4a-8a3e-c96f3163e0d1 and componenttype eq 1 and objectid eq e970f482-4928-4c69-a420-73ea7cae8e7a",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq dc084a5c-87bb-4bc7-add8-f3def9e890d1 and componenttype eq 1 and objectid eq 35d0a1ef-0f80-408f-ad14-612ba6ca576c",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq dc084a5c-87bb-4bc7-add8-f3def9e890d1 and componenttype eq 1 and objectid eq b8b61ccb-d286-41df-96d4-2eb9df3f7d95",
     "GET /api/data/v9.0/solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoTasks'"
    ]
   },
@@ -3967,30 +3974,32 @@
     "host"
    ],
    "replies": {
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "33e9152f-84e3-4190-b8db-d831bb577ad7",
+       "MetadataId": "8e8a3bdd-038f-4f9b-85e2-ff7b333ced23",
        "LogicalName": "contoso_project",
        "EntitySetName": "contoso_projects",
        "PrimaryIdAttribute": "contoso_projectid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
     ],
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "04a82998-d715-4089-8c3b-b059677aa095",
+       "MetadataId": "e293aa88-5dae-4ec5-bdee-71a8ec30f897",
        "LogicalName": "contoso_task",
        "EntitySetName": "contoso_tasks",
        "PrimaryIdAttribute": "contoso_taskid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
@@ -4002,7 +4011,7 @@
        "value": [
         {
          "@odata.etag": "W/\"5173\"",
-         "solutionid": "4c4a636f-4383-408e-bc05-ac0ae361c5f0",
+         "solutionid": "01483626-af67-4d65-b45f-cb1262b1d76f",
          "uniquename": "ContosoTasks"
         }
        ]
@@ -4016,7 +4025,7 @@
        "value": [
         {
          "@odata.etag": "W/\"5223\"",
-         "contoso_projectid": "67538531-b45f-4b78-96ad-ed830c43c352",
+         "contoso_projectid": "c36e1297-9b9e-883c-b264-9343a38a5576",
          "contoso_name": "Alpha"
         }
        ]
@@ -4030,36 +4039,36 @@
        "value": [
         {
          "@odata.etag": "W/\"5224\"",
-         "contoso_taskid": "fcb62708-9261-4c76-9d25-e52460b6df9e",
+         "contoso_taskid": "a87177d7-3919-8200-ac5a-52b105afc1df",
          "contoso_name": "Zürich"
         }
        ]
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 4c4a636f-4383-408e-bc05-ac0ae361c5f0 and componenttype eq 1 and objectid eq 33e9152f-84e3-4190-b8db-d831bb577ad7": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 01483626-af67-4d65-b45f-cb1262b1d76f and componenttype eq 1 and objectid eq 8e8a3bdd-038f-4f9b-85e2-ff7b333ced23": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5174\"",
-         "solutioncomponentid": "37954441-9af2-453d-8086-badce27b6ef7",
-         "objectid": "33e9152f-84e3-4190-b8db-d831bb577ad7"
+         "solutioncomponentid": "51e3eda6-9a68-457b-96e6-0f08d265af68",
+         "objectid": "8e8a3bdd-038f-4f9b-85e2-ff7b333ced23"
         }
        ]
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 4c4a636f-4383-408e-bc05-ac0ae361c5f0 and componenttype eq 1 and objectid eq 04a82998-d715-4089-8c3b-b059677aa095": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 01483626-af67-4d65-b45f-cb1262b1d76f and componenttype eq 1 and objectid eq e293aa88-5dae-4ec5-bdee-71a8ec30f897": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5198\"",
-         "solutioncomponentid": "0d563498-b589-472f-9794-614c69ba25a6",
-         "objectid": "04a82998-d715-4089-8c3b-b059677aa095"
+         "solutioncomponentid": "3d9cd96d-17d8-4a87-9437-58f3468896d9",
+         "objectid": "e293aa88-5dae-4ec5-bdee-71a8ec30f897"
         }
        ]
       }
@@ -4105,12 +4114,12 @@
     "warnings": []
    },
    "sends": [
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
     "GET /api/data/v9.0/contoso_projects?$select=contoso_projectid,contoso_name&$filter=contoso_name%20eq%20'Alpha'",
     "GET /api/data/v9.0/contoso_tasks?$select=contoso_taskid,contoso_name&$filter=contoso_name%20eq%20'Z%C3%BCrich'",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 4c4a636f-4383-408e-bc05-ac0ae361c5f0 and componenttype eq 1 and objectid eq 04a82998-d715-4089-8c3b-b059677aa095",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 4c4a636f-4383-408e-bc05-ac0ae361c5f0 and componenttype eq 1 and objectid eq 33e9152f-84e3-4190-b8db-d831bb577ad7",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 01483626-af67-4d65-b45f-cb1262b1d76f and componenttype eq 1 and objectid eq 8e8a3bdd-038f-4f9b-85e2-ff7b333ced23",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 01483626-af67-4d65-b45f-cb1262b1d76f and componenttype eq 1 and objectid eq e293aa88-5dae-4ec5-bdee-71a8ec30f897",
     "GET /api/data/v9.0/solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoTasks'"
    ]
   },
@@ -4235,30 +4244,32 @@
     "host"
    ],
    "replies": {
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "bc076363-13ad-4bcf-975a-241dc71abb1a",
+       "MetadataId": "35e3d17e-8d5e-4eb5-8ea0-152c39a7be30",
        "LogicalName": "contoso_project",
        "EntitySetName": "contoso_projects",
        "PrimaryIdAttribute": "contoso_projectid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
     ],
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "f274c932-2697-4d03-aa29-09c2356b4f51",
+       "MetadataId": "9eab7330-d280-487b-9790-8dff0ff826f4",
        "LogicalName": "contoso_task",
        "EntitySetName": "contoso_tasks",
        "PrimaryIdAttribute": "contoso_taskid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
@@ -4270,7 +4281,7 @@
        "value": [
         {
          "@odata.etag": "W/\"5173\"",
-         "solutionid": "2a26a027-fd38-490f-a974-ac78b0c83e74",
+         "solutionid": "0ebacf82-6a84-4297-9629-7555971c79fb",
          "uniquename": "ContosoTasks"
         }
        ]
@@ -4284,10 +4295,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.PicklistAttributeMetadata",
-         "MetadataId": "17dddbb0-a616-42f2-a8d5-2205fe32ba2c",
+         "MetadataId": "e6efcc18-5e6d-44b0-9db4-ca872263b471",
          "LogicalName": "contoso_tier",
          "OptionSet": {
-          "MetadataId": "a4ea99e2-b8a1-491a-9960-4d0457dc465c",
+          "MetadataId": "ad14e727-789f-4c5a-ab00-15a5e18dedfb",
           "Options": [
            {
             "Value": 100000000,
@@ -4297,7 +4308,7 @@
                "Label": "Gold",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "b0ef5d2e-dd4a-40a8-8b70-e187e811e8a6",
+               "MetadataId": "d1301fa2-d26c-4b35-9626-f0d43f3294c8",
                "HasChanged": null
               }
              ],
@@ -4305,7 +4316,7 @@
               "Label": "Gold",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "b0ef5d2e-dd4a-40a8-8b70-e187e811e8a6",
+              "MetadataId": "d1301fa2-d26c-4b35-9626-f0d43f3294c8",
               "HasChanged": null
              }
             },
@@ -4325,7 +4336,7 @@
                "Label": "Silver",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "89f8f341-965c-434d-943a-51e5c245e762",
+               "MetadataId": "9268ffab-9a5b-4b7c-88fb-d42134a02534",
                "HasChanged": null
               }
              ],
@@ -4333,7 +4344,7 @@
               "Label": "Silver",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "89f8f341-965c-434d-943a-51e5c245e762",
+              "MetadataId": "9268ffab-9a5b-4b7c-88fb-d42134a02534",
               "HasChanged": null
              }
             },
@@ -4367,10 +4378,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StateAttributeMetadata",
-         "MetadataId": "2ae42447-02ec-4a51-b2cb-458e2417824c",
+         "MetadataId": "82036dfe-a225-413d-af1f-87c79182fcde",
          "LogicalName": "statecode",
          "OptionSet": {
-          "MetadataId": "8cef8d5e-7cd2-41cb-afee-2902b65359a0",
+          "MetadataId": "33ca7665-55a3-4421-9042-4df7a8778a47",
           "Options": [
            {
             "Value": 0,
@@ -4380,7 +4391,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "9295d04c-bf7a-4864-bba8-ff37630b2647",
+               "MetadataId": "893a5547-5f77-4bc6-9015-483be414a048",
                "HasChanged": null
               }
              ],
@@ -4388,7 +4399,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "9295d04c-bf7a-4864-bba8-ff37630b2647",
+              "MetadataId": "893a5547-5f77-4bc6-9015-483be414a048",
               "HasChanged": null
              }
             },
@@ -4409,7 +4420,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "fea37f1d-6149-453d-8917-0114875bb885",
+               "MetadataId": "98d6b910-e0e5-42c6-bd63-c8e02003483f",
                "HasChanged": null
               }
              ],
@@ -4417,7 +4428,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "fea37f1d-6149-453d-8917-0114875bb885",
+              "MetadataId": "98d6b910-e0e5-42c6-bd63-c8e02003483f",
               "HasChanged": null
              }
             },
@@ -4444,10 +4455,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StatusAttributeMetadata",
-         "MetadataId": "1d7df762-cb6d-4b7e-9da3-cd54088fc7d4",
+         "MetadataId": "766887e0-6d4f-4c26-a6da-27c034229542",
          "LogicalName": "statuscode",
          "OptionSet": {
-          "MetadataId": "2f02883c-fdc2-4f68-b31b-4dd5ff1cd960",
+          "MetadataId": "ad919441-83c5-4cc2-8bad-415195f69041",
           "Options": [
            {
             "Value": 1,
@@ -4457,7 +4468,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "bd3b66d7-a0f7-46d9-ac72-b29c5acc8e6e",
+               "MetadataId": "056653d2-dd6f-49b1-9dfc-47833c5231e2",
                "HasChanged": null
               }
              ],
@@ -4465,7 +4476,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "bd3b66d7-a0f7-46d9-ac72-b29c5acc8e6e",
+              "MetadataId": "056653d2-dd6f-49b1-9dfc-47833c5231e2",
               "HasChanged": null
              }
             },
@@ -4486,7 +4497,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "478857e2-e251-4c46-8070-a8e92952bf05",
+               "MetadataId": "d62fa843-51bb-4312-bc1b-b14b2f6d9f38",
                "HasChanged": null
               }
              ],
@@ -4494,7 +4505,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "478857e2-e251-4c46-8070-a8e92952bf05",
+              "MetadataId": "d62fa843-51bb-4312-bc1b-b14b2f6d9f38",
               "HasChanged": null
              }
             },
@@ -4515,7 +4526,7 @@
                "Label": "In Review",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "93acadcd-c343-4805-ad96-5e7d462d73bc",
+               "MetadataId": "dccd86be-44d7-448d-a00b-76cfd4e14456",
                "HasChanged": null
               }
              ],
@@ -4523,7 +4534,7 @@
               "Label": "In Review",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "93acadcd-c343-4805-ad96-5e7d462d73bc",
+              "MetadataId": "dccd86be-44d7-448d-a00b-76cfd4e14456",
               "HasChanged": null
              }
             },
@@ -4559,29 +4570,29 @@
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 2a26a027-fd38-490f-a974-ac78b0c83e74 and componenttype eq 1 and objectid eq bc076363-13ad-4bcf-975a-241dc71abb1a": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 0ebacf82-6a84-4297-9629-7555971c79fb and componenttype eq 1 and objectid eq 35e3d17e-8d5e-4eb5-8ea0-152c39a7be30": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5174\"",
-         "solutioncomponentid": "db7cab6b-222f-4c03-9061-1844e7216516",
-         "objectid": "bc076363-13ad-4bcf-975a-241dc71abb1a"
+         "solutioncomponentid": "825495d5-c7b1-4cdc-b8b9-5b71ffa7e9e9",
+         "objectid": "35e3d17e-8d5e-4eb5-8ea0-152c39a7be30"
         }
        ]
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 2a26a027-fd38-490f-a974-ac78b0c83e74 and componenttype eq 1 and objectid eq f274c932-2697-4d03-aa29-09c2356b4f51": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 0ebacf82-6a84-4297-9629-7555971c79fb and componenttype eq 1 and objectid eq 9eab7330-d280-487b-9790-8dff0ff826f4": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5198\"",
-         "solutioncomponentid": "7ab7b26a-5884-48d6-9d32-18ea08cb8593",
-         "objectid": "f274c932-2697-4d03-aa29-09c2356b4f51"
+         "solutioncomponentid": "59856018-840e-4e8c-a69d-4b5195774d3e",
+         "objectid": "9eab7330-d280-487b-9790-8dff0ff826f4"
         }
        ]
       }
@@ -4610,10 +4621,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StateAttributeMetadata",
-         "MetadataId": "ee6429bc-3ad6-457e-9207-fa750e798b3c",
+         "MetadataId": "f0fcaa08-25f4-4d97-90f6-25f662349233",
          "LogicalName": "statecode",
          "OptionSet": {
-          "MetadataId": "e2c0651b-d0ae-4037-a0d1-24de87ec031b",
+          "MetadataId": "652f79ff-705a-4733-85d1-eaf05b6e41a0",
           "Options": [
            {
             "Value": 0,
@@ -4623,7 +4634,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "4e9e7647-b78d-4cc3-a457-9578152975bd",
+               "MetadataId": "fd8a5747-33a7-49fa-ae1e-2c331a24041a",
                "HasChanged": null
               }
              ],
@@ -4631,7 +4642,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "4e9e7647-b78d-4cc3-a457-9578152975bd",
+              "MetadataId": "fd8a5747-33a7-49fa-ae1e-2c331a24041a",
               "HasChanged": null
              }
             },
@@ -4652,7 +4663,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "05ff9f60-0c3b-4afc-9756-9648a8bcb395",
+               "MetadataId": "d822c006-969d-445b-87ad-617b28c6e3ee",
                "HasChanged": null
               }
              ],
@@ -4660,7 +4671,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "05ff9f60-0c3b-4afc-9756-9648a8bcb395",
+              "MetadataId": "d822c006-969d-445b-87ad-617b28c6e3ee",
               "HasChanged": null
              }
             },
@@ -4687,10 +4698,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StatusAttributeMetadata",
-         "MetadataId": "e24e3593-9058-431a-85c7-b2ce291a30fc",
+         "MetadataId": "87353291-a365-45ff-97b5-b74ccd83f7e1",
          "LogicalName": "statuscode",
          "OptionSet": {
-          "MetadataId": "7672fc17-2d75-42f9-8d42-eae25f9cf69e",
+          "MetadataId": "d89f983d-934c-4857-9b60-c8e5b3af9f8a",
           "Options": [
            {
             "Value": 1,
@@ -4700,7 +4711,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "f804c582-d2d5-4042-9857-d026d2e3f3e7",
+               "MetadataId": "60726f7d-11f7-464a-a24b-f4f6f985425e",
                "HasChanged": null
               }
              ],
@@ -4708,7 +4719,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "f804c582-d2d5-4042-9857-d026d2e3f3e7",
+              "MetadataId": "60726f7d-11f7-464a-a24b-f4f6f985425e",
               "HasChanged": null
              }
             },
@@ -4729,7 +4740,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "ff389241-8586-43da-a3f3-3eb7e815d40d",
+               "MetadataId": "0d2c9230-6db7-4765-8c0f-6d96efebd34c",
                "HasChanged": null
               }
              ],
@@ -4737,7 +4748,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "ff389241-8586-43da-a3f3-3eb7e815d40d",
+              "MetadataId": "0d2c9230-6db7-4765-8c0f-6d96efebd34c",
               "HasChanged": null
              }
             },
@@ -4814,7 +4825,7 @@
       "tables": [
        {
         "table": "contoso_project",
-        "tableId": "bc076363-13ad-4bcf-975a-241dc71abb1a",
+        "tableId": "35e3d17e-8d5e-4eb5-8ea0-152c39a7be30",
         "entitySet": "contoso_projects",
         "owner": "app",
         "key": "contoso_name",
@@ -4849,6 +4860,7 @@
           "row": 0,
           "state": "missing",
           "key": "Alpha",
+          "renamed": "adopt",
           "send": {
            "contoso_name": "Alpha",
            "contoso_tier": 100000000,
@@ -4861,7 +4873,7 @@
        },
        {
         "table": "contoso_task",
-        "tableId": "f274c932-2697-4d03-aa29-09c2356b4f51",
+        "tableId": "9eab7330-d280-487b-9790-8dff0ff826f4",
         "entitySet": "contoso_tasks",
         "owner": "app",
         "key": "contoso_name",
@@ -4871,6 +4883,7 @@
           "row": 0,
           "state": "missing",
           "key": "Zürich",
+          "renamed": "adopt",
           "send": {
            "contoso_name": "Zürich",
            "contoso_note": "it's"
@@ -4895,16 +4908,16 @@
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
     "GET /api/data/v9.0/contoso_projects?$select=contoso_projectid,contoso_name&$filter=contoso_name%20eq%20'Alpha'",
     "GET /api/data/v9.0/contoso_tasks?$select=contoso_taskid,contoso_name&$filter=contoso_name%20eq%20'Z%C3%BCrich'",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 2a26a027-fd38-490f-a974-ac78b0c83e74 and componenttype eq 1 and objectid eq bc076363-13ad-4bcf-975a-241dc71abb1a",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 2a26a027-fd38-490f-a974-ac78b0c83e74 and componenttype eq 1 and objectid eq f274c932-2697-4d03-aa29-09c2356b4f51",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 0ebacf82-6a84-4297-9629-7555971c79fb and componenttype eq 1 and objectid eq 35e3d17e-8d5e-4eb5-8ea0-152c39a7be30",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 0ebacf82-6a84-4297-9629-7555971c79fb and componenttype eq 1 and objectid eq 9eab7330-d280-487b-9790-8dff0ff826f4",
     "GET /api/data/v9.0/solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoTasks'"
    ]
   },
@@ -5028,30 +5041,32 @@
     "host"
    ],
    "replies": {
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "35453864-1aaf-4791-85bc-c3b3881df426",
+       "MetadataId": "2ecda98d-435e-42e1-a9de-eada2762b866",
        "LogicalName": "contoso_project",
        "EntitySetName": "contoso_projects",
        "PrimaryIdAttribute": "contoso_projectid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
     ],
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "793f2319-d141-4c21-9b3d-3ad6fa9fbb7f",
+       "MetadataId": "ba2b3704-a440-47c8-a278-7dcaf4582ec3",
        "LogicalName": "contoso_task",
        "EntitySetName": "contoso_tasks",
        "PrimaryIdAttribute": "contoso_taskid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
@@ -5063,7 +5078,7 @@
        "value": [
         {
          "@odata.etag": "W/\"5173\"",
-         "solutionid": "ac8ee83b-a3fc-4ca3-8bbc-3f1530455681",
+         "solutionid": "771cb936-b755-4a60-b558-61299f15518a",
          "uniquename": "ContosoTasks"
         }
        ]
@@ -5077,10 +5092,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.PicklistAttributeMetadata",
-         "MetadataId": "d4cb80bb-7370-4f6f-8a37-1bd39db33ace",
+         "MetadataId": "e2d70761-39a1-4cce-96fb-988fd1364fd5",
          "LogicalName": "contoso_tier",
          "OptionSet": {
-          "MetadataId": "2a182132-d332-4804-91d0-0cdd87350e34",
+          "MetadataId": "264e2321-b004-4011-83a5-5e1fdec2fc34",
           "Options": [
            {
             "Value": 100000000,
@@ -5090,7 +5105,7 @@
                "Label": "Gold",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "885e34db-5bbb-4c30-87b9-52647ad71927",
+               "MetadataId": "102fc26c-c465-4125-ac3e-3e9d11af5545",
                "HasChanged": null
               }
              ],
@@ -5098,7 +5113,7 @@
               "Label": "Gold",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "885e34db-5bbb-4c30-87b9-52647ad71927",
+              "MetadataId": "102fc26c-c465-4125-ac3e-3e9d11af5545",
               "HasChanged": null
              }
             },
@@ -5118,7 +5133,7 @@
                "Label": "Silver",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "e870e94e-12fb-49bb-ae23-c3fa9e1fa4d9",
+               "MetadataId": "c864f065-e253-4443-a91b-92d9a0304152",
                "HasChanged": null
               }
              ],
@@ -5126,7 +5141,7 @@
               "Label": "Silver",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "e870e94e-12fb-49bb-ae23-c3fa9e1fa4d9",
+              "MetadataId": "c864f065-e253-4443-a91b-92d9a0304152",
               "HasChanged": null
              }
             },
@@ -5160,10 +5175,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StateAttributeMetadata",
-         "MetadataId": "79840cc6-fcbb-4b9a-8a9f-8b62e578560c",
+         "MetadataId": "5f32c5a4-5b46-4ef3-8abb-1c3735a6c34a",
          "LogicalName": "statecode",
          "OptionSet": {
-          "MetadataId": "97c9c51c-8b0c-4014-aef3-bc069585fc6d",
+          "MetadataId": "76310a6d-ff76-4dd4-8c71-f1907ac62000",
           "Options": [
            {
             "Value": 0,
@@ -5173,7 +5188,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "137c79ba-f858-4b34-b39f-44b24d6e40bc",
+               "MetadataId": "9e6288a6-548e-495e-94a1-1ffabff21860",
                "HasChanged": null
               }
              ],
@@ -5181,7 +5196,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "137c79ba-f858-4b34-b39f-44b24d6e40bc",
+              "MetadataId": "9e6288a6-548e-495e-94a1-1ffabff21860",
               "HasChanged": null
              }
             },
@@ -5202,7 +5217,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "8364d4df-94e9-4c73-b35b-0c1daa3c2d23",
+               "MetadataId": "19c12e32-07ee-4544-98cb-dcf0ff202f95",
                "HasChanged": null
               }
              ],
@@ -5210,7 +5225,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "8364d4df-94e9-4c73-b35b-0c1daa3c2d23",
+              "MetadataId": "19c12e32-07ee-4544-98cb-dcf0ff202f95",
               "HasChanged": null
              }
             },
@@ -5237,10 +5252,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StatusAttributeMetadata",
-         "MetadataId": "acb1b401-b87c-427a-830e-9c81a0df9a47",
+         "MetadataId": "12fc8787-d9e4-4d50-9e80-1ed06925dfaf",
          "LogicalName": "statuscode",
          "OptionSet": {
-          "MetadataId": "16df20e8-6ce4-4975-9443-07b8d85d1204",
+          "MetadataId": "63af239c-5073-4ce3-8dca-3e71c5f88a84",
           "Options": [
            {
             "Value": 1,
@@ -5250,7 +5265,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "a5743c45-4751-44bf-bd41-17c82c4d56e2",
+               "MetadataId": "a3edb714-dde0-4fd8-a4df-d14c1609e7d9",
                "HasChanged": null
               }
              ],
@@ -5258,7 +5273,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "a5743c45-4751-44bf-bd41-17c82c4d56e2",
+              "MetadataId": "a3edb714-dde0-4fd8-a4df-d14c1609e7d9",
               "HasChanged": null
              }
             },
@@ -5279,7 +5294,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "d88cedb5-59e7-4505-aa03-64061aa83673",
+               "MetadataId": "f7a162e9-ba23-4396-99d4-6776ecc2fcbb",
                "HasChanged": null
               }
              ],
@@ -5287,7 +5302,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "d88cedb5-59e7-4505-aa03-64061aa83673",
+              "MetadataId": "f7a162e9-ba23-4396-99d4-6776ecc2fcbb",
               "HasChanged": null
              }
             },
@@ -5323,29 +5338,29 @@
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 35453864-1aaf-4791-85bc-c3b3881df426": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq 2ecda98d-435e-42e1-a9de-eada2762b866": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5174\"",
-         "solutioncomponentid": "c01b660e-4a72-4622-864d-7b539e1ffd78",
-         "objectid": "35453864-1aaf-4791-85bc-c3b3881df426"
+         "solutioncomponentid": "0d884661-bcdb-493c-a11e-8db16c322fc3",
+         "objectid": "2ecda98d-435e-42e1-a9de-eada2762b866"
         }
        ]
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 793f2319-d141-4c21-9b3d-3ad6fa9fbb7f": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq ba2b3704-a440-47c8-a278-7dcaf4582ec3": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5198\"",
-         "solutioncomponentid": "2d97a09a-5d8e-489f-92aa-fc72e9848d01",
-         "objectid": "793f2319-d141-4c21-9b3d-3ad6fa9fbb7f"
+         "solutioncomponentid": "e3fc199f-d0e2-4ea9-86d3-1270c11e707b",
+         "objectid": "ba2b3704-a440-47c8-a278-7dcaf4582ec3"
         }
        ]
       }
@@ -5374,10 +5389,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StateAttributeMetadata",
-         "MetadataId": "a0204c6c-2ae5-4a14-a95b-5873bdd23fd4",
+         "MetadataId": "6a1029b3-5129-4843-bfed-84c71726072c",
          "LogicalName": "statecode",
          "OptionSet": {
-          "MetadataId": "5206276f-7621-4ee4-aa2e-fe8227555e67",
+          "MetadataId": "47ee3f16-6d82-4208-bd6a-b912080a9d29",
           "Options": [
            {
             "Value": 0,
@@ -5387,7 +5402,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "91804b2e-5922-4615-988f-12515255c278",
+               "MetadataId": "b7087428-6aa0-4649-b713-7d3f0619aef0",
                "HasChanged": null
               }
              ],
@@ -5395,7 +5410,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "91804b2e-5922-4615-988f-12515255c278",
+              "MetadataId": "b7087428-6aa0-4649-b713-7d3f0619aef0",
               "HasChanged": null
              }
             },
@@ -5416,7 +5431,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "feb9a9a4-5ca3-476b-86bb-5ce4d00c6a5d",
+               "MetadataId": "e6e1a02c-975b-4de8-aed4-ad4100f3d1ba",
                "HasChanged": null
               }
              ],
@@ -5424,7 +5439,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "feb9a9a4-5ca3-476b-86bb-5ce4d00c6a5d",
+              "MetadataId": "e6e1a02c-975b-4de8-aed4-ad4100f3d1ba",
               "HasChanged": null
              }
             },
@@ -5451,10 +5466,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StatusAttributeMetadata",
-         "MetadataId": "c918c84c-f2d2-49ee-8ffe-132ed7a96ce0",
+         "MetadataId": "fdc92747-4e16-4594-9501-b8f854a2dd6f",
          "LogicalName": "statuscode",
          "OptionSet": {
-          "MetadataId": "37e9d13c-c202-48a9-99f8-7aead2ed161b",
+          "MetadataId": "ec7bf84b-ae94-4503-b28b-94d0a2d2d5e6",
           "Options": [
            {
             "Value": 1,
@@ -5464,7 +5479,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "071affec-7a62-411e-ab95-3059bf719793",
+               "MetadataId": "1d66e2a4-fbe9-4532-a49b-2b2396d17751",
                "HasChanged": null
               }
              ],
@@ -5472,7 +5487,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "071affec-7a62-411e-ab95-3059bf719793",
+              "MetadataId": "1d66e2a4-fbe9-4532-a49b-2b2396d17751",
               "HasChanged": null
              }
             },
@@ -5493,7 +5508,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "941f04aa-e267-4e26-b1da-ef85a646544f",
+               "MetadataId": "aa0389eb-0ba1-4f47-b55c-d9df7c83b310",
                "HasChanged": null
               }
              ],
@@ -5501,7 +5516,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "941f04aa-e267-4e26-b1da-ef85a646544f",
+              "MetadataId": "aa0389eb-0ba1-4f47-b55c-d9df7c83b310",
               "HasChanged": null
              }
             },
@@ -5567,16 +5582,16 @@
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
     "GET /api/data/v9.0/contoso_projects?$select=contoso_projectid,contoso_name&$filter=contoso_name%20eq%20'Alpha'",
     "GET /api/data/v9.0/contoso_tasks?$select=contoso_taskid,contoso_name&$filter=contoso_name%20eq%20'Z%C3%BCrich'",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 35453864-1aaf-4791-85bc-c3b3881df426",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 793f2319-d141-4c21-9b3d-3ad6fa9fbb7f",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq 2ecda98d-435e-42e1-a9de-eada2762b866",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq ba2b3704-a440-47c8-a278-7dcaf4582ec3",
     "GET /api/data/v9.0/solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoTasks'"
    ]
   },
@@ -5693,7 +5708,7 @@
     "host"
    ],
    "replies": {
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 404,
       "body": {
@@ -5704,7 +5719,7 @@
       }
      }
     ],
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 404,
       "body": {
@@ -5755,8 +5770,8 @@
     "warnings": []
    },
    "sends": [
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity"
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity"
    ]
   },
   {
@@ -5872,30 +5887,32 @@
     "host"
    ],
    "replies": {
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "35453864-1aaf-4791-85bc-c3b3881df426",
+       "MetadataId": "2ecda98d-435e-42e1-a9de-eada2762b866",
        "LogicalName": "contoso_project",
        "EntitySetName": "contoso_projects",
        "PrimaryIdAttribute": "contoso_projectid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
     ],
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "793f2319-d141-4c21-9b3d-3ad6fa9fbb7f",
+       "MetadataId": "ba2b3704-a440-47c8-a278-7dcaf4582ec3",
        "LogicalName": "contoso_task",
        "EntitySetName": "contoso_tasks",
        "PrimaryIdAttribute": "contoso_taskid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
@@ -5907,7 +5924,7 @@
        "value": [
         {
          "@odata.etag": "W/\"5173\"",
-         "solutionid": "ac8ee83b-a3fc-4ca3-8bbc-3f1530455681",
+         "solutionid": "771cb936-b755-4a60-b558-61299f15518a",
          "uniquename": "ContosoTasks"
         }
        ]
@@ -5933,29 +5950,29 @@
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 35453864-1aaf-4791-85bc-c3b3881df426": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq 2ecda98d-435e-42e1-a9de-eada2762b866": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5174\"",
-         "solutioncomponentid": "c01b660e-4a72-4622-864d-7b539e1ffd78",
-         "objectid": "35453864-1aaf-4791-85bc-c3b3881df426"
+         "solutioncomponentid": "0d884661-bcdb-493c-a11e-8db16c322fc3",
+         "objectid": "2ecda98d-435e-42e1-a9de-eada2762b866"
         }
        ]
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 793f2319-d141-4c21-9b3d-3ad6fa9fbb7f": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq ba2b3704-a440-47c8-a278-7dcaf4582ec3": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5198\"",
-         "solutioncomponentid": "2d97a09a-5d8e-489f-92aa-fc72e9848d01",
-         "objectid": "793f2319-d141-4c21-9b3d-3ad6fa9fbb7f"
+         "solutioncomponentid": "e3fc199f-d0e2-4ea9-86d3-1270c11e707b",
+         "objectid": "ba2b3704-a440-47c8-a278-7dcaf4582ec3"
         }
        ]
       }
@@ -5968,10 +5985,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.PicklistAttributeMetadata",
-         "MetadataId": "d4cb80bb-7370-4f6f-8a37-1bd39db33ace",
+         "MetadataId": "e2d70761-39a1-4cce-96fb-988fd1364fd5",
          "LogicalName": "contoso_tier",
          "OptionSet": {
-          "MetadataId": "2a182132-d332-4804-91d0-0cdd87350e34",
+          "MetadataId": "264e2321-b004-4011-83a5-5e1fdec2fc34",
           "Options": [
            {
             "Value": 100000000,
@@ -5981,7 +5998,7 @@
                "Label": "Gold",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "885e34db-5bbb-4c30-87b9-52647ad71927",
+               "MetadataId": "102fc26c-c465-4125-ac3e-3e9d11af5545",
                "HasChanged": null
               }
              ],
@@ -5989,7 +6006,7 @@
               "Label": "Gold",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "885e34db-5bbb-4c30-87b9-52647ad71927",
+              "MetadataId": "102fc26c-c465-4125-ac3e-3e9d11af5545",
               "HasChanged": null
              }
             },
@@ -6009,7 +6026,7 @@
                "Label": "Silver",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "e870e94e-12fb-49bb-ae23-c3fa9e1fa4d9",
+               "MetadataId": "c864f065-e253-4443-a91b-92d9a0304152",
                "HasChanged": null
               }
              ],
@@ -6017,7 +6034,7 @@
               "Label": "Silver",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "e870e94e-12fb-49bb-ae23-c3fa9e1fa4d9",
+              "MetadataId": "c864f065-e253-4443-a91b-92d9a0304152",
               "HasChanged": null
              }
             },
@@ -6051,10 +6068,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StateAttributeMetadata",
-         "MetadataId": "79840cc6-fcbb-4b9a-8a9f-8b62e578560c",
+         "MetadataId": "5f32c5a4-5b46-4ef3-8abb-1c3735a6c34a",
          "LogicalName": "statecode",
          "OptionSet": {
-          "MetadataId": "97c9c51c-8b0c-4014-aef3-bc069585fc6d",
+          "MetadataId": "76310a6d-ff76-4dd4-8c71-f1907ac62000",
           "Options": [
            {
             "Value": 0,
@@ -6064,7 +6081,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "137c79ba-f858-4b34-b39f-44b24d6e40bc",
+               "MetadataId": "9e6288a6-548e-495e-94a1-1ffabff21860",
                "HasChanged": null
               }
              ],
@@ -6072,7 +6089,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "137c79ba-f858-4b34-b39f-44b24d6e40bc",
+              "MetadataId": "9e6288a6-548e-495e-94a1-1ffabff21860",
               "HasChanged": null
              }
             },
@@ -6093,7 +6110,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "8364d4df-94e9-4c73-b35b-0c1daa3c2d23",
+               "MetadataId": "19c12e32-07ee-4544-98cb-dcf0ff202f95",
                "HasChanged": null
               }
              ],
@@ -6101,7 +6118,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "8364d4df-94e9-4c73-b35b-0c1daa3c2d23",
+              "MetadataId": "19c12e32-07ee-4544-98cb-dcf0ff202f95",
               "HasChanged": null
              }
             },
@@ -6128,10 +6145,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StatusAttributeMetadata",
-         "MetadataId": "acb1b401-b87c-427a-830e-9c81a0df9a47",
+         "MetadataId": "12fc8787-d9e4-4d50-9e80-1ed06925dfaf",
          "LogicalName": "statuscode",
          "OptionSet": {
-          "MetadataId": "16df20e8-6ce4-4975-9443-07b8d85d1204",
+          "MetadataId": "63af239c-5073-4ce3-8dca-3e71c5f88a84",
           "Options": [
            {
             "Value": 1,
@@ -6141,7 +6158,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "a5743c45-4751-44bf-bd41-17c82c4d56e2",
+               "MetadataId": "a3edb714-dde0-4fd8-a4df-d14c1609e7d9",
                "HasChanged": null
               }
              ],
@@ -6149,7 +6166,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "a5743c45-4751-44bf-bd41-17c82c4d56e2",
+              "MetadataId": "a3edb714-dde0-4fd8-a4df-d14c1609e7d9",
               "HasChanged": null
              }
             },
@@ -6170,7 +6187,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "d88cedb5-59e7-4505-aa03-64061aa83673",
+               "MetadataId": "f7a162e9-ba23-4396-99d4-6776ecc2fcbb",
                "HasChanged": null
               }
              ],
@@ -6178,7 +6195,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "d88cedb5-59e7-4505-aa03-64061aa83673",
+              "MetadataId": "f7a162e9-ba23-4396-99d4-6776ecc2fcbb",
               "HasChanged": null
              }
             },
@@ -6248,12 +6265,12 @@
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
     "GET /api/data/v9.0/contoso_projects?$select=contoso_projectid,contoso_name&$filter=contoso_name%20eq%20'Alpha'",
     "GET /api/data/v9.0/contoso_tasks?$select=contoso_taskid,contoso_name&$filter=contoso_name%20eq%20'Z%C3%BCrich'",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 35453864-1aaf-4791-85bc-c3b3881df426",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 793f2319-d141-4c21-9b3d-3ad6fa9fbb7f",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq 2ecda98d-435e-42e1-a9de-eada2762b866",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq ba2b3704-a440-47c8-a278-7dcaf4582ec3",
     "GET /api/data/v9.0/solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoTasks'"
    ]
   },
@@ -6370,7 +6387,7 @@
     "host"
    ],
    "replies": {
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 400,
       "body": {
@@ -6381,16 +6398,17 @@
       }
      }
     ],
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "793f2319-d141-4c21-9b3d-3ad6fa9fbb7f",
+       "MetadataId": "ba2b3704-a440-47c8-a278-7dcaf4582ec3",
        "LogicalName": "contoso_task",
        "EntitySetName": "contoso_tasks",
        "PrimaryIdAttribute": "contoso_taskid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
@@ -6402,7 +6420,7 @@
        "value": [
         {
          "@odata.etag": "W/\"5173\"",
-         "solutionid": "ac8ee83b-a3fc-4ca3-8bbc-3f1530455681",
+         "solutionid": "771cb936-b755-4a60-b558-61299f15518a",
          "uniquename": "ContosoTasks"
         }
        ]
@@ -6417,15 +6435,15 @@
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 793f2319-d141-4c21-9b3d-3ad6fa9fbb7f": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq ba2b3704-a440-47c8-a278-7dcaf4582ec3": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5198\"",
-         "solutioncomponentid": "2d97a09a-5d8e-489f-92aa-fc72e9848d01",
-         "objectid": "793f2319-d141-4c21-9b3d-3ad6fa9fbb7f"
+         "solutioncomponentid": "e3fc199f-d0e2-4ea9-86d3-1270c11e707b",
+         "objectid": "ba2b3704-a440-47c8-a278-7dcaf4582ec3"
         }
        ]
       }
@@ -6454,10 +6472,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StateAttributeMetadata",
-         "MetadataId": "a0204c6c-2ae5-4a14-a95b-5873bdd23fd4",
+         "MetadataId": "6a1029b3-5129-4843-bfed-84c71726072c",
          "LogicalName": "statecode",
          "OptionSet": {
-          "MetadataId": "5206276f-7621-4ee4-aa2e-fe8227555e67",
+          "MetadataId": "47ee3f16-6d82-4208-bd6a-b912080a9d29",
           "Options": [
            {
             "Value": 0,
@@ -6467,7 +6485,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "91804b2e-5922-4615-988f-12515255c278",
+               "MetadataId": "b7087428-6aa0-4649-b713-7d3f0619aef0",
                "HasChanged": null
               }
              ],
@@ -6475,7 +6493,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "91804b2e-5922-4615-988f-12515255c278",
+              "MetadataId": "b7087428-6aa0-4649-b713-7d3f0619aef0",
               "HasChanged": null
              }
             },
@@ -6496,7 +6514,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "feb9a9a4-5ca3-476b-86bb-5ce4d00c6a5d",
+               "MetadataId": "e6e1a02c-975b-4de8-aed4-ad4100f3d1ba",
                "HasChanged": null
               }
              ],
@@ -6504,7 +6522,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "feb9a9a4-5ca3-476b-86bb-5ce4d00c6a5d",
+              "MetadataId": "e6e1a02c-975b-4de8-aed4-ad4100f3d1ba",
               "HasChanged": null
              }
             },
@@ -6531,10 +6549,10 @@
        "value": [
         {
          "@odata.type": "#Microsoft.Dynamics.CRM.StatusAttributeMetadata",
-         "MetadataId": "c918c84c-f2d2-49ee-8ffe-132ed7a96ce0",
+         "MetadataId": "fdc92747-4e16-4594-9501-b8f854a2dd6f",
          "LogicalName": "statuscode",
          "OptionSet": {
-          "MetadataId": "37e9d13c-c202-48a9-99f8-7aead2ed161b",
+          "MetadataId": "ec7bf84b-ae94-4503-b28b-94d0a2d2d5e6",
           "Options": [
            {
             "Value": 1,
@@ -6544,7 +6562,7 @@
                "Label": "Active",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "071affec-7a62-411e-ab95-3059bf719793",
+               "MetadataId": "1d66e2a4-fbe9-4532-a49b-2b2396d17751",
                "HasChanged": null
               }
              ],
@@ -6552,7 +6570,7 @@
               "Label": "Active",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "071affec-7a62-411e-ab95-3059bf719793",
+              "MetadataId": "1d66e2a4-fbe9-4532-a49b-2b2396d17751",
               "HasChanged": null
              }
             },
@@ -6573,7 +6591,7 @@
                "Label": "Inactive",
                "LanguageCode": 1033,
                "IsManaged": false,
-               "MetadataId": "941f04aa-e267-4e26-b1da-ef85a646544f",
+               "MetadataId": "aa0389eb-0ba1-4f47-b55c-d9df7c83b310",
                "HasChanged": null
               }
              ],
@@ -6581,7 +6599,7 @@
               "Label": "Inactive",
               "LanguageCode": 1033,
               "IsManaged": false,
-              "MetadataId": "941f04aa-e267-4e26-b1da-ef85a646544f",
+              "MetadataId": "aa0389eb-0ba1-4f47-b55c-d9df7c83b310",
               "HasChanged": null
              }
             },
@@ -6644,14 +6662,14 @@
     "warnings": []
    },
    "sends": [
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
     "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)",
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
     "GET /api/data/v9.0/contoso_tasks?$select=contoso_taskid,contoso_name&$filter=contoso_name%20eq%20'Z%C3%BCrich'",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq ac8ee83b-a3fc-4ca3-8bbc-3f1530455681 and componenttype eq 1 and objectid eq 793f2319-d141-4c21-9b3d-3ad6fa9fbb7f",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 771cb936-b755-4a60-b558-61299f15518a and componenttype eq 1 and objectid eq ba2b3704-a440-47c8-a278-7dcaf4582ec3",
     "GET /api/data/v9.0/solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoTasks'"
    ]
   },
@@ -6768,30 +6786,32 @@
     "host"
    ],
    "replies": {
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "33e9152f-84e3-4190-b8db-d831bb577ad7",
+       "MetadataId": "8e8a3bdd-038f-4f9b-85e2-ff7b333ced23",
        "LogicalName": "contoso_project",
        "EntitySetName": "contoso_projects",
        "PrimaryIdAttribute": "contoso_projectid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
     ],
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity": [
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity": [
      {
       "status": 200,
       "body": {
-       "MetadataId": "04a82998-d715-4089-8c3b-b059677aa095",
+       "MetadataId": "e293aa88-5dae-4ec5-bdee-71a8ec30f897",
        "LogicalName": "contoso_task",
        "EntitySetName": "contoso_tasks",
        "PrimaryIdAttribute": "contoso_taskid",
        "IsManaged": false,
        "IsCustomEntity": true,
+       "TableType": "Standard",
        "IsActivity": false
       }
      }
@@ -6803,7 +6823,7 @@
        "value": [
         {
          "@odata.etag": "W/\"5173\"",
-         "solutionid": "4c4a636f-4383-408e-bc05-ac0ae361c5f0",
+         "solutionid": "01483626-af67-4d65-b45f-cb1262b1d76f",
          "uniquename": "ContosoTasks"
         }
        ]
@@ -6826,36 +6846,36 @@
        "value": [
         {
          "@odata.etag": "W/\"5224\"",
-         "contoso_taskid": "fcb62708-9261-4c76-9d25-e52460b6df9e",
+         "contoso_taskid": "a87177d7-3919-8200-ac5a-52b105afc1df",
          "contoso_name": "Zürich"
         }
        ]
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 4c4a636f-4383-408e-bc05-ac0ae361c5f0 and componenttype eq 1 and objectid eq 33e9152f-84e3-4190-b8db-d831bb577ad7": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 01483626-af67-4d65-b45f-cb1262b1d76f and componenttype eq 1 and objectid eq 8e8a3bdd-038f-4f9b-85e2-ff7b333ced23": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5174\"",
-         "solutioncomponentid": "37954441-9af2-453d-8086-badce27b6ef7",
-         "objectid": "33e9152f-84e3-4190-b8db-d831bb577ad7"
+         "solutioncomponentid": "51e3eda6-9a68-457b-96e6-0f08d265af68",
+         "objectid": "8e8a3bdd-038f-4f9b-85e2-ff7b333ced23"
         }
        ]
       }
      }
     ],
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 4c4a636f-4383-408e-bc05-ac0ae361c5f0 and componenttype eq 1 and objectid eq 04a82998-d715-4089-8c3b-b059677aa095": [
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 01483626-af67-4d65-b45f-cb1262b1d76f and componenttype eq 1 and objectid eq e293aa88-5dae-4ec5-bdee-71a8ec30f897": [
      {
       "status": 200,
       "body": {
        "value": [
         {
          "@odata.etag": "W/\"5198\"",
-         "solutioncomponentid": "0d563498-b589-472f-9794-614c69ba25a6",
-         "objectid": "04a82998-d715-4089-8c3b-b059677aa095"
+         "solutioncomponentid": "3d9cd96d-17d8-4a87-9437-58f3468896d9",
+         "objectid": "e293aa88-5dae-4ec5-bdee-71a8ec30f897"
         }
        ]
       }
@@ -6907,12 +6927,12 @@
     "warnings": []
    },
    "sends": [
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
-    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
+    "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,MetadataId,IsManaged,IsCustomEntity,TableType,IsActivity",
     "GET /api/data/v9.0/contoso_projects?$select=contoso_projectid,contoso_name&$filter=contoso_name%20eq%20'Alpha'",
     "GET /api/data/v9.0/contoso_tasks?$select=contoso_taskid,contoso_name&$filter=contoso_name%20eq%20'Z%C3%BCrich'",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 4c4a636f-4383-408e-bc05-ac0ae361c5f0 and componenttype eq 1 and objectid eq 04a82998-d715-4089-8c3b-b059677aa095",
-    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 4c4a636f-4383-408e-bc05-ac0ae361c5f0 and componenttype eq 1 and objectid eq 33e9152f-84e3-4190-b8db-d831bb577ad7",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 01483626-af67-4d65-b45f-cb1262b1d76f and componenttype eq 1 and objectid eq 8e8a3bdd-038f-4f9b-85e2-ff7b333ced23",
+    "GET /api/data/v9.0/solutioncomponents?$select=objectid&$filter=_solutionid_value eq 01483626-af67-4d65-b45f-cb1262b1d76f and componenttype eq 1 and objectid eq e293aa88-5dae-4ec5-bdee-71a8ec30f897",
     "GET /api/data/v9.0/solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoTasks'"
    ]
   }
