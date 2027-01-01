@@ -6,11 +6,14 @@
 // Over the real vendored SDK, the plugin's own HTTP client and the stateful fake: what the service did of the publish is carried out there, whatever it answered.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { DEADLOCK, ORDER, SHAPES, environment, build, publishesSince, scopes, sendsInARow, cut } = require('../helpers/publish-once-env.js');
-const { world, creates, publishesApp, publish, mapsOf, appRow, membersOf, settingNamed, send, finished, refusedBy } = require('../helpers/unfinished-app-build.js');
+const { world, creates, publishesApp, publish, mapsOf, appRow, membersOf, settingNamed, addSetting, send, finished, refusedBy, sentFile, liveUnconfirmed } = require('../helpers/unfinished-app-build.js');
 
 const REFUSED = () => ({ statusCode: 400, headers: {}, body: JSON.stringify({ error: { code: '0x80040203', message: 'Invalid argument.' } }) });
 const LOST = () => { throw cut(); };
+const LATER = '2026-10-01T02:00:00Z'; // than anything the build made or published
+const ACCEPTED = () => ({ statusCode: 204, headers: {}, body: '' });
 const UNATTENDED = { nonInteractive: true };
 const SETTING = 'HeaderAndNavigationRefresh'; // the one setting this create sends
 const asPublished = (row) => { row.published = { ...row.data }; };
@@ -91,13 +94,19 @@ for (const did of ['the app without its settings', 'the app without its navigati
     const first = await firstBuild([DEADLOCK], { did });
     assert.ok(first.run.halt, 'the build stopped');
     kept(first);
-    const says = /is live, but not all of it: its (?:navigation and )?settings are saved and not in the published app\. .*nothing was sent and the app was kept\. Open the app in Power Apps, check it and publish it there\. Then run the same command again: it goes on with that app\./;
+    const says = /is live, but not all of it: its (?:navigation and )?settings are saved and not in the published app\. .*so the build does not publish it again, and the app was kept\. Open the app in Power Apps, check it and publish it there\. Then run the same command again: it goes on with that app\./;
     assert.match(first.run.halt.message, says);
     assert.doesNotMatch(first.run.halt.message, /--allow-destructive/);
     assert.deepEqual(first.after.filter((r) => publishesApp(r) || (r.method !== 'GET' && /appmodules|sitemaps|appsettings|AppComponents/.test(r.where))), [], 'nothing of the app is sent again');
     const again = await first.w.run(undefined, UNATTENDED);
     assert.match(refusedBy(again).message, says);
     assert.deepEqual(writes(again.sent), [], 'and nothing at all by the next run');
+    // Off (the general approval to overwrite taken for this too): the app is published, and nobody looked at it.
+    for (const options of [{ ...UNATTENDED, allowDestructive: true }, {}, { allowDestructive: true }]) {
+      const approved = await first.w.run(undefined, options);
+      assert.match(refusedBy(approved).message, says, JSON.stringify(options));
+      assert.deepEqual(writes(approved.sent), [], JSON.stringify(options));
+    }
     await publish(first.w, first.id);
     whole(await first.w.run(undefined, UNATTENDED), first.w, first.id);
   });
@@ -112,6 +121,58 @@ test('a setting somebody saved after the first publish lost a deadlock is not wr
   assert.equal(settingNamed(first.w, first.id, SETTING).data.value, '0');
   assert.match(refusedBy(await first.w.run(undefined, UNATTENDED)).message, /since then its settings were changed\).*--allow-destructive/);
   assert.equal(settingNamed(first.w, first.id, SETTING).data.value, '0');
+});
+
+// The service gives a new app settings of its own, which no create sends, and the navigation has switches beside its entries. Off (only what was sent compared): each goes live.
+for (const [what, told, edit] of [
+  ['a setting the service made', 'its settings were changed', (w, id) => send(w, 'PATCH', `/appsettings(${settingNamed(w, id, 'AppChannel').id})`, { value: '2' })],
+  ['a setting the spec declares', 'its settings were changed', (w, id) => addSetting(w, id, 'NewLookAlwaysOn', 'true')],
+  ['a setting the app did not have', 'its settings were changed', async (w, id) => {
+    const definition = '66666666-0000-4000-8000-000000000006';
+    w.env.org.rowsOf('settingdefinitions').set(definition, { id: definition, data: { settingdefinitionid: definition, uniquename: 'contoso_Mine' } });
+    await addSetting(w, id, 'contoso_Mine', 'true');
+    settingNamed(w, id, 'contoso_Mine').data.createdon = settingNamed(w, id, 'contoso_Mine').data.modifiedon = LATER;
+  }],
+  ['a switch of its navigation', 'its navigation was changed', async (w) => { const [map] = mapsOf(w); map.published.showhome = true; map.data.showhome = false; }],
+  ['its navigation style', 'its navigation style or form factor was changed', (w, id) => send(w, 'PATCH', `/appmodules(${id})`, { navigationtype: 1 })],
+]) {
+  test(`${what}, edited after the first publish lost a deadlock and before the app is looked at, does not go live: the build stops and keeps it`, async () => {
+    const first = await firstBuild([DEADLOCK], { then: edit });
+    kept(first);
+    assert.ok(first.run.halt, 'the build stopped');
+    assert.ok(first.run.halt.message.includes(told), first.run.halt.message);
+    assert.equal(first.after.filter(publishesApp).length, 0, 'it is not put live');
+    assert.equal(appRow(first.w, first.id).published, null);
+    assert.ok(refusedBy(await first.w.run(undefined, UNATTENDED)).message.includes(told));
+  });
+}
+
+// Off (an accepted publish taken for a whole one): the record is dropped, the build fails at its pages, and the next run asks about an app of somebody's.
+test('a second publish that is accepted and leaves the navigation out: the record stays, and the build says what to check', async () => {
+  const w = world();
+  let [id, met] = [null, 0];
+  const run = await w.run(undefined, { ...UNATTENDED, stop: { times: 2, when: publishesApp, how: async () => {
+    met += 1;
+    if (met === 1) { [[id]] = w.apps(); return DEADLOCK(); }
+    await publish(w, id);
+    mapsOf(w)[0].published = null;
+    return ACCEPTED();
+  } } });
+  const says = /is live, but not all of it: its navigation is saved and not in the published app\./;
+  assert.match(refusedBy(run).message, says);
+  assert.equal(fs.existsSync(sentFile(w, id)), true);
+  assert.equal(run.attempted.filter(publishesApp).length, 3, 'two by the build and the one this case makes: it is not published over what nobody looked at');
+  assert.match(refusedBy(await w.run(undefined, UNATTENDED)).message, says);
+  await publish(w, id);
+  whole(await w.run(undefined, UNATTENDED), w, id);
+});
+
+test('a second publish that is accepted and not seen: the build stops, keeps the app and its record, and the same command finishes it', async () => {
+  const first = await firstBuild([DEADLOCK, ACCEPTED]);
+  kept(first);
+  assert.match(first.run.halt.message, /was accepted, and the app cannot be seen as published\. The app may already be live, whole or in part, so it was kept\. Once the cause is cleared, run the same command again: it goes on with that app\./);
+  assert.equal(fs.existsSync(sentFile(first.w, first.id)), true);
+  whole(await first.w.run(undefined, UNATTENDED), first.w, first.id);
 });
 
 const addView = async (w, id) => {
@@ -170,16 +231,40 @@ test('control: a new app whose first publish is refused outright was never live,
   assert.deepEqual([w.apps(), mapsOf(w).length, made], [[], 0, 1]);
 });
 
-// The plugin's own publishes are sent again by its HTTP client when they lose a deadlock. Off (the last answer read alone): the refusal counts for both, and the build goes on as if nothing were live.
+// A setting taken out of a live app and put back is saved as it was sent and has no published copy, as after a publish that stopped half-way (live-verified). Off (its time of making not read): the
+// build would say that it cannot be told.
+test('a setting somebody took out of the live app and put back is told from one the publish left out: it is an edit, and is asked about as one', async () => {
+  const { w, id } = await liveUnconfirmed();
+  const { value } = settingNamed(w, id, SETTING).data;
+  await send(w, 'DELETE', `/appsettings(${settingNamed(w, id, SETTING).id})`);
+  await publish(w, id);
+  await addSetting(w, id, SETTING, value);
+  settingNamed(w, id, SETTING).data.createdon = settingNamed(w, id, SETTING).data.modifiedon = LATER;
+  assert.match(refusedBy(await w.run(undefined, UNATTENDED)).message, /since then its settings were changed\).*--allow-destructive/);
+  finished(await w.run(undefined, { ...UNATTENDED, allowDestructive: true }), w, id);
+});
+
+// The plugin's own publishes, of the tables and of an app that is live already, are sent again by its HTTP client when they lose a deadlock. What a refusal after that means is not decided anew here:
+// the build goes on or stops as it does for that refusal alone. Off (the deadlock counted against it): a build stops that went on before.
+const AFTER = {
+  'is refused': REFUSED,
+  'is refused in plain text': () => ({ statusCode: 403, headers: {}, body: 'Forbidden' }),
+};
 for (const which of ['plainTables', 'pinnedApp']) {
-  test(`the ${which === 'plainTables' ? 'publish of the tables before the app' : 'app\u2019s publish after its tables are pinned'}, refused after it lost a deadlock, stops the build owed: the first send may have published`, async () => {
-    const env = environment();
-    let sends = 0;
-    const mark = env.arm({ at: ORDER[which], every: true, answer: async () => { sends += 1; return sends === 1 ? DEADLOCK() : REFUSED(); } });
-    const run = await build(env);
-    const sent = publishesSince(env, mark);
-    assert.match(scopes(sent[ORDER[which]].xml), SHAPES[which]);
-    assert.equal(run.halt && run.halt.code, 'publish-owed', run.halt && run.halt.message);
-    assert.equal(sendsInARow(sent, ORDER[which]), 2, 'sent again once, for the deadlock, and never after the refusal');
-  });
+  for (const [what, answer] of Object.entries(AFTER)) {
+    test(`the ${which === 'plainTables' ? 'publish of the tables before the app' : 'app\u2019s publish after its tables are pinned'} loses a deadlock and then ${what}: the build ends as for that refusal alone`, async () => {
+      const ends = [];
+      for (const answers of [[answer], [DEADLOCK, answer]]) {
+        const env = environment();
+        let sends = 0;
+        const mark = env.arm({ at: ORDER[which], every: true, answer: async () => answers[Math.min(sends++, answers.length - 1)]() });
+        const run = await build(env);
+        const sent = publishesSince(env, mark);
+        assert.match(scopes(sent[ORDER[which]].xml), SHAPES[which]);
+        assert.equal(sendsInARow(sent, ORDER[which]), answers.length);
+        ends.push([run.halt ? run.halt.code : run.out.result.ok, sent.slice(ORDER[which] + answers.length).map((r) => scopes(r.xml))]);
+      }
+      assert.deepEqual(ends[1], ends[0]);
+    });
+  }
 }

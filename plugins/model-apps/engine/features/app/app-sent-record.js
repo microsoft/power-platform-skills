@@ -13,6 +13,7 @@ const APP_SENT_RECORD = Symbol.for('power-platform-skills.model-apps.app-sent-re
 
 const VERSION = 1;
 const DUPLICATE = '0x80040237';
+const HTTP_SEND_HISTORY = Symbol.for('power-platform-skills.http-send-history'); // transport/http-client.js
 // The types of the components a create names by '@odata.type'; a table is named as `contoso_projects(<id>)`.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodulecomponent
 const COMPONENT = { systemform: 60, savedquery: 26, savedqueryvisualization: 59, sitemap: 62 };
@@ -25,15 +26,15 @@ const idIn = (value) => ((new RegExp(`(${GUID})\\)?$`, 'i').exec(String(value)) 
 
 /**
  * `view`, noting what a push of app `id` through it sends, and writing the record when that push sends the app's publish. It sends nothing itself and changes no request. A view with no
- * workspace of its own (a test double) is answered as it is. A record that cannot be written does not stop the build: the next run then asks.
+ * session of its own (a test double) is answered as it is. A record that cannot be written does not stop the build: the next run then asks.
  *
  * One thing it does hold back. A create that fails removes the app it made, by a `delete` or in a change set (`postRaw`). Once its publish has gone out the app may be live, whole or in
  * part, so neither is sent, unless the service refused that first publish outright. A SQL deadlock is no such refusal: it rolls one statement back, and a publish does several things.
- * What a later try is answered says nothing of the first one, so the doubt stays.
+ * What a later try is answered says nothing of the first one, so the doubt stays, whether or not there is a record to write.
  */
 function notingSent(view, id) {
   const record = view[APP_SENT_RECORD];
-  if (typeof record !== 'function' || typeof view[AUTHORIZED_VIEW] !== 'function') return view;
+  if (typeof view[AUTHORIZED_VIEW] !== 'function') return view;
   const [components, roles, settings] = [new Map(), new Set(), new Map()];
   let definition = ''; // the setting the push looks up before it writes it
   let mayBeLive = false;
@@ -52,12 +53,13 @@ function notingSent(view, id) {
       const path = String(url).split('?')[0];
       if (/\/PublishXml$/.test(path)) {
         const text = JSON.stringify({ version: VERSION, app: String(id).toLowerCase(), components: [...components], roles: [...roles], settings: [...settings] });
-        try { await record('write', id, text); } catch { /* no record: the next run asks */ }
+        try { await record('write', id, text); } catch { /* no record (there may be no writer): the next run asks */ }
         const doubted = mayBeLive;
         mayBeLive = true;
         const answer = await transport.post(url, body, ...rest);
-        // Any other 4xx is the service's own refusal, given before it ran; a 408 or a 429 can follow work already begun.
-        if (!doubted && answer.status >= 400 && answer.status < 500 && answer.status !== 408 && answer.status !== 429) mayBeLive = false;
+        // Any other 4xx is the service's own refusal, given before it ran; a 408 or a 429 can follow work already begun (live-verified: an app was live after a 429), and one the client got after a deadlock says nothing of that send.
+        const afterDeadlock = [answer, answer.body].some((held) => held && held[HTTP_SEND_HISTORY] && held[HTTP_SEND_HISTORY].earlierDeadlock === true);
+        if (!doubted && !afterDeadlock && answer.status >= 400 && answer.status < 500 && answer.status !== 408 && answer.status !== 429) mayBeLive = false;
         return answer;
       }
       if (/\/AddAppComponents$/.test(path)) for (const component of body.Components) components.set(Object.values(component).map(idIn).find(Boolean), COMPONENT[String(component['@odata.type']).split('.').pop()] || 1);

@@ -31,8 +31,7 @@
 //                5xx; a 401 after a send in doubt
 //   definitive   a 401 with no earlier send in doubt (the client refreshes    as the client always  the path it always took
 //                its token and sends again, up to six sends in all) and        did
-//                every other 4xx - but for one that follows a deadlock of
-//                the same publish, which is `unknown`
+//                every other 4xx
 // Service protection: https://learn.microsoft.com/power-apps/developer/data-platform/api-limits
 // The deadlock victim, as observed on a real publish (HTTP 500):
 //   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
@@ -124,8 +123,7 @@ function classify(status, body, res, history, now) {
     return envelope && PROTECTION_CODES.has(envelope.code) && !doubted && asksPositiveWait(res, now) ? 'protection' : 'unknown';
   }
   if (status === 500) return envelope && envelope.code === DEADLOCK_CODE && envelope.message !== null && VICTIM_TRAILER.test(envelope.message) && !doubted ? 'victim' : 'unknown';
-  // A refusal speaks for its own send. One before it that lost a deadlock may have published a part (http-client.js `earlierDeadlock`).
-  return status >= 500 || !(status >= 400) || (isObject(history) && history.earlierDeadlock === true) ? 'unknown' : 'definitive';
+  return status >= 500 || !(status >= 400) ? 'unknown' : 'definitive';
 }
 
 /**
@@ -152,10 +150,9 @@ const PUBLISH_RESPONSE = Symbol.for('power-platform-skills.model-apps.publish-re
 function classOf(failure, owner) {
   // The invocation that made the publish kept, privately, that this very failure was its 401 refused before it ran (send-hooks.js refusedFor).
   if (owner !== undefined && refusedFor(owner, failure)) return 'definitive';
-  const { classed, answered, history } = answerIn(failure);
+  const { classed, answered } = answerIn(failure);
   if (answered && answered.refusedWhole) return classify(answered.status, answered.body, answered.res, null, () => NaN) === 'lock' ? 'lock' : 'definitive';
-  const doubt = isObject(history) && history.earlierDeadlock === true ? { earlierAmbiguous: true, earlierDeadlock: true } : null;
-  return classed || (answered ? classify(answered.status, answered.body, answered.res, doubt, () => NaN) : 'unknown');
+  return classed || (answered ? classify(answered.status, answered.body, answered.res, null, () => NaN) : 'unknown');
 }
 // WHAT PROVES A REFUSAL, stated here for every place that says a write was refused, was not applied or is not published, or that sends it again:
 // a status and a body the service ANSWERED with, never a number found on something else. Five things are such an answer:

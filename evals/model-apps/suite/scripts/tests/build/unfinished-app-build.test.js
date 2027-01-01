@@ -503,11 +503,42 @@ test('an app whose create was stopped before its publish, and that is live all t
   assert.match(refusedBy(await w.run(undefined, UNATTENDED)).message, /since then it could not be compared with what its create sent\)/);
 });
 
-// What a push notes, by what each write is answered. Off (each): a role the app never had counts as removed, on every run; a lost one does not; or the build stops for a note.
-test('the record of a create leaves out a role the service refused, keeps one that is there already or whose answer was lost, holds a setting as the push leaves it, and stops nothing when it cannot be written', async () => {
-  const { notingSent, sentRecord } = require('../../../../../../plugins/model-apps/engine/features/app/app-sent-record.js');
+/** The transport a push of app `id` is given by the module that notes what it sends, over `transport` and with `record` as the workspace's. */
+const noting = (id, transport, record) => {
+  const { notingSent } = require('../../../../../../plugins/model-apps/engine/features/app/app-sent-record.js');
   const { AUTHORIZED_VIEW } = require('../../../../../../plugins/model-apps/engine/transport/write-outcome.js');
   const { APP_SENT_RECORD } = require('../../../../../../plugins/model-apps/engine/transport/sensitive-configuration.js');
+  let through;
+  const view = { [APP_SENT_RECORD]: record, [AUTHORIZED_VIEW]: (wrap) => { through = wrap(transport); return {}; } };
+  notingSent(view, id);
+  return { view, through };
+};
+
+// Off (the hold needs the workspace's record, or believes a refusal that follows a deadlock): both removals are sent.
+test('the removals of a create are withheld once its publish is in doubt, with a record to write or without, and after a refusal that says an earlier send lost a deadlock; an ordinary first refusal opens them', async () => {
+  const { HTTP_SEND_HISTORY } = require('../../../../../../plugins/model-apps/engine/transport/http-client.js');
+  const after = (holder) => Object.defineProperty(holder, HTTP_SEND_HISTORY, { value: { sends: 2, earlierAmbiguous: false, earlierDeadlock: true } });
+  const answer = (status, body = { error: { code: '0x80040203', message: 'Invalid argument.' } }) => ({ status, headers: {}, body });
+  for (const [answers, removed] of [
+    [() => [answer(400)], true],
+    [() => [answer(500), answer(400)], false],
+    [() => [answer(400, after({ error: {} }))], false],
+    [() => [after(answer(403, 'Forbidden'))], false],
+  ]) {
+    for (const record of [undefined, async () => {}, async () => { throw new Error('EACCES'); }]) {
+      const [left, sent] = [answers(), []];
+      const removal = (verb) => async () => { sent.push(verb); return { status: 204 }; };
+      const { through } = noting(OTHER, { get: async () => ({ status: 200, body: { value: [] } }), post: async () => left.shift(), patch: async () => {}, delete: removal('delete'), postRaw: removal('postRaw') }, record);
+      while (left.length) await through.post('/PublishXml', {});
+      const statuses = [(await through.delete('/appmodules(x)')).status, (await through.postRaw('/$batch', '')).status];
+      assert.deepEqual([sent, statuses], removed ? [['delete', 'postRaw'], [204, 204]] : [[], [403, 403]], JSON.stringify(answers()));
+    }
+  }
+});
+
+// What a push notes, by what each write is answered. Off (each): a role the app never had counts as removed, on every run; a lost one does not; or the build stops for a note.
+test('the record of a create leaves out a role the service refused, keeps one that is there already or whose answer was lost, holds a setting as the push leaves it, and stops nothing when it cannot be written', async () => {
+  const { sentRecord } = require('../../../../../../plugins/model-apps/engine/features/app/app-sent-record.js');
   const [APP, MAP, DEFINITION, ...ROLES] = ['01', '02', '03', '04', '05', '06', '07'].map((n) => `abcdef00-0000-4000-8000-0000000001${n}`);
   const refusal = (statusCode, code) => ({ status: statusCode, headers: {}, body: { error: { code, message: '' } } });
   const answers = { [ROLES[0]]: { status: 204 }, [ROLES[1]]: refusal(403, '0x80040220'), [ROLES[2]]: refusal(400, '0x80040237') };
@@ -518,10 +549,8 @@ test('the record of a create leaves out a role the service refused, keeps one th
     post: async (url, body) => { const role = ROLES.find((id) => String((body || {})['@odata.id']).includes(id)); if (role === ROLES[3]) throw cut(); return answers[role] || { status: 204 }; },
   };
   for (const writable of [true, false]) {
-    let through;
-    const view = { [APP_SENT_RECORD]: async (op, id, text) => { if (op === 'read') return files.get(id); if (!writable) throw new Error('EACCES'); files.set(id, text); return undefined; }, [AUTHORIZED_VIEW]: (wrap) => { through = wrap(transport); return {}; } };
+    const { view, through } = noting(APP, transport, async (op, id, text) => { if (op === 'read') return files.get(id); if (!writable) throw new Error('EACCES'); files.set(id, text); return undefined; });
     files.clear();
-    notingSent(view, APP);
     await through.post('/AddAppComponents', { AppId: APP, Components: [{ '@odata.type': 'Microsoft.Dynamics.CRM.sitemap', sitemapid: MAP }, { '@odata.id': `contoso_tables(${ROLES[0]})` }] });
     for (const role of ROLES) await through.post(`/appmodules(${APP})/appmoduleroles_association/$ref`, { '@odata.id': `https://contoso.crm.dynamics.com/api/data/v9.0/roles(${role})` }).catch(() => {});
     await through.get(`/appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid%2Cvalue&$filter=_parentappmoduleid_value%20eq%20${APP}%20and%20_settingdefinitionid_value%20eq%20${DEFINITION}`);
@@ -640,7 +669,7 @@ test('an exact Main-form list: a live app as its create left it is finished unas
   finished(await other.run(spec, UNATTENDED), other, other.apps()[0][0]);
 });
 
-// Off (the published copy left out after the recovery's own publish, as it was): the edit is written over. Off (`behind`): a healthy recovery stops.
+// Off (the published copy left out after the recovery's own publish, as it was): the edit is written over. Off (the build does not look again): a healthy recovery stops.
 test('an app finished from its draft: an edit published right after that publish, its saved copy put back, is kept; a published copy that is not there yet stops nothing', async () => {
   const { w, id } = await stoppedAt(publishesApp, 'killed before');
   const second = await w.run(undefined, { ...UNATTENDED, stop: { when: afterThePublish(), first: () => publishedAlone(edits['its description was changed'])(w, id) } });
@@ -649,7 +678,7 @@ test('an app finished from its draft: an edit published right after that publish
 
   const slow = await stoppedAt(publishesApp, 'killed before');
   let published = false;
-  const behind = (r) => { published = published || publishesApp(r); return published && r.method === 'GET' && /^\/sitemaps\?\$select=sitemapid,sitemapname,sitemapxml&/.test(r.where); };
+  const behind = (r) => { published = published || publishesApp(r); return published && r.method === 'GET' && /^\/sitemaps\?\$filter=sitemapid eq /.test(r.where); };
   finished(await slow.w.run(undefined, { ...UNATTENDED, stop: { when: behind, how: () => ({ statusCode: 200, headers: {}, body: JSON.stringify({ value: [] }) }) } }), slow.w, slow.id);
 });
 

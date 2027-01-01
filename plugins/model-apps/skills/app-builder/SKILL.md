@@ -771,7 +771,8 @@ forms, views, charts, dashboards), in its saved and its published copy, with the
 access given since stays and asks nothing, and so does a setting, unless it is not published or the App Spec declares it. If
 anything else was changed, added or removed, or the workspace holds no record of what the build made (it was left by an earlier
 version of this plugin, or the build stopped before the app was whole), or the App Spec now drops an entry of that live navigation, it is an app that exists: the run warns, or without prompts
-asks for `--allow-destructive`, as for any other. A stop with `app-name-taken` means the unique name is held by something this build did not make, its own app changed while it ran, or another app uses that app's
+asks for `--allow-destructive`, as for any other. An app that is live in part, with something saved that its published copy
+lacks, is stopped at with or without that flag, and nothing is sent: the user checks it in Power Apps and publishes it there, then runs the same command again. A stop with `app-name-taken` means the unique name is held by something this build did not make, its own app changed while it ran, or another app uses that app's
 navigation: show the user the message, which names the ways out, and let them decide; never delete or publish another
 app for them unasked. If the build still **halts** (`BuildHalt`) on an
 unrecoverable error, surface it and ask the user how to proceed via `AskUserQuestion` (adjust the

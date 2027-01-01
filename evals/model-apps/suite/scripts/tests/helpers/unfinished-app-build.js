@@ -166,7 +166,7 @@ async function inOneLayer(w, id, layer) {
 const settingsOf = (w, id) => [...w.env.org.rowsOf('appsettings').values()].filter((row) => row.data._parentappmoduleid_value === id);
 const iconOf = (w, id) => [...w.env.org.rowsOf('webresourceset').keys()].find((icon) => icon !== appRow(w, id).data.webresourceid);
 const patchApp = (body) => (w, id) => send(w, 'PATCH', `/appmodules(${id})`, typeof body === 'function' ? body(w, id) : body);
-const LIVE_IN_PART = /is live, but not all of it: its components are saved and not in the published app\..*nothing was sent and the app was kept\. Open the app in Power Apps, check it and publish it there\./;
+const LIVE_IN_PART = /is live, but not all of it: its components are saved and not in the published app\..*so the build does not publish it again, and the app was kept\. Open the app in Power Apps, check it and publish it there\./;
 const LAYERED = [
   ['its name changed', 'its name was changed', edits['its name was changed']],
   ['its description changed', 'its description was changed', edits['its description was changed']],
@@ -214,6 +214,6 @@ const BEFORE_ITS_NAVIGATION = (r) => r.method === 'POST' && r.where === '/$batch
 
 module.exports = {
   UNIQUE, creates, afterFirst, publishesApp, world, UNATTENDED, refusedBy, finished, mapsOf, send, publish, liveUnconfirmed,
-  editNavigation, edits, appRow, membersOf, componentEdit, rolesOf, addRole, settingNamed, FORM_SINCE, formMadeSince, viewMadeSince, chartMadeSince,
+  editNavigation, edits, appRow, membersOf, componentEdit, rolesOf, addRole, settingNamed, addSetting, FORM_SINCE, formMadeSince, viewMadeSince, chartMadeSince,
   sentFile, publishedAlone, MATRIX, stateOf, BEFORE_ITS_NAVIGATION,
 };

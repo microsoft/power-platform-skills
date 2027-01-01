@@ -741,6 +741,7 @@ test('every table publication in sdk-build.js goes through createTablePublicatio
   ];
   const ALLOWED = [
     { at: /^return tablePublication\.app\(`app \$\{\(spec\.app && spec\.app\.name\) \|\| appId\}`, \(tap\) => provision\.publishArtifact\('app', appId, undefined, tap\)\);$/, why: 'the app\'s own publish (appWriters): its request names the app module, never a table' },
+    { at: /^publish: \(appId\) => tablePublication\.app\(`app \$\{def\.name\}`, \(tap\) => provision\.publishArtifact\('app', appId, undefined, tap\)\),$/, why: 'the same of an app an earlier attempt made and did not finish (finishUnfinished), which publishes its tables first' },
     { at: /^const sdkPublish = \(provision, \[type, id\]\) => \(tap\) => provision\.publishArtifact\(type, id, undefined, tap\);$/, why: 'the one witnessed SDK send of a target, called only by publishTargets and createTablePublication' },
   ];
   const stray = [];

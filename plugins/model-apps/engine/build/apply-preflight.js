@@ -67,10 +67,17 @@ async function destructivePreflight(spec, opts, deps, held, found) {
       // (1) Collision gate. Unattended, an existing app is a HARD stop unless authorized - there is no
       //     human to see a warning and Ctrl-C (design section 11). Interactively we preserve today's behavior:
       //     warn + proceed to UPDATE the existing app.
+      // An app of this build that is live in part is none of these: nobody can tell what its publish left out, so no approval to overwrite covers it.
+      if (col.changed && col.changed.absent.length) {
+        const msg = require('../features/app/unfinished-app.js').incomplete(col.appUnique, col.changed);
+        log(`\n\u2717 ${msg}`);
+        if (journal) journal.close({ status: 'halt', phase: 'preflight', label: `app '${col.appUnique}'`, detail: 'app live in part', ...counts });
+        return { ok: false, errors: [msg] };
+      }
       if (col.appExists || col.solutionExists) {
-        const which = [col.appExists ? `app '${col.appUnique}'${col.changed ? ` (created by this build and not finished; ${col.changed.changes.length ? `since then ${col.changed.changes.join(', ')}` : `its ${col.changed.absent.join(' and ')} not in the published app`})` : ''}` : null, col.solutionExists ? `solution '${col.solutionName}'` : null].filter(Boolean).join(' and ');
+        const which = [col.appExists ? `app '${col.appUnique}'${col.changed ? ` (created by this build and not finished; since then ${col.changed.changes.join(', ')})` : ''}` : null, col.solutionExists ? `solution '${col.solutionName}'` : null].filter(Boolean).join(' and ');
         if (col.appExists && nonInteractive && !allowDestructive) {
-          const msg = col.changed && !col.changed.changes.length ? require('../features/app/unfinished-app.js').incomplete(col.appUnique, col.changed) : `${which} already exist(s) and this is a non-interactive run \u2014 refusing to overwrite an existing app. Re-run with --allow-destructive to authorize updating it, which also makes its unpublished edits live, or give the spec another unused app.uniqueName, which leaves this app where it is.`;
+          const msg = `${which} already exist(s) and this is a non-interactive run \u2014 refusing to overwrite an existing app. Re-run with --allow-destructive to authorize updating it, which also makes its unpublished edits live, or give the spec another unused app.uniqueName, which leaves this app where it is.`;
           log(`\n\u2717 ${msg}`);
           if (journal) journal.close({ status: 'halt', phase: 'preflight', label: which, detail: 'app-collision (non-interactive)', ...counts });
           return { ok: false, errors: [msg] };

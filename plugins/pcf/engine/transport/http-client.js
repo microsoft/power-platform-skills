@@ -896,9 +896,9 @@ function createHttpClient(orgUrl, deps, options) {
           body: ctl.bytes || isBytes(res.body) ? scrubBytes(res.body) : ctl.rawBody ? text(res.body) : scrubValue(parseBody(text(res.body))),
         };
         // The SDK keeps a failure's body as the `cause` of the error it raises, the same object, so this reaches the caller of the SDK. A raw answer's text
-        // carries nothing, so its history goes on the answer itself (a raw success's too, below), for a caller that sees it (transport/sdk-session.js hearing).
+        // carries nothing, nor does one that is no JSON object, so its history goes on the answer itself (a raw success's too, below), for a caller that sees it (transport/sdk-session.js hearing).
         const bodyHolds = answer.body && typeof answer.body === 'object' && !isBytes(answer.body);
-        if (history && (bodyHolds || ctl.rawBody)) Object.defineProperty(bodyHolds ? answer.body : answer, HTTP_SEND_HISTORY, { value: history, enumerable: false });
+        if (history) Object.defineProperty(bodyHolds ? answer.body : answer, HTTP_SEND_HISTORY, { value: history, enumerable: false });
         // A Retry-After the answer gave, uncapped (the build bounds what it waits by its own budget): only for a body that is an object, the one the SDK keeps.
         const at = now();
         const askedMs = retryAfterMs(due.headers, at, Infinity, parseDate);
