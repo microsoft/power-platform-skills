@@ -480,6 +480,7 @@ function setupArtifacts(run) {
     appPublishedByPublishPhase: false,
     unkeyedSampleRows: run.unkeyedSampleRows,
     settledInactiveRows: run.settledInactiveRows,
+    tablesThere: run.tablesThere,
     createdTables: undefined,
     retryFreshRead: undefined,
     entitySetFor: null,

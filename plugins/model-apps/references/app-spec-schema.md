@@ -2278,7 +2278,8 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   a sample row, **don't `--skip data-model`** in the same run (the build halts loudly rather than
   silently inserting a default status). Re-running *with* `data-model` is safe: status reasons are
   created with a pinned, deterministic value, so a re-run skips the existing one instead of
-  duplicating it.
+  duplicating it. The label is compared letter for letter. Rows the build has to add with a label
+  that is not declared stop it before it writes anything.
 - **MultiChoice** sample values are a comma-separated string of option **labels** (`"A,C"`) or ints
   (`"100000000,100000002"`) — each known label token is resolved.
 

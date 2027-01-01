@@ -1,5 +1,5 @@
 'use strict';
-// The tables an App Spec marks `existing: true` and the data-model phase (entity-provision.js) does not find. The mark says whose a table is, and only sometimes that it is
+// Whether a table is there, where one answer is not enough to say so. First of all the tables an App Spec marks `existing: true` and the data-model phase (entity-provision.js) does not find. The mark says whose a table is, and only sometimes that it is
 // there: a download puts it on every table, since it cannot tell which the app made, and that spec, or tables of it taken into another one, builds them in another
 // environment. Nothing in a spec tells such a table from one a maker marked by hand, so the build makes what is not there, as it always did, and says so.
 //
@@ -54,10 +54,17 @@ async function askAgain(entities, { find, sleep, warn }) {
   return new Map([...answers].map(([e, found]) => [String(e.schemaName).toLowerCase(), found]));
 }
 
+/** The logical names of those of these tables that are not there, asked as often as that takes; the others are put in `there`, as far as they could be read. */
+async function notThere(entities, { find, sleep, there }) {
+  const answers = await asked(entities, [0, ...ASK_AGAIN_MS], { find, sleep });
+  for (const [e, found] of answers) if (found && !found.unread) there.set(String(e.schemaName).toLowerCase(), found);
+  return new Set(entities.filter((e) => answers.get(e) === null).map((e) => String(e.schemaName).toLowerCase()));
+}
+
 /** `first` was not found: asks about it and the marked tables after it in the spec. One an earlier attempt of this run made (`createdTables`) is left to the phase, which knows it. */
 const askMarkedAgain = (spec, first, { createdTables, ...look }) => askAgain(spec.entities.slice(spec.entities.indexOf(first)).filter((e) => e.existing === true && !(createdTables instanceof Set && createdTables.has(e.schemaName.toLowerCase()))), look);
 
 /** The dry run's words for the same tables, of which it looked once. */
 const missingInPlan = (names) => `${listed(names)}: marked "existing": true in the App Spec and not found at the first look. A build asks again, and makes ${names.length > 1 ? 'those' : 'it'} where ${names.length > 1 ? 'they are' : 'it is'} still not there.`;
 
-module.exports = { askMarkedAgain, missingInPlan };
+module.exports = { askMarkedAgain, notThere, missingInPlan };

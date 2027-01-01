@@ -345,6 +345,8 @@ async function dryRun(spec, opts, { run, callInputs, plan }) {
       emit({ phase: 'plan', status: 'warn', label: `live plan unavailable (${(err && err.message) || err}) \u2014 showing the spec-derived plan only`, n: 0, total: plan.length });
     }
   }
+  // Rows an apply would stop at before it writes anything, if it comes to them.
+  if (has('sample-data') && callInputs.sampleData && require('./common.js').hasReasonOrParent(spec)) require('../../features/tables/sample-rows-before-writing.js').markRowsThatStop(plan, spec);
   const appSeen = { reuse: true, create: false }[(plan.find((p) => p.key && p.key.kind === 'app') || {}).state]; if (has('app-shell')) checkNavigationInPlan(plan, spec, { phases, changedOnly: opts.changedOnly, warn: opts.warn }); // read before the check can mark the app line
   // A spec that embeds pages on forms, run with the forms phase but not the pages phase, is refused by the apply before anything is written
   // (requirePagesPhaseForEmbeds). The dry run says so on a line of its own after the forms, marked as checkNavigationInPlan marks a refused app.

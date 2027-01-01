@@ -75,6 +75,7 @@ const POLICY = {
   'SAMPLE_DATA_INACTIVE_STATUS': { kinds: ['never'], via: 'build/inactive-sample-rows.test.js' },
   // The table list the build falls back to, answered with a success that is no list of tables (engine/transport/collection-answers.js): a run again reads the same answer, and signing in
   // again is the maker's. Its message quotes the table's name in lower case, so it is held by a test of its own below rather than by a row of ROWS.
+  'sample-rows-refused': { kinds: ['never'], via: 'build/sample-rows-stop-first.test.js' },
   'table-list-unreadable': { kinds: ['never'], via: 'cli/unreadable-table-list-callers.test.js' },
   // The alternate key that waited for its table's name column length, when that length could not be set: the stop is as transient as the failure of the length step it wraps
   // (a 429, a lock or a 503 is run again, and the run sets the length and makes the key; a refusal, or a failure that says it must not be retried, is final). Held failure by
