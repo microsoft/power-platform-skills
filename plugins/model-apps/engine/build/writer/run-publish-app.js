@@ -455,7 +455,7 @@ function setupPublishAndApp(run) {
       const declared = spec.app && spec.app.pinDeclaredArtifacts === true ? declaredAppPins(result.created) : undefined;
       let intent;
       const send = () => pushAppHeader(provision, appId, name, headerChanged, mainFormsByTable, opts.warn,
-        { mainFormsOnUpdate, declared, onIntent: (recorded) => { intent = recorded; } });
+        { mainFormsOnUpdate, declared, onIntent: (recorded) => { intent = recorded; }, conflict: run.saveConflicts.app(appId, name) });
       const taken = unfinished; unfinished = null;
       const pushed = await (taken && taken.id === String(appId).toLowerCase() ? taken.guarded(send) : send());
       // The saved exact list is owed a publication until one is accepted (the caller's publishApp, or the final flush once

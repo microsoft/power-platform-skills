@@ -7,8 +7,20 @@ const { createWorkspaceBinding } = require('../../engine/state/workspace-binding
 
 const {
   WORKSPACE_ORG_MISMATCH, WORKSPACE_MANIFEST_INVALID, WORKSPACE_PROBE_READ_ONLY, isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote,
-  readOnlyWorkspaceStorage, probeWorkspaceBindingNote, probeWorkspaceBindingError,
+  readOnlyWorkspaceStorage, probeWorkspaceBindingNote: bindingNote, probeWorkspaceBindingError,
 } = createWorkspaceBinding(nodePorts());
+
+// What a dry run says of the app folder it does not open: that an --apply would be refused it, and that a save of an earlier build still waits in it
+// (engine/features/app/save-conflict-note.js). Null when there is nothing to say.
+function waitingNote(workspaceDir) {
+  const [fs, path] = [require('node:fs'), require('node:path')];
+  if (!fs.existsSync(workspaceDir)) return null;
+  return require('../../engine/features/app/save-conflict-note.js').waitingNote({ join: path.join, list: fs.readdirSync, read: (file) => fs.readFileSync(file, 'utf8') }, workspaceDir);
+}
+async function probeWorkspaceBindingNote(createMakerSdk, storage, given) {
+  const notes = [await bindingNote(createMakerSdk, storage, given), waitingNote(given.workspaceDir)].filter(Boolean);
+  return notes.length ? notes.join('\n\u26a0 ') : null;
+}
 
 // The SDK bases of a build (host/build-root-bases.js says what each is), made over what a composition holds, so that the build root and
 // the command line's offline plan (host/build-plan-ports.js) run the one body and each loads only what it holds. This module requires none
@@ -60,5 +72,5 @@ function buildBasesOver({
 // module's named exports for an ESM `import { name }` only in that shape (a spread or a computed value hides them).
 module.exports = {
   WORKSPACE_ORG_MISMATCH, WORKSPACE_MANIFEST_INVALID, WORKSPACE_PROBE_READ_ONLY, isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote,
-  readOnlyWorkspaceStorage, probeWorkspaceBindingNote, probeWorkspaceBindingError, buildBasesOver,
+  readOnlyWorkspaceStorage, probeWorkspaceBindingNote, probeWorkspaceBindingError, buildBasesOver, waitingNote,
 };

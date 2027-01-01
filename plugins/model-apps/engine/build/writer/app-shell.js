@@ -117,14 +117,14 @@ async function appShellPhase(callInputs, attemptState) {
       if (existingId || pagesFirst) await publishTablesBeforeApp(existingId, writesSpecNavigation ? { addedTables: () => appWriteTables(spec, mainFormsByTable) } : undefined);
       if (existingId) {
         attemptState.appWasExisting = true;
-        await familiesOf(provision).session.fetchArtifact('app', existingId);
+        await attemptState.saveConflicts.fetchApp(existingId, def.name);
         // Refused here, before anything is applied, whenever this run pushes the app: the finalizer (every
         // pages-phase run that rewrites the sitemap), or the app-shell pushes below (refuseUnpushedAppCopy).
         const routingSet = typeof (spec.app && spec.app.aiDescription) === 'string' && !!spec.app.aiDescription.trim();
         const pushesApp = has('pages')
           ? !(opts.changedOnly && opts.changedOnly.skipSitemapFinalize)
           : (!appHasPageSubareas(spec) || routingSet);
-        if (pushesApp) await refuseUnpushedAppCopy(provision, existingId, def.name);
+        if (pushesApp) await refuseUnpushedAppCopy(provision, existingId, def.name, attemptState.saveConflicts);
         // Re-assert the app module's own solution membership on every reuse, as the page manifest's is. A
         // create that failed after its push (a pin, its read-back, a publish) left the app outside the
         // solution, and a re-run lands here: without this add, a later green build exported a solution

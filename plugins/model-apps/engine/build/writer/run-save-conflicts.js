@@ -1,0 +1,57 @@
+'use strict';
+// One attempt's saves that can meet a conflict (engine/features/app/save-conflict.js): the app's header and navigation, and the columns of a table's
+// default views. A host without the port, and a run with no workspace, keep the copy of a refused save as before.
+
+const { familiesOf } = require('../../support/sdk-families.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
+
+const REFUSED = 'VERSION_CONFLICT';
+const isRefused = (error) => !!error && error.code === REFUSED;
+const isKept = (error, type) => !!error && error.code === 'LOCAL_EDITS_WOULD_BE_LOST' && error.type === type;
+
+function setupSaveConflicts(run) {
+  const { spec, opts, provision } = run;
+  const port = opts.apply ? run.ports.saveConflicts : undefined;
+  const workspaceDir = port ? run.ports.leases.workspaceOf(opts) : undefined;
+  let opened = null;
+  const conflicts = () => opened || (opened = port.open({ workspaceDir, environment: opts.env, approved: opts.authorizedOverwrite }));
+  const possible = !!(port && workspaceDir && opts.env);
+  const any = () => possible && port.any(workspaceDir);
+
+  // One guard per save, whose three calls do nothing until there is a conflict.
+  const guardOf = (type, id, about) => {
+    let guard = null;
+    const open = () => guard || (guard = conflicts().guard(provision, type, id, about));
+    return Object.freeze({
+      isRefused: (error) => possible && isRefused(error),
+      check: async () => { if (any()) await open().check(); },
+      settled: () => { if (guard) guard.settled(); },
+      gone: () => open().gone(),
+      refused: (...args) => open().refused(...args),
+    });
+  };
+  // A copy an earlier run left with an edit it never sent: written down, and replaced by the server's.
+  const take = async (type, id, about) => possible && conflicts().takeCopy(provision, type, id, about);
+
+  run.saveConflicts = Object.freeze({
+    app: (id, name) => guardOf('app', id, { key: `app:${appUniqueName(spec)}`, label: `The app "${name}"`, about: { name } }),
+    defaultView: (id, table) => guardOf('view', id, { key: `default-view:${table}/${String(id).toLowerCase()}`, label: `A default view of ${table} (${id})`, about: { table } }),
+    /** The app's copy as the server has it now, with an edit no run could send put aside first. Answers whether one was. */
+    async fetchApp(id, name) {
+      try {
+        await familiesOf(provision).session.fetchArtifact('app', id);
+      } catch (error) {
+        if (!isKept(error, 'app') || !(await take('app', id, { name }))) throw error;
+        return true;
+      }
+      return false;
+    },
+    takeApp: (id, name) => take('app', id, { name }),
+    /** The default views of `table` a conflict is waiting for. */
+    waitingViews: (table) => (any() ? conflicts().waiting('view').filter((one) => one.about.table === table).map((one) => one.id) : []),
+    /** Whether `error` is the SDK's refusal to replace a view's edited copy, and the copy was put aside. */
+    takeView: async (error, table) => isKept(error, 'view') && (await take('view', error.id, { table })),
+  });
+}
+
+module.exports = { setupSaveConflicts };

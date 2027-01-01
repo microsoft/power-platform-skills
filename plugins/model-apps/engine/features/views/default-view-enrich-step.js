@@ -19,6 +19,8 @@
 // bundle) names none, and the table is owed and enriched exactly as before.
 const { unsettledEnrichmentOf } = require('../../support/push-facts.js');
 const { partialEnrichment } = require('./default-view-enrichment.js');
+const { familiesOf } = require('../../support/sdk-families.js');
+const { causeChain, serviceCodeOf } = require('../../transport/retry-policy.js');
 
 // The hold is the barrier's own block under this label, so it lives exactly as long as the invocation's barrier
 // (host/publication-barrier.js) and is read back from it (withheld()): an engine module keeps no table of its own between callers.
@@ -57,11 +59,72 @@ function namingUnsettled(err, ids) {
  * marked(err) (the build's stop for a default view), managed() (null unless the table is routed: its managed publication),
  * publishOne(type, id, label) (the build's table publication of one artifact), requireSuccessfulPush (host/push-outcome.js, the build's
  * stop for a push refused by value - handed in, as an engine module takes nothing from scripts/lib), holds (null, or the workspace's
- * record of held tables: { record(logical, ids) }, typed SDK only) }. Answers the ids of the views it updated.
+ * record of held tables: { record(logical, ids) }, typed SDK only), conflicts (engine/build/writer/run-save-conflicts.js, or none: the copy of a
+ * refused save then stays, and the next build stops at it) }. Answers the ids of the views it updated.
  */
 async function enrichTableDefaultViews(sdk, logical, cols, run) {
-  const { authorViewIds, barrier, defer, typed, recordOwed, marked, managed, publishOne, requireSuccessfulPush } = run;
+  if (!run.conflicts) return enrichOnce(sdk, logical, cols, run);
+  // A view's copy an earlier run left with an edit it never sent stops the SDK's read of it. Each such view is put aside once, and the table's
+  // enrichment is run again: what it saved before that view is saved again with the same columns.
+  const seen = new Set();
+  for (;;) {
+    try {
+      return await enrichOnce(sdk, logical, cols, run);
+    } catch (error) {
+      // The enrichment's own error carries the code only; the one it came from names the view.
+      const kept = causeChain(error).find((one) => one && one.code === 'LOCAL_EDITS_WOULD_BE_LOST' && one.id);
+      if (!kept || seen.has(kept.id) || !(await run.conflicts.takeView(kept, logical))) throw error;
+      seen.add(kept.id);
+    }
+  }
+}
+
+// The save of ONE default view a conflict is waiting for. The SDK's own enrichment reads, edits and saves in one call, so nothing could look at what
+// it is about to save; this makes the same edit (the whole list of columns, as that call does) and asks first (engine/features/app/save-conflict.js).
+// Answers the push, or null when the view is gone or holds the columns already.
+async function saveWaitingView(sdk, logical, id, cols, run) {
+  const guard = run.conflicts.defaultView(id, logical);
+  const { session } = familiesOf(sdk);
+  try {
+    await session.fetchArtifact('view', id);
+  } catch (error) {
+    // Dataverse's own "does not exist" only: HTTP 404 with { "error": { "code": "0x80040217", "message": "savedquery With Id = ... Does Not Exist" } }.
+    // https://learn.microsoft.com/power-apps/developer/data-platform/reference/web-service-error-codes
+    if (!error || error.statusCode !== 404 || serviceCodeOf(error) !== '0x80040217') throw error;
+    guard.gone();
+    return null;
+  }
+  const { columns } = await session.getArtifact('view', id);
+  await sdk.updateElement('view', id, '/columns', cols);
+  try {
+    await guard.check();
+  } catch (stop) {
+    // Nothing was sent, so this run's edit is no unsaved one: left in the copy, it would be one more the next run is held to.
+    await sdk.updateElement('view', id, '/columns', columns);
+    throw stop;
+  }
+  let pushed = null;
+  if ((await session.diffArtifact('view', id)).changes.length) {
+    pushed = await sdk.pushArtifact('view', id);
+    if (guard.isRefused(pushed && pushed.error)) throw await guard.refused(pushed.error);
+    run.requireSuccessfulPush(pushed, `default view ${id} of ${logical}`);
+  }
+  guard.settled();
+  return pushed;
+}
+
+async function enrichOnce(sdk, logical, cols, run) {
+  const { barrier, defer, typed, recordOwed, marked, managed, publishOne, requireSuccessfulPush, conflicts } = run;
   if (heldUnsettled(barrier, logical)) return [];
+  const waiting = (conflicts ? conflicts.waitingViews(logical) : []).filter((id) => !run.authorViewIds.includes(id));
+  const authorViewIds = [...run.authorViewIds, ...waiting];
+  for (const id of waiting) {
+    let pushed;
+    try { pushed = await saveWaitingView(sdk, logical, id, cols, run); } catch (err) { throw marked(err); }
+    const saved = { pendingPublish: pushed ? [{ artifacts: [{ type: 'view', id }] }] : [] };
+    if (defer) recordOwed(logical, saved);
+    else if (pushed && !managed && barrier.allow(logical, `default views of ${logical}`)) await publishOne('view', id, `default views of ${logical}`);
+  }
   const label = `default views of ${logical}`;
   if (!defer && !typed) {
     // A table the barrier holds (a routed one among them) is saved without the SDK's publish; the managed publisher publishes a routed one.
@@ -87,7 +150,11 @@ async function enrichTableDefaultViews(sdk, logical, cols, run) {
     // fails the step as any other refused push does, rather than leave the table looking enriched. That is also what lets the CLI
     // treat a completed publish phase as paying an earlier attempt's debt (`owedPaid`): every attempt that gets past this step has
     // saved each table's default views again, so it owes, and publishes, the same tables.
-    for (const pushed of record.results || []) requireSuccessfulPush(pushed, `default view ${pushed && pushed.id} of ${logical}`);
+    for (const pushed of record.results || []) {
+      const guard = conflicts && pushed ? conflicts.defaultView(pushed.id, logical) : null;
+      if (guard && guard.isRefused(pushed.error)) throw await guard.refused(pushed.error);
+      requireSuccessfulPush(pushed, `default view ${pushed && pushed.id} of ${logical}`);
+    }
   } catch (err) {
     const partial = partialEnrichment(err);
     owe(partial);
