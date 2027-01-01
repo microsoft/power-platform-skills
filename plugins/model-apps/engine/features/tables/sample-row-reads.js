@@ -46,7 +46,7 @@ function listedTable(answer, logical) {
 
 const ownFacts = (table) => ({ set: table.set, id: table.id, metadataId: table.metadataId, tableType: table.definition.TableType });
 
-// The ids of a keyed group's rows, in their order, when every one is in its table already: `{ ids, own }`, `ids` null when one is not, `found` each row's or undefined, and `own` what was read of the table (ownFacts); null when there is no table.
+// The ids of a keyed group's rows, in their order, when every one is in its table already: `{ ids, own }`, `ids` null when one is not, `found` each row's or undefined (see lookUpRows for `named`), and `own` what was read of the table (ownFacts); null when there is no table.
 // The lookup is the seeding step's own - `<key> eq '<value>' or ...`, read under the key's fold, one row to a sample row and two that could
 // be it refused (sample-key-answers.js) - so what is called there here is what that step would have found. Asked a part at a time, since
 // Dataverse takes a request line of 32 KB at most:
@@ -59,16 +59,18 @@ async function presentIds(provision, { e, logical, table: name }, records, spec,
   const own = ownFacts(table);
   const read = await lookUpRows(client, table, keyFoldOf({ matchOn: column, records: sampleRowsResolved(e, records, spec).map((body) => ({ body })) }, name));
   if (read.unread) return read;
-  return read.ids.every((id) => typeof id === 'string' && id) ? { ...read, found: read.ids, own } : { ids: null, found: read.ids, own };
+  return { ...read, ids: read.ids.every((id) => typeof id === 'string' && id) ? read.ids : null, found: read.ids, own };
 }
 
-// Each row's id by that lookup, in their order: undefined for one that is not there. The hosted plan of the sample rows
+// Each row's id by that lookup, in their order: undefined for one that is not there - or whose answer does not say its id, and then `named` is false: whether every
+// row of the answer says its id and its key. The hosted plan of the sample rows
 // (build/live-data-plan.js) asks it of every keyed group, through a client that throws for a page it cannot call whole.
 async function lookUpRows(client, table, keyFold) {
   const { column } = keyFold;
   const view = foldedKeyAnswers(() => keyFold)(client);
   const values = [...keyFold.byValue.keys()];
   const ids = new Map();
+  let named = true;
   for (let from = 0; from < values.length;) {
     let filter = '';
     for (; from < values.length; from += 1) {
@@ -79,13 +81,16 @@ async function lookUpRows(client, table, keyFold) {
     let page = await view.get(`/${table.set}?$select=${table.id},${column}&$filter=${filter}`);
     for (;;) {
       if (!ok(page) || !Array.isArray(page.body.value)) return { unread: { status: page && page.status } };
-      for (const row of page.body.value) ids.set(String(row[column]), row[table.id]);
+      for (const row of page.body.value) {
+        ids.set(String(row[column]), row[table.id]);
+        named = named && typeof row[table.id] === 'string' && row[table.id] !== '' && row[column] !== undefined && row[column] !== null;
+      }
       const next = page.body['@odata.nextLink'];
       if (!next) break;
       page = await view.getAbsolute(next);
     }
   }
-  return { ids: keyFold.valueOfRow.map((value) => ids.get(value)) };
+  return { ids: keyFold.valueOfRow.map((value) => ids.get(value)), named };
 }
 
 const written = (stage, table) => (stage === 'run' ? 'Nothing was written.' : `No sample row of ${table} was written.`);

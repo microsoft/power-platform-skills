@@ -9,6 +9,7 @@
 // That a table is not there is never concluded before the first write: for some seconds after it is made, every answer about one can say so (live), and its rows are
 // then found a moment later. A row that is there already is never sent, whatever its status reason. A look that does not say stops nothing: the run goes on, and if
 // it does have to add the row, Dataverse refuses it then - as for rows found by a key on a column the spec does not declare, in a table that is there.
+// The look decides only whether to stop: the seeding step makes its own lookup, whatever was found here.
 // Up to three reads a table with such a row and a stage: the table, its rows, and its status options where it has one to add. None for any other spec, and it is
 // loaded only for a spec that has one.
 const { BuildHalt } = require('../../transport/halt.js');
@@ -40,7 +41,8 @@ async function toAdd(provision, spec, t) {
     if (t.column && !t.ask && !t.problem) {
       const there = await presentIds(heard, t, t.inactive.map((i) => t.records[i]), spec, t.column);
       if (!there || there.unread) return null;
-      return there.ids ? [] : t.inactive.filter((_, n) => !there.found[n]);
+      if (there.ids) return [];
+      return there.named ? t.inactive.filter((_, n) => !there.found[n]) : null; // a row without its id or its key: which rows are there is not said
     }
     if (!t.ask && t.problem && t.problem.kind === 'unkeyed') {
       const entry = await sampleRowsDecider({ spec, provision: heard, stage: 'rows' }).decide(t.e);

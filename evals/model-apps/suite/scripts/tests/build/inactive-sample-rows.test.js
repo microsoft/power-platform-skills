@@ -188,6 +188,24 @@ test('only a code that is listed under the Inactive state now stops the run, wha
   assert.deepEqual(await look(listed([100000001, 0], [100000007, 1]), undefined, { ...made, captured: { contoso_order: { Shipped: { value: 100000007, stateCode: 1 } } } }), [STOPS, 1]);
 });
 
+test('an answer with a row that does not say its id or its key is no answer about the rows, and stops nothing', async () => {
+  const looked = async (...value) => {
+    let statusReads = 0;
+    const get = async (at) => {
+      if (at.includes('StatusAttributeMetadata')) { statusReads += 1; return { status: 200, body: { value: [{ LogicalName: 'statuscode', OptionSet: { Options: [{ Value: 100000001, State: 1 }] } }] } }; }
+      return { status: 200, body: at.startsWith('/EntityDefinitions') ? { LogicalName: 'contoso_order', EntitySetName: 'contoso_orders', PrimaryIdAttribute: 'contoso_orderid', TableType: 'Standard' } : { value } };
+    };
+    const settled = new Set();
+    const stopped = await refuseInactiveSampleRows({ spec: spec([ACTIVE, SHIPPED, { ...SHIPPED, contoso_name: 'C' }]), provision: { dataverse: { get } }, settled }).then(() => false, (e) => e.message);
+    return { stopped, statusReads, settled: settled.size };
+  };
+  const row = (contoso_name, contoso_orderid) => ({ ...(contoso_name ? { contoso_name } : {}), ...(contoso_orderid ? { contoso_orderid } : {}) });
+  for (const rows of [[row('B')], [row('B', 'id-b'), row('C')], [row('B', 7)], [row(null, 'id-b')], [null], ['B'], [row('B', 'id-b'), {}]]) assert.deepEqual(await looked(...rows), { stopped: false, statusReads: 0, settled: 0 }, JSON.stringify(rows));
+  // Whole answers say what they said.
+  assert.deepEqual(await looked(row('B', 'id-b'), row('C', 'id-c')), { stopped: false, statusReads: 0, settled: 1 });
+  assert.match((await looked(row('B', 'id-b'))).stopped, /^sample-data failed: sampleData\['contoso_order'\]\[2\]: the status reason 'Shipped'/);
+});
+
 // Measured live: a new row with an inactive status code is refused with every state code, and one with `statecode: 1` alone is stored as Active.
 test('a status code a row states itself is judged like a status reason, where it is known to be an inactive one', async () => {
   const refused = (s) => validateAppSpec(s, { profile: 'deploy' }).warnings.filter((w) => /is one of the Inactive state/.test(w));
