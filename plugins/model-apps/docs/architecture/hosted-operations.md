@@ -129,7 +129,7 @@ lookup and its option values stand. What would stop the step is in the table's `
 |---|---|
 | `table-missing` | the table is not there |
 | `column-not-secured` | a column the spec secures is there, and not secured |
-| `rows-refused` | two rows are one under the key or state one id, their parents go in a circle, or a row refers to a row of a table the step comes to later (two tables that refer to each other), which has no id yet |
+| `rows-refused` | two rows are one under the key, two rows state one id and it is needed for both (one that is there under another id does not need it), their parents go in a circle, or a row refers to a row of a table the step comes to later (two tables that refer to each other), which has no id yet |
 | `status-reason` | a row has a `statusReason`. The step takes a reason's value from the run that made the reason, and alone it has none. It stops at the table even when every row is there |
 
 What is not decided is in its `undecided`, as `{ what, why }`:

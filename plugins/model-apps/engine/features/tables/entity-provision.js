@@ -3295,7 +3295,7 @@ function refuseUnmatchableSampleRows(spec) {
     const records = sampleRecordsFor(spec, e);
     if (!records.length) continue;
     try {
-      const twice = chooseMatchOn(e, sampleRowsResolved(e, records, spec).map((body) => ({ body })), spec, records) && idStatedTwice(e, records, e.schemaName); if (twice) throw refusal(twice, { code: 'SAMPLE_DATA_KEY_REPEATED' });
+      chooseMatchOn(e, sampleRowsResolved(e, records, spec).map((body) => ({ body })), spec, records);
       for (const value of sampleRowValueFindings(spec, e, records)) throw refusal(value); // the first value its column cannot take
     } catch (err) {
       throw sampleDataHalt(err);
@@ -3330,12 +3330,12 @@ async function provisionSampleData(options) {
   // entity-set resolver: fresh tables cached above; existing ones via fetchEntityMetadata.
   const entitySetFor = makeEntitySetResolver({ spec, entities, provision });
   // Each table is decided when its turn comes, right before its own insert.
-  const keylessThere = unkeyedSampleTables(spec, spec === given ? tables : undefined).length > 0;
+  const keylessThere = unkeyedSampleTables(spec, spec === given ? tables : undefined).length > 0, decides = keylessThere || tables.some((t) => idStatedTwice(t.e, t.records, t.table)); // such rows are looked up before they are added
   const who = keylessThere ? identityReader(provision, args.whoAmI) : null;
   const proof = keylessThere ? proofOf(given, sampleBinds(given), who) : null;
   // `found`: rows left out when their own turn came, and known by their ids now that rows below them are to be added.
   const found = (logical, { ids }) => { const e = entityByLogical(spec, logical); createdIds[logical] = result.records[e.schemaName] = ids; writeStderr(unkeyedRowsWarning(e, ids.length, { known: true })); };
-  const deciding = keylessThere ? sampleRowsDecider({ spec, provision, seeded, made: madeHere, prior, keyTypes, who, proof, found }) : null;
+  const deciding = decides ? sampleRowsDecider({ spec, provision, seeded, made: madeHere, prior, keyTypes, who, proof, found }) : null;
   // The invocation keeps the id a table's create was answered with, when an earlier attempt made the table.
   const madeTable = (logical) => madeTableFacts(logical, entities, () => taken(invocationClaims(createdTables), `table:${logical}`));
   // Each step seeds through ONE view of the SDK (sampleSeedingView, sample-key-answers.js), made before any step starts: it counts the
@@ -3359,10 +3359,10 @@ async function provisionSampleData(options) {
     const records = sampleRecordsFor(spec, e);
     if (!records.length || reuseSeededThisRun(seeded, { table: e.schemaName, label: `${records.length} record(s) -> ${e.schemaName}`, runner, createdIds, records: result.records })) continue; // a keyless insert an earlier attempt of this build proved is not sent again
     const keyless = deciding ? await deciding.decide(e) : undefined;
-    if (keyless) writeStderr(unkeyedRowsWarning(e, records.length, keyless));
+    if (keyless && !keyless.asStep) writeStderr(unkeyedRowsWarning(e, records.length, keyless));
     if (keyless && keyless.inPart) writeStderr(readInPartWarning(e));
     if (keyless && keyless.state === 'there') createdIds[e.schemaName.toLowerCase()] = result.records[e.schemaName] = keyless.ids; // what binds to these rows finds them
-    if (keyless && (keyless.state === 'left' || keyless.state === 'there')) { runner.skip('sample-data', `${records.length} record(s) -> ${e.schemaName} (${leftOutNote(keyless)})`); continue; }
+    if (keyless && (keyless.state === 'left' || keyless.state === 'there')) { runner.skip('sample-data', `${records.length} record(s) -> ${e.schemaName} (${keyless.asStep ? 'exists \u2014 reuse' : leftOutNote(keyless)})`); continue; }
     writes = 0; bulkSends = 0; keyFold = null;
     const { seeder, live } = view;
     const keyed = deciding && live && deciding.keyedBelow(e) ? await require('./keyed-sample-rows.js').keyedRows(provision, { e, facts: deciding.facts, made: madeHere(e.schemaName.toLowerCase()) ? madeTable(e.schemaName.toLowerCase()) : null, who, entitySetFor, sayThere: (count) => writeStderr(unkeyedRowsWarning(e, count, { state: 'there', anchored: true })), say: writeStderr }) : null;

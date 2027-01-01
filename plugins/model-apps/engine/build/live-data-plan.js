@@ -39,7 +39,7 @@ const { seededSecuredTables } = require('./writer/field-security-steps.js');
 //   refused    the step refuses this table's rows (below), so none of them was looked up
 // What the step would stop at, known for certain:
 //   table-missing       no such table                       column-not-secured  a column the spec secures is not secured
-//   rows-refused        rows it refuses: two that are one under a text key or state one id, parents in a circle, a parent in a table it seeds later
+//   rows-refused        rows it refuses: two that are one under a text key, two that need one id, parents in a circle, a parent in a table it seeds later
 //   status-reason       a row with a custom status reason: its value is known only to a run that has just made the reason (buildSeedGroup), so
 //                       the step alone stops at the table, even when every row is there
 
@@ -266,7 +266,6 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
     const reasons = Object.assign(Object.create(null), Object.fromEntries(statusReasonTargets(e).map(({ statusReason, value, stateCode }) => [statusReason.label, { value, stateCode }])));
     group = buildSeedGroup({ spec: typed, e, records: sampleRecordsFor(typed, e), statusReasonValues: { [logical]: reasons } });
     selfReferenceWaves(logical, group.records, String);
-    if (idStatedTwice(e, records, table)) throw new Error('two rows state one id');
     // The SDK makes the binds of the whole group before it looks a row up, so one to a table that comes later stops the step even when both rows are there:
     // "Cannot resolve bind '...': parent '...'[0] has no created id" (vendor/cds-maker-sdk.core.cjs, seedRecordGraph). Two tables that refer to each other are taken as the spec lists them.
     if (group.records.some(({ binds }) => binds.some((b) => b.parentEntity !== logical && !seededBefore.has(b.parentEntity)))) throw new Error('a parent row is of a table that is seeded later');
@@ -297,6 +296,7 @@ async function planTable({ spec, tableRows, seededBefore, solution, reader }) {
   }
   if (read.unread) return answered(notDecided('rows', read.unread.why || reader.why()));
   read.ids.forEach((id, i) => { if (id !== undefined) rows[i].state = 'present'; });
+  if (idStatedTwice(e, records, table, read.ids)) { facts.stops.push('rows-refused'); return answered('refused'); }
 
   // The option values matter for the rows that would be sent; one that is there is left as it is.
   const used = new Map();

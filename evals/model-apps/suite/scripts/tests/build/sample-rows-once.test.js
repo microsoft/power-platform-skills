@@ -1109,7 +1109,7 @@ async function through(entry, org, s, on) {
       stop = answer.ok ? null : { code: (answer.error.cause || answer.error).code, message: answer.error.message };
     }
   }).catch((thrown) => { stop = thrown; });
-  return { ok, code: stop && stop.code, message: String((stop && stop.message) || ''), inserts: sent.filter(isInsert).map(targets), gets: sent.filter((r) => r.method === 'GET').map(pathOf), said: lines.join('') };
+  return { ok, code: stop && stop.code, message: String((stop && stop.message) || ''), inserts: sent.filter(isInsert).map(targets), writes: sent.filter((r) => r.method !== 'GET').map(pathOf), gets: sent.filter((r) => r.method === 'GET').map(pathOf), said: lines.join('') };
 }
 test('data.add and provision-entities count the rows of a build that came first as the build does, and bind child rows to them', LIMIT, async () => {
   for (const entry of ['data.add', 'provision-entities']) {
@@ -1283,6 +1283,50 @@ test('two rows of one table that state one id stop a run that would add rows of 
   await plain(org, { contoso_note: 'own' });
   const left = await build(spec(TWICE));
   assert.deepEqual([left.ok, left.inserts.length, rowsOf(org).length], [true, 0, 1], left.message);
+});
+
+// The rows have names, so a run finds the ones that are there by them: the id both state is needed only for what it has to add.
+test('two named rows that state one id stop a run only where that id is needed for both: not for rows that are there, through every entry, with no request more', LIMIT, async () => {
+  const plainRows = [{ contoso_name: 'L0', contoso_note: 'first' }, { contoso_name: 'L1', contoso_note: 'second' }];
+  const TWICE = plainRows.map((row, i) => ({ ...row, contoso_logid: i ? OWN.toUpperCase() : OWN })), linked = [TWICE[0], { ...TWICE[1], ...below('first') }];
+  const WORDS = /State an id for one row only: sampleData\['contoso_log'\] rows \[0\] and \[1\] state the same one/;
+  const names = (org) => rowsOf(org).map((row) => row.contoso_name).sort();
+  const world = async (rows) => { const org = createLifecycleOrg(), build = maker(org); assert.equal((await build(spec(null))).ok, true); for (const row of rows) await plain(org, row); return { org, build }; };
+  const ENTRIES = { build: (w, s) => w.build(s), 'data.add': (w, s) => through('data.add', w.org, s, () => null), 'provision-entities': (w, s) => through('provision-entities', w.org, s, () => null) };
+  for (const [entry, run] of Object.entries(ENTRIES)) {
+    const both = await world(plainRows);
+    const held = JSON.stringify(rowsOf(both.org));
+    const asked = (await run(both, spec(plainRows))).gets.length;
+    for (const rows of [TWICE, linked]) {
+      const r = await run(both, spec(rows));
+      assert.deepEqual([r.ok, r.inserts.length, JSON.stringify(rowsOf(both.org)) === held, String(r.said), r.gets.length <= asked], [true, 0, true, '', true], `${entry}, both there: ${r.message}`);
+    }
+    for (const [what, there] of [['none there', []], ['one there, under that id', [{ ...plainRows[1], contoso_logid: OWN }]]]) {
+      const w = await world(there);
+      const r = await run(w, spec(TWICE));
+      assert.deepEqual([r.ok === true, r.inserts.length, names(w.org)], [false, 0, there.map((row) => row.contoso_name)], `${entry}, ${what}`);
+      assert.match(`${r.message} ${r.said}`, WORDS, `${entry}, ${what}`);
+    }
+    // The one that is there has an id of its own, so the id is needed once: the other row is added, as before 2.32.0.
+    const one = await world([plainRows[1]]);
+    const r = await run(one, spec(TWICE));
+    assert.deepEqual([r.ok, r.inserts.length, names(one.org), rowsOf(one.org).find((row) => row.contoso_name === 'L0').contoso_logid], [true, 1, ['L0', 'L1'], OWN], `${entry}, one there: ${r.message}`);
+  }
+  // A table still to be made: nothing at all is written, the solution neither.
+  const made = await maker(createLifecycleOrg())(spec(TWICE));
+  assert.deepEqual([made.ok, made.code, made.writes], [false, 'SAMPLE_DATA_KEY_REPEATED', []], made.message);
+  const other = await through('provision-entities', createLifecycleOrg(), spec(TWICE), () => null);
+  assert.deepEqual([other.ok === true, other.writes], [false, []], other.message);
+  // A plan reads nothing, and says so in its line, as the command line's and the operation's do.
+  const NOTE = ' (rows [0] and [1] state the same id: the run stops if it needs it for both)';
+  const { planItems } = (await createLifecycleHarness(createLifecycleOrg(), makeTempDir('rows-once-')).build(spec(TWICE), { apply: false })).result;
+  assert.deepEqual(planItems.filter((i) => i.phase === 'sample-data').map((i) => i.label), [`2 sample record(s) -> contoso_log${NOTE}`]);
+  const { solution, entities, relationships, sampleData } = spec(TWICE);
+  assert.ok((await provisionEntities({ solution, entities, relationships, sampleData }, { sampleData: true }, {})).plan.includes(`2 record(s) -> contoso_log${NOTE}`));
+  // Rows that cannot be looked up: to be run again.
+  const unread = await world(plainRows);
+  const r = await unread.build(spec(TWICE), (req) => (req.method === 'GET' && /contoso_name eq /.test(pathOf(req)) ? refusal(400, '0x80040216') : null));
+  assert.deepEqual([r.ok, r.code, r.inserts.length], [false, 'SAMPLE_DATA_STATE_UNREAD', 0], r.message);
 });
 
 test('after a lost insert into a table that is not Standard the maker is told to wait and look first: a late insert would double the rows', LIMIT, async () => {

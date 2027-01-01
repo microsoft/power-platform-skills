@@ -53,7 +53,7 @@ const { refusal } = require('../../support/refusal.js');
 const { RETRY } = require('../../transport/retry-policy.js');
 const { SAMPLE_DATA_MATCH_AMBIGUOUS } = require('./sample-key-answers.js');
 const { keyOf, runEnded, goesOn, ok, tableOf, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, toldBySql, isHiddenRow, answeredRefusal, toHaveAll, leaveOrEmpty, parentsOf } = require('./sample-row-reads.js');
-const { anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, groupThere, madeTableFacts, idStatedTwice } = require('./sample-row-ids.js');
+const { anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, groupThere, madeTableFacts, idStatedTwice, idTwiceNote } = require('./sample-row-ids.js');
 
 const lower = (name) => String(name).toLowerCase();
 
@@ -368,6 +368,7 @@ function typeUnread(table, columns, name, failure, stage) {
  *                                       `refused`: the account may not read it; `anchored`, `unconfirmed`: its insert was refused, anchorRefusal, and
  *                                       `saw`: what one more read of it then showed, whatIsThere);
  *   { state: 'there', ids, column }   - a keyed group bound to rows left out, whose every row is there already: left as it is;
+ *   { state: 'there', ids, asStep }   - a keyed group of which two rows state one id, every row there: what the step would have found, said as it says it;
  *   { state: 'there', ids, anchored } - another build's insert came first, and every row is there (rowsThere), `stated` when only by ids the spec states, so that nothing still to be added is bound to them;
  *   { state: 'there', ids, known }    - it has rows, and rows still to be added bind to these, which are all there by their ids (ownRowsThere).
  * `problem` on one of the first three is that of rows a key other than their names tells apart (contract/sample-row-key.js), and `ownIds` that every row states its own id, or on a keyed group that every row of a parent left out does, for the words.
@@ -380,11 +381,12 @@ async function decideUnkeyedSampleRows(call) {
   const keyTypes = await sampleKeyTypes({ ...call, tables });
   const spec = withSampleKeyTypes(call.spec, keyTypes, { tables, stage: call.stage || 'rows' });
   const proof = call.bindsOf ? proofOf(call.spec, call.bindsOf, identityReader(call.provision, call.whoAmI)) : null;
-  const { decided, decide, facts } = sampleRowsDecider({ ...call, spec, keyTypes, proof });
+  const { decided, decide, facts, apart } = sampleRowsDecider({ ...call, spec, keyTypes, proof });
   for (const e of topoOrderEntities(spec)) await decide(e);
   // For the run's own sample-data step, which is handed this Map as `prior`: it does not read a type again.
   if (keyTypes.types.size || keyTypes.unread.size) decided.keyTypes = keyTypes;
   if (facts.size) decided.facts = facts; // and nothing of a table of rows with a key again
+  if (apart.size) decided.apart = apart;
   return decided;
 }
 
@@ -407,6 +409,7 @@ function sampleRowsDecider({ spec, provision, seeded = null, made = () => false,
   const bound = stage === 'run' ? bindingOf(spec, tables) : null;
   const twice = new Map(spec.entities.map((e) => [lower(e.schemaName), sampleRecordsFor(spec, e)]).map(([logical, rows], i) => [logical, rows.length ? idStatedTwice(spec.entities[i], rows, keyOf(spec, logical)) : null]).filter(([, words]) => words));
   if (bound) for (const logical of twice.keys()) bound.add(logical); // looked at before the first write, as those are
+  const apart = new Set(); // looked up already: two rows state one id, and it is needed for one of them only
   const below = new Set(unkeyed.keys());
   for (const e of topoOrderEntities(spec)) if (parentsOf(sampleRecordsFor(spec, e)).some((b) => below.has(lower(b.entity)))) below.add(lower(e.schemaName));
   const keyedBelow = (e) => below.has(lower(e.schemaName)) && !unkeyed.has(lower(e.schemaName));
@@ -416,12 +419,35 @@ function sampleRowsDecider({ spec, provision, seeded = null, made = () => false,
     const refused = refusedThisRun(seeded, e.schemaName); // in an earlier attempt: its rows are not sent again
     if (refused) { decided.set(logical, refused); return refused; }
     if (unkeyed.has(logical) && !(bound && !bound.has(logical))) await decideKeyless(logical, unkeyed.get(logical));
-    if (twice.has(logical) && (!unkeyed.has(logical) || ['add', 'new'].includes((decided.get(logical) || {}).state))) {
-      throw new BuildHalt(`${twice.get(logical)} ${written(stage, e.schemaName)}`, { phase: 'sample-data', code: 'SAMPLE_DATA_KEY_REPEATED', recoverable: false, retry: RETRY.NEVER });
-    }
+    if (twice.has(logical) && (unkeyed.has(logical) ? ['add', 'new'].includes((decided.get(logical) || {}).state) : made(logical))) throw oneIdTwice(twice.get(logical), e);
     await settleChildOfLeftRows({ e, spec, provision, decided, made, prior, stage, held, facts, proof, found: (parent, entry) => { again.add(parent); found(parent, entry); } });
     if (below.has(logical) && !made(logical)) await require('./keyed-sample-rows.js').keepOnce(provision, { e, spec, decided, again, facts, keyless: unkeyed, prior, stage, who: who || (proof && proof.who) });
+    if (twice.has(logical) && !unkeyed.has(logical) && !decided.has(logical)) await lookFirst(e, logical);
     return decided.get(logical);
+  };
+  const oneIdTwice = (words, e) => new BuildHalt(`${words} ${written(stage, e.schemaName)}`, { phase: 'sample-data', code: 'SAMPLE_DATA_KEY_REPEATED', recoverable: false, retry: RETRY.NEVER });
+  // Rows with a key of which two state one id: the seeding step's own lookup, made here, says whether the id is needed for both. When every row is there it takes the step's place, so it costs no request.
+  const lookFirst = async (e, logical) => {
+    const before = prior ? prior.get(logical) : undefined;
+    if (before) { decided.set(logical, before); return; }
+    if (prior && prior.apart && prior.apart.has(logical)) return;
+    const records = sampleRecordsFor(spec, e);
+    const { column } = sampleRowKeyResolved(e, records, spec);
+    if (!column) return; // the step refuses such rows itself
+    const table = keyOf(spec, logical);
+    let there;
+    try { there = await presentIds(provision, { e, logical, table }, records, spec, column); } catch (thrown) {
+      if (runEnded(thrown) || (thrown && thrown.code === SAMPLE_DATA_MATCH_AMBIGUOUS)) throw thrown;
+      there = { unread: { thrown, status: thrown && thrown.statusCode } };
+    }
+    if (there && there.unread) {
+      const why = whyUnread(there.unread, 'the answer was not a list of its rows');
+      throw unreadHalt(`could not read whether the sample rows of ${table} are already there (${why}). Two of them state the same id, so they cannot both be added. ${written(stage, e.schemaName)} Run the command again once the environment answers, or state an id for one of them only.`, there.unread, why);
+    }
+    const words = idStatedTwice(e, records, table, there ? there.found : []);
+    if (words) throw oneIdTwice(words, e);
+    if (there.ids) decided.set(logical, { state: 'there', ids: there.ids, column, asStep: true });
+    else apart.add(logical);
   };
   const decideKeyless = async (logical, table) => {
     const before = prior ? prior.get(logical) : undefined;
@@ -440,7 +466,7 @@ function sampleRowsDecider({ spec, provision, seeded = null, made = () => false,
     if (entry.table && await readsInPart(provision, entry.table, who)) entry.inPart = true;
     decided.set(logical, entry);
   };
-  return { decided, decide, keyedBelow, facts, again };
+  return { decided, decide, keyedBelow, facts, again, apart };
 }
 
 // The tables of keyless rows that other sample rows bind to, and those whose keyless rows bind to one of them.
@@ -552,4 +578,4 @@ const readInPartWarning = (e) => `WARNING: ${e.schemaName} reads as empty, but t
 /** What the step's line says after its name when the rows are left out. */
 const leftOutNote = (decision) => (decision.state === 'there' ? (decision.anchored ? 'already there: another build added them' : decision.known ? 'already there: a build of this spec added them' : 'already there, left as they are') : decision.saw ? `not added: ${cameFirst(decision.of)}, and these are not known to be all there` : `left out: the table ${holds(decision)}, and this build cannot tell whether these rows are there`);
 
-module.exports = { runEnded, goesOn, tableOf, lookUpRows, sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, decideUnkeyedSampleRows, sampleRowsDecider, anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, anchorRefusal, rowsThere, decideRefused, identityReader, proofOf, rowsToRemove, unkeyedRowsWarning, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts, idStatedTwice };
+module.exports = { runEnded, goesOn, tableOf, lookUpRows, sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, decideUnkeyedSampleRows, sampleRowsDecider, anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, anchorRefusal, rowsThere, decideRefused, identityReader, proofOf, rowsToRemove, unkeyedRowsWarning, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts, idStatedTwice, idTwiceNote };

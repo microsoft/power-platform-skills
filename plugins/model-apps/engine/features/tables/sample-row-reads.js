@@ -33,7 +33,7 @@ async function tableOf(client, logical, also = null) {
 
 const ownFacts = (table) => ({ set: table.set, id: table.id, metadataId: table.metadataId, tableType: table.definition.TableType });
 
-// The ids of a keyed group's rows, in their order, when every one is in its table already: `{ ids, own }`, `ids` null when one is not and `own` what was read of the table (ownFacts); null when there is no table.
+// The ids of a keyed group's rows, in their order, when every one is in its table already: `{ ids, own }`, `ids` null when one is not, `found` each row's or undefined, and `own` what was read of the table (ownFacts); null when there is no table.
 // The lookup is the seeding step's own - `<key> eq '<value>' or ...`, read under the key's fold, one row to a sample row and two that could
 // be it refused (sample-key-answers.js) - so what is called there here is what that step would have found. Asked a part at a time, since
 // Dataverse takes a request line of 32 KB at most:
@@ -46,7 +46,7 @@ async function presentIds(provision, { e, logical, table: name }, records, spec,
   const own = ownFacts(table);
   const read = await lookUpRows(client, table, keyFoldOf({ matchOn: column, records: sampleRowsResolved(e, records, spec).map((body) => ({ body })) }, name));
   if (read.unread) return read;
-  return read.ids.every((id) => typeof id === 'string' && id) ? { ...read, own } : { ids: null, own };
+  return read.ids.every((id) => typeof id === 'string' && id) ? { ...read, found: read.ids, own } : { ids: null, found: read.ids, own };
 }
 
 // Each row's id by that lookup, in their order: undefined for one that is not there. The hosted plan of the sample rows

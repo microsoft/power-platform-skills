@@ -186,12 +186,14 @@ const coded = (declared) => (spec) => {
   spec.entities[0].alternateKeys = [{ schemaName: 'contoso_codekey', displayName: 'Code', columns: ['contoso_code'] }];
   if (declared) spec.entities[0].columns.push({ schemaName: 'contoso_code', displayName: 'Code', type: 'Text', maxLength: 20 });
 };
+const ONE_ID = (rows) => ({ ...rows, contoso_project: rows.contoso_project.map((row) => ({ ...row, contoso_projectid: 'aaaaaaaa-0000-4000-8000-000000000001' })) });
 const AGREEMENT = {
   'nothing there': { states: { contoso_project: ['missing', 'missing'], contoso_task: ['missing', 'missing'] } },
   'some rows there, one under another case': {
     there: specOf({ contoso_project: [{ contoso_name: 'ALPHA' }], contoso_task: [{ contoso_name: 'T2' }] }),
     states: { contoso_project: ['present', 'missing'], contoso_task: ['missing', 'present'] },
   },
+  'every row there, two of them stating one id': { there: specOf(ROWS()), plan: specOf(ONE_ID(ROWS())), states: { contoso_project: ['present', 'present'], contoso_task: ['present', 'present'] }, status: 'nothing' },
   'every row there': { there: specOf(ROWS()), states: { contoso_project: ['present', 'present'], contoso_task: ['present', 'present'] }, status: 'nothing' },
   'found by a key on a column the spec does not declare, whatever the name': {
     there: specOf({ contoso_project: [{ contoso_name: 'An older name', contoso_code: 'c1' }] }, coded(true)),
@@ -214,6 +216,7 @@ const STOPS = {
   'table-missing': { built: null, plan: specOf(ROWS()), tables: 2, says: /contoso_project/ },
   'column-not-secured': { plan: specOf(ROWS(), (s) => { s.entities[0].columns[0].isSecured = true; }), says: /not secured in the environment/ },
   'rows-refused': { built: specOf(undefined, coded(true)), plan: specOf({ contoso_project: [{ contoso_name: 'Alpha', contoso_code: 'c1' }, { contoso_name: 'Beta', contoso_code: 'C1' }] }, coded(false)), says: /contoso_code/ },
+  'rows-refused, by an id both rows need': { plan: specOf(ONE_ID(ROWS())), states: ['undecided', 'undecided'], says: /State an id for one row only/ },
   'status-reason': { plan: specOf(withReason()), says: /its status value wasn't captured/ },
   // Each table refers to the other, so none comes first by itself: the step takes them as the spec lists them, and the first has no id to bind to -
   // whether its row is still to be added or is there already, since the binds are made before the rows are looked up.
