@@ -16,7 +16,7 @@ const { hasUnsyncedEdits, unconfirmedWork } = require('../../support/unsynced-ed
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { normalizeFormId } = require('../../features/forms/form-lookup.js');
-const { appliedFormDescription, formDescriptionChange, viewReconcileEdits } = require('./view-defs.js');
+const { appliedFormDescription, formDescriptionChange, textStands, viewReconcileEdits } = require('./view-defs.js');
 const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
 const { diagnosticText } = require('../../contract/token-shapes.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
@@ -253,15 +253,15 @@ function setupFormReconcile(run) {
     // what was last applied to that form, whatever the last finished build recorded.
     let applied = taken ? taken.description : appliedFormDescription(opts.baselineSpec, def, formId);
     let descriptionToWrite;
-    const texts = def.description ? await storedTexts().textsFor(def.description) : null;
+    const { description: live } = def.description && await familiesOf(provision).session.getArtifact('form', formId) || {};
+    const texts = def.description && !textStands(provision.languageCode, def.description, live, applied) ? await storedTexts().textsFor(def.description) : null;
     if (def.description && !texts) {
-      const { description: live } = await familiesOf(provision).session.getArtifact('form', formId) || {};
       const change = formDescriptionChange(def, live, applied);
       if (change.confirmed) applied = change.confirmed;
       descriptionToWrite = change.write;
       // Added to the form itself: the copy of a form without a description has no such member, and an update of one that is not there is refused.
       if (change.write) await provision.addElement('form', formId, '', { description: change.write });
-      storedTexts().sayKept(def, change.kept);
+      if (change.kept) storedTexts().sayKept(def, change.kept);
     }
     // Push only when the copy holds an edit the server has not seen: an unchanged form would be sent back
     // as the document the server already holds (three version reads, a PATCH and a read-back). A copy an
@@ -294,7 +294,7 @@ function setupFormReconcile(run) {
     // The description rides the push below rather than a separate PATCH: the push rewrites `description`
     // from the artifact, so a standalone PATCH would be immediately overwritten by the stale fetched value.
     // With several languages it is none of the copy's business: that one holds the text of the signed-in user's language, and a push writes it there.
-    const texts = def.description ? await storedTexts().textsFor(def.description) : null;
+    const texts = def.description && !textStands(provision.languageCode, def.description, current.description) ? await storedTexts().textsFor(def.description) : null;
     for (const edit of viewReconcileEdits(current, texts ? { ...def, description: '' } : def)) await provision.updateElement('view', viewId, edit.pointer, edit.value);
     // An EXISTING view's FetchXML (filters + sort) is not reapplied here - only columns and the
     // description converge. Silence made an authored filter edit look applied when it was not, so

@@ -6749,8 +6749,10 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   the user's language, and the copy is fetched again. The publish of a table carries a view's text, and a form's only once
   its FormXML is sent after it (live-verified), so that is sent once more, unchanged, with `If-Match`; refused (412), the
   form is not published over the other save, and the next build sends it. Which languages are installed is asked once,
-  and only by a build whose spec describes a view or form that exists; not answered, it counts as several. With one
-  language the description goes with the push as before.
+  and only for a stated text of a view, form or app that exists and does not stand already (`textStands`: an ENGLISH build whose
+  account reads the spec's text asks nothing, so nothing is added in an organization of English alone); not answered, it counts as several. With one
+  language the description goes with the push as before. **The app's name and description** are judged and written the same
+  way (`applyAppHeader`, `settleApp`), after the push of the app and before the publish its step makes, which carries them.
   **A view or form is found again by the id the last build recorded** (`last-applied.json` `__deployedIds.views` and
   `.forms`, `recordedIdOf`) where its name is another one in the account's language: it is on the same table, of the same
   type, and has the spec's name in ANY language (`recordedRow`); another row of that name is then left alone. Build,

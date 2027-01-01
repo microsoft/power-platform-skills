@@ -9,6 +9,7 @@ const path = require('node:path');
 const { mainRun, bindingStore, ok, RESUME_ARGV, ENVIRONMENT } = require('../helpers/engine-entry-route.js');
 const { appFolder } = require('../helpers/build-command-harness.js');
 const org = require('../helpers/route-oracle-org.js');
+const { localizedOrg } = require('../helpers/localized-org.js');
 const { readSystemFormPublication, systemFormRootLayerSha256 } = require('../../../../../../plugins/model-apps/engine/managed/systemform-published.js');
 
 const GERMAN = 1031;
@@ -23,7 +24,7 @@ async function owing(t, { proved = GERMAN, earlier = false, shown = false } = {}
   const spec = org.spec({ minimumPluginVersion: '2.21.0', dashboards: [{ name: 'Status board', key: 'board', reconcile: 'declared', tiles: [{ key: 'status', type: 'iframe', url: 'https://contoso.example/status', name: 'Stand' }] }] });
   const [dashboard] = spec.dashboards;
   const folder = appFolder(spec);
-  const orgOf = org.makeOrg({ org: { baseLanguage: proved, provisionedLanguages: [GERMAN, ENGLISH] } });
+  const orgOf = localizedOrg(org.makeOrg({ org: { baseLanguage: proved, provisionedLanguages: [GERMAN, ENGLISH] } }), { base: proved, user: proved });
   const group = () => bindingStore(folder).groups.find((g) => g.family === 'dashboard');
   const build = async (as, answer = null) => {
     fs.writeFileSync(path.join(folder.appDir, 'app-spec.json'), JSON.stringify(spec));

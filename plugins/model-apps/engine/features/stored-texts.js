@@ -73,24 +73,25 @@ async function resendFormXml(client, id) {
 }
 
 /**
- * The writer of the descriptions of a run's existing views, forms and app, or null where a plain write is right: with one language installed, and for a run that
+ * The writer of the texts of a run's existing views, forms and app, or null where a plain write is right: with one language installed, and for a run that
  * was handed no way to ask. Asked once, and only by a build whose spec states such a text. Not answered, it counts as several: read and written by language a
  * text comes out right with one, too. `holder` is the SDK that writes, `languageCode` the language it writes in.
- *   describe(kind, id, label, decide)   reads the description in every language, hands `decide` the one in the build's (undefined: there is none), and writes what
- *                                       it answers as `write`. Answers what `decide` did. Call it after the push of the row: a push writes the copy's description.
- *   resend(id)                          resendFormXml
+ *   settle(kind, id, attribute, label, decide)   reads the `name` or `description` in every language, hands `decide` the one in the build's (undefined: there is
+ *                                                none), and writes what it answers as `write`. Answers what `decide` did. Call it after the push of the row: a push
+ *                                                writes the copy's text.
+ *   resend(id)                                   resendFormXml
  */
 async function createTextWriter({ holder, languageCode, provisionedLanguages, warn }) {
   const client = requestClientOf(holder);
   if (!client || typeof client.post !== 'function' || !Number.isInteger(languageCode) || typeof provisionedLanguages !== 'function') return null;
   try { if (new Set(await provisionedLanguages()).size < 2) return null; } catch { /* not answered: as several */ }
   return Object.freeze({
-    async describe(kind, id, label, decide) {
-      const texts = await readTexts(client, kind, id, 'description');
+    async settle(kind, id, attribute, label, decide) {
+      const texts = await readTexts(client, kind, id, attribute);
       const change = decide(texts[languageCode]);
       if (change.write) {
-        const lost = await writeText(client, kind, id, 'description', languageCode, change.write, texts);
-        if (lost.length && typeof warn === 'function') warn(`${label}: after its description was written in language ${languageCode}, it does not read as it was before in language ${lost.join(', ')}. Somebody may have changed it at the same moment: check it in Power Apps.`);
+        const lost = await writeText(client, kind, id, attribute, languageCode, change.write, texts);
+        if (lost.length && typeof warn === 'function') warn(`${label}: after its ${attribute} was written in language ${languageCode}, it does not read as it was before in language ${lost.join(', ')}. Somebody may have changed it at the same moment: check it in Power Apps.`);
       }
       return change;
     },

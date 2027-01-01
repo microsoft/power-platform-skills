@@ -366,7 +366,7 @@ An `entities[].localizedLabels` key is therefore **not** a supported shape.
 
 **Names and descriptions of views and forms are one text, in the build's language.** In an organization with more
 than one language, Power Apps keeps one for each language. A build changes the description in its own language only;
-translations made in Power Apps stay. If somebody translates or renames a view or form in another language, the next
+translations made in Power Apps stay. So it does with `app.name` and `app.description`. If somebody translates or renames a view or form in another language, the next
 build from the same folder still finds it by the id it recorded. Without that record (another folder, or a last build
 by a version before this one), a build by a user who reads the other name makes a second one.
 

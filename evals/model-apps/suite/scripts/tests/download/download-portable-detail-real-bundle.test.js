@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
+const { localizedOrg } = require('../helpers/localized-org.js');
 const { createLifecycleHarness, appUniqueName } = require('../helpers/lifecycle-harness.js');
 const { validateAppSpec } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
@@ -52,7 +53,7 @@ function ran(stage, what) {
 }
 
 async function environment() {
-  const org = createLifecycleOrg({ baseLanguage: 1033, provisionedLanguages: [1033, 1036] });
+  const org = localizedOrg(createLifecycleOrg({ baseLanguage: 1033, provisionedLanguages: [1033, 1036] }), { base: 1033, user: 1033 });
   const root = makeTempDir('portable-detail-');
   const edits = [];
   // Fault only a successfully validated response. The strict fake still checks every requested

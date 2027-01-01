@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
-// Views and forms in an organization of several languages, built, verified and torn down from main() on the production root: each has its name and its description
+// Views, forms and the app in an organization of several languages, built, verified and torn down from main() on the production root: each has its name and its description
 // once per language, and the account of a build need not read the language it writes (helpers/localized-org.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,14 +23,14 @@ const TABLE = { schemaName: 'contoso_project', displayName: 'Projekt', pluralNam
 const VIEW = 'Offene Projekte';
 const FORM = 'Projekt';
 
-async function built(t, { user = ENGLISH, tabs } = {}) {
+async function built(t, { user = ENGLISH, base = GERMAN, tabs } = {}) {
   const spec = oracle.spec({ entities: [TABLE], views: [{ entity: 'contoso_project', name: VIEW, description: 'Was offen ist', columns: ['contoso_name'] }], forms: [{ entity: 'contoso_project', name: FORM, description: 'Das Projekt', ...(tabs ? { tabs } : {}) }] });
   const folder = appFolder(spec);
-  const org = localizedOrg(oracle.makeOrg({ org: { baseLanguage: GERMAN, provisionedLanguages: [GERMAN, ENGLISH] } }), { base: GERMAN, user });
+  const org = localizedOrg(oracle.makeOrg({ org: { baseLanguage: base, provisionedLanguages: [GERMAN, ENGLISH] } }), { base, user });
   const build = async ({ as = GERMAN, answer = null, languages = [GERMAN, ENGLISH], argv = RESUME_ARGV } = {}) => {
     fs.writeFileSync(path.join(folder.appDir, 'app-spec.json'), JSON.stringify(spec));
     const at = org.localized.length;
-    const run = await mainRun(t, spec, { folder, orgOf: org, answer, languages, argv: [...argv, '--verify', '--language-code', String(as)], modules: REAL });
+    const run = await mainRun(t, spec, { folder, orgOf: org, answer, languages, argv: [...argv, '--verify', ...(as ? ['--language-code', String(as)] : [])], modules: as ? REAL : { './host/verify-spec.js': REAL['./host/verify-spec.js'] } });
     const writes = run.route.wire.filter((w) => w.method !== 'GET').map((w) => `${w.method} ${decodeURIComponent(new URL(w.url).pathname).replace(/^\/api\/data\/v[\d.]+\//, '').replace(/\(.*/, '')}`);
     return { run, said: run.run.cli.stderrText(), writes, made: writes.filter((w) => /^POST (savedqueries|systemforms)$/.test(w)), texts: org.localized.slice(at) };
   };
@@ -177,12 +177,14 @@ test('a form\'s German description a maker changed is kept and said, whatever th
   assert.deepEqual(d.org.texts('systemforms', d.form, 'description').live, both('Vom Team', 'Das Projekt'));
 });
 
+// The layout of the form sent once more is refused: somebody saved the form.
+const savedMeanwhile = (form) => (req, text) => (req.method === 'PATCH' && req.url.includes(`/systemforms(${form})`) && /^\{"formxml":/.test(text || '') && !/"name"/.test(text)
+  ? { statusCode: 412, headers: {}, body: '{"error":{"code":"0x80060882","message":"The version of the existing record does not match."}}' } : null);
 test('a form\'s description that was written while somebody saved the form is not published over that save: it is said, and the next build publishes it', async (t) => {
   const d = await built(t);
   d.org.maker('systemforms', d.form, 'description', { [ENGLISH]: 'The project' });
   d.spec.forms[0].description = 'Ein Projekt';
-  const layout = (req, text) => req.method === 'PATCH' && req.url.includes(`/systemforms(${d.form})`) && /^\{"formxml":/.test(text || '') && !/"name"/.test(text);
-  const busy = await d.build({ answer: (req, text) => (layout(req, text) ? { statusCode: 412, headers: {}, body: '{"error":{"code":"0x80060882","message":"The version of the existing record does not match."}}' } : null) });
+  const busy = await d.build({ answer: savedMeanwhile(d.form) });
   assert.match(busy.said, /form Projekt: its description is saved, and somebody saved the form at the same moment, so it may not be live yet\. Run the build again/);
   assert.deepEqual([d.org.texts('systemforms', d.form, 'description').saved[GERMAN], d.org.texts('systemforms', d.form, 'description').live[GERMAN]], ['Ein Projekt', 'Das Projekt']);
   const again = await d.build();
@@ -211,4 +213,82 @@ test('where the languages cannot be read, a description is still written in the 
   d.spec.views[0].description = 'Alles, was offen ist';
   ok((await d.build({ languages: () => { throw new Error('not now'); } })).run);
   assert.deepEqual(d.org.texts('savedqueries', d.view, 'description').live, both('Alles, was offen ist', 'What is open'));
+});
+
+// --- the app -------------------------------------------------------------------------------------------------------------------------------------------------
+
+const appOf = (d) => { const [app] = d.org.find('appmodules', () => true); return { id: app.appmoduleid, texts: (attribute) => d.org.texts('appmodules', app.appmoduleid, attribute) }; };
+const written = (run) => run.texts.filter((r) => r.name === 'SetLocLabels' && r.set === 'appmodules').map((r) => [r.attribute, Object.fromEntries(r.labels.map((l) => [l.LanguageCode, l.Label]))]);
+
+test('the name and description of an app are written in the language of the build alone, go live, and every other language keeps its text', async (t) => {
+  const d = await built(t);
+  const app = appOf(d);
+  const name = d.spec.app.name;
+  d.org.maker('appmodules', app.id, 'name', { [ENGLISH]: 'Projects' });
+  d.org.maker('appmodules', app.id, 'description', both('Alt', 'All projects'));
+  d.spec.app.description = 'Alle Projekte';
+  const changed = await d.build();
+  ok(changed.run);
+  // The name says what the spec says in German, and is left as it is.
+  assert.deepEqual(written(changed), [['description', both('Alle Projekte', 'All projects')]]);
+  d.spec.app.uniqueName = d.org.rowsOf('appmodules').get(app.id).data.uniquename;
+  d.spec.app.name = 'Vorhaben';
+  const renamed = await d.build();
+  ok(renamed.run);
+  assert.deepEqual(written(renamed), [['name', both('Vorhaben', 'Projects')]]);
+  const next = await d.build();
+  ok(next.run);
+  assert.deepEqual(written(next), []);
+  assert.deepEqual([app.texts('name'), app.texts('description')].map((x) => [x.saved, x.live]), [both('Vorhaben', 'Projects'), both('Alle Projekte', 'All projects')].map((x) => [x, x]), name);
+});
+
+test('a German app description that is behind is put right although the English one is the spec\'s text already', async (t) => {
+  const d = await built(t, { user: GERMAN });
+  const app = appOf(d);
+  d.org.maker('appmodules', app.id, 'description', both('Alt', 'Alle Projekte'));
+  d.spec.app.description = 'Alle Projekte';
+  ok((await d.build()).run);
+  assert.deepEqual(app.texts('description').live, both('Alle Projekte', 'Alle Projekte'));
+  // The workspace holds the app as it is saved now: a later push of a copy with the older text would write that one back.
+  const copy = JSON.parse(fs.readFileSync(path.join(d.folder.workspaceDir, 'apps', `${app.id}.json`), 'utf8'));
+  assert.equal(copy.description, 'Alle Projekte');
+});
+
+test('with one language installed the app\'s text goes with its push, as it did, and no text is asked for by language', async (t) => {
+  const d = await built(t, { user: GERMAN });
+  const app = appOf(d);
+  d.spec.app.description = 'Alle Projekte';
+  const run = await d.build({ languages: [GERMAN] });
+  ok(run.run);
+  assert.deepEqual([run.texts, app.texts('description').live], [[], { [GERMAN]: 'Alle Projekte' }]);
+  assert.ok(run.writes.includes('PATCH appmodules'));
+});
+
+test('an English build whose account reads the spec\'s texts asks nothing more for them; it asks which languages are installed for one that changed', async (t) => {
+  const d = await built(t, { user: ENGLISH, base: ENGLISH });
+  d.spec.app.description = 'Alle Projekte';
+  // No language is named on the command line or in the spec, which alone asks for the installed ones: it is the base language, English (the harness's resolver).
+  ok((await d.build({ as: null })).run);
+  let asked = 0;
+  const languages = () => { asked += 1; return [GERMAN, ENGLISH]; };
+  const same = await d.build({ as: null, languages });
+  ok(same.run);
+  assert.deepEqual([asked, same.texts], [0, []]);
+  for (const change of [() => { d.spec.app.description = 'Projekte'; }, () => { d.spec.views[0].description = 'Offenes'; }, () => { d.spec.forms[0].description = 'Ein Projekt'; }]) {
+    asked = 0;
+    change();
+    const changed = await d.build({ as: null, languages });
+    ok(changed.run);
+    assert.deepEqual([asked, changed.texts.filter((r) => r.name === 'SetLocLabels').length], [1, 1]);
+  }
+});
+
+test('an English build publishes a form\'s description the last one only saved, although its account reads the spec\'s text already', async (t) => {
+  const d = await built(t);
+  d.spec.forms[0].description = 'Ein Projekt';
+  assert.match((await d.build({ as: ENGLISH, answer: savedMeanwhile(d.form) })).said, /its description is saved, and somebody saved the form/);
+  const english = () => { const { saved, live } = d.org.texts('systemforms', d.form, 'description'); return [saved[ENGLISH], live[ENGLISH]]; };
+  assert.deepEqual(english(), ['Ein Projekt', 'Das Projekt']);
+  ok((await d.build({ as: ENGLISH })).run);
+  assert.deepEqual(english(), ['Ein Projekt', 'Ein Projekt']);
 });

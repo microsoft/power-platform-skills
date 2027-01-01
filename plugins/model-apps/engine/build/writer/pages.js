@@ -495,7 +495,7 @@ async function pagesPhase(callInputs, attemptState) {
           // #583: the header - its routing description, and the app's name and description - rides THIS push whenever the pages
           // phase runs (the app-shell branch defers it here). An app this run created already carries its name and description from
           // that create, so only the routing description is looked at there, as before.
-          const header = await applyAppHeader(provision, spec, result.created.app, { text: attemptState.appWasExisting, warn: opts.warn });
+          const header = await applyAppHeader(provision, spec, result.created.app, { text: attemptState.appWasExisting, warn: opts.warn, languages: opts.provisionedLanguages });
           const appName = (spec.app && spec.app.name) || result.created.app;
           requireSuccessfulPush(await appWriters.push(result.created.app, appName, header), 'app sitemap finalize', opts.warn);
           await ensureThemeApplied(result.created.app);
