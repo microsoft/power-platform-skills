@@ -19,7 +19,12 @@ async function checkUnkeyedSampleRows({ spec, provision, sampleData, has, opts }
   const { createdTables } = opts;
   // The types read of undeclared key columns are kept for the invocation, as the rows it proved are: its retry of the whole build does not read them again.
   const known = opts.sampleKeyTypes instanceof Map ? { types: opts.sampleKeyTypes } : null;
-  return decideUnkeyedSampleRows({ spec, provision, known, seeded: seededOf(opts), made: (logical) => createdTables instanceof Set && createdTables.has(logical), stage: 'run', bindsOf: sampleBinds(spec), whoAmI: opts.whoAmI });
+  try {
+    return await decideUnkeyedSampleRows({ spec, provision, known, seeded: seededOf(opts), made: (logical) => createdTables instanceof Set && createdTables.has(logical), stage: 'run', bindsOf: sampleBinds(spec), whoAmI: opts.whoAmI });
+  } catch (thrown) {
+    if (thrown && typeof thrown === 'object') thrown.beforeWrites = true; // this attempt has written nothing, so it left nothing to publish (apply-body.js)
+    throw thrown;
+  }
 }
 
 // The sample-data phase.

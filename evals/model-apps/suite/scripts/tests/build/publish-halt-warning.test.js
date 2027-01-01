@@ -323,6 +323,20 @@ test('nothing is read where there is no publish phase to have stopped before, or
   for (const run of [without, dry, staged, preflight]) assert.deepStrictEqual(run.warnings, []);
 });
 
+test('a stop at the sample rows before the first write names no table to publish, which the build never made, unless an earlier attempt may have written', async () => {
+  const { checkUnkeyedSampleRows } = require(path.join(PLUGIN_ROOT, 'engine', 'build', 'writer', 'sample-data.js'));
+  const id = randomUUID(), spec = { ...desk, sampleData: { new_customer: ['A', 'B'].map((name) => ({ [desk.entities.find((e) => e.schemaName === 'new_customer').primaryAttribute.schemaName]: name, new_customerid: id })) } };
+  // The halt of the build's own look at the rows, in an environment that has none of the tables.
+  const halt = () => checkUnkeyedSampleRows({ spec, provision: { dataverse: { get: async () => ({ status: 404, body: {} }) } }, sampleData: true, has: () => true, opts: {} }).then(() => null, (error) => error);
+  const dataverse = platformLayers({}, { status: 500 });
+  const first = await runCli({ attempts: [await halt()], dataverse, spec });
+  assert.match(first.error.message, /State an id for one row only: .* Nothing was written\.$/);
+  assert.deepStrictEqual([first.warnings, dataverse.urls], [[], []]);
+  const later = await runCli({ attempts: [new Error(TRANSIENT), await halt()], dataverse, spec });
+  assert.match(later.error.message, /State an id for one row only/);
+  assert.strictEqual(later.warnings.length, 1, later.warnings.join('\n'));
+});
+
 test('an SDK with no client to read with, or no warning callback, changes nothing about a halted build', async () => {
   const { error, warnings } = await runCli({ attempts: [new Error('bad request')], dataverse: undefined });
   assert.match(error.message, /bad request/);
