@@ -257,6 +257,8 @@ function fakeDataverse({
           ...(m[2] ? { Keys: [...t.keys.values()].map((k) => ({ SchemaName: k.body.SchemaName, KeyAttributes: clone(k.body.KeyAttributes) })) } : {}),
         }) : reply(404, { error: { message: `no table ${m[1]}` } });
       }
+      // Whose a collection name is, asked once before the first write.
+      if (/^\/EntityDefinitions\?\$select=LogicalName,EntitySetName&\$filter=/.test(p)) return reply(200, { value: [...tables.values()].filter((t) => p.includes(`'${t.logical}'`) || p.includes(`'${t.logical}s'`)).map((t) => ({ LogicalName: t.logical, EntitySetName: `${t.logical}s` })) });
       // Which table answers to a name right now: its MetadataId and its primary name column, in one narrow request by name.
       if ((m = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=MetadataId,PrimaryNameAttribute$/.exec(p))) {
         identityReadCount += 1;

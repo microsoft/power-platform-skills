@@ -97,6 +97,9 @@ module.exports = {
     ["SDK","filter:","businessRuleFilter(rule.name,table)"],
     ["SDK","filter:","businessRuleFilter(rule.name,table)"],
   ] },
+  "engine/features/tables/collection-names.js": { why: "Each condition is a fixed member of the table's definition and an odataLit literal; the whole filter is then encoded for the address.", sites: [
+    ["URL","","encodeURIComponent(filter)"],
+  ] },
   "engine/features/tables/download-column-options.js": { why: "namedColumns builds the complete filter using odataFilterLiteral for each name.", sites: [
     ["URL","","named"],
   ] },
