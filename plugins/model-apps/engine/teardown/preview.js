@@ -100,11 +100,6 @@ async function previewTeardown(spec, { sdk, readers, handlers = {}, emit = () =>
     labels.forEach((label, i) => emit({ phase: plan[i].phase, status: 'skip', skip: plan[i].label === at ? refusal.keptRows : 'not-attempted', label, n: i + 1, total: plan.length }));
     return { ok: false, dryRun: true, plan: labels, errors: [{ step: at, message: errMsg(refusal) }], survivors: guard.survivors() };
   }
-  const facts = await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait }));
-  if (facts.refusal) {
-    const { labels, errors } = refusedLines(plan, facts.refusal, emit);
-    return { ok: false, dryRun: true, plan: labels, errors };
-  }
   const pageResolutions = new Map();
   for (const step of plan.filter((p) => p.kind === 'genpage')) {
     try {
@@ -112,6 +107,12 @@ async function previewTeardown(spec, { sdk, readers, handlers = {}, emit = () =>
     } catch (error) {
       pageResolutions.set(step, failedStep(error));
     }
+  }
+  // After the page step's look at the workspace's records, as the run has it (apply.js): a connection used before a long look is closed by then.
+  const facts = await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait }));
+  if (facts.refusal) {
+    const { labels, errors } = refusedLines(plan, facts.refusal, emit);
+    return { ok: false, dryRun: true, plan: labels, errors };
   }
   const formBlockers = await dryRunFormBlockers(plan, pageResolutions, (ids) => guard.effect('read', () => pageDeletionReferences(requestClientOf(sdk), ids)));
   const { labels, errors } = previewLines(plan, pageResolutions, formBlockers, emit, facts);
