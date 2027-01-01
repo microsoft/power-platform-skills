@@ -56,7 +56,7 @@ test('the shipped bundle, and the contract bundle a host may load on its own, ha
 // on its own (so nothing it pulls in is outside engine/), its bundle has no static finding, and it loads in the strict realm with
 // nothing recorded, exporting what `require` exports. The list is read from the download's own requires and the folder, so a module
 // added to either is held without an edit here. readModelApp run in the realm, over the recorded downloads, is
-// scripts/tests/strict-read-model-app.test.js.
+// scripts/tests/download/strict-read-model-app.test.js.
 test('every engine module the download reads with bundles alone, scans clean and loads in the strict realm', () => {
   const download = fs.readFileSync(path.join(ENGINE_ROOT, '..', 'scripts', 'download-model-app.js'), 'utf8');
   const required = [...download.matchAll(/require\('\.\.\/engine\/([^']+)'\)/g)].map((m) => m[1]);
