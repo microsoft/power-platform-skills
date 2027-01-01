@@ -18,7 +18,7 @@
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=EntitySetName,PrimaryIdAttribute -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName -> 404
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,Privileges -> 404
-  1x GET /EntityDefinitions?$select=LogicalName,EntitySetName&$filter=LogicalName eq 'contoso_project' or LogicalName eq 'contoso_task' or LogicalName eq 'contoso_tag' or EntitySetName eq 'contoso_projects' or EntitySetName eq 'contoso_tasks' or EntitySetName eq 'contoso_tags' -> 200
+  1x GET /EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName eq 'contoso_project' or LogicalName eq 'contoso_task' or LogicalName eq 'contoso_tag' or EntitySetName eq 'contoso_projects' or EntitySetName eq 'contoso_tasks' or EntitySetName eq 'contoso_tags' -> 200
   1x GET /EntityDefinitions?$select=LogicalName,Privileges -> 200
   1x GET /GlobalOptionSetDefinitions(Name='contoso_stage')?$select=MetadataId -> 404
   1x GET /WhoAmI -> 200

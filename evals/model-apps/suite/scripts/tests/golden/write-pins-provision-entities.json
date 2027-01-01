@@ -191,7 +191,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",
@@ -204,7 +204,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",
@@ -217,7 +217,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",
@@ -230,7 +230,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",
@@ -243,7 +243,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",
@@ -256,7 +256,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",
@@ -356,7 +356,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer dataverse-test-token",
@@ -396,7 +396,7 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token-0123456789abcdef",

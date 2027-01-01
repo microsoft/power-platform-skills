@@ -29,7 +29,7 @@ function organization() {
   org.request = async (sent) => {
     const url = decodeURIComponent(sent.url);
     if (sent.method !== 'GET') seen.writes.push(`${sent.method} ${url.split(API)[1]}`);
-    if (sent.method === 'GET' && url.includes('/EntityDefinitions?$select=LogicalName,EntitySetName&')) {
+    if (sent.method === 'GET' && url.includes('/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&')) {
       seen.lists.push(url.split('$filter=')[1]);
       if (seen.answer) return seen.answer(() => request(sent));
     }
@@ -92,7 +92,7 @@ test('two new tables of one spec stop it in the same way', async () => {
   assert.match(stopped.error, /'contoso_boxes', which table 'contoso_Box' of this spec would get too\./);
 });
 
-test('two tables that are there with one name: a build goes on with one warning, and one with rows for either stops before it looks for a row', async () => {
+test('two tables that are there with one name, and nothing says which is newer: a build goes on with one warning, and one with rows for either stops before it looks for a row', async () => {
   const { build, setOf } = organization();
   assert.equal((await build(specOf(['contoso_Box', 'contoso_Visit']))).ok, true);
   setOf('contoso_visit').EntitySetName = 'contoso_boxes';
@@ -104,6 +104,27 @@ test('two tables that are there with one name: a build goes on with one warning,
   assert.deepEqual([stopped.ok, stopped.writes], [false, []]);
   assert.match(stopped.error, /table 'contoso_Visit' has the collection name.*Build without sample rows/);
   assert.equal((await build(spec)).ok, true, 'without the rows, as it says');
+  setOf('contoso_visit').CreatedOn = '2027-01-01T00:00:00Z';
+  setOf('contoso_box').CreatedOn = null;
+  assert.equal((await build(spec, { sampleData: true })).ok, false, 'one of them does not say when it was made');
+});
+
+test('the newer of two tables with one name takes its sample rows as before, also those that are there already, and the older one stops the build', async () => {
+  const { org, build, setOf } = organization();
+  // The offline organization leads an address to the first table it finds, so the newer one is made first here.
+  const both = ['contoso_Visit', 'contoso_Box'];
+  await build(specOf(both));
+  Object.assign(setOf('contoso_box'), { CreatedOn: '2026-12-31T23:59:59Z' });
+  Object.assign(setOf('contoso_visit'), { EntitySetName: 'contoso_boxes', CreatedOn: '2027-01-01T00:00:00Z' });
+  const rows = () => [...org.rowsOf('contoso_boxes').values()].map((r) => [r.data.contoso_name, 'contoso_visitid' in r.data]);
+  for (const added of [1, 0]) {
+    const built = await build(specOf(both, ROWS('contoso_Visit')), { sampleData: true });
+    assert.deepEqual([built.ok, built.warnings.length, built.writes.filter((w) => w.includes('/contoso_boxes')).length, rows()], [true, 1, added, [['Apollo', true]]]);
+    assert.match(built.warnings[0], /The build goes on\. The newest is 'contoso_Visit', so sample rows can be added to that table and to no other/);
+  }
+  const older = await build(specOf(both, ROWS('contoso_Box')), { sampleData: true });
+  assert.deepEqual([older.ok, older.writes, rows()], [false, [], [['Apollo', true]]]);
+  assert.match(older.error, /table 'contoso_Box' has the collection name.*Build without sample rows/);
 });
 
 test('a name somebody chose: it is asked for by one read more', async () => {

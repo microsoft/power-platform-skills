@@ -9,7 +9,7 @@
 8 a1 GET /EntityDefinitions?$select=LogicalName,Privileges #- o1
 9 a1 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o1
 9 a1 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #- o1
-11 a1 GET /EntityDefinitions?$select=LogicalName,EntitySetName&$filter=LogicalName eq 'contoso_project' or LogicalName eq 'contoso_task' or LogicalName eq 'contoso_tag' or EntitySetName eq 'contoso_projects' or EntitySetName eq 'contoso_tasks' or EntitySetName eq 'contoso_tags' #- o1
+11 a1 GET /EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName eq 'contoso_project' or LogicalName eq 'contoso_task' or LogicalName eq 'contoso_tag' or EntitySetName eq 'contoso_projects' or EntitySetName eq 'contoso_tasks' or EntitySetName eq 'contoso_tags' #- o1
 12 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o1
 12 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o1
 12 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o1
