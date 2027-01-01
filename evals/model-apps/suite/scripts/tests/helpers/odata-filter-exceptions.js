@@ -160,6 +160,9 @@ module.exports = {
     ["URL"," and type eq ","MAIN"],
     ["URL"," and type ne ","MAIN"],
   ] },
+  "engine/teardown/stock-view-lookup.js": { why: "The table column is one of the three written in MARKED.", sites: [
+    ["URL","","of"],
+  ] },
   "engine/verify/dashboard-checks.js": { why: "The ID column is selected from the fixed dashboard records map.", sites: [
     ["SDK","","idColumn"],
   ] },

@@ -355,6 +355,7 @@ function asDataverse(org, more = () => undefined) {
     return pointed || [...views, ...quick].some((one) => shownBy(one, others)) ? inUse('Entity') : undefined;
   };
 }
+const asColleague = async (org, set, id, body) => { const { statusCode } = await org.real({ method: 'PATCH', url: `https://contoso.crm.dynamics.com/api/data/v9.0/${set}(${id})`, headers: {}, body: JSON.stringify(body) }); assert.ok(statusCode < 300, String(statusCode)); };
 const formWrites = (writes) => writes.filter((one) => /^PATCH \/systemforms/.test(one));
 // A parent with a sub-grid of its child, each with a form that is the only one on: neither table can go first.
 const PARENT = {
@@ -370,9 +371,13 @@ const PARENT = {
 for (const both of [true, false]) test(`two tables that hold each other through our ${both ? 'two forms, each the only one' : 'form, the only one of the parent'} that is on, go completely: our own form is emptied, and no other form is written`, async () => {
   const world = await built(specOf({ ...PARENT, forms: PARENT.forms.map((form, i) => (i && !both ? { ...form, deactivateOtherMainForms: false } : form)) }));
   const ours = mains(world.org, 'contoso_ticket').find((form) => form.name === 'Desk ticket').formid;
+  // The form as a maker of another language has it: what is written keeps to that language.
+  await asColleague(world.org, 'systemforms', ours, { formxml: mains(world.org, 'contoso_ticket').find((form) => form.formid === ours).formxml.replace(/languagecode="1033"/g, 'languagecode="1031"') });
   asDataverse(world.org);
   const { result, writes } = await teardown(world);
   assert.equal(result.ok, true, JSON.stringify(result.errors));
+  const languages = [...new Set(formWrites(writes).join('').match(/languagecode=\\?"\d+/g).map((one) => one.slice(-4)))];
+  assert.deepEqual(languages, ['1031']);
   assert.deepEqual(formWrites(writes).map((one) => one.includes(ours) && /^PATCH \S+ \{"formxml":/.test(one)), [true]);
   assert.deepEqual([...world.org.metadata.tables.keys()].filter((name) => /^contoso_/.test(name)), []);
   assert.equal(world.org.find('solutions', (one) => one.uniquename === 'ContosoDesk').length, 0);
@@ -442,20 +447,29 @@ test('when Dataverse refuses to empty our own form, no other form is written for
 test('a lookup that stands on stock views of a table that stays is taken out of them, and only that; anything else that holds it is left and named', async (t) => {
   const LAYOUT = (...columns) => `<grid name="resultset" object="2"><row name="result" id="contactid">${columns.map((name) => `<cell name="${name}" width="150" />`).join('')}</row></grid>`;
   const FETCH = (...columns) => `<fetch><entity name="contact">${columns.map((name) => `<attribute name="${name}" />`).join('')}</entity></fetch>`;
-  for (const [what, view, goes] of [
+  const viewOf = (org, name) => org.find('savedqueries', (one) => one.returnedtypecode === 'contact' && one.name === name)[0].savedqueryid;
+  const isMarkRead = (req, set) => req.method === 'GET' && at(req).startsWith(`/${set}/`) && /componentstate ne 0/.test(at(req));
+  for (const [what, view, goes, arrange = null, says = null, parts = {}] of [
     ['stock views alone', {}, true],
+    ['stock views, and a view of the app that this run has deleted and nothing has published yet', {}, true, (org) => { const ours = viewOf(org, 'Our contacts'); return (req) => (isMarkRead(req, 'savedqueries') ? json({ value: [{ savedqueryid: ours, name: 'Our contacts', componentstate: 3 }] }) : undefined); }, null, { views: [{ entity: 'contact', name: 'Our contacts', columns: ['fullname'] }] }],
+    ['a form of the table that a colleague saved and did not publish', {}, false, (org) => asColleague(org, 'systemforms', org.seedRow('systemforms', { objecttypecode: 'contact', type: 2, name: 'Sales', formactivationstate: 1, isdefault: true, formxml: '<form/>', ismanaged: false }, { published: true }).formid, { formxml: '<form><tabs/></form>' }), /nothing was changed there: contact has changes that are saved and not published, .*: form "Sales"\. Publish or undo them/],
+    ['the very view, which a colleague changed and did not publish', {}, false, (org) => asColleague(org, 'savedqueries', viewOf(org, 'Active Contacts'), { layoutxml: LAYOUT('fullname', 'contoso_ticketid', 'emailaddress1') }), /: view "Active Contacts"\. Publish or undo them/],
+    ['a chart that was deleted and is still published', {}, false, () => (req) => (isMarkRead(req, 'savedqueryvisualizations') ? json({ value: [{ savedqueryvisualizationid: '00000000-0000-4000-8000-0000000000d1', name: 'By city', componentstate: 3 }] }) : undefined), /: chart "By city" \(deleted\)\. Publish or undo them/],
+    ['what is not published can not be read', {}, false, () => (req) => (isMarkRead(req, 'savedqueries') ? json({ error: { code: '0x80040220', message: 'missing prvReadQuery' } }, 403) : undefined), /nothing was changed there: whether contact has changes that are saved and not published, .* could not be read \(/],
     ['a stock view that filters by it', { fetchxml: FETCH('fullname').replace('</entity>', '<filter><condition attribute="contoso_ticketid" operator="not-null" /></filter></entity>') }, false],
     ['a view of somebody else', { ismanaged: false, canbedeleted: { Value: true, CanBeChanged: true } }, false],
   ]) {
     await t.test(what, async () => {
-      const world = await built(specOf({ entities: [table('contoso_ticket'), CONTACT], relationships: [{ type: 'OneToMany', referenced: 'contoso_ticket', referencing: 'contact', lookup: { schemaName: 'contoso_TicketId', displayName: 'Ticket' } }] }));
+      const world = await built(specOf({ entities: [table('contoso_ticket'), CONTACT], relationships: [{ type: 'OneToMany', referenced: 'contoso_ticket', referencing: 'contact', lookup: { schemaName: 'contoso_TicketId', displayName: 'Ticket' } }], ...parts }));
       const columns = ['fullname', 'contoso_ticketid'];
       const seed = (name, more = {}) => world.org.seedRow('savedqueries', { name, description: null, returnedtypecode: 'contact', querytype: 0, isdefault: false, isquickfindquery: false, ismanaged: true, canbedeleted: { Value: false, CanBeChanged: false }, fetchxml: FETCH(...columns), layoutxml: LAYOUT(...columns), ...more }, { published: true });
       for (const [name, more] of [['Active Contacts', {}], ['Inactive Contacts', view]]) seed(name, more);
       const shown = async (layer) => JSON.parse((await world.org.real({ method: 'GET', url: `https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries${layer}?$select=savedqueryid,name,fetchxml,layoutxml&$filter=returnedtypecode eq 'contact'`, headers: {} })).body).value;
       const holding = async () => [...await shown('/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()'), ...await shown('')].filter((row) => `${row.fetchxml}${row.layoutxml}`.includes('contoso_ticketid')).map((row) => row.savedqueryid);
+      const more = arrange ? await arrange(world.org) : null;
       world.org.answer = async (req) => {
         const path = at(req);
+        if (typeof more === 'function' && more(req)) return more(req);
         if (path.startsWith('/RetrieveDependenciesForDelete(') && path.includes('ComponentType=10')) return json({ value: [...new Set(await holding())].map((id) => ({ dependentcomponenttype: 26, dependentcomponentobjectid: id, requiredcomponenttype: 10 })) });
         const relationship = [...world.org.metadata.relationships.values()].find((one) => /^contoso_/.test(one.SchemaName) && one.ReferencingEntity === 'contact');
         if (req.method === 'DELETE' && ((path.startsWith('/RelationshipDefinitions(') && (await holding()).length) || (path.startsWith("/EntityDefinitions(LogicalName='contoso_ticket')") && relationship))) return json({ error: { code: '0x8004f01f', message: 'The component cannot be deleted because it is referenced by 2 other components.' } }, 400);
@@ -469,6 +483,8 @@ test('a lookup that stands on stock views of a table that stays is taken out of 
         assert.deepEqual(viewWrites, []);
         assert.deepEqual(await shown(''), before);
         assert.match(JSON.stringify(result.errors), /Still referenced by: view/);
+        if (says) assert.match(text, says);
+        assert.ok(!writes.some((one) => /PublishXml/.test(one)), 'nothing is published');
         return;
       }
       assert.equal(viewWrites.length, 2);

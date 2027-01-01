@@ -1347,6 +1347,7 @@ function createTeardownApply(ports) {
 
     const result = { ok: true, dryRun: false, deleted: {}, skipped: [], errors: [], ...(facts.kept.size ? { stays: [...facts.kept.keys()].map((step) => step.label) } : {}) };
     holder.result = result;
+    deferredResetPublishes.deleted = result.deleted; // what is not published of a table because of this run is this run's own (stock-view-lookup.js)
     // Resolve and durably record the ownership set BEFORE deleting its navigation proof. If either
     // discovery or persistence fails, leave the app intact so a page-less retry can prove its pages.
     for (const step of plan.filter((p) => p.kind === 'genpage')) {

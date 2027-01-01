@@ -1551,7 +1551,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   on. **A lookup that stands on such views of a
   table that stays** is refused for ever, and the looked-up table with it: a build by 2.4.0 replaced the columns of four stock `contact` views by the
   name and its lookup (measured live; not 2.6.0 nor 2.31.1). After that refusal `stock-view-lookup.js` takes that one column out of them (`If-Match`),
-  publishes the table and sends the delete once more - only when such views are all that holds it and none sorts or filters by it. Which columns
+  publishes the table and sends the delete once more - only when such views are all that holds it, none sorts or filters by it, and the
+  table has nothing saved and unpublished (forms, views, charts by `componentstate`, this run's own deletes aside), which the publish would put live. Which columns
   they had is not recorded, so none is put back and a warning names each view. A stand-in SDK in a test answers these reads through `tests/helpers/teardown-preflight-answers.js`; the behaviour is
   pinned in `teardown-preflight-real-bundle.test.js`. A business rule is TWO rows (the definition and
   the activated copy the platform makes of it), deleted in that order, and the copy can no longer be deleted

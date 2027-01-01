@@ -92,9 +92,10 @@ function lastForms({ plan, spec, facts, sdk, guard, owe, tablesGone }) {
 
   // Written once whatever comes of it: a refusal is Dataverse's own, and the form's own failure then says that it stays.
   async function empty(form) {
+    const { text } = form;
     form.text = '';
     try {
-      await guard.effect('write', () => sdk.updateRecord('systemform', form.id, { formxml: nameOnly(spec, form.table) }));
+      await guard.effect('write', () => sdk.updateRecord('systemform', form.id, { formxml: nameOnly(spec, form.table, languageOf(text)) }));
       form.emptied = true;
       owe(form.table, { table: form.table, type: 'form', id: form.id, what: `${nameOf(form)} (emptied for the delete of its table)` });
     } catch (error) {
@@ -117,14 +118,17 @@ function lastForms({ plan, spec, facts, sdk, guard, owe, tablesGone }) {
   return Object.freeze({ refused, whyStays, says });
 }
 
+// The language of the form's own labels, e.g. `<label description="Allgemein" languagecode="1031" />`; English for one without any.
+const languageOf = (text) => (/<label\s[^<>]*?\blanguagecode=["'](\d+)["']/i.exec(text) || [])[1] || '1033';
+
 // A main form with the table's name column alone, as Dataverse makes the first form of a new table. The class is that of a single line of text:
 // https://learn.microsoft.com/power-apps/developer/model-driven-apps/form-xml-schema
-function nameOnly(spec, table) {
+function nameOnly(spec, table, language) {
   let n = 0;
   const id = () => `{6d1f0000-0000-4000-8000-00000000000${n += 1}}`; // they have to differ within the form, and only there
   const entity = (spec.entities || []).find((one) => low(one.schemaName) === table) || {};
   const column = low(entity.primaryAttribute && entity.primaryAttribute.schemaName);
-  const label = (text) => `<labels><label description="${text}" languagecode="1033" /></labels>`;
+  const label = (text) => `<labels><label description="${text}" languagecode="${language}" /></labels>`;
   const cell = column ? `<cell id="${id()}">${label('Name')}<control id="${column}" classid="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" datafieldname="${column}" /></cell>` : `<cell id="${id()}" showlabel="false">${label('')}</cell>`;
   return `<form><tabs><tab name="general" id="${id()}" IsUserDefined="1">${label('General')}<columns><column width="100%"><sections><section name="general" id="${id()}" IsUserDefined="1" showlabel="false" showbar="false">${label('General')}<rows><row>${cell}</row></rows></section></sections></column></columns></tab></tabs></form>`;
 }

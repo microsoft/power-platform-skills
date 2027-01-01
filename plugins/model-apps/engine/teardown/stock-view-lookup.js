@@ -6,14 +6,23 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 //   HTTP 400 { "error": { "code": "0x8004f01f", "message": "The EntityRelationship(...) component cannot be deleted because it is referenced by 4 other components. ..." } }
 //
 // So that one column is taken out of them, and nothing else is written: not when anything but such a view holds the lookup (the delete would be refused all
-// the same), nor when the view also sorts or filters by it. Which columns a view had before is not recorded anywhere, so none is put back: the view is named.
+// the same), nor when the view also sorts or filters by it, nor when the table has anything saved and not published: a publish of the table would put that live
+// with it, and it may be a colleague's - in the very view that would be written, too. Which columns a view had before is not recorded anywhere, so none is put back: the view is named.
 // Asked only after such a refusal.
 const { rowsOf, low } = require('./preflight.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js');
 const { familiesOf } = require('../support/sdk-families.js');
 const { odataFilterLiteral } = require('../contract/odata.js');
+const { errMsg } = require('../support/err-msg.js');
 
 const VIEW = 26; // https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/dependency#componenttype-choicesoptions
+// What of a table says that it is saved and not published, by `componentstate` in the saved layer: 1 changed (all three), 3 deleted (views and charts).
+// A change undone by hand, or saved without one, reads 1 as well (measured live): it counts, as nothing tells it apart without reading both layers.
+const MARKED = [
+  { set: 'systemforms', id: 'formid', of: 'objecttypecode', what: 'form' },
+  { set: 'savedqueries', id: 'savedqueryid', of: 'returnedtypecode', what: 'view' },
+  { set: 'savedqueryvisualizations', id: 'savedqueryvisualizationid', of: 'primaryentitytypecode', what: 'chart' },
+];
 const COLUMNS = ['name', 'description', 'fetchxml', 'layoutxml', 'returnedtypecode', 'ismanaged', 'canbedeleted'];
 
 // `<attribute name="contoso_clientid" />` of the fetch and `<cell name="contoso_clientid" width="150" />` of the layout, each an empty element.
@@ -35,21 +44,41 @@ async function takeLookupOffStockViews(sdk, schemaName, publishes, settle) {
   if (!plan) return false;
   // The SDK publishes the table of a view that its workspace holds; without that nothing is written, as an unpublished view would hold the lookup still.
   try { await familiesOf(sdk).session.fetchArtifact('view', plan.views[0].id, { overwrite: true }); } catch { return false; }
+  const held = await unpublishedOf(client, plan.table, publishes.deleted).then((found) => (found.length ? `${plan.table} has changes that are saved and not published, which publishing it would put live: ${found.join(', ')}. Publish or undo them in Power Apps` : null),
+    (error) => `whether ${plan.table} has changes that are saved and not published, which publishing it would put live, could not be read (${errMsg(error)})`);
+  if (held) {
+    say(publishes, `${plan.column} was not taken out of ${plan.views.map(({ view }) => `view "${view.name}"`).join(', ')} of ${plan.table}, and nothing was changed there: ${held}. Then run the teardown again`);
+    return false;
+  }
   const written = [];
   for (const { id, view, fetchxml, layoutxml } of plan.views) {
     const { status } = await client.patch(`/savedqueries(${odataGuid(id)})`, { fetchxml, layoutxml }, { headers: { 'If-Match': view['@odata.etag'] } }).catch(() => ({ status: 0 }));
     if (!(status >= 200 && status < 300)) break; // changed by somebody meanwhile, not allowed, or no answer: the next delete says that the lookup is still held
     (publishes.resetSaved || (publishes.resetSaved = new Map())).set(low(id), { name: view.name, fetchxml, layoutxml });
     written.push(id);
-    const message = `${plan.column} was taken out of view "${view.name}" of ${plan.table}, which came with the table, so that the lookup can be deleted. It now shows: ${cellsOf(layoutxml).join(', ') || 'no column'}. `
-      + 'If columns are missing there, an early version of this tool replaced them when it built the app; what they were is not known here. Add them in Power Apps';
-    publishes.warnings.push(message);
-    if (typeof publishes.warn === 'function') publishes.warn(message);
+    say(publishes, `${plan.column} was taken out of view "${view.name}" of ${plan.table}, which came with the table, so that the lookup can be deleted. It now shows: ${cellsOf(layoutxml).join(', ') || 'no column'}. `
+      + 'If columns are missing there, an early version of this tool replaced them when it built the app; what they were is not known here. Add them in Power Apps');
   }
   if (!written.length) return false;
   publishes.owedByTable.set(plan.table, { table: plan.table, type: 'view', id: written[0], views: written, what: `the views of ${plan.table} without ${plan.column}` });
   await settle(sdk, publishes);
   return true;
+}
+
+function say(publishes, message) {
+  publishes.warnings.push(message);
+  if (typeof publishes.warn === 'function') publishes.warn(message);
+}
+
+// What is saved and not published on a table, but for what this run itself deleted there (`deleted`: kind -> ids), e.g. `view "Active Contacts"`.
+async function unpublishedOf(client, table, deleted) {
+  const own = new Set(Object.values(deleted || {}).flat().map(low));
+  const found = [];
+  for (const { set, id, of, what } of MARKED) {
+    const rows = await rowsOf(client, `/${set}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${id},name,componentstate&$filter=${of} eq ${odataFilterLiteral(table)} and componentstate ne 0`, `what is not published of ${table}`, (row) => Boolean(row[id]) && Number.isInteger(row.componentstate));
+    for (const row of rows) if (row.componentstate !== 0 && !own.has(low(row[id]))) found.push(`${what} "${row.name}"${row.componentstate === 1 ? '' : ' (deleted)'}`);
+  }
+  return [...new Set(found)];
 }
 
 // { table, column, views: [{ id, view, fetchxml, layoutxml }] } when stock views are all that holds the relationship, or null.
