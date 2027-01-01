@@ -178,9 +178,11 @@ function invocationClaims(createdTables) {
 // Whether the invocation made its app: `sent` before its create, or before a create an earlier run left unfinished is finished, and `live` once that ended in its publish. Noted by the one
 // writer that creates it (build/writer/run-publish-app.js), and read once the build stops.
 const APP_CREATED = Symbol('appCreated');
+const APP_MADE = Symbol('appMade'); // the id of the app this invocation sent the create of itself, and not of one an earlier run left
 const noteAppCreated = (createdTables, state, id) => {
   const judged = id && appJudged(createdTables);
   if (judged) judged.id = String(id).toLowerCase(); // the app of a later attempt is this one
+  if (id) Object.defineProperty(invocationClaims(createdTables), APP_MADE, { value: String(id).toLowerCase(), enumerable: false, configurable: true });
   Object.defineProperty(invocationClaims(createdTables), APP_CREATED, { value: state, enumerable: false, configurable: true });
 };
 // The app of the spec's unique name the preflight judged: `{ id, sent, approved }`, `id` null when there was none, `approved` whether the run may update an app that exists, `sent` what the create of a live app this run may finish unasked sent
@@ -189,6 +191,7 @@ const APP_JUDGED = Symbol('appJudged');
 const noteAppJudged = (createdTables, judged) => { Object.defineProperty(invocationClaims(createdTables), APP_JUDGED, { value: judged, enumerable: false, configurable: true }); };
 const appJudged = (createdTables) => invocationClaims(createdTables)[APP_JUDGED] || null;
 const appCreated = (createdTables) => invocationClaims(createdTables)[APP_CREATED] || null;
+const appMade = (createdTables) => invocationClaims(createdTables)[APP_MADE] || null;
 // The ledger of one invocation, kept on its claims but apart from them: every id it took for something it made or found, both ways, lower-case id ->
 // intent and intent -> id, whoever stated it - the answer of a create (insert-outcome.js acknowledgedCreate), a global choice made or reused, or a read
 // after an uncertain, refused or unconfirmed create (lost-table-read-back.js). No id is two things and nothing has two ids, across the attempts of the
@@ -301,5 +304,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, noteAppCreated, appCreated, noteAppJudged, appJudged, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, noteAppCreated, appCreated, appMade, noteAppJudged, appJudged, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };

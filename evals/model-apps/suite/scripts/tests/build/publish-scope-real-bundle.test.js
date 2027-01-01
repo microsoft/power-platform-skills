@@ -1208,12 +1208,35 @@ test('sdk-build.js reaches the SDK for the app only through appWriters, and each
   }
   // Both a create and its continuation must ask before pushing; no other writer may use their helper.
   const pushCall = /\bpushNew\(/;
-  for (const name of ['create', 'finishUnfinished']) {
-    const method = methodOf(name);
-    const asks = method.indexOf('await publishTablesBeforeApp(');
-    assert.ok(asks >= 0 && pushCall.test(method) && asks < method.search(pushCall), `${name} asks before pushing the app`);
-  }
+  const create = methodOf('create');
+  const asks = create.indexOf('await publishTablesBeforeApp(');
+  assert.ok(asks >= 0 && pushCall.test(create) && asks < create.search(pushCall), 'create asks before pushing the app');
+  // The continuation hands the request, the push and the publish to finishUnfinishedApp, which sends them in that order (below).
+  const finish = methodOf('finishUnfinished');
+  for (const [what, handed] of [
+    ['the request, with the tables the write adds', /\n\s*tablesFirst: \(\) => publishTablesBeforeApp\(undefined, \{ addedTables: async \(\) => appWriteTables\(spec, await run\.resolvedMainForms\(\)\) \}\),\n/],
+    ['the push', /\n\s*push: async \(view, appId\) => requireSuccessfulPush\(await pushNew\(view, appId, def\.name\), [^\n]*\),\n/],
+    ['the publish', /\n\s*publish: \(appId\) => tablePublication\.app\([^\n]*\(tap\) => provision\.publishArtifact\('app', appId, undefined, tap\)\),\n/],
+  ]) assert.ok(handed.test(finish), `finishUnfinished hands over ${what}`);
   assert.equal(writers.match(/\bpushNew\(/g).length, 2);
+  assert.equal(finish.match(/\.publishArtifact\(/g).length, 1, 'finishUnfinished publishes the app only by what it hands over');
+  assert.equal(writers.match(/\.publishArtifact\(\s*'app'/g).length, 2, 'and the writers publish it there and in publish');
+  const taken = fs.readFileSync(require.resolve('../../../../../../plugins/model-apps/engine/features/app/unfinished-app.js'), 'utf8').replace(/\r\n/g, '\n').split('\n').map((line) => line.replace(/^\s*(?:\/\/|\/?\*).*$/, '').replace(/\s\/\/\s.*$/, '')).join('\n');
+  const body = /\nasync function finishUnfinishedApp\([^\n]*\n([\s\S]*?)\n}\n/.exec(taken);
+  assert.ok(body, 'finishUnfinishedApp is one function');
+  const writes = taken.split('\n').filter((line) => /\.(?:push|publish)Artifact\(/.test(line));
+  assert.ok(writes.length === 1 && /patch: refused, delete: refused, postRaw: refused \}\)\)\.pushArtifact\(/.test(writes[0]) && !body[1].includes(writes[0]), 'it writes the app only by the push and the publish it was handed: the one push of its own, which works out what a create sends, can write nothing');
+  const steps = [...body[1].matchAll(/(?<![\w$.])(await )?(tablesFirst|push|publish)\(/g)];
+  assert.deepEqual(steps.map((step) => step[2]).filter((name) => name !== 'tablesFirst').sort(), ['publish', 'push'], 'one publish and one push');
+  steps.forEach((step, at) => {
+    assert.ok(step[1], `${step[2]} is awaited`);
+    if (step[2] === 'tablesFirst') return;
+    const before = steps[at - 1];
+    assert.ok(before && before[2] === 'tablesFirst', `finishUnfinishedApp awaits the request right before its ${step[2]} of the app`);
+    // Not in a block that is over by then, or the request would be made on some runs only.
+    let depth = 0;
+    for (const char of body[1].slice(before.index, step.index)) { if (char === '{') depth += 1; else if (char === '}') depth -= 1; assert.ok(depth >= 0, `the request is made on every way to the ${step[2]}`); }
+  });
   assert.ok(!pushCall.test(outside) && !/\.pushArtifact\(\s*'app'/.test(outside), 'the SDK\u2019s push of an app is made nowhere else');
   // The publish phase publishes the app in the envelope of the tables the build has artifacts of, and asks for the request too: a run can reach it without the app step. It adds no form, and applies no Main-form list.
   // A publish of the app the barrier refuses (an app that holds or adds a form of a withheld table) is reported and the tables are published without it.

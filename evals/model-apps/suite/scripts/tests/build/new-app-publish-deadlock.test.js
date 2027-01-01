@@ -8,6 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { DEADLOCK, ORDER, SHAPES, environment, build, publishesSince, scopes, sendsInARow, cut } = require('../helpers/publish-once-env.js');
+const { kitchenSinkSpec } = require('../helpers/lifecycle-harness.js');
 const { world, creates, publishesApp, publish, mapsOf, appRow, membersOf, settingNamed, addSetting, send, finished, refusedBy, sentFile, liveUnconfirmed, edits } = require('../helpers/unfinished-app-build.js');
 
 const REFUSED = () => ({ statusCode: 400, headers: {}, body: JSON.stringify({ error: { code: '0x80040203', message: 'Invalid argument.' } }) });
@@ -56,14 +57,14 @@ const whole = (run, w, id) => { finished(run, w, id); assert.deepEqual(liveApp(w
  * An unattended first build whose app publishes are answered by `answers` in turn, then as the service does. `did`: what the first had published when it answered; `then`: done right after it.
  * `after`: what the build sent from that answer on.
  */
-async function firstBuild(answers, { did = NOTHING, then = async () => {}, ...options } = {}) {
+async function firstBuild(answers, { did = NOTHING, then = async () => {}, spec, ...options } = {}) {
   const w = world();
   const left = [...answers];
   const ids = new Set();
   let own = false;
   let from = null;
   const seen = [];
-  const run = await w.run(undefined, {
+  const run = await w.run(spec, {
     ...UNATTENDED, ...options,
     stop: {
       when: (r) => { if (!own) seen.push(r); return !own && publishesApp(r); }, times: answers.length,
@@ -88,6 +89,41 @@ for (const did of [NOTHING, ALL]) {
     assert.deepEqual(partsSent(first.run), healthy.parts, 'no part of the app is sent again');
   });
 }
+
+// An app without pages has its whole navigation from its create, so a build that created it writes it no more; one that found it does. Measured live: after a deadlock the same build took the app
+// it had just finished for one it had found, and wrote the navigation, added the components and published the app once more.
+const pageless = (edit = () => {}) => {
+  const spec = kitchenSinkSpec();
+  delete spec.pages;
+  const group = spec.appShell.areas[0].groups[0];
+  group.subAreas = group.subAreas.filter((sub) => !sub.page);
+  edit(spec, group.subAreas);
+  return spec;
+};
+const ofTheApp = (run) => run.attempted.slice(run.attempted.findIndex(publishesApp) + 1).filter((r) => r.method !== 'GET' && (publishesApp(r) || /^\/(?:sitemaps|appsettings|AddAppComponents|appmodules|\$batch)/.test(r.where))).map((r) => `${r.method} ${r.where.split(/[?(]/)[0]}`);
+test('an app without pages that this build created and finished is left as its create leaves it: the same writes and publishes of it follow as in a build with no deadlock', async () => {
+  const control = world();
+  const run = await control.run(pageless(), UNATTENDED);
+  const live = liveApp(control, control.apps()[0][0]);
+  assert.ok(ofTheApp(run).includes('POST /PublishXml'));
+  for (const did of [NOTHING, ALL]) {
+    const first = await firstBuild([DEADLOCK], { did, spec: pageless() });
+    finished(first.run, first.w, first.id);
+    assert.deepEqual(liveApp(first.w, first.id), live, did);
+    // One publish more: the build's second one where nothing was live, and where all of it was, the one this case makes in the deadlock's place.
+    assert.deepEqual(ofTheApp(first.run), ['POST /PublishXml', ...ofTheApp(run)], did);
+  }
+});
+
+test('the navigation of an app without pages is written all the same where the app is not as this spec\u2019s create sent it: one somebody changed, with --allow-destructive, and one an earlier run created', async () => {
+  const first = await firstBuild([DEADLOCK], { spec: pageless(), allowDestructive: true, then: edits['its navigation was changed'] });
+  finished(first.run, first.w, first.id);
+  assert.ok(liveApp(first.w, first.id).navigation[0].includes('Title="Tasks"'));
+  const stopped = await firstBuild([DEADLOCK], { spec: pageless(), sleep: async () => { throw new Error('ended while it waited to run again'); } });
+  const renamed = pageless((_, subAreas) => { subAreas.find((sub) => sub.entity === 'contoso_task').title = 'To do'; });
+  finished(await stopped.w.run(renamed, UNATTENDED), stopped.w, stopped.id);
+  assert.ok(liveApp(stopped.w, stopped.id).navigation[0].includes('Title="To do"'));
+});
 
 for (const did of ['the app without its settings', 'the app without its navigation and settings']) {
   test(`a new app whose first publish lost a deadlock and left ${did}: the build stops, keeps it and sends nothing; published by a person, the same command goes on`, async () => {

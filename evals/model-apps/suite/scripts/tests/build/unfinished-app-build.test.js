@@ -389,6 +389,17 @@ for (const [what, meanwhile] of [
 }
 
 // The SDK's own words for an app its create could not remove tell the reader to delete it. Off (those words passed on).
+// Off (the tables not published first, in either): the app goes live ahead of its tables, and the labels saved on their forms stay unpublished for good (publish-scope-real-bundle.test.js).
+for (const [what, stop] of [['from its draft, by its publish alone', [publishesApp, 'killed before']], ['by the create sent again', [creates('AddAppComponents'), 'killed after']]]) {
+  test(`an app finished ${what}: the publish of its tables leaves before the app's`, async () => {
+    const { w, id } = await stoppedAt(...stop);
+    const next = await w.run(undefined, UNATTENDED);
+    finished(next, w, id);
+    const before = next.sent.slice(0, next.sent.findIndex(publishesApp)).filter(publishesTables).map((r) => r.xml);
+    for (const table of ['contoso_project', 'contoso_task']) assert.ok(before.some((xml) => xml.includes(`<entity>${table}</entity>`)), `${table} is published before the app: ${before}`);
+  });
+}
+
 test('an app taken over whose publish is refused outright is not advised to be deleted', async () => {
   const { w, id } = await stoppedAt(publishesApp, 'killed before');
   const second = await w.run(undefined, { ...UNATTENDED, stop: { when: publishesApp, how: async () => ({ statusCode: 400, headers: {}, body: JSON.stringify({ error: { code: '0x80040216', message: 'refused' } }) }) } });

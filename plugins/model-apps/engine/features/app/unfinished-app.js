@@ -217,7 +217,7 @@ async function judge(provision, uniqueName, { id, changes, absent = [], foreign,
 }
 
 /**
- * Finishes that app and answers `{ id, guarded }`; null when there is none. The recorded create is pushed again under its own id, by the SDK and
+ * Finishes that app and answers `{ id, guarded, whole }`; null when there is none. `whole`: it is live, all of it, and as its create sent it. The recorded create is pushed again under its own id, by the SDK and
  * in its order, so each part the first run did not reach is written as that run would have. Only the two rows that cannot be created twice are
  * answered here when they are there: the app, and its navigation. The rest may be sent again: adding a component an app holds changes nothing,
  * and the SDK reads a setting before it writes it. `approved`: the run's guard met this app as one that exists, and let it be updated.
@@ -253,7 +253,7 @@ async function finishUnfinishedApp(provision, uniqueName, unsent, { approved, pu
     await familiesOf(provision).session.fetchArtifact('app', id, { overwrite: true });
     await forgetSent(provision, id);
     if (judged) judged.taken = true;
-    return { id, guarded };
+    return { id, guarded, whole: !found.changes.length };
   }
   // The one write to a row that is there, on the version just compared. No create writes such a navigation: it is an edit, and its update was approved.
   if (map && !plain(map.sitemapxml)) {
@@ -282,7 +282,7 @@ async function finishUnfinishedApp(provision, uniqueName, unsent, { approved, pu
     await familiesOf(provision).session.fetchArtifact('app', id, { overwrite: true });
     await forgetSent(provision, id);
     if (now.live && judged) judged.taken = true;
-    return { id, guarded };
+    return { id, guarded, whole: !now.changes.length };
   }
   const post = async (transport, url, body, options) => {
     if (/\/appmodules$/.test(pathOf(url))) return created(url, id);
@@ -308,7 +308,7 @@ async function finishUnfinishedApp(provision, uniqueName, unsent, { approved, pu
     throw withoutRemovalAdvice(error);
   }
   if (stop) throw stop;
-  return { id, guarded };
+  return { id, guarded, whole: false };
 }
 
 // The other warnings of a push whose publish is in doubt, where the SDK KEPT the app (managed/push-outcome.js pushWithPublishProof), e.g. a role that could not be
