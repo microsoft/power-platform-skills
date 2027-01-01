@@ -68,6 +68,7 @@ async function record({ id, name, request, hooks, org, change = () => null }) {
   const given = { id, name, request, ...(hooks ? { hooks } : {}), ...(org ? { app: 'contoso_tasks', signing: ['engine', 'host'], replies: {} } : {}), answer: null, ...(org ? { sends: [] } : {}) };
   for (;;) {
     const { runs: [run] } = JSON.parse(await runner().run(JSON.stringify(given)));
+    if (run.faults.length) throw new Error(`${name}: ${run.faults.join('; ')}`);
     if (run.unexpected.length === 0) {
       given.answer = run.answer;
       if (org) given.sends = [...run.sends].sort();

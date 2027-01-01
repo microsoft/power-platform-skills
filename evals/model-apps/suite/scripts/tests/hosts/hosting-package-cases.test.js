@@ -33,6 +33,17 @@ test('the list has every package case of the contract once, and each says what i
   assert.deepEqual(portable.filter((p) => !CONTRACT.includes(p.id)), []);
 });
 
+test('a case of the package is about what the package has, and never waits for a part only a host can show', () => {
+  const { ADMISSION } = require(path.join(PLUGIN_ROOT, 'engine', 'ports', 'requirements.js'));
+  for (const c of cases) {
+    assert.deepEqual(c.appliesTo.filter((op) => op !== 'package' && !Object.hasOwn(ADMISSION, op)), [], `${c.id}: an operation of the host is shown by the host`);
+    if (c.host !== undefined) assert.ok(typeof c.host === 'string' && c.host.length > 10, c.id);
+  }
+  // Advertising any operation asks for every case of the package as a whole.
+  assert.deepEqual(cases.filter((c) => c.appliesTo.includes('package') && c.state !== 'proven').map((c) => c.id), []);
+  assert.match(cases.find((c) => c.id === 'C08').host, /maps/);
+});
+
 test('each test a case names is there, by its file and its words', () => {
   for (const { id, tests = [] } of cases) {
     for (const { file, test: words } of tests) {
@@ -86,4 +97,40 @@ test('a portable case fails when the answer, a request or a reply is another one
     'a refused read': (g) => { g.replies[first(g)][0] = { status: 403, body: {} }; },
     'no way to sign': (g) => { g.signing = []; },
   })) assert.equal(await passes(change), false, what);
+});
+
+test('a portable case fails when a read carries a body, or a header that is not one of a read', async () => {
+  require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.node.cjs'));
+  const engine = require(path.join(PLUGIN_ROOT, 'engine', 'index.js'));
+  const given = portable.find((p) => p.id === 'C47');
+  // The engine, with each call of its http port changed on the way: `change` is handed a copy of it.
+  const through = (change) => vm.runInThisContext(RUNNER)({
+    createEngineUrl: engine.createEngineUrl,
+    createEngine: (options) => {
+      const made = engine.createEngine(options);
+      return { run: (request, hooks) => {
+        const { http } = hooks.invocation.ports;
+        const send = (call) => { const copy = { ...call }; change(copy, http.credentials); return http.send(copy); };
+        return made.run(request, { ...hooks, invocation: { ...hooks.invocation, ports: { ...hooks.invocation.ports, http: { ...http, send } } } });
+      } };
+    },
+  }, require(CORE));
+  const passes = async (change) => JSON.parse(await through(change).run(JSON.stringify(given)));
+  assert.equal((await passes(() => {})).passed, true);
+  const header = (name, value) => (call, signs) => { call.headers = signs === 'host' ? [...call.headers, [name, value]] : { ...call.headers, [name]: value }; };
+  for (const [what, change] of Object.entries({
+    'a body': (call) => { call.body = new Uint8Array(2); },
+    'an empty body': (call) => { call.body = new Uint8Array(0); },
+    'a cookie': header('Cookie', 'a=b'),
+    'another user': header('MSCRMCallerID', '00000000-0000-4000-8000-000000000001'),
+    'a header of a write': header('If-Match', '*'),
+    'a solution': header('MSCRM.SolutionUniqueName', 'ContosoTasks'),
+    'the token of somebody else': (call, signs) => header('authorization', signs === 'host' ? 'Bearer case-token-0123456789abcdef' : 'Bearer another-token')(call, signs),
+  })) {
+    const { passed, runs } = await passes(change);
+    assert.equal(passed, false, what);
+    assert.ok(runs.length === 2 && runs.every((run) => run.faults.length > 0), `${what}: said for each way to sign`);
+  }
+  const { READ_HEADERS } = require(path.join(PLUGIN_ROOT, 'engine', 'transport', 'read-policy.js'));
+  for (const name of READ_HEADERS) assert.equal((await passes(header(name, '4.0'))).passed, name !== 'mscrm.includeunpublished', name);
 });

@@ -1,5 +1,5 @@
 {
-  "about": "The package cases of the hosting contract: each case with a part that is shown in this repository. `proven`: by the tests named (a file without a test is meant whole) and by the portable cases of its id (portable-cases.json). `partly`: what is there is shown, and `missing` says what is not. `open`: nothing is shown yet. Only `proven` lets a host offer what the case applies to.",
+  "about": "The package cases of the hosting contract: each case with a part that is shown in this repository. `proven`: by the tests named (a file without a test is meant whole) and by the portable cases of its id (portable-cases.json). `partly`: what is there is shown, and `missing` says what is not. `open`: nothing is shown yet. Only `proven` lets a host offer what the case applies to. All of this is about the package's part alone: `host` says what of the same case the host shows by its own proof, which changes nothing here.",
   "contract": {
     "name": "app-builder-hosting",
     "major": 1,
@@ -56,12 +56,16 @@
       "appliesTo": [
         "package"
       ],
-      "state": "partly",
-      "missing": "the engine's list of codes is closed and in the manifest; that the host maps each is shown by the host",
+      "state": "proven",
+      "host": "that it maps each code of the manifest to an answer of its own",
       "tests": [
         {
           "file": "evals/model-apps/suite/scripts/tests/hosts/hosting-package-schema.test.js",
           "test": "it names every operation a host can call, and every error code but the one that is thrown before there is an engine"
+        },
+        {
+          "file": "evals/model-apps/suite/scripts/tests/hosts/hosting-package-build.test.js",
+          "test": "the manifest and the wire schema say the same of what can be called and what it needs"
         }
       ]
     },
@@ -132,7 +136,6 @@
       "kind": "engine",
       "appliesTo": [
         "app.plan",
-        "app.extend.plan",
         "app.teardown.plan",
         "data.plan"
       ],

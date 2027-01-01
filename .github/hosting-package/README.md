@@ -36,6 +36,8 @@ A service takes the files in by a pull request of its own:
 4. When it loads them, check the manifest against that hash, each file against the manifest, and what `packageProblems` in `manifest.js` checks,
    before any of the code runs.
 
+Check a package with the files of its own commit: what an operation needs is compared with what the engine beside `manifest.js` declares.
+
 The way back is the package that was pinned before.
 
 ## Read the schema
@@ -63,6 +65,8 @@ This engine makes no digest yet, so its side of `refuse` has **not run**. A test
 ## Run the cases
 
 A host offers an operation only when every case that applies to it is `proven` here, and its own cases too. `partly` and `open` are not passed.
+The list is about the package alone. Where the host has a part in the same case, `host` names it: the host proves that on its own side, and it
+neither holds up nor replaces the proof here.
 
 Run the portable cases in the script engine you use: evaluate `engine.js`, the SDK file and `portable-runner.js` in one realm, hand over a case as
 text, and read `passed`. They are recorded from real runs over the test environment of the suite. To record them again, from
