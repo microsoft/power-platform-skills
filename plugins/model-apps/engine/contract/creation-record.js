@@ -9,7 +9,11 @@
 //                    "answeredAt": "2026-10-01T09:59:41.000Z", "run": "<build id>",
 //                    "appName": "contoso_tasks", "app": "<app id>" } ] }
 //
+// A kind is app, flow, lookup, many-to-many or table. A later version may record more of them, and say with `table` (a logical name or null) which table a part is on:
+// an entry of a kind this version does not know is kept as it is, and never makes the list a damaged one.
+//
 // WHO COMES TO READ IT
+// - ignores an entry whose kind it does not know;
 // - takes a missing entry for "not known": a list can lack entries for reasons no one sees (see the writer), so it never says whose a thing is NOT;
 // - takes `app: null` for "not known which app". `appName` is then only what the build was called for, and another app can have that name since. An app is named by
 //   the build that made the thing, or by a later one from the same workspace (state/creation-record-file.js), and by no other;
@@ -19,7 +23,6 @@
 //   `at` is the building machine's clock, for whoever reads the list, and is compared with nothing.
 const FORMAT = 'model-apps-creation-record';
 const VERSION = 1;
-const KINDS = Object.freeze(['app', 'flow', 'lookup', 'many-to-many', 'table']);
 const ABOUT = 'What the app builder created in this solution, by id. It is only a list: no app uses it, and nothing changes when it is deleted.';
 const GUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -28,7 +31,7 @@ const guid = (value) => { const id = String(value === undefined ? '' : value).to
 const text = (value) => typeof value === 'string' && value !== '';
 const orNull = (value, ok) => value === null || ok(value);
 
-const isEntry = (e) => isRecord(e) && KINDS.includes(e.kind) && GUID.test(e.id) && text(e.name) && text(e.at) && (e.answeredAt === undefined || orNull(e.answeredAt, text)) && GUID.test(e.run)
+const isEntry = (e) => isRecord(e) && text(e.kind) && (e.table === undefined || orNull(e.table, text)) && GUID.test(e.id) && text(e.name) && text(e.at) && (e.answeredAt === undefined || orNull(e.answeredAt, text)) && GUID.test(e.run)
   && orNull(e.appName, text) && orNull(e.app, (id) => GUID.test(id));
 
 const newRecord = ({ organization, solution }) => ({ format: FORMAT, version: VERSION, about: ABOUT, organization, solution, entries: [] });
@@ -68,4 +71,4 @@ function withCreations(record, entries, run) {
   return changed ? { ...record, entries: next } : record;
 }
 
-module.exports = { FORMAT, VERSION, KINDS, guid, isEntry, newRecord, parseRecord, withCreations };
+module.exports = { FORMAT, VERSION, guid, isEntry, newRecord, parseRecord, withCreations };

@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const { driveBuildSteps, sendCreationRecord } = require('../../../../../plugins/model-apps/engine/build/writer/steps.js');
 const { openCreationRecordFile } = require('../../../../../plugins/model-apps/engine/state/creation-record-file.js');
 const { noteAnswer, noteCreation } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
+const { isEntry } = require('../../../../../plugins/model-apps/engine/contract/creation-record.js');
 const { sha256Hex } = require('../../../../../plugins/model-apps/engine/support/sha256.js');
 
 const guid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -399,6 +400,25 @@ test('nothing of it reaches the build: a throwing warning, workspace file, clock
     }
   }
   assert.equal((await build(environment(), workspace(), { ...APP, more: { creationRecordFile: { open: () => broken } } })).error, undefined, 'a build that made nothing');
+});
+
+test('a list with kinds this version does not know is whole: the build adds its own entries and keeps those as they are', async () => {
+  const env = environment();
+  await build(env, workspace(), { makes: [TASK], ...APP, made: true });
+  const row = env.row();
+  const list = JSON.parse(textOf(row.saved));
+  const later = [
+    { ...list.entries[0], kind: 'dashboard', id: guid(31), name: 'Overview', table: null },
+    { ...list.entries[0], kind: 'something a later version records', id: guid(32), name: 'x', table: 'contoso_task', more: { of: 'it' } },
+  ];
+  const next = { ...list, entries: [...list.entries, ...later] };
+  row.saved = row.live = Buffer.from(JSON.stringify(next, null, 2)).toString('base64');
+  const { warnings } = await build(env, workspace(), { makes: [NOTE], ...APP });
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(env.record().entries.slice(0, next.entries.length), next.entries);
+  assert.deepEqual(env.record().entries.slice(next.entries.length).map((e) => [e.kind, e.id]), [['table', NOTE[1]]]);
+  // What every entry has is still asked of them: without it the list is not whole.
+  for (const spoil of [{ kind: '' }, { kind: 7 }, { table: 7 }, { id: 'x' }]) assert.equal(isEntry({ ...later[0], ...spoil }), false, JSON.stringify(spoil));
 });
 
 test('a workspace file that is damaged says nothing', async () => {
