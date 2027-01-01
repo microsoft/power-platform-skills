@@ -286,13 +286,20 @@ picked by its row id. Nothing else about the button changes, and a row is never 
 - **`conditions[]` are ANDed**, and there may be **more than one** — they are folded with the
   platform's `LogicalAnd`. (An earlier single-condition limit came from a client-side XAML compiler
   that has since been deleted upstream; it was never a platform limit.) `OR` is not exposed.
-- **`dataType`** (optional) — accepted values are `String` · `Memo` · `Picklist` · `State` ·
-  `Status` · `Boolean` · `Integer` · `Double` · `Decimal` · `Money`.
-  **It currently has no effect.** Measured across every accepted value, on both the condition and the
-  action path, the SDK types every literal as `String` and never consults this field. It is still
-  validated as a closed set so a typo is caught and so the surface stays forward-compatible, but do
-  not expect it to change the deployed rule. For a Choice column, give the option's **integer
-  value**, not its label — that part matters regardless.
+- **A `value` takes the type of its column**, which the spec gives: leave `dataType` out. The platform
+  runs an active rule on every create and update of its table, and a value of another type makes it
+  refuse the record, also one the rule does not match. Write a whole number as `42`, a decimal,
+  floating point or currency amount as `1234.5`, yes/no as `true` or `false`, a choice by its label or
+  its number, and a date as `2026-03-15` or `2026-03-15T10:30:00Z`. A value that is none of its
+  column's is a warning of the spec check, and a build does not create a rule with it.
+- **A lookup's `value` names a record:** `{ "table": "account", "id": "<the id of the record>" }`,
+  with an optional `label`, for `Equals`, `DoesNotEqual` and the actions that set a value. A text is an
+  error. `ContainsData` and `DoesNotContainData` work on a lookup without a value.
+- **`dataType`** (optional) — `String` · `Memo` · `Picklist` · `State` · `Status` · `Boolean` ·
+  `Integer` · `Double` · `Decimal` · `Money`. It counts only where the type of the column is not known:
+  a column of an `existing` table that the spec lists without `type` and that could not be read, or a
+  `State`, `Status` or `BigInt` column. Where it says something else than the column, the column
+  decides, with a warning.
 - Every `field` must be a column on the rule's own `entity` (its own columns, its primary name, or a
   lookup a relationship creates). A rule naming a column that does not exist is accepted by the
   platform and then simply **never fires**, so this is validated up front.
