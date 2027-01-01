@@ -127,7 +127,7 @@ async function main(argv = process.argv.slice(2)) {
   } else {
     throw new UsageError('Usage: node modelapps.js --describe | <operation-id> [flags] | --batch @<requests.json>');
   }
-  (argv[0] === '--batch' ? loadImplementationsOf : checkOperationsOf)(lines.map((line) => line[0])); /* the operations named, loaded before a flag is read: one that cannot be loaded is the answer */ const envelopes = await runLines(lines, { engine: engineFor(), onWarning: (message) => process.stderr.write(`WARNING: ${require('./host/output-redaction.js').composedText(message)}\n`) });
+  (argv[0] === '--batch' ? loadImplementationsOf : checkOperationsOf)(lines.map((line) => line[0])); /* the operations named, loaded before a flag is read: one that cannot be loaded is the answer */ const envelopes = await runLines(lines, { engine: engineFor(), onWarning: (message, options) => require('./host/output-redaction.js').writeWarning(message, options) });
   // The cause of an error (the implementation's own Error) is not enumerable, so it never reaches this JSON; the code and message do, as composedJson prints a result.
   for (const envelope of envelopes) process.stdout.write(require('./host/output-redaction.js').composedJson(envelope) + '\n');
   if (envelopes.some((e) => !e.ok || (e.op === 'app.plan' && e.result !== null && typeof e.result === 'object' && e.result.ok === false))) process.exitCode = 1;

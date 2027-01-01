@@ -7,7 +7,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 
 ## [Unreleased]
 
-- **A new generative page placed in an app stops if its recovery record cannot be saved.** The message names the path to fix. Nothing is sent, so a rerun cannot duplicate an unrecorded page from that attempt.
+- **New generative pages warn if their recovery record cannot be saved,** naming the page to look for before you rerun an interrupted upload.
 
 ## [2.32.0]
 

@@ -5,6 +5,8 @@
 //   unavailable the record cannot be opened (EACCES), so no usable recovery record exists
 //   unflushed   the record cannot be flushed (EIO) but can be removed, so no usable recovery record exists
 //   stuck       this run's record cannot be flushed (EIO), and cannot be removed (EPERM): it stays
+//   unreadable  the rerun cannot read an existing create record (EACCES)
+//   marker      the rerun cannot rename its base marker into place (EPERM)
 // Every other file call is the real one. The number of requests the run had handed over by then - the lines of `<log.json>.attempts`, which
 // page-upload-rerun-child.js appends to before each request is answered - goes to `<log.json>.gate`: a run that stops at its record hands over
 // no request after that.
@@ -17,8 +19,29 @@ const fault = process.env.PAGE_RECORD_FAULT;
 const LOG = process.argv[3];
 
 if (fault) {
-  const { openSync, fsyncSync, unlinkSync, readFileSync, writeFileSync } = fs;
+  const { openSync, fsyncSync, unlinkSync, readFileSync, renameSync, writeFileSync } = fs;
   const failed = (code) => Object.assign(new Error(`${code}: injected`), { code });
+  if (fault === 'unavailable' || fault === 'unflushed') {
+    const write = process.stderr.write;
+    process.stderr.write = function delayedWarning(chunk, ...args) {
+      if (!String(chunk).startsWith('WARNING: the recovery record could not be saved ')) return write.call(this, chunk, ...args);
+      const callback = typeof args.at(-1) === 'function' ? args.pop() : undefined;
+      // A pipe can accept the write without delivering it. Require the sender to await completion, even on Windows.
+      setImmediate(() => write.call(this, chunk, ...args, (error) => {
+        if (!error) writeFileSync(`${LOG}.warning-flushed`, String(chunk));
+        callback?.(error);
+      }));
+      return false;
+    };
+  }
+  if (fault === 'unreadable') fs.readFileSync = function read(file, ...args) {
+    if (RECORD.test(String(file))) throw failed('EACCES');
+    return readFileSync.call(this, file, ...args);
+  };
+  if (fault === 'marker') fs.renameSync = function rename(from, to) {
+    if (String(to).endsWith('.page.tsx.genpage-base.json')) throw failed('EPERM');
+    return renameSync.call(this, from, to);
+  };
   let fd = null;
   let reached = false;
   const gate = () => {

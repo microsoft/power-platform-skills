@@ -1186,8 +1186,8 @@ confirmed: nothing was written; show the user the message, which names the recor
 the path where it is expected, when the record could not be confirmed), and let them check the environment before
 clearing it. A different page needs another name.
 
-Before sending a new placed page, the upload saves its ID in a private recovery record. If that record
-cannot be saved, no page is sent. Fix access or free space at the path in the message, then rerun the same command.
+If the upload cannot save a private recovery record for a new placed page, it warns before sending and names
+the page and its ID. If the upload is interrupted, look for that page before running the command again.
 
 Applies in Phase 6 updates, Phase 6.5 PAGEREF re-uploads, Phase 7.5 fix
 re-deploys, and the entire edit flow.

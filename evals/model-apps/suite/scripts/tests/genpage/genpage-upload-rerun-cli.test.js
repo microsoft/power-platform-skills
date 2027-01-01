@@ -333,20 +333,55 @@ const RECORD_STOPS = [
 ];
 for (const route of ['script', 'dispatch']) {
   for (const [fault, code] of [['unavailable', 'EACCES'], ['unflushed', 'EIO']]) {
-    test(`${route}: a placed create refuses to send without a durable record (${code})`, async () => {
+    test(`${route}: a placed create warns before sending without a durable record (${code})`, async () => {
+      for (const killed of [true, false]) {
+        const m = machine();
+        const first = await run(m, route, PLACED, { ...(killed ? { killAfterWrite: 1 } : {}), execArgv: ['--require', RECORD_FAULT], extraEnv: { PAGE_RECORD_FAULT: fault } });
+        const made = first.log.pages.filter((p) => !SEEDED.some((s) => s.id === p.id));
+        assert.equal(made.length, 1, 'the placed create was sent and committed');
+        const [{ id, name }] = made;
+        assert.equal(name, 'Accounts');
+        assert.deepEqual(first.log.recordsAtFirstBatch, []);
+        assert.deepEqual(records(m), []);
+        const [warning] = first.stderr.split('\n').filter((line) => line.startsWith('WARNING: the recovery record could not be saved '));
+        assert.equal(first.stderr.split('WARNING: the recovery record could not be saved ').length, 2, 'one warning');
+        assert.ok(warning.includes(`(${code}) at ${recordsDir(m)}${path.sep}`), warning);
+        assert.ok(warning.includes(`${id} ("Accounts")`), warning);
+        assert.match(warning, /If interrupted, look for that page before running the command again/);
+        assert.equal(first.log.warningAtFirstBatch, `${warning}\n`, 'the warning completed writing before the first send');
+        if (killed) {
+          assert.ok(first.signal === 'SIGKILL' || (process.platform === 'win32' && first.code === 1), 'the child was killed after committing its batch');
+          assert.deepEqual(writesOf(first), ['POST /$batch']);
+          assert.equal(first.log.app.xml, NAVIGATION);
+        } else {
+          assert.equal(first.code, 0, `${first.stdout}${first.stderr}`);
+          assert.equal(first.result.pageId, id);
+          assert.equal(first.result.warnings.filter((item) => `WARNING: ${item}` === warning).length, 1);
+        }
+      }
+    });
+  }
+
+  for (const fault of ['unreadable', 'marker']) {
+    test(`${route}: a killed placed create rerun reports a ${fault === 'marker' ? 'failed marker rename' : 'record read failure'} without writing`, async () => {
       const m = machine();
-      // On the unfixed route the send commits and the process dies before it can finish the placement.
-      const first = await run(m, route, PLACED, { killAfterWrite: 1, execArgv: ['--require', RECORD_FAULT], extraEnv: { PAGE_RECORD_FAULT: fault } });
-      assert.deepEqual(writesOf(first), [], 'a placed create is never sent without its durable ID');
-      assert.equal(first.code, 1, `${first.stdout}${first.stderr}`);
-      assert.deepEqual(first.log.pages, SEEDED.map(({ id, name }) => ({ id, name })));
-      assert.equal(first.log.app.xml, NAVIGATION);
-      assert.deepEqual(records(m), []);
-      const handed = Number(fs.readFileSync(path.join(m.dir, `run-${m.runs}.log.json.gate`), 'utf8'));
-      assert.ok(handed > 0, 'the run reached the record gate');
-      assert.equal(first.attempts.length, handed, 'no request was sent after the record failure');
-      assert.equal(first.result.outcome, 'nothing');
-      assert.match(first.result.error, new RegExp(`recovery record could not be saved \\(${code}\\).*No page was sent`));
+      const page = await killedAfterBatch(m, route, PLACED);
+      fs.writeFileSync(path.join(m.work, 'page.tsx'), EDITED);
+      const file = path.join(recordsDir(m), records(m)[0]);
+      const kept = fs.readFileSync(file, 'utf8');
+      const second = await run(m, route, PLACED, { execArgv: ['--require', RECORD_FAULT], extraEnv: { PAGE_RECORD_FAULT: fault } });
+      assertNothingSent(m, second, fault, { xml: NAVIGATION, marker: null });
+      assert.equal(fs.readFileSync(file, 'utf8'), kept);
+      if (fault === 'marker') {
+        assert.equal(second.result.code, 'page-create-pending');
+        assert.equal(second.result.existingPageId, page.id);
+        assert.match(second.result.error, /copy .* to a file of its own first .*base marker.*could not be written.*EPERM/);
+        assert.doesNotMatch(second.result.error, /run the same command again with --page-id/);
+      } else {
+        assert.equal(second.result.code, 'page-create-unresolved');
+        assert.equal(second.result.record, file);
+        assert.match(second.result.error, /record .* could not be read \(EACCES\)/);
+      }
     });
   }
 

@@ -13,8 +13,8 @@
 //          "sourceSha256": "<64 hex>", "sent": { "source": "<64 hex>", "name": "<64 hex>", "dataSources": null, ... },
 //          "options": { "publish": true, "dataSources": null, "model": null, "bindingsSha256": null } }
 //      `sent` is the marks of every field sent (engine/state/page-content-marks.js): the run that finishes the page writes over that content alone.
-//      If the record cannot be saved, nothing is sent. Every field is checked when it is read back: a record missing one, or holding one
-//      of another type, is not acted on.
+//      If the store cannot save the record and leaves no file, the create continues after warning with the ID it is about to send.
+//      Contention or an incomplete record left on disk still stops it. Every field is checked on read-back.
 //      The id is never handed to the create as `pageId`: a create given an id is a RESUMED one, which changes how it is sent. The record is
 //      removed once the page is placed (the navigation check then speaks for it), or when the create proved it wrote nothing.
 //   3. A record: the rerun reads the page under the recorded id, drafts included, and sends nothing. Still under this title, it is refused
@@ -122,7 +122,7 @@ function wayToFinish(flags, record, page, args) {
 
 /**
  * The create of a page the upload places, with its record. `flags` are the upload's (env, app-id, app-dir, code-file, solution); `args` what the upload hands the backend's
- * create; `warn` the upload's warning callback (it says a record this run made and could not remove).
+ * create; `warn` the upload's warning callback. The unrecorded warning waits for the CLI's output before sending the create.
  * @returns {Promise<object>} the create's answer
  */
 async function recordedPageCreate(genpage, flags, args = {}, warn) {
@@ -173,10 +173,15 @@ async function recordedPageCreate(genpage, flags, args = {}, warn) {
     // Neither stop saw the record as it is now: the other run may since have retired its record, and a file this run could not remove may be gone.
     if (result.state === 'contended') throw new Error(`another run of this create made its record while this one was starting, so this one sent nothing. ${checkBeforeClearing(file, 'unconfirmed')} ${ESCAPE}`);
     if (result.state === 'stuck') throw new Error(`this run's record could not be made: ${result.reason}, so the page was not sent. ${checkBeforeClearing(file, 'unconfirmed')} ${ESCAPE}`);
-    // An unplaced page is not in the app's navigation. Without this record a killed create can be sent again under a new ID.
-    if (result.state !== 'created') throw new Error(`the recovery record could not be saved (${result.reason}). No page was sent. Check that the private record can be saved at ${file}, then run the same command again.`);
-    mine = true;
-    made.set(genpage, { file, pageId, owned: result.owned, warn });
+    if (result.state === 'created') {
+      mine = true;
+      made.set(genpage, { file, pageId, owned: result.owned, warn });
+    } else {
+      // A read-only or full config directory need not prevent a create, but a kill before placement can hide the page from the title check.
+      const guidance = `the recovery record could not be saved (${result.reason}) at ${file}. About to create page ${pageId} (${JSON.stringify(name)}) without it. If interrupted, look for that page before running the command again.`;
+      if (typeof warn === 'function') await warn(guidance, { flush: true });
+      else await require('./output-redaction.js').writeWarning(guidance, { flush: true });
+    }
     if (typeof args.beforeSend === 'function') await args.beforeSend(id, sent);
   };
   try {

@@ -559,6 +559,13 @@ function composedText(text) {
   return redactShapes(withoutQueryStrings(redactOutput(String(text))), 'words');
 }
 
+function writeWarning(message, { flush = false } = {}) {
+  const text = `WARNING: ${composedText(message)}\n`;
+  // A create can be killed as soon as it sends. Wait for this pipe write (and earlier queued writes), not merely for write() to accept it.
+  if (flush) return new Promise((resolve) => process.stderr.write(text, () => resolve()));
+  return process.stderr.write(text);
+}
+
 /**
  * `storage` (an SDK WorkspaceStorage) with the tokens taken out of every text it is asked to write: engine/transport/stored-text-scrub.js,
  * with this process's `redactOutput` as the default scrub. See that module for why the wrapper is a Proxy over an empty child of the storage.
@@ -587,6 +594,7 @@ module.exports = {
   diagnosticsWithoutQueryStrings,
   readWholeOnce, composedJson,
   composedText,
+  writeWarning,
   guardShapes,
   installStreamGuard, guardCommand,
   redactFileData,
