@@ -324,13 +324,26 @@ function defineTests() {
   //   al marking via stack guard; GC in old space requested
   // so the harness's `stdout` (trace lines taken out) can lose it. Only a whole trace line is taken out: one that stands alone, or one whose two
   // halves - what stands before the program's `{` and the line after the program's own - read together as one. Everything else is the program's.
-  // V8 writes each as (src/heap/gc-tracer.cc, heap.cc): the collector, its sizes and times, then why it ran. A reason not listed is no trace line,
-  // so an unknown one fails the comparison rather than hide what the program printed.
+  // V8 writes each in GCTracer::Print (src/heap/gc-tracer.cc): the collector, its sizes and times, "<why it ran>; <why this collector, or nothing>".
+  // The two lists below are all the texts for either in the V8 that Node 20.20.2, 22.24.0, 24.24.0 and 26.15.1 carry
+  // (https://github.com/nodejs/node/tree/v26.15.1/deps/v8, and the same folder at the other tags): the first is ToString(GarbageCollectionReason) in
+  // src/common/globals.h (Node 20: Heap::GarbageCollectionReasonToString in src/heap/heap.cc), the second Heap::SelectGarbageCollector in
+  // src/heap/heap.cc. A new major version of Node can bring more. A reason not listed is no trace line, so an unknown one fails the comparison rather
+  // than hide what the program printed.
+  const WHY = [
+    'allocation failure', 'allocation limit', 'background allocation failure', 'context disposal', 'counters extension', 'CppHeap allocation failure', 'debugger', 'deserialize',
+    'external finalize', 'external memory pressure', 'finalize concurrent MinorMS', 'finalize incremental marking via stack guard', 'finalize incremental marking via task',
+    'finalize MinorMC', 'finalize MinorMS for major GC', 'frozen', 'full hash-table', 'global allocation limit', 'heap profiler', 'idle context disposal', 'last resort',
+    'low memory notification', 'make heap iterable', 'measure memory', 'memory pressure', 'memory reducer', 'runtime', 'sampling profiler', 'snapshot creator', 'task', 'testing', 'unknown',
+  ];
+  const WHY_THIS_COLLECTOR = [
+    'Concurrent MinorMS needs finalization', 'finalize MinorMC', 'GC in old space forced by flags', 'GC in old space requested', 'Incremental marking forced finalization',
+    'Incremental marking needs finalization', 'MinorMS finalization for starting major GC', 'scavenge might not succeed',
+  ];
   const TRACE = new RegExp([
     /^\[\d+:(?:0x)?[0-9a-fA-F]+\]\s+\d+ ms: (?:Incremental |Minor )?(?:Scavenge|Mark-Compact|Mark-Sweep)(?: \([a-z ]+\))* [\d.]+ \([\d.]+\) -> [\d.]+ \([\d.]+\) MB, (?:pooled: [\d.]+ MB, )?/,
     /[\d.]+ \/ [\d.]+ ms(?:\s+\(\+ [\d.]+ ms in \d+ steps since start of marking, biggest step [\d.]+ ms, walltime since start of marking [\d.]+ ms\))?(?:\s+\(average mu = [\d.]+, current mu = [\d.]+\))? /,
-    /(?:(?:background |CppHeap )?allocation failure|(?:global )?allocation limit|(?:idle )?context disposal|external memory (?:pressure|limit)|finalize (?:incremental marking via (?:stack guard|task)|concurrent minor mark-sweep)|heap profiler|last resort|low memory notification|make heap iterable|measure memory|memory (?:pressure|reducer)|runtime|snapshot creator|task|testing|unknown);?/,
-    /\s*(?:GC in old space (?:requested|forced by flags)|scavenge might not succeed)?\s*$/,
+    new RegExp(`(?:${WHY.join('|')});?\\s*(?:${WHY_THIS_COLLECTOR.join('|')})?\\s*$`),
   ].map((part) => part.source).join(''));
   const isTrace = (line) => TRACE.test(line);
   function printed(result) {
@@ -378,13 +391,18 @@ function defineTests() {
     // As Node 20 and 22 write one on Windows: the address in capitals with no 0x, and two spaces before the averages.
     const older = '[4242:0000021C6F0A1000]       52 ms: Scavenge (interleaved) 4.1 (5.0) -> 3.9 (6.0) MB, 0.52 / 0.00 ms  (average mu = 1.000, current mu = 1.000) task; ';
     const [head, tail] = ['[4242:0x1d4e0b9f000]      310 ms: Mark-Compact (reduce) 18.2 (21.0) -> 17.9 (19.0) MB, pooled: 0 MB, 9.1 / 0.0 ms  (+ 4.4 ms in 2 steps since start of marking, biggest step 3.1 ms, walltime since start of marking 14 ms) (average mu = 0.48, current mu = 0.35) fin', 'alize incremental marking via stack guard; GC in old space requested'];
+    // One that Node 26 wrote in CI on Windows, and one of the minor mark-sweep, which only a flag turns on.
+    const forced = '[2816:000001E8E9EBA000]      224 ms: Incremental Mark-Compact 52.1 (61.4) -> 31.1 (55.9) MB, pooled: 11.5 MB, 18.65 / 0.00 ms (+ 14.8 ms in 438 steps since start of marking, biggest step 0.2 ms, walltime since start of marking 63 ms) (average mu = 0.850, current mu = 0.850) allocation failure; Incremental marking forced finalization';
+    const minor = scavenge.replace('Scavenge (during sweeping)', 'Minor Mark-Sweep').replace('allocation failure; ', 'finalize MinorMS for major GC; MinorMS finalization for starting major GC');
     const of = (...lines) => printed({ run: 'C:\\run-1', stdoutBytes: Buffer.from(`${lines.join('\n')}\n`) });
     const alone = of(json);
     assert.deepEqual(alone, [JSON.parse(json)]);
-    for (const [what, lines] of [['a trace line before and after', [scavenge, json, head + tail]], ['the older form', [older, json, older.replace('0.52', '0.61')]], ['one cut around the program\u2019s line', [head + json, tail]], ['one cut before its closing words', [scavenge.slice(0, -2) + json, scavenge.slice(-2)]], ['one cut before its last space', [scavenge.slice(0, -1) + json, scavenge.slice(-1)]], ['one with no line end of its own', [scavenge + json]]]) assert.deepEqual(of(...lines), alone, what);
+    for (const [what, lines] of [['a trace line before and after', [scavenge, json, head + tail]], ['the older form', [older, json, older.replace('0.52', '0.61')]], ['one cut around the program\u2019s line', [head + json, tail]], ['one cut before its closing words', [scavenge.slice(0, -2) + json, scavenge.slice(-2)]], ['one cut before its last space', [scavenge.slice(0, -1) + json, scavenge.slice(-1)]], ['one with no line end of its own', [scavenge + json]], ['a marking that was forced to its end', [forced, json, forced]], ['a minor mark-sweep', [minor, json]]]) assert.deepEqual(of(...lines), alone, what);
+    for (let at = 1; at < forced.length; at += 1) assert.deepEqual(of(forced.slice(0, at) + json, forced.slice(at)), alone, `cut after ${forced.slice(0, at)}`);
     for (const [what, lines] of [
       ['text before the JSON', [`debug: ${json}`]], ['a line before it', ['debug', json]], ['a line after it', [json, 'debug']], ['text in a cut trace line', [`${head}debug: ${json}`, tail]],
       ['text after a trace line', [`${scavenge}debug`, json]], ['the second half of a trace line alone', [json, tail]],
+      ['a reason V8 does not have', [scavenge.replace('allocation failure', 'allocation success'), json]], ['a choice of collector V8 does not have', [forced.replace('forced finalization', 'forced a pause'), json]],
     ]) assert.notDeepEqual(of(...lines), alone, what);
   });
 
