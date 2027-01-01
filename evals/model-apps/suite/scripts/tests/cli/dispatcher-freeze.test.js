@@ -423,20 +423,21 @@ function defineTests() {
   // the run at the limit completed with the same output and requests, and the other way round.
   //
   // `marginMiB`: how far above the release's lowest peak this checkout's may be. A peak is sampled between collections, so one build's own
-  // runs differ: over 30 runs of one tree on Node 26, r220 by 3.3 MiB, wide by 13.3, small by 0.1. Without a
-  // margin the comparison fails by chance as soon as the release is as light as this checkout; each margin is above that spread and below
-  // what a release has moved an input by (from 2.30.0 to 2.31.0: 28, 16 to 23 and 14 MiB).
+  // runs differ: over 30 runs of one tree on Node 26, wide by 13.3 MiB and small by 0.1; r220, collected on one thread, by 0.2, and two trees that
+  // hold the same by 1.4. Without a margin the comparison fails by chance as soon as the release is as light as this checkout; each margin is above
+  // that spread and below what a release has moved an input by (from 2.30.0 to 2.31.0: 28, 16 to 23 and 14 MiB).
+  //
+  // `nodeFlags`: r220 peaks at about 86 or about 97 MiB, by whether V8's marking, which runs on a thread of its own, is done before the top. That is
+  // a matter of time and not of memory: the same tree shows both, a build that only starts sooner can show the high one every time, and one that
+  // holds more could hide under it. With the collector on the main thread it is collected at the same points in every run.
   const PLAN_GATE = [
-    { input: 'r220', seconds: 1.3, peakMiB: 115, limitMiB: 80, marginMiB: 10 },
+    { input: 'r220', seconds: 1.3, peakMiB: 115, limitMiB: 80, marginMiB: 4, nodeFlags: ['--single-threaded-gc'] },
     { input: 'wide', seconds: 1.0, peakMiB: 65, limitMiB: 48, marginMiB: 15 },
     { input: 'small', seconds: null, peakMiB: 26, limitMiB: 24, marginMiB: 2 },
   ];
-  // The lowest of the samples is compared, not their median. On r220 a run peaks at about 86 or about 97 MiB, by when V8 last collected before
-  // the top; on hosted Windows runners 4 of 60 runs of the release were high and 9 to 13 of 60 of three later commits, while the memory in use
-  // (`retainedMiB`) was the same within 0.5 MiB. Two high runs of three failed the median about once in eight; five high runs of five are
-  // rarer than one in a thousand. Growth of the build lifts its low runs too, so the lowest still shows it.
-  // r220's margin leaves room for the release's rare run at 79 MiB (4 of 60). What a run keeps in use hardly moves (22 to 25 MiB on r220), so it is
-  // held closer: LIVE_MARGIN_MIB, over the median of what a full collection left.
+  // The lowest of the samples is compared, not their median: a run that was collected late says nothing of what the build holds. A peak moves
+  // with where the collections fall, so a build that holds more can even peak lower. What it keeps in use hardly moves between runs and is what shows
+  // that (planted: 10 MiB more): LIVE_MARGIN_MIB, over the median of what a full collection left.
   const SAMPLES_PER_INPUT = 5;
   const LIVE_MARGIN_MIB = 3;
   const gateRows = [];
@@ -457,9 +458,9 @@ function defineTests() {
       const samples = [];
       const release = [];
       for (let i = 0; i < SAMPLES_PER_INPUT; i += 1) {
-        if (i % 2 === 0) release.push(await dry({ plugin: RELEASE }));
-        samples.push(await dry({ plugin }));
-        if (i % 2 === 1) release.push(await dry({ plugin: RELEASE }));
+        if (i % 2 === 0) release.push(await dry({ plugin: RELEASE, nodeFlags: gate.nodeFlags || [] }));
+        samples.push(await dry({ plugin, nodeFlags: gate.nodeFlags || [] }));
+        if (i % 2 === 1) release.push(await dry({ plugin: RELEASE, nodeFlags: gate.nodeFlags || [] }));
       }
       const limited = await dry({ budget: String(gate.limitMiB) });
       const outputEqual = isDeepStrictEqual(printed(limited), printed(samples[0]));
