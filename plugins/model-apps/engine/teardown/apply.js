@@ -458,10 +458,14 @@ function createTeardownApply(ports) {
       async resolve(sdk, target) {
         // The find the SDK's own resolveArtifact sends, with one column more, as the solution step has it: only an app that was asked about before the first
         // step (`checked`, preflight.js) and still reads as unmanaged is deleted. Anything else ends the run here, before its first delete.
-        let rows = await collectionRows(requestClientOf(sdk), `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique,ismanaged&$filter=uniquename eq ${odataFilterLiteral(target.uniqueName)}&$top=1`, `app '${target.uniqueName}'`);
-        if (!rows.length && target.checked && target.checked.size) rows = await checkedApps(requestClientOf(sdk), target);
-        // `uniqueName` is carried so `confirmAbsent` below can re-query this exact app.
-        return rows.map((row) => ({ id: checkedAppId(row, target), name: row.name, appModuleIdUnique: row.appmoduleidunique, uniqueName: target.uniqueName }));
+        // Whatever goes wrong here is no "not there", in whatever words it says it (`failClosed`).
+        try {
+          const client = requestClientOf(sdk);
+          let rows = await collectionRows(client, `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique,ismanaged&$filter=uniquename eq ${odataFilterLiteral(target.uniqueName)}&$top=1`, `app '${target.uniqueName}'`);
+          if (!rows.length && target.checked && target.checked.size) rows = await checkedApps(client, target);
+          // `uniqueName` is carried so `confirmAbsent` below can say which app it asks for.
+          return rows.map((row) => ({ id: checkedAppId(row, target), name: row.name, appModuleIdUnique: row.appmoduleidunique, uniqueName: target.uniqueName }));
+        } catch (error) { throw failClosed(error); }
       },
       // Is the app REALLY gone? A 404 from the delete is not proof: the SDK also surfaces 404 when
       // the ATOMIC app+sitemap changeset is ROLLED BACK by the platform, and the app is still there.
@@ -470,12 +474,7 @@ function createTeardownApply(ports) {
       // inferring absence from an error code is not. A read failure returns false (fail closed) -
       // "cannot prove it is gone" must not license deleting everything it renders.
       async confirmAbsent(sdk, item) {
-        try {
-          const rows = await familiesOf(sdk).discovery.resolveArtifact('app', { uniqueName: item.uniqueName });
-          return !(rows || []).length;
-        } catch {
-          return false;
-        }
+        try { return (await checkedApps(requestClientOf(sdk), { uniqueName: item.uniqueName, checked: [item.id] })).length === 0; } catch { return false; }
       },
       // deleteAppCascade fail-fast-deletes the app module together with its sitemap (atomically), and
       // returns a structured { success, deleted, failures, retained } result (older vendored bundles
@@ -1316,14 +1315,6 @@ function createTeardownApply(ports) {
     const { plan, refusal } = checked;
     const total = plan.length;
     if (refusal) return refusedPlan(plan, guard.raise(refusal), apply, emit, holder);
-    // Asked before anything is resolved or sent, in a dry run and a run alike (preflight.js): a managed app or solution, or a fact that can not be read,
-    // refuses the whole run; `facts.kept` are the steps that stay on purpose, each with why.
-    const facts = sdk ? await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait: (ms) => wait.wait(ms) })) : NOTHING_READ;
-    if (facts.refusal) {
-      const { labels, errors } = refusedLines(plan, facts.refusal, emit);
-      holder.result = apply ? { ok: false, dryRun: false, deleted: {}, skipped: labels, errors } : { ok: false, dryRun: true, plan: labels, errors };
-      return holder.result;
-    }
     const pageResolutions = new Map();
     // App deletion also removes its sitemap. Freeze candidate ids, stored names and membership
     // before that mutation, so the later page step cannot mistake a missing sitemap for proof.
@@ -1335,6 +1326,15 @@ function createTeardownApply(ports) {
           pageResolutions.set(step, { error: pageReaders ? presentFailure(error) : error });
         }
       }
+    }
+    // Asked before anything is deleted or written, in a dry run and a run alike (preflight.js): a managed app or solution, or a fact that can not be read, refuses the
+    // whole run; `facts.kept` are the steps that stay on purpose, each with why. After the page step's look at the workspace's records, which can hold the process for
+    // seconds in a large folder: a connection used before that is closed by then, and its next request goes out twice.
+    const facts = sdk ? await guard.effect('read', () => preflightTeardown(plan, spec, requestClientOf(sdk), { wait: (ms) => wait.wait(ms) })) : NOTHING_READ;
+    if (facts.refusal) {
+      const { labels, errors } = refusedLines(plan, facts.refusal, emit);
+      holder.result = apply ? { ok: false, dryRun: false, deleted: {}, skipped: labels, errors } : { ok: false, dryRun: true, plan: labels, errors };
+      return holder.result;
     }
 
     if (!apply) {

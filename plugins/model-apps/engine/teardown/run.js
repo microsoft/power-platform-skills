@@ -84,7 +84,7 @@ function createTeardownRun(ports) {
       return result;
     } finally {
       await guard.effect('publish', () => settleDeferredResetPublishes(deps.sdk, deferredResetPublishes));
-      for (const message of holder.lastForms && holder.lastForms.open() ? await guard.undo(() => holder.lastForms.end()) : []) {
+      for (const message of holder.lastForms && holder.lastForms.open().length ? await guard.undo(() => holder.lastForms.end()) : []) {
         deferredResetPublishes.warnings.push(message);
         if (typeof deps.warn === 'function') deps.warn(message);
       }

@@ -18,7 +18,7 @@ const { errMsg } = require('../support/err-msg.js');
 // `settle`, which pays them (reset-publishes.js).
 function lastForms({ plan, spec, facts, sdk, guard, publishes, settle, tablesGone }) {
   // { step, id, table, text: what the form shows, in lower case (none once it was to be emptied), original: its content and version as read, or why it can not be
-  //   emptied, uses: the steps whose parts it shows, sent: the content written in its place, stored: that content as Dataverse keeps it, failed: why it was not written }
+  //   emptied, uses: the steps whose parts it shows, sent: the content written in its place, failed: why it was not written }
   const held = [];
   let waits = new Map(); // a step -> the steps it comes after: { after, by }
   const stay = new Map(); // a step that stays because one it comes after did -> why
@@ -121,7 +121,6 @@ function lastForms({ plan, spec, facts, sdk, guard, publishes, settle, tablesGon
     form.failed = await guard.effect('write', () => write(form, form.sent, original.version));
     if (form.failed) return;
     publishes.owedByTable.set(...owed(form, 'emptied for the delete of its table'));
-    form.stored = await layerOf(form, SAVED).then(([row]) => row.formxml, () => null);
   }
 
   // At the end of the run: a sentence for each form whose table is still there and that was emptied, or could not be.
@@ -166,7 +165,8 @@ function lastForms({ plan, spec, facts, sdk, guard, publishes, settle, tablesGon
     if (!now) return 'gone';
     if (form.failed && now.formxml !== form.sent) return 'as it was';
     // After an answered write the old content can only be a read that lags behind it, or somebody's: the version tells them apart.
-    if (![formxml, form.sent, form.stored].includes(now.formxml)) return 'it is no longer as this teardown left it, so it is left as it is';
+    // Nothing but the very text that was written is this run's: content that reads otherwise, even if Dataverse only keeps it in another spelling, is left.
+    if (![formxml, form.sent].includes(now.formxml)) return 'it is no longer as this teardown left it, so it is left as it is';
     const lost = lostOf(form);
     const content = withoutLost(formxml, lost);
     if (content === null) return 'it shows what this run has deleted';

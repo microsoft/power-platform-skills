@@ -65,6 +65,8 @@ function recordingSdk(failure) {
   const method = (prefix, name) => async (...args) => {
     calls.push([prefix + name, ...args.map(brief)]);
     if (DELETE_NAME.test(name) && at.id === 'b' && failure !== null) throw failure;
+    // An app looked for by its id: not there.
+    if (prefix + name === 'dataverse.get' && /^\/appmodules\(/.test(args[0])) return { status: 404, headers: {}, body: { error: { code: '0x80040217' } } };
     if (prefix + name === 'dataverse.patch') return { status: 200, headers: {}, body: { '@odata.etag': 'W/"1"' } }; // a flow switched off or on
     return LIST_NAME.test(name) ? [] : undefined;
   };
@@ -81,7 +83,9 @@ function recordingSdk(failure) {
 // The handler as deleteStep sees it (its flags and methods inherited), with the row its delete is for noted first.
 function rowAware(handler, at, flow) {
   const seen = Object.create(handler);
-  seen.del = (sdk, it, ctx) => { at.id = it && it.id; return handler.del(sdk, flow ? { ...it, id: FLOW_IDS[it.id] } : it, ctx); };
+  const exact = (it) => ({ ...it, id: FLOW_IDS[it.id] });
+  if (handler.confirmAbsent) seen.confirmAbsent = (sdk, it) => handler.confirmAbsent(sdk, FLOW_IDS[it.id] ? exact(it) : it);
+  seen.del = (sdk, it, ctx) => { at.id = it && it.id; return handler.del(sdk, flow ? exact(it) : it, ctx); };
   return seen;
 }
 

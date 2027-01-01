@@ -27,6 +27,7 @@ function withPreflightAnswers(sdk) {
   const appRows = async (path) => {
     const first = path.includes('$select=appmoduleid,uniquename,');
     const uniqueName = /uniquename eq '([^']*)'/.exec(path)[1];
+    uniqueNameSeen = uniqueName;
     const find = () => (typeof sdk[APP_OF] === 'function' ? sdk[APP_OF](uniqueName) : typeof sdk.resolveArtifact === 'function' ? sdk.resolveArtifact('app', { uniqueName }) : []);
     const asked = (!first && app) || Promise.resolve(find()).then((found) => ({ found: found || [] }), (error) => ({ error }));
     app = first ? asked : null;
@@ -34,10 +35,18 @@ function withPreflightAnswers(sdk) {
     if (error && !first) throw error;
     return { status: 200, headers: {}, body: { value: found.map((row) => ({ appmoduleid: row.id, uniquename: 'app', name: row.name, appmoduleidunique: row.appModuleIdUnique, ismanaged: false })) } };
   };
+  let uniqueNameSeen = null;
+  const appById = async (id) => {
+    const found = (await (typeof sdk[APP_OF] === 'function' ? sdk[APP_OF](uniqueNameSeen) : sdk.resolveArtifact('app', { uniqueName: uniqueNameSeen })) || []).find((row) => row.id === id);
+    return found ? { status: 200, headers: {}, body: { appmoduleid: id, name: found.name, appmoduleidunique: found.appModuleIdUnique, ismanaged: false } } : { status: 404, headers: {}, body: { error: { code: '0x80040217', message: `appmodule With Id = ${id} Does Not Exist` } } };
+  };
   const client = {
     ...(own && typeof own === 'object' ? own : {}),
     // Not async: a request of the stand-in's own keeps its promise turns (teardown-apply-schedule.test.js counts them).
     get(path, ...rest) {
+      // The app by its id, asked for where a find by name has none and after a delete that failed: there as long as the stand-in's SDK finds it.
+      const exact = /^\/appmodules\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?\$select=[a-z,]*\bismanaged$/.exec(path);
+      if (exact) return appById(exact[1]);
       if (/^\/appmodules\/[^?]*\?\$select=[a-z,]*\bismanaged&/.test(path)) return appRows(path);
       const answer = answerOf(path);
       if (answer) return Promise.resolve(answer);

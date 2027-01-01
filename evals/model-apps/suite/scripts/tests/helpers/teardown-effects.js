@@ -7,7 +7,7 @@
 // over the steps, the managed fence and the held default views as ports (FACTORY names both factories). Each is scanned on its own.
 //
 // Guarded regions — where an effectful call may stand:
-//   - the argument list of `guard.effect(…)`;
+//   - the argument list of `guard.effect(…)`, or of `guard.undo(…)`, which puts back what the run itself changed (the form it emptied);
 //   - the argument list of a FACTORY call (`createTeardownRun({ fence: { open: … } })`): a port handed over is called where the factory
 //     calls it, and that file is scanned for it (a PORT_SITES call below);
 //   - the `KIND_HANDLERS = { … }` table and the `GUARDED_HANDLERS = { … }` table (the handlers a guarded SDK's run uses in their place,
@@ -194,7 +194,7 @@ function unguardedEffects(src, file) {
 
   const spans = [];
   for (let k = 0; k < tokens.length; k++) {
-    if (name(tokens[k], 'guard') && punct(tokens[k + 1], '.') && name(tokens[k + 2], 'effect') && punct(tokens[k + 3], '(')) spans.push([k + 3, closer(tokens, k + 3)]);
+    if (name(tokens[k], 'guard') && punct(tokens[k + 1], '.') && (name(tokens[k + 2], 'effect') || name(tokens[k + 2], 'undo')) && punct(tokens[k + 3], '(')) spans.push([k + 3, closer(tokens, k + 3)]);
     if (name(tokens[k], 'KIND_HANDLERS') && punct(tokens[k + 1], '=') && punct(tokens[k + 2], '{')) spans.push([k + 2, closer(tokens, k + 2)]);
     if (name(tokens[k], 'GUARDED_HANDLERS') && punct(tokens[k + 1], '=') && punct(tokens[k + 2], '{')) spans.push([k + 2, closer(tokens, k + 2)]);
     if (name(tokens[k]) && FACTORY.includes(tokens[k].value) && !name(tokens[k - 1], 'function') && punct(tokens[k + 1], '(')) spans.push([k + 1, closer(tokens, k + 1)]);
