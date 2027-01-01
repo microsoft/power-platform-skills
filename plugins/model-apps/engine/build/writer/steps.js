@@ -38,6 +38,7 @@ const { configurationPhase, dataModelPhase } = require('./data-model.js');
 // does asynchronous work returns its promise. `phase` is the phase whose work the step is (null for a statement between phases).
 const step = (id, phase, run) => Object.freeze({ id, phase, run });
 const BUILD_STEPS = Object.freeze([
+  step('unpublished-work', null, unpublishedWorkStep),
   step('solution', 'solution', solutionStep),
   step('solution-version', 'solution', solutionVersionStep),
   step('fresh-table-reads', null, freshTableReadsStep),
@@ -95,7 +96,23 @@ async function driveBuildSteps(steps, callInputs, attemptState) {
   } finally {
     // A write the session sends once the steps are over is not judged by what this build made.
     if (attemptState.endRefusals) attemptState.endRefusals();
+    if (attemptState.endFormNotes) attemptState.endFormNotes();
   }
+}
+
+// 0. Forms with unpublished changes on what this run will publish are looked for before anything is written (unpublished-forms.js), and what it writes on a form that exists is noted from
+// here on, so that a later run knows it again.
+function unpublishedWorkStep(callInputs, attemptState) {
+  const { opts, apply } = callInputs;
+  // The tables this BUILD created: the caller's set when it retries the whole build (build-model-app.js), so an attempt that finds a table an earlier one created still knows it is that build's; else this run's own.
+  attemptState.createdTables = opts.createdTables instanceof Set ? opts.createdTables : new Set();
+  if (!apply || typeof opts.whoAmI !== 'function') return undefined;
+  // Another maker's unpublished change on a declared view or chart is looked for before any table of this run is published, the data model's own publishes included (others-work.js).
+  const look = attemptState.lookForOthers = require('./others-work.js').createOthersLook(callInputs, attemptState);
+  const slots = [callInputs.sdk, callInputs.provision].map((session) => session && session[REFUSED_WRITES]).filter(Boolean);
+  for (const slot of slots) slot.formNotes = look.notes;
+  attemptState.endFormNotes = () => { for (const slot of slots) if (slot.formNotes === look.notes) slot.formNotes = null; };
+  return look.first();
 }
 
 // 1. Solution (idempotent; header-less provisioning client).
@@ -132,10 +149,6 @@ function solutionVersionStep(callInputs, attemptState) {
 // steps and before the data model, where they always were.
 function freshTableReadsStep(callInputs, attemptState) {
   const { opts } = callInputs;
-  // The tables this BUILD created: the caller's set when it retries the whole build (build-model-app.js), so an attempt that finds a table an earlier one created still knows it is that build's; else this run's own.
-  attemptState.createdTables = opts.createdTables instanceof Set ? opts.createdTables : new Set();
-  // Another maker's unpublished change on a declared view or chart is looked for before any table of this run is published, the data model's own publishes included (others-work.js).
-  if (callInputs.apply && typeof opts.whoAmI === 'function') attemptState.lookForOthers = require('./others-work.js').createOthersLook(callInputs, attemptState);
   // #796: a READ of a table this invocation created can meet the table's metadata-cache lag for a while after the create, e.g.
   //   HTTP 400 {"error":{"code":"0x80041102","message":"The entity with a name = 'contoso_task' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 9495075 and timestamp 9495075"}}
   // Such a read's failure is marked with its table (markFreshTable) and the read is made again WHERE IT FAILED, through the caller's

@@ -18,7 +18,9 @@ const LOCK_REFUSED = '(its publish was refused by the customization lock, HTTP 4
 // How the label of a table ends that holds another maker's unpublished change (build/writer/others-work.js). Nothing of this run ended there, and the stop itself names each
 // change and the ways on, so the line says only that.
 const OTHERS_CHANGE = '(another account saved a change to it and did not publish it)';
-const othersOnly = (labels) => labels.length > 0 && labels.every((label) => String(label).endsWith(OTHERS_CHANGE));
+// The same of a form or dashboard that has unpublished changes, whoever saved them (build/writer/unpublished-forms.js).
+const UNPUBLISHED_CHANGE = '(it has unpublished changes)';
+const endsWithAny = (labels, ends) => labels.length > 0 && labels.every((label) => ends.some((end) => String(label).endsWith(end)));
 const lockOnly = (labels) => Array.isArray(labels) && labels.length > 0 && labels.every((label) => String(label).endsWith(LOCK_REFUSED));
 
 /**
@@ -32,7 +34,8 @@ function describeWithheld(entry) {
   const labels = (entry.blockedBy || []).filter((l) => !pending.some((p) => p.label === l));
   const p = live.length ? unfinished(live) : null;
   if (p && !labels.length) return `table ${entry.table} was not published because ${p.owners} still ${p.has}; keep your saved work, finish or recover ${p.that} and run the build again`;
-  if (!p && !entry.dashboard && othersOnly(labels)) return `table ${entry.table} was not published: it holds what another account saved and did not publish`;
+  if (!p && !entry.dashboard && endsWithAny(labels, [OTHERS_CHANGE])) return `table ${entry.table} was not published: it holds what another account saved and did not publish`;
+  if (!p && endsWithAny(labels, [OTHERS_CHANGE, UNPUBLISHED_CHANGE])) return `${entry.dashboard ? `dashboard ${entry.dashboard}` : `table ${entry.table}`} was not published: it has unpublished changes`;
   const by = labels.join('; ') || 'a declared artifact';
   if (entry.dashboard) {
     if (!p && lockOnly(labels)) return `dashboard ${entry.dashboard}: ${by}, so ${NOT_CONFIRMED}. Its saved changes stay saved. ${RUN_AGAIN_AFTER_LOCK}`;
@@ -85,4 +88,4 @@ function unfinished(pending) {
   return { owners: pending.map((o) => `managed ${o.family} '${o.key}'`).join(', '), has: single ? 'has an unfinished change' : 'have unfinished changes', that: single ? 'that change' : 'those changes' };
 }
 
-module.exports = { OTHERS_CHANGE, RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED, notConfirmed, lookAt, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };
+module.exports = { OTHERS_CHANGE, UNPUBLISHED_CHANGE, RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED, notConfirmed, lookAt, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };

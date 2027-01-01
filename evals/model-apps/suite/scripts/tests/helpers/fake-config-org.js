@@ -551,6 +551,8 @@ function createConfigOrg(options = {}) {
     // This org has no app and no web resource table (their definitions answer 404 too), so the build's look for its own app by unique
     // name, and for an icon by name, is refused.
     if (/^\/(appmodules|webresourceset)$/.test(pathPart) && method === 'GET') return failure(404, '0x80060888', `Resource not found for the segment '${pathPart.slice(1)}'.`);
+    // This org holds no form: the build's look for forms with unpublished changes, before its first write, finds none.
+    if (pathPart === '/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()' && method === 'GET') return json(200, { value: [] });
     if (/^\/WhoAmI(\(\))?$/.test(pathPart) && method === 'GET') return json(200, { UserId: '00000000-0000-0000-0000-0000000000aa', BusinessUnitId: randomUUID(), OrganizationId: randomUUID() });
     m = /^\/([a-z]+)(?:\(([^)]+)\))?$/.exec(pathPart);
     if (!m || !SETS[m[1]]) throw new Unmodelled('the path');
@@ -723,6 +725,6 @@ function createConfigOrg(options = {}) {
 // The first resources this org answers (helpers/fake-routes.js), checked after a test's `intercept` and before any route pattern:
 // its actions and functions, `$batch`, table definitions, the app and web resource rows (refused with a 404), and the entity set of every table it models (SETS). Any other is refused
 // as unmodelled (501), whatever a pattern would match.
-const ROUTES = declareRoutes({ served: ['$batch', 'EntityDefinitions', 'CompoundUpdateDuplicateDetectionRule', 'AddSolutionComponent', 'RetrieveProvisionedLanguages', 'RetrieveLocLabels', 'SetLocLabels', 'organizations', 'appmodules', 'webresourceset', 'WhoAmI', ...Object.keys(SETS)] });
+const ROUTES = declareRoutes({ served: ['$batch', 'EntityDefinitions', 'CompoundUpdateDuplicateDetectionRule', 'AddSolutionComponent', 'RetrieveProvisionedLanguages', 'RetrieveLocLabels', 'SetLocLabels', 'organizations', 'appmodules', 'webresourceset', 'systemforms', 'WhoAmI', ...Object.keys(SETS)] });
 
 module.exports = { createConfigOrg, CONFIG_SETS: SETS, ROUTES };

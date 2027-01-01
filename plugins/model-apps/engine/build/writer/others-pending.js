@@ -94,11 +94,11 @@ const settled = (result) => (result.refused.length || result.unknown.length ? 'r
  *   port that loads the maker SDK, what a view's option labels resolve to in the environment (rejects when that is not known), and the run's approval of removals
  * @returns {Promise<boolean>} whether what is saved and not published is nothing, or what this build would write
  */
-async function pendingIsTheBuilds({ spec, kind, item, saved, published, client, makerSdk, env, language, labels, destructive }) {
+async function pendingIsTheBuilds({ spec, kind, item, saved, published, client, makerSdk: { load }, env, language, labels, destructive }) {
   if (sameRow(saved, published)) return true;
   if (kind === 'chart' && !isDeclaredChart(item)) return sameRow(saved, { ...published, ...chartDescriptionEdit(published, chartDef(spec, item)) });
   const row = publishedRowClient(client, kind, published);
-  return withMemorySdk(makerSdk.load().createMakerSdk, { instanceUrl: env, httpClient: row.client, language }, async (sdk) => {
+  return withMemorySdk(load().createMakerSdk, { instanceUrl: env, httpClient: row.client, language }, async (sdk) => {
     const outcome = await (kind === 'view' ? viewEdits : chartEdits)(sdk, { spec, item, id: published[ROWS[kind].id], labels, destructive });
     return ['saved', 'unchanged'].includes(outcome) && sameRow(saved, { ...published, ...row.written });
   });

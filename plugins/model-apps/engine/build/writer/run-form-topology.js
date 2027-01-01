@@ -14,6 +14,7 @@ const {
 } = require('../../contract/form-container-match.js');
 const { rowOccupancy, fitsGrid } = require('../../contract/form-occupancy.js');
 const { timelineInSection } = require('../../contract/form-timeline.js');
+const { labelText } = require('../../contract/app-spec.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
@@ -121,6 +122,8 @@ function setupFormTopology(run) {
       tabIndexOf[ti] = tabMatch.index;
       const tabPatch = diffPatch(tabMatch.item, wantTab, ['label', 'expanded', 'visible']);
       if (Object.keys(tabPatch).length) await provision.updateElement('form', formId, '/tabs/' + tabMatch.index, tabPatch);
+      // The label the spec names wins over one somebody gave the tab in the designer: said, never silent.
+      if (tabPatch.label !== undefined) warn(`form ${def.name}: the tab label "${labelText(tabMatch.item.label, opts.languageCode)}" was changed back to "${labelText(wantTab.label, opts.languageCode)}", as the App Spec says.`);
     }
     // The tabs in the layout's order. The build used to leave every existing tab where it was, so a
     // reordered layout deployed in the old order, and verify - which checked no order - passed it.

@@ -114,6 +114,9 @@ async function publishPhase(callInputs, attemptState) {
       // Every answer, not only a confirmed one: a failed-by-value publish (e.g. CONNECTION_ERROR after the server ran it)
       // un-proves an exact app; only a WITHHELD / CONFLICT refusal keeps its proof (features/app/app-publication-policy.js).
       if (appTarget && !appWithheld) await appPublication.noteAppPublication(result.created.app, { answer: appAnswer });
+      // Everything this run wrote on a form is live: the notes that tell the next run which unpublished form is this build's own are over (state/form-writes.js).
+      const { notes } = attemptState.lookForOthers || {};
+      if (notes && !refusedTables.size && !appWithheld && !managedOut.withheld.length && !owed.barrier.blockedTables().length) notes.end();
     });
     // Paid. A target that failed to publish was reported above, and the build is idempotent, so its
     // re-run publishes it; a halt from here on owes nothing more, nor does an earlier attempt's.

@@ -684,7 +684,7 @@
   "stderr": [
    "  [2/6] ✗ table contoso_project — the answer to the create of table contoso_project was uncertain (HTTP 500 (0x80040216)), and GET /EntityDefinitions(LogicalName='contoso_project') still reads as missing after 3 reads a second apart, so the"
   ],
-  "digest": "da4c3a76c33880a087eeec208ebcb355f4de9af927617bf8f83877619b6da996"
+  "digest": "1b4ed9dea9de5f55e4cab94d08c27da1cb42e5c21d0b266296ba1e3f12feefd3"
  },
  "entity~500~rerun": {
   "end": {
@@ -708,7 +708,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "46f6091acca6ebde8de5c2556c5e132d0cab8995bb6d6c2b77c4179ad13383a6"
+  "digest": "3304a306668a6e141e1a2cd959ea8b132c9135d540c9fddccd46013f9504dbbe"
  },
  "entity~lost": {
   "end": {
@@ -734,7 +734,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "ab0b103a475b7b9f922326683f6aabfc02c9152754afcd5bc95449abe3f278ad"
+  "digest": "62fab55e7cf74492aa428d926e08e298878707c0be417fd62826f7399263cfeb"
  },
  "entity~lost~rerun": {
   "end": {
@@ -748,7 +748,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "fdf859ebb43cc52583d3a4443f62e365cf895d1fc444ea7f82541b6bbea19af3"
+  "digest": "0930d5889cbbb298f5e3f5faa994647fe9d599120c46bb127817f529da79da65"
  },
  "entity~reset": {
   "end": {

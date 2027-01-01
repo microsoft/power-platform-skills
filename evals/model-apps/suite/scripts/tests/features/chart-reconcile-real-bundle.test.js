@@ -210,7 +210,9 @@ test('a chart edit the service answers with 412 is refused without a claim that 
   const conflict = await run(srv, declared(), { authorizedAdoption: true, managed: fakeManaged() });
   assert.equal(sent, 1);
   assert.deepEqual(conflict.result.refused, [{ key: 'cr_case/Cases by priority', code: 'chart-rejected', message: 'the SDK did not save the chart edit (whether a request was sent is not known)', rules: [] }]);
-  assert.deepEqual([conflict.result.saved, conflict.result.unknown, conflict.result.pendingPublish], [[], [], []]);
+  assert.deepEqual([conflict.result.saved, conflict.result.unknown], [[], []]);
+  // Their change is saved on the table: its scope is recorded, so that the barrier withholds the table's publish.
+  assert.deepEqual(conflict.result.pendingPublish.map((p) => [p.key, p.scope.type, p.scope.table]), [['cr_case/Cases by priority', 'chart', 'cr_case']]);
 
   const invalid = Object.assign(new Error('the chart is not valid'), { code: 'VALIDATION_ERROR', issues: [{ rule: 'chart-series-invalid' }] });
   const refused = await run(server(), declared(), { authorizedAdoption: true, managed: fakeManaged() }, undefined, (sdk) => new Proxy(sdk, { get(t, p) {
@@ -218,6 +220,7 @@ test('a chart edit the service answers with 412 is refused without a claim that 
     return typeof t[p] === 'function' ? t[p].bind(t) : t[p];
   } }));
   assert.deepEqual(refused.result.refused.map((r) => [r.message, r.rules]), [['the SDK refused the chart edit before anything was sent', ['chart-series-invalid']]]);
+  assert.deepEqual(refused.result.pendingPublish, [], 'nothing was sent, so nothing of the table is withheld');
 });
 
 test('a missing chart is never created without the creation port, without the compiled artifact, or while an earlier create is unresolved', async () => {

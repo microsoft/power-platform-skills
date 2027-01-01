@@ -317,7 +317,8 @@ const CHART_COMPONENT = 59;
 // The tables whose forms or charts an EXISTING app holds, read from its current (saved) layer on the server: its component list, and the table of each
 // form and chart in it (app-components.js readAppComponentInventory, the read the download makes, narrowed to these two types, required to identify every
 // component and made in the saved layer):
-//   { ok: true, tables: Set<lower-case logical name>, forms: Set<...> }   `forms` are the tables the app holds a FORM of; `tables` adds the charts'
+//   { ok: true, tables: Set<lower-case logical name>, forms: Set<...>, formIds: Set<id> }   `forms` are the tables the app holds a FORM of; `tables` adds the charts'; `formIds` the
+//                                                                           forms and dashboards themselves
 //   { ok: false, reason }                                                  something could not be read or identified, and then NO tables
 // Complete or nothing: a list that left out a table the app holds a form of would let the build publish less than it should without saying so, and a
 // partial list handed back would invite a caller to treat it as the whole. The component list names ids; one that no lookup answers for (a stale
@@ -336,7 +337,8 @@ async function readAppFormChartTables(sdk, appId) {
     if (reason) return none(clipReason(reason));
     const lowerCased = (names) => new Set([...(names || [])].map((name) => String(name).toLowerCase()));
     const forms = lowerCased(inventory.assetTablesByType.get(FORM_COMPONENT));
-    return { ok: true, tables: new Set([...forms, ...lowerCased(inventory.assetTablesByType.get(CHART_COMPONENT))]), forms };
+    const formIds = new Set((inventory.components.get(FORM_COMPONENT) || []).map((row) => String(row.objectid).replace(/[{}]/g, '').toLowerCase()));
+    return { ok: true, tables: new Set([...forms, ...lowerCased(inventory.assetTablesByType.get(CHART_COMPONENT))]), forms, formIds };
   } catch (e) {
     return none(clipReason((e && e.message) || e));
   }
@@ -438,7 +440,7 @@ function describeUnreadAppComponents({ reason, added } = {}) {
     + "Run the build again once the cause is cleared: it then publishes the tables whose forms or charts the app holds before the app's own publish.";
 }
 
-module.exports = { publishDefinitionTables,
+module.exports = { publishDefinitionTables, clipReason,
   specTables, appWriteTables, appPushTables, preAppTables, tableList, publishTablesXml, tablesPublishXml, readSavedNotPublished, describeSavedNotPublished,
   readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents,
 };

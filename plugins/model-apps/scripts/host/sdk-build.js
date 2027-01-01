@@ -222,6 +222,7 @@ function nodeWriterPorts() {
       }
       return require('../../engine/state/first-build-tables.js').openFirstBuildTables({ ...node, account: require('./first-build-account.js') }, opts);
     } }),
+    formWrites: Object.freeze({ open: (opts) => require('../../engine/state/form-writes.js').openFormWrites(node, opts) }),
     // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),

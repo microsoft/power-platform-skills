@@ -107,6 +107,9 @@ const WRITER_OPTIONAL_PORTS = Object.freeze({
   // open({ workspaceDir, environment, solution, app, solutionId?, create?, end? }) -> { note(table, { id, rows }), end(), read() }, or undefined where the workspace
   // keeps none and neither `create` nor `end` asks for one: the tables this app's first build made (engine/state/first-build-tables.js). A host without it asks.
   firstBuildTables: Object.freeze(['open']),
+  // open({ workspaceDir, environment, app }) -> what a build noted of its writes of forms that exist, until it published them (engine/state/form-writes.js). A host without it
+  // asks about a form its own stopped build left unpublished (engine/build/writer/unpublished-forms.js).
+  formWrites: Object.freeze(['open']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the

@@ -1043,7 +1043,11 @@ test('the data recordings reach a cold and a warm stage, samples off, a refused 
   const stage = sendsOf('data', 'stage-cold').map(wire);
   // 16: 19 with the platform tables' collection names, which are known now.
   assert.ok(stage.length >= 16);
-  assert.deepEqual(sendsOf('data', 'build-embedded').slice(0, stage.length).map(wire), stage);
+  // But one: the build, which publishes its tables and app, first asks which forms are saved and not published (engine/build/writer/unpublished-forms.js); the stage publishes none.
+  const forms = (s) => /\/systemforms\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=formid,name,type,objecttypecode,versionnumber&/.test(s.url);
+  const embedded = sendsOf('data', 'build-embedded');
+  assert.deepEqual([stage.filter(forms).length, embedded.filter(forms).length], [0, 1]);
+  assert.deepEqual(embedded.filter((s) => !forms(s)).slice(0, stage.length).map(wire), stage);
   // The stage over protected configuration: its writes are the solution, the table and the variable's definition and value
   // (the configuration markers above prove the managed create route of the last two); the declared theme is not even read.
   assert.deepEqual(writesOf('data', 'stage-protected-configuration').map(route).map(bare), ['POST /publishers', 'POST /solutions', 'POST /EntityDefinitions', 'POST /$batch', 'POST /environmentvariabledefinitions', 'POST /environmentvariablevalues']);

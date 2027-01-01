@@ -16,6 +16,8 @@
 //                             said when another account made it after the app.
 // That the spec's solution holds the row is no evidence: a solution that holds the table whole holds every maker's views of it (managed/membership.js), and a
 // build adds a row it reuses.
+// A form is another matter - the platform does not say who saved it - and has a look of its own (unpublished-forms.js), which the first of these takes along: one message, and one line
+// that accepts everything found.
 // WHAT IS NOT KNOWN stops nothing: with no identity of the signed-in account nothing is read, and a read that fails is said once and the build goes on.
 const { readSavedNotPublished } = require('../../managed/table-publish.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
@@ -32,6 +34,7 @@ const { BuildHalt } = require('../../transport/halt.js');
 const { hasLabelUses, viewsForLabels, resolveViewFilterLabels } = require('../../features/tables/filter-labels.js');
 const { localizedLabelLcidsInSpec } = require('../../features/tables/entity-provision.js');
 const { viewLabelReaders } = require('./view-defs.js');
+const { createFormsLook, formsWords, formFlag } = require('./unpublished-forms.js');
 const { RETRY, refusal, serviceFailure } = require('../../transport/retry-policy.js');
 
 const lower = (value) => String(value === undefined || value === null ? '' : value).replace(/[{}]/g, '').trim().toLowerCase();
@@ -88,20 +91,34 @@ async function viewLabelsNow(spec, provision, view, phase) {
 
 const listed = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
 // One message for everything found, each name once, and one line that accepts it all. Another name in the spec is no way on: the change would be published with its table all the same.
-// Nor is an approval for a deletion: the row the build would work on is going.
+// Nor is an approval for a deletion: the row the build would work on is going. Answers the message and the approvals it goes on with.
 function unpublishedWords(found) {
   const tables = [...new Set(found.map((f) => f.table))];
   const where = tables.map((table) => `on ${table} ${listed(found.filter((f) => f.table === table).map((f) => `${f.kind} "${f.name}"${f.deleted ? ' (deleted)' : ''}`))}`);
   const changed = found.filter((f) => !f.deleted);
   const gone = found.length - changed.length;
-  return `another account saved ${found.length === 1 ? 'a change' : 'changes'} and did not publish ${found.length === 1 ? 'it' : 'them'}: ${where.join('; ')}. This build publishes ${listed(tables)}, which would put ${found.length === 1 ? 'that' : 'those'} live, so it stopped before that: nothing of ${tables.length === 1 ? 'that table' : 'those tables'} was published by this run. `
-    + `To go on, ask that maker to publish or undo ${found.length === 1 ? 'it' : 'them'}${gone ? ` (${gone === 1 ? 'the deletion' : 'a deletion'} can only be settled that way)` : ''}, and run the same command again.`
-    + (changed.length ? ` Or, once you have checked ${changed.length === 1 ? 'the change' : 'the changes'}, accept ${changed.length === 1 ? 'it' : 'them'} with\n  ${changed.map(({ kind, key }) => authorizeFlag(`adopt:${kind}:${key}`)).join(' ')}` : '');
+  return { text: `another account saved ${found.length === 1 ? 'a change' : 'changes'} and did not publish ${found.length === 1 ? 'it' : 'them'}: ${where.join('; ')}. This build publishes ${listed(tables)}, which would put ${found.length === 1 ? 'that' : 'those'} live, so it stopped before that: nothing of ${tables.length === 1 ? 'that table' : 'those tables'} was published by this run. `
+    + `To go on, ask that maker to publish or undo ${found.length === 1 ? 'it' : 'them'}${gone ? ` (${gone === 1 ? 'the deletion' : 'a deletion'} can only be settled that way)` : ''}, and run the same command again.`,
+  flags: changed.map(({ kind, key }) => authorizeFlag(`adopt:${kind}:${key}`)) };
+}
+
+// The stop for what was found before the run published it: forms by `forms.hold`, views and charts here. `before`: nothing was written yet.
+function unpublishedHalt({ found, forms, pending, phase, before, barrier }) {
+  for (const { kind, name, table } of found) barrier.block(table, `${kind} "${name}" ${OTHERS_CHANGE}`);
+  forms.hold(pending);
+  const views = found.length ? unpublishedWords(found) : { text: '', flags: [] };
+  const flags = [...pending.map(formFlag), ...views.flags];
+  const texts = [...(pending.length ? [`${formsWords(pending, { before })} To go on, publish or undo them in Power Apps, and run the same command again.`] : []), ...(views.text ? [`${pending.length ? 'Also, ' : ''}${views.text}`] : [])];
+  const accept = flags.length ? ` Or, once you have checked ${flags.length === 1 && !pending.length ? 'the change' : 'the changes'}, accept ${flags.length === 1 && !pending.length ? 'it' : 'them'} with\n  ${flags.join(' ')}` : '';
+  const words = `${texts.join(' ')}${accept}`;
+  return pending.length ? new BuildHalt(words, { phase, code: 'unpublished-form-changes', recoverable: true, retry: RETRY.NEVER })
+    : new BuildHalt(words, { phase, code: 'others-unpublished-work', recoverable: true, retry: RETRY.NEVER });
 }
 
 /**
  * The run's look at tables before it writes or publishes them: `look(tables, phase)` answers a promise that resolves, or stops the build - or nothing when there is nothing to wait
- * for, so that a publish with no such table goes out in the turn it always did. A table is asked of once, whoever asks first.
+ * for, so that a publish with no such table goes out in the turn it always did. A table is asked of once, whoever asks first. `look.first()` is the one before the run's first write: of
+ * the forms, and, when it found one, of the views and charts too, so that the maker is asked once. `look.notes` keeps what this run writes on forms.
  */
 function createOthersLook(callInputs, attemptState) {
   const { spec, opts, provision } = callInputs;
@@ -117,11 +134,12 @@ function createOthersLook(callInputs, attemptState) {
       on.get(table).push({ kind, key: keyOf(item.entity, item.name), item });
     }
   }
+  const forms = createFormsLook(callInputs, attemptState);
   const asked = new Map(); // table -> its look, until it ended well
   const clear = new Set();
-  async function read(tables, phase) {
-    const caller = await callerOf(opts);
-    if (!caller) return;
+  async function findViews(tables, phase) {
+    const caller = tables.length ? await callerOf(opts) : null;
+    if (!caller) return [];
     const client = requestClientOf(provision);
     const found = [];
     for (const kind of Object.keys(KINDS)) {
@@ -147,12 +165,23 @@ function createOthersLook(callInputs, attemptState) {
         }
       }
     }
-    if (!found.length) return;
-    for (const { kind, name, table } of found) owed.barrier.block(table, `${kind} "${name}" ${OTHERS_CHANGE}`);
-    throw new BuildHalt(unpublishedWords(found), { phase, code: 'others-unpublished-work', recoverable: true, retry: RETRY.NEVER });
+    return found;
   }
-  return (tables, phase = 'views') => {
-    const mine = [...new Set(tables.map(lower))].filter((table) => on.has(table) && !clear.has(table) && !attemptState.createdTables.has(table));
+  const ofViews = (tables) => tables.filter((table) => on.has(table));
+  async function read(tables, phase) {
+    const pending = await forms.on(tables);
+    const found = await findViews(ofViews(tables), phase);
+    if (found.length || pending.length) throw unpublishedHalt({ found, forms, pending, phase, barrier: owed.barrier });
+  }
+  async function first() {
+    const written = writtenTables(callInputs);
+    const pending = await forms.first(written);
+    if (!pending.length) return;
+    const found = await findViews(ofViews([...new Set([...written, ...pending.map(({ table }) => table)])]), 'data-model');
+    throw unpublishedHalt({ found, forms, pending, phase: 'solution', before: true, barrier: owed.barrier });
+  }
+  const look = (tables, phase = 'views') => {
+    const mine = [...new Set(tables.map(lower))].filter((table) => (on.has(table) || forms.holds(table)) && !clear.has(table) && !attemptState.createdTables.has(table));
     if (!mine.length) return undefined;
     const fresh = mine.filter((table) => !asked.has(table));
     if (fresh.length) {
@@ -162,6 +191,7 @@ function createOthersLook(callInputs, attemptState) {
     }
     return Promise.all([...new Set(mine.map((table) => asked.get(table)))]).then(() => undefined);
   };
+  return Object.assign(look, { first, notes: forms.notes });
 }
 
 // The run's judge of one existing row: `(kind, id, def) -> null | words`, over the attempt's shared state. The app and each table are read once for the run, and only for a row in doubt.

@@ -61,7 +61,7 @@ const {
   createDataverseShim, wordedClient, gateRefusal, GATE_VIEW, isMetadataPath, PLACEMENT, labelledFor, LABELLED_OPERATIONS, assertSessionDeps, KNOWN_SET_NAMES,
 } = require('./dataverse-shim.js');
 // The write permission's names (write-outcome.js), which dataverse-shim.js has loaded by now.
-const { refusedWrite, holdsWritePermission, writeAuthorized, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW } = require('./write-outcome.js');
+const { refusedWrite, notedForm, holdsWritePermission, writeAuthorized, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW } = require('./write-outcome.js');
 
 const REQUIRED = ['makeError', 'loadCompiler', 'parseUrl', 'redact', 'listLegacyCopies', 'warn'];
 
@@ -299,7 +299,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // asks the callback only of a publish (http-client.js isPublishRequest) that was not answered 2xx, so every other write and every 2xx is
   // sent and read exactly as before, and the classifier is not loaded.
   const watches = new Set();
-  let starting = null; const refusals = { retry: null, copyOf: (folder, id) => storage.readText([folder, `${id}.json`]) }; // REFUSED_WRITES; `copyOf`: the workspace's copy as it is on the disk, which waits for no call of the session
+  let starting = null; const refusals = { retry: null, formNotes: null, copyOf: (folder, id) => storage.readText([folder, `${id}.json`]) }; // REFUSED_WRITES; `copyOf`: the workspace's copy as it is on the disk, which waits for no call of the session
   const publishOf = (options) => { const call = publishCallOf(options) || starting; return watches.has(call) ? call : null; };
   const governAnswer = (...args) => require('./governed-answer.js').rule(...args);
   // `watch`: the one publish being watched, when it alone is: the callback then also keeps, on it, what the classifier answered last, and
@@ -328,12 +328,12 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
           for (const watch of watches) { if (watch.dispatch) watch.dispatch(false, key, args); watch.writes += watches.size; }
           const publish = key === 'post' && watches.size ? publishOf(args[2]) : null, sole = publish && watches.size === 1 ? publish : null;
           const slot = fillSeats(seatWrite(watches), publish ? govern(args, sole) : null);
-          let sent; try { sent = value.apply(target, args); } finally { disarmPreflight(slot); }
+          let sent; try { sent = notedForm(refusals, key, args, () => value.apply(target, args)); } finally { disarmPreflight(slot); }
           if (sole) Promise.resolve(sent).then((answer) => { sole.final = answer; }, (rejection) => { sole.final = null; sole.rejected = { rejection }; });
-          return refusedWrite(refusals, sent, key, args, () => (assertLive(), value.apply(target, args)));
+          return refusedWrite(refusals, sent, key, args, () => (assertLive(), notedForm(refusals, key, args, () => value.apply(target, args))));
         };
       }
-      return exit ? (...args) => { const send = () => (assertLive(), typedExit(value.apply(target, args))); return refusedWrite(refusals, send(), key, args, send); } : (...args) => (assertLive(), value.apply(target, args));
+      return exit ? (...args) => { const send = () => (assertLive(), typedExit(notedForm(refusals, key, args, () => value.apply(target, args)))); return refusedWrite(refusals, send(), key, args, send); } : watched && key === 'get' ? (...args) => (assertLive(), notedForm(refusals, key, args, () => value.apply(target, args))) : (...args) => (assertLive(), value.apply(target, args));
     },
   }));
   const defined = (o) => Object.fromEntries(Object.entries(o).filter(([, value]) => value !== undefined));

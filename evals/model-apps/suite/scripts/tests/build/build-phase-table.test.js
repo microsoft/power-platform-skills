@@ -15,6 +15,7 @@ const { mapLimit } = require('../../../../../../plugins/model-apps/engine/suppor
 
 test('the step table names each step, its phase and its function, in the order the build runs them', () => {
   assert.deepEqual(BUILD_STEPS.map(({ id, phase, run }) => [id, phase, run.name]), [
+    ['unpublished-work', null, 'unpublishedWorkStep'],
     ['solution', 'solution', 'solutionStep'],
     ['solution-version', 'solution', 'solutionVersionStep'],
     ['fresh-table-reads', null, 'freshTableReadsStep'],
