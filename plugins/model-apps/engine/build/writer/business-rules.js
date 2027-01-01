@@ -309,7 +309,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           out = await settleDeclaredRule({
             literalsOf: () => values().valuesOf(rule),
             rule,
-            keepOff: (root) => values().keepOff(rule, root),
+            keepOff: (root, own) => values().keepOff(rule, root, own),
             sdk: provision,
             store,
             catalog: ruleCatalog,
@@ -338,7 +338,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           if (err instanceof BuildHalt) throw err;
           throw halt('business-rules', label, (err && typeof err.code === 'string' && err.code) || 'managed-not-settled', { cause: err });
         }
-        if (out && out.skipped === 'kept-off') { keptOff = new Error(out.why); throw keptOff; }
+        if (out && out.skipped === 'kept-off') { keptOff = refusal(out.why); throw keptOff; }
         if (out && out.skipped === 'unavailable') {
           // The documented "this environment cannot host rules" answer to a create that wrote nothing. It means that only for the
           // first create of this build: once a rule was created here, the environment plainly hosts them and the answer is a failure.

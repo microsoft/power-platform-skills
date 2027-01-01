@@ -15,7 +15,7 @@ const quoted = (names) => names.map((n) => `'${n}'`).join(', ');
 /** The values a rule that is there holds (valuesOfStored), by one request. Throws when they cannot be read. */
 async function readStoredValues(client, id) {
   const res = await client.get(`/workflows(${odataGuid(id)})/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson`);
-  if (!res || res.status !== 200 || !res.body || typeof res.body.WfomJson !== 'string') throw new Error(`HTTP ${res && res.status}`);
+  if (!res || res.status !== 200 || !res.body || typeof res.body.WfomJson !== 'string') throw serviceFailure(`HTTP ${res && res.status}`, { status: res && res.status, answered: res && res.body && res.body.error });
   return valuesOfStored(res.body.WfomJson);
 }
 
@@ -58,10 +58,12 @@ function createRuleTyper({ spec, client, warn = () => {}, madeThisRun = () => fa
     const res = await client.get(optionCastUrl(table, 'Picklist'));
     if (!res || res.status !== 200) throw serviceFailure(`HTTP ${res && res.status}`, { status: res && res.status, answered: res && res.body && res.body.error });
     const rows = res.body && res.body.value;
-    const whole = Array.isArray(rows) && !goesOn(res.body) && new Set(rows.map((r) => lower(r && r.LogicalName))).size === rows.length
-      && rows.every(({ OptionSet: set } = {}) => set && !goesOn(set) && !Object.keys(set).some((k) => /^Options@odata\.nextLink$/i.test(k)) && Array.isArray(set.Options)
-        && set.Options.every((o) => o && Number.isInteger(o.Value)) && new Set(set.Options.map((o) => o.Value)).size === set.Options.length);
-    if (!whole) throw new Error('the answer was not a whole list of options');
+    const counted = (holder, key, list) => holder[key] === undefined || holder[key] === list.length;
+    const labelled = (o) => parseOptions([o])[0].labels.some((l) => typeof l === 'string' && l.trim());
+    const whole = Array.isArray(rows) && !goesOn(res.body) && counted(res.body, '@odata.count', rows) && new Set(rows.map((r) => lower(r && r.LogicalName))).size === rows.length
+      && rows.every(({ OptionSet: set } = {}) => set && !goesOn(set) && !Object.keys(set).some((k) => /^Options@odata\.nextLink$/i.test(k)) && Array.isArray(set.Options) && counted(set, 'Options@odata.count', set.Options)
+        && set.Options.every((o) => o && Number.isInteger(o.Value) && labelled(o)) && new Set(set.Options.map((o) => o.Value)).size === set.Options.length);
+    if (!whole) throw serviceFailure('the answer was not a whole list of options');
     return new Map(rows.map((row) => [lower(row.LogicalName), optionsNamed(parseOptions(row.OptionSet.Options))]));
   }
   async function optionsOf(table) {

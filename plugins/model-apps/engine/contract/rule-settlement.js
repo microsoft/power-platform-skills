@@ -352,6 +352,7 @@ function recordFor(node, column, operator) {
 function literalFor(node, column, operator) {
   const authored = asAuthored(node);
   const type = column && column.type;
+  if (operator === null && !authored.record && !authored.text.trim()) return { ...authored, cannot: 'an action needs a value, and this one is empty' };
   if (!type) return authored;
   if (RECORD_COLUMNS.has(type)) return recordFor(node, column, operator);
   if (authored.record) return { ...authored, cannot: `the column holds ${(columnValuesOf(type) || { words: `what a ${type} column holds` }).words}, not a record` };
@@ -364,7 +365,7 @@ function literalFor(node, column, operator) {
     return { ...authored, note: `which type of value a ${type} column needs here is not known, so the value is sent as ${node.dataType ? `dataType "${node.dataType}" says` : 'text'}. If it does not fit, records of the table can not be saved while the rule is on: create one record after the build to check` };
   }
   if (operator !== null && !keepsType(values.code, operator)) {
-    return { ...authored, note: `'${operator}' compares text, and the column holds ${values.words}. Records of the table may not be savable while the rule is on: use ${OPERATORS[values.code].join(', ')} instead` };
+    return { ...authored, cannot: `'${operator}' compares text, and the column holds ${values.words}: use ${OPERATORS[values.code].join(', ')}` };
   }
   const { text = authored.text, problem } = values.code === '14' ? {} : textFor(authored.text, values.code, column, operator !== null);
   const literal = { ...authored, code: values.code, text, ...(problem ? { cannot: `"${node.value}" ${problem}` } : {}) };
@@ -434,34 +435,44 @@ function valuesOfTree(root) {
 // and an action's value, inside an ActionStep when it is a recommendation's:
 //   { "__class": "SetAttributeValueStep:#...", "specification": { "propertyName": "new_rate", "propertyValueExpr": { "__class": "PrimitiveExpression:#...", "primitiveValue": "12.5", "type": "14" } } }
 const STORED_OPERATORS = { 6: 'Equals', 7: 'DoesNotEqual', 14: 'IsGreaterThan', 15: 'IsGreaterThanEqualTo', 16: 'IsLessThan', 17: 'IsLessThanEqualTo', 20: 'On', 21: 'NotOn' };
+// A document that is not a whole rule proves nothing of its values, and throws: no branch with its condition, a comparison without what it is
+// compared with, an action without what it sets, or a value without its type.
 function valuesOfStored(wfomJson) {
   const found = [];
+  let branches = 0;
+  const whole = (ok) => { if (!ok) throw new Error('the answer was not a whole business rule'); };
   const isA = (node, name) => String((node && node.__class) || '').startsWith(`${name}:`);
-  const add = (field, value, operator, action) => { if (isA(value, 'PrimitiveExpression') && value.primitiveValue !== null) found.push({ field: lc(field), type: String(value.type), operator, action }); };
+  const add = (field, value, operator, action) => { whole(value && value.__class && (!isA(value, 'PrimitiveExpression') || value.type)); if (isA(value, 'PrimitiveExpression') && value.primitiveValue !== null) found.push({ field: lc(field), type: String(value.type), operator, action }); };
   const walk = (node, inside) => {
     if (!node || typeof node !== 'object') return;
-    if (isA(node, 'BinaryExpression') && node.left && node.left.attributeName) for (const value of listOf(node.right)) add(node.left.attributeName, value, STORED_OPERATORS[node.conditionOperatoroperator] || 'Contains', null);
+    if (isA(node, 'ConditionBranchStep') && node.conditionExpression && node.conditionExpression.__class) branches += 1;
+    if (isA(node, 'BinaryExpression')) whole(node.left && Array.isArray(node.right) && node.right.length);
+    if (isA(node, 'BinaryExpression') && node.left.attributeName) for (const value of listOf(node.right)) add(node.left.attributeName, value, STORED_OPERATORS[node.conditionOperatoroperator] || 'Contains', null);
     const action = isA(node, 'SetAttributeValueStep') ? 'SetFieldValue' : isA(node, 'SetDefaultValueStep') ? 'SetDefaultValue' : null;
-    if (action && node.specification) add(node.specification.propertyName, node.specification.propertyValueExpr, null, inside ? 'Recommendation' : action);
+    if (action) whole(node.specification && node.specification.propertyName);
+    if (action) add(node.specification.propertyName, node.specification.propertyValueExpr, null, inside ? 'Recommendation' : action);
     for (const child of Object.values(node)) walk(child, inside || isA(node, 'ActionStep'));
   };
-  walk(JSON.parse(wfomJson), false);
+  const stored = JSON.parse(wfomJson);
+  whole(isA(stored, 'WorkflowStep'));
+  walk(stored, false);
+  whole(branches);
   return found;
 }
 /**
- * What is wrong with them: { faults, unsure, unread }, `unread` true when one would stop records if the spec is right, `unsure` naming the values whose type is not the column's in a way nobody measured, or may
+ * What is wrong with them: { faults, unsure, unread }, `unread` true when the deployed type of a column one is for is not `known`, `unsure` naming the values whose type is not the column's in a way nobody measured, or may
  * not be because the deployed type is not `known`. `columns` and `known` as deployedColumnTypes gives them: a rule is never called
  * harmful by what the spec says of a column.
  */
 function storedRuleFaults(stored, { columns, known }) {
   const found = { faults: [], unsure: [], unread: false };
   for (const { field, type, operator, action } of stored) {
+    if (!known.has(field)) found.unread = true;
     const values = columns.has(field) && columnValuesOf(columns.get(field).type);
     if (!values || type === values.code || (operator !== null && !keepsType(values.code, operator))) continue;
     const what = operator !== null ? `the condition on '${field}'` : action === 'Recommendation' ? `the recommendation's change of '${field}'` : `the action ${action} on '${field}'`;
     const effect = type !== '14' ? null : operator !== null ? 'breaks' : effectAsText(action, values.code);
     if (type === '14' && !effect && AS_TEXT[action]) continue; // a whole number, which an action sets as text
-    if (effect === 'breaks' && !known.has(field)) found.unread = true;
     if (effect && known.has(field)) found.faults.push({ effect, what, words: values.words, condition: operator !== null });
     else found.unsure.push(`${what} holds ${wordsOf(type)}, and the column ${values.words}${known.has(field) ? '' : ' by the spec'}`);
   }

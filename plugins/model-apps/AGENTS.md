@@ -694,7 +694,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   leaves such a rule out. What the SDK cannot write is one switch, `BUNDLED_SDK.typesActionValues`: the vendored SDK writes every ACTION value as text, which for some columns stops records from being saved
   (`breaks`) and for others sets nothing (`never`, which is created all the same). `business-rule-values-unwritten.test.js` holds the switch to the real bundle and fails when one that keeps the type is vendored:
   set it to true then, and the next full build creates what was left out.
-  **A build never switches on a rule it knows to be broken.** One that is off and wanted on is read first, whatever the spec says of it now (its content and the types: two requests). A create an earlier version
+  **No proof, no switching on.** A rule that is off and wanted on is read first, whatever the spec says of it now (its content and the types: two requests). It is switched on only when the content is a whole rule and
+  the deployed type of every column it gives a value for is known, and none of them would stop records. Else it stays off, with a warning and an entry in `rulesLeftOut` (`off: true`), so that a read that fails
+  ends green, in the build's own verify too; the next build looks again. A create an earlier version
   prepared is sent only as it was recorded (the store holds its proof, and a prepared attempt is not dropped); when its values would stop records it stays a Draft, is named with what to do, and the build goes on.
   One that is there and ON stays as it is; the build reads it only when the spec gives it a value that was always written as text, and says what to do. These reads never touch the workspace, where a maker's own
   edit of the rule may be. Verify reads every undeclared rule that is to run (`verify/rule-value-checks.js`, one request; a declared rule's content and the types are read already) and fails on a value that stops

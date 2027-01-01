@@ -294,7 +294,8 @@ picked by its row id. Nothing else about the button changes, and a row is never 
   environment; for one that two options share, write the number.
 - **A new rule that cannot be written right is left out, and the build goes on.** That is a rule with a
   value that is none of its column's, a label nobody can place, a text on a lookup, a choice compared
-  with anything but `Equals`, `DoesNotEqual`, `ContainsData` or `DoesNotContainData`, or a declared
+  with anything but `Equals`, `DoesNotEqual`, `ContainsData` or `DoesNotContainData`, a text operator
+  such as `Contains` on a column that holds no text, an action with an empty value, or a declared
   recommendation without `acceptanceText`. The spec check warns, and the build names it at its end and
   in `verify`, with what to do. A rule that is there already is never touched for this.
 - **Some actions cannot be written yet.** `SetFieldValue` on a decimal, floating point, date or yes/no

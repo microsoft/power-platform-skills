@@ -30,6 +30,8 @@
 // `renumberSteps: false` keeps the sent names: the double the earlier tests ran on, which could not see the renaming.
 // `rewrite(wfom)` is one more thing the platform does to the content it stores, for a test that needs it.
 const ORIGIN = 'https://contoso.crm.dynamics.com';
+// The columns the rules of these tests give a value for. A rule is switched on only with their types known.
+const COLUMNS = { new_status: 'Picklist', new_owner: 'String', new_notes: 'Memo', new_subject: 'String' };
 const ZERO = '00000000-0000-0000-0000-000000000000';
 const ENTITY_SETS = { workflow: 'workflows', processstage: 'processstages' };
 const GUID = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
@@ -114,7 +116,7 @@ function createWorkflowWire({ enforceIfMatch = true, renumberSteps = true, rewri
       }
     }
     if (/^organizations/i.test(p)) return json(200, { value: [{ organizationid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', languagecode: 1033 }] });
-    // The types of a table's columns, when the test says what the environment has (`wire.columns`, logical name -> AttributeType): only the
+    // The types of a table's columns, as the environment has them (`wire.columns`, logical name -> AttributeType; a test may give others): only the
     // ones the filter names. The SDK's own read asks for the display names too, and is answered as before.
     if (/\/Attributes$/.test(p) && wire.columns && !/DisplayName/.test(query)) {
       const asked = [...decodeURIComponent(query).matchAll(/LogicalName eq '([^']+)'/g)].map((m) => m[1]);
@@ -161,7 +163,7 @@ function createWorkflowWire({ enforceIfMatch = true, renumberSteps = true, rewri
   const lineOf = (e) => `${e.method} ${e.path.replace(GUID, (g) => (g === ZERO ? g : '<id>'))}${e.query && /\$select=/.test(e.query) ? '?$select' : ''}`;
 
   const wire = {
-    columns: null,
+    columns: { ...COLUMNS },
     request,
     log,
     rows,

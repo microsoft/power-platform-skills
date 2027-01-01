@@ -319,11 +319,10 @@ function nodeDeclaration(n) {
   return { list: n.list, parent: n.parent ? n.parent.nodeKey : null, decl };
 }
 
-// A recommendation bound without an acceptanceText, now declared with one: no edit when it is the text the rule has (`root`, once it is read).
-function namesAcceptance(before, n, root) {
+// A recommendation bound without an acceptanceText, now declared with one: no edit when it is the text this very node has (`root`, once it is read, at the place `slots` keeps for it).
+function namesAcceptance(before, n, root, slots) {
   const { acceptanceText, ...rest } = n.decl;
-  const has = (a) => a && a.type === 'Recommendation' && a.acceptanceText === acceptanceText && matchesDeclared('trueBranch', a, rest, asAuthored);
-  return acceptanceText !== undefined && (!root || (root.trueBranch || []).some(has)) && !!before.decl && before.decl.acceptanceText === undefined && canonicalJson(before) === canonicalJson(nodeDeclaration({ ...n, decl: rest }));
+  return acceptanceText !== undefined && (!root || (nodeAt(root, (slots || {})[n.nodeKey]) || {}).acceptanceText === acceptanceText) && !!before.decl && before.decl.acceptanceText === undefined && canonicalJson(before) === canonicalJson(nodeDeclaration({ ...n, decl: rest }));
 }
 
 /**
@@ -331,13 +330,13 @@ function namesAcceptance(before, n, root) {
  * changed node, a moved node, and a changed description, logic, scope or status are edits; an omitted key, an
  * omitted description and an omitted conditionLogic are not.
  */
-function editsOf(prev, rule, root = null) {
+function editsOf(prev, rule, root = null, slots = null) {
   if (!prev || !prev.rule || !prev.nodes) return ['the group records no declaration'];
   const out = [];
   for (const n of declaredNodes(rule)) {
     const before = prev.nodes[n.nodeKey];
     if (!before) out.push(`adds '${n.nodeKey}'`);
-    else if (canonicalJson(before) !== canonicalJson(nodeDeclaration(n)) && !namesAcceptance(before, n, root)) out.push(`changes '${n.nodeKey}'`);
+    else if (canonicalJson(before) !== canonicalJson(nodeDeclaration(n)) && !namesAcceptance(before, n, root, slots)) out.push(`changes '${n.nodeKey}'`);
   }
   const p = prev.rule;
   if (rule.description !== undefined && rule.description !== p.description) out.push('changes the description');
@@ -576,10 +575,10 @@ async function settleRule(hands, input, runFeature = null) {
     const before = sent ? compileRuleIntent(rule) : now;
     const unfit = unfitValue(rule, literalOf);
     if (!sent && unfit) throw coded('rule-value-unfit', `${label}: ${unfit}`);
-    if (canonicalJson(before) === canonicalJson(now)) return layOut(id, privately, now);
+    if (canonicalJson(before) === canonicalJson(now)) return { ...await layOut(id, privately, now), own: true };
     if (!unfit) {
       const staged = await layOut(id, privately, now);
-      if (isSent(sent, staged.sent, staged.desiredStatus)) return staged;
+      if (isSent(sent, staged.sent, staged.desiredStatus)) return { ...staged, own: true };
     }
     return layOut(id, privately, before); // created as a Draft, it is not switched on while its values would stop records (keepOff)
   }
@@ -632,7 +631,7 @@ async function settleRule(hands, input, runFeature = null) {
     let create = effectOf(token, (e) => e.effect === 'create');
     let failure = null;
     if (!create || create.state === 'definitely-unsent') {
-      const s = staged || await stageCreate(id);
+      const s = staged || await stageCreate(id); run.own = s.own; // laid out by this run with the types it knew
       if (create && create.desiredSha256 !== s.desiredSha256) throw coded(CODES.pending, `${label}: the create waiting to be sent was made from another declaration; restore it to finish`);
       failure = await sendOnce(token, create, {
         rowId: id, effect: 'create', request: { method: 'POST', shape: 'rule-create' }, desiredSha256: s.desiredSha256, desiredState: null, expectedVersion: null,
@@ -684,7 +683,7 @@ async function settleRule(hands, input, runFeature = null) {
     if (desired === null) throw coded('create-completion-required', `${label}: the workflow ${id} is not the rule this build sent`);
     if (desired === ACTIVE) {
       // Never on with values that would stop records from being saved, whoever made the row: the Draft and the attempt stay as they are.
-      const why = live.view.status !== ACTIVE && input.keepOff ? await input.keepOff(live.view.root) : '';
+      const why = live.view.status !== ACTIVE && input.keepOff ? await input.keepOff(live.view.root, run.own) : '';
       if (why) throw Object.assign(new Error(why), { [SKIP]: 'kept-off' });
       if (live.view.status !== ACTIVE && !acknowledged && !approved) {
         throw coded(CODES.adoptionRequired, `${label}: the workflow ${id} carries what this build sent, but no answer acknowledged its create, so it is not known `
@@ -788,7 +787,7 @@ async function settleRule(hands, input, runFeature = null) {
       }
       return adoption(id, live);
     }
-    const changed = editsOf(prev, rule, live.view.root);
+    const changed = editsOf(prev, rule, live.view.root, committed.consumerState && committed.consumerState.slots);
     if (!changed.length) return { mode: 'noop' };
     if (!switchOn) throw coded('workflow-edit-refused', `${label}: the declaration ${changed.join(', ')}. ${EDIT_REFUSED_REMEDY}`);
     // A declaration that changes only the status is a pure state change: one conditional state write, no body push

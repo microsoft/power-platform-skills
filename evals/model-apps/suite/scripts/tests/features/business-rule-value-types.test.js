@@ -252,19 +252,23 @@ test('the value types are never part of the declaration: what is recorded and co
   assert.equal(canonicalJson(rule), before);
 });
 
-test('a column kind or an operator nobody measured is left as it was, and the spec check says what to look at', () => {
+test('a column kind nobody measured is left as it was, and the spec check says what to look at', () => {
   const columns = [...COLUMNS, { schemaName: 'new_big', displayName: 'Big', type: 'BigInt' }, { schemaName: 'new_tags', displayName: 'Tags', type: 'MultiChoice', options: ['A'] }];
   const big = ruleOf(when('new_big', '5'));
   assert.match(notesOf(big, { columns })[0], /which type of value a BigInt column needs here is not known, so the value is sent as text/);
   assert.deepEqual(literalFor(when('new_big', '5', { dataType: 'Integer' }), { type: 'BigInt' }, 'Equals').code, '5');
-  for (const [field, operator] of [['new_Count', 'BeginsWith'], ['new_done', 'On']]) {
-    const [note] = notesOf(ruleOf({ field, operator, value: '1' }));
-    assert.match(note, new RegExp(`'${operator}' compares text, and the column holds`), `${field} ${operator}`);
-    assert.equal(literalFor({ field, value: '1' }, { type: COLUMNS.find((c) => c.schemaName === field).type }, operator).code, '14');
-  }
   for (const operator of ['On', 'NotOn', 'IsLessThan']) assert.deepEqual(notesOf(ruleOf({ field: 'new_due', operator, value: '2026-03-15' })), []);
 });
 
+test('an operator that compares text, on a column that holds none, and an empty value of an action are left out and named', async () => {
+  for (const [field, operator] of [['new_Count', 'Contains'], ['new_rate', 'BeginsWith'], ['new_done', 'On']]) {
+    assert.match(await leftOut(ruleOf({ field, operator, value: '1' })), new RegExp(`'${operator}' compares text, and the column holds [^:]+: use Equals, DoesNotEqual`), `${field} ${operator}`);
+  }
+  for (const shape of [(r) => r, declared]) for (const value of ['', '  ']) {
+    assert.match(await leftOut(shape(ruleOf(when('new_owner', 'x'), { actions: [{ type: 'SetFieldValue', field: 'new_notes', value }] }))), /^the action SetFieldValue on 'new_notes': an action needs a value, and this one is empty/);
+  }
+  assert.equal((await build(specWith([ruleOf({ field: 'new_owner', operator: 'Contains', value: '1' })]))).creates.length, 1, 'control: a text column');
+});
 test('a choice compared for anything but equality is left out and named', async () => {
   for (const operator of ['IsGreaterThan', 'Contains']) {
     assert.match(await leftOut(ruleOf({ field: 'new_status', operator, value: '1' })), new RegExp(`'${operator}' does not work on a choice: use Equals, DoesNotEqual, ContainsData or DoesNotContainData`));

@@ -8,6 +8,7 @@ const { businessRuleFilter } = require('../../features/process-flows/business-ru
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { familiesOf } = require('../../support/sdk-families.js');
 
+const UNREAD_TYPES = 'what its columns hold in the environment could not be read';
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
 
 // `readFresh(table, read)`: the build's read of a table it may have made moments ago. `createdTables`: the tables this run made.
@@ -18,13 +19,25 @@ function createRuleValueSteps({ spec, provision, warn = () => {}, result, runner
   const said = (rule, faults) => faults.map((f) => faultText(f, lower(rule.entity))).join('; ');
   const breaking = (faults) => faults.filter((f) => f.effect === 'breaks');
   // `off`: it is there, and stays switched off.
-  const name = (rule, why, off) => { (result.skipped.rulesLeftOut = result.skipped.rulesLeftOut || []).push({ rule: `${lower(rule.entity)}|${rule.name}`, why, ...(off ? { off: true } : {}) }); };
+  const leftOut = (rule, why, off) => { (result.skipped.rulesLeftOut = result.skipped.rulesLeftOut || []).push({ rule: `${lower(rule.entity)}|${rule.name}`, why, ...(off ? { off: true } : {}) }); };
+
+  // No proof, no switching on: said, and recorded so that the verify this build ends with does not call it wrong. Answers why.
+  function staysOff(rule, why, advice) {
+    leftOut(rule, `it is there, switched off, and stays off: ${why}. ${advice}`, true);
+    warn(`${labelOf(rule)} is switched off and stays off: ${why}. ${advice}`);
+    return why;
+  }
+  // Why a rule that is off may not be switched on: values known to stop records, or values nobody could check.
+  function judgedOff(rule, { faults, unread }, unreadWhy) {
+    if (breaking(faults).length) return staysOff(rule, said(rule, breaking(faults)), storedRuleAdvice(rule, breaking(faults), false));
+    return unread ? staysOff(rule, unreadWhy, 'Run the build again to switch it on, or switch it on in Maker') : '';
+  }
 
   /** Leave a rule out that is not there yet: true when it was. The reason goes to the step, the result and the end of the build. */
   function leaveOut(rule, literalOf) {
     const left = newRuleProblems(rule, literalOf);
     if (!left) return false;
-    name(rule, `${left.why}. ${left.advice}`);
+    leftOut(rule, `${left.why}. ${left.advice}`);
     runner.skip('business-rules', `${labelOf(rule)} (left out \u2014 ${left.why})`);
     return true;
   }
@@ -48,24 +61,19 @@ function createRuleValueSteps({ spec, provision, warn = () => {}, result, runner
     if (!stored) {
       try { stored = await readStoredValues(client, id); } catch (err) { if (runEnded(err)) throw err; }
     }
-    const { faults, unread } = stored ? await judge(lower(rule.entity), stored) : { faults: [], unread: true };
-    if (!running && unread && !breaking(faults).length) {
-      warn(`${labelOf(rule)} is switched off, and ${stored ? 'the types of its columns' : 'its content'} could not be read, so it stays off: run the build again to switch it on`);
-      return `${stored ? 'the types of its columns' : 'its content'} could not be read`;
-    }
-    if (!faults.length || (!running && !breaking(faults).length)) return '';
-    warn(`${labelOf(rule)}${running ? '' : ' is switched off and stays off'}: ${said(rule, faults)}. ${storedRuleAdvice(rule, faults, running)}`);
-    return running ? '' : said(rule, breaking(faults));
+    const found = stored ? await judge(lower(rule.entity), stored) : { faults: [], unread: true };
+    if (!running) return judgedOff(rule, found, stored ? UNREAD_TYPES : 'its content could not be read');
+    if (found.faults.length) warn(`${labelOf(rule)}: ${said(rule, found.faults)}. ${storedRuleAdvice(rule, found.faults)}`);
+    return '';
   }
   /**
-   * Whether a declared rule this or an earlier run created as a Draft must stay one: '' when it may be switched on. An earlier version typed
-   * its values by the declaration alone, and its create is finished only as it was recorded. `root`: the rule's condition tree as read.
+   * Whether a declared rule a build created as a Draft must stay one: '' when it may be switched on. An earlier version typed its values by the
+   * declaration alone, and its create is finished only as it was recorded. `root`: the rule's condition tree as read. `own`: this very run
+   * sent it with the types it knew, so types it could not read, which it has said, do not hold it back.
    */
-  async function keepOff(rule, root) {
-    const { faults, unread } = await judge(lower(rule.entity), valuesOfTree(root));
-    const why = breaking(faults).length ? said(rule, breaking(faults)) : unread ? 'its values may not fit its columns, whose types could not be read' : '';
-    if (why) name(rule, `it is there, switched off, and stays off: ${why}. ${breaking(faults).length ? storedRuleAdvice(rule, breaking(faults), false) : 'Run the build again to switch it on'}`, true);
-    return why;
+  async function keepOff(rule, root, own) {
+    const found = await judge(lower(rule.entity), valuesOfTree(root));
+    return judgedOff(rule, { faults: found.faults, unread: found.unread && !own }, UNREAD_TYPES);
   }
   return { valuesOf, leaveOut, leaveOutDeclared, checkStored, keepOff };
 }
