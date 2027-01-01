@@ -6,6 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { sameFormXmlAcrossLayers, needsBaseLanguage, comparableSavedFormXml } = require('../../../../../../plugins/model-apps/engine/managed/formxml-layers.js');
+const { dashboardInSeveralLanguages, dashboardUncomparedLanguages } = require('../../../../../../plugins/model-apps/engine/managed/systemform-published.js');
 const reads = require('../helpers/dashboard-two-language-reads.js');
 
 // A dashboard's FormXML in the shape the platform answers it: a tab and a section with a caption each, and cells whose captions are
@@ -368,4 +369,14 @@ test('comparableSavedFormXml: in an organization of one language the saved text 
   for (const [saved, published] of [[PUBLISHED_ONE, PUBLISHED_ONE], [form([cell('Changed')]), PUBLISHED_ONE], [PUBLISHED_ONE, null], ['<form/>', '<form/>']]) {
     assert.strictEqual(comparableSavedFormXml(saved, published), saved);
   }
+});
+
+test('a language a saved dashboard has text in, and its published read carries nothing of, is found however the caption is written', () => {
+  const published = { formxml: PUBLISHED };
+  const uncompared = (extra) => { const saved = { formxml: form([cell('By Priority', extra), cell('Open')]) }; return [dashboardUncomparedLanguages({ saved, published }), dashboardInSeveralLanguages({ saved, published }, 1033)]; };
+  for (const caption of ['<label description="Entwurf" languagecode="1031" />', '<label languagecode="1031" description="Entwurf" />', "<label languagecode='1031' description='Entwurf'/>", '<label\n  languagecode = "1031"\n  description = "Entwurf"></label>']) {
+    assert.deepStrictEqual(uncompared(caption), [[1031], true], caption);
+  }
+  // A caption without text says nothing that could go live.
+  assert.deepStrictEqual(uncompared("<label languagecode='1031' description=''/>"), [[], false]);
 });

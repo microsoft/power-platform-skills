@@ -281,7 +281,10 @@ function dashboardXmlIn(xml, lcid) {
   return out;
 }
 
-/** Whether the FormXML carries a caption with text in another language than `lcid`. */
-const carriesOtherLanguage = (xml, lcid) => typeof xml === 'string' && (captionsOf(xml) || []).some((caption) => languageOf(caption) !== lcid && /\sdescription="[^"]/.test(xml.slice(caption.start, caption.end)));
+/** The languages the FormXML has a caption in, or (`text`) a caption with text. Read as XML, so the order of a caption's attributes and their quotes do not matter. */
+const captionLanguages = (xml, text) => new Set((captionsOf(xml) || []).filter((caption) => !text || caption.attrs.description).map(languageOf));
 
-module.exports = { carriesOtherLanguage, sameFormXmlAcrossLayers, needsBaseLanguage, sameDashboardLayers, comparableSavedFormXml, dashboardXmlIn };
+/** Whether the FormXML carries a caption with text in another language than `lcid`. */
+const carriesOtherLanguage = (xml, lcid) => [...captionLanguages(xml, true)].some((code) => code !== lcid);
+
+module.exports = { captionLanguages, carriesOtherLanguage, sameFormXmlAcrossLayers, needsBaseLanguage, sameDashboardLayers, comparableSavedFormXml, dashboardXmlIn };

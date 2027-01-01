@@ -20,7 +20,7 @@
 
 const { normalizeGuid, intentSha256 } = require('../contract/declared-reconcile.js');
 const { normalizeLanguageCode } = require('../contract/app-spec.js');
-const { comparableSavedFormXml, dashboardXmlIn, carriesOtherLanguage } = require('./formxml-layers.js');
+const { comparableSavedFormXml, dashboardXmlIn, captionLanguages, carriesOtherLanguage } = require('./formxml-layers.js');
 
 const SELECT = '$select=formid,name,description,formxml';
 // The root fields a dashboard's support and identity depend on: its systemform `type` (0 a Standard dashboard, 10 an
@@ -243,17 +243,14 @@ function dashboardLayerHashes({ saved, savedCompared, published }, lcid) {
 /** Whether a layer of a dashboard holds captions `lcid` alone does not show. Then the hashes of dashboardLayerHashes do not say everything that is saved. */
 const dashboardInSeveralLanguages = ({ saved, published }, lcid) => [saved, published].some((layer) => layer && carriesOtherLanguage(layer.formxml, lcid));
 
-// The languages a layer has a caption in, or (`text`) a caption with text: '<label description="Plan" languagecode="1033" />'.
-const captionLanguages = (layer, text) => new Set([...String(layer.formxml).matchAll(text ? /<label\s+description="[^"]+"\s+languagecode="(\d+)"/g : /\slanguagecode="(\d+)"/g)].map((m) => normalizeLanguageCode(m[1])));
-
 /**
  * The languages a saved dashboard has text in that the comparison of an earlier release's proof (`savedCompared`) says nothing of: the published read carries no
  * caption in them, as the account is not shown them or nothing was published in them; never published, the ones that comparison leaves out. While there is one,
  * that release's hash can match a saved row somebody changed since.
  */
 function dashboardUncomparedLanguages({ saved, savedCompared, published }) {
-  const compared = captionLanguages(published || savedCompared);
-  return [...captionLanguages(saved, true)].filter((lcid) => !compared.has(lcid));
+  const compared = captionLanguages((published || savedCompared).formxml);
+  return [...captionLanguages(saved.formxml, true)].filter((lcid) => !compared.has(lcid));
 }
 
 /**
