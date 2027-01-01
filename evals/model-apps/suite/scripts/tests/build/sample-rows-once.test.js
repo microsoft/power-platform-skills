@@ -802,18 +802,22 @@ test('rows of a table that is not Standard are never sent a second time below pa
   stopped(r, org, 'an earlier attempt');
 });
 
-test('two keys have one id exactly when Dataverse was measured to take them as one value, whichever column the rows are found by', async () => {
+test('two keys have one id when they differ in letter case only, whichever column the rows are found by, and the ids are a contract between versions', async () => {
   const { MEASURED, KEPT_APART } = require('../helpers/measured-names.js');
   const { keyedRows } = require('../../../../../../plugins/model-apps/engine/features/tables/keyed-sample-rows.js');
   const rows = await keyedRows(null, { e: table('contoso_log', 'Log'), facts: new Map(), made: { id: 'contoso_logid', tableType: 'Standard', metadataId: OWN }, who: async () => ({ OrganizationId: OTHER }) });
   const idOf = (matchOn, value) => { const body = { [matchOn]: value }; rows.giveIds({ matchOn, records: [{ body }] }); return body.contoso_logid; };
   const [composed, apart] = KEPT_APART;
   for (const column of ['contoso_name', 'contoso_note']) {
-    for (const [one, other, equal] of [...MEASURED, KEPT_APART, [`Caf\u00e9 ${composed} `, `CAFE ${composed}`, true], [`${composed}${apart}`, `${apart}${composed}`, false]]) {
+    for (const [one, other, equal] of [...MEASURED.map(([a, b, same]) => [a, b, same && a.toLowerCase() === b.toLowerCase()]), KEPT_APART, [`Caf\u00e9 ${composed}`, `CAF\u00c9 ${composed}`, true], [`Caf\u00e9 ${composed}`, `Cafe ${composed}`, false],
+      ['Caf\u00e9', 'Caf\u00e8', false], ['\u041c\u043e\u0439', '\u041c\u041e\u0418\u0306', true], [`${composed}${apart}`, `${apart}${composed}`, false]]) {
       assert.equal(idOf(column, one) === idOf(column, other), equal, `${column}: ${JSON.stringify(one)} and ${JSON.stringify(other)}`);
     }
   }
   assert.notEqual(idOf('contoso_name', 'a'), idOf('contoso_note', 'a'), 'a value of another column is another key');
+  // Keys the fold takes nothing from but letter case, and one it takes an accent from.
+  assert.deepEqual(['C one', 'ALPHA-1', '\u041c\u043e\u0439 \u0444\u0430\u0439\u043b', '\ud55c\uad6d', 'Caf\u00e9'].map((key) => idOf('contoso_name', key)),
+    ['487879aa-5c42-8910-bb01-abfc0440b7c3', '94f390b9-a442-8eb6-b071-2eacfd9170fc', 'e7ca7737-9276-8cc6-9f9c-3e96dcd8ca52', '1f424102-d521-8f9b-8d44-b15f330ed710', 'e4b95a4d-1475-8e00-b449-72cc01fb3175']);
 });
 
 test('a key replaced by one Dataverse keeps apart is another row, and is added beside the first', LIMIT, async () => {
@@ -828,6 +832,35 @@ test('a key replaced by one Dataverse keeps apart is another row, and is added b
     assert.equal((await build(with_(apart))).ok, true, column);
   }
 });
+
+// In a language that tells accents apart, a key that differs by one is another row: it takes no id of the other.
+{
+  const ACCENT = 'Caf\u00e9', side = (name) => ({ contoso_name: name, ...below('first') });
+  const first = tree(['contoso_side', 'contoso_log', [side('Cafe')]]), second = tree(['contoso_side', 'contoso_log', [side(ACCENT)]], ['contoso_free', 'contoso_side', [{ contoso_name: 'G', $parent: { entity: 'contoso_side', match: { contoso_name: ACCENT } } }]]);
+  for (const [what, renamed, emptied, hidden] of [['renamed', 'Zed', false, false], ['renamed, its parents removed', 'Zed', true, false], ['its parents removed', null, true, false], ['its parents removed, not shown', null, true, true]]) {
+    test(`in a language that tells accents apart, a key that differs by one is added beside the other row. The other one: ${what}`, LIMIT, async () => {
+      const org = createLifecycleOrg(), build = maker(org), sides = () => org.find('contoso_sides', () => true);
+      assert.equal((await build({ ...first, entities: second.entities, relationships: second.relationships })).ok, true);
+      const [{ contoso_sideid: old }] = sides();
+      const send = async (method, at, body) => assert.equal((await org.request({ method, url: `${org.origin}/api/data/v9.2/${at}`, headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) })).statusCode, 204);
+      if (renamed) await send('PATCH', `contoso_sides(${old})`, { contoso_name: renamed });
+      if (emptied) for (const row of rowsOf(org)) await send('DELETE', `contoso_logs(${row.contoso_logid})`);
+      // There the lookup answers the rows with the very letters asked for.
+      const strict = (req) => {
+        const at = pathOf(req);
+        if (req.method !== 'GET' || !/^\/contoso_sides\?.*\$filter=/.test(at)) return null;
+        const keys = [...at.matchAll(/contoso_name eq '([^']*)'/g)].map(([, name]) => name.toLowerCase()), byId = [...at.matchAll(/contoso_sideid eq ([-0-9a-f]{36})/g)].map(([, id]) => id);
+        return json(200, { value: sides().filter((row) => (keys.includes(row.contoso_name.toLowerCase()) || byId.includes(row.contoso_sideid)) && !(hidden && row.contoso_sideid === old)).map(({ contoso_sideid, contoso_name }) => ({ contoso_sideid, contoso_name })) });
+      };
+      for (const sent of [1, 0]) {
+        const writes = [];
+        const r = await build(second, (req) => { if (req.method === 'POST' && /^\/contoso_sides\//.test(pathOf(req))) writes.push(req); return strict(req); });
+        assert.deepEqual([r.ok, writes.length, sides().map((row) => row.contoso_name).sort()], [true, sent, [renamed || 'Cafe', ACCENT].sort()], `${what}: ${r.message}`);
+        assert.deepEqual(org.find('contoso_frees', () => true).map((row) => sides().find((s) => s.contoso_sideid === row._contoso_sideref_value).contoso_name), [ACCENT], what);
+      }
+    });
+  }
+}
 
 test('child rows of a table whose kind cannot be read are not sent without their ids', LIMIT, async () => {
   const org = createLifecycleOrg();

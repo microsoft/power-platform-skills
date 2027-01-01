@@ -17,11 +17,16 @@ const lower = (name) => String(name).toLowerCase();
 const IDS_TO_A_READ = 100; // some 10 KB of address at most: Dataverse takes a request line of 32 KB
 const KEYED = 'model-apps/sample-rows/keyed/v1'; // the first line of the text an id is the hash of (sample-row-ids.js)
 
-// What an id takes of a key's value: two values give the same exactly when Dataverse, whose `eq` the rows are looked up with, was measured to take them as one (app-spec.js dashboardNameKey). That fold takes
-// one pair more as one, a Hangul syllable and the same one decomposed, which the service keeps apart: two rows can have them, so the syllables count here as they are written.
-// Where an environment's language tells accents apart too, two keys that differ by one alone still give one id: the second is then refused, and never added twice.
+// What an id takes of a key's value: its fold, which is how Dataverse was measured to compare (app-spec.js dashboardNameKey), and a Hangul syllable as it is written, which the fold takes apart and the service does not. Where
+// the fold takes more away than letter case - an accent, a trailing space, a full-width form - the value's own text goes in too: a language that tells accents apart keeps `Cafe` and `Caf\u00e9` as two rows, and under one id the
+// second was refused, or taken for the first where somebody had renamed that one. Two builds of one spec write a key alike, which is all the id is for; another spelling is found by the lookup.
+// The fold takes nothing away when it is the value in lower case, its letters decomposed (NFD, so that Cyrillic \u0439, which the fold keeps, counts as kept). Nearly every key is so.
+// Two rows can still share an id, where the account is not shown the one that is there: `I` and `i` in Turkish and Azeri, which are two letters there and one in lower case here.
 const HANGUL = /[\uac00-\ud7a3\u1100-\u11ff\ua960-\ua97c\ud7b0-\ud7fb]/g; // syllables, and the letters they decompose into
-const keyValue = (value) => [dashboardNameKey(value), (value.match(HANGUL) || []).join('')];
+function keyValue(value) {
+  const [fold, text] = [dashboardNameKey(value), value.toLowerCase()];
+  return [fold, (value.match(HANGUL) || []).join(''), ...(fold === text.normalize('NFD') ? [] : [text])];
+}
 
 // What the ids take of table `e`, which this run did not make: read once a run (`facts`), null when there is no such table.
 async function factsOf(provision, e, facts, stage = 'rows') {
