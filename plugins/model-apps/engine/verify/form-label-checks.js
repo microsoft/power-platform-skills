@@ -222,6 +222,10 @@ function registerFormLabels(ctx) {
       // RetrieveLocLabels cannot read them either (a form's `formxml` "does not support localized labels": HTTP 400). A translation export can - it carries every provisioned
       // language, the published layer, one row per tab or section keyed by the id the element has in the FormXML - so the captions a read cannot show are looked up there
       // (the settling step below, which asks for the export once per pass and only when there is such a caption), and only the ones the export cannot settle stay `unverified`.
+      // The same is so of ONE container beside others that are shown in the language: where a tab or section has captions in the reader's own language and in another, the read
+      // carries the reader's alone (live-verified on a section captioned in 1031, 1033 and 1041, read by a 1033 user), so a caption it lacks in the build's language may well be stored.
+      // A label is judged in the language the build writes, by what is stored: another text shown to this account is no failure. Only where the stored one cannot be read is the shown
+      // text taken for it: the spec's text is right, and another one is listed `unverified`, not failed.
       const unverifiedLabels = [];
       const unshownLabels = new Map();
       let comparedInOrganizationLanguage;
@@ -230,12 +234,12 @@ function registerFormLabels(ctx) {
         if (typeof authored === 'string' && authored !== '' && !known) { unverifiedLabels.push(what); return; }
         const have = (container && container.labels) || [];
         for (const [lcid, text] of declaredLabels(authored, known)) {
-          if (carriedLanguages.length && !carriedLanguages.includes(lcid)) {
+          if (carriedLanguages.length && !have.some((l) => l.lcid === lcid) && (have.some((l) => l.lcid) || !carriedLanguages.includes(lcid))) {
             if (!unshownLabels.has(lcid)) unshownLabels.set(lcid, { items: [] });
             // Each caption is kept with the id of the deployed tab or section it was compared against and the text the spec declares: all a translation export needs to settle it.
             // A string label is compared in the language verify is told, so a read that carries others is something a maker can act on by telling it one of them;
             // a map names its languages itself, and there is nothing to tell.
-            unshownLabels.get(lcid).items.push({ what, id: container && container.id, text, string: typeof authored === 'string' });
+            unshownLabels.get(lcid).items.push({ what, id: container && container.id, text, string: typeof authored === 'string', shown: have });
             continue;
           }
           if (have.some((l) => l.lcid === lcid && l.text === text)) continue;
@@ -521,7 +525,7 @@ function registerFormLabels(ctx) {
             const declared = `the spec declares label: ${JSON.stringify(item.text)} in language ${lcid}`;
             const others = settled.others.map((other) => `${JSON.stringify(other.text)} in ${other.lcid}`).join(', ');
             const source = `the translation export of solution '${solutionName}'`;
-            const absent = `the form read does not carry language ${lcid}`;
+            const absent = carriedLanguages.includes(lcid) ? 'this account is shown another language there' : `the form read does not carry language ${lcid}`;
             problems.push(settled.have === ''
               ? `${item.what} is deployed with no label in language ${lcid} (${source} has none${others ? `, only ${others}` : ''}; ${absent}), ${declared}`
               : `${item.what} is deployed with label ${JSON.stringify(settled.have)} in language ${lcid} (${source} shows it; ${absent}), ${declared}`);
@@ -543,6 +547,10 @@ function registerFormLabels(ctx) {
           + `the language the build wrote ${n === 1 ? 'it' : 'them'} in could not be established (${labelLanguage.reason}). `
           + `Pass --language-code <lcid> (the one the build was run with) or set "languageCode" in the spec to compare ${n === 1 ? 'it' : 'them'})`);
       }
+      for (const [lcid, held] of unshownLabels) {
+        held.items = held.items.filter((item) => !item.shown.some((l) => l.text === item.text));
+        if (held.items.length === 0) unshownLabels.delete(lcid);
+      }
       // The labels compared in a language the form's read does not carry (labelProblem), one entry per language: what happened, and what to do. A string
       // label's language is the one verify was told, so the maker may also tell it another the read carries - and where it was not told but inferred from
       // the organization, the flag that gives it the build's own is what most likely settles it.
@@ -558,7 +566,9 @@ function registerFormLabels(ctx) {
           ? `A translation export of solution '${solutionName}' could not be read (${held.note.failed}). `
           : `A translation export of solution '${solutionName}' was read, but it cannot settle ${n === 1 ? 'it' : 'them'}: ${held.note.whys.join('; ')}. `;
         unverified.push(`form-labels:${entity}.${name} (${n === 1 ? 'the label' : 'the labels'} of ${whats.slice(0, 6).join(', ')}${n > 6 ? `, +${n - 6} more` : ''} in language ${lcid} ${n === 1 ? 'was' : 'were'} not compared: `
-          + `the environment's form read returns labels only in ${carriedLanguages.join(', ')}, so labels written in ${lcid} cannot be read back from it. `
+          + (carriedLanguages.includes(lcid)
+            ? `this account is shown ${n === 1 ? 'it' : 'them'} only in ${[...new Set(held.items.flatMap((item) => item.shown.map((l) => l.lcid)))].join(', ')}, with another text. `
+            : `the environment's form read returns labels only in ${carriedLanguages.join(', ')}, so labels written in ${lcid} cannot be read back from it. `)
           + exportNote
           + `Check ${n === 1 ? 'it' : 'them'} in Power Apps with that language${string ? `, or verify in a language the read carries${inferred}` : ''})`);
       }

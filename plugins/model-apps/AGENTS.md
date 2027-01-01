@@ -194,9 +194,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   which `verify-model-app.js` takes too, and, for the build's own `--verify`, what its SDK was made for), else the
   spec's `languageCode`, else the organization's base language (read once) — and a label map at every LCID it
   declares; a translation the spec leaves out is never required or changed. A caption the published form holds only
-  in ANOTHER language does not stand in for the declared one: a missing caption is a mismatch, not a pass, and so is
-  a caption missing in a language the form's read carries (a language the read carries no label in at all is
-  read from a translation export, below); a label the spec does not write is not compared. **A string label is never held to a guessed
+  in ANOTHER language does not stand in for the declared one while the stored label can be read, and is no failure: a tab or section shown
+  to this account in another language is judged by the stored label (the translation export, below). One with no label at all is a
+  mismatch; a label the spec does not write is not compared. **A string label is never held to a guessed
   language.** A build run with `--language-code` in an organization whose base language is another one publishes its
   captions in the flag's language, so verify it with the same flag (or pin `languageCode` in the spec): told nothing,
   verify holds them to the organization's language, and either the failure says so or, when the read carries no
@@ -212,7 +212,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   (1033) keeps both languages, yet its published FormXML, with or without an
   `Accept-Language` for the other language, carries every label in 1033 alone (nor does `RetrieveLocLabels` apply to a form's
   `formxml`: HTTP 400). When no label of the form's FormXML — on any
-  element, a field's included — is in the language a label is compared in, the labels compared in that language are looked up in
+  element, a field's included — or none of the one tab or section (live-verified: a section captioned in 1031, 1033 and 1041 is shown to a
+  1033 user in 1033 alone, beside others in 1031) is in the language a label is compared in, the labels compared in that language are looked up in
   ONE translation export of the app's solution (`engine/verify/translation-labels.js`; `POST …/solutions/Microsoft.Dynamics.CRM.ExportTranslation`
   with `{ "SolutionName": "<uniquename>" }` — bound to the `solutions` collection, the unbound action answers 404 — whose answer is a
   base64 zip holding `CrmTranslations.xml`, an Excel 2003 XML spreadsheet; its `Localized Labels` sheet has one row per caption,
@@ -223,7 +224,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `form-topology` mismatch (`… is deployed with label "Antiguo" in language 3082 (the translation export of solution 'S' shows it; the form
   read does not carry language 3082), the spec declares label: "Resumen" in language 3082`); a label map is compared the same way, language
   by language, and the languages the read carries stay compared from the read (`verifySpec`'s `carriedLanguages`). **What the export cannot
-  settle stays unverified, as it was before verify read exports, and never passes:** it fails or is not readable with certainty (an
+  settle is compared with the text this account is shown: the spec's passes, and another one is listed unverified, never failed:** it fails or is not readable with certainty (an
   HTTP error, an answer that holds no archive, an archive or a workbook that is damaged or is not the platform's — `host/zip-read.js` reads
   the archive and `engine/codec/strict-xml.js` the workbook, both strict and dependency-free, and a row or cell they do not recognise makes the
   WHOLE export unreadable, never a skipped row: every element and attribute of the `Localized Labels` sheet must be one the platform writes,

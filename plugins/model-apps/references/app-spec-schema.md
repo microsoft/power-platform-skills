@@ -1515,18 +1515,20 @@ A label is compared in the language the build wrote it — a string label in the
 `--language-code` the build was given, which `verify-model-app.js` takes too; else the spec's `languageCode`; else the
 organization's base language), a label map at each language it declares, with no
 word about a translation it leaves out — so a relabel that never reached the published form fails even when
-ANOTHER language carries the wanted text, and a caption the published form lacks in a language it carries is a mismatch, never a pass.
+ANOTHER language carries the wanted text. Text shown to your account in another language is no failure: see the next paragraph.
 Where the build's language cannot be established (the organization cannot be read, and nothing else says it), a string label is
 reported **unverified** — neither passed nor failed — with the reason, and every other check still runs.
 The same goes for a language the environment's form read does not carry: the platform decides which languages' labels go
 into the FormXML it returns, and it can return fewer than the form stores (measured: a form built and published with Spanish
 (`3082`) captions in an English-language (`1033`) organization keeps both languages, yet its published FormXML carries every label in
-`1033` alone). When no label of the form — on any element — is in the language a label is compared in, while the read carries labels
-in other languages, the labels compared in it are read from **one translation export of the app's solution** — the one read that
+`1033` alone). A tab or section captioned in several languages can also be shown in the language of your account alone, beside others
+that are shown in the build's. When no label of the form, or none of that tab or section, is in the language a label is compared in, while
+there are labels in other languages, the labels compared in it are read from **one translation export of the app's solution** — the one read that
 carries every provisioned language — by the `id` the tab or section has in the FormXML: the caption the spec declares passes, another
 text or an empty cell is a mismatch and fails, and a label map `{ "1033": …, "3082": … }` is compared language by language. What the
 export cannot settle (it fails or cannot be read, the form gives the element no id, the export has no row for it or no column for the
-language) is reported **unverified** with the reason (what to do: check those captions in Power Apps with that language), and `ok`
+language) is compared with the text your account is shown instead: the spec's text passes, and another one is reported **unverified** with
+the reason (what to do: check those captions in Power Apps with that language), and `ok`
 and the exit status are those of everything that could be compared. **Cost:** one request per verify, made only when there is such
 a caption to check — measured at 7.5–11.2 s for a solution of one table, more as the solution grows (it exports every label of it) —
 and it shows the published layer: a caption saved and not published is not in it. A language the read does carry is compared
@@ -1536,6 +1538,11 @@ A label the spec does not write is not compared. Auto forms also require readabl
 FormXML for the identity check. Repeated bindings of one field with distinct IDs are allowed.
 It does **not** check field order or `after` adjacency.
 To reposition an existing field, use `fieldOptions[x].after` outside the explicit field list, below.
+
+**A rebuild by an account that reads another language** writes a tab's or section's label only when the spec changed it since the last build from
+the same folder. Your account may be shown that tab or section in its own language alone, and the label stored in the build's language is then not
+known, so an unchanged spec leaves it. Without a record of the last build the label is left too, and a warning names it. An account that reads the
+build's language puts a changed label back to the spec's, as before.
 
 ⚠ Declaring explicit `tabs` also switches **pruning** on: a field the deployed form carries and the
 layout does not list is removed (never the primary field). Set `"prune": false` to restyle or

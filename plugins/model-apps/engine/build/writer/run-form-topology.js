@@ -3,8 +3,11 @@
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
-const { findSectionLocation, findSectionById, cellFitsInRow, rowsFromCells } = require('../../features/forms/artifact-intent.js');
+const { compileFormIntent, findSectionLocation, findSectionById, cellFitsInRow, rowsFromCells } = require('../../features/forms/artifact-intent.js');
+const { appliedForm } = require('./view-defs.js');
+const { normalizeLanguageCode } = require('../../contract/app-spec.js');
 const {
+  captionedOnlyIn,
   matchContainer,
   isEngineOwnedSection,
   isEngineHostSection,
@@ -13,13 +16,53 @@ const {
   planOrderMoves,
 } = require('../../contract/form-container-match.js');
 const { rowOccupancy, fitsGrid } = require('../../contract/form-occupancy.js');
-const { timelineInSection } = require('../../contract/form-timeline.js');
+const { timelineInSection, TIMELINE_CLASS_ID } = require('../../contract/form-timeline.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
+
+// When the caption of an existing tab or section may be written. The patch compares the label the SDK answers, which is a caption in another language
+// when this account is not shown the one in the build's (captionedOnlyIn): "it differs" then says nothing of the caption that would be written over.
+// It is written only when the spec itself changed it since the build last applied from this folder; otherwise it stays as it is stored.
+//   held(patch, live, want, kind)   the patch, without a label that may not be written; `kind` is how a message names an authored container
+//   say(warn)                       one warning for the captions nothing could be told of: no record of the last build holds them
+function captionRule(opts, spec, def, formId) {
+  // The language the SDK writes a label in: the build's own, else its default.
+  const lcid = normalizeLanguageCode(opts.preResolvedLanguageCode || opts.languageCode || (spec && spec.languageCode)) || 1033;
+  const left = [];
+  const shown = new Set();
+  let applied;
+  const appliedLabel = (want, isTab) => {
+    if (applied === undefined) {
+      const form = appliedForm(opts.baselineSpec, def, formId);
+      try { applied = form ? compileFormIntent(opts.baselineSpec, form, { notesClassId: TIMELINE_CLASS_ID }).tabs : []; } catch { applied = []; }
+    }
+    const all = isTab ? applied : applied.flatMap((t) => (t.columns || []).flatMap((c) => c.sections || []));
+    const was = all.find((c) => String(c.name).toLowerCase() === String(want.name).toLowerCase());
+    return was && was.label;
+  };
+  return {
+    held(patch, live, want, kind) {
+      const only = patch.label === undefined ? null : captionedOnlyIn(live, lcid);
+      if (!only) return patch;
+      const was = appliedLabel(want, Array.isArray(want.columns));
+      if (was !== undefined && was !== want.label) return patch;
+      if (was === undefined && kind) { left.push(`${kind} '${want.name}'`); only.forEach((l) => shown.add(l)); }
+      const { label: _unread, ...rest } = patch;
+      return rest;
+    },
+    say(warn) {
+      if (!left.length) return;
+      const one = left.length === 1;
+      warn(`form ${def.name}: the caption${one ? '' : 's'} of ${left.slice(0, 6).join(' and ')}${left.length > 6 ? ` and ${left.length - 6} more` : ''} ${one ? 'was' : 'were'} left as ${one ? 'it is' : 'they are'}: `
+        + `this account is not shown ${one ? 'it' : 'them'} in language ${lcid}, which the build writes (only in ${[...shown].join(', ')}), and this folder has no record of a build that set ${one ? 'it' : 'them'}. `
+        + `To have the spec's, run the build as a user whose language is ${lcid}, or type ${one ? 'it' : 'them'} in Power Apps in that language.`);
+    },
+  };
+}
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
 function setupFormTopology(run) {
-  const { opts, provision, result, diffPatch } = run;
+  const { opts, spec, provision, result, diffPatch } = run;
 
   // Converge an EXISTING form's CONTAINER topology (tabs, form-columns, sections) onto the spec's
   // explicit layout, before any field is placed.
@@ -86,6 +129,7 @@ function setupFormTopology(run) {
     const claimedSections = new Map(); // column pointer -> Set(index)
     const claimedIn = (key) => { if (!claimedSections.has(key)) claimedSections.set(key, new Set()); return claimedSections.get(key); };
     const warn = (message) => { if (typeof opts.warn === 'function') opts.warn(message); };
+    const captions = captionRule(opts, spec, def, formId);
     // Every tab is matched - or created - before any section is touched, so that the tabs can be put in
     // the layout's order first: the section pass records section pointers under their tab's index, and
     // ordering the tabs after it would shift those.
@@ -119,7 +163,7 @@ function setupFormTopology(run) {
       }
       claimedTabs.add(tabMatch.index);
       tabIndexOf[ti] = tabMatch.index;
-      const tabPatch = diffPatch(tabMatch.item, wantTab, ['label', 'expanded', 'visible']);
+      const tabPatch = captions.held(diffPatch(tabMatch.item, wantTab, ['label', 'expanded', 'visible']), tabMatch.item, wantTab, 'tab');
       if (Object.keys(tabPatch).length) await provision.updateElement('form', formId, '/tabs/' + tabMatch.index, tabPatch);
     }
     // The tabs in the layout's order. The build used to leave every existing tab where it was, so a
@@ -264,7 +308,7 @@ function setupFormTopology(run) {
           if (authoredWant) sectionTargets[wantSection.name] = { pointer, name: live.name };
           // `columns` is the key that matters most: it is what makes a section render as two
           // columns rather than one, and it was previously unreachable on an existing form.
-          const patch = diffPatch(live, wantSection, ['columns', 'label', 'showLabel', 'visible']);
+          const patch = captions.held(diffPatch(live, wantSection, ['columns', 'label', 'showLabel', 'visible']), live, wantSection, authoredWant ? 'section' : null);
           // The engine's own timeline host keeps the width a maker gave the timeline. The spec says nothing about it -
           // the compiler writes one column - so a maker who widened the timeline (a cell of `colspan` 2 in a
           // 2-column section, as the platform's Contact form has it) must not have the section narrowed under it: a
@@ -320,6 +364,7 @@ function setupFormTopology(run) {
     // The deployed index each layout tab was matched to (a hole where one could not be placed), beside the section
     // targets: a sub-grid placed by `tab` is put in the tab the layout's tab resolved to, which is not its index in
     // the spec once a maker's own tab sits among them.
+    captions.say(warn);
     return { sectionTargets, tabIndexOf };
   };
   run.reconcileFormTopology = reconcileFormTopology;

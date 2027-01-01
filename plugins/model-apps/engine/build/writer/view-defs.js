@@ -95,11 +95,18 @@ function appliedFormDescription(baseline, def, formId = def.formId) {
     const text = ownValue(descriptions, id);
     return typeof text === 'string' ? text : undefined;
   }
+  const form = appliedForm(baseline, def, id);
+  return form && form.description;
+}
+
+// The form of the spec last applied from this folder that `def` is, or undefined: by its table, name and type, and never one pinned to another row.
+function appliedForm(baseline, def, formId) {
+  const id = normalizeFormId(formId);
   const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
   const named = ((baseline && Array.isArray(baseline.forms) && baseline.forms) || []).filter((f) => f && same(f.entity, def.entityLogicalName)
     && same(f.name || `${f.entity} form`, def.name) && same(f.formType || 'Main', def.formType || 'Main'));
   const found = named.length > 1 ? named.filter((f) => normalizeFormId(f.formId) === id) : named.filter((f) => !id || !f.formId || normalizeFormId(f.formId) === id);
-  return found.length === 1 ? found[0].description : undefined;
+  return found.length === 1 ? found[0] : undefined;
 }
 
 // The raw-client readers every view-label check shares. `read` is null with no client to ask (a test double), and
@@ -303,4 +310,4 @@ function chartDef(spec, ch) {  const entityLogical = ch.entity.toLowerCase();
     categories: [{ attribute: String(ch.groupBy).toLowerCase() }], presentation: { showLegend: true, title: ch.name } };
 }
 
-module.exports = { artifactIdentityQuery, chartDef, appliedFormDescription, defaultViewStop, existingViewLabelNote, formDescriptionChange, preflightViewLabels, resolveViewLabelsOrHalt, subgridLabel, subgridViewId, viewLabelReaders, viewReconcileEdits };
+module.exports = { artifactIdentityQuery, chartDef, appliedForm, appliedFormDescription, defaultViewStop, existingViewLabelNote, formDescriptionChange, preflightViewLabels, resolveViewLabelsOrHalt, subgridLabel, subgridViewId, viewLabelReaders, viewReconcileEdits };

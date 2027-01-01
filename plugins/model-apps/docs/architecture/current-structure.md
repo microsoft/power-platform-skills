@@ -104,7 +104,7 @@ else, tracked or new, whatever this doc says.
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 15 | ~3,400 |
 | `engine/operations/` | 7 | 44 | ~5,000 |
-| `engine/build/` | 6 | 99 | ~25,200 |
+| `engine/build/` | 6 | 99 | ~25,300 |
 | `engine/data/` | 6 | 7 | ~2,300 |
 | `engine/read/` | 6 | 24 | ~6,200 |
 | `engine/teardown/` | 6 | 15 | ~4,000 |

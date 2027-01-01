@@ -70,12 +70,10 @@ const topology = (verification) => verification.checks.find((c) => c.kind === 'f
 test('REAL BUNDLE: a form built in French in an English organization verifies — in the language the build was run in, however verify is told it', async () => {
   const { h, spec } = await publishedInFrench();
   // Told nothing, verify looks for the organization's English. The form carries no label in English anywhere, so what it cannot find is not missing from the
-  // form — it is a language the read cannot show: the French captions are listed unverified, with the flag that settles it.
+  // form — it is a language the read cannot show: the captions shown are compared instead, and they are the spec's.
   const alone = await verifyForms(h, spec);
   assert.strictEqual(topology(alone).present, true, topology(alone).detail);
-  assert.strictEqual(alone.unverified.length, 1, JSON.stringify(alone.unverified));
-  assert.match(alone.unverified[0], /^form-labels:new_ticket\.Main \(the labels of tab 'tab_main', section 'sec_main' in language 1033 were not compared: the environment's form read returns labels only in 1036, so labels written in 1033 cannot be read back from it\. /);
-  assert.match(alone.unverified[0], /\(verify used the organization's base language, because it was told no other: if the build was run with --language-code, give verify the same flag, or pin "languageCode" in the spec\)\)$/);
+  assert.strictEqual(alone.unverified, undefined, JSON.stringify(alone.unverified));
   for (const [what, opts, mutate] of [
     ['--language-code, as the standalone verify hands it', { languageCode: 1036 }, undefined],
     ['the language the build\u2019s SDK was made for', { preResolvedLanguageCode: 1036 }, undefined],
@@ -93,13 +91,12 @@ test('REAL BUNDLE: a form built in French in an English organization verifies �
   // added an English caption to the tab, the form can show English, and the build's French is not the English one.
   const given = await verifyForms(h, spec, { languageCode: 1033 });
   assert.strictEqual(topology(given).present, true, topology(given).detail);
-  assert.match(given.unverified[0], /in language 1033 were not compared: the environment's form read returns labels only in 1036/);
-  assert.doesNotMatch(given.unverified[0], /organization's base language/, 'told the language, verify does not blame its guess');
+  assert.strictEqual(given.unverified, undefined);
   h.store.row.formxml = h.store.row.formxml.replace('<label description="Aper\u00e7u" languagecode="1036" />', '<label description="Overview" languagecode="1033" /><label description="Aper\u00e7u" languagecode="1036" />');
   const strict = topology(await verifyForms(h, spec, { languageCode: 1033 }));
   assert.strictEqual(strict.present, false);
   assert.match(strict.detail, /tab 'tab_main' is deployed with label "Overview" in language 1033, the spec declares label: "Aper\u00e7u" in language 1033/);
-  assert.match(strict.detail, /section 'sec_main' is deployed with no label in language 1033 \(it has "D\u00e9tails" in 1036\)/);
+  assert.doesNotMatch(strict.detail, /sec_main/, 'the section is shown in French alone, with the text of the spec');
   assert.doesNotMatch(strict.detail, /compared in the organization's base language/, 'told the language, verify does not blame its guess');
 });
 
