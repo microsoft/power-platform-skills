@@ -616,7 +616,7 @@
     "promote/pages-not-written": {"exit":3,"events":[[0,"out"],[0,"err"],[0,"end"]]}
   },
   "provision-entities.js": {
-    "contract/apply-no-az": {"exit":1,"events":[[0,"tmp"],[0,"err"],[0,"end"]]},
+    "contract/apply-no-az": {"exit":1,"events":[[0,"tmp"],[0,"err"],[0,"tmp"],[0,"err"],[0,"end"]]},
     "contract/apply-with-value": {"exit":0,"events":[[0,"tmp"],[0,"out"],[0,"end"]]},
     "contract/bad-env": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/bad-language-code": {"exit":1,"events":[[0,"err"],[0,"end"]]},
@@ -630,9 +630,9 @@
     "contract/unparseable-input": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/without-env": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/without-input": {"exit":1,"events":[[0,"err"],[0,"end"]]},
-    "fake/401": {"exit":1,"events":[[0,"tmp"],[6,"tmp"],[6,"err"],[6,"end"]]},
-    "fake/404": {"exit":1,"events":[[0,"tmp"],[1,"tmp"],[1,"err"],[1,"end"]]},
-    "fake/exit0-provisioned": {"exit":0,"events":[[0,"tmp"],[32,"tmp"],[32,"out"],[32,"end"]]}
+    "fake/401": {"exit":1,"events":[[0,"tmp"],[6,"err"],[12,"tmp"],[12,"err"],[12,"end"]]},
+    "fake/404": {"exit":1,"events":[[0,"tmp"],[1,"err"],[2,"tmp"],[2,"err"],[2,"end"]]},
+    "fake/exit0-provisioned": {"exit":0,"events":[[0,"tmp"],[33,"tmp"],[33,"out"],[33,"end"]]}
   },
   "provision-solution.js": {
     "contract/bad-env": {"exit":1,"events":[[0,"tmp"],[0,"err"],[0,"end"]]},
