@@ -12,6 +12,9 @@
 //   node <dir>/evals/model-apps/suite/scripts/tests/record-entry-load-order.js --out <this checkout>/evals/model-apps/suite/scripts/tests/fixtures/entry-load-order.json
 //   git worktree remove --force <dir>
 //
+// When a change is meant to change one command's order only, `--only "dry run"` records that one and keeps the others as they were; `recordedLater` then
+// names the commit it was recorded from.
+//
 // No test writes the reference; re-record it only when a change is meant to change what the command loads, and say so in that change.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,10 +23,19 @@ const { loadOrders } = require('./helpers/entry-load-order.js');
 
 async function main() {
   const at = process.argv.indexOf('--out');
-  if (at === -1 || !process.argv[at + 1]) throw new Error('usage: record-entry-load-order.js --out <file>');
+  const one = process.argv.indexOf('--only');
+  if (at === -1 || !process.argv[at + 1] || (one !== -1 && !process.argv[one + 1])) throw new Error('usage: record-entry-load-order.js --out <file> [--only <command>]');
+  const out = path.resolve(process.argv[at + 1]);
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: __dirname, encoding: 'utf8' }).trim();
   const orders = await loadOrders();
-  fs.writeFileSync(path.resolve(process.argv[at + 1]), `${JSON.stringify({ recordedAt: commit, orders }, null, 1)}\n`);
+  let reference = { recordedAt: commit, orders };
+  if (one !== -1) {
+    const only = process.argv[one + 1];
+    if (!orders[only]) throw new Error(`--only takes one of: ${Object.keys(orders).join(', ')}`);
+    const was = JSON.parse(fs.readFileSync(out, 'utf8'));
+    reference = { ...was, recordedLater: { ...was.recordedLater, [only]: commit }, orders: { ...was.orders, [only]: orders[only] } };
+  }
+  fs.writeFileSync(out, `${JSON.stringify(reference, null, 1)}\n`);
   for (const [what, names] of Object.entries(orders)) process.stdout.write(`${what}: ${names.length} modules\n`);
 }
 

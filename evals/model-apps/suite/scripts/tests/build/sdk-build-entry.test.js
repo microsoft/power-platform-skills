@@ -438,6 +438,10 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // Exempt last, by name: the ambient carrier the gates once made their stores through (scripts/host/ambient-context.js), and the gates'
 // shared refusals (engine/context/run-scope-gates.js). No gate keeps a store now, so nothing loads the carrier; and the publication
 // barrier, which now takes its refusing enter from those refusals, loads them earlier than the first gate that loaded them before.
+// The dry run's order was re-recorded alone when its writer came to load as its plan begins, after the engine and the plan host, and no longer before them:
+// main() took from the writer's facade only the function that names the app, and takes it from that function's own module now (scripts/build-model-app.js).
+// Nothing a run does shows the order: what it prints, the variables it looks up, the files it opens and writes and the programs it starts were the same,
+// in the same order, before and after.
 test('a help, a dry run and an apply load every module they loaded before, in the same order', async () => {
   const { loadOrders, sharedOrder } = require('../helpers/entry-load-order.js');
   const reference = require('../fixtures/entry-load-order.json');
