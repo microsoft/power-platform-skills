@@ -32,6 +32,9 @@ async function readOrNull(read) {
  */
 function registerEntities(ctx) {
   const { spec, read, plan, opts } = ctx;
+  // The rows of a table's columns, read once for the pass: the checks here and those of its business rules go by them.
+  const rowsOf = new Map();
+  const columnRows = (logical) => { if (!rowsOf.has(logical)) rowsOf.set(logical, read.findColumns(logical)); return rowsOf.get(logical); };
 
   // Entities + their declared columns.
   plan.each(spec.entities || [], async ({ add, unverified, checks }, entities) => {
@@ -40,7 +43,7 @@ function registerEntities(ctx) {
     const tbl = await read.findTable(logical);
     add('entity', e.schemaName, tbl);
     if (tbl) {
-      const rows = (await read.findColumns(logical)) || [];
+      const rows = (await columnRows(logical)) || [];
       const cols = new Set(rows.map((c) => String(c.logicalName || c).toLowerCase()));
       for (const c of e.columns || []) add('column', `${e.schemaName}.${c.schemaName}`, cols.has(String(c.schemaName).toLowerCase()));
       // A present column is also held to its declared type, from the rows just read for its existence - no further request. A type
@@ -125,6 +128,7 @@ function registerEntities(ctx) {
   plan.each(declaresFieldSecurity && typeof read.fieldSecurity === 'function' ? [spec] : [], async ({ add, unverified }) => {
     reportFeatureChecks((await readOrNull(() => read.fieldSecurity(spec))) || [], add, unverified);
   });
+  return { columnRows };
 }
 
 /**

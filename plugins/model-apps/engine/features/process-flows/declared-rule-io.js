@@ -62,7 +62,7 @@ function verifyDeclaredRule({ rule, group, art }) {
   if (lc(settled.entity) !== lc(rule.entity) || String(settled.name) !== String(rule.name)) {
     issues.push({ code: 'rule-declaration-changed', message: `the spec names this rule ${lc(rule.entity)}/${rule.name} and its last build settled ${lc(settled.entity)}/${settled.name}; a build does not rename or move a managed rule` });
   }
-  const edits = editsOf(group.declaration, rule);
+  const edits = editsOf(group.declaration, rule, art && art.rootCondition);
   if (edits.length) {
     issues.push({ code: 'rule-declaration-changed', message: `the spec's declaration ${edits.join(', ')}, which is not on the rule yet. ${EDIT_REFUSED_REMEDY}` });
   }

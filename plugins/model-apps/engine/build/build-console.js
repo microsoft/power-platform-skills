@@ -101,7 +101,7 @@ function printCommandStatePlan(plan, log) {
 function printRulesLeftOut(skipped, log) {
   const left = (skipped && skipped.rulesLeftOut) || [];
   if (!left.length) return;
-  log(`\n\u26a0 ${left.length === 1 ? '1 business rule was' : `${left.length} business rules were`} left out:`);
+  log(`\n\u26a0 ${left.length === 1 ? '1 business rule was' : `${left.length} business rules were`} left out${left.some((x) => x.off) ? ' or switched off' : ''}:`);
   for (const { rule, why } of left) log(`  \u2298 ${rule.replace('|', ': ')} \u2014 ${why}`);
 }
 

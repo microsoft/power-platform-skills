@@ -1,0 +1,278 @@
+'use strict'; // @test area=features layer=root kind=behaviour
+// What the ENVIRONMENT says decides about a business rule's values: a build keeps a column that is there with another type than the spec's,
+// keeps the options a choice has, and never switches on a rule whose values would stop records from being saved. And what stays untouched:
+// the maker's own copy of a rule in the workspace. Through the real engine, the real vendored SDK and an in-memory workflow table.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { literalFor, comparableDate } = require('../../../../../../plugins/model-apps/engine/contract/rule-settlement.js');
+const { createWorkflowWire } = require('../helpers/workflow-wire.js');
+const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { COLUMNS, specWith, when, ruleOf, declared, PATHS, build, textOf, comparisons, notesOf, green, WRITES, ruleWarnings, setTo, madeBefore, verifyOver } = require('../helpers/rule-values.js');
+
+// The spec with new_Count as another type.
+const countAs = (type) => COLUMNS.map((c) => (c.schemaName === 'new_Count' ? { ...c, type } : c));
+const PAIRS = [['Integer', 'String', '5', '14', 'text'], ['Text', 'Integer', '5', '5', 'a whole number'], ['Decimal', 'Money', '1.5', '7', 'a currency amount']];
+for (const [name, shape] of PATHS) {
+  for (const [said, has, value, code, words] of PAIRS) {
+    test(`${name}: the spec says ${said} and the column is ${has}: the value is typed for the environment, with one warning and one request`, async () => {
+      const rules = [shape(ruleOf(when('new_Count', value))), shape(ruleOf(when('new_Count', value), { name: 'Another rule' }))];
+      const spec = specWith(rules, { columns: countAs(said) });
+      const b = await green(spec, { deployed: { new_count: has } });
+      assert.deepEqual(b.creates.map(comparisons), [[['new_count', code, value]], [['new_count', code, value]]]);
+      assert.equal(b.reads.length, 1);
+      assert.equal(ruleWarnings(b).length, 1);
+      assert.ok(ruleWarnings(b)[0].startsWith(`business rules on new_ticket: column 'new_count' holds ${words} in the environment and `), ruleWarnings(b)[0]);
+      const again = await green(spec, { wire: b.wire, dir: b.dir, deployed: { new_count: has } });
+      assert.deepEqual([again.reads, WRITES(again), ruleWarnings(again)], [[], [], []], 'an app as it is makes no request more');
+      const same = await green(spec);
+      assert.deepEqual(ruleWarnings(same), [], 'control: the types agree');
+      assert.notEqual(comparisons(same.creates[0])[0][1], code);
+    });
+  }
+  test(`${name}: whether its action would stop records goes by the environment`, async () => {
+    const rule = shape(setTo('new_Count', '5'));
+    const out = await green(specWith([rule], { columns: countAs('Text') }), { deployed: { new_count: 'Decimal' } });
+    assert.match(out.out.skipped.rulesLeftOut[0].why, /the action SetFieldValue on 'new_Count' holds a decimal number, written as text/);
+    const made = await green(specWith([rule], { columns: countAs('Decimal') }), { deployed: { new_count: 'String' } });
+    assert.deepEqual([made.creates.length, made.out.skipped.rulesLeftOut], [1, undefined]);
+  });
+  test(`${name} that is there: the build and verify call it harmful by the environment's type, never by the spec's`, async () => {
+    const rule = shape(setTo('new_rate', '5'));
+    const { wire, dir } = await madeBefore(rule);
+    const text = { deployed: { new_rate: 'String' } };
+    const b = await green(specWith([rule]), { wire, dir, ...text });
+    assert.deepEqual([WRITES(b), ruleWarnings(b)], [[], []]);
+    assert.ok((await verifyOver(wire, specWith([rule]), { dir, ...text })).checks.every((c) => c.present && !c.warning));
+    // The other way round: the spec says text, and only the environment shows the fault.
+    const spec = specWith([rule], { columns: COLUMNS.map((c) => (c.schemaName === 'new_rate' ? { ...c, type: 'Text' } : c)) });
+    assert.ok((await verifyOver(wire, spec, { dir, deployed: { new_rate: 'Decimal' } })).checks.some((c) => !c.present && /holds a decimal number, written as text/.test(c.detail)));
+    assert.match(ruleWarnings(await green(specWith([rule]), { wire, dir }))[0], /holds a decimal number/, 'control: the types agree');
+  });
+  test(`${name}: a column the spec gives no type is the environment's, and one that cannot be read is the spec's, with a warning`, async () => {
+    const untyped = COLUMNS.map((c) => (c.schemaName === 'new_Count' ? { schemaName: c.schemaName, displayName: c.displayName } : c));
+    const rule = shape(ruleOf(when('new_Count', '5')));
+    assert.deepEqual(comparisons((await green(specWith([rule], { columns: untyped }), { deployed: { new_count: 'Integer' } })).creates[0]), [['new_count', '5', '5']]);
+    const wire = createWorkflowWire();
+    wire.script((e) => /\/Attributes$/.test(e.path), { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } });
+    const dark = await green(specWith([rule]), { wire, deployed: { new_count: 'String' } });
+    assert.deepEqual(dark.creates.map(comparisons), [[['new_count', '5', '5']]]);
+    assert.match(ruleWarnings(dark)[0], /the type of column 'new_count' could not be read \(HTTP 403\)/);
+    const fresh = await green(specWith([rule]), { createdTables: new Set(['new_ticket']), deployed: { new_count: 'String' } });
+    assert.deepEqual([fresh.reads, comparisons(fresh.creates[0])], [[], [['new_count', '5', '5']]], 'a table this run made has the spec\'s columns');
+  });
+}
+
+// --- a rule is never switched on with values known to stop records -------------------------------------------------------------------
+
+const off = (wire) => Object.assign([...wire.rows.values()][0], { statecode: 0, statuscode: 1 });
+test('a rule that is off is looked at before it is switched on, whatever the spec says of it now', async () => {
+  const before = ruleOf(when('new_Count', 42));
+  const { wire, dir } = await green(specWith([before], { columns: countAs('Text') }), { deployed: { new_count: 'String' } });
+  off(wire);
+  // The same rule compares nothing but text in the spec now; what is there still compares the whole number as text.
+  const now = ruleOf(when('new_owner', 'x'));
+  const b = await green(specWith([now]), { wire, dir });
+  assert.deepEqual(WRITES(b), []);
+  assert.match(ruleWarnings(b)[0], /is switched off and stays off: no record of new_ticket could be saved.*To have it on, delete it in Maker and build again: this version writes it right\. To leave it off, set its status to "Draft" in the spec$/);
+  const v = await verifyOver(wire, specWith([now]));
+  assert.match(v.checks[0].detail, /^switched off, so it does not run\. Switched on: no record of new_ticket/);
+  // Both ways, to their end.
+  const draft = await green(specWith([{ ...now, status: 'Draft' }]), { wire, dir });
+  assert.deepEqual([WRITES(draft), ruleWarnings(draft)], [[], []]);
+  assert.ok((await verifyOver(wire, specWith([{ ...now, status: 'Draft' }]))).checks.every((c) => c.present));
+  wire.rows.clear();
+  assert.deepEqual((await green(specWith([now]), { wire, dir })).creates.map(comparisons), [[['new_owner', '14', 'x']]]);
+});
+test('a rule that is off and right is switched on, for two requests more; one that cannot be read stays off until it can', async () => {
+  const rule = ruleOf(when('new_Count', 42));
+  const { wire, dir } = await green(specWith([rule]));
+  for (const unread of [/RetrieveProcessWithWfomJson/, /\/Attributes$/]) {
+    off(wire);
+    // Typed as text, so that the answer about its column is what decides.
+    const [row] = wire.rows.values();
+    const right = row.wfom;
+    row.wfom = right.replace(/"type":"5"/g, '"type":"14"');
+    wire.script((e) => unread.test(e.path), { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } });
+    const dark = await green(specWith([rule]), { wire, dir });
+    assert.deepEqual(WRITES(dark), []);
+    assert.match(ruleWarnings(dark)[ruleWarnings(dark).length - 1], /could not be read, so it stays off: run the build again to switch it on$/);
+    row.wfom = right;
+  }
+  const on = await green(specWith([rule]), { wire, dir });
+  assert.deepEqual(WRITES(on), [['PATCH', { statecode: 1, statuscode: 2 }]]);
+  assert.deepEqual([on.reads.length, on.log.filter((c) => /RetrieveProcessWithWfomJson/.test(c.path)).length], [1, 1]);
+});
+
+const CANNOT_HOST = { statusCode: 400, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, unapplied: true };
+const creating = (e) => /CreateProcess/.test(e.path);
+for (const [what, answer, more] of [
+  ['prepared and did not send', CANNOT_HOST, {}],
+  ['sent without an answer', { error: 'socket hang up' }, {}],
+]) {
+  test(`a create an earlier version typed wrong and ${what} ends as a Draft that is never switched on; the build names it and goes on`, async () => {
+    const wire = createWorkflowWire();
+    const rule = declared(ruleOf(when('new_Count', 42)));
+    const other = declared(ruleOf(when('new_owner', 'x'), { name: 'Another rule' }));
+    wire.script(creating, answer);
+    // An earlier version typed a value by the declaration alone; over a column of text that is exactly this content.
+    const first = await build(specWith([rule], { columns: countAs('Text') }), { wire, deployed: { new_count: 'String' } });
+    const why = /^it is there, switched off, and stays off: no record of new_ticket could be saved while this rule is on: the condition on 'new_Count' holds a whole number, written as text\. To have it on, delete it in Maker, build once with the rule taken out of the spec, then put it back and build again: this version writes it right\. It harms nothing while it is off$/i;
+    for (const run of [1, 2]) {
+      const b = await green(specWith([rule, other]), { wire, dir: first.dir, ...more });
+      assert.deepEqual(b.out.skipped.rulesLeftOut.map((x) => [x.rule, x.off, why.test(x.why)]), [['new_ticket|A rule', true, true]], JSON.stringify(b.out.skipped.rulesLeftOut));
+      assert.deepEqual([...wire.rows.values()].map((r) => [r.name, r.statecode]).sort(), [['A rule', 0], ['Another rule', 1]], `run ${run}`);
+      const v = await verifyOver(wire, specWith([rule, other]), { dir: first.dir, insideBuild: true, environmentSkipped: b.out.skipped });
+      assert.ok(v.checks.every((c) => c.present), JSON.stringify(v.checks));
+      assert.ok(v.unverified.some((u) => u.startsWith('business-rule:new_ticket.A rule (it is there, switched off')), v.unverified.join('\n'));
+    }
+    // The way it names, to its end.
+    for (const [id, r] of wire.rows) if (r.name === 'A rule') wire.rows.delete(id);
+    await green(specWith([other]), { wire, dir: first.dir });
+    const again = await green(specWith([rule, other]), { wire, dir: first.dir });
+    assert.deepEqual([again.creates.map(comparisons), again.out.skipped.rulesLeftOut], [[[['new_count', '5', '42']]], undefined]);
+    assert.ok([...wire.rows.values()].every((r) => r.statecode === 1));
+  });
+}
+test('a create this version prepared, and one an earlier version typed right, are finished and switched on', async () => {
+  for (const made of [(r) => specWith([r]), (r) => specWith([{ ...r, conditions: [{ ...r.conditions[0], dataType: 'Integer' }] }])]) {
+    const wire = createWorkflowWire();
+    wire.script(creating, CANNOT_HOST);
+    const spec = made(declared(ruleOf(when('new_Count', 42))));
+    const first = await build(spec, { wire });
+    const b = await green(spec, { wire, dir: first.dir });
+    assert.deepEqual([b.out.skipped.rulesLeftOut, [...wire.rows.values()].map((r) => r.statecode)], [undefined, [1]]);
+  }
+});
+
+// --- the workspace is the maker's ------------------------------------------------------------------------------------------------------
+
+const filesOf = (dir) => fs.readdirSync(dir, { recursive: true }).map((f) => path.join(dir, String(f))).filter((f) => fs.statSync(f).isFile());
+for (const [name, shape] of PATHS) {
+  test(`${name}: a hand edit of its local copy is still there after the build and verify looked at the rule`, async () => {
+    const sdkDir = makeTempDir('rule-workspace-');
+    const rule = shape(setTo('new_rate', '12.5'));
+    const { wire, dir } = await madeBefore(rule, { sdkDir });
+    const { sdkOver } = require('../helpers/managed-wire.js');
+    const { sdk } = await sdkOver(wire, { workspaceDir: sdkDir });
+    const id = [...wire.rows.keys()][0];
+    await sdk.fetchArtifact('businessRule', id, { overwrite: true });
+    await sdk.updateElement('businessRule', id, '/description', 'written by hand');
+    const edited = () => filesOf(sdkDir).filter((f) => fs.readFileSync(f, 'utf8').includes('written by hand')).map((f) => [f, fs.readFileSync(f, 'utf8')]);
+    const before = edited();
+    assert.notEqual(before.length, 0, 'control: the edit is in the workspace');
+    const looks = () => wire.log.filter((c) => /RetrieveProcessWithWfomJson/.test(c.path)).length;
+    const mark = looks();
+    const b = await build(specWith([rule]), { wire, dir, sdkDir });
+    if (name === 'a declared rule') assert.match(textOf(b.err), /local|workspace/i, 'a build stops at an unsent edit of a declared rule, as before');
+    else {
+      assert.match(ruleWarnings(b)[0], /holds a decimal number, written as text/);
+      assert.equal(looks(), mark + 1, 'control: it was read');
+    }
+    await verifyOver(wire, specWith([rule]), { dir });
+    assert.deepEqual(edited(), before);
+  });
+}
+
+// --- dates are moments -----------------------------------------------------------------------------------------------------------------
+
+// The platform keeps a date with its time and without a zone: 2026-03-15 as 2026-03-15T00:00:00, 10:30:00Z as 10:30:00.
+const asStored = (wfom) => wfom.replace(/"(\d{4}-\d\d-\d\d)(?:T(\d\d:\d\d)(:\d\d)?(\.\d+)?Z?)?"/g, (all, day, time = '00:00', seconds = ':00', fraction = '') => `"${day}T${time}${seconds}${fraction.replace(/\.?0+$/, '')}"`);
+const DATES = [['2026-03-15', '2026-03-16'], ['2026-03-15T10:30:00Z', '2026-03-15T10:31:00Z'], ['2026-03-15T10:30:00+02:00', '2026-03-15T10:30:00+03:00'], ['2026-03-15T10:30:00.1234567+02:00', '2026-03-15T10:30:00.1234568+02:00']];
+test('a date the platform gives back in another form is the same date: in the proof, in an adoption and in verify', async () => {
+  for (const [value, other] of DATES) {
+    const plain = ruleOf(when('new_due', value), { actions: [{ type: 'SetVisibility', field: 'new_notes', visible: false }] });
+    const wire = createWorkflowWire({ rewrite: asStored });
+    const made = await green(specWith([declared(plain)]), { wire });
+    assert.match([...wire.rows.values()][0].wfom, /2026-03-15T\d\d:30:00|2026-03-15T00:00:00/, 'control: rewritten');
+    assert.deepEqual(WRITES(await green(specWith([declared(plain)]), { wire, dir: made.dir })), []);
+    assert.ok((await verifyOver(wire, specWith([declared(plain)]), { dir: made.dir })).checks.every((c) => c.present), value);
+    const loose = createWorkflowWire({ rewrite: asStored });
+    await green(specWith([plain]), { wire: loose });
+    const authorizedAdoption = new Set(['rule:new_ticket/A rule']);
+    assert.match(textOf((await build(specWith([declared(ruleOf(when('new_due', other)))]), { wire: loose, authorizedAdoption })).err), /names its whole current body/, `${value} is not ${other}`);
+    assert.deepEqual(WRITES(await green(specWith([declared(plain)]), { wire: loose, authorizedAdoption })), []);
+  }
+});
+test('dates are compared by the moment, and a zone that does not exist is a wrong value, never a failure', async () => {
+  for (const [a, b] of [['2026-03-15', '2026-03-15T00:00:00.000Z'], ['2026-03-15T10:30Z', '2026-03-15T10:30:00'], ['2026-03-15T01:30:00+02:00', '2026-03-14T23:30:00'], ['2026-03-15T10:30:00.1200', '2026-03-15T10:30:00.12']]) assert.equal(comparableDate(a), comparableDate(b));
+  for (const text of ['soon', '2026-02-30', '2026-03-15T10:30:00+24:00']) assert.equal(comparableDate(text), text);
+  const due = (value) => literalFor({ value }, { type: 'DateTime' }, 'Equals');
+  assert.equal(due('2026-03-15T01:30:00.1234567+02:00').text, '2026-03-14T23:30:00.1234567');
+  assert.equal(due('2026-03-15T10:30:00+14:00').cannot, undefined);
+  for (const zone of ['+24:00', '+14:01', '-02:60']) assert.match(due(`2026-03-15T10:30:00${zone}`).cannot, /is not a date/);
+  const rule = ruleOf(when('new_due', '2026-03-15T10:30:00+24:00'));
+  assert.match(notesOf(rule)[0], /is not a date/);
+  assert.match((await green(specWith([rule]))).out.skipped.rulesLeftOut[0].why, /is not a date/);
+});
+
+// --- the options of a choice -----------------------------------------------------------------------------------------------------------
+
+const option = (Value, Label) => ({ Value, Label: { LocalizedLabels: [{ Label, LanguageCode: 1033 }], UserLocalizedLabel: { Label, LanguageCode: 1033 } } });
+const choiceRow = (options, more = {}) => ({ LogicalName: 'new_status', OptionSet: { Options: options, ...more } });
+const optionsAsked = (e) => /PicklistAttributeMetadata/.test(e.path);
+test('a label counts only among all the options: an answer that is part, doubled or without a number leaves the rule out with the reason', async () => {
+  const closed = [option(7, 'Closed')];
+  const rule = ruleOf(when('new_status', 'Closed'));
+  for (const value of [
+    [choiceRow(closed, { 'Options@odata.nextLink': 'https://contoso.crm.dynamics.com/next' })],
+    [choiceRow([option(null, 'Closed')])],
+    [choiceRow([...closed, option(7, 'Other')])],
+    [choiceRow(closed), choiceRow([option(8, 'Closed')])],
+  ]) {
+    const wire = createWorkflowWire();
+    wire.script(optionsAsked, { statusCode: 200, body: { value } });
+    const b = await green(specWith([rule]), { wire });
+    assert.equal(b.creates.length, 0, JSON.stringify(value));
+    assert.match(b.out.skipped.rulesLeftOut[0].why, /"Closed" could not be looked up among the options of the column \(the answer was not a whole list of options\): write the number of the option/);
+  }
+  const wire = createWorkflowWire();
+  wire.script(optionsAsked, { statusCode: 200, body: { value: [choiceRow(closed)] } });
+  assert.deepEqual((await green(specWith([rule]), { wire })).creates.map(comparisons), [[['new_status', '10', '7']]], 'control: a whole answer');
+});
+test('the options of a table this run made are read again while the platform does not know the table, and a failure is not kept for the next rule', async () => {
+  const columns = COLUMNS.map((c) => (c.type === 'Choice' ? { schemaName: c.schemaName, displayName: 'Status', type: 'Choice', globalChoice: 'new_state' } : c));
+  const globalChoices = [{ name: 'new_state', displayName: 'State', options: ['New', 'Closed'] }];
+  const rules = [ruleOf(when('new_status', 'Closed')), ruleOf(when('new_status', 'Closed'), { name: 'Another rule' })];
+  const LAG = { statusCode: 400, body: { error: { code: '0x80041102', message: "The entity with a name = 'new_ticket' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 1 and timestamp 1" } } };
+  const whole = { statusCode: 200, body: { value: [choiceRow([option(7, 'Closed')])] } };
+  const run = async (answers, more) => {
+    const wire = createWorkflowWire();
+    for (const answer of answers) wire.script(optionsAsked, answer);
+    return green(specWith(rules, { columns, globalChoices }), { wire, createdTables: new Set(['new_ticket']), ...more });
+  };
+  let again = 0;
+  const waited = await run([LAG, whole], { retryFreshRead: async () => { again += 1; return true; } });
+  assert.deepEqual([again, waited.creates.map(comparisons)], [1, [[['new_status', '10', '7']], [['new_status', '10', '7']]]]);
+  const dark = await run([{ statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } }, whole]);
+  assert.deepEqual([dark.out.skipped.rulesLeftOut.length, dark.creates.length], [1, 1]);
+});
+
+// --- verify ------------------------------------------------------------------------------------------------------------------------------
+
+const recommend = (more) => declared(ruleOf(when('new_owner', 'x'), { actions: [{ type: 'Recommendation', field: 'new_notes', recommendationTitle: 'Hint', messageText: 'Say why', ...more, applyActions: [{ key: 'p', field: 'new_notes', value: 'because' }] }] }));
+test('a changed acceptance text of a rule recorded without one is an edit to verify as it is to the build', async () => {
+  const has = recommend({ acceptanceText: 'Use it' });
+  const { wire, dir } = await green(specWith([has]));
+  for (const file of filesOf(dir).filter((f) => f.endsWith('.json') && fs.readFileSync(f, 'utf8').includes('"acceptanceText"'))) {
+    fs.writeFileSync(file, JSON.stringify(JSON.parse(fs.readFileSync(file, 'utf8'), (k, v) => (k === 'acceptanceText' ? undefined : v))));
+  }
+  const say = async (text) => (await verifyOver(wire, specWith([recommend({ acceptanceText: text })]), { dir })).checks.filter((c) => !c.present).map((c) => c.detail);
+  assert.match((await say('Take it')).join(), /rule-declaration-changed: the spec's declaration changes 'a0'/);
+  assert.match(textOf((await build(specWith([recommend({ acceptanceText: 'Take it' })]), { wire, dir })).err), /the declaration changes 'a0'/);
+  assert.deepEqual(await say('Use it'), []);
+});
+test('a rule that would be created and is not there is missing; one this version leaves out is unverified, and no build is said to have left it out', async () => {
+  const wire = createWorkflowWire();
+  const missing = await verifyOver(wire, specWith([ruleOf(when('new_Count', 5))]));
+  assert.deepEqual([missing.checks.map((c) => c.present), missing.unverified], [[false], []]);
+  const left = await verifyOver(wire, specWith([setTo('new_rate', '12.5')]));
+  assert.deepEqual(left.checks, []);
+  assert.match(left.unverified[0], /^business-rule:new_ticket\.A rule \(is not there, and this version leaves such a rule out because records of new_ticket/);
+  assert.doesNotMatch(left.unverified[0], /by the build/);
+  // By the environment's type, as the build decides it.
+  const text = await verifyOver(wire, specWith([setTo('new_rate', '12.5')]), { deployed: { new_rate: 'String' } });
+  assert.deepEqual(text.checks.map((c) => c.present), [false]);
+});

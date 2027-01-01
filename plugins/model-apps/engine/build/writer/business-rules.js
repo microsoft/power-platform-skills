@@ -7,7 +7,6 @@ const { asAuthored, literalProps } = require('../../contract/rule-settlement.js'
 const { requireSuccessfulPush, errorCodeChain } = require('../../features/tables/entity-provision.js');
 const { mayHaveWritten } = require('../../support/push-facts.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
-const { isApproved } = require('../../contract/declared-reconcile.js');
 const { refusal } = require('../../transport/retry-policy.js');
 const { HTTP_SEND_HISTORY } = require('../../transport/http-client.js');
 const { outcomeLeftOpen } = require('../../transport/write-outcome.js');
@@ -283,6 +282,7 @@ async function businessRulesPhase(callInputs, attemptState) {
       }
       if (bindingGroups && bindingGroups.store && await values().leaveOutDeclared(rule, bindingGroups.store.readGroup('rule', key))) return;
       let unavailable = null;
+      let keptOff = null;
       await runner.run('business-rules', label, async () => {
         const store = bindingGroups && bindingGroups.store;
         // Every write of the rule is screened by the gate of THIS store (its effect record is what makes the write send-once); on the engine route the workflow port binds it, to the store the owner latched.
@@ -307,10 +307,9 @@ async function businessRulesPhase(callInputs, attemptState) {
         const before = store.readGroup('rule', key);
         try {
           out = await settleDeclaredRule({
-            // Typed where the rule may be compiled or compared: a bound one is neither, unless its adoption is approved.
-            literalOf: before.committed && !isApproved(featureCtx.authorizedAdoption, 'rule', approvalId) ? undefined : await values().valuesOf(rule),
+            literalsOf: () => values().valuesOf(rule),
             rule,
-            warn: opts.warn,
+            keepOff: (root) => values().keepOff(rule, root),
             sdk: provision,
             store,
             catalog: ruleCatalog,
@@ -339,6 +338,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           if (err instanceof BuildHalt) throw err;
           throw halt('business-rules', label, (err && typeof err.code === 'string' && err.code) || 'managed-not-settled', { cause: err });
         }
+        if (out && out.skipped === 'kept-off') { keptOff = new Error(out.why); throw keptOff; }
         if (out && out.skipped === 'unavailable') {
           // The documented "this environment cannot host rules" answer to a create that wrote nothing. It means that only for the
           // first create of this build: once a rule was created here, the environment plainly hosts them and the answer is a failure.
@@ -355,9 +355,10 @@ async function businessRulesPhase(callInputs, attemptState) {
         // is not a proof of an earlier run's attempt (`recovered` without `resumed` or `continued`, which re-send under its token).
         if (out && out.committed && !out.noop && createdThisRun(store, key, before, out)) businessRulesCreated += 1;
         if (out && out.id) result.created.businessRules[`${entityLogical}|${rule.name}`] = out.id;
-        if (out && out.id && (rule.status || 'Active') === 'Active') await values().checkStored(rule, out.id, { running: true });
+        if (out && out.id && (rule.status || 'Active') === 'Active') await values().checkStored(rule, out.id, { running: true, root: out.root });
       }, {
         skipIf: (err) => {
+          if (keptOff && err === keptOff) return `switched off, and stays off \u2014 ${keptOff.message}`;
           if (!unavailable || err !== unavailable) return false;
           businessRulesSwitchedOff = true;
           result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);

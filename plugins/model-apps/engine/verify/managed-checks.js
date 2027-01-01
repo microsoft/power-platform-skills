@@ -136,8 +136,8 @@ async function verifyManagedRule(rule, g, read, { add, checks, unverified }, val
   }
   const issues = verifyDeclaredRule({ rule, group: g, art: live && live.artifact });
   // Its content is read already: what its values do is told from that, with no request more.
-  const at = { rule, kind: 'managed-rule', name, isActive: live.artifact.status === 'Active', wantActive: (rule.status || 'Active') === 'Active' };
-  if (!issues.length && values.checkReadValues(at, live.artifact, { add, checks, unverified })) return;
+  const at = { rule, kind: 'managed-rule', name, isActive: live.artifact.status === 'Active', wantActive: (rule.status || 'Active') === 'Active', fail: (why) => add('managed-rule', name, false, why) };
+  if (!issues.length && await values.checkReadValues(at, live.artifact, { checks, unverified })) return;
   add('managed-rule', name, issues.length === 0, issues.map((i) => `${i.code}: ${i.message}`).join('; '));
 }
 // One committed process flow group the spec still declares, held to its last proof and its declaration (verifyDeclaredBpf) over a fresh
@@ -235,7 +235,7 @@ function registerManaged(ctx) {
           continue;
         }
         if (g.family === 'rule' && declaredRules.has(g.key)) {
-          await verifyManagedRule(declaredRules.get(g.key), g, read, { add, checks, unverified }, require('./rule-value-checks.js').ruleValueChecks({ spec, read, opts }));
+          await verifyManagedRule(declaredRules.get(g.key), g, read, { add, checks, unverified }, require('./rule-value-checks.js').ruleValueChecks(ctx));
           continue;
         }
         if (g.family === 'bpf' && declaredBpfs.has(g.key)) {

@@ -6,35 +6,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { BUNDLED_SDK } = require('../../../../../../plugins/model-apps/engine/contract/rule-settlement.js');
 const { printRulesLeftOut } = require('../../../../../../plugins/model-apps/engine/build/build-console.js');
-const { verifySpec } = require('../../../../../../plugins/model-apps/scripts/host/verify-spec.js');
-const { readVerifyManifest } = require('../../../../../../plugins/model-apps/scripts/host/declared-form-io.js');
-const { readerFor, isolatedReaderFor } = require('../../../../../../plugins/model-apps/scripts/verify-model-app.js');
-const { createWorkflowWire, ORIGIN } = require('../helpers/workflow-wire.js');
-const { sdkOver, clientOver } = require('../helpers/managed-wire.js');
-const { COLUMNS, specWith, when, ruleOf, declared, PATHS, build, textOf, comparisons, writtenValues, notesOf } = require('../helpers/rule-values.js');
+const { createWorkflowWire } = require('../helpers/workflow-wire.js');
+const { COLUMNS, specWith, when, ruleOf, declared, PATHS, comparisons, writtenValues, notesOf, green, WRITES, ruleWarnings, SHIPPED, asIfTyped, setTo, madeBefore, verifyOver } = require('../helpers/rule-values.js');
 
-const WRITES = (b) => b.log.filter((c) => c.method !== 'GET' && /^workflows/i.test(c.path)).map((c) => [c.method, c.body]);
-const green = async (spec, opts) => { const b = await build(spec, opts); assert.equal(b.err, undefined, textOf(b.err)); return b; };
-// As with a bundle that keeps the type of an action's value: what an earlier version of this plugin did too, since it created such rules.
-const SHIPPED = BUNDLED_SDK.typesActionValues;
-const asIfTyped = async (fn) => { BUNDLED_SDK.typesActionValues = true; try { return await fn(); } finally { BUNDLED_SDK.typesActionValues = SHIPPED; } };
-// A spec over the same rule whose columns are text: the content an earlier version gave a condition without a fitting dataType.
-const overText = (rule) => specWith([rule], { columns: COLUMNS.map((c) => (/Count|rate/.test(c.schemaName) ? { ...c, type: 'Text' } : c)) });
-const setTo = (field, value, type = 'SetFieldValue') => ruleOf(when('new_owner', 'x'), { actions: [{ type, field, value }] });
-const ruleWarnings = (b) => b.warnings.filter((w) => /business rule/.test(w));
 
-async function verifyOver(wire, spec, { dir, insideBuild, environmentSkipped } = {}) {
-  const { sdk } = await sdkOver(wire);
-  const cli = readerFor(sdk, 'new_brapp', { isolatedReader: isolatedReaderFor(ORIGIN, { httpClient: clientOver(wire) }) });
-  const read = { findTable: async () => ({ logicalName: 'new_ticket' }), findColumns: async () => COLUMNS.map((c) => c.schemaName.toLowerCase()), queryRecords: cli.queryRecords, sitemapXml: async () => '', declaredRule: cli.declaredRule };
-  const mark = wire.log.length;
-  const managedManifest = dir && readVerifyManifest({ workspaceDir: dir, environment: ORIGIN, appUniqueName: 'new_brapp', solutionUniqueName: 'BR' });
-  const v = await verifySpec(spec, read, { managedManifest, insideBuild, environmentSkipped });
-  const of = (c) => c.kind === 'business-rule' || c.kind === 'managed-rule';
-  return { checks: v.checks.filter(of), unverified: (v.unverified || []).filter((u) => /rule/.test(u)), log: wire.log.slice(mark), reads: wire.log.slice(mark).filter((c) => /RetrieveProcessWithWfomJson/.test(c.path)).length, rule: wire.log.slice(mark).filter((c) => /^workflows/i.test(c.path)).length };
-}
 
 // The one place that says what the SDK does, held to the SDK. When a bundle that keeps the type comes in, this fails until BUNDLED_SDK says so.
 test('what the plugin takes its SDK to do with the type of an action\'s value is what the vendored SDK does', async () => {
@@ -60,17 +36,19 @@ for (const [path, shape] of PATHS) {
       assert.match(lines.join('\n'), /1 business rule was left out:\n {2}\u2298 new_ticket: A rule \u2014 records of new_ticket it applies to could not be saved/);
       const [note, ...more] = notesOf(rule);
       assert.deepEqual(more, []);
-      assert.ok(note.includes(`${why}. A build does not create this rule. Take the action out of it`), note);
+      assert.ok(note.includes(`${why}. A build does not create this rule. Take the rule out of the spec`), note);
       // Verify names it with the reason, in the build and on its own, and never as missing.
       for (const opts of [{ insideBuild: true, environmentSkipped: b.out.skipped }, {}]) {
         const v = await verifyOver(b.wire, specWith([rule, other]), { dir: b.dir, ...opts });
         assert.ok(v.checks.every((c) => c.present), JSON.stringify(v.checks));
-        assert.deepEqual(v.unverified.map((u) => u.startsWith(`business-rule:new_ticket.A rule (left out by the build: ${why}`)), [true], v.unverified.join('\n'));
+        assert.deepEqual(v.unverified.map((u) => u.startsWith(`business-rule:new_ticket.A rule (${opts.insideBuild ? 'left out by the build:' : 'is not there, and this version leaves such a rule out because'} ${why}`)), [true], v.unverified.join('\n'));
       }
       if (field !== 'new_rate') continue;
-      // The ways on: with the action taken out it is created, and so it is once the SDK can write the value.
-      const without = shape(ruleOf(when('new_owner', 'x')));
-      assert.equal((await green(specWith([without, other]), { wire: b.wire, dir: b.dir })).creates.length, 1);
+      // The ways on: without the rule nothing is said; of a rule with another action only the one is taken out; and it is created once the SDK can write the value.
+      assert.deepEqual((await green(specWith([other]), { wire: b.wire, dir: b.dir })).out.skipped.rulesLeftOut, undefined);
+      const two = { ...setTo(field, value), actions: [...setTo(field, value).actions, { type: 'SetVisibility', field: 'new_notes', visible: false }] };
+      assert.match(notesOf(shape(two))[0], /\. Take the action out of it/);
+      assert.equal((await green(specWith([shape({ ...two, actions: two.actions.slice(1) }), other]), { wire: b.wire, dir: b.dir })).creates.length, 1);
       const later = await green(specWith([rule, other]));
       assert.equal((await asIfTyped(() => green(specWith([rule, other]), { wire: later.wire, dir: later.dir }))).creates.length, 1);
     }
@@ -123,7 +101,7 @@ test('an undeclared rule that is there and stops records: the build goes on and 
 });
 test('a declared rule that is there and stops records: the same, by its own way', async () => {
   const rule = declared(setTo('new_rate', '12.5'));
-  const { wire, dir } = await asIfTyped(() => green(specWith([rule])));
+  const { wire, dir } = await madeBefore(rule);
   const b = await green(specWith([rule]), { wire, dir });
   assert.deepEqual(WRITES(b), []);
   const way = 'To switch it off, switch it off in Maker, set its status to "Draft" in the spec and build with --authorize "adopt:rule:new_ticket/A rule"';
@@ -142,13 +120,13 @@ test('a declared rule that is there and stops records: the same, by its own way'
 });
 test('an undeclared rule with a wrongly typed condition: verify tells it, a build never switches it on again, and deleted it is made right', async () => {
   const rule = ruleOf(when('new_Count', 42));
-  const { wire, dir } = await green(overText(rule));
+  const { wire, dir } = await madeBefore(rule);
   const fault = "no record of new_ticket could be saved while this rule is on: the condition on 'new_Count' holds a whole number, written as text";
   const alone = await verifyOver(wire, specWith([rule]));
   assert.equal(alone.checks[0].present, false);
   assert.ok(alone.checks[0].detail.toLowerCase().startsWith(fault.toLowerCase()), alone.checks[0].detail);
   assert.ok(alone.checks[0].detail.endsWith('To correct it, delete it in Maker and build again: this version writes it right. To only switch it off, set its status to "Draft" in the spec and build again, which switches it off'), alone.checks[0].detail);
-  assert.deepEqual([alone.rule, alone.reads], [3, 1], 'its name as before, then its content: two requests, the row and what it holds');
+  assert.deepEqual([alone.rule, alone.reads], [2, 1], 'its name as before, then its content by one request');
   // A maker switched it off because nothing could be saved.
   const [row] = wire.rows.values();
   Object.assign(row, { statecode: 0, statuscode: 1 });
@@ -164,7 +142,7 @@ test('an undeclared rule with a wrongly typed condition: verify tells it, a buil
 });
 test('a declared rule with a wrongly typed condition: deleted, left out once and put back, it is made right', async () => {
   const rule = declared(ruleOf(when('new_Count', 42)));
-  const { wire, dir } = await green(overText(rule));
+  const { wire, dir } = await madeBefore(rule);
   const alone = await verifyOver(wire, specWith([rule]), { dir });
   const [managed] = alone.checks.filter((c) => c.kind === 'managed-rule');
   assert.ok(managed.detail.includes('To correct it, delete it in Maker, build once with the rule taken out of the spec, then put it back and build again: this version writes it right'), managed.detail);
@@ -181,10 +159,10 @@ test('a rule that was switched off and is right is switched on, as before', asyn
   assert.deepEqual(WRITES(await green(specWith([rule]), { wire, dir })), [['PATCH', { statecode: 1, statuscode: 2 }]]);
 });
 
-test('what verify cannot decide is unverified with the reason, and a rule on text alone is not read', async () => {
+test('what verify cannot decide is unverified with the reason, and every undeclared rule that is to run is read once', async () => {
   const text = ruleOf(when('new_owner', 'x'), { actions: [{ type: 'SetFieldValue', field: 'new_notes', value: 'seen' }] });
   const t = await green(specWith([text]));
-  assert.deepEqual((({ reads, rule }) => [reads, rule])(await verifyOver(t.wire, specWith([text]))), [0, 1]);
+  assert.deepEqual((({ reads, rule }) => [reads, rule])(await verifyOver(t.wire, specWith([text]))), [1, 2]);
   const none = await verifyOver(t.wire, specWith([]));
   assert.equal(none.rule, 0, 'an app without rules sends nothing for them');
   // Another type nobody measured: a whole number beside a decimal column.
@@ -198,10 +176,7 @@ test('what verify cannot decide is unverified with the reason, and a rule on tex
   // A read that failed.
   wire.script((e) => /RetrieveProcessWithWfomJson/.test(e.path), { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } });
   const unread = await verifyOver(wire, specWith([rate]));
-  assert.deepEqual([unread.checks.map((c) => c.present), /its content could not be read, so its values were not checked/.test(unread.unverified[0])], [[true], true]);
-  // A column the spec lists without its type.
-  const bare = specWith([rate], { columns: [{ schemaName: 'new_rate', displayName: 'Rate' }, { schemaName: 'new_notes', displayName: 'Notes', type: 'Memo' }], entity: { existing: true } });
-  assert.match((await verifyOver(wire, bare)).unverified[0], /the spec gives no type for 'new_rate', so whether the rule's values fit was not checked/);
+  assert.deepEqual([unread.checks.map((c) => c.present), /its content could not be read: .*403.*, so its values were not checked/.test(unread.unverified[0])], [[true], true]);
 });
 
 // --- a choice named by its label ------------------------------------------------------------------------------------------------------

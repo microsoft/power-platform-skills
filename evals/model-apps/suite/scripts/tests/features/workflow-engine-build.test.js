@@ -978,6 +978,8 @@ const REPLAN = {
 for (const kind of ['rule', 'bpf']) {
   const as = { ...AS[kind], phases: [AS[kind].phase] };
   test(`a ${kind} reclaim costs exactly one deciding set and one replan GET more than today's rerun, activated or refused again`, async (t) => {
+    // What the rule's columns hold is read once a run, before its first create or activation, reclaimed or not: counted apart.
+    const isTypes = (l) => /Attributes\?\$select=LogicalName,AttributeType&/.test(l);
     const linesOf = (r) => r.wire.log.slice(r.mark).map((e) => `${lineOf(e)}${headerOf(e, 'if-match') ? ` If-Match ${headerOf(e, 'if-match')}` : ''}`);
     for (const again of [null, REFUSED_412]) {
       const answer = (at) => { if (again && at.wire.log.length) at.wire.script(isActivation, again); };
@@ -986,10 +988,11 @@ for (const kind of ['rule', 'bpf']) {
       const { seen, readers } = observedReaders(t, () => wire);
       const engine = await activationThenRerun((at) => { wire = at.wire; answer(at); return engineBuild(as, { ...at, readers }); }, REFUSED_412);
       assert.equal(stopOf(engine.second), stopOf(today.second), 'the rerun ends as today\'s');
-      const was = linesOf(today);
+      for (const r of [today, engine]) assert.equal(linesOf(r).filter(isTypes).length, kind === 'rule' ? 1 : 0);
+      const was = linesOf(today).filter((l) => !isTypes(l));
       const deciding = was.slice(0, was.findIndex((l) => l.startsWith('PATCH ')));
       assert.ok(deciding.length >= 3 && deciding.every((l) => l.startsWith('GET ')), `today's deciding reads: ${deciding}`);
-      assert.deepEqual(linesOf(engine), [...deciding, REPLAN[kind], ...was], 'one deciding set, one replan GET, then today\'s rerun exactly');
+      assert.deepEqual(linesOf(engine).filter((l) => !isTypes(l)), [...deciding, REPLAN[kind], ...was], 'one deciding set, one replan GET, then today\'s rerun exactly');
       const ops = Object.fromEntries(seen.windows.map((w) => [w.op, w.entries.map(lineOf)]));
       assert.deepEqual(ops, { readBody: deciding.slice(1), prepareDraft: [REPLAN[kind]] }, 'the private reads: the body, then the replan');
     }

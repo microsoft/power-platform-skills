@@ -1,6 +1,6 @@
 'use strict';
 // A spec with a column of every kind, and a build of its business rules through the real engine, the real vendored SDK and an in-memory
-// workflow table (workflow-wire.js). Shared by the two files that test the values of business rules.
+// workflow table (workflow-wire.js). Shared by the files that test the values of business rules.
 const assert = require('node:assert/strict');
 const { runSdkBuild } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { validateAppSpec } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
@@ -8,7 +8,11 @@ const { createPublicationBarrier } = require('../../../../../../plugins/model-ap
 const { createAttemptSendObserver } = require('../../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
 const { createDeferredWorkflowGate } = require('../../../../../../plugins/model-apps/scripts/host/deferred-workflow-gate.js');
 const { createWorkflowWire, ORIGIN } = require('./workflow-wire.js');
-const { sdkOver } = require('./managed-wire.js');
+const { sdkOver, clientOver } = require('./managed-wire.js');
+const { BUNDLED_SDK } = require('../../../../../../plugins/model-apps/engine/contract/rule-settlement.js');
+const { verifySpec } = require('../../../../../../plugins/model-apps/scripts/host/verify-spec.js');
+const { readVerifyManifest } = require('../../../../../../plugins/model-apps/scripts/host/declared-form-io.js');
+const { readerFor, isolatedReaderFor } = require('../../../../../../plugins/model-apps/scripts/verify-model-app.js');
 const { makeTempDir } = require('./temp-dirs.js');
 
 const COLUMNS = [
@@ -47,11 +51,15 @@ const PATHS = [['an undeclared rule', (r) => r], ['a declared rule', declared]];
 
 // The build's own read of column types. The SDK's push makes one of its own (it asks for the display names too), as it always did.
 const ownRead = (e) => /\/Attributes$/.test(e.path) && !/DisplayName/.test(e.query || '');
-async function build(spec, { wire = createWorkflowWire(), dir = makeTempDir('rule-values-'), ...opts } = {}) {
+// The environment has the columns the spec says, unless the test gives it others.
+const PLATFORM = { Text: 'String', Memo: 'Memo', Choice: 'Picklist' };
+const columnsOf = (spec) => Object.fromEntries(spec.entities.flatMap((e) => [[e.primaryAttribute.schemaName, 'String'], ...e.columns.map((c) => [c.schemaName, PLATFORM[c.type] || c.type])]).filter(([, type]) => type).map(([name, type]) => [name.toLowerCase(), type]));
+async function build(spec, { wire = createWorkflowWire(), dir = makeTempDir('rule-values-'), sdkDir, deployed, ...opts } = {}) {
+  wire.columns = { ...columnsOf(spec), ...deployed };
   const barrier = createPublicationBarrier();
   const sendObserver = createAttemptSendObserver();
   const workflowEffectGate = createDeferredWorkflowGate();
-  const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, workflowEffectGate });
+  const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, workflowEffectGate, workspaceDir: sdkDir });
   const mark = wire.log.length;
   const warnings = [];
   let err;
@@ -100,5 +108,26 @@ const notesOf = (rule, more) => {
   return v.warnings.filter((w) => w.startsWith("business rule 'A rule'"));
 };
 
+const WRITES = (b) => b.log.filter((c) => c.method !== 'GET' && /^workflows/i.test(c.path)).map((c) => [c.method, c.body]);
+const green = async (spec, opts) => { const b = await build(spec, opts); assert.equal(b.err, undefined, textOf(b.err)); return b; };
+const ruleWarnings = (b) => b.warnings.filter((w) => /business rule/.test(w));
+// As with a bundle that keeps the type of an action's value: what an earlier version of this plugin did too, since it created such rules.
+const SHIPPED = BUNDLED_SDK.typesActionValues;
+const asIfTyped = async (fn) => { BUNDLED_SDK.typesActionValues = true; try { return await fn(); } finally { BUNDLED_SDK.typesActionValues = SHIPPED; } };
+const setTo = (field, value, type = 'SetFieldValue') => ruleOf(when('new_owner', 'x'), { actions: [{ type, field, value }] });
+// The rule as an earlier version made it, running: every value written as text. This version writes exactly that over columns of text.
+const madeBefore = (rule, opts) => green(specWith([rule], { columns: COLUMNS.map((c) => (/Count|rate|price/.test(c.schemaName) ? { ...c, type: 'Text' } : c)) }), opts);
 
-module.exports = { COLUMNS, specWith, when, ruleOf, declared, PATHS, ownRead, build, textOf, comparisons, writtenValues, sentBy, notesOf };
+// verify of the rules alone, through the command line's own reader: what it says, and the requests it makes for a rule.
+async function verifyOver(wire, spec, { dir, insideBuild, environmentSkipped, deployed } = {}) {
+  const { sdk } = await sdkOver(wire);
+  const cli = readerFor(sdk, 'new_brapp', { isolatedReader: isolatedReaderFor(ORIGIN, { httpClient: clientOver(wire) }) });
+  const read = { findTable: async () => ({ logicalName: 'new_ticket' }), findColumns: async () => Object.entries({ ...columnsOf(spec), ...deployed }).map(([logicalName, attributeType]) => ({ logicalName, attributeType })), queryRecords: cli.queryRecords, sitemapXml: async () => '', declaredRule: cli.declaredRule, ruleValues: cli.ruleValues, choiceAttributes: cli.choiceAttributes };
+  const mark = wire.log.length;
+  const managedManifest = dir && readVerifyManifest({ workspaceDir: dir, environment: ORIGIN, appUniqueName: 'new_brapp', solutionUniqueName: 'BR' });
+  const v = await verifySpec(spec, read, { managedManifest, insideBuild, environmentSkipped });
+  const of = (c) => c.kind === 'business-rule' || c.kind === 'managed-rule';
+  return { checks: v.checks.filter(of), unverified: (v.unverified || []).filter((u) => /rule/.test(u)), log: wire.log.slice(mark), reads: wire.log.slice(mark).filter((c) => /RetrieveProcessWithWfomJson/.test(c.path)).length, rule: wire.log.slice(mark).filter((c) => /^workflows/i.test(c.path)).length };
+}
+
+module.exports = { green, WRITES, ruleWarnings, SHIPPED, asIfTyped, setTo, madeBefore, verifyOver, columnsOf, COLUMNS, specWith, when, ruleOf, declared, PATHS, ownRead, build, textOf, comparisons, writtenValues, sentBy, notesOf };

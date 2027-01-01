@@ -1,25 +1,30 @@
 'use strict';
 // What the business-rules phase does about a rule it cannot write right (engine/contract/rule-settlement.js newRuleProblems): a new one is
 // left out and named, and the build goes on; one that is there is left as it is, with what to do. Nothing here writes.
-const { declaredColumnTypes, ruleLiterals, ruleValues, newRuleFaults, faultText, newRuleProblems, storedRuleAdvice } = require('../../contract/rule-settlement.js');
-const { createRuleTyper, storedFaultsOf } = require('../../features/process-flows/rule-column-types.js');
+const { declaredColumnTypes, ruleValues, newRuleFaults, faultText, newRuleProblems, storedRuleAdvice, valuesOfTree } = require('../../contract/rule-settlement.js');
+const { createRuleTyper, readStoredValues } = require('../../features/process-flows/rule-column-types.js');
+const { runEnded } = require('../../features/tables/unkeyed-sample-rows.js');
 const { businessRuleFilter } = require('../../features/process-flows/business-rule-filter.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { familiesOf } = require('../../support/sdk-families.js');
 
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
-const said = (faults, table) => faults.map((f) => faultText(f, table)).join('; ');
 
 // `readFresh(table, read)`: the build's read of a table it may have made moments ago. `createdTables`: the tables this run made.
 function createRuleValueSteps({ spec, provision, warn = () => {}, result, runner, readFresh, createdTables }) {
-  const valuesOf = createRuleTyper({ spec, client: requestClientOf(provision), warn, madeThisRun: (table) => createdTables.has(table) });
+  const client = requestClientOf(provision);
+  const { valuesOf, judge } = createRuleTyper({ spec, client, warn, madeThisRun: (table) => createdTables.has(table), readFresh });
   const labelOf = (rule) => `business rule "${rule.name}" on ${lower(rule.entity)}`;
+  const said = (rule, faults) => faults.map((f) => faultText(f, lower(rule.entity))).join('; ');
+  const breaking = (faults) => faults.filter((f) => f.effect === 'breaks');
+  // `off`: it is there, and stays switched off.
+  const name = (rule, why, off) => { (result.skipped.rulesLeftOut = result.skipped.rulesLeftOut || []).push({ rule: `${lower(rule.entity)}|${rule.name}`, why, ...(off ? { off: true } : {}) }); };
 
   /** Leave a rule out that is not there yet: true when it was. The reason goes to the step, the result and the end of the build. */
   function leaveOut(rule, literalOf) {
     const left = newRuleProblems(rule, literalOf);
     if (!left) return false;
-    (result.skipped.rulesLeftOut = result.skipped.rulesLeftOut || []).push({ rule: `${lower(rule.entity)}|${rule.name}`, why: `${left.why}. ${left.advice}` });
+    name(rule, `${left.why}. ${left.advice}`);
     runner.skip('business-rules', `${labelOf(rule)} (left out \u2014 ${left.why})`);
     return true;
   }
@@ -32,29 +37,37 @@ function createRuleValueSteps({ spec, provision, warn = () => {}, result, runner
     return Array.isArray(there) && !there.length && leaveOut(rule, literalOf);
   }
   /**
-   * A rule that is there. `running`: it is on, and is read only when the spec gives it a value that every version so far wrote as text. Not
-   * running: it is about to be switched on, and is read when it holds any value that could have the wrong type - so that a rule a maker
-   * switched off because nothing could be saved is not switched on again. Answers why it must stay off, or ''.
+   * A rule that is there. `running`: it is on, and is looked at only when the spec gives it a value that every version so far wrote as
+   * text. Not running: it is about to be switched on, and is always looked at, whatever the spec says of it now - so that a rule a maker
+   * switched off because nothing could be saved is not switched on again. `root`: its condition tree, when the caller has read it. Answers
+   * why it must stay off, or ''.
    */
-  async function checkStored(rule, id, { running }) {
-    const table = lower(rule.entity);
-    const columns = declaredColumnTypes(spec, table);
-    const literalOf = ruleValues(rule, columns);
-    const suspect = running ? newRuleFaults(rule, literalOf).length > 0
-      : ruleLiterals(rule).some(({ node }) => columns.has(lower(node.field)) && !['14', '6'].includes(literalOf(node).code));
-    if (!suspect) return '';
-    const faults = await storedFaultsOf(provision, id, columns);
-    if (!faults) {
-      if (running) return '';
-      warn(`${labelOf(rule)} is switched off, and its content could not be read, so it stays off: run the build again to switch it on`);
-      return 'its content could not be read';
+  async function checkStored(rule, id, { running, root }) {
+    if (running && !newRuleFaults(rule, ruleValues(rule, declaredColumnTypes(spec, rule.entity))).length) return '';
+    let stored = root && valuesOfTree(root);
+    if (!stored) {
+      try { stored = await readStoredValues(client, id); } catch (err) { if (runEnded(err)) throw err; }
     }
-    const breaking = faults.filter((f) => f.effect === 'breaks');
-    if (!faults.length || (!running && !breaking.length)) return '';
-    warn(`${labelOf(rule)}${running ? '' : ' is switched off and stays off'}: ${said(faults, table)}. ${storedRuleAdvice(rule, faults)}`);
-    return running ? '' : said(breaking, table);
+    const { faults, unread } = stored ? await judge(lower(rule.entity), stored) : { faults: [], unread: true };
+    if (!running && unread && !breaking(faults).length) {
+      warn(`${labelOf(rule)} is switched off, and ${stored ? 'the types of its columns' : 'its content'} could not be read, so it stays off: run the build again to switch it on`);
+      return `${stored ? 'the types of its columns' : 'its content'} could not be read`;
+    }
+    if (!faults.length || (!running && !breaking(faults).length)) return '';
+    warn(`${labelOf(rule)}${running ? '' : ' is switched off and stays off'}: ${said(rule, faults)}. ${storedRuleAdvice(rule, faults, running)}`);
+    return running ? '' : said(rule, breaking(faults));
   }
-  return { valuesOf, leaveOut, leaveOutDeclared, checkStored };
+  /**
+   * Whether a declared rule this or an earlier run created as a Draft must stay one: '' when it may be switched on. An earlier version typed
+   * its values by the declaration alone, and its create is finished only as it was recorded. `root`: the rule's condition tree as read.
+   */
+  async function keepOff(rule, root) {
+    const { faults, unread } = await judge(lower(rule.entity), valuesOfTree(root));
+    const why = breaking(faults).length ? said(rule, breaking(faults)) : unread ? 'its values may not fit its columns, whose types could not be read' : '';
+    if (why) name(rule, `it is there, switched off, and stays off: ${why}. ${breaking(faults).length ? storedRuleAdvice(rule, breaking(faults), false) : 'Run the build again to switch it on'}`, true);
+    return why;
+  }
+  return { valuesOf, leaveOut, leaveOutDeclared, checkStored, keepOff };
 }
 
 module.exports = { createRuleValueSteps };

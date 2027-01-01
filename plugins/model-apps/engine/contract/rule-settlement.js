@@ -199,19 +199,32 @@ function numberText(text, whole) {
 // A date the SDK takes for a condition has no zone and is read as UTC: 2026-03-15, 2026-03-15T10:30, 2026-03-15T10:30:00.123. With a zone on
 // it (2026-03-15T10:30:00Z, or +02:00) the SDK sends the value as text, which is what breaks the table, so a condition's zone is worked in.
 // An action's value goes through as it is written, and there the form with Z is the one that was measured to work.
-const DATE = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,7})?)?)(Z|[+-]\d{2}:?\d{2})?)?$/i;
+const DATE = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T ](\d{2}:\d{2})(:\d{2})?(\.\d{1,7})?(Z|[+-]\d{2}:?\d{2})?)?$/i;
+/** A date's parts, { date, time, seconds, fraction, zone }, or null when the text is none: a day, a time or a zone that does not exist. */
+function dateParts(text) {
+  const [, year, month, day, time, seconds = '', fraction = '', zone = ''] = DATE.exec(text) || [];
+  if (!year || (fraction && !seconds)) return null;
+  const date = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  const at = new Date(`${date}T${time || '00:00'}${seconds}Z`);
+  // 2026-02-30 is read as the 2nd of March: a day that is not the one written is no date. A zone goes from -12:00 to +14:00.
+  const [, hours = 0, minutes = 0] = /^[+-](\d{2}):?(\d{2})$/.exec(zone) || [];
+  if (Number.isNaN(at.getTime()) || at.getUTCDate() !== Number(day) || minutes > 59 || Number(hours) * 60 + Number(minutes) > 840) return null;
+  const offset = (zone.startsWith('-') ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
+  return { date, time, seconds, fraction, zone, utc: new Date(at.getTime() - offset * 60000).toISOString().slice(0, 19) };
+}
 function dateText(text, condition) {
-  const [, year, month, day, time, zone] = DATE.exec(text) || [];
-  const date = year && `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-  const at = date ? new Date(`${date}T${time || '00:00'}Z`) : null;
-  // 2026-02-30 is read as the 2nd of March: a day that is not the one written is no date.
-  if (!at || Number.isNaN(at.getTime()) || at.getUTCDate() !== Number(day)) return { problem: 'is not a date: write it as 2026-03-15, or as 2026-03-15T10:30:00Z with a time' };
+  const parts = dateParts(text);
+  if (!parts) return { problem: 'is not a date: write it as 2026-03-15, or as 2026-03-15T10:30:00Z with a time' };
+  const { date, time, seconds, fraction, zone, utc } = parts;
   if (!time) return { text: date };
-  if (zone && !/^z$/i.test(zone)) {
-    const utc = new Date(`${date}T${time}${zone.includes(':') ? zone : `${zone.slice(0, 3)}:${zone.slice(3)}`}`).toISOString();
-    return { text: condition ? utc.slice(0, -1) : utc };
-  }
-  return { text: `${date}T${time}${zone && !condition ? 'Z' : ''}` };
+  const z = zone && !condition ? 'Z' : '';
+  return { text: zone && !/^z$/i.test(zone) ? `${utc}${fraction}${z}` : `${date}T${time}${seconds}${fraction}${z}` };
+}
+// One moment has many texts, and the platform may give a stored date back in another one than was sent: 2026-03-15 as 2026-03-15T00:00:00,
+// and 10:30Z as 10:30:00. This is the one form two dates are compared in, never what is sent or recorded of a rule that is there.
+function comparableDate(text) {
+  const parts = dateParts(String(text).trim());
+  return parts ? `${parts.utc}${parts.fraction.replace(/\.?0+$/, '')}` : text;
 }
 function textFor(raw, code, column, condition) {
   const text = raw.trim();
@@ -269,6 +282,33 @@ function declaredColumnTypes(spec, table) {
   }
   return types;
 }
+
+// Dataverse's name of a column type where the spec has another; the rest are the same word, or one the spec has none for (State).
+const SPEC_TYPE = { String: 'Text', Picklist: 'Choice' };
+// Spec types the platform reports as Virtual: such a read does not contradict them.
+const VIRTUAL_TYPES = new Set(['MultiChoice', 'File', 'Image']);
+/**
+ * The columns as the ENVIRONMENT has them: { columns, known, differ }. A build keeps a column that is there with another type than the
+ * spec's, so what decides a value is the deployed type. `deployed`: logical name -> AttributeType, '' where the read did not say. `known`:
+ * the names it said; `differ`: those whose values are another kind than the spec's, [{ name, said, type }].
+ */
+function deployedColumnTypes(columns, deployed) {
+  const seen = new Map(columns);
+  const known = new Set();
+  const differ = [];
+  for (const [name, raw] of deployed) {
+    if (!raw || raw === 'Unknown') continue;
+    known.add(name);
+    const type = SPEC_TYPE[raw] || raw;
+    const said = (columns.get(name) || {}).type;
+    if (said === type || (said && columnValuesOf(said) && columnValuesOf(said) === columnValuesOf(type)) || (type === 'Virtual' && VIRTUAL_TYPES.has(said))) continue;
+    if (said) differ.push({ name, said, type });
+    seen.set(name, { type });
+  }
+  return { columns: seen, known, differ };
+}
+const kindOf = (type) => (columnValuesOf(type) || { words: RECORD_COLUMNS.has(type) ? 'a record' : `a ${type} value` }).words;
+const differText = (table, { name, said, type }) => `business rules on ${table}: column '${name}' holds ${kindOf(type)} in the environment and ${kindOf(said)} in the spec. A build keeps the column as it is, so the rules' values are written for the environment's`;
 
 /** Every literal of a rule, in order: { node, what, operator }. Nodes whose operator or action takes no value are left out. */
 function ruleLiterals(rule) {
@@ -343,7 +383,8 @@ function literalFor(node, column, operator) {
  * the declaration would read as an edit of a deployed rule. A compiler that is given none writes `asAuthored`.
  */
 function ruleValues(rule, columns) {
-  const judged = new Map(ruleLiterals(rule).map(({ node, operator }) => [node, literalFor(node, columns.get(lc(node.field)), operator)]));
+  const columnAt = new Map(columns);
+  const judged = new Map(ruleLiterals(rule).map(({ node, operator }) => [node, literalFor(node, columnAt.get(lc(node.field)), operator)]));
   return (node) => judged.get(node) || asAuthored(node);
 }
 
@@ -372,30 +413,58 @@ function newRuleFaults(rule, literalOf) {
   if (BUNDLED_SDK.typesActionValues) return [];
   return ruleLiterals(rule).filter(({ operator }) => operator === null).map(({ node, what }) => ({ effect: effectAsText(node.type, literalOf(node).code), what, words: wordsOf(literalOf(node).code) })).filter((f) => f.effect);
 }
-/**
- * The same of a rule that is there, from its condition tree as the SDK reads it: { faults, unsure }, `unsure` naming the values whose
- * type is not the column's in a way nobody measured. Only a value whose column the spec types is judged.
- */
-function storedRuleFaults(root, columns) {
-  const found = { faults: [], unsure: [] };
-  const judge = (node, what, operator) => {
-    const column = (node.valueType || 'Value') === 'Value' && columns.get(lc(node.field));
-    const values = column && columnValuesOf(column.type);
-    const live = String(node.valueWorkflowType || '14');
-    if (!values || live === values.code || (operator !== null && !keepsType(values.code, operator))) return;
-    const effect = live !== '14' ? null : operator !== null ? 'breaks' : effectAsText(node.type, values.code);
-    if (effect) found.faults.push({ effect, what, words: values.words, condition: operator !== null });
-    else if (live !== '14' || !AS_TEXT[node.type]) found.unsure.push(`${what} holds ${wordsOf(live)}, and the column ${values.words}`);
-  };
+// The values of a rule that is THERE, as [{ field, type, operator, action }]: `operator` null for an action's. From its condition tree as the
+// SDK reads it, or from the content the platform stores. Only typed values are in it: a record, another column and a formula are not.
+function valuesOfTree(root) {
+  const found = [];
+  const add = (node, operator, action) => { if ((node.valueType || 'Value') === 'Value') found.push({ field: lc(node.field), type: String(node.valueWorkflowType || '14'), operator, action }); };
   const walk = (branch) => {
-    for (const c of listOf(branch && branch.clauses)) if (!PRESENCE.has(c.operator)) judge(c, `the condition on '${c.field}'`, c.operator);
+    for (const c of listOf(branch && branch.clauses)) if (!PRESENCE.has(c.operator)) add(c, c.operator, null);
     for (const a of [...listOf(branch && branch.trueBranch), ...listOf(branch && branch.falseBranch)]) {
-      if (AS_TEXT[a.type]) judge(a, `the action ${a.type} on '${a.field}'`, null);
-      else if (a.type === 'Recommendation') for (const p of listOf(a.applyActions)) judge(p, `the recommendation's change of '${p.field}'`, null);
+      if (AS_TEXT[a.type]) add(a, null, a.type);
+      else if (a.type === 'Recommendation') for (const p of listOf(a.applyActions)) add(p, null, a.type);
       else walk(a); // a nested condition, which only Maker makes
     }
   };
   walk(root);
+  return found;
+}
+// WfomJson, as RetrieveProcessWithWfomJson answers it beside `Entity`. A comparison:
+//   { "__class": "BinaryExpression:#...", "conditionOperatoroperator": "6", "left": { "attributeName": "new_count" }, "right": [{ "__class": "PrimitiveExpression:#...", "primitiveValue": "5", "type": "5" }] }
+// and an action's value, inside an ActionStep when it is a recommendation's:
+//   { "__class": "SetAttributeValueStep:#...", "specification": { "propertyName": "new_rate", "propertyValueExpr": { "__class": "PrimitiveExpression:#...", "primitiveValue": "12.5", "type": "14" } } }
+const STORED_OPERATORS = { 6: 'Equals', 7: 'DoesNotEqual', 14: 'IsGreaterThan', 15: 'IsGreaterThanEqualTo', 16: 'IsLessThan', 17: 'IsLessThanEqualTo', 20: 'On', 21: 'NotOn' };
+function valuesOfStored(wfomJson) {
+  const found = [];
+  const isA = (node, name) => String((node && node.__class) || '').startsWith(`${name}:`);
+  const add = (field, value, operator, action) => { if (isA(value, 'PrimitiveExpression') && value.primitiveValue !== null) found.push({ field: lc(field), type: String(value.type), operator, action }); };
+  const walk = (node, inside) => {
+    if (!node || typeof node !== 'object') return;
+    if (isA(node, 'BinaryExpression') && node.left && node.left.attributeName) for (const value of listOf(node.right)) add(node.left.attributeName, value, STORED_OPERATORS[node.conditionOperatoroperator] || 'Contains', null);
+    const action = isA(node, 'SetAttributeValueStep') ? 'SetFieldValue' : isA(node, 'SetDefaultValueStep') ? 'SetDefaultValue' : null;
+    if (action && node.specification) add(node.specification.propertyName, node.specification.propertyValueExpr, null, inside ? 'Recommendation' : action);
+    for (const child of Object.values(node)) walk(child, inside || isA(node, 'ActionStep'));
+  };
+  walk(JSON.parse(wfomJson), false);
+  return found;
+}
+/**
+ * What is wrong with them: { faults, unsure, unread }, `unread` true when one would stop records if the spec is right, `unsure` naming the values whose type is not the column's in a way nobody measured, or may
+ * not be because the deployed type is not `known`. `columns` and `known` as deployedColumnTypes gives them: a rule is never called
+ * harmful by what the spec says of a column.
+ */
+function storedRuleFaults(stored, { columns, known }) {
+  const found = { faults: [], unsure: [], unread: false };
+  for (const { field, type, operator, action } of stored) {
+    const values = columns.has(field) && columnValuesOf(columns.get(field).type);
+    if (!values || type === values.code || (operator !== null && !keepsType(values.code, operator))) continue;
+    const what = operator !== null ? `the condition on '${field}'` : action === 'Recommendation' ? `the recommendation's change of '${field}'` : `the action ${action} on '${field}'`;
+    const effect = type !== '14' ? null : operator !== null ? 'breaks' : effectAsText(action, values.code);
+    if (type === '14' && !effect && AS_TEXT[action]) continue; // a whole number, which an action sets as text
+    if (effect === 'breaks' && !known.has(field)) found.unread = true;
+    if (effect && known.has(field)) found.faults.push({ effect, what, words: values.words, condition: operator !== null });
+    else found.unsure.push(`${what} holds ${wordsOf(type)}, and the column ${values.words}${known.has(field) ? '' : ' by the spec'}`);
+  }
   return found;
 }
 /** One fault in the words a maker reads, the same wherever it is said. */
@@ -421,23 +490,28 @@ function newRuleProblems(rule, literalOf) {
   const byHand = declared ? '' : ', or make the rule in Maker under this name, which a build then keeps';
   const advice = [
     ...(wrong.length ? [`Correct that in the spec and build again${byHand}`] : []),
-    ...(breaking.length ? [`Take the action out of it${byHand}; once a version of this plugin can write the value, a full build creates the rule`] : []),
+    // A rule without an action is none.
+    ...(breaking.length ? [`${breaking.length < listOf(rule.actions).length ? 'Take the action out of it' : 'Take the rule out of the spec'}${byHand}; once a version of this plugin can write the value, a full build creates the rule`] : []),
   ];
   return { why: [...wrong, ...breaking].join('; '), advice: advice.join('. ') };
 }
 
-/** What to do about a rule that is there with such faults; each way is followed to its end in business-rule-value-types.test.js. */
-function storedRuleAdvice(rule, faults) {
+/** What to do about a rule that is there with such faults, and is `on` or not; each way is followed to its end in the tests. */
+function storedRuleAdvice(rule, faults, on = true) {
   const breaking = faults.filter((f) => f.effect === 'breaks');
   if (!breaking.length) return 'Set the column another way; the rule harms nothing as it is';
   const declared = isDeclaredRule(rule);
+  // Made anew, a condition is written right; an action only once the SDK keeps its type.
+  const corrected = BUNDLED_SDK.typesActionValues || breaking.every((f) => f.condition);
+  const anew = `delete it in Maker${declared ? ', build once with the rule taken out of the spec, then put it back' : ''} and build again`;
+  if (!on) {
+    const kept = declared ? 'It harms nothing while it is off' : 'To leave it off, set its status to "Draft" in the spec';
+    return corrected ? `To have it on, ${anew}: this version writes it right. ${kept}` : `${kept}. Do not switch it on`;
+  }
   const off = declared
     ? `switch it off in Maker, set its status to "Draft" in the spec and build with --authorize "adopt:rule:${lc(rule.entity)}/${rule.name}"`
     : 'set its status to "Draft" in the spec and build again, which switches it off';
-  // Made anew, a condition is written right; an action only once the SDK keeps its type.
-  if (!BUNDLED_SDK.typesActionValues && breaking.some((f) => !f.condition)) return `To switch it off, ${off}`;
-  const anew = declared ? 'delete it in Maker, build once with the rule taken out of the spec, then put it back and build again' : 'delete it in Maker and build again';
-  return `To correct it, ${anew}: this version writes it right. To only switch it off, ${off}`;
+  return corrected ? `To correct it, ${anew}: this version writes it right. To only switch it off, ${off}` : `To switch it off, ${off}`;
 }
 
 /** What the spec alone shows of a rule's values, each a sentence after the rule's label. None of it stops a build. */
@@ -472,6 +546,11 @@ module.exports = {
   optionsNamed,
   BUNDLED_SDK,
   newRuleFaults,
+  comparableDate,
+  deployedColumnTypes,
+  differText,
+  valuesOfTree,
+  valuesOfStored,
   storedRuleFaults,
   faultText,
   newRuleProblems,

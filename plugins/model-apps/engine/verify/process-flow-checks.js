@@ -63,7 +63,7 @@ function registerProcessFlows(ctx) {
   //   state       - deployed Draft when the spec asked for Active (or the reverse)
   plan.each(spec.businessRules || [], async ({ add, checks, environmentSkipped, phaseSkipped, unverified }, rules) => {
   for (const rule of rules) {
-    const { leftOutWhy, checkRuleValues } = require('./rule-value-checks.js').ruleValueChecks({ spec, read, opts }); // loaded only for an app with rules
+    const { toldWhy, notCreatedWhy, checkRuleValues } = require('./rule-value-checks.js').ruleValueChecks(ctx); // loaded only for an app with rules
     const entityLogical = String(rule.entity).toLowerCase();
     const name = `${entityLogical}.${rule.name}`;
     // A rule the BUILD skipped because this environment cannot host business rules at all is not a
@@ -96,6 +96,9 @@ function registerProcessFlows(ctx) {
       phaseSkipped.push(`business-rule:${name}`);
       continue;
     }
+    // A rule the build that just ended left out on purpose is neither missing nor wrong: it is named with the build's reason.
+    const told = toldWhy(rule);
+    if (told) { unverified.push(`business-rule:${name} (${told})`); continue; }
     // A declared rule bound in this workspace's store, or one whose attempt is still pending, is checked by its own row id first
     // (boundWorkflowOf), never by name: a namesake must not pass for it. One the store cannot settle (its record not usable, or the
     // store unreadable) is unverified. Its key is the helper's (host/rule-settlement.js ruleKey).
@@ -130,9 +133,9 @@ function registerProcessFlows(ctx) {
     }
     if (more) { unverified.push(`business-rule:${name} (${incompleteDuplicateRead(list.length)})`); continue; }
     if (!list.length) {
-      // A rule a build leaves out on purpose is not missing: it is named with the reason, neither passed nor failed.
-      const why = leftOutWhy(rule);
-      if (why) { unverified.push(`business-rule:${name} (left out by the build: ${why})`); continue; }
+      // A rule no build creates: whether one left it out or somebody deleted it is not known here, so it is named, neither passed nor failed.
+      const why = await notCreatedWhy(rule);
+      if (why) { unverified.push(`business-rule:${name} (${why})`); continue; }
       // Name the most likely cause instead of the bare fact. The SDK writes rules ONLY through the
       // bound `CreateProcessWithWfomJson` member and no longer compiles a workflow-XAML fallback, so
       // an environment that does not declare that member cannot host business rules at all - and
@@ -148,7 +151,7 @@ function registerProcessFlows(ctx) {
     }
     const wantActive = (rule.status || 'Active') === 'Active';
     const isActive = list[0].statecode === 1;
-    if (await checkRuleValues({ rule, id: list[0].workflowid, kind: 'business-rule', name, isActive, wantActive }, { add, checks, unverified })) continue;
+    if (await checkRuleValues({ rule, id: list[0].workflowid, kind: 'business-rule', name, isActive, wantActive, fail: (why) => add('business-rule', name, false, why) }, { checks, unverified })) continue;
     add('business-rule', name, wantActive === isActive,
       wantActive === isActive ? '' : (wantActive ? 'deployed but DRAFT \u2014 the rule does not run' : 'deployed ACTIVE but the spec asks for Draft \u2014 the rule is running'));
   }

@@ -1,56 +1,81 @@
 'use strict';
 // verify's check of a business rule's values: a value whose type is not its column's can stop every record of the table from being saved,
-// and only the content of the rule shows it. The words are the build's (engine/contract/rule-settlement.js faultText).
-const { declaredColumnTypes, ruleLiterals, ruleValues, newRuleProblems, storedRuleFaults, faultText, storedRuleAdvice } = require('../contract/rule-settlement.js');
+// and only the content of the rule shows it. The words are the build's (engine/contract/rule-settlement.js faultText), and so are the types
+// it goes by: the deployed ones, never the spec's.
+const { declaredColumnTypes, deployedColumnTypes, ruleLiterals, ruleValues, newRuleProblems, valuesOfTree, storedRuleFaults, faultText, storedRuleAdvice, optionsNamed } = require('../contract/rule-settlement.js');
 
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
 
-function ruleValueChecks({ spec, read, opts = {} }) {
-  const columnsOf = (rule) => declaredColumnTypes(spec, rule.entity);
-  const said = (rule, faults) => `${faults.map((f) => faultText(f, lower(rule.entity))).join('; ')}. ${storedRuleAdvice(rule, faults)}`;
-
-  /** Why a build leaves this rule out, when it does: as the build that just ended says, else as the spec shows. */
-  function leftOutWhy(rule) {
-    const told = ((opts.environmentSkipped && opts.environmentSkipped.rulesLeftOut) || []).find((x) => x.rule === `${lower(rule.entity)}|${rule.name}`);
-    if (told) return told.why;
-    const left = newRuleProblems(rule, ruleValues(rule, columnsOf(rule)));
-    return left ? `${left.why}. ${left.advice}` : '';
+/**
+ * @param {object} ctx - the pass (verify-spec.js): spec, read, opts, `columnRows(table)`, the column rows the pass reads of a table anyway,
+ *   and `readChoices(table)`, its one read of a table's options (null when the reader has none)
+ */
+function ruleValueChecks({ spec, read, opts = {}, columnRows, readChoices }) {
+  // A row says its type as AttributeType (the Web API) or attributeType (the SDK); a reader that answers names alone says none.
+  async function columnsOf(rule) {
+    let rows = [];
+    try { rows = (await columnRows(lower(rule.entity))) || []; } catch { /* the table's own check says so; no type is known here */ }
+    const deployed = new Map(rows.filter((r) => r && typeof r === 'object').map((r) => [lower(r.LogicalName || r.logicalName), r.AttributeType || r.attributeType || '']));
+    return deployedColumnTypes(declaredColumnTypes(spec, rule.entity), deployed);
   }
-  // The verify command fails on a fault. The one a build ends with says it as a warning: the build neither caused it nor repairs it, and a
-  // build that would end red for it could not finish for any other change either.
-  function report(found, { rule, kind, name, isActive, wantActive }, { add, checks, unverified }) {
+  const said = (rule, faults, on) => `${faults.map((f) => faultText(f, lower(rule.entity))).join('; ')}. ${storedRuleAdvice(rule, faults, on)}`;
+
+  /** What the build that just ended says of a rule it left out, or left switched off; '' when it says nothing, and always on its own. */
+  function toldWhy(rule) {
+    const told = ((opts.environmentSkipped && opts.environmentSkipped.rulesLeftOut) || []).find((x) => x.rule === `${lower(rule.entity)}|${rule.name}`);
+    return told ? `${told.off ? '' : 'left out by the build: '}${told.why}` : '';
+  }
+  /**
+   * Why a rule that is NOT there is one no build creates, as the spec and the environment show. '' when a build would create it, so that it is missing. On its own verify cannot tell a rule a build left out from one somebody deleted:
+   * it says only that a build does not create it.
+   */
+  async function notCreatedWhy(rule) {
+    const { columns } = await columnsOf(rule);
+    // A choice named by its label, by the options the environment has, as the build looks it up.
+    const isLabel = ({ node }) => (columns.get(lower(node.field)) || {}).type === 'Choice' && !/^\s*[+-]?\d+\s*$/.test(String(node.value));
+    const choices = readChoices && ruleLiterals(rule).some(isLabel) ? await readChoices(lower(rule.entity)) : null;
+    for (const [name, { options }] of (choices && choices.attributes) || []) if (columns.has(name) && columns.get(name).type === 'Choice') columns.set(name, { type: 'Choice', ...optionsNamed(options) });
+    const left = newRuleProblems(rule, ruleValues(rule, columns));
+    return left ? `is not there, and this version leaves such a rule out because ${left.why}. ${left.advice}` : '';
+  }
+  // The verify command fails on it. The verify a build ends with says it as a warning: the build neither caused the fault nor repairs it, and
+  // a build that would end red for it could not finish for any other change either.
+  // `fail(why)` is the caller's: it adds the failed check under its own kind.
+  function report(found, { rule, kind, name, isActive, wantActive, fail }, { checks, unverified }) {
     for (const text of found.unsure) unverified.push(`${kind}:${name} (${text}: whether records of ${lower(rule.entity)} can be saved while it is on is not known; create one to see)`);
     // A rule the spec wants off is judged by its state alone: off, it harms nothing.
     if (!found.faults.length || !wantActive) return false;
-    const text = `${isActive ? '' : 'switched off, so it does not run. Switched on: '}${said(rule, found.faults)}`;
+    const breaks = found.faults.some((f) => f.effect === 'breaks');
+    if (!breaks && !isActive) return false; // off, which its state check says
+    const text = `${isActive ? '' : 'switched off, so it does not run. Switched on: '}${said(rule, found.faults, isActive)}`;
     if (opts.insideBuild) checks.push({ kind, name, present: true, detail: '', warning: text });
-    else add(kind, name, false, text);
+    else fail(text);
     return true;
   }
   /**
-   * One undeclared rule that is there, by a read of its content: one request, sent only when the spec gives the rule a value on a column that
-   * is not text. Answers true when it reported the rule, so its state is not reported a second time.
+   * One undeclared rule that is there, by a read of its content: one request. It is made whatever the spec says of the rule now, since an
+   * undeclared rule keeps what the build that made it wrote. Answers true when it reported the rule, so its state is not reported again.
    */
   async function checkRuleValues(at, out) {
     const { rule, id, kind, name } = at;
-    const columns = columnsOf(rule);
-    const literalOf = ruleValues(rule, columns);
-    const unknown = ruleLiterals(rule).map(({ node }) => node.field).filter((field) => columns.has(lower(field)) && columns.get(lower(field)).type === null);
-    if (unknown.length) out.unverified.push(`${kind}:${name} (the spec gives no type for ${[...new Set(unknown)].map((f) => `'${f}'`).join(', ')}, so whether the rule's values fit was not checked)`);
-    if (!ruleLiterals(rule).some(({ node }) => columns.has(lower(node.field)) && columns.get(lower(node.field)).type && !['14', '6'].includes(literalOf(node).code))) return false;
-    if (typeof read.declaredRule !== 'function') { out.unverified.push(`${kind}:${name} (this reader cannot read a business rule's content, so its values were not checked)`); return false; }
-    let art;
-    try {
-      art = (await read.declaredRule(id)).artifact;
-    } catch (error) {
-      out.unverified.push(`${kind}:${name} (its content could not be read, so its values were not checked: ${String((error && error.message) || error)})`);
-      return false;
+    if (!at.wantActive) return false; // off, it harms nothing; on, its state check says so
+    let why = 'this reader cannot read a business rule\'s content';
+    if (typeof read.ruleValues === 'function') {
+      try {
+        return report(storedRuleFaults(await read.ruleValues(id), await columnsOf(rule)), at, out);
+      } catch (error) {
+        why = `its content could not be read: ${String((error && error.message) || error)}`;
+      }
+    } else {
+      const literalOf = ruleValues(rule, declaredColumnTypes(spec, rule.entity));
+      if (ruleLiterals(rule).every(({ node }) => ['14', '6'].includes(literalOf(node).code))) return false; // nothing the spec says of it could be wrong
     }
-    return report(storedRuleFaults(art.rootCondition, columns), at, out);
+    out.unverified.push(`${kind}:${name} (${why}, so its values were not checked)`);
+    return false;
   }
   /** The same of a declared rule whose content the caller has read already. */
-  const checkReadValues = (at, art, out) => report(storedRuleFaults(art && art.rootCondition, columnsOf(at.rule)), at, out);
-  return { leftOutWhy, checkRuleValues, checkReadValues };
+  const checkReadValues = async (at, art, out) => report(storedRuleFaults(valuesOfTree(art && art.rootCondition), await columnsOf(at.rule)), at, out);
+  return { toldWhy, notCreatedWhy, checkRuleValues, checkReadValues };
 }
 
 module.exports = { ruleValueChecks };

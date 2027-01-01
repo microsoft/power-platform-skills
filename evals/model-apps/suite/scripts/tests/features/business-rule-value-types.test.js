@@ -32,7 +32,7 @@ for (const [path, shape] of PATHS) {
     test(`${path}: a condition on ${kind} without dataType is sent with the type of its column`, async () => {
       const { sent, warnings, reads } = await sentBy(specWith([shape(ruleOf(when(field, value)))]));
       assert.deepEqual(sent, [[field.toLowerCase(), type, text]]);
-      assert.deepEqual(reads, [], 'the spec knows the column: nothing is read for it');
+      assert.equal(reads.length, 1, 'the type comes from the environment, by one request for the table');
       assert.deepEqual(warnings.filter((w) => /business rule/.test(w)), []);
     });
   }
@@ -61,7 +61,7 @@ for (const [path, shape] of PATHS) {
     wire.script((e) => e.method === 'GET' && ownRead(e), { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } });
     const { sent, warnings } = await sentBy(specWith([shape(ruleOf(when('new_count', 42, { dataType: 'Integer' })))], { columns, entity: { existing: true } }), { wire });
     assert.deepEqual(sent, [['new_count', '5', '42']], 'what the maker wrote is kept');
-    assert.ok(warnings.some((w) => /the type of column 'new_count' could not be read \(HTTP 403\).*Give the column its type in the spec/.test(w)), warnings.join('\n'));
+    assert.ok(warnings.some((w) => /the type of column 'new_count' could not be read \(HTTP 403\), so the values of its rules are written for the type the spec gives, or as the spec writes them/.test(w)), warnings.join('\n'));
   });
   test(`${path}: rules that take no value, and a rule that is already there, read nothing`, async () => {
     const columns = [{ schemaName: 'new_count', displayName: 'Count' }, { schemaName: 'new_notes', displayName: 'Notes', type: 'Memo' }];
@@ -87,7 +87,7 @@ const TEXTS = [
   ['new_done', '0', 'Yes', '1', 'true'], ['new_done', '0', false, '0', 'false'], ['new_done', '0', 'TRUE', '1', 'true'], ['new_done', '0', '0', '0', 'false'],
   ['new_status', '10', '100000001', '100000001'], ['new_status', '10', 'Closed', '100000001'], ['new_status', '10', '100,000,001', '100000001'],
   ['new_due', '2', '2026-03-15', '2026-03-15'], ['new_due', '2', '2026/3/5', '2026-03-05'], ['new_due', '2', '2026-03-15T10:30:00Z', '2026-03-15T10:30:00', '2026-03-15T10:30:00Z'],
-  ['new_due', '2', '2026-03-15 10:30', '2026-03-15T10:30', '2026-03-15T10:30'], ['new_due', '2', '2026-03-15T01:30:00+0200', '2026-03-14T23:30:00.000', '2026-03-14T23:30:00.000Z'],
+  ['new_due', '2', '2026-03-15 10:30', '2026-03-15T10:30', '2026-03-15T10:30'], ['new_due', '2', '2026-03-15T01:30:00+0200', '2026-03-14T23:30:00', '2026-03-14T23:30:00Z'],
 ];
 test('each value is sent in the form its column takes: through the SDK, each condition keeps the type of its column', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
@@ -301,20 +301,6 @@ test('a declared rule an earlier version prepared, in an environment that cannot
   const again = await build(specWith([rule]), { wire, dir: first.dir });
   assert.equal(again.err, undefined, textOf(again.err));
   assert.deepEqual(again.out.skipped.businessRules, ['new_ticket|A rule']);
-  assert.ok(!again.warnings.some((w) => /was created as an earlier version prepared it/.test(w)), 'nothing was created, so nothing is said of it');
-});
-
-test('once the environment hosts rules, that prepared create is finished as it was recorded, and the build says what it did', async () => {
-  const wire = createWorkflowWire();
-  wire.script((e) => /CreateProcess/.test(e.path), CANNOT_HOST);
-  const rule = declared(ruleOf(when('new_Count', 42)));
-  const first = await build(earlier(rule), { wire });
-  const again = await build(specWith([rule]), { wire, dir: first.dir });
-  assert.equal(again.err, undefined, textOf(again.err));
-  assert.deepEqual(again.creates.map(comparisons), [[['new_count', '14', '42']]]);
-  assert.ok(again.warnings.some((w) => /was created as an earlier version prepared it.*no record of new_ticket can be saved while the rule is on\. Switch it off in Maker/.test(w)), again.warnings.join('\n'));
-  const fresh = await sentBy(specWith([rule]));
-  assert.deepEqual(fresh.sent, [['new_count', '5', '42']], 'control: a rule prepared by this version is typed');
 });
 
 test('a create this version prepared is resumed typed', async () => {
@@ -325,7 +311,6 @@ test('a create this version prepared is resumed typed', async () => {
   const again = await build(specWith([rule]), { wire, dir: first.dir });
   assert.equal(again.err, undefined, textOf(again.err));
   assert.deepEqual(again.creates.map(comparisons), [[['new_count', '5', '42']]]);
-  assert.ok(!again.warnings.some((w) => /earlier version/.test(w)));
 });
 
 for (const [what, made] of [['as an earlier version typed it', earlier], ['typed by its column', (r) => specWith([r])]]) {
@@ -356,5 +341,8 @@ test('an app without rules, and one whose rules are on text only, send what they
   const columns = new Map([['new_owner', { type: 'Text' }], ['new_notes', { type: 'Memo' }]]);
   assert.deepEqual(businessRuleDef(rule, ruleValues(rule, columns)), businessRuleDef(rule));
   const text = await sentBy(specWith([rule]));
-  assert.deepEqual([text.sent, text.reads], [[['new_owner', '14', 'ops']], []]);
+  assert.deepEqual(text.sent, [['new_owner', '14', 'ops']]);
+  assert.equal(text.reads.length, 1, 'what the columns hold in the environment, before the create');
+  const again = await build(specWith([rule]), { wire: text.wire, dir: text.dir });
+  assert.deepEqual([again.reads, again.log.filter((c) => c.method !== 'GET' && /^workflows/i.test(c.path))], [[], []], 'the app as it is: nothing more');
 });

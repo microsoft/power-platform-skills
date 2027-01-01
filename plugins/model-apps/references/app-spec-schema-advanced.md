@@ -286,25 +286,27 @@ picked by its row id. Nothing else about the button changes, and a row is never 
 - **`conditions[]` are ANDed**, and there may be **more than one** — they are folded with the
   platform's `LogicalAnd`. (An earlier single-condition limit came from a client-side XAML compiler
   that has since been deleted upstream; it was never a platform limit.) `OR` is not exposed.
-- **A `value` takes the type of its column**, which the spec gives: leave `dataType` out. The platform
+- **A `value` takes the type of its column**, as the environment has it: leave `dataType` out. The platform
   runs an active rule on every create and update of its table, and a value of another type makes it
   refuse the record, also one the rule does not match. Write a whole number as `42`, a decimal,
   floating point or currency amount as `1234.5`, yes/no as `true` or `false`, a choice by its number or
   its label, and a date as `2026-03-15` or `2026-03-15T10:30:00Z`. A label is looked up in the
-  environment; one that two options share stops the rule, so write the number then. A value that is
-  none of its column's is a warning of the spec check, and a build does not create a rule with it.
+  environment; for one that two options share, write the number.
+- **A new rule that cannot be written right is left out, and the build goes on.** That is a rule with a
+  value that is none of its column's, a label nobody can place, a text on a lookup, a choice compared
+  with anything but `Equals`, `DoesNotEqual`, `ContainsData` or `DoesNotContainData`, or a declared
+  recommendation without `acceptanceText`. The spec check warns, and the build names it at its end and
+  in `verify`, with what to do. A rule that is there already is never touched for this.
 - **Some actions cannot be written yet.** `SetFieldValue` on a decimal, floating point, date or yes/no
   column, and `SetDefaultValue` on a decimal, floating point or date column, would stop records from
-  being saved. A build leaves such a rule out, goes on, and names it at its end and in `verify`. On a
-  currency or choice column (and a yes/no default) the rule is created and sets nothing. Text, whole
+  being saved, so a build leaves such a rule out too. On a currency or choice column (and a yes/no default) the rule is created and sets nothing. Text, whole
   numbers and lookups work, and so does every condition.
 - **A lookup's `value` names a record:** `{ "table": "account", "id": "<the id of the record>" }`,
-  with an optional `label`, for `Equals`, `DoesNotEqual` and the actions that set a value. A text is an
-  error. `ContainsData` and `DoesNotContainData` work on a lookup without a value.
+  with an optional `label`, for `Equals`, `DoesNotEqual` and the actions that set a value. `ContainsData` and `DoesNotContainData` work on a lookup without a value.
 - **`dataType`** (optional) — `String` · `Memo` · `Picklist` · `State` · `Status` · `Boolean` ·
-  `Integer` · `Double` · `Decimal` · `Money`. It counts only where the type of the column is not known:
-  a column of an `existing` table that the spec lists without `type` and that could not be read, or a
-  `State`, `Status` or `BigInt` column. Where it says something else than the column, the column
+  `Integer` · `Double` · `Decimal` · `Money`. It counts only where the type of the column is not known
+  (the spec lists it without `type` and it could not be read), or on a `State`, `Status` or `BigInt`
+  column. Where it says something else than the column, the column
   decides, with a warning.
 - Every `field` must be a column on the rule's own `entity` (its own columns, its primary name, or a
   lookup a relationship creates). A rule naming a column that does not exist is accepted by the
