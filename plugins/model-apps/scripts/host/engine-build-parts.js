@@ -13,7 +13,6 @@ const { fallbackUnlessCancelled } = require('../../engine/gates/build-ports.js')
 // this file was first required, so a test that replaces it on the module (tests/build-command-order.test.js) would see its calls only
 // if it happened to load this file, and every later test would keep the first test's replacement.
 const genpage = require('./genpage-sdk.js');
-const { isolatedReaderFor } = require('../verify-model-app.js');
 const { postPlannedVariableValue, DELETE_CODE, NOT_FOUND_CODE, readDefaultConfigurationRow: defaultRowRead } = require('./configuration-create-bindings.js');
 const { readLocalCreateState: localCreateState } = require('../../engine/managed/creates-local.js');
 const { intentSha256 } = require('../../engine/contract/declared-reconcile.js');
@@ -189,7 +188,13 @@ async function localDraft(local, kind, id, artifact) {
 }
 
 const READERS = Object.freeze({
-  isolatedReader: (dataverseGet, env) => isolatedReaderFor(env, { httpClient: clientOf(dataverseGet, 'isolated reader') }),
+  // Only a verification opens it, so the verify command is loaded at the first opening: a build that can verify has loaded it as it began (build-model-app.js
+  // loadVerifyCli), and any other never does.
+  isolatedReader: (dataverseGet, env) => {
+    const httpClient = clientOf(dataverseGet, 'isolated reader');
+    let open = null;
+    return (options) => (open = open || require('../verify-model-app.js').isolatedReaderFor(env, { httpClient }))(options);
+  },
   // The apply's page backend opts in to the Node hash port's digest as the apply's bases do (build-root-bases.js makeApplyBases): its
   // SDK fetches every page the build reads into a throwaway workspace and digests each baseline it stores, which in the SDK's own
   // JavaScript SHA-256 was about a quarter of a warm 200-page rebuild. The port is made at the call, so loading this module does not load it.

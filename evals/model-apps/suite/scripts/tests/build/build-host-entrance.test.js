@@ -42,9 +42,11 @@ test('a host that is not the frozen engine host by identity is refused at the en
   }
 });
 
-// The three modules a test replaces at the build's entry, each given as a getter that logs when the command requires it, into the same log as the
+// The modules a test replaces at the build's entry, each given as a getter that logs when the command requires it, into the same log as the
 // sign-in and language doubles: the order in which a maker's run loads them, and how often.
-const ENTRY_LOADED = ['./host/workspace-binding.js', './verify-model-app.js', './host/maker-sdk.js'];
+const BINDING = './host/workspace-binding.js';
+const VERIFIER = './verify-model-app.js';
+const ENTRY_LOADED = [BINDING, VERIFIER, './host/maker-sdk.js'];
 function tracedEntry(log, { failing } = {}) {
   const sdk = { initWorkspace: async () => {}, findArtifact: async () => null, queryRecords: async () => [] };
   const stand = { './host/maker-sdk.js': { createNodeWorkspaceStorage: (dir) => ({ dir }), createMakerSdk: () => { log.push('sdk'); return sdk; } } };
@@ -59,15 +61,50 @@ function tracedEntry(log, { failing } = {}) {
   return { modules, auth: () => { log.push('auth'); return { ok: true }; }, language: () => { log.push('language'); return 1033; } };
 }
 
-test('the binding and verifier modules load once, with the command and before sign-in; the maker SDK loads once, after the language read, and the entry makes no SDK of its own', async () => {
+test('the binding module loads once, with the command and before sign-in, and no verifier; the maker SDK loads once, after the language read, and the entry makes no SDK of its own', async () => {
   const log = [];
   const run = command(folderFor(SPEC), tracedEntry(log));
-  assert.deepStrictEqual(log, ENTRY_LOADED.slice(0, 2).map((id) => `load ${id}`), 'loaded with the command, in the order it requires them');
+  assert.deepStrictEqual(log, [`load ${BINDING}`], 'loaded with the command');
   assert.deepStrictEqual(await settle(run), { exitCode: 0 });
   // The legacy-copy check takes the maker SDK as it reaches it, after sign-in and the language read; the engine host makes the run's SDKs
   // over its own lease, so the entry's maker SDK constructs none.
-  assert.deepStrictEqual(log, [...ENTRY_LOADED.slice(0, 2).map((id) => `load ${id}`), 'auth', 'language', 'load ./host/maker-sdk.js'],
+  assert.deepStrictEqual(log, [`load ${BINDING}`, 'auth', 'language', 'load ./host/maker-sdk.js'],
     'nothing loaded a second time as the host is made; the maker SDK only after sign-in and the language read');
+});
+
+// The verify command used to load with every build. It loads now only for one that can verify - asked to, or with pages, which are verified without being
+// asked - and as that run begins: met at the verify itself, a module that cannot be loaded would be told of a build already applied, without pages as a warning.
+const withPage = { ...JSON.parse(JSON.stringify(SPEC)), pages: [{ key: 'overview', name: 'Overview Page', purpose: 'A page.', dataSources: [], source: { kind: 'tsx', codeFile: 'OverviewPage.tsx' } }],
+  appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [{ page: 'overview', title: 'Overview' }] }] }] } };
+const verifyingFolder = (spec) => { const folder = folderFor(spec); fs.writeFileSync(require('node:path').join(folder.appDir, 'OverviewPage.tsx'), 'export default function OverviewPage() { return null; }\n'); return folder; };
+for (const [what, spec, argv] of [['asked to verify', SPEC, ['--verify']], ['whose pages are verified', withPage, []]]) {
+  test(`a build ${what} loads the verifier once, as its run begins and before sign-in`, async () => {
+    const log = [];
+    await settle(command(verifyingFolder(spec), { ...tracedEntry(log), argv }));
+    assert.deepStrictEqual(log.slice(0, 4), [`load ${BINDING}`, `load ${VERIFIER}`, 'auth', 'language']);
+    assert.equal(log.filter((l) => l === `load ${VERIFIER}`).length, 1);
+  });
+
+  test(`a build ${what} that cannot load the verifier stops before sign-in, the language read and any SDK`, async () => {
+    const log = [];
+    const run = command(verifyingFolder(spec), { ...tracedEntry(log, { failing: VERIFIER }), argv });
+    assert.deepStrictEqual(log, [`load ${BINDING}`], 'not asked for as the command loads');
+    const { thrown, heldThen } = await settle(run);
+    assert.match(thrown.message, /^scripts\/verify-model-app\.js, or a file it needs, cannot be loaded \(\.\/verify-model-app\.js could not be loaded\): this build verifies what it deploys, so it was not run\./);
+    assert.match(thrown.cause.message, /could not be loaded$/, 'the loader\'s own error is kept');
+    assert.equal(heldThen, false, 'the build lease was let go');
+    assert.deepStrictEqual([log, run.calls], [[`load ${BINDING}`, `load ${VERIFIER}`], []], 'nothing ran after it');
+  });
+}
+
+test('a build that does not verify never asks for the verifier, so one that cannot be loaded does not stop it', async () => {
+  for (const [what, spec, argv] of [['no pages', SPEC, []], ['pages, in a stage that builds none', withPage, ['--stage', 'data']]]) {
+    const log = [];
+    const run = command(verifyingFolder(spec), { ...tracedEntry(log, { failing: VERIFIER }), argv });
+    const out = await settle(run);
+    assert.ok(run.calls.includes('auth') && run.calls.includes('engine'), `${what}: it built: ${JSON.stringify([out, run.calls, run.printed.payload])}`);
+    assert.ok(!log.includes(`load ${VERIFIER}`), what);
+  }
 });
 
 test('a workspace-binding module that cannot be loaded stops the command as it loads: no sign-in, no language read', () => {

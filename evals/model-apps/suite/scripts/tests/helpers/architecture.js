@@ -789,6 +789,7 @@ const ENGINE_GRAPH_RULES = Object.freeze({
   'sdk-safe-codes.json': { root: true, requires: [], why: 'the pinned SDK error codes the safe answer may name: data, a leaf of the facade' },
   'redaction.js': { root: true, requires: ['errors.js', 'contract', 'support'], why: 'the reading of what a run hands an embedding host: the engine error types, the closed list of the codes a failure keeps (support/refusal.js), and the contract rule that reads a text for a token in each spelling it names and for a credential known by its shape, so that every answer is read by it whatever the host hands' },
   'capability-object.js': { root: true, requires: ['create-with-profile.js', 'policy.js', 'profiles', 'support'], why: 'takes the capability object a host hands, each member once: shared by the public entry and by the command line host, which makes its engine through the internal factory' },
+  'package.json': { root: true, requires: [], why: 'says that the modules below are CommonJS, whatever lies above the install; nothing requires it' },
   'errors.js': { root: true, requires: [], why: 'the engine error types: a leaf of the facade' },
   'input-shape.js': { root: true, requires: [], why: 'the shape checks of an operation input: a leaf of the facade' },
   'tokens.js': { root: true, requires: [], why: 'the token shapes the redaction recognizes: a leaf of the facade' },

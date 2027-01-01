@@ -118,6 +118,9 @@ test('today\'s route loads none of the engine route\'s lifecycle, build dispatch
   // `node-apply`), never through the build command: cut it too, and nothing else reaches the engine route.
   const nodeApply = BUILD_ROUTE_SITES.find((s) => s.site === 'node-apply');
   assert.ok(graph.get(path.join(PLUGIN, nodeApply.importer)).delete(path.join(PLUGIN, nodeApply.target)), 'the Node engine host\'s apply edge is cut');
+  // The apply the command line makes itself loads the leases beside its sign-in (build-model-app.js LOADED_BESIDE_SIGN_IN), which it takes on the engine route
+  // only: that edge is cut by its name, and it has to be there.
+  assert.ok(graph.get(path.join(PLUGIN, BUILD_ROUTE_SELECTION.importer)).delete(path.join(PLUGIN, 'scripts/host/build-root-leases.js')), 'the edge that loads the leases beside the sign-in is cut');
   const reach = new Set(ENGINE_ONLY.map((f) => path.join(PLUGIN, f)));
   for (let grew = true; grew;) {
     grew = false;

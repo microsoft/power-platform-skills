@@ -21,6 +21,9 @@ function hostApplyCaptures() {
   if (hostBindings) return hostBindings;
   const { lazyFunctions } = require('../../engine/support/lazy-functions.js');
   const entry = require('../build-model-app.js');
+  // The build entry loads the verify command as its own command's run begins, which an apply made here is not. So it is loaded with the bindings, before the
+  // apply's lease: an installation that cannot load it makes no apply, whether or not this one verifies.
+  require('../verify-model-app.js');
   const { createApplyRules, outcomeRules: { assertSnapshotInvalidated } } = require('../../engine/build/apply-rules.js');
   const plan = require('./build-plan-ports.js').hostCaptures();
   const { nodeTransport } = require('./node-transport.js');

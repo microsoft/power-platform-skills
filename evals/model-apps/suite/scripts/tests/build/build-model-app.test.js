@@ -3164,7 +3164,8 @@ test('the build verifies dashboards through its lease\u2019s isolated reader, ma
   const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'), 'utf8');
   const hostDir = path.join(PLUGIN_ROOT, 'scripts', 'host');
   const parts = fs.readFileSync(path.join(hostDir, 'engine-build-parts.js'), 'utf8');
-  assert.match(parts, /isolatedReader: \(dataverseGet, env\) => isolatedReaderFor\(env, \{ httpClient: clientOf\(dataverseGet, 'isolated reader'\) \}\)/, 'the reader is made around the lease\u2019s own client');
+  assert.match(parts, /isolatedReader: \(dataverseGet, env\) => \{\r?\n    const httpClient = clientOf\(dataverseGet, 'isolated reader'\);/, 'over the lease\u2019s own client');
+  assert.match(parts, /require\('\.\.\/verify-model-app\.js'\)\.isolatedReaderFor\(env, \{ httpClient \}\)/, 'the reader is made around it');
   assert.match(fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'build', 'apply-run.js'), 'utf8'), /verifyOver: \(s, lease, genpage, verifyOpts, \{ isolateOnly, \.\.\.readers \}\) => environment\.verifySpec\(s, isolateOnly\(environment\.inlineVerifyReader\(lease, s, /, 'verify takes the lease\u2019s readers');
   const helper = src.slice(src.indexOf('function inlineVerifyReader'), src.indexOf('\n}\n', src.indexOf('function inlineVerifyReader')));
   assert.match(helper, /isolatedReader: made\.isolatedReader/, 'including the isolated reader');
