@@ -5,7 +5,7 @@
 const { TOKEN_MARKER } = require('../support/token-scrub.js');
 const { MIN_TOKEN_LENGTH } = require('./token-spellings.js');
 // In support, the engine's leaf, so that engine/support/err-msg.js reads an error's text the same way without a require across one tier.
-const { OAUTH_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../support/url-query.js');
+const { OAUTH_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, valueInAngles, urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../support/url-query.js');
 
 // The output rule (output-redaction.js) finds a token this process OBTAINED, in every spelling. A program the plugin starts signs in on its own - pac keeps its
 // own token - and may print that token in a diagnostic the plugin passes on; it was never noted, so it can be known only by its SHAPE. A shape is read only where
@@ -61,11 +61,11 @@ const CS_KEYS = `${CS_DISTINCT}|${CS_GENERIC}`;
 // every name. A longer value is read by longValues, whatever follows it.
 const BRACED = String.raw`[^}\x00-\x1f]`;
 const PLAIN = String.raw`[^;"'\\<>\x00-\x1f]`;
-const CS_VALUE = (n) => String.raw`(?!\$\{)(?:"(?<${n}dq>[^"\s\x00-\x1f](?:[^"\x00-\x1f]|"")*)"|'(?<${n}sq>[^'\s\x00-\x1f](?:[^'\x00-\x1f]|'')*)'|\{(?<${n}br>(?!\s)${BRACED}{1,1024})\}|(?<${n}un>(?!\s|\{<)${PLAIN}{1,1024}(?!${PLAIN})))`;
+const CS_VALUE = (n) => String.raw`(?!\$\{)(?:"(?<${n}dq>[^"\s\x00-\x1f](?:[^"\x00-\x1f]|"")*)"|'(?<${n}sq>[^'\s\x00-\x1f](?:[^'\x00-\x1f]|'')*)'|\{(?<${n}br>(?!\s)${BRACED}{1,1024})\}|(?<${n}un>(?!\s|\{<)${PLAIN}{1,1024}(?!${PLAIN}))|(?<${n}an><[A-Za-z0-9_.:-]{8,256}>)(?=[ \t]*(?:;|$)))`;
 // The same, as a STREAM reads it (shapeSpans' `stream` form): no `"..."` value, and no `'...'` or `{...}` value that holds a `"` or a `\`. In serialised JSON a `"` that
 // follows `=` is the quote that closes a string - `{"message":"Server=S;Password=","ok":true}` holds no quoted password - and a value with a `"` or a `\` in it
 // would reach across a string's end or into an escape.
-const CS_STREAM_VALUE = (n) => String.raw`(?!\$\{)(?:'(?<${n}sq>[^'"\\\s\x00-\x1f](?:[^'"\\\x00-\x1f]|'')*)'|\{(?<${n}br>(?!["\\\s])[^}"\\\x00-\x1f]{1,1024})\}|(?<${n}un>(?!\s|\{<)${PLAIN}{1,1024}(?!${PLAIN})))`;
+const CS_STREAM_VALUE = (n) => String.raw`(?!\$\{)(?:'(?<${n}sq>[^'"\\\s\x00-\x1f](?:[^'"\\\x00-\x1f]|'')*)'|\{(?<${n}br>(?!["\\\s])[^}"\\\x00-\x1f]{1,1024})\}|(?<${n}un>(?!\s|\{<)${PLAIN}{1,1024}(?!${PLAIN}))|(?<${n}an><[A-Za-z0-9_.:-]{8,256}>)(?=[ \t]*(?:;|$)))`;
 // A value of more than 1024 characters, to the next `;` (or `}`) or the end of the line. Each quoting is read on its own, so that a shape inside one that reaches past its end is found too.
 const LONG_KEY = String.raw`(?:;[ \t]*|(?<![^\s"'(\[{,]))(?:${CS_KEYS})=(?![=\s]|\$\{)`;
 const longValues = (braced) => [String.raw`${LONG_KEY}\{(?<longBraced>(?![\s<])${braced}{1025,})`, `${LONG_KEY}(?<long>${PLAIN}{1025,})`];
@@ -95,6 +95,9 @@ const rules = (value, member) => [
   String.raw`(?<![A-Za-z0-9_])(?:${CS_DISTINCT})=(?!=)(?<lone>[A-Za-z0-9+/%_-]{8,}={0,2})(?![A-Za-z0-9_(]|\.[A-Za-z_])`,
   // A form or query parameter after `?`, `#` or one `&`.
   String.raw`(?:[?#]|(?<!&)&)(?:${FORM_KEYS})=(?!=)(?<form>${FORM_VALUE})`,
+  // A shared access signature by its own format, with nothing around it (`refused sig=<43 characters>= for this call`): an HMAC-SHA256 is 32 bytes, so 43 characters of
+  // Base64 and one `=`, each sign as it is or percent-encoded. Any other text after `sig=` stays (https://learn.microsoft.com/rest/api/storageservices/create-service-sas).
+  String.raw`(?<![A-Za-z0-9_$.&?#-])sig=(?<sas>(?:[A-Za-z0-9+/]|%2[BbFf]){43}(?:=|%3[Dd]))(?![A-Za-z0-9+/=%])`,
   // The first form parameter, with another after it.
   String.raw`(?<![^\s"'])(?:${FORM_KEYS})=(?!=)(?<lead>${FORM_VALUE})(?=&[A-Za-z_][A-Za-z0-9_.-]*=)`,
   // A JSON member that names a secret.
@@ -149,7 +152,7 @@ const FIELD_ENDS = /[ \t]*(?:[;,.)\]}\\"'\s]|$)/y;
  */
 function betweenStrings(value, text, end) {
   FIELD_ENDS.lastIndex = end;
-  if (!FIELD_ENDS.test(text) || PLACEHOLDER.test(value) || (value[0] === '<' && (ANGLE_PLACEHOLDER.test(value) || ANGLE_MARKUP.test(value)))) return true;
+  if (!FIELD_ENDS.test(text) || PLACEHOLDER.test(value) || (value[0] === '<' && ((ANGLE_PLACEHOLDER.test(value) && !valueInAngles(value)) || ANGLE_MARKUP.test(value)))) return true;
   if (OTHER_STRING.test(value)) return !keyShaped(value.slice(1, -1));
   if (!BEGINS_AS_CODE.test(value) || !(ENDS_AS_CODE.test(value) || (value[0] === '.' && value.endsWith('.')))) return false;
   return !keyShaped(value);
@@ -308,7 +311,7 @@ function issuedIn(text, lower) {
 const MEMBER_WORDS = FORM_KEYS.split('|').flatMap((key) => [`"${key}`, `u0022${key}`]);
 const holdsOtherMember = lookFor(MEMBER_WORDS.filter((word) => /(?:sig|password)$/.test(word)), ['sig', 'pass']);
 
-const VALUE_GROUPS = ['aesc', 'asesc', 'besc', 'bsesc', 'jesc', 'sharedKeyEsc', 'authEsc', 'jwt', 'sharedKey', 'auth', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq', 'bsq', 'bbr', 'bun', 'longBraced', 'long', 'lone', 'form', 'lead', 'json'];
+const VALUE_GROUPS = ['aesc', 'asesc', 'besc', 'bsesc', 'jesc', 'sharedKeyEsc', 'authEsc', 'jwt', 'sharedKey', 'auth', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq', 'bsq', 'bbr', 'bun', 'longBraced', 'long', 'lone', 'form', 'lead', 'json', 'sas', 'aan', 'ban'];
 const isSpace = (unit) => unit === 0x20 || unit === 0x09;
 
 /**
@@ -395,6 +398,11 @@ function grammarSpans(text, shapes) {
     // unquoted connection-string value is the text's, not the value's.
     if (name === 'bearer') while (to > from && text.charCodeAt(to - 1) === 0x2e) to -= 1;
     if (['aun', 'bun', 'long'].includes(name)) while (to > from && isSpace(text.charCodeAt(to - 1))) to -= 1;
+    if (name === 'aan' || name === 'ban') {
+      if (valueInAngles(text.slice(from, to))) spans.push([from, to]);
+      else shapes.lastIndex = from;
+      continue;
+    }
     if (to > from && (!angle || quotedConnection)) spans.push([from, to]);
   }
   return spans;

@@ -471,8 +471,22 @@ function pastBrackets(text, from, to) {
   if (CLOSES[text[from + lead]] === undefined) return from;
   const end = bracketEnd(text, from + lead, to < 0 ? text.length : to);
   if (end < 0) return from;
+  if (to >= 0 && lead === 0 && valueInAngles(text.slice(from, end))) return from;
   if (to >= 0) return lead || end === to ? -1 : from;
   return lead || !/\w/.test(text[end] || '') ? -1 : end;
+}
+
+// ONE WORD IN ANGLE BRACKETS after a credential's name is a placeholder (`<your-secret>`, `<clientSecret2>`, `<YOUR_PASSWORD>`) or a real value somebody put in them
+// (`<S3cret9xQ>`). It is a value only when it can be no name. A name is made of words, also one with digits and capitals in it (`<Office365Admin>`, `<OAuth2AppId>`,
+// `<Level3Tier2Admin>`); a generated value changes between small letters, capitals and digits all the time. So a value has 8 characters or more, both cases, two runs of digits or
+// more, one of them before a small letter, pieces (`S` `3` `cret` `9` `x` `Q`) shorter than two characters on average and none of more than five letters, and no word a
+// placeholder is made of. Any other bracketed value cannot be told from a placeholder and stays.
+const NAMES_A_PLACE = /pass|pwd|secret|client|token|key|value|your|name|user|account|server|host|data|tenant|guid|uuid|string|text|place|example|sample|change|insert|enter|here|redact|hidden|mask|base64|sha|utf/i;
+function valueInAngles(text) {
+  const word = /^<([A-Za-z0-9_.:-]{8,256})>$/.exec(text);
+  if (word === null || !/[A-Z]/.test(word[1]) || !/[0-9][a-z]/.test(word[1]) || !/[0-9][^0-9]+[0-9]/.test(word[1]) || NAMES_A_PLACE.test(word[1])) return false;
+  const pieces = word[1].match(/[A-Z]?[a-z]+|[A-Z]+|[0-9]+/g);
+  return pieces.length * 2 > word[1].length && pieces.every((piece) => piece.length <= 5 || /[0-9]/.test(piece));
 }
 
 const NOT_CONFIGURED = /^(?:not|no|non|un)[-_/][A-Za-z_-]+$/i;
@@ -537,6 +551,14 @@ function namedValueSpans(text) {
       plainly = true;
     } else if (around !== null && /^-?[0-9.]+(?:[eE][+-]?[0-9]+)?(?=\s*[,}\]])/.test(text.slice(at, at + 40))) continue; // a number of JSON: a marker in its place would be none
     else if (around !== null && (text[at] === '{' || text[at] === '[')) continue; // nor would one in the place of an object or a list
+    // A value in angle brackets goes with them, and with what follows them: `<<token>>` would be no placeholder to who reads it.
+    const closed = to < 0 && text[from] === '<' ? bracketEnd(text, from, text.length) : -1;
+    if (closed > 0 && valueInAngles(text.slice(from, closed))) {
+      to = plainEnd(text, closed);
+      spans.push([from, to]);
+      NAME.lastIndex = to;
+      continue;
+    }
     const limit = to < 0 ? text.length : to;
     from = pastBrackets(text, from, to);
     if (from < 0) continue;
@@ -548,4 +570,4 @@ function namedValueSpans(text) {
   return spans;
 }
 
-module.exports = { OAUTH_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, urlWithoutQuery, withoutQueryStrings, requestErrorText };
+module.exports = { OAUTH_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, valueInAngles, urlWithoutQuery, withoutQueryStrings, requestErrorText };

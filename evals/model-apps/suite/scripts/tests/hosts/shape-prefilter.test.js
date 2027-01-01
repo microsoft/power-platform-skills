@@ -159,7 +159,7 @@ test('every rule of the data and stream forms needs one of the words mayHoldShap
     const [grammar, ...long] = INTERNALS.FORMS[form];
     for (const shapes of [grammar, ...long]) assert.doesNotMatch(shapes.flags, /[iu]/);
     const rules = alternatives(grammar.source);
-    assert.equal(rules.length, 8, `${form}: the eight rules`);
+    assert.equal(rules.length, 9, `${form}: the nine rules`);
     for (const rule of [...rules, ...long.map((shapes) => shapes.source), ...alternatives(INTERNALS.FORMATS), INTERNALS.ISSUED.oauth.source, ...[INTERNALS.ESCAPED[form].header, ...INTERNALS.ESCAPED[form].fields].flatMap((shapes) => alternatives(shapes.source))]) assert.ok(needs(rule, WORDS), `${form}: no word is needed by ${rule.slice(0, 160)}`);
   }
   // A look finds each of the words, wherever it stands and however often its beginning stands before it; a URL's password has a look of its own.
@@ -195,7 +195,7 @@ function positives() {
   for (const key of words(INTERNALS.CS_DISTINCT)) for (const word of spell(key)) out.push(`${word}=${SHAPED_KEY}`);
   for (const key of INTERNALS.FORM_KEYS.split('|')) out.push(`https://contoso.test/p?${key}=${OPAQUE}`, `#${key}=${OPAQUE}`, `a=1&${key}=${OPAQUE}`, `${key}=${OPAQUE}&next=1`);
   for (const key of INTERNALS.OAUTH_NAMES) out.push(`sent ${key}=${GENERATED}`, `sent ${key} : "${GENERATED}"`);
-  out.push(`--clientSecret ${GENERATED}`, `//registry.test/:_authToken=${GENERATED}`, `https://maker:${GENERATED}@git.test/x`, ['the npm', `_${'aB3'.repeat(12)} sent`].join(''), ['the .Fa8Q', `~${'aB3'.repeat(11)} sent`].join(''));
+  out.push(`refused sig=${'aB3'.repeat(14)}x= here`, `Server=s;Password=<${'aB3'.repeat(4)}>;`, `--clientSecret ${GENERATED}`, `//registry.test/:_authToken=${GENERATED}`, `https://maker:${GENERATED}@git.test/x`, ['the npm', `_${'aB3'.repeat(12)} sent`].join(''), ['the .Fa8Q', `~${'aB3'.repeat(11)} sent`].join(''));
   out.push(`Server=s;Password="${SHAPED_KEY}";`, `Server=s;Pwd='${SHAPED_KEY}';`, `Server=s;ClientSecret={${SHAPED_KEY}};`);
   return out;
 }

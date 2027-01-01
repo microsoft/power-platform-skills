@@ -307,6 +307,32 @@ test('a member whose NAME is a credential\'s — the exact names the grammar rea
   assert.equal(binding.composedJson(value, (v, replacer) => JSON.stringify(v, replacer, 2)), JSON.stringify(result, null, 2));
 });
 
+test('one bracketed word after a credential\'s name is masked when it can be no name, and every placeholder stays', () => {
+  const value = 'Qx7rTb9Lm';
+  for (const form of ['text', 'data', 'stream']) {
+    assert.equal(rule.redactShapes(`Server=tcp:x;Password=<${value}>;Encrypt=true`, form), 'Server=tcp:x;Password=<token>;Encrypt=true', form);
+  }
+  assert.equal(rule.redactShapes(`Server=tcp:x;Password="<${value}>";Encrypt=true`), 'Server=tcp:x;Password="<token>";Encrypt=true');
+  for (const text of [`the service refused client_secret=<${value}> for this app`, `{"client_secret":"<${value}>"}`]) {
+    const shown = rule.redactShapes(text, 'words');
+    assert.equal(shown, text.replace(`<${value}>`, '<token>'), 'the brackets go with the value');
+    assert.equal(rule.redactShapes(shown, 'words'), shown, 'read twice, changed once');
+  }
+  for (const word of ['password', 'your-secret-1', 'YOUR_PASSWORD', 'clientSecret2', 'OAuth2ClientSecret', 'guid', 'Pa55wordHere', 'allLettersOnly', 'region2', 'S3', 'token', 'from-key-vault', 'EnvValue1a', 'Office365Admin', 'OAuth2AppId', 'Level3Tier2Admin', 'V2rc1Build', 'Win11x64Image', 'Dynamics365v9Org']) {
+    for (const text of [`Server=tcp:x;Password=<${word}>;Encrypt=true`, `Server=tcp:x;Password="<${word}>";Encrypt=true`, `client_secret=<${word}>`]) {
+      for (const form of ['text', 'data', 'words', 'log']) assert.equal(rule.redactShapes(text, form), text, `${form}: ${text}`);
+    }
+  }
+});
+
+test('a signature of the stated format is masked in a sentence, and any other text after sig= stays', () => {
+  const encoded = `${'Ab1+/'.repeat(8)}Xyz=`;
+  for (const spelled of [encoded, encoded.replace(/\+/g, '%2B').replace(/\//g, '%2F').replace('=', '%3D')]) {
+    for (const form of ['text', 'data', 'stream', 'words', 'log']) assert.equal(rule.redactShapes(`refused sig=${spelled} for this call`, form), 'refused sig=<token> for this call', form);
+  }
+  for (const text of ['sig=approved', 'if (sig == expected)', `sig=${encoded}more`, `sig=${'a'.repeat(43)}`, `design=${encoded}`]) assert.equal(rule.redactShapes(text, 'words'), text);
+});
+
 // A gateway's page or the service's own words repeat the request without its host, in any spelling of the address.
 test('a Dataverse request repeated without its host carries no query string either, and a question that is no address stays', () => {
   const cases = [
