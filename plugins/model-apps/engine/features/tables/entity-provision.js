@@ -1532,7 +1532,7 @@ function makeRunner({ emit, total, throttle }) {
       }
       // A build with commandStates marks an error thrown at a table publication with the checked words the halt says of it
       // (command-state-contract.js withCheckedDisplay); any other error, and every error without commandStates, is said by its own.
-      const late = notReadyOf(err), shown = late ? { text: `${late} ${RUN_AGAIN}`, code: 'metadata-not-ready' } : checkedDisplay(err); // late: a write the service refused until the waits for what this run made ran out
+      const late = notReadyOf(err), shown = late ? { text: `${late} ${RUN_AGAIN}`, code: 'metadata-not-ready' } : require('../../state/workspace-binding.js').appBaselineHaltDisplay(phase, err, checkedDisplay(err)); // late: a write the service refused until the waits for what this run made ran out
       emit(outcome({ phase, status: 'error', label, n: myN, total, detail: shown.text }));
       throw new BuildHalt(`${phase} failed: ${shown.text}${operatorRemedy(err, lagRefusals)}`, { phase, code: shown.code, recoverable, cause: err, retry: late ? RETRY.NEVER : retryPolicyFor(err) });
     }

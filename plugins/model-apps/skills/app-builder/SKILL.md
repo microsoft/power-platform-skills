@@ -804,6 +804,9 @@ rerun keeps it); do not delete or rename it. If the halt says its recovery recor
 a conflicting name/id, follow that explicit resolution instead — automatic retry is unsafe without the identity.
 One exception: an
 `already-exists` halt recurs on a rerun until that workspace directory is deleted — follow its message.
+If the halt says `missingHeader` for a form, view, or app, back up the workspace first. Move only the
+two files named by the halt out of the workspace, then rerun the same build. Keep the backup for local
+edits that were never sent to Dataverse; the build does not reapply those edits from the backup.
 Another: that workspace belongs to the environment it was first opened for. Only `--apply` opens it — a dry
 run works in a temporary workspace, so it binds nothing, previews from any folder, and warns when an `--apply`
 there would be stopped. A build pointed at a different `--env` **halts before reading or writing anything in

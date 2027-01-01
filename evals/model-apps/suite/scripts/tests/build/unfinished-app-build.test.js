@@ -103,7 +103,7 @@ test('at no write of the workspace after its first publish does an app read as f
       const label = `the publish ${what}, a stop before write ${at}`;
       // The SDK records a synced copy in two files, of any artifact and at any push: a stop between them is told as a torn record. The app is live by then.
       const said = next.halt ? next.halt.message : next.out.log.slice(-1).join('');
-      const torn = live && /baseline record of app '[^']+' is missing or corrupt/.test(said);
+      const torn = live && said.includes(`the workspace baseline for app '${id}' has no header (missingHeader)`);
       assert.ok(torn || (!next.halt && next.out.result.ok), `${label}: ${said}`);
       assert.equal(next.attempted.filter(creates('appmodules')).length, id ? 0 : 1, `${label}: no second app`);
       assert.equal(w.apps().length, 1, label);
@@ -1115,7 +1115,8 @@ for (const [set, id, kinds, change, holds] of [
     const spec = () => { const all = kitchenSinkSpec(); all.forms = all.forms.filter((f) => !f.formType).map(({ quickViews, ...form }) => form); return all; };
     const w = world();
     let sent = 0;
-    const first = await w.run(spec(), { stop: { when: (r) => creates(set)(r) && ++sent === kinds.length, how: 'killed after' }, authorize: [] });
+    const isCreate = creates(set);
+    const first = await w.run(spec(), { stop: { when: (r) => isCreate(r) && ++sent === kinds.length, holdCreateReplies: isCreate }, authorize: [] });
     assert.ok(first.killed);
     const rows = () => [...w.env.org.rowsOf(set).values()].filter((r) => kinds.includes(r.data.name));
     const left = rows().map((r) => [r.data.name, r.data[id]]).sort();
