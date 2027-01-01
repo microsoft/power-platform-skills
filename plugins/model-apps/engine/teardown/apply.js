@@ -63,8 +63,8 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 // the same { phase, status, label, n, total, detail? } progress events the build engine does, so the orchestrator narrates teardown
 // with the identical phase-grouped, status-marked log.
 //
-// The I/O this module does besides the SDK it is handed comes through ports (createTeardownApply, below): `wait` - the two waits of a
-// business process flow's delete, a re-send after a lost transaction and a poll after a transport failure, each `wait.wait(ms)` - and
+// The I/O this module does besides the SDK it is handed comes through ports (createTeardownApply, below): `wait` - the waits of a
+// process flow's or a business rule's delete: a re-send after a lost transaction, and a flow's poll after a transport failure, each `wait.wait(ms)` - and
 // `state`, the ports this workspace's page-ownership records are read and written through (engine/state/page-ownership-records.js).
 // Whether a run's SDK guards its deletes is the caller's to say (handlersFor(guarded)): the answer is the mark the compat SDK sets on
 // itself (engine/transport/push-result.js guardedDeletesOf), which only the engine root composes, so the binding reads it and hands the
@@ -96,7 +96,7 @@ const { createPageOwnershipRecords } = require('../state/page-ownership-records.
 const { takePorts } = require('../support/required-ports.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../features/app/app-sitemap-dangling.js');
 const { guardedHandlers, tableProvenGone, goneTables, findStep, stillGone, foundAfterAll, pinnedFormGone } = require('./guarded.js');
-const { restoreStockMainForm } = require('./stock-main-form.js');
+const { restoreStockMainForm } = require('./stock-main-form.js'); const { deleteRuleRow } = require('./rule-delete.js');
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
 // alias because it is part of this module's exported (and unit-tested) surface.
@@ -154,7 +154,7 @@ function isUndeletable(err) {
 //   {"error":{"code":"0x80040251","message":"There is no active transaction. This error is usually caused by custom plug-ins that ignore errors from service calls and continue processing."}}
 // https://learn.microsoft.com/power-apps/developer/data-platform/reference/web-service-error-codes
 // The live log kept only the message, so the pairing of code and message is not itself captured: the answer is matched by its CODE when its body carries one (any other code is
-// another failure, whatever its words), and by its words only when the body carries no code. Only a 500 counts, and only this step re-sends it; the HTTP client sends a record delete once on a 500
+// another failure, whatever its words), and by its words only when the body carries no code. Only a 500 counts, and only this step and a rule's (rule-delete.js) re-send it; the HTTP client sends a record delete once on a 500
 // (its concurrent-delete guard), so the re-send is the teardown's.
 const LOST_TRANSACTION_CODE = '0x80040251';
 const LOST_TRANSACTION_WORDS = /^\s*There is no active transaction\b/i;
@@ -788,7 +788,7 @@ function createTeardownApply(ports) {
           name: target.name,
           statecode: r.statecode,
           type: r.type,
-          parentDefinitionId: r._parentworkflowid_value,
+          parentDefinitionId: r._parentworkflowid_value, ...(r.type !== 2 && r.statecode !== 1 && r['@odata.etag'] ? { version: r['@odata.etag'] } : {}), // what this step leaves as it is until its delete
         }));
         // ORDER MATTERS, and it is the opposite of the intuitive one. Live-measured on a real org:
         //
@@ -826,9 +826,9 @@ function createTeardownApply(ports) {
           // silently no-ops `updateRecord` on a missing row - a contract the real SDK does not have.
           // A genuine 405 here is a real leftover that becomes PERMANENTLY undeletable once the table
           // is dropped, so it must surface as a reported failure rather than be papered over by a
-          // retry that can only ever fail the same way. See issue #493. The same goes for ANY failure of this
-          // delete (an HTTP 500 included): it fails the rule's step, and runTeardown then keeps the rule's table.
-          return sdk.deleteRecord('workflow', item.id);
+          // retry that can only ever fail the same way. See issue #493. The same goes for ANY failure that is
+          // left of this delete (an HTTP 500 included): it fails the rule's step, and runTeardown then keeps the rule's table.
+          return deleteRuleRow(sdk, item, { wait, isLost: isLostTransactionAnswer, resends: LOST_TRANSACTION_RESENDS });
         }
         // Deactivate before delete. Dataverse refuses to delete an activated process, and the error it
         // returns names neither the rule nor the reason clearly. This also flips the activated copy to
@@ -836,7 +836,7 @@ function createTeardownApply(ports) {
         if (item.statecode === 1) {
           try { await sdk.updateRecord('workflow', item.id, { statecode: 0, statuscode: 1 }); } catch { /* fall through: the delete below reports the real failure */ }
         }
-        return sdk.deleteRecord('workflow', item.id);
+        return deleteRuleRow(sdk, item, { wait, isLost: isLostTransactionAnswer, resends: LOST_TRANSACTION_RESENDS });
       },
       tolerateNotFound: true,
     },

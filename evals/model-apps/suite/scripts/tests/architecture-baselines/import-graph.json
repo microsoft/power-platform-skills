@@ -699,6 +699,7 @@
       "engine/teardown/plan.js": 0,
       "engine/teardown/preview.js": 0,
       "engine/teardown/reset-publishes.js": 0,
+      "engine/teardown/rule-delete.js": 0,
       "engine/teardown/run-guard.js": 0,
       "engine/teardown/run.js": 0,
       "engine/teardown/stock-main-form.js": 0,

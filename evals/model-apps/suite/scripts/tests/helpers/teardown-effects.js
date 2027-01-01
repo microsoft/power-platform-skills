@@ -40,6 +40,8 @@ const EFFECT_MODULES = [
   // The guarded handlers' bodies: named only inside the GUARDED_HANDLERS table, and called only as handlers are; and the main
   // form's stock-default restore, which writes, named only inside the handler tables.
   'engine/teardown/guarded.js', 'engine/teardown/stock-main-form.js',
+  // The delete of a business rule's row, which reads the row before it sends it again: named only inside the handler table.
+  'engine/teardown/rule-delete.js',
 ];
 
 // The files of the runner, by their path in the plugin: the binding first, then the pure halves it binds.

@@ -1850,24 +1850,26 @@ test('every other answer to the flow delete is sent once: another 500, the same 
   }
 });
 
+// A business rule's delete is sent again too, once the rule is read unchanged (teardown-rule-resend.test.js); an SDK that cannot be asked for that read sends it once.
 test('the same answer on any other step is not sent again', async () => {
   const sdk = ruleWorld();
   const deleted = sdk.deleteRecord;
-  let sends = 0;
+  const sends = { rule: 0, view: 0 };
   sdk.deleteRecord = async (entitySet, id) => {
     if (id !== 'gate-def') return deleted(entitySet, id);
-    sends++;
+    sends.rule++;
     throw noTransaction();
   };
+  sdk.deleteRemoteArtifact = async (kind) => { sends[kind]++; throw noTransaction(); };
   const realDelay = global.setTimeout;
   global.setTimeout = (fn) => realDelay(fn, 0);
   try {
     const res = await runTeardown(ruleSpec(), { apply: true }, { sdk, emit: () => {} });
-    assert.deepStrictEqual(res.errors.map((e) => e.step), ['business rule "Gate" (new_ticket)']);
+    assert.deepStrictEqual(res.errors.map((e) => e.step), ['business rule "Gate" (new_ticket)', 'view "Open tickets" (new_ticket)']);
   } finally {
     global.setTimeout = realDelay;
   }
-  assert.strictEqual(sends, 1, 'a business rule delete is sent once');
+  assert.deepStrictEqual(sends, { rule: 1, view: 1 });
 });
 
 test('a re-send answered 404 means the first delete had committed: the flow is gone and the run goes on', async () => {

@@ -22,7 +22,7 @@ const SPEC = {
 const ORDER_ITEMS = { type: 'OneToMany', referenced: 'new_Order', referencing: 'new_Item', lookup: { schemaName: 'new_OrderId', displayName: 'Order' } };
 const odata = (status, code, message) => ({ status, headers: {}, body: { error: { code, message } } });
 const notInCache = (table) => odata(400, '0x80041102', `The entity with a name = '${table}' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 9495075 and timestamp 9495075`);
-const LOST = odata(500, '0x80040251', 'There is no active transaction. This error is usually caused by custom plug-ins that ignore errors from service calls and continue processing.');
+const REFUSED = odata(500, '0x80040216', 'An unexpected error occurred.'); // an answer the delete is not sent again for
 
 // The table's own list, filtered by its name: what Dataverse answers when it has no such table is an empty one (live), in every language.
 const LIST = "/EntityDefinitions?$select=LogicalName&$filter=LogicalName eq 'new_item'";
@@ -34,7 +34,7 @@ const inSpanish = (answer) => (answer && answer.body && answer.body.error ? { ..
 // answers the read `at` of a table that IS there as if it were not. `words`: how an answer is worded. `forms(at)`: an answer of its own for the GET `at`.
 async function world({ tableList, stale = () => false, spec = SPEC, words = (answer) => answer, forms = () => null } = {}) {
   const fake = createFakeDataverse({ entities: { new_order: { attributes: { new_name: 'String' } }, new_item: { attributes: { new_name: 'String' } } } });
-  const state = { tables: new Set(['new_order', 'new_item']), rule: true, ruleDeletes: [LOST], sent: [] };
+  const state = { tables: new Set(['new_order', 'new_item']), rule: true, ruleDeletes: [REFUSED], sent: [] };
   const answer = (method, url) => {
     const at = decodeURIComponent(url.replace(/\+/g, ' ')).replace(/^.*\/api\/data\/v[\d.]+/, '');
     state.sent.push(`${method} ${at}`);
