@@ -5,6 +5,7 @@
 // and `path` modules' methods, the text reader it chose (`readFile`) and the base-marker store's members are looked up at each call, as it
 // looked them up.
 const fs = require('node:fs');
+const { writeWarning } = require('./output-redaction.js');
 
 // The skill writes these inputs - the prompt, agent-message and page-name files, connectors.json, actions.json -
 // into the working directory just before the upload, and a write through a link left at one of those names (a
@@ -74,4 +75,14 @@ function filesPort({ path, readFile, chooseBase, captured }) {
   return port;
 }
 
-module.exports = { notPlainFile, backendPort, filesPort, recordArgs };
+function uploadWarnings() {
+  const recoveryWarnings = [];
+  const warn = (message, options) => {
+    if (!options?.flush) return process.stderr.write(`WARNING: ${message}\n`);
+    recoveryWarnings.push(message);
+    return writeWarning(message, options);
+  };
+  return { warn, recoveryWarnings };
+}
+
+module.exports = { notPlainFile, backendPort, filesPort, recordArgs, uploadWarnings };

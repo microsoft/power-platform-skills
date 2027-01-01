@@ -183,7 +183,7 @@ function registerPageCases({ run, bytes, text, tick, gate }) {
   // It runs on a host that queues an injected ANSWER (the reference host). A host on disk is injected faults of its volume, not
   // answers: nothing there could make it say conflict where the record does not — the bytes on disk decide — so the case cannot
   // be put to it. Its counterpart for the Node host is the lost-acknowledgement case above (a rename that committed, its reply
-  // lost, then the identical retry kept) and scripts/tests/host-node-records.test.js's lost rename reply.
+  // lost, then the identical retry kept) and scripts/tests/hosts/host-node-records.test.js's lost rename reply.
   run('outcomes by action and state: a replace never conflicts, and an identical retry of a committed create-if-absent is kept', async ({ port, inject }) => {
     const consume = async () => {
       const outcome = port.createExclusive ? await port.createExclusive('receipt/a', bytes('x')) : await port.write('receipt/a', bytes('x'), { ifVersion: null });

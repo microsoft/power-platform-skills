@@ -548,15 +548,15 @@ function composedJson(payload, serialise = JSON.stringify) {
   try { return redactOutput(serialise(value, reading.replacer)); } finally { reading.close(); }
 }
 
-/**
- * A diagnostic the tool composes from another program's or a service's words (pac's, az's, an error's message), cleaned in this order: the tokens this process obtained, read in the ORIGINAL text (a known value is found
- * only where it is whole - taking a URL's query out first would leave a token that was in it as a piece the search no longer sees); then the query of every URL it quotes; then every token shape, and a value it assigns to a credential's name (`client_secret=hunter2`: the form `words`). Applied to the WHOLE
- * text, before it is split into lines or cut: a shape cut in half is no longer a shape. A caller that knows secret values of its own (a redaction it was given) applies it before this.
- * @param {*} text
- * @returns {string}
- */
+// Mask known tokens before stripping URL queries, which could split a token. Then mask token shapes and credential assignments on the whole diagnostic, before any wrapping or truncation.
 function composedText(text) {
   return redactShapes(withoutQueryStrings(redactOutput(String(text))), 'words');
+}
+
+function writeWarning(message, { flush = false } = {}) {
+  const text = `WARNING: ${composedText(message)}\n`;
+  // A create can be killed as soon as it sends. Wait for this pipe write (and earlier queued writes), not merely for write() to accept it.
+  return flush ? new Promise((resolve) => process.stderr.write(text, () => resolve())) : process.stderr.write(text);
 }
 
 /**
@@ -587,6 +587,7 @@ module.exports = {
   diagnosticsWithoutQueryStrings,
   readWholeOnce, composedJson,
   composedText,
+  writeWarning,
   guardShapes,
   installStreamGuard, guardCommand,
   redactFileData,

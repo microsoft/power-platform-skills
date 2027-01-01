@@ -519,6 +519,7 @@ module.exports = {
   readGlobalChoiceOptions,
   optionCastUrl,
   parseOptions,
+  judgeLabel,
   makeChoiceReader,
   makeGlobalChoiceReader,
   memoizeChoiceReader,

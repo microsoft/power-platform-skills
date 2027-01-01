@@ -142,16 +142,16 @@ test('hosting does not offer the data fix: it is a registered mutating operation
   assert.equal(findOperation('data.fix').mutates, true);
 });
 
-// The sample-data operations hand the engine their rows by reference through the host's own port (environment.sampleRows), which no
-// hosted host supplies, and the insert WRITES rows; neither has been verified through a hosted host. Hosting does not offer them: a hosted
-// request is refused by name before any port.
-test('hosting does not offer the sample-data operations: data.add is a registered mutating operation, and both cells are off', () => {
-  for (const id of ['data.plan', 'data.add']) {
-    assert.equal(PROFILES.hosting.operations[id], 'off', id);
-    assert.equal(typeof PROFILES.hosting.reasons[id], 'string', id);
-    assert.deepEqual(codes(decide('hosting', id, spec())), ['NOT_ENABLED_IN_PROFILE'], id);
-    assert.equal(PROFILES.local.operations[id], 'on', id);
-  }
+// The sample-data insert hands the engine its rows by reference through the host's own port (environment.sampleRows), which no hosted host
+// supplies, and WRITES rows: hosting does not offer it, and a hosted request is refused by name before any port. The plan of them is on:
+// a hosted engine's reads the environment and writes nothing, and its rows are in the spec the policy judges.
+test('hosting plans sample data and does not insert it: data.add is a registered mutating operation, and its cell is off', () => {
+  assert.equal(PROFILES.hosting.operations['data.add'], 'off');
+  assert.equal(typeof PROFILES.hosting.reasons['data.add'], 'string');
+  assert.deepEqual(codes(decide('hosting', 'data.add', spec())), ['NOT_ENABLED_IN_PROFILE']);
+  assert.equal(PROFILES.hosting.operations['data.plan'], 'on');
+  assert.equal(decide('hosting', 'data.plan', spec()).allowed, true);
+  for (const id of ['data.plan', 'data.add']) assert.equal(PROFILES.local.operations[id], 'on', id);
   assert.equal(findOperation('data.add').mutates, true);
   assert.equal(findOperation('data.plan').mutates, false);
 });
