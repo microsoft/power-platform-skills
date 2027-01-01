@@ -411,7 +411,7 @@ test('readerFor retains table-level command resolution without a per-control rea
     const { sdk } = recordingSdk((path) => { calls.push(path); return { status: 200, body: { value: rows } }; });
     const read = readerFor(sdk, 'contoso_app', {});
     assert.strictEqual(Object.hasOwn(read, 'commandButtons'), false);
-    assert.deepStrictEqual(await read.commandBar('NEW_O'), rows.length ? rows : false);
-    assert.deepStrictEqual(calls, ["/appactions?$select=appactionid,type,buttonlabeltext,onclickeventjavascriptfunctionname&$filter=contextvalue eq 'new_o'"], 'one read of the command rows, and no metadata');
+    assert.deepStrictEqual(await read.commandBar('NEW_O'), rows.length ? { rows, whole: true } : false);
+    assert.deepStrictEqual(calls, ["/appactions?$select=appactionid,type,buttonlabeltext,onclickeventjavascriptfunctionname&$expand=OnClickEventJavaScriptWebResourceId($select=name)&$filter=contextvalue eq 'new_o'"], 'one read of the command rows, and no metadata');
   }
 });

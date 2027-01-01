@@ -330,12 +330,12 @@
 329 a1 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o2
 330 a1 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62&$top=1 #- o5
 329 a1 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity #- o1
-332 a1 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate #- o1
-332 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate #- o1
+332 a1 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable #- o1
+332 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable #- o1
 333 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml,statecode&$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'&$top=1 #- o1
 331 a1 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq <id>&$top=1 #- o5
 335 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o3
-332 a1 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate #- o1
+332 a1 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable #- o1
 336 a1 GET /uxagentprojects?$select=uxagentprojectid,name #- o2
 335 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #- o5
 338 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml,statecode&$filter=returnedtypecode eq 'contoso_task' and name eq 'Open Tasks'&$top=1 #- o1
@@ -369,7 +369,7 @@
 368 a1 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveFilteredForms(EntityLogicalName=@e,FormType=@t,User=@u)?@e='contoso_task'&@t=2&@u={'@odata.id':'systemusers(<id>)'} #- o1
 366 a1 GET /savedqueries?$select=returnedtypecode&$filter=savedqueryid eq <id>&$top=1 #- o1
 370 a1 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #- o3
-371 a1 GET /appactions?$select=appactionid,type,buttonlabeltext,onclickeventjavascriptfunctionname&$filter=contextvalue eq 'contoso_project' #- o1
+371 a1 GET /appactions?$select=appactionid,type,buttonlabeltext,onclickeventjavascriptfunctionname&$expand=OnClickEventJavaScriptWebResourceId($select=name)&$filter=contextvalue eq 'contoso_project' #- o1
 372 a1 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 #- o2
 367 a1 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute #- o2
 374 a1 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #- o1

@@ -2,10 +2,10 @@
 1 a1 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62&$top=1 #- o1
 0 a1 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity #- o1
 2 a1 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq <id>&$top=1 #- o1
-3 a1 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate #- o1
-3 a1 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate #- o1
+3 a1 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable #- o1
+3 a1 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable #- o1
 4 a1 GET /uxagentprojects?$select=uxagentprojectid,name #- o1
-3 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate #- o1
+3 a1 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable #- o1
 5 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml,statecode&$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'&$top=1 #- o1
 7 a1 GET /webresourceset?$select=content&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 #- o1
 10 a1 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml,statecode&$filter=returnedtypecode eq 'contoso_task' and name eq 'My Open Tasks'&$top=1 #- o1
@@ -53,7 +53,7 @@
 52 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId,IsQuickCreateEnabled #- o1
 53 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId,IsQuickCreateEnabled #- o1
 54 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId,IsQuickCreateEnabled #- o1
-44 a1 GET /appactions?$select=appactionid,type,buttonlabeltext,onclickeventjavascriptfunctionname&$filter=contextvalue eq 'contoso_project' #- o1
+44 a1 GET /appactions?$select=appactionid,type,buttonlabeltext,onclickeventjavascriptfunctionname&$expand=OnClickEventJavaScriptWebResourceId($select=name)&$filter=contextvalue eq 'contoso_project' #- o1
 49 a1 GET /systemforms?$select=formid,isdefault,formxml,formactivationstate&$filter=formid eq <id>&$top=1 #- o4
 50 a1 GET /roles?$select=roleid,description,ismanaged&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id>&$top=5 #- o1
 58 a1 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o1

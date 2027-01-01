@@ -7,13 +7,17 @@
 // neither is a thing that is not there, which its own check has failed. What an answer leaves open is listed as not compared; a reader that was not
 // asked for it (an older one, a test's) leaves the member out, and then nothing is said.
 //
-// Inside a build only what a build leaves as it is is said (buttons, views and forms switched off). The rest that build has just set, and a read right
-// after a publish can still be the old one.
+// Inside a build only what a build never writes is said (a view or a form switched off). The rest that build may have just set, a command bar included, and a
+// read right after a publish can still be the old one.
+//
+// "The next build sets it back" is said only of what its writer writes: which columns, which of their settings and which buttons those are is asked of the
+// rules the writers themselves go by (contract/column-types.js, features/commands/commands-by-entity.js).
 
 const { quickCreateEnabledFor } = require('../contract/app-spec.js');
 const { liveNavEntries } = require('../features/app/sitemap-pages.js');
 const { specSubAreas, specSubAreaTargetKey } = require('../features/app/sitemap-merge.js');
-const { commandsByEntity } = require('../features/commands/commands-by-entity.js');
+const { commandsByEntity, callsScript, childrenMade } = require('../features/commands/commands-by-entity.js');
+const { columnsWithLevel, requiredLevelOf, buildableColumns, statedPermissions } = require('../contract/column-types.js');
 const { isManagedEntity } = require('../contract/command-reconcile.js');
 const { readXmlElements } = require('../codec/strict-xml.js');
 
@@ -23,32 +27,46 @@ const SETS_BACK = 'the next build sets it back';
 const list = (names) => names.map((name) => `'${name}'`).join(', ');
 
 // What one pass has read, kept as it is answered (verify-spec.js hands it to the families as `ctx.seen`).
-//   columns, bars, quickCreate   by table: its columns, its command rows (an array, or `true` where the reader only says that there are some), its flag
+//   columns, bars, quickCreate   by table: its columns, its command rows ({ rows, whole }, or `true` where the reader only says that there are some), its flag
 //   views, forms                 each { entity, name, active, xml?, form? }; `active` is the row's own number
 //   roles                        persona name -> its role's row; sitemap: the app's navigation XML
 const createSeen = () => ({ columns: new Map(), bars: new Map(), quickCreate: new Map(), views: [], forms: [], roles: new Map(), sitemap: undefined });
 
-// Each button with a script of the spec, flyout children included.
-const buttonsOf = (commands) => commands.flatMap((c) => [...(c && c.library && c.function ? [c] : []), ...buttonsOf((c && Array.isArray(c.children) && c.children) || [])]);
+// Each button with a script that a build makes of the spec, those of a flyout included.
+const buttonsOf = (commands) => commands.flatMap((c) => [...(callsScript(c) ? [c] : []), ...buttonsOf(childrenMade(c) || [])]);
+const buttons = (n) => `${n} button${n === 1 ? '' : 's'}`;
 
-// A button is known by the function it calls: its caption can be renamed or translated. So a function that fewer buttons call than the spec has is
-// missing one, and the caption only says what that button does now.
+// A button is known by the function it calls, and the script file that has it: its caption can be renamed or translated. So a function that fewer buttons
+// call than the spec has is missing one. Which one is known only where the spec has a single button for it; otherwise the numbers are said and none is named.
+// `OnClickEventJavaScriptWebResourceId` is the script file's row; a row without it says nothing about the file.
 function buttonWarnings(spec, seen, warn, open) {
   for (const [entity, commands] of Object.entries(commandsByEntity(spec))) {
-    const rows = seen.bars.get(entity);
-    if (!Array.isArray(rows)) continue;
+    const bar = seen.bars.get(entity);
     const wanted = buttonsOf(commands);
-    if (wanted.length && rows.some((row) => !row || row.type === undefined || row.onclickeventjavascriptfunctionname === undefined)) { open(`command-button:${entity}`, 'its buttons could not be read in full'); continue; }
+    if (!bar || !Array.isArray(bar.rows) || !wanted.length) continue;
+    const { rows, whole } = bar;
+    if (!whole || rows.some((row) => !row || row.type === undefined || row.onclickeventjavascriptfunctionname === undefined)) { open(`command-button:${entity}`, 'its buttons could not be read in full'); continue; }
     const does = isManagedEntity(commands) ? 'a build adds a button with a key that it has not made yet, and stops on one that was taken away' : 'a build does not change a command bar that is there: add or correct the button in Power Apps';
-    for (const fn of new Set(wanted.map((c) => c.function))) {
-      const asked = wanted.filter((c) => c.function === fn);
-      const calls = rows.filter((row) => row.onclickeventjavascriptfunctionname === fn).length;
-      if (calls >= asked.length) continue;
-      for (const c of asked.slice(calls)) {
-        const other = rows.find((row) => row.onclickeventjavascriptfunctionname && row.onclickeventjavascriptfunctionname !== fn && lc(row.buttonlabeltext) === lc(typeof c.label === 'string' ? c.label : ''));
-        const label = typeof c.label === 'string' ? c.label : fn;
-        warn('command-button', `${entity}.${label}`, other ? `it calls ${other.onclickeventjavascriptfunctionname}, and the App Spec has ${fn}; ${does}` : `no button calls ${fn}; ${does}`);
+    const fileOf = (row) => row.OnClickEventJavaScriptWebResourceId && row.OnClickEventJavaScriptWebResourceId.name;
+    const calling = (c) => rows.filter((row) => row.onclickeventjavascriptfunctionname === c.function);
+    const fromFile = (c) => calling(c).filter((row) => !fileOf(row) || lc(fileOf(row)) === lc(c.library));
+    const script = (c) => JSON.stringify([c.function, lc(c.library)]);
+    for (const key of new Set(wanted.map(script))) {
+      const asked = wanted.filter((c) => script(c) === key);
+      const [c] = asked;
+      const has = fromFile(c).length;
+      if (has >= asked.length) continue;
+      if (asked.length > 1) {
+        warn('command-button', `${entity}.${c.function}`, `${has ? buttons(has) : 'no button'} of the command bar ${has > 1 ? 'call' : 'calls'} it, and the App Spec has ${buttons(asked.length)}; ${does}`);
+        continue;
       }
+      // The button with this caption, where there is exactly one and no other button of the spec is meant by it.
+      const label = typeof c.label === 'string' ? c.label : null;
+      const alike = label === null ? [] : rows.filter((row) => row.onclickeventjavascriptfunctionname && lc(row.buttonlabeltext) === lc(label));
+      const other = alike.length === 1 && !wanted.some((w) => w.function === alike[0].onclickeventjavascriptfunctionname) ? alike[0].onclickeventjavascriptfunctionname : null;
+      const [elsewhere] = calling(c).filter((row) => !wanted.some((w) => w.function === c.function && lc(w.library) === lc(fileOf(row)))).map(fileOf);
+      warn('command-button', `${entity}.${label === null ? c.function : label}`, elsewhere ? `the button that calls ${c.function} takes it from ${elsewhere}, and the App Spec from ${c.library}; ${does}`
+        : other ? `it calls ${other}, and the App Spec has ${c.function}; ${does}` : `no button calls ${c.function}; ${does}`);
     }
   }
 }
@@ -69,6 +87,8 @@ function activeWarnings(seen, warn, open) {
 // Who a form is offered to, from the element the build writes it to, e.g.
 //   <form>...<DisplayConditions Order="0" FallbackForm="true"><Role Id="{1111...}" /></DisplayConditions></form>     these roles
 //   <form>...<DisplayConditions FallbackForm="true"><Everyone /></DisplayConditions></form>, or no such element      every role
+// An XML boolean is true, false, 1 or 0 (https://www.w3.org/TR/xmlschema-2/#boolean); what else `FallbackForm` may hold says neither.
+const XML_BOOLEAN = { true: true, 1: true, false: false, 0: false };
 function offeredTo(xml) {
   const read = readXmlElements(xml, (name) => name === 'DisplayConditions' || name === 'Role' || name === 'Everyone');
   if (!read.ok) return null;
@@ -92,7 +112,11 @@ function roleWarnings(seen, warn, open) {
       const without = (asked.personas || []).filter((p) => { const role = seen.roles.get(lc(p).trim()); return role && role.roleid && !offered.roles.has(guid(role.roleid)); });
       if (without.length) said.push(`users with the role ${list(without)} are not offered the form`);
     }
-    if (asked.fallbackForm !== undefined && offered.fallback !== undefined && (lc(offered.fallback) === 'true') !== asked.fallbackForm) said.push(`the form is ${asked.fallbackForm ? 'not ' : ''}the fallback for users without a role of their own form`);
+    if (asked.fallbackForm !== undefined && offered.fallback !== undefined) {
+      const fallback = Object.hasOwn(XML_BOOLEAN, lc(offered.fallback)) ? XML_BOOLEAN[lc(offered.fallback)] : null;
+      if (fallback === null) open(`form-roles:${at}`, 'whether it is the fallback form could not be read');
+      else if (fallback !== asked.fallbackForm) said.push(`the form is ${asked.fallbackForm ? 'not ' : ''}the fallback for users without a role of their own form`);
+    }
     if (said.length) warn('form-roles', at, `${said.join('; ')}; ${SETS_BACK}`);
   }
 }
@@ -109,35 +133,43 @@ function linkWarnings(spec, seen, warn, open) {
   }
 }
 
-const REQUIRED = { ApplicationRequired: 'required', Recommended: 'recommended', None: 'not required' };
-// Not for a value an older spec may hold and no level is (`"true"`): validation says what to do about that.
-const wantedLevel = (required) => ({ true: 'ApplicationRequired', false: 'None' }[typeof required === 'boolean' ? required : undefined] || (required === 'recommended' ? 'Recommended' : null));
+const LEVELS = { ApplicationRequired: 'required', Recommended: 'recommended', None: 'not required' };
+const ALLOWS = { isValidForCreate: 'create', isValidForRead: 'read', isValidForUpdate: 'update' };
 function tableWarnings(spec, seen, warn, open) {
   for (const table of spec.entities || []) {
     const entity = lc(table.schemaName);
     if (quickCreateEnabledFor(spec, table) && seen.quickCreate.has(entity)) {
       const on = seen.quickCreate.get(entity);
-      if (on === false) warn('quick-create', table.schemaName, 'quick create is off for this table, so its quick create form is not offered; the next build switches it on');
+      if (on === false) warn('quick-create', table.schemaName, 'quick create is off for this table, and the App Spec has it on; the next build switches it on');
       else if (on !== true) open(`quick-create:${table.schemaName}`, 'whether it is on could not be read');
     }
     const live = new Map((seen.columns.get(entity) || []).filter((c) => c && typeof c === 'object').map((c) => [lc(c.logicalName), c]));
-    for (const c of table.columns || []) {
-      const row = live.get(lc(c && c.schemaName));
-      if (!row || c.type === 'Customer') continue; // no definition of a Customer column can be changed (entity-provision.js)
+    // The column as it is there, unless no build can change it: a Customer column (the SDK refuses any change to one), and one a solution has locked.
+    const changeable = (c) => { const row = live.get(lc(c.schemaName)); return row && c.type !== 'Customer' && row.customizable !== false ? row : null; };
+    for (const c of columnsWithLevel(table)) {
+      const row = changeable(c);
+      // Not for a value an older spec may hold and no level is (`"true"`): validation says what to do about that.
+      if (!row || row.requiredLevel === undefined || (typeof c.required !== 'boolean' && c.required !== 'recommended')) continue;
       const at = `${table.schemaName}.${c.schemaName}`;
+      const level = row.requiredLevel && row.requiredLevel.Value;
+      if (typeof level !== 'string') open(`column-required:${at}`, 'its required level could not be read');
       // A level the platform holds (SystemRequired), or a solution does (CanBeChanged false), is not a maker's and no build changes it.
-      if (wantedLevel(c.required) && row.requiredLevel !== undefined) {
-        const level = row.requiredLevel && row.requiredLevel.Value;
-        if (typeof level !== 'string') open(`column-required:${at}`, 'its required level could not be read');
-        else if (REQUIRED[level] && level !== wantedLevel(c.required) && row.requiredLevel.CanBeChanged !== false) warn('column-required', at, `it is ${REQUIRED[level]}, and the App Spec has ${REQUIRED[wantedLevel(c.required)]}; ${SETS_BACK}`);
-      }
+      else if (LEVELS[level] && level !== requiredLevelOf(c) && row.requiredLevel.CanBeChanged !== false) warn('column-required', at, `it is ${LEVELS[level]}, and the App Spec has ${LEVELS[requiredLevelOf(c)]}; ${SETS_BACK}`);
+    }
+    for (const c of buildableColumns(table)) {
+      const row = c.schemaName && changeable(c);
+      if (!row) continue;
+      const at = `${table.schemaName}.${c.schemaName}`;
       const off = [];
-      for (const [flag, verb] of [['isValidForCreate', 'create'], ['isValidForRead', 'read'], ['isValidForUpdate', 'update']]) {
-        if (c[flag] === undefined || row[flag] === undefined) continue;
+      for (const [flag, stated] of Object.entries(statedPermissions(c))) {
+        const verb = ALLOWS[flag];
+        if (row[flag] === undefined) continue;
         if (typeof row[flag] !== 'boolean') open(`column-allowed:${at}`, `whether ${verb} is allowed could not be read`);
-        else if (row[flag] !== c[flag]) off.push(row[flag] ? `${verb} is allowed, and the App Spec does not allow it` : `${verb} is not allowed, and the App Spec allows it`);
+        else if (row[flag] !== stated) off.push(row[flag] ? `${verb} is allowed, and the App Spec does not allow it` : `${verb} is not allowed, and the App Spec allows it`);
       }
-      if (off.length) warn('column-allowed', at, `${off.join('; ')}; ${SETS_BACK}`);
+      if (!off.length) continue;
+      if (row.customizable === null) open(`column-allowed:${at}`, 'whether a build may change the column could not be read');
+      else warn('column-allowed', at, `${off.join('; ')}; ${SETS_BACK}`);
     }
   }
 }
@@ -151,7 +183,7 @@ function settingChecks(spec, seen, { insideBuild } = {}) {
   const unverified = [];
   const warn = (kind, name, warning) => checks.push({ kind, name, present: true, detail: '', warning });
   const open = (what, why) => unverified.push(`${what} (not compared: ${why})`);
-  buttonWarnings(spec, seen, warn, open);
+  if (!insideBuild) buttonWarnings(spec, seen, warn, open);
   activeWarnings(seen, warn, open);
   if (!insideBuild) {
     roleWarnings(seen, warn, open);

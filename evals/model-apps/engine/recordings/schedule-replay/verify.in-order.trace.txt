@@ -3,12 +3,12 @@ s1 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayNa
   <- s1 200 #a1d732ab3733
 s2 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
   <- s2 200 #60a1c2a8c093
-s3 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate #-
-s4 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate #-
-s5 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate #-
-  <- s3 200 #8c1f13b37767
-  <- s4 200 #fe03973126c4
-  <- s5 200 #7f58420e82f0
+s3 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable #-
+s4 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable #-
+s5 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable #-
+  <- s3 200 #d067f23685ca
+  <- s4 200 #3b5c0fa94801
+  <- s5 200 #edfad2e2c41a
 s6 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 62&$top=1 #-
   <- s6 200 #30e196ec0a16
 s7 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
@@ -84,10 +84,10 @@ s41 GET /systemforms?$select=formid,isdefault,formxml,formactivationstate&$filte
 s42 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 #-
   <- s42 200 #ac76f88f52f4
 s43 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #-
-s44 GET /appactions?$select=appactionid,type,buttonlabeltext,onclickeventjavascriptfunctionname&$filter=contextvalue eq 'contoso_project' #-
+s44 GET /appactions?$select=appactionid,type,buttonlabeltext,onclickeventjavascriptfunctionname&$expand=OnClickEventJavaScriptWebResourceId($select=name)&$filter=contextvalue eq 'contoso_project' #-
   <- s43 200 #ce14ac1f68c1
 s45 GET /systemforms?$select=formid,isdefault,formxml,formactivationstate&$filter=formid eq c9a1f4f1-eaa8-4473-845b-12643ae8883a&$top=1 #-
-  <- s44 200 #081c10567e86
+  <- s44 200 #ba52a8260130
   <- s45 200 #04ef8ec43d93
 s46 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 #-
 s47 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 #-
@@ -100,22 +100,22 @@ s49 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_valu
 s50 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 1 #-
   <- s50 200 #0e475bb7e37c
 s51 GET /roles?$select=roleid,description,ismanaged&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002&$top=5 #-
-  <- s51 200 #733f1ab8a354
 s52 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId,IsQuickCreateEnabled #-
+  <- s51 200 #733f1ab8a354
   <- s52 200 #4405f269ec22
 s53 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
 s54 GET /roles?$select=roleid,name&$filter=name eq 'Basic User' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002&$top=5 #-
 s55 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId,IsQuickCreateEnabled #-
 s56 GET /systemforms?$select=formid,formxml&$filter=formid eq f66cab58-b9f8-44a5-8d96-043d2288e912&$top=1 #-
   <- s53 200 #ea20d044aee8
-  <- s54 200 #284cce41c7b3
   <- s55 200 #5bd88d1d82a2
+  <- s54 200 #284cce41c7b3
   <- s56 200 #e92eade1ddb8
-s57 GET /appmodules(bb7cadaa-4a1b-45ce-a8a4-f0c45e654339)/appmoduleroles_association?$select=roleid #-
-s58 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId,IsQuickCreateEnabled #-
+s57 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId,IsQuickCreateEnabled #-
+s58 GET /appmodules(bb7cadaa-4a1b-45ce-a8a4-f0c45e654339)/appmoduleroles_association?$select=roleid #-
 s59 GET /systemforms(f66cab58-b9f8-44a5-8d96-043d2288e912)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml #-
-  <- s58 200 #a1a2a87fdee2
-  <- s57 200 #c3714a65c7d9
+  <- s57 200 #a1a2a87fdee2
+  <- s58 200 #c3714a65c7d9
 s60 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq 11111111-0000-4000-8000-000000000007 #-
   <- s59 200 #b1515f779869
   <- s60 200 #f8dd8c28a9d6
@@ -124,11 +124,11 @@ s61 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId,IsQuickCrea
 s62 GET /savedqueryvisualizations?$select=primaryentitytypecode&$filter=savedqueryvisualizationid eq bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c&$top=1 #-
   <- s62 200 #eb9f0c5a6f41
 s63 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq 80363cdb-4967-4dad-93d7-80ff364b72ba #-
-s64 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privileges #-
-s65 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId,IsQuickCreateEnabled #-
+s64 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId,IsQuickCreateEnabled #-
+s65 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privileges #-
+  <- s64 404 #69cf9ede0449
   <- s63 200 #d76ca3515885
-  <- s64 200 #e948d44babb9
-  <- s65 404 #69cf9ede0449
+  <- s65 200 #e948d44babb9
 s66 GET /savedqueries?$select=returnedtypecode&$filter=savedqueryid eq f7feffe8-eee3-4d98-b2dd-6cb79bed48f6&$top=1 #-
   <- s66 200 #7731572534c1
 s67 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges #-

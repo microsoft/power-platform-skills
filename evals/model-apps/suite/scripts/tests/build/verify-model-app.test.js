@@ -25,7 +25,7 @@ const columnsClient = (names, { onRead = () => {} } = {}) => ({
   get: async (path) => {
     const table = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\/Attributes\?/.exec(path);
     if (table) onRead(table[1]);
-    return { status: 200, headers: {}, body: { value: table ? names.map((LogicalName) => ({ LogicalName, AttributeType: 'String', RequiredLevel: { Value: 'Recommended', CanBeChanged: true }, IsValidForCreate: true, IsValidForRead: true, IsValidForUpdate: true })) : [] } };
+    return { status: 200, headers: {}, body: { value: table ? names.map((LogicalName) => ({ LogicalName, AttributeType: 'String', RequiredLevel: { Value: LogicalName === 'new_name' ? 'None' : 'Recommended', CanBeChanged: true }, IsValidForCreate: true, IsValidForRead: true, IsValidForUpdate: true })) : [] } };
   },
 });
 
@@ -193,12 +193,12 @@ test('readerFor base readers normalize exact identities for tables, relationship
   assert.deepStrictEqual(await reader.findTable('NEW_ACCOUNT'), { logicalName: 'NEW_ACCOUNT' });
   assert.deepStrictEqual(await reader.findColumns('new_account'), [{
     logicalName: 'new_account_name', schemaName: 'new_account_name', displayName: '', attributeType: 'Unknown', isCustom: false,
-    requiredLevel: { Value: 'None' }, isValidForCreate: null, isValidForRead: null, isValidForUpdate: null,
+    requiredLevel: { Value: 'None' }, isValidForCreate: null, isValidForRead: null, isValidForUpdate: null, customizable: null,
   }]);
   const relRows = await reader.entityRelationships('NEW_CHILD');
   assert.deepStrictEqual(relRows.map((r) => r.schemaName), ['new_Parent_Child', 'new_lower', 'new_named']);
   assert.strictEqual(relRows[0].referencingEntity, 'new_child', 'the queried table is the referencing end of a ManyToOne row');
-  assert.deepStrictEqual(await reader.commandBar('NEW_ACCOUNT'), [{ appactionid: 'cmd-1', type: 0 }]);
+  assert.deepStrictEqual(await reader.commandBar('NEW_ACCOUNT'), { rows: [{ appactionid: 'cmd-1', type: 0 }], whole: true });
   assert.strictEqual(await reader.commandBar('new_child'), false, 'a table without a command row has no command bar');
   assert.deepStrictEqual(await reader.retrieveSetting('NLGridSearchSetting'), { value: '2' });
   assert.ok(calls.some((c) => c.method === 'findTables'));

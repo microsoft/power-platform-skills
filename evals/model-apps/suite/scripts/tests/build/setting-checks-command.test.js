@@ -33,7 +33,8 @@ const escalate = (org) => rows(org, 'appactions').find((r) => r.data.onclickeven
 const attribute = (org, name) => org.metadata.tables.get('contoso_project').Attributes.get(name);
 // `stays`: a build leaves it. `asks`: the next build needs the maker's word for it.
 const CHANGES = {
-  'a button was taken away': { change: (org) => org.rowsOf('appactions').delete(escalate(org).id), says: /^command-button:contoso_project\.\w+ \(no button calls /, stays: true },
+  // Two buttons of this app call the one function: the numbers are said, and no button is named.
+  'a button was taken away': { change: (org) => org.rowsOf('appactions').delete(escalate(org).id), says: /^command-button:contoso_project\.Project\.escalate \(1 button of the command bar calls it, and the App Spec has 2 buttons; /, stays: true, late: true },
   'a view was switched off': { change: (org) => inBoth(view(org), (d) => Object.assign(d, { statecode: 1, statuscode: 2 })), says: /^view-active:contoso_project\.Open Projects \(the view is switched off/, stays: true },
   'a form was switched off': { change: (org) => inBoth(form(org), (d) => { d.formactivationstate = 0; }), says: /^form-active:contoso_project\.Project \(the form is switched off/, stays: true },
   'a form was given to everyone': { change: (org) => inBoth(form(org), (d) => { d.formxml = d.formxml.replace(/<DisplayConditions[\s\S]*?<\/DisplayConditions>/i, ''); }), says: /^form-roles:contoso_project\.Project \(the form is offered to everyone, and the App Spec offers it to 'Kitchen Planner'/ },
@@ -65,10 +66,13 @@ async function verifyCommand(harness, org, spec) {
 }
 const builtApp = async (spec) => {
   const org = createLifecycleOrg();
+  // `meet` answers a request before the environment does, where a test sets it.
+  const tap = { real: org.request, meet: async () => null };
+  org.request = async (req) => (await tap.meet(req)) || tap.real(req);
   const harness = createLifecycleHarness(org, path.join(makeTempDir('setting-checks-'), 'a'));
   const { result } = await harness.build(spec);
   assert.equal(result.ok, true, result.error);
-  return { org, harness, first: result };
+  return { org, harness, first: result, tap };
 };
 
 test('the verify command says nothing of an app that is as it was built, and asks as often as before', { timeout: 120000 }, async () => {
@@ -102,9 +106,80 @@ for (const [what, { change, says, stays, asks }] of Object.entries(CHANGES)) {
   });
 }
 
-test('the build command says of these only what it leaves as it is: what it has just set can still be read from before', { timeout: 300000 }, async (t) => {
+// What a build never writes, and what an answer leaves open: two builds change nothing of it, and verify promises nothing about it.
+//   change(org)   made after the build; meet(req)  an answer given before the environment's own
+const ofBar = (req) => /\/appactions\?/.test(req.url) && /contextvalue/.test(decodeURIComponent(req.url));
+const json = (body, statusCode = 200) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const NO_ACCESS = json({ error: { code: '0x80040220', message: 'No access.' } }, 403);
+const more = (org) => `${org.origin}/api/data/v9.0/appactions?$skiptoken=p1`;
+const inner = async (org, real, req, edit) => { const answer = await real(req); const body = JSON.parse(String(answer.body)); edit(body); return json(body); };
+const LEFT_ALONE = {
+  'settings stated for a lookup, which comes from its relationship': {
+    spec: (s) => s.entities.find((e) => e.schemaName === 'contoso_task').columns.push({ schemaName: 'contoso_ProjectId', type: 'Lookup', required: true, isValidForUpdate: false }),
+  },
+  'a permission of a column that a solution has locked': {
+    change: (org) => Object.assign(attribute(org, 'contoso_rate'), { IsValidForUpdate: true, IsCustomizable: { Value: false, CanBeChanged: false } }),
+  },
+  'children of a plain button, which make no button': {
+    spec: (s) => Object.assign(s.commands[0], { children: [{ label: 'Ghost', library: 'contoso_project.js', function: 'Project.ghost' }] }),
+  },
+  'a fallback form written as 1': { change: (org) => inBoth(form(org), (d) => { d.formxml = d.formxml.replace(/FallbackForm="true"/i, 'FallbackForm="1"'); }) },
+  'a command bar of more than one page, its second refused': {
+    meet: (org, real, req) => (ofBar(req) ? inner(org, real, req, (body) => { body.value.length = 1; body['@odata.nextLink'] = more(org); }) : /skiptoken=p1/.test(req.url) ? NO_ACCESS : null),
+    open: ['command-button:contoso_project (not compared: its buttons could not be read in full)'], more: 1,
+  },
+};
+for (const [what, { spec: add = () => {}, change = () => {}, meet, open = [], more: pages = 0 }] of Object.entries(LEFT_ALONE)) {
+  test(`the verify command: ${what}: no warning and no failure, after a second build too`, { timeout: 120000 }, async () => {
+    const spec = appSpec();
+    add(spec);
+    const { org, harness, tap } = await builtApp(spec);
+    const again = await harness.build(spec);
+    assert.equal(again.result.ok, true, again.result.error);
+    change(org);
+    if (meet) tap.meet = async (req) => meet(org, tap.real, req);
+    const report = await verifyCommand(harness, org, spec);
+    assert.deepEqual([report.ok, report.said, report.open], [true, [], open], report.text);
+    if (!meet) assert.equal(report.reads, READS + pages);
+  });
+}
+
+test('the verify command: a list of columns that is not whole, or has an error beside it, proves nothing and is said as the SDK says it', { timeout: 120000 }, async () => {
   const spec = appSpec();
-  for (const [what, { change, says, stays }] of Object.entries(CHANGES)) {
+  const { org, harness, tap } = await builtApp(spec);
+  for (const [part, words] of [[{ '@Microsoft.Dynamics.CRM.morerecords': true }, /a page that says more rows exist .* refusing to return partial results/], [{ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, /a page with an error beside its rows; refusing to return partial results/]]) {
+    tap.meet = async (req) => (/Attributes\?\$select=[^&]*IsCustomAttribute/.test(decodeURIComponent(req.url)) && /contoso_project/.test(req.url) ? inner(org, tap.real, req, (body) => Object.assign(body, part)) : null);
+    await assert.rejects(verifyCommand(harness, org, spec), words);
+  }
+});
+
+test('the verify command: quick create stated for a table without such a form is said of the table\'s switch', { timeout: 120000 }, async () => {
+  const spec = appSpec();
+  spec.entities.find((e) => e.schemaName === 'contoso_tag').quickCreate = true;
+  const { org, harness } = await builtApp(spec);
+  org.metadata.tables.get('contoso_tag').IsQuickCreateEnabled = false;
+  const { said } = await verifyCommand(harness, org, spec);
+  assert.deepEqual(said, ['quick-create:contoso_tag (quick create is off for this table, and the App Spec has it on; the next build switches it on)']);
+});
+
+test('the verify command: the level of the primary column, and a button of another script file', { timeout: 120000 }, async () => {
+  const spec = appSpec();
+  spec.entities[0].primaryAttribute.required = true;
+  spec.commands.length = 1;
+  const { org, harness } = await builtApp(spec);
+  assert.deepEqual((await verifyCommand(harness, org, spec)).said, []);
+  attribute(org, spec.entities[0].primaryAttribute.schemaName.toLowerCase()).RequiredLevel.Value = 'None';
+  escalate(org).data._onclickeventjavascriptwebresourceid_value = rows(org, 'webresourceset').find((r) => r.data.name === 'contoso_projecticon.svg').id;
+  const { said } = await verifyCommand(harness, org, spec);
+  assert.equal(said.length, 2, said.join('\n'));
+  assert.match(said.join('\n'), /column-required:contoso_project\.\w+ \(it is not required, and the App Spec has required; the next build sets it back\)/);
+  assert.match(said.join('\n'), /\(the button that calls Project\.escalate takes it from contoso_projecticon\.svg, and the App Spec from contoso_project\.js; a build does not change/);
+});
+
+// `late`: a build may have made it itself, and a read right after the publish can still be the old one.
+test('the build command says of these only what it never writes: what it has just set or made can still be read from before', { timeout: 300000 }, async (t) => {
+  const spec = appSpec();
+  for (const [what, { change, says, stays, late }] of Object.entries(CHANGES)) {
     const org = createLifecycleOrg({ origin: ENVIRONMENT });
     let done = false;
     // At the first publish after the roles of the form are written: the last thing of these the build sets.
@@ -116,7 +191,7 @@ test('the build command says of these only what it leaves as it is: what it has 
     assert.equal(done, true, what);
     assert.equal(settled.exitCode, 0, `${what}: ${run.cli.stderrText()}`);
     const said = (run.printed.payload.verify.warnings || []).filter((line) => WARNINGS.test(line));
-    assert.equal(said.length, stays ? 1 : 0, `${what}: ${said.join()}`);
-    if (stays) assert.match(said[0], says);
+    assert.equal(said.length, stays && !late ? 1 : 0, `${what}: ${said.join()}`);
+    if (stays && !late) assert.match(said[0], says);
   }
 });

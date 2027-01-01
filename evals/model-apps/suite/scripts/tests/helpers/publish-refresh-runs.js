@@ -102,10 +102,29 @@ const elide = (text) => String(text).replace(GUID, 'G');
 // The lookup of a chart by its name also asks for the chart's published description, which the builds the recordings were made on did not
 // (engine/build/writer/charts.js findDescribedChart): the same one request, so it is compared as they sent it.
 const CHART_LOOKUP = '/savedqueryvisualizations?$select=savedqueryvisualizationid';
-const asRecorded = (where) => String(where).replace(`${CHART_LOOKUP},description&`, () => `${CHART_LOOKUP}&`);
+// The verify at the end of these builds asks for more columns in the reads it always made (engine/verify/setting-reads.js, verify-reader.js, view-checks.js),
+// and for every command row of a table instead of the first. Each is the same one request, at the same place, with the same credential: these exact
+// texts, and no others, are compared as the recorded builds sent them.
+const TABLE = "/EntityDefinitions(LogicalName='";
+const WIDER_READS = [
+  [`')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable`, `')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute`],
+  [`')?$select=MetadataId,IsQuickCreateEnabled`, `')?$select=MetadataId`],
+];
+const WIDER_LISTS = [
+  ['/savedqueries?$select=savedqueryid,layoutxml,fetchxml,statecode&', '/savedqueries?$select=savedqueryid,layoutxml,fetchxml&'],
+  ['/systemforms?$select=formid,isdefault,formxml,formactivationstate&', '/systemforms?$select=formid,isdefault,formxml&'],
+];
+const COMMANDS = '/appactions?$select=appactionid,type,buttonlabeltext,onclickeventjavascriptfunctionname&$expand=OnClickEventJavaScriptWebResourceId($select=name)&';
+function narrower(where) {
+  for (const [now, then] of WIDER_READS) if (where.startsWith(TABLE) && where.endsWith(now)) return where.slice(0, -now.length) + then;
+  for (const [now, then] of WIDER_LISTS) if (where.startsWith(now)) return then + where.slice(now.length);
+  return where.startsWith(COMMANDS) ? `/appactions?$select=appactionid,buttonlabeltext&${where.slice(COMMANDS.length)}&$top=1` : where;
+}
+const asRecorded = (where) => narrower(String(where)).replace(`${CHART_LOOKUP},description&`, () => `${CHART_LOOKUP}&`);
 // A build that gives roles access to tables reads those tables' ids once when the grants end (engine/build/writer/grant-recreated.js), which the
 // builds the recordings were made on did not: that one read is left out, and a second would be compared.
 const TABLE_IDS = /^\/EntityDefinitions\?\$select=LogicalName,MetadataId&\$filter=/;
+const asRecordedLine = (line) => String(line).replace(/^(wire|try) GET (.*)$/, (_, how, where) => `${how} GET ${narrower(where)}`); // the verify's reads in a trace
 const isTableIdsLine = (line) => { const m = /^\w+ GET (.*)$/.exec(line); return !!m && TABLE_IDS.test(m[1]); }; // the same read in a trace: `wire GET <where>`
 function sinceRecorded(sent) {
   const at = sent.findIndex((r) => r.method === 'GET' && TABLE_IDS.test(r.where));
@@ -617,7 +636,7 @@ function reconciledView(run) {
     buildWaits: run.buildWaits,
     requests: { count: run.requests.length, sha256: digest(run.requests) },
     warnings: run.warnings.map(listed).sort(),
-    afterRefusal: refused < 0 ? null : run.trace.slice(refused).filter((line) => !isTableIdsLine(line)).map((line) => reconciledLine(listed(byTable(line)))).sort(),
+    afterRefusal: refused < 0 ? null : run.trace.slice(refused).filter((line) => !isTableIdsLine(line)).map((line) => reconciledLine(listed(byTable(asRecordedLine(line))))).sort(),
     sdkTargets: [...run.sdkTargets].sort(),
     ended: run.ended,
   };
