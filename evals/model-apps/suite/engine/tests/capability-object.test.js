@@ -6,7 +6,7 @@
 //   - with each declared member removed, one at a time, it is refused by that member's name before any effect: CAPABILITY_UNAVAILABLE
 //     with details.capability for a port or the delegates, SERVICE_UNAVAILABLE with details.service for `url` (the URL service) and
 //     `pluginVersion` (the `facts` service), and the trail of port reads is empty.
-// The native operations (app.read, app.teardown.plan and, on a hosted engine, data.plan) take their ports with each call (hooks.invocation,
+// The native operations (app.read, app.teardown.plan and, on a hosted engine, data.plan and app.list) take their ports with each call (hooks.invocation,
 // native-views.js), so only their services are composed: those rows are pinned here, their per-call ports in the native-views tests. What
 // the engine can know when it is made it holds describe() to: a native operation is offered, marked `native`, exactly where its services are.
 // Also pinned: each member is read once, by name, at composition, and no run reads the host's object again; an unnamed member is
@@ -25,7 +25,7 @@ const { policyOnlyIn } = require('../../../../../plugins/model-apps/engine/contr
 const { SERVICES } = require('./helpers/node-url-facts.js');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 
-const { ENV, SPEC, INPUTS } = require('./helpers/catalogue-inputs.js');
+const { ENV, SPEC, INPUTS, HOSTED_INPUTS } = require('./helpers/catalogue-inputs.js');
 
 // What a run needs, as capability-object members: its ports (and the delegates), and its services by the member that carries each.
 const SERVICE_MEMBER = { url: 'url', facts: 'pluginVersion' };
@@ -79,8 +79,8 @@ const ROWS = [];
 const offered = (profile, op, input) => !policyOnlyIn(profile).includes(op.id) && [op.id, ...(op.variants || []).filter((v) => v.applies(input)).map((v) => v.id)]
   .every((id) => PROFILES[profile].operations[id] === 'on');
 for (const op of OPERATIONS) {
-  for (const input of INPUTS[op.id]) {
-    for (const profile of ['local', 'hosting'].filter((p) => offered(p, op, input))) ROWS.push({ op: runs(profile, op), input, profile });
+  for (const [profile, inputs] of [['local', INPUTS], ['hosting', HOSTED_INPUTS]]) {
+    for (const input of inputs[op.id].filter((given) => offered(profile, op, given))) ROWS.push({ op: runs(profile, op), input, profile });
   }
 }
 

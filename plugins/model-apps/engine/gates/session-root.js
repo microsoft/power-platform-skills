@@ -74,7 +74,7 @@ const { takeClock } = require('../ports/clock.js');
 const { missingAtAdmission } = require('../ports/requirements.js');
 const { guardWorkspaceStorage } = require('../transport/workspace-storage-guard.js');
 const { createReadPolicy, signingOf } = require('../transport/read-policy.js');
-const { createCheckedTransport, readOnlyFacade, OPERATION_SURFACES, THEMED_READ_SURFACE, MANAGED_READ_SURFACE, SESSION_CLOSED, recordOf } = require('../transport/read-only-session.js');
+const { createCheckedTransport, readOnlyFacade, DATA_PLAN_SURFACE, OPERATION_SURFACES, THEMED_READ_SURFACE, MANAGED_READ_SURFACE, SESSION_CLOSED, recordOf } = require('../transport/read-only-session.js');
 const { admitDeclaration, SESSION_ROOT_CODES: CODES } = require('./session-admission.js');
 const { createGateRun } = require('./gate-run.js');
 const { callEntryOf } = require('../context/scope-lineage.js'); // given to the SDK below: its clients are this run's
@@ -146,7 +146,7 @@ function readPrepared(answer) {
  * @param {number} parts.drainMs     how long a drain may wait, per wait
  * @param {'local' | 'hosting'} parts.profile the host's profile
  * @param {ReadonlyArray<object>} parts.offers what the host offers (capabilities.js `composeHost(ports).offers`, and the sdk)
- * @param {'app.read' | 'app.teardown.plan' | 'data.plan'} [parts.operation] the one operation it runs (default app.read): its policy and surface; `parts.reads`, what a data.plan's may read
+ * @param {'app.read' | 'app.teardown.plan' | 'data.plan' | 'app.list'} [parts.operation] the one operation it runs (default app.read): its policy and surface; `parts.reads`, what a hosted form's (transport/hosted-reads.js) may read
  * @param {string} [parts.boundApp]  the app the host opened the run for: read only by a surface that measures a lookup of it (teardown preview)
  * @returns {{ run(declaration: object, use: (sessions: object, themes: object) => unknown, options?: { prepare?: (get: Function) => unknown }): Promise<object>, fault(): (Error|null), refuse(error: Error): Error }} `refuse`: a refused credential (native-views.js): faults the run and stops its sends
  */
@@ -176,7 +176,7 @@ function createSessionRoot(parts) {
   const cancel = ports.cancel.port;
   const clock = ports.clock.port;
   const policy = createReadPolicy({ origin: transport.origin, makeError, operation, profile, managed, signing: signingOf(transport), reads: parts.reads });
-  const surface = managed ? MANAGED_READ_SURFACE : OPERATION_SURFACES[operation]; // managed: a local app.read's only (the policy throws else)
+  const surface = managed ? MANAGED_READ_SURFACE : parts.reads ? DATA_PLAN_SURFACE : OPERATION_SURFACES[operation]; // managed: a local app.read's only (the policy throws else)
   // Kept past `run`: a call after close still faults what is published. Sealed by the cancel (session-fault.js).
   const fault = createSessionFault({ sealed: () => cancel.isCancelled() === true });
 

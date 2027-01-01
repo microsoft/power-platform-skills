@@ -7,6 +7,27 @@ const { odataLit } = require('../../contract/odata.js');
 const { refusal } = require('../../support/refusal.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
+// Why the form `row` a pinned id names is not the one the spec means, or null.
+// The pin must point at the SAME (table, type, name) the spec intends. reconcileForm blindly pushes the
+// spec layout onto whatever id it gets, so a wrong pin (a Quick View id under formType:"Main", a form on
+// another table, or an unrelated form) would CORRUPT that form. The pin's only legitimate use - two
+// forms with identical (entity, type, name) - matches all three, so validating all three never rejects
+// a valid pin, only a mistaken one. Names are compared by letter case alone: an id says which form it is, so an
+// accent the service would look past when it searches by name is here another form's name.
+function pinProblem(row, def) {
+  const wantType = FORM_TYPE_CODE[def.formType || 'Main'];
+  if (String(row.objecttypecode).toLowerCase() !== String(def.entityLogicalName).toLowerCase()) {
+    return `form "${def.name}": formId ${def.formId} belongs to table '${row.objecttypecode}', not '${def.entityLogicalName}'`;
+  }
+  if (wantType != null && row.type != null && Number(row.type) !== wantType) {
+    return `form "${def.name}": formId ${def.formId} is a type-${row.type} form but the spec declares formType "${def.formType || 'Main'}" (type ${wantType}) \u2014 pin a form of the matching type`;
+  }
+  if (row.name != null && String(row.name).toLowerCase() !== String(def.name).toLowerCase()) {
+    return `form "${def.name}": formId ${def.formId} is named '${row.name}', not '${def.name}' \u2014 pin the form whose name matches the spec`;
+  }
+  return null;
+}
+
 // Resolve the id of an EXISTING deployed form to reconcile, disambiguating by TYPE (form names are unique
 // only per (entity, type)). Returns the formid, or null when the form isn't deployed yet (-> a fresh create).
 // Shared by the build's form phase AND the preflight op-diff discovery so both agree on the target.
@@ -30,21 +51,8 @@ async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent
     // is then null, nothing to delete, as a form found by its name is. No other form is looked for in its place.
     if (!row && pinNotThere && Array.isArray(rows) && require('../../support/query-completeness.js').hasMoreOf(rows) !== true && (await pinNotThere(def.formId)) === true) return null;
     if (!row) throw refusal(`form "${def.name}": pinned formId ${def.formId} does not exist on this environment \u2014 remove the pin to create a new form, or correct the id`);
-    // The pin must point at the SAME (table, type, name) the spec intends. reconcileForm blindly pushes the
-    // spec layout onto whatever id it gets, so a wrong pin (a Quick View id under formType:"Main", a form on
-    // another table, or an unrelated form) would CORRUPT that form. The pin's only legitimate use - two
-    // forms with identical (entity, type, name) - matches all three, so validating all three never rejects
-    // a valid pin, only a mistaken one.
-    const wantType = FORM_TYPE_CODE[def.formType || 'Main'];
-    if (String(row.objecttypecode).toLowerCase() !== String(def.entityLogicalName).toLowerCase()) {
-      throw refusal(`form "${def.name}": formId ${def.formId} belongs to table '${row.objecttypecode}', not '${def.entityLogicalName}'`);
-    }
-    if (wantType != null && row.type != null && Number(row.type) !== wantType) {
-      throw refusal(`form "${def.name}": formId ${def.formId} is a type-${row.type} form but the spec declares formType "${def.formType || 'Main'}" (type ${wantType}) \u2014 pin a form of the matching type`);
-    }
-    if (row.name != null && String(row.name).toLowerCase() !== String(def.name).toLowerCase()) {
-      throw refusal(`form "${def.name}": formId ${def.formId} is named '${row.name}', not '${def.name}' \u2014 pin the form whose name matches the spec`);
-    }
+    const problem = pinProblem(row, def);
+    if (problem) throw refusal(problem);
     return String(row.formid);
   }
   const typeCode = FORM_TYPE_CODE[def.formType || 'Main'];
@@ -92,4 +100,4 @@ function normalizeFormId(value) {
   return String(value || '').trim().replace(/^\{+|\}+$/g, '').toLowerCase();
 }
 
-module.exports = { resolveExistingFormId, normalizeFormId };
+module.exports = { resolveExistingFormId, pinProblem, normalizeFormId };

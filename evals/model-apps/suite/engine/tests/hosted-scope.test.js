@@ -9,7 +9,7 @@
 //               whole family (generative pages, the data commands, teardown) waits on one piece of hosted state.
 //
 // A hosted Dataverse write is not offered at all: every write cell is off or later, and read, plan and verify stay later until their
-// hosted path is proved in a bare runtime. The one read on is data.plan, whose hosted form is (scripts/tests/build/data-plan-live.test.js). The table below is the review surface for any change to that: opening a cell changes its
+// hosted path is proved in a bare runtime. The one read on is data.plan, whose hosted form is (scripts/tests/build/data-plan-live.test.js); that of app.list is proved too (engine/tests/app-list-hosted.test.js) and not open yet. The table below is the review surface for any change to that: opening a cell changes its
 // row here, in the same change, on purpose. engine/tests/hosted-boundary.test.js proves the same boundary against the sends.
 //
 // The command line runs the `local` profile only, and its catalogue (`modelapps.js --describe`) prints nothing of hosting: the last
@@ -156,12 +156,12 @@ test('a profile whose reason has no class tag, or a later cell tagged as not pla
   assert.deepEqual([...REASON_TAGS], ['later', 'admin', 'pro-dev', 'not-hosted', 'service']);
   const clone = () => JSON.parse(JSON.stringify(HOSTING));
   const untagged = clone();
-  untagged.reasons['app.list'] = 'not yet';
+  untagged.reasons['table.list'] = 'not yet';
   const mislabelled = clone();
-  mislabelled.reasons['app.list'] = '[admin] an administrator lists apps';
+  mislabelled.reasons['table.list'] = '[admin] an administrator lists tables';
   const featureUntagged = clone();
   featureUntagged.reasons.pages = 'pages come later';
-  for (const [profile, says] of [[untagged, /operations 'app\.list' .*no class tag/], [mislabelled, /'app\.list' is "later" but its reason is tagged \[admin\]/], [featureUntagged, /features 'pages' .*no class tag/]]) {
+  for (const [profile, says] of [[untagged, /operations 'table\.list' .*no class tag/], [mislabelled, /'table\.list' is "later" but its reason is tagged \[admin\]/], [featureUntagged, /features 'pages' .*no class tag/]]) {
     assert.throws(() => createEngineWithProfile({}, profile, {}), (error) => error.code === CODES.PROFILE_INCOMPLETE && says.test(error.message));
   }
   // A rule's reason says why it is on; it is not a class, so it carries no tag.

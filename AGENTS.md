@@ -40,7 +40,7 @@ change, not just the ones you add.
 
 **CI enforcement (partial).** `node scripts/validate-no-real-environments.js` (wired into the
 `validate-repository-metadata` workflow) fails the build when a real Dataverse host, tenant, or
-previously-removed identifier appears under `plugins/model-apps/**`, `evals/model-apps/**`, `plugins/pcf/**`, or `evals/pcf/**`. It
+previously-removed identifier appears under `plugins/model-apps/**`, `evals/model-apps/**`, `plugins/pcf/**`, `evals/pcf/**`, or `.github/hosting-package/**`. It
 matches on *shape* — `org<8 hex>` is what Dataverse auto-generates, so it is rejected even though it
 starts with the otherwise-allowed word `org` — rather than only re-catching known strings. Run it
 locally after touching eval fixtures or any file that quotes an environment URL.
@@ -123,7 +123,7 @@ runs standalone installer regression tests on Linux and Windows.
 Its path filter covers Code Apps, its Codex catalog, and the compatibility validators.
 
 **Every test workflow is path-filtered** — to a single plugin (`power-pages` → `plugins/power-pages/**`;
-`model-apps` → `plugins/model-apps/**` + `evals/model-apps/**` (its suite lives in `evals/model-apps/suite`) + `.github/release-comparison/**` + the `shared/` sources it bundles;
+`model-apps` → `plugins/model-apps/**` + `evals/model-apps/**` (its suite lives in `evals/model-apps/suite`) + `.github/release-comparison/**` + `.github/hosting-package/**` + the `shared/` sources it bundles;
 `pcf` → `plugins/pcf/**` + `evals/pcf/**` + the model-apps/shared sources it bundles), or,
 for code no plugin owns, to that code (`shared-telemetry-tests` → `shared/telemetry/**`;
 `showcase-site` → `site/**` plus every input the site reads: `marketplace.json`, plugin manifests and
@@ -138,6 +138,10 @@ pull request that changes either plugin's version (one that changes the tool run
 explains; `model-apps-script-tests` runs its short form on every change.
 [`.github/release-comparison/README.md`](.github/release-comparison/README.md) says how to read a result, explain a difference that
 is meant, and move on after a release.
+
+**What a service that hosts the model-apps engine builds against** is in [`.github/hosting-package`](.github/hosting-package/README.md):
+the engine's wire as a JSON Schema, generated from the engine, shared hashing examples, the cases a host must pass, and the build of the package a service pins by its commit.
+No workflow publishes that package. The model-apps suite fails when a generated file is out of date.
 
 **A test suite with no workflow silently never runs.** When you add tests to a plugin, add or extend
 that plugin's own path-filtered workflow in the same PR; do not widen another plugin's filter to

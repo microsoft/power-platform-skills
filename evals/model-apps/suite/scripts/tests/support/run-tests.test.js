@@ -751,6 +751,8 @@ test('the model-apps CI workflow triggers ONLY on model-apps paths and the share
   const PCF_COPY_SYNC_PATHS = pcfCopySyncPaths();
   // The comparison with the released version uses the suite's helpers, and a job of this workflow runs its short form.
   const RELEASE_COMPARISON = '.github/release-comparison/**';
+  // What a host of the engine builds against is generated from the engine, and tests of the suite hold it to that.
+  const HOSTING_PACKAGE = '.github/hosting-package/**';
   assert.ok(PCF_COPY_SYNC_PATHS.size > 30 && [...PCF_COPY_SYNC_PATHS].slice(1).every((file) => file.startsWith(PCF_COPY_PREFIX)), 'the copy list names pcf files');
   // The filter must not name a copy another plugin keeps (see pcfCopySyncPaths): none is allowed below, so one would fail there.
   // The `paths:` block ends at the first non-list line (the blank line before `jobs:`).
@@ -772,7 +774,8 @@ test('the model-apps CI workflow triggers ONLY on model-apps paths and the share
       g.startsWith('plugins/model-apps/') || g.startsWith('evals/model-apps/') || g.endsWith('model-apps-script-tests.yml')
         || BUNDLED_SHARED_SOURCES.has(g)
         || PCF_COPY_SYNC_PATHS.has(g)
-        || g === RELEASE_COMPARISON,
+        || g === RELEASE_COMPARISON
+        || g === HOSTING_PACKAGE,
       `path filter "${g}" is not scoped to model-apps — this workflow must not run for other plugins`
     );
   }
@@ -780,6 +783,7 @@ test('the model-apps CI workflow triggers ONLY on model-apps paths and the share
   assert.ok(globs.some((g) => g.startsWith('plugins/model-apps/')), 'the plugin source must trigger the workflow');
   assert.ok(globs.includes('evals/model-apps/**'), 'the suite (evals/model-apps/suite) must trigger the workflow');
   assert.ok(globs.includes(RELEASE_COMPARISON), 'a change to the comparison must run its short check');
+  assert.ok(globs.includes(HOSTING_PACKAGE), 'a change to the schema or the examples must run their tests');
   // Every shared source the plugin copies from must trigger it, and each one must exist: a renamed
   // or removed source would otherwise leave an allowed glob that matches nothing.
   for (const source of BUNDLED_SHARED_SOURCES) {

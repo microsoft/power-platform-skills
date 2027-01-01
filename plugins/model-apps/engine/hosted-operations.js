@@ -5,11 +5,32 @@
 // from evals/model-apps/suite.
 // Each: that file's descriptor, and what its run needs (operations/registry.js findChecked, loadImplementation).
 module.exports = Object.freeze({
+  'app.teardown.plan': Object.freeze({
+    descriptor: () => require('./operations/app-teardown-plan-hosted.js'),
+    implementation: () => {
+      require('./contract/canonical.js');
+      require('./support/sha256.js');
+      require('./contract/app-spec.js');
+      require('./contract/configuration-artifacts.js');
+      require('./contract/field-security-notes.js');
+      require('./teardown/plan.js');
+      require('./teardown/inventory-discover.js');
+      require('./teardown/inventory.js');
+      require('./teardown/inventory-coverage.js');
+    },
+  }),
   'data.plan': Object.freeze({
     descriptor: () => require('./operations/data-plan-live.js'),
     implementation: () => {
       require('./contract/app-spec.js');
       require('./build/live-data-plan.js');
+      require('./build/live-data-approval.js');
+    },
+  }),
+  'app.list': Object.freeze({
+    descriptor: () => require('./operations/app-list-hosted.js'),
+    implementation: () => {
+      require('./read/saved-app.js');
     },
   }),
 });

@@ -180,7 +180,7 @@ function operationContext(op, views) {
 const resultSchema = (op, hosted) => (hosted && op.hostedResult !== undefined ? op.hostedResult : op.result);
 // The same with the early check's list, for a run that makes the check. The engine adds it, not the operation: a descriptor states only the
 // answer every engine gives, and loads nothing for a list the command line never answers.
-const answerSchema = (schema, early) => (early ? { ...schema, fields: { ...schema.fields, unsupported: early.UNSUPPORTED_RESULT } } : schema);
+const answerSchema = (schema, early) => (early ? { ...schema, fields: { ...schema.fields, unsupported: early.UNSUPPORTED_RESULT }, always: [...(schema.always || []), 'unsupported'] } : schema);
 // The `hosted` view: false on a local run, which so reads no clock for it; hosted, the host's clock as its token source keeps it,
 // read only when asked (`now`), and none when the run has no token source.
 const hostedView = (hosted, source) => (hosted ? Object.freeze({ now: source ? () => source.now() : null }) : false);

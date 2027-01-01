@@ -227,7 +227,7 @@ test('beside a listed target, everything else stays refused: another set, a body
 
 test('the policy is the operation\'s own: an operation that lists no read targets has no read policy', () => {
   const { readsThroughSession, READ_TARGETS } = require('../../../../../plugins/model-apps/engine/transport/read-policy.js');
-  assert.deepEqual(Object.keys(READ_TARGETS), ['app.read', 'app.teardown.plan', 'data.plan']);
+  assert.deepEqual(Object.keys(READ_TARGETS), ['app.read', 'app.teardown.plan', 'data.plan', 'app.list']);
   assert.equal(readsThroughSession('app.read'), true);
   assert.equal(readsThroughSession('app.teardown.plan'), true);
   for (const operation of ['app.build', 'app.unknown', '__proto__', 'toString', undefined]) {

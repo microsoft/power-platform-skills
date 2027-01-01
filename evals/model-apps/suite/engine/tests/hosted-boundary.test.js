@@ -64,6 +64,8 @@ const DRIVE = {
   'spec.render': () => [{ view: 'app', spec: sample() }, { view: 'form', spec: sample() }, { view: 'doc', spec: sample() }],
   // The hosted sample-data plan, over an environment that answers it (SERVED): one table, one row there and one that is not.
   'data.plan': () => [{ spec: PLANNED }],
+  // The hosted search for one app, which the saved layer has under its unique name.
+  'app.list': () => [{ app: 'contoso_tasks' }],
   // Only reachable in the planted test below: the general request, with every method.
   'dataverse.request': () => ['GET', ...WRITE_METHODS].map((method) => ({ env: ORIGIN, method, path: pathFor(method), ...(method === 'GET' ? {} : method === 'DELETE' ? { confirm: true } : { body: { name: 'Contoso' } }) })),
   // The read-only request: 'later' today, driven once its cell opens (and by the GET-only tests below, which open it in a copy). Its
@@ -80,8 +82,12 @@ const [SOLUTION_ID, TABLE_ID, ROW_ID] = [1, 2, 3].map((n) => `00000000-0000-4000
 const COLUMNS_OF = "EntityDefinitions(LogicalName='contoso_task')";
 // What the environment answers an operation that reads one: [path under the SDK's API root, body], each asked for once.
 const SERVED = {
+  'app.list': [
+    ['appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()', { value: [{ appmoduleid: ROW_ID, name: 'Tasks', uniquename: 'contoso_tasks', componentstate: 0 }] }],
+    ['appmodules', { value: [{ appmoduleid: ROW_ID }] }],
+  ],
   'data.plan': [
-    [COLUMNS_OF, { LogicalName: 'contoso_task', EntitySetName: 'contoso_tasks', PrimaryIdAttribute: 'contoso_taskid', MetadataId: TABLE_ID, IsManaged: false }],
+    [COLUMNS_OF, { LogicalName: 'contoso_task', EntitySetName: 'contoso_tasks', PrimaryIdAttribute: 'contoso_taskid', MetadataId: TABLE_ID, IsManaged: false, IsCustomEntity: true, IsActivity: false }],
     ['solutions', { value: [{ solutionid: SOLUTION_ID, uniquename: 'ContosoTasks' }] }],
     ['solutioncomponents', { value: [{ objectid: TABLE_ID }] }],
     ['contoso_tasks', { value: [{ contoso_taskid: ROW_ID, contoso_name: 'A' }] }],
@@ -166,7 +172,8 @@ function recorder({ answers = [{ method: 'GET', status: 200, body: { value: [] }
     tokenReads: () => reads.length,
     ports: { environment, tokens, files: {}, external: {}, browser: {}, compiler: {}, journal: {} },
     serve: (served = []) => { for (const [at, body] of served) host.http.expect({ method: 'GET', path: `/api/data/v9.0/${at}`, anyQuery: true, reply: { status: 200, body } }); },
-    invocation: () => ({ ports: { ...host.ports, sdk: SDK_PORT }, app: { uniqueName: 'contoso_tasks' }, target: ORIGIN, deadlineMs: host.time.now() + 600_000, maxResponseBytes: 1024 * 1024 }),
+    // `chosen`: whether the host opened the run for an app; the search for one is handed none.
+    invocation: (chosen = true) => ({ ports: { ...host.ports, sdk: SDK_PORT }, ...(chosen ? { app: { uniqueName: 'contoso_tasks' } } : {}), target: ORIGIN, deadlineMs: host.time.now() + 600_000, maxResponseBytes: 1024 * 1024 }),
     // Each physical send, whole: every attempt on the host's http port as its fake Web API recorded it before reading anything of it
     // (helpers/strict-web-api.js `sent`: every header by its lower-cased name, and the exact body, null for none), then every attempt
     // the environment port put on its wire. Not the host's event log: it names only the headers that change a write (a method
@@ -243,7 +250,7 @@ async function driveAdmitted(engine, profile) {
       const rec = recorder();
       rec.serve(SERVED[id]);
       const hosted = engine.createEngine(rec.ports, { profile: 'hosting', capabilities: [...engine.CAPABILITIES], services: SERVICES });
-      const answer = await hosted.run({ op, input }, { invocation: rec.invocation() });
+      const answer = await hosted.run({ op, input }, { invocation: rec.invocation(id !== 'app.list') });
       runs.push({ id, method: input.method, ok: answer.ok, code: answer.ok ? null : answer.error.code, sends: rec.sends(), commits: rec.commits() });
     }
   }
@@ -273,15 +280,19 @@ test('1. nothing the hosting profile admits can mutate Dataverse: no admitted de
 });
 
 test('1–3. driven over the physical-send recorder, every admitted hosted operation sends no write, no $batch, nothing off its origin, and commits nothing', async () => {
-  const runs = await driveAdmitted(REGISTERED, REGISTERED.PROFILES.hosting);
-  assert.ok(runs.length > 0);
-  for (const run of runs) {
-    assert.ok(run.ok, `${run.id}: ${run.code}`);
-    assert.deepEqual(violations(run.sends, run.id === 'data.plan' ? SDK_READ : {}), [], run.id);
-    assert.equal(run.commits, run.id === 'app.read' && run.ok ? 1 : 0, `${run.id}: staging commits`);
+  // As registered, and with the search for one app open: it is built, closed for now, and is to send no more than its reads once it opens.
+  for (const opened of [null, 'app.list']) {
+    const engine = opened ? engineOf(registeredEngine({ hostingOn: [opened] })) : REGISTERED;
+    const runs = await driveAdmitted(engine, engine.PROFILES.hosting);
+    assert.ok(runs.length > 0);
+    for (const run of runs) {
+      assert.ok(run.ok, `${run.id}: ${run.code}`);
+      assert.deepEqual(violations(run.sends, Object.hasOwn(SERVED, run.id) ? SDK_READ : {}), [], run.id);
+      assert.equal(run.commits, run.id === 'app.read' && run.ok ? 1 : 0, `${run.id}: staging commits`);
+    }
+    // The sample-data plan is the one hosted operation that reads: each of its reads once. The others are pure, and reach the wire not at all.
+    assert.deepEqual(runs.filter((r) => r.sends.length).map((r) => [r.id, r.sends.length]), (opened ? ['data.plan', opened] : ['data.plan']).map((id) => [id, SERVED[id].length]));
   }
-  // The sample-data plan is the one hosted operation that reads: each of its reads once. The others are pure, and reach the wire not at all.
-  assert.deepEqual(runs.filter((r) => r.sends.length).map((r) => [r.id, r.sends.length]), [['data.plan', SERVED['data.plan'].length]]);
 });
 
 test('2. a hosted caller has no raw request that takes a write method', async () => {

@@ -59,7 +59,7 @@
 //
 // The policy is the OPERATION's: `app.read` is held to the download's shapes above, `app.teardown.plan` to the preview's own closed
 // list of targets, on the SDK's one API root, with the read options and headers its code sends (teardown-read-shapes.js), and a hosted
-// engine's `data.plan` to the reads of the tables it plans (data-plan-reads.js). They
+// engine's `data.plan` and `app.list` to the reads made for the one run (hosted-reads.js). They
 // share the checks before the path - the method, the body, the origin, the characters, the API root - and the header rule's
 // refusals of a credential, a tunnelled method and a framing header. A session is made for one operation, and nothing a request
 // carries can move it to the other's.
@@ -188,11 +188,12 @@ const MANAGED_READS = Object.freeze({
   targets: MANAGED_READ_TARGETS,
   refusal: (root, path, query, headers, signed) => pathRefusal(path, MANAGED_READ_TARGETS) || queryRefusal(query) || headersRefusal(headers, signed, READ_HEADERS),
 });
-// The hosted sample-data plan's (build/live-data-plan.js). Its reads are judged by data-plan-reads.js, made for each run with the tables
-// it plans (native-views.js), so there is no list of targets here: the entity sets are the ones that session is told of.
+// The hosted sample-data plan's (build/live-data-plan.js), the hosted search for an app's (read/saved-app.js) and the hosted teardown preview's
+// (teardown/inventory-discover.js). Their reads are judged by what is
+// made for each run (hosted-reads.js, native-views.js), so there is no list of targets here, nor of entity sets.
 const DATA_PLAN_TARGETS = Object.freeze({ entitySets: Object.freeze([]) });
 const DATA_PLAN_HEADERS = Object.freeze(READ_HEADERS.filter((name) => name !== 'mscrm.includeunpublished'));
-// What the plan is handed of the SDK (read-only-session.js): the Dataverse client's reads alone. It reads a delivered failure by its
+// What each is handed of the SDK (read-only-session.js): the Dataverse client's reads alone. Each reads a delivered failure by its
 // status, as the teardown preview does, so the client's marks on one are left out alike.
 const DATA_PLAN_SURFACE = Object.freeze({
   members: Object.freeze([]),
@@ -203,6 +204,10 @@ const DATA_PLAN_SURFACE = Object.freeze({
 // have passed (the method, the body, the origin, the characters, a Web API root): `targets` its list (the entity sets of which a
 // continuation folds the case: continuation-chain.js), `refusal(root, path, query, headers, signed)` why the rest is not a read of
 // them. app.read's list is above; app.teardown.plan's, with its query and header rules, is teardown-read-shapes.js's.
+const OWN_READS = Object.freeze({
+  targets: DATA_PLAN_TARGETS, ownReads: true,
+  refusal: (root, path, query, headers, signed, reads) => reads.refusal(root, path, query) || headersRefusal(headers, signed, DATA_PLAN_HEADERS),
+});
 const OPERATION_READS = Object.freeze({
   'app.read': Object.freeze({
     targets: APP_READ_TARGETS,
@@ -216,11 +221,11 @@ const OPERATION_READS = Object.freeze({
       return teardownReadOf(path, query).refusal || headersRefusal(headers, signed, TEARDOWN_PLAN_HEADERS);
     },
   }),
-  'data.plan': Object.freeze({
-    targets: DATA_PLAN_TARGETS,
-    refusal: (root, path, query, headers, signed, reads) => reads.refusal(root, path, query) || headersRefusal(headers, signed, DATA_PLAN_HEADERS),
-  }),
+  'data.plan': OWN_READS,
+  'app.list': OWN_READS,
 });
+// The teardown preview has two forms: the command line's, held to the list above, and a hosted engine's, held to the reads made for its run.
+const readsOf = (operation, reads) => (operation === 'app.teardown.plan' && reads !== null ? OWN_READS : OPERATION_READS[operation]);
 const OPERATIONS = Object.freeze(Object.keys(OPERATION_READS));
 const READ_TARGETS = Object.freeze(Object.fromEntries(OPERATIONS.map((operation) => [operation, OPERATION_READS[operation].targets])));
 
@@ -235,12 +240,14 @@ const READ_TARGETS = Object.freeze(Object.fromEntries(OPERATIONS.map((operation)
 //     whose reads retried a reset read too (answer-evidence.js mayResendSafeRead): this policy admits only bodyless GETs, so a
 //     repeat cannot apply anything.
 // A HOSTING host stands for no older command: app.read draws its waits from the run's budget, the engine's own rule; the preview
-// keeps the command line's waits wherever it runs, its plan being the same plan. data.plan reads through a session on a hosted engine
-// only, so it has the one rule: a reset read is tried again, and its waits come out of the run's budget.
+// keeps the command line's waits wherever it runs, its plan being the same plan. data.plan, app.list and the hosted teardown preview read
+// through a session on a hosted engine only, so they have the one rule: a reset read is tried again, and its waits come out of the run's budget.
+const OWN_READS_SETTINGS = Object.freeze({ resendSafeReads: true, throttleBudget: true });
 const SESSION_SETTINGS = Object.freeze({
   'app.read': freezeAll({ local: { resendSafeReads: false, throttleBudget: false }, hosting: { resendSafeReads: false, throttleBudget: true } }),
   'app.teardown.plan': freezeAll({ local: { resendSafeReads: true, throttleBudget: false }, hosting: { resendSafeReads: true, throttleBudget: false } }),
-  'data.plan': freezeAll({ hosting: { resendSafeReads: true, throttleBudget: true } }),
+  'data.plan': freezeAll({ hosting: OWN_READS_SETTINGS }),
+  'app.list': freezeAll({ hosting: OWN_READS_SETTINGS }),
 });
 
 // Why the metadata path is not a listed metadata read, or null.
@@ -416,7 +423,7 @@ function pairList(headers) {
  *   `signed` whether the request is the one leaving (exactly one Authorization) or the caller's (none), or 'host' / 'host-caller'
  *   the same two of a read its host signs (none either way); `operation` whose targets (OPERATION_READS);
  *   one that is not listed, or none, is refused; `managed` (app.read only) adds a managed restore's targets (MANAGED_READ_ADDITIONS);
- *   `reads` (data.plan only) is its session's own (data-plan-reads.js createDataPlanReads)
+ *   `reads` (a row with `ownReads` only) is its session's own (hosted-reads.js)
  * @returns {string | null}
  */
 function readShapeRefusal(request, { origin, signed, operation, managed = false, reads = null }) {
@@ -435,7 +442,7 @@ function readShapeRefusal(request, { origin, signed, operation, managed = false,
   const question = target.indexOf('?');
   const path = question < 0 ? target : target.slice(0, question);
   const query = question < 0 ? '' : target.slice(question + 1);
-  return (managed ? MANAGED_READS : OPERATION_READS[operation]).refusal(root[0], path, query, headers, signed, reads);
+  return (managed ? MANAGED_READS : readsOf(operation, reads)).refusal(root[0], path, query, headers, signed, reads);
 }
 
 /**
@@ -445,7 +452,7 @@ function readShapeRefusal(request, { origin, signed, operation, managed = false,
  *   the policy is made. `profile` the host's (default hosting), which picks how the session retries and waits (SESSION_SETTINGS).
  *   `managed` adds the managed restore's targets (MANAGED_READ_ADDITIONS), only to app.read on the local profile (the explicit
  *   managed download's): anything else asking for it is refused when the policy is made, so a hosting run is never widened.
- *   `reads` (data.plan only, and always) its run's own (data-plan-reads.js createDataPlanReads): the policy then has `observe(url, answer)`, told each answer.
+ *   `reads` (a row with `ownReads` only, and always) its run's own (hosted-reads.js): the policy then has `observe(url, answer)`, told each answer.
  *   `signing` { mode: 'host', issuanceId } for a hosting run its host signs (see the header); none for the engine's own
  * @returns {Readonly<{ origin: string, operation: string, entitySets: ReadonlyArray<string>, resendSafeReads: boolean,
  *   throttleBudget: boolean, admitCall(scope: unknown, request: object): void, admitSend(scope: unknown, request: object): void,
@@ -461,7 +468,7 @@ function createReadPolicy({ origin, operation, makeError, profile = 'hosting', m
     throw new TypeError('createReadPolicy: only a local app.read reads for a managed restore');
   }
   const hostSigned = hostSigning(signing, profile);
-  if ((operation === 'data.plan') !== (reads !== null)) throw new TypeError(`createReadPolicy: ${operation} ${reads === null ? 'needs the reads of the tables it plans' : 'takes no reads of its own'}`);
+  if ((readsOf(operation, reads).ownReads === true) !== (reads !== null)) throw new TypeError(`createReadPolicy: ${operation} ${reads === null ? 'needs the reads made for its run' : 'takes no reads of its own'}`);
   const pinned = { origin, operation, managed, reads };
   const refuse = (why) => {
     const error = makeError(WRITE_REFUSED, `This operation only reads: a request was refused before it was sent (${why}).`);
@@ -471,7 +478,7 @@ function createReadPolicy({ origin, operation, makeError, profile = 'hosting', m
     const why = readShapeRefusal(request, { ...pinned, signed });
     if (why !== null) refuse(why);
   };
-  const { resendSafeReads, throttleBudget } = SESSION_SETTINGS[operation][profile];
+  const { resendSafeReads, throttleBudget } = reads ? OWN_READS_SETTINGS : SESSION_SETTINGS[operation][profile];
   // `linkRefusal(url)`: why a GET of `url` would be refused here, or null - the URL rules admitCall applies, as a pure answer that
   // throws and records nothing. A pager asks it before it follows a response-controlled `@odata.nextLink` (managed/later-pages.js),
   // so a link this session would refuse ends that read as incomplete instead of faulting the session; the sends are judged as before.

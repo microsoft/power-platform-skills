@@ -67,7 +67,7 @@ const path = require('node:path');
 const { validateAppSpec, migrateAppSpec } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
 const REPO_ROOT = path.resolve(MODEL_APPS_REPO_ROOT);
-const SCAN_ROOTS = ['plugins/model-apps', 'evals/model-apps'];
+const SCAN_ROOTS = ['plugins/model-apps', 'evals/model-apps', '.github/hosting-package'];
 const THIS_FILE = 'evals/model-apps/suite/scripts/tests/architecture/review-references-hygiene.test.js';
 const NOT_SCANNED_PREFIXES = ['plugins/model-apps/scripts/vendor/', 'evals/model-apps/genpage/fixtures/'];
 

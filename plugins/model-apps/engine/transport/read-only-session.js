@@ -81,7 +81,7 @@ const APPROVED_SURFACES = Object.freeze([READ_MODEL_APP_SURFACE, THEMED_READ_SUR
 // The surface each read-only operation's root session hands out; a theme capture's child scope is THEMED_READ_SURFACE's.
 const OPERATION_SURFACES = Object.freeze(Object.assign(Object.create(null), {
   'app.read': READ_MODEL_APP_SURFACE,
-  'app.teardown.plan': TEARDOWN_PLAN_SURFACE, 'data.plan': DATA_PLAN_SURFACE,
+  'app.teardown.plan': TEARDOWN_PLAN_SURFACE, 'data.plan': DATA_PLAN_SURFACE, 'app.list': DATA_PLAN_SURFACE,
 }));
 
 // What each member of the surfaces is called with, in order: `text` a string, required; `options` absent (undefined) or a plain
@@ -594,7 +594,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
 }
 module.exports = {
   createCheckedTransport, readOnlyFacade, READ_MODEL_APP_SURFACE, THEMED_READ_SURFACE, TEARDOWN_PLAN_SURFACE, OPERATION_SURFACES,
-  MANAGED_READ_SURFACE, READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED, SESSION_CLOSED, READ_ONLY_SURFACE_INCOMPLETE: SURFACE_INCOMPLETE,
+  MANAGED_READ_SURFACE, DATA_PLAN_SURFACE, READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED, SESSION_CLOSED, READ_ONLY_SURFACE_INCOMPLETE: SURFACE_INCOMPLETE,
   SESSION_SURFACE_UNAPPROVED: SURFACE_UNAPPROVED, SESSION_RESULT_UNAPPROVED: RESULT_UNAPPROVED, SESSION_READ_FAILED: READ_FAILED,
   SESSION_ARGUMENT_UNAPPROVED: ARGUMENT_UNAPPROVED, ARGUMENT_SHAPES, recordOf,
 };

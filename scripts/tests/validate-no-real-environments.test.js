@@ -197,3 +197,12 @@ test('isPlaceholderEmailDomain: real vs illustrative', () => {
   assert.equal(isPlaceholderEmailDomain('contosotest1.onmicrosoft.com'), true);
   assert.equal(isPlaceholderEmailDomain('odata.bind'), true);
 });
+
+test('an author\'s address stays in the copyright line of the vendored notices, and nowhere else', () => {
+  const line = 'Copyright (c) Some Author <author@some-mail.invalid>';
+  const notices = 'plugins/model-apps/scripts/vendor/cds-maker-sdk.notices.txt';
+  assert.deepEqual(scanText(line, notices), []);
+  assert.equal(scanText(line, 'plugins/model-apps/README.md').length, 1);
+  assert.equal(scanText('Write to author@some-mail.invalid', notices).length, 1);
+  assert.equal(scanText('Copyright (c) someone@realtenantname.onmicrosoft.com', notices).length, 1);
+});

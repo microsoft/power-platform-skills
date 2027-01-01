@@ -11,6 +11,7 @@
 // as it always was: refusing it would stop a spec that builds today.
 
 const { NOT_LOADED, sampleRowWrites, statusReasonTargets } = require('./sample-row-key.js');
+const { tag } = require('./spec-shape.js');
 
 const lower = (v) => String(v === undefined || v === null ? '' : v).toLowerCase();
 const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -229,15 +230,15 @@ function reportSampleRowValues({ spec, entity, table, rows, errors, warnings, re
   if (!refuse && !notLoaded) return;
   // Said and not refused: a column an earlier build made in another case has that name, and the row is right; and a row that is there already, or left out, is not sent at all.
   for (const { row, name, right } of miscasedBinds(spec, entity, rows)) {
-    warnings.push(`sampleData['${table}'][${row}]: '${name}${BIND}' is not how the App Spec writes that column. Dataverse tells these names apart by case, and refuses a row with one it does not have. Write ${right.map((r) => `'${r}${BIND}'`).join(' or ')}, unless the column was made in the other case before.`);
+    warnings.push(tag(warnings, 'sample.value', [rows, row], `sampleData['${table}'][${row}]: '${name}${BIND}' is not how the App Spec writes that column. Dataverse tells these names apart by case, and refuses a row with one it does not have. Write ${right.map((r) => `'${r}${BIND}'`).join(' or ')}, unless the column was made in the other case before.`));
   }
   warnings.push(...commaFindings(spec, entity, rows, table));
   // Said here, and refused by a run that has to add the row.
   const inactive = inactiveStatusRows(spec, entity, rows);
-  if (inactive.length) warnings.push(inactiveStatusFinding(table, rows, inactive));
+  if (inactive.length) warnings.push(tag(warnings, 'sample.status-inactive', [rows, inactive[0]], inactiveStatusFinding(table, rows, inactive)));
   // A state code without a status is passed over, and the row stored as Active (live), so it stops nothing.
   const passedOver = listOf(rows).flatMap((row, i) => (isRecord(row) && row.statecode === 1 && !row.statusReason && (row.statuscode === undefined || row.statuscode === null) ? [i] : []));
-  if (passedOver.length) warnings.push(`sampleData['${table}'][${passedOver[0]}]: Dataverse passes over statecode 1 when it adds a row, without a word: the row is added as Active. Leave statecode out, and deactivate the row in the app after the build.${alsoIn(passedOver.slice(1))}`);
+  if (passedOver.length) warnings.push(tag(warnings, 'sample.state-passed-over', [rows, passedOver[0], 'statecode'], `sampleData['${table}'][${passedOver[0]}]: Dataverse passes over statecode 1 when it adds a row, without a word: the row is added as Active. Leave statecode out, and deactivate the row in the app after the build.${alsoIn(passedOver.slice(1))}`));
   for (const finding of sampleRowValueFindings(spec, entity, rows, table)) {
     if (notLoaded) warnings.push(NOT_LOADED + finding);
     else errors.push(finding);

@@ -78,7 +78,8 @@ const { createMemoryStoragePort } = require('./transport/memory-storage-port.js'
 const { SESSION_CLOSED } = require('./transport/read-only-session.js');
 // The run views, the selection and every capability a native refusal may name, as data an engine reads when it is built.
 const { RUN_VIEWS, SELECTION, NATIVE_CAPABILITY_NAMES } = require('./support/capability-names.js');
-const INVOCATION_KEYS = Object.freeze(['ports', 'target', 'deadlineMs', 'maxResponseBytes', 'app', 'reading', 'recordLimits', 'recordFolder', 'managed']);
+const HOSTED_KEYS = Object.freeze(['ports', 'target', 'deadlineMs', 'maxResponseBytes', 'app']); // what a hosting host hands; the rest is a local one's
+const INVOCATION_KEYS = Object.freeze([...HOSTED_KEYS, 'reading', 'recordLimits', 'recordFolder', 'managed']);
 // How long the session root waits, per wait, for work to drain once a run is closed or cancelled.
 const DRAIN_MS = 30000;
 
@@ -93,9 +94,12 @@ function deepFreeze(value) {
 // (SESSION_CLOSED, kept as the run's fault) and opens nothing, so a captured entry point can never reopen reads the run has closed.
 // app.read's row has no such member and its session entry is exactly what it was.
 // `selection`: what the run is bound to (read/app-selection.js selectionByRule) - 'invocation', the host's `app`; or 'none', with
-// `namedApp(input)`. Both rows are 'invocation': app.teardown.plan binds its run by the selection (`boundApp`, `bindApp`), so it
-// cannot take none until its binding comes from its input; openNative refuses a run that takes none (it has no binding to hand).
-// `data.plan` is a hosted engine's only (operations/catalog/data.plan.json `hostedModule`): the command line's is no native run.
+// `namedApp(input)`. app.teardown.plan binds its run by the selection (`boundApp`, `bindApp`), so it cannot take none until its binding
+// comes from its input. app.list looks for an app, so it takes none, and a host that hands one is refused: it is handed a read session
+// alone, whose `bindApp` binds nothing, and never a publication.
+// `ownReads`: its session is held to reads made for the one run (transport/hosted-reads.js), not to a list of the operation's.
+// `data.plan` and `app.list` are a hosted engine's only (operations/catalog `hostedModule`): the command line's are no native runs. Both forms of
+// `app.teardown.plan` are native, so its hosted one, which reads no page-ownership record, has a row of its own (HOSTED_TEARDOWN_PLAN).
 const NATIVE_RUNS = deepFreeze(Object.assign(Object.create(null), {
   'app.read': {
     input: 'folder', scratch: 'host', records: false, selection: 'invocation',
@@ -110,17 +114,29 @@ const NATIVE_RUNS = deepFreeze(Object.assign(Object.create(null), {
   'data.plan': {
     input: 'inline', scratch: 'memory', records: false, origin: true, selection: 'invocation',
     views: ['session.read'],
-    theme: () => false,
-    // The tables its session may read (transport/data-plan-reads.js): the ones the spec has sample rows for, never one the operation names
-    // and never one whose list is empty, which the plan does not ask about.
-    tables: (input) => Object.entries(input.spec.sampleData || {}).filter(([, rows]) => Array.isArray(rows) && rows.length > 0).map(([name]) => name.toLowerCase()),
+    theme: () => false, ownReads: true,
+  },
+  'app.list': {
+    input: 'inline', scratch: 'memory', records: false, selection: 'none',
+    views: ['session.read'],
+    theme: () => false, ownReads: true,
   },
 }));
-// The row of a native operation: an own member only, so nothing inherited or unlisted is ever a row.
-function nativeRun(id) {
+const HOSTED_TEARDOWN_PLAN = deepFreeze({ input: 'inline', scratch: 'memory', records: false, session: 'once', origin: true, selection: 'invocation', views: ['session.read'], theme: () => false, ownReads: true });
+// The row of a native operation: an own member only, so nothing inherited or unlisted is ever a row. `hosted`: a hosted engine's
+// run, of an operation's hosted form when it has one. The two rows of app.teardown.plan are admitted alike (admitNative).
+function nativeRun(id, hosted = false) {
+  if (id === 'app.teardown.plan' && hosted) return HOSTED_TEARDOWN_PLAN;
   if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(NATIVE_RUNS, id)) throw new TypeError(`no native run for operation ${JSON.stringify(id)}`);
   return NATIVE_RUNS[id];
 }
+
+/**
+ * What a hosting host is told of a native operation's row (NATIVE_RUNS), for the schema it reads (.github/hosting-package/engine-schema.js):
+ * how the operation takes its input, whether its scratch storage is the host's or the engine's own, whether it is bound to an app, and the
+ * members of its invocation.
+ */
+const hostedRun = (id) => { const { input, scratch, selection } = nativeRun(id); return Object.freeze({ input, scratch, selection, invocation: HOSTED_KEYS }); };
 
 // A row's selection rule over the invocation's `app` (`given`, read once as own data) and the operation's `input`: { selection }
 // (null for a run that takes none), { refusal } for a missing capability, or { invalid } (read/app-selection.js selectionByRule).
@@ -168,15 +184,15 @@ function admitNative(op, invocation, profile, input) {
 /**
  * The run's views over an admitted composition (see the header). Throws when the composition cannot be made into a run - the host
  * signs its own requests, the target is not a Dataverse environment - before anything is sent.
- * @param {{ op: { id: string }, native: object, input: object, scope: object, parseUrl: Function, warn: Function, sdkHost?: Function | null, planReads?: Function | null }} parts - `sdkHost`, the maker of the SDK's host functions, comes only from an embedding host (engine/index.js); without it the command line's SDK keeps its own. `planReads`, from there too: the file that judges the reads of a run whose row names its tables
+ * @param {{ op: { id: string }, native: object, input: object, scope: object, parseUrl: Function, warn: Function, sdkHost?: Function | null, hostedReads?: Function | null }} parts - `sdkHost`, the maker of the SDK's host functions, comes only from an embedding host (engine/index.js); without it the command line's SDK keeps its own. `hostedReads`, from there too: the reads of a run whose row has its own
  * @returns {{ ports: object, tokens: object | null, published: () => object | null }}
  */
-function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null, planReads = null }) {
+function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null, hostedReads = null }) {
   const { invocation, composed, facts, selection } = native;
-  const row = nativeRun(op.id);
+  const row = nativeRun(op.id, hostedReads !== null && facts.profile !== 'local');
   if (native.operation !== op.id) throw new TypeError(`openNative: the composition was admitted for ${native.operation}, not ${op.id}`);
-  // A run that takes no selection has no binding to hand its reads or its publication (NATIVE_RUNS): refused, nothing opened.
-  if (selection === null) throw new TypeError(`openNative: ${op.id} takes no selection, and a native run without one cannot be opened yet`);
+  // Without a selection there is no binding to hand the reads or a publication: opened only for a row that takes none (NATIVE_RUNS), else refused.
+  if (selection === null && row.selection !== 'none') throw new TypeError(`openNative: ${op.id} takes no selection, and a native run without one cannot be opened yet`);
   const views = composed.views;
   const { core } = views.sdk;
   const makeError = (code, message) => new core.SdkError(code, message);
@@ -250,7 +266,7 @@ function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null, 
     storage: views.storage, transport, createSession: factory, cancel: views.cancel, clock: views.clock, makeError, drainMs: DRAIN_MS,
     profile: facts.profile, offers: composed.offers, operation: op.id, managed: managedSession,
     // Read only by a surface that measures a lookup of the bound app (the teardown preview's resolveArtifact), never by app.read's.
-    boundApp: selection.uniqueName, ...(row.tables ? { reads: planReads().createDataPlanReads(row.tables(input)) } : {}),
+    boundApp: selection === null ? null : selection.uniqueName, ...(row.ownReads ? { reads: hostedReads()[op.id](input) } : {}),
   });
   const declaration = Object.freeze({
     operation: op.id,
@@ -279,7 +295,7 @@ function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null, 
     },
   });
 
-  const binding = createAppBinding(selection);
+  const binding = selection === null ? Object.freeze({ bind: () => false, bound: () => false }) : createAppBinding(selection);
   const opened = [];
   const published = () => {
     for (const publication of opened) {
@@ -564,4 +580,4 @@ function publishOnCancel(publication, cancel, binding, stopIfCancelled, faultOf)
   });
 }
 
-module.exports = { NATIVE_CAPABILITY_NAMES, admitNative, openNative, selectionRefusal, withPublication, ownedSuccess, faultFailure };
+module.exports = { NATIVE_CAPABILITY_NAMES, hostedRun, admitNative, openNative, selectionRefusal, withPublication, ownedSuccess, faultFailure };
