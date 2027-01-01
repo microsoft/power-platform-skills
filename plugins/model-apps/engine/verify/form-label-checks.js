@@ -21,7 +21,7 @@ const { resolveSubgridView, subgridPlacementChecks } = require('./subgrid-checks
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerFormLabels(ctx) {
-  const { spec, read, opts, plan, formIdentity, readBoundFormId, useCombinedFormRead, readFormXml, quickViewFormId, ofAnotherForm, viewIdentity } = ctx;
+  const { spec, read, opts, plan, formIdentity, readBoundFormId, useCombinedFormRead, readFormXml, quickViewFormId, publishedRows, viewIdentity, seen } = ctx;
 
   // Form TOPOLOGY. Existence is not proof of shape: every wrong-layout defect this plugin has hit -
   // fields flattened into the first section, a duplicate tab appended on each rebuild, a relocated
@@ -157,12 +157,14 @@ function registerFormLabels(ctx) {
       const identityProblems = formIdentityProblems(xml);
       add('form-identities', `${entity}.${name}`, identityProblems.length === 0, identityProblems.join('; '));
       const { tabs: deployed, outer, languages: carriedLanguages } = parseFormTopology(xml);
+      const row = publishedRows.get(String(id).toLowerCase()) || {};
+      if (!row.ofAnother) seen.forms.push({ entity, name, xml, form: f, active: row.active });
       // Its sub-grids, quick views and handlers, and the fields of an automatic layout: nothing is said of a form that has them (form-content-checks.js).
       // A declared form has a check of its own (managed-form), over all of them.
       if (!who && !isDeclaredFormOn(f)) {
         const { checkFormContent } = require('./form-content-checks.js');
         let content = checkFormContent({
-          spec, form: f, id, xml, ofAnother: ofAnotherForm.has(String(id).toLowerCase()), tabs: deployed, layer: (...args) => (typeof read.formLayer === 'function' ? read.formLayer(...args) : { ok: false, why: 'this reader cannot read one layer' }), inline: opts.insideBuild === true, writes: opts.formWrites && opts.formWrites.of(formIndex),
+          spec, form: f, id, xml, ofAnother: row.ofAnother, tabs: deployed, layer: (...args) => (typeof read.formLayer === 'function' ? read.formLayer(...args) : { ok: false, why: 'this reader cannot read one layer' }), inline: opts.insideBuild === true, writes: opts.formWrites && opts.formWrites.of(formIndex),
           judged: new Set(autoFlagged.map(({ field }) => field)), quickViewId: quickViewFormId, again: opts.formReadWaits,
           viewOf: (sg) => resolveSubgridView(spec, sg, String(sg.childEntity).toLowerCase(), read, viewIdentity),
         });

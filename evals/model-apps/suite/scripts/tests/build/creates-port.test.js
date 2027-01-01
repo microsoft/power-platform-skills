@@ -439,7 +439,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 815 with what verify says of the parts on a form: engine/verify/form-content-checks.js, engine/features/forms/form-parts.js (the parts and how they are read) and
 // engine/features/forms/form-writes.js (what a build sent for its forms). Lazy edges: the last is taken only by a build that a verify follows - no stable-identity module.
 // 816 with engine/verify/setting-reads.js, the two reads verify makes itself where the SDK's leave out what it compares: a lazy edge of every verify - no stable-identity module.
-const TODAYS_ROUTE = { modules: 816, sha256: 'b67e3d71979cf7bc6b35ba94935ef500002df0a59ba5bcda25698467980512e3' };
+// 817 with engine/verify/setting-checks.js, which judges what a verify has read of buttons, views, forms, links, tables and columns: the same - no stable-identity module.
+const TODAYS_ROUTE = { modules: 817, sha256: '6c253b45ef628d33a8135ea8b52cd52a76bda911ebe1095488730ebc99ad4aa5' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

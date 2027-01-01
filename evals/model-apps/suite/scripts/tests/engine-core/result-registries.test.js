@@ -28,7 +28,7 @@ const VERIFY_PRODUCERS = [...VERIFY_PASS, 'engine/features/charts/verify.js', 'e
 const NOT_CHECK_KINDS = ['inconclusive', 'tableFlags'];
 
 // Every literal check kind in the producers, by these patterns:
-//   add('kind', …) addCheck('kind', …) push('kind', …) report('kind', …)   a check added by its kind
+//   add('kind', …) addCheck('kind', …) push('kind', …) report('kind', …) warn('kind', …)   a check added by its kind
 //   kind: 'kind'                                                          a check (or an operation) built as an object
 //   KIND = 'kind'                                                         a checker's own kind constant
 //   const kind = a ? 'x' : b ? 'y' : 'z';                                 a kind chosen among literals
@@ -36,7 +36,7 @@ function scannedCheckKinds() {
   const found = [];
   for (const file of VERIFY_PRODUCERS) {
     const src = fs.readFileSync(path.join(PLUGIN, file), 'utf8');
-    for (const re of [/\b(?:add|addCheck|push|report)\(\s*'([a-zA-Z][a-zA-Z-]*)'/g, /\bkind:\s*'([a-zA-Z][a-zA-Z-]*)'/g, /\bKIND\s*=\s*'([a-zA-Z][a-zA-Z-]*)'/g]) {
+    for (const re of [/\b(?:add|addCheck|push|report|warn)\(\s*'([a-zA-Z][a-zA-Z-]*)'/g, /\bkind:\s*'([a-zA-Z][a-zA-Z-]*)'/g, /\bKIND\s*=\s*'([a-zA-Z][a-zA-Z-]*)'/g]) {
       for (const m of src.matchAll(re)) found.push(m[1]);
     }
     for (const m of src.matchAll(/\bconst kind\s*=\s*([^;\n]+);/g)) found.push(...literals(m[1]));
