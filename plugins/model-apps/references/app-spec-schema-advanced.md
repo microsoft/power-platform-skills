@@ -1250,7 +1250,7 @@ Requires `minimumPluginVersion: "2.21.0"`. A rule without `reconcile` builds exa
   declared rule beside an undeclared one with the same table and name.
 - **What a declared rule can say**, beyond `businessRules[]` above: `conditionLogic` `OR`; the actions
   `SetDefaultValue` (`value`), `ShowErrorMessage` (`errorMessage`) and `Recommendation`
-  (`recommendationTitle`, `messageText`, optional `acceptanceText`, and a non-empty `applyActions[]` of
+  (`recommendationTitle`, `messageText`, `acceptanceText` — the words of the button that accepts it —, and a non-empty `applyActions[]` of
   `{ key, field, value, dataType }`; a `label`, when given, must equal the title); and the `AllForms` scope.
   An action or condition takes only its own fields: anything else is refused.
 - **Creating.** A new rule is created **Draft** under an id that stays the same for the spec, read back,

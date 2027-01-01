@@ -312,6 +312,13 @@ function nodeDeclaration(n) {
   return { list: n.list, parent: n.parent ? n.parent.nodeKey : null, decl };
 }
 
+// A recommendation adopted before its acceptanceText was required, now declared with one. Whether that is the text the rule has is for the
+// live rule to say (resolveManaged).
+function namesAcceptance(before, n) {
+  const { acceptanceText, ...rest } = n.decl;
+  return acceptanceText !== undefined && !!before.decl && before.decl.acceptanceText === undefined && canonicalJson(before) === canonicalJson(nodeDeclaration({ ...n, decl: rest }));
+}
+
 /**
  * Why the declaration changes the body or state of the rule the group holds; [] when it does not. A new key, a
  * changed node, a moved node, and a changed description, logic, scope or status are edits; an omitted key, an
@@ -323,7 +330,7 @@ function editsOf(prev, rule) {
   for (const n of declaredNodes(rule)) {
     const before = prev.nodes[n.nodeKey];
     if (!before) out.push(`adds '${n.nodeKey}'`);
-    else if (canonicalJson(before) !== canonicalJson(nodeDeclaration(n))) out.push(`changes '${n.nodeKey}'`);
+    else if (canonicalJson(before) !== canonicalJson(nodeDeclaration(n)) && !namesAcceptance(before, n)) out.push(`changes '${n.nodeKey}'`);
   }
   const p = prev.rule;
   if (rule.description !== undefined && rule.description !== p.description) out.push('changes the description');
@@ -770,6 +777,12 @@ async function settleRule(hands, input, runFeature = null) {
         throw coded('rule-drift', `${label}: the rule changed outside the spec since it was last proved; nothing is sent. Re-adopt it (adopt:rule:${approvalIdOf(rule)}) with a declaration that names its whole current body, in order`);
       }
       return adoption(id, live);
+    }
+    const slots = committed.consumerState ? committed.consumerState.slots || {} : {};
+    for (const n of declaredNodes(rule)) {
+      const was = prev && prev.nodes[n.nodeKey];
+      const at = slots[n.nodeKey] && nodeAt(live.view.root, slots[n.nodeKey]);
+      if (was && namesAcceptance(was, n) && (!at || at.acceptanceText !== n.decl.acceptanceText)) edits.push(`changes '${n.nodeKey}'`);
     }
     if (!edits.length) return { mode: 'noop' };
     if (!switchOn) throw coded('workflow-edit-refused', `${label}: the declaration ${edits.join(', ')}. ${EDIT_REFUSED_REMEDY}`);

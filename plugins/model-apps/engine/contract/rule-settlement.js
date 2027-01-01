@@ -99,7 +99,9 @@ function ruleShapeErrors(rule, { checkField } = {}) {
     if (a.type === 'Recommendation') {
       nonEmptyText(a.recommendationTitle, `${what} recommendationTitle`);
       nonEmptyText(a.messageText, `${what} messageText`);
-      if (a.acceptanceText !== undefined && typeof a.acceptanceText !== 'string') errors.push(`${label}: ${what} acceptanceText must be a string`);
+      // Live-measured: the platform refuses the create of one without it ("The label ... is not set"), which leaves the build with a create it
+      // can neither finish nor drop.
+      if (typeof a.acceptanceText !== 'string' || !a.acceptanceText.trim()) errors.push(`${label}: ${what} needs acceptanceText, the words of the button that accepts the recommendation: the platform refuses one without it`);
       // Measured: the SDK stores a recommendation's title as its display name, so a different label could not persist.
       if (a.label !== undefined && a.label !== a.recommendationTitle) errors.push(`${label}: ${what} label must equal recommendationTitle (the platform shows the title as the action's name)`);
       if (!Array.isArray(a.applyActions) || !a.applyActions.length) {

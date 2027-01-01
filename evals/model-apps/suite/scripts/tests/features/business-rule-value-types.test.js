@@ -6,6 +6,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { runSdkBuild, businessRuleDef } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { validateAppSpec } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const { openManagedBindings } = require('../../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
@@ -260,6 +262,39 @@ for (const [path, shape] of PATHS) {
     assert.equal(again.creates.length, 0);
   });
 }
+
+test('a lookup value is the record it names: another label, or the id in another case, in the answer is no change of the rule', () => {
+  const { projectRule } = require('../../../../../../plugins/model-apps/scripts/host/rule-settlement.js');
+  const answered = (lookupValue) => projectRule({ name: 'A rule', entityLogicalName: 'new_ticket', rootCondition: { clauses: [], logic: 'AND', trueBranch: [{ id: 'a1', type: 'SetFieldValue', field: 'new_accountid', valueType: 'Lookup', lookupValue }] } }).projection;
+  const sent = answered({ entityType: 'account', id: ACCOUNT });
+  assert.deepEqual(answered({ entityType: 'account', id: ACCOUNT.toUpperCase(), label: 'Contoso' }), sent);
+  assert.notDeepEqual(answered({ entityType: 'account', id: ACCOUNT.replace(/1$/, '2') }), sent, 'control: another record is one');
+});
+
+const recommend = (more) => declared(ruleOf(when('new_owner', 'x'), { actions: [{ type: 'Recommendation', field: 'new_notes', recommendationTitle: 'Hint', messageText: 'Say why', ...more, applyActions: [{ key: 'p', field: 'new_notes', value: 'because' }] }] }));
+test('a declared recommendation without acceptanceText stops the spec check, before anything is written', async () => {
+  for (const more of [{}, { acceptanceText: ' ' }]) {
+    const { errors } = validateAppSpec(specWith([recommend(more)]), { profile: 'plan' });
+    assert.equal(errors.length, 1, errors.join('\n'));
+    assert.match(errors[0], /action 1 \(Recommendation\) needs acceptanceText, the words of the button that accepts the recommendation/);
+  }
+  assert.deepEqual(validateAppSpec(specWith([recommend({ acceptanceText: 'Use it' })]), { profile: 'plan' }).errors, []);
+  const b = await build(specWith([recommend({ acceptanceText: 'Use it' })]));
+  assert.equal(b.err, undefined, textOf(b.err));
+  assert.match(b.creates[0].body.WfomJson, /Use it/);
+});
+test('a recommendation bound without acceptanceText by an earlier version takes the text the rule has, and no other', async () => {
+  const has = recommend({ acceptanceText: 'Use it' });
+  const { wire, dir } = await build(specWith([has]));
+  // What that version recorded: the same declaration without the text. Only the record is changed; the rule stays as it is.
+  const file = fs.readdirSync(dir, { recursive: true }).map((f) => path.join(dir, String(f))).filter((f) => f.endsWith('.json')).find((f) => fs.readFileSync(f, 'utf8').includes('"acceptanceText"'));
+  fs.writeFileSync(file, JSON.stringify(JSON.parse(fs.readFileSync(file, 'utf8'), (k, v) => (k === 'acceptanceText' ? undefined : v))));
+  const named = await build(specWith([has]), { wire, dir });
+  assert.equal(named.err, undefined, textOf(named.err));
+  assert.deepEqual(named.log.filter((c) => c.method !== 'GET' && /^workflows/i.test(c.path)), []);
+  const other = await build(specWith([recommend({ acceptanceText: 'Take it' })]), { wire, dir });
+  assert.match(textOf(other.err), /the declaration changes 'a0'/);
+});
 
 test('an action keeps its text and carries the type of its column to the SDK, which still writes it as text', async () => {
   const rule = ruleOf(when('new_owner', 'x'), { actions: [{ type: 'SetFieldValue', field: 'new_rate', value: '12.5' }, { type: 'SetFieldValue', field: 'new_Count', value: 5, dataType: 'String' }] });
