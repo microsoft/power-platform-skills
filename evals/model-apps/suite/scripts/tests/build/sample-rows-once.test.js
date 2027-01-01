@@ -185,6 +185,8 @@ test('rows two specs send alike have one digest, and rows they send otherwise, o
   // A status reason is sent as the state and the value the spec declares for its label.
   const status = (...statusReasons) => digest(over([NO_KEY[0], { ...NO_KEY[1], statusReason: 'Done' }], { statusReasons }));
   const plain = status({ label: 'Done' });
+  // The bytes of the releases before a label could be one text per language: another digest gives the rows other ids, and a build adds them a second time.
+  assert.equal(plain, 'e5c6293baf7c2d505454db03f0a4166968d6597a62aaaf24043679ac499fb2f3');
   assert.equal(status({ label: 'Done', state: 'Active', value: 100000000 }), plain, 'what is declared, and what stands for it when nothing is');
   assert.equal(status({ label: 'Done' }, { label: 'Other' }), plain, 'another reason of the table is not in the row');
   const apart = [plain, status({ label: 'Done', state: 'Inactive' }), status({ label: 'Done', value: 5 }), status({ label: 'Other' }, { label: 'Done' })];

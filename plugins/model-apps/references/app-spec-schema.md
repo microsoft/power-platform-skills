@@ -2279,7 +2279,8 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   would be ambiguous, so `validateAppSpec` **rejects** it rather than silently picking the first
   declared relationship and asserting something false about the data.
 - **`statusReason`** must match a declared `statusReasons[]` label on the entity — for a label written per
-  language, its text in any of them, but not one that is another reason's text in another language; the engine resolves
+  language, its text in any of them, but not one that is another reason's text in another language (rows with no key
+  that name one are known by its text in the spec's `languageCode`: change neither while they are there); the engine resolves
   it to the right `statecode` + `statuscode`. Use a reason of the **Active** state: Dataverse refuses to add a row in the Inactive
   state (a `statuscode` of the row's own too, and it passes over `statecode: 1` alone), so deactivate it in the app after the build; it is then left as it is. A build that has to add such a row
   stops: before it writes anything when its table is there, and otherwise, in a first build, after the tables and before the first sample row. The check of
