@@ -33,7 +33,7 @@ const UNFINISHED = new Set(['publish', 'place']);
 // between content, stay - those are the page.
 
 const { sha256Of } = require('./hashing.js');
-const { areMarks } = require('./page-content-marks.js');
+const { areMarks, contentMarks } = require('./page-content-marks.js');
 
 // The marker's reads and writes go through a `files` port (path math, the checked reads and the plugin's safe write and remove), and
 // its stamp through a `clock`; each such function takes them as its last argument. scripts/host/genpage-base.js binds them to Node's,
@@ -170,6 +170,23 @@ function compareWithMarker(marker, { pageId, appId, deployedText, localText } = 
   return { marker: 'present', deployed, local };
 }
 
+/**
+ * Keeps what someone changed on a page whose publish an update still owes (genpage-base.js check --keep): the publish stays owed until an upload sees to it, and the next upload is held to the page
+ * as it is now (`page`, as the backend reads it), so what is changed after this is still caught. Only the marker is written.
+ * @returns {null | { code?: string, error: string }} why nothing was kept: no publish of the page is owed, or its source is none this maker's uploads sent - that change would be lost with the
+ *   next upload of the file, which does not have it
+ */
+function keepPage({ codeFile, pageId, appId, page }, ports) {
+  const marker = readMarker(codeFile, ports);
+  const { marker: here } = compareWithMarker(marker, { pageId, appId }, ports);
+  if (here !== 'present' || !marker.publishOwed) return { error: 'there is nothing to keep: the base marker beside the file records no publish of this page that is owed. Nothing was recorded.' };
+  const source = pageHash(page.source, ports);
+  const { later = [], ...rest } = marker;
+  if (source !== marker.deployedSha256 && !later.some((state) => state.source === source)) return { code: 'deployed-changed', error: "the page's source was changed too, and your file does not have that change: take it into the file, and then upload it with --overwrite-deployed. Nothing was recorded." };
+  try { writeMarker(codeFile, { ...rest, deployedSha256: source, sent: contentMarks(page, sha256Of(ports)) }, ports); } catch (e) { return { error: `the base marker could not be written (${(e && e.message) || e}), so nothing was kept` }; }
+  return null;
+}
+
 // LCS-free multiset delta: a line that appears twice on one side and once on the other counts
 // as one added or removed, not as a full rewrite. Normalized the same way as the hash, so the
 // BOM and final CRLF a page an earlier release deployed carries do not inflate a summary of a real
@@ -223,6 +240,7 @@ module.exports = {
   writeMarker,
   deleteMarker,
   compareWithMarker,
+  keepPage,
   lineDelta,
   readPlainText,
 };

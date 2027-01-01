@@ -90,14 +90,14 @@ function changedUnderEdits(held, page, pageId, known, writes) {
 
 // The upload words the way on from what the error carries (features/pages/page-upload-ways.js changedPageWays).
 // `putBack`: with these fields put back to what this command gives, the same command goes on; `first`: put back to what the earlier run sent, it does.
-function changed({ sent, given = {}, turnOpen }, page, pageId, { state, conflicts }, { states, now }, more) {
+function changed({ sent, given = {}, turnOpen, applied }, page, pageId, { state, conflicts }, { states, now }, more) {
   const vouched = state.source !== SOMEONE_ELSES;
   const differing = vouched ? namesOf(conflicts) : [];
   const then = { ...now, ...Object.fromEntries(conflicts.map((key) => [key, given[key]])) };
   const writes = Object.keys(given).filter((key) => given[key] !== then[key]);
   const putBack = conflicts.every((key) => key in given) && !nearestState({ states, now: then }, writes.length ? [...writes, 'runtime'] : undefined).conflicts.length;
   return genpageError(`page ${pageId} ${vouched ? `was changed since the run that wrote it: it does not hold the ${differing.join(', ')} that run sent` : 'may have been changed: the base marker holds a record of a write to it that cannot be read'}. Nothing was changed.`,
-    { code: 'deployed-changed', outcome: 'nothing', pageId, sent, differing, readsTables: Array.isArray(page.dataSources) && page.dataSources.length > 0, turnOpen: turnOpen === true, putBack, first: vouched && state === states[0], ...more });
+    { code: 'deployed-changed', outcome: 'nothing', pageId, sent, differing, conflicts: vouched ? conflicts : [], applied, readsTables: Array.isArray(page.dataSources) && page.dataSources.length > 0, turnOpen: turnOpen === true, putBack, first: vouched && state === states[0], ...more });
 }
 
 // The stop of a run that cannot tell what is published. `what` could not be read, and `why`; `code`: publish-owed for a run that finishes an earlier one's publish.

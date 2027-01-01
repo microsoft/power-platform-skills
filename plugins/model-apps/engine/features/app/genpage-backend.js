@@ -1218,10 +1218,11 @@ function createGenpageBackend(host) {
         const fingerprint = fingerprintOf(fields);
         let edits = planFor(baseline);
         const held = finishing && finishingPage().heldBy(finishing, fields, Boolean(turnReq && turnReq.held) && !turnHeldIn(baseline.conversation, turn), sha256Of);
-        if (held && !held.replace && (!held.owed || !edits.length)) finishingPage().changedSinceSent(held, baseline, id, sha256Of);
+        // A draft with nothing to write neither writes nor publishes what someone changed.
+        if (held && !held.replace && (!held.owed || (!edits.length && !draft))) finishingPage().changedSinceSent(held, baseline, id, sha256Of);
         // This very turn was applied (the page's conversation holds it): a field that differs is someone's change since, not this update's to write again.
         if (edits.length && turnReq && turnReq.held && turnHeldIn(baseline.conversation, turn)) {
-          finishingPage().changedSinceSent({ sent: finishingPage().contentMarks({ ...projectionOf(baseline), ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of) }, baseline, id, sha256Of);
+          finishingPage().changedSinceSent({ sent: finishingPage().contentMarks({ ...projectionOf(baseline), ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of), applied: true }, baseline, id, sha256Of);
         }
         const recompile = held ? finishingPage().remakes(held, baseline, sha256Of) : false;
         if (!edits.length && !recompile) {
@@ -1336,7 +1337,7 @@ function createGenpageBackend(host) {
         }
 
         if (draft) {
-          return { pageId: id, publish: draftPublish(), saved: true, pendingPublish: true, draftFingerprint: fingerprint, ...turnOut, warnings: [...warnings, ...warningsOf(pushed, draftPublish(), `page ${who()}`)] };
+          return withHeld({ pageId: id, publish: draftPublish(), saved: true, pendingPublish: true, draftFingerprint: fingerprint, ...turnOut, warnings: [...warnings, ...warningsOf(pushed, draftPublish(), `page ${who()}`)] }, sdk);
         }
         const runtimeSha256 = await runtimeEvidenceOf(sdk, id, args);
         const published = await publish(sdk, 'genPage', id, { verify: true });

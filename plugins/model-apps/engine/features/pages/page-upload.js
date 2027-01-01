@@ -288,8 +288,8 @@ async function deploy(context) {
         griffelWarnings = [describeGriffelWarning(inherited, flags['code-file'], { ...griffelWords, standing: 'inherited' })];
       }
     }
-    const marker = overwriteDeployed && draft ? null : base.readMarker(flags['code-file']);
-    if (marker && marker.publishOwed && !draft && marker.pageId === String(flags['page-id']).toLowerCase()) owedMarker = marker;
+    const marker = base.readMarker(flags['code-file']);
+    if (marker && marker.publishOwed && marker.pageId === String(flags['page-id']).toLowerCase()) owedMarker = marker;
     if (overwriteDeployed) {
       overwroteDeployed = true;
     } else {
@@ -435,9 +435,11 @@ async function deploy(context) {
     const unfinished = finishing ? (placementWanted ? 'place' : (publishFailed ? 'publish' : undefined)) : undefined;
     // What the run that finishes it is held to: the page as this one leaves it (`held`, the backend's), the compiled output included.
     // A backend that cannot say it leaves the fields as they were given; for an update, which gives only some, nothing.
-    const held = !draft && (unfinished || publishFailed) && written.held ? await written.held().catch(() => null) : null;
-    const left = unfinished ? { unfinished, sent: held || contentMarks(createdFieldsOf(sentContent)) } : held ? { publishOwed: true, sent: held } : {};
-    const recorded = pageId ? await recordObservedBase({ genpage, flags, pageId, base, warnings, checkedText, left }) : null;
+    // A draft over a publish that is owed leaves it owed, for the page as the draft leaves it; one that wrote nothing leaves the marker as it is.
+    const owed = draft && owedMarker;
+    const held = (owed || (!draft && (unfinished || publishFailed))) && written.held ? await written.held().catch(() => null) : null;
+    const left = unfinished ? { unfinished, sent: held || contentMarks(createdFieldsOf(sentContent)) } : held || owed ? { publishOwed: true, sent: held || owed.sent } : {};
+    const recorded = owed && written.unchanged ? owed : pageId ? await recordObservedBase({ genpage, flags, pageId, base, warnings, checkedText, left }) : null;
     const tables = clearDataSources ? [] : (flags['data-sources'] || (deployed && deployed.dataSources) || []);
     const reads = !!flags['app-id'] && (dataSourcesOf(tables) || []).length > 0;
     const ways = uploadWays({ flags, pageId, solution: joins, draft, creating, finishing, recorded: !!recorded, turn: !!turnContext, placing: placementWanted, reads });
@@ -567,7 +569,7 @@ async function deploy(context) {
     let unrecorded = '';
     if (sending && e && e.outcome === 'unknown' && !later.some((marks) => JSON.stringify(marks) === JSON.stringify(sending))) try { base.writeMarker(flags['code-file'], { ...marker, later: [...later, sending] }); } catch (w) { unrecorded = notOnRecord(w, flags, id); }
     const changed = e && e.code === 'deployed-changed' && Array.isArray(e.differing);
-    const said = { flags, pageId: id, solution: joins, placing };
+    const said = { flags, pageId: id, solution: joins, placing, draft, owed: Boolean(owedMarker) };
     return done(false, {
       error: changed ? changedPageWays(e, { ...said, replaceable: updating || leaveUnfinished(base, flags, id, checkedText, { unfinished: placing ? 'place' : 'publish', sent: e.sent }) })
         : e && e.code === 'publish-owed' && e.outcome === 'nothing' ? publishedUnread(e, said) : (e && e.message ? e.message : String(e)) + unrecorded,
