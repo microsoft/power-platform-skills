@@ -9,7 +9,7 @@
 // a few at a time, and not at all when they are more than the preview may send.
 
 const { pagesOf, rowOf } = require('../features/tables/list-pages.js');
-const { listPath, roleUsePath, choicePath, lookupPath, insidePath, dependentsPath, rowIsWhole, CALLER_PATH, FLOW, summaryName, modelName, GUID } = require('../transport/teardown-inventory-reads.js');
+const { listPath, roleUsePath, choicePath, lookupPath, insidePath, columnsPath, dependentsPath, rowIsWhole, CALLER_PATH, FLOW, summaryName, modelName, GUID } = require('../transport/teardown-inventory-reads.js');
 const { dashboardNameKey } = require('../contract/app-spec.js');
 const { decideInventory } = require('./inventory.js');
 const { solutionRefusal, appRefusal } = require('./inventory-records.js');
@@ -90,6 +90,9 @@ async function discoverInventory(plan, spec, dataverse, { solutionId, appId, cov
   // The keys and N:N relationships of each table that would go.
   facts.inside = new Map();
   await inTurns(own.filter((table) => there.has(table)), async (table) => { facts.inside.set(table, await row('inside', insidePath(table))); });
+  // Their columns, only to name those that are not the app's: they decide nothing, so a list that cannot be read is no gap, and the answer says so.
+  facts.columns = new Map();
+  await inTurns(own.filter((table) => there.has(table)), async (table) => { facts.columns.set(table, await pagesOf(dataverse, columnsPath(table), how('columns'))); });
   // Which solutions hold a process flow of the spec, by name: one of somebody's own says that it is not the app's (inventory.js).
   const flowNames = new Set(targets('businessProcessFlows').map((target) => dashboardNameKey(target.name)));
   facts.holders = await list('holders', facts.workflows.rows.filter((one) => one.category === FLOW && one.type === 1 && flowNames.has(dashboardNameKey(one.name))).map((one) => low(one.workflowid)));

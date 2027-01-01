@@ -94,6 +94,7 @@ const OTHER_ROWS = Object.freeze({
   dependents: { dependentcomponentobjectid: 'id', dependentcomponenttype: 'whole' },
   choice: { MetadataId: 'id', Name: 'name', IsManaged: 'yes' },
   lookup: { MetadataId: 'id', LogicalName: 'name' },
+  columns: { MetadataId: 'id', LogicalName: 'name', AttributeOf: 'text?', IsCustomAttribute: 'yes', IsPrimaryId: 'yes' },
   inside: { LogicalName: 'name', Keys: 'keys', ManyToManyRelationships: 'links' },
   caller: { UserId: 'id' },
 });
@@ -107,6 +108,7 @@ function rowIsWhole(name, row) {
 const ROLE_USE_COLUMNS = 'appmoduleid,name';
 const CHOICE_COLUMNS = Object.keys(OTHER_ROWS.choice).join(',');
 const LOOKUP_COLUMNS = Object.keys(OTHER_ROWS.lookup).join(',');
+const COLUMN_COLUMNS = Object.keys(OTHER_ROWS.columns).join(',');
 const INSIDE_EXPAND = 'Keys($select=SchemaName),ManyToManyRelationships($select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName)';
 const ROLE_USE = 'appmoduleroles_association/any(x:x/roleid eq ';
 
@@ -132,6 +134,8 @@ const dependentsPath = (id, type) => `/RetrieveDependenciesForDelete(ObjectId=${
 const lookupPath = (table, column) => `/EntityDefinitions(LogicalName='${encodeURIComponent(odataLit(table))}')/Attributes(LogicalName='${encodeURIComponent(odataLit(column))}')?$select=${LOOKUP_COLUMNS}`;
 /** A table's alternate keys and N:N relationships. */
 const insidePath = (table) => `/EntityDefinitions(LogicalName='${encodeURIComponent(odataLit(table))}')?$select=LogicalName&$expand=${encodeURIComponent(INSIDE_EXPAND)}`;
+/** A table's columns. */
+const columnsPath = (table) => `/EntityDefinitions(LogicalName='${encodeURIComponent(odataLit(table))}')/Attributes?$select=${COLUMN_COLUMNS}`;
 const CALLER_PATH = '/WhoAmI()';
 
 // The values of `<column> eq <value> or <column> eq <value> ...` (`contains(<column>,<value>) or ...`), or null for any other text.
@@ -225,6 +229,8 @@ function createTeardownInventoryReads(names, ids) {
     if (lookup !== null) return options.size === 1 && options.get('$select') === LOOKUP_COLUMNS && lookups.has(`${lookup[1]}|${lookup[2]}`) ? { list: 'lookup' } : null;
     const inside = /^EntityDefinitions\(LogicalName='([a-z0-9_]+)'\)$/.exec(path);
     if (inside !== null) return options.size === 2 && options.get('$select') === 'LogicalName' && options.get('$expand') === INSIDE_EXPAND && groups.tables !== undefined && groups.tables.has(inside[1]) ? { list: 'inside' } : null;
+    const columns = /^EntityDefinitions\(LogicalName='([a-z0-9_]+)'\)\/Attributes$/.exec(path);
+    if (columns !== null) return options.get('$select') === COLUMN_COLUMNS && !options.has('$filter') && !options.has('$expand') && groups.tables !== undefined && groups.tables.has(columns[1]) ? { other: true } : null;
     const [set, ...rest] = path.split('/');
     const canonical = [sets.find((known) => known === set.toLowerCase()) || set, ...rest].join('/');
     const [select, filter = ''] = [options.get('$select'), options.get('$filter')];
@@ -257,5 +263,5 @@ function createTeardownInventoryReads(names, ids) {
 
 module.exports = {
   createTeardownInventoryReads, namesIn, rowIsWhole, READS: Object.freeze([...Object.keys(LISTS), ...Object.keys(OTHER_ROWS)]), summaryName, modelName,
-  listPath, roleUsePath, choicePath, lookupPath, insidePath, dependentsPath, CALLER_PATH, TYPE, FLOW, HELD_BY_APPS, GUID,
+  listPath, roleUsePath, choicePath, lookupPath, insidePath, columnsPath, dependentsPath, CALLER_PATH, TYPE, FLOW, HELD_BY_APPS, GUID,
 };

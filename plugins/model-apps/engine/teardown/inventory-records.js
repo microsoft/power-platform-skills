@@ -1,6 +1,6 @@
 'use strict';
 // The rows of a hosted teardown preview's lists as records, and whether the solution and the app are the ones the host named: what is asked before
-// anything else is read (inventory-discover.js). What becomes of each thing is inventory.js.
+// anything else is read (inventory-discover.js); and the columns of a table that are not the app's. What becomes of each thing is inventory.js.
 
 const { currentLayerRows } = require('../managed/app-components.js');
 const { isRestrictedSolution } = require('../managed/system-solutions.js');
@@ -49,4 +49,18 @@ function appRefusal(facts, { appId, uniqueName }) {
   return rows.some((row) => row.ismanaged) ? { status: 'not-ours', why: 'managed' } : null;
 }
 
-module.exports = { recordsOf, solutionRefusal, appRefusal, low, byText, UNREAD };
+// The columns of a table that the spec does not name: { unread } when they could not be listed. A column the platform keeps for another one (the name of
+// a lookup or choice, the id of an image, the base value of an amount) is not named.
+//   { "LogicalName": "contoso_ownername", "AttributeOf": "contoso_owner", "IsCustomAttribute": true, ... }
+function columnsBeside(spec, facts, logical) {
+  const read = facts.columns.get(logical) || UNREAD;
+  if (!read.complete) return { unread: true, others: [] };
+  const entity = spec.entities.find((one) => low(one.schemaName) === logical);
+  const own = new Set([entity.primaryAttribute, ...(entity.columns || [])].filter(Boolean).map((column) => low(column.schemaName)));
+  for (const row of (facts.relationships || UNREAD).rows) if (low(row.ReferencingEntity) === logical) own.add(low(row.ReferencingAttribute));
+  const servesOwn = (name) => (name.endsWith('_base') && own.has(name.slice(0, -5))) || read.rows.some((row) => low(row.AttributeOf) === name && own.has(low(row.LogicalName)));
+  const others = read.rows.filter((row) => row.IsCustomAttribute && !row.IsPrimaryId && !row.AttributeOf && !own.has(low(row.LogicalName)) && !servesOwn(low(row.LogicalName)));
+  return { unread: false, others: others.map((row) => ({ kind: 'column', id: low(row.MetadataId), name: row.LogicalName })).sort((a, b) => byText(a.name, b.name)) };
+}
+
+module.exports = { recordsOf, columnsBeside, solutionRefusal, appRefusal, low, byText, UNREAD };

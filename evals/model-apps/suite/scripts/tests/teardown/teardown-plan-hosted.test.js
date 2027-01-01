@@ -229,7 +229,7 @@ const STAYS = {
   'a table with a command button, whoever made it: it blocks the removal': [({ spec, org }) => { spec.commands = [{ entity: 'contoso_ticket', label: 'Escalate', library: 'contoso_icon0.svg', function: 'x.y' }]; org.lists.buttons.push({ appactionid: org.id(), contextvalue: 'contoso_ticket' }); }, { 'table contoso_ticket': 'kept: holds-button', buttons: 'kept: table-stays' }],
   'a table with a column visualization, which its answer names': [({ org }) => org.dependents.set(org.ids.tables.contoso_ticket, [[10358, org.id()]]), { 'table contoso_ticket': 'kept: needed-by' }],
   'a table a flow of someone else runs on': [({ org }) => org.row(org.lists.workflows, { workflowid: org.id(), name: 'Escalate', category: 5, type: 1, statecode: 1, primaryentity: 'contoso_ticket', uniquename: null, businessprocesstype: null, ismanaged: false, _parentworkflowid_value: null }), { 'table contoso_ticket': 'kept: has-own-process', 'business-rule': 'kept: table-stays' }],
-  'a table with the activated copy of a rule that is gone': [({ org }) => org.row(org.lists.workflows, { workflowid: org.id(), name: 'Old', category: 2, type: 2, statecode: 1, primaryentity: 'contoso_ticket', uniquename: null, businessprocesstype: null, ismanaged: false, _parentworkflowid_value: org.id() }), { 'table contoso_ticket': 'kept: has-own-process' }],
+  'a table with a rule of a product': [({ org }) => org.row(org.lists.workflows, { workflowid: org.id(), name: 'Theirs', category: 2, type: 1, statecode: 1, primaryentity: 'contoso_ticket', uniquename: null, businessprocesstype: null, ismanaged: true, _parentworkflowid_value: null }), { 'table contoso_ticket': 'kept: holds-kept' }],
   'what a thing outside the app needs': [({ org }) => org.dependents.set(org.ids.webResources[0], [[60, org.id()]]), { 'web-resource contoso_icon0.svg': 'kept: needed-by', solution: 'kept: still-holds', table: 'removed, removed' }],
   'what is not the solution\'s, however it is named': [({ org }) => { org.lists.components = org.lists.components.filter((row) => ![9, 20, 60].includes(row.componenttype)); }, { dashboard: 'kept: not-in-solution', 'global-choice': 'kept: not-in-solution', role: 'kept: not-in-solution', solution: 'removed' }],
   'a table of which the solution has a part': [({ org }) => { org.lists.components.find((row) => row.objectid === org.ids.tables.contoso_ticket).rootcomponentbehavior = 1; }, { 'table contoso_ticket': 'kept: part-of-table', 'form Form 0': 'kept: not-in-solution', relationship: 'kept: table-stays', 'table contoso_customer': 'kept: holds-kept' }],
@@ -264,13 +264,49 @@ test('an item that is kept says by whom: the other app by its name, and what sti
   assert.deepEqual(file.neededBy, [{ type: 60, id: outside }]);
 });
 
-test('what goes with a table is said, another maker\'s view by its name', async () => {
+test('what a colleague put into a table of the app goes with it and is named: a column, a form, a view and a rule', async () => {
+  const env = teardownOrg({ charts: 0 });
+  const { org, spec } = env;
+  spec.entities[0].columns.push({ schemaName: 'contoso_Cost', displayName: 'Cost', type: 'Money' }, { schemaName: 'contoso_Photo', displayName: 'Photo', type: 'Image' });
+  // The app's own, and what the platform keeps beside them.
+  org.columnOn('contoso_ticket', 'contoso_ticketid', { IsPrimaryId: true });
+  for (const name of ['contoso_name', 'contoso_state', 'contoso_cost', 'contoso_cost_base', 'contoso_parent0', 'contoso_photoid']) org.columnOn('contoso_ticket', name);
+  org.columnOn('contoso_ticket', 'contoso_photo', { AttributeOf: 'contoso_photoid' });
+  org.columnOn('contoso_ticket', 'contoso_statename', { AttributeOf: 'contoso_state' });
+  org.columnOn('contoso_ticket', 'createdon', { IsCustomAttribute: false });
+  const ask = async () => { const result = await answered(env); return { result, table: result.items.find((item) => item.name === 'contoso_ticket') }; };
+  const before = await ask();
+  assert.deepEqual([before.table.outcome, before.table.includes, before.table.beside, before.table.columnsUnread], ['removed', ['rows', ...INSIDE], [], undefined]);
+
+  // Each part that appears afterwards makes it another approval.
+  const digests = new Set([before.result.approval.digest]);
+  const beside = [];
+  const rule = { category: 2, primaryentity: 'contoso_ticket', uniquename: null, businessprocesstype: null, ismanaged: false, statecode: 1, name: 'Escalate' };
+  const theirs = org.id();
+  for (const [kind, name, add] of [
+    ['form', 'Mine', () => org.formOn('contoso_ticket', 'Mine')],
+    ['view', 'My tickets', () => org.viewOn('contoso_ticket', 'My tickets')],
+    ['business-rule', 'Escalate', () => { org.row(org.lists.workflows, { ...rule, workflowid: theirs, type: 1, _parentworkflowid_value: null }); org.row(org.lists.workflows, { ...rule, workflowid: org.id(), type: 2, _parentworkflowid_value: theirs }); return theirs; }],
+    ['column', 'mine_region', () => org.columnOn('contoso_ticket', 'mine_region')],
+  ]) {
+    beside.push({ kind, id: add(), name });
+    const { result, table } = await ask();
+    assert.deepEqual([result.status, table.outcome, table.beside], ['ready', 'removed', beside], name);
+    digests.add(result.approval.digest);
+  }
+  assert.equal(digests.size, 5);
+  // What is outside keeps the table all the same.
+  org.dependents.set(theirs, [[26, org.id()]]);
+  assert.equal(brief(await answered(env), 'table', 'contoso_ticket'), 'kept: needed-by');
+});
+
+test('columns that cannot be read do not stop the removal: the answer says so, and it is another approval', async () => {
   const env = teardownOrg();
-  const mine = env.org.viewOn('contoso_ticket', 'My tickets');
-  const result = await answered(env);
-  assert.equal(result.status, 'ready');
-  const table = result.items.find((item) => item.name === 'contoso_ticket');
-  assert.deepEqual([table.includes, table.beside], [['rows', ...INSIDE], [{ kind: 'view', id: mine, name: 'My tickets' }]]);
+  const whole = await answered(env);
+  const { result } = await preview(env, { answer: (url) => (/contoso_ticket'\)\/Attributes\?/.test(url) ? { status: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } } : undefined) });
+  const [ticket, customer] = ['contoso_ticket', 'contoso_customer'].map((name) => result.items.find((item) => item.kind === 'table' && item.name === name));
+  assert.deepEqual([result.status, result.unread, ticket.columnsUnread, customer.columnsUnread], ['ready', undefined, true, undefined]);
+  assert.notEqual(result.approval.digest, whole.approval.digest);
 });
 
 test('a view that joins no more than the link table of an N:N keeps the table, though no dependency answer names it', async () => {
@@ -449,8 +485,10 @@ test('no read that is refused, fails, is cut off, malformed or contradicts itsel
   for (const env of [teardownOrg(), lookedUp().env]) {
     const reads = (await preview(env)).sent;
     assert.ok(reads.length > 20);
+    const isColumns = (at) => /\/Attributes\?/.test(reads[at - 1]); // they decide nothing: the test of their own above
     for (const [what, [make, ...whys]] of Object.entries(broken)) {
       for (let at = 1; at <= reads.length; at += 1) {
+        if (isColumns(at)) continue;
         const { ok, result, error } = await preview(env, { answer: (url, n) => (n === at ? make(url, env.org.answer(url)) || undefined : undefined) });
         assert.equal(ok, true, `${what} ${reads[at - 1]}: ${JSON.stringify(error)}`);
         if (!make(`${ROOT}${reads[at - 1]}`, { body: {} })) continue;
@@ -562,7 +600,7 @@ test('how many requests: they follow the app, not the environment', async () => 
   const count = async (size) => { const answer = await preview(teardownOrg(size)); assert.equal(answer.result.status, 'ready'); return answer.sent.length; };
   const items300 = { tables: 60, forms: 60, views: 80, charts: 20, choices: 10, webResources: 10, roles: 5, dashboards: 5, rules: 4 };
   const unrelated = { otherApps: 400, componentsOfOthers: 60 };
-  assert.deepEqual([await count({}), await count(unrelated), await count(items300), await count({ ...items300, ...unrelated })], [32, 32, 212, 212]);
+  assert.deepEqual([await count({}), await count(unrelated), await count(items300), await count({ ...items300, ...unrelated })], [34, 34, 272, 272]);
 });
 
 test('a limit is told: which read met it, of what kind, how much is allowed and how much it would take', async () => {

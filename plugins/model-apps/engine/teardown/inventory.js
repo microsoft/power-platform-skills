@@ -9,11 +9,14 @@
 // An item only ever moves one way: removed, not decided, kept. Whatever a removal changes on something that stays - a lookup column on another
 // table, which main form is on or the default - is an effect of its own, held to the same rules.
 //
+// WHAT SOMEBODY ELSE PUT INTO A TABLE of the app - a column, form, view, chart or business rule - goes with it, and is named beside it: only what is
+// outside the table, and a part of a product, keeps it.
+//
 // WHAT WAS NOT READ WHOLE is never "nothing there", and is not forgotten: every read that was not is in `gaps`, beside the items, so that no item
 // that is kept for another reason hides it. With a gap nothing is approved (operations/app-teardown-plan-hosted.js).
 //
 //   facts    name -> { rows, complete, why } of each list (transport/teardown-inventory-reads.js), every row with the columns asked for, and `gaps`,
-//            `sitemaps`, `inside`, `linkViews`, `lookups`, `choices`, `caller`, `roles`, `roleUse` and `layerNames` as inventory-discover.js answers them. Without `usage`, `uses` says
+//            `sitemaps`, `inside`, `columns`, `linkViews`, `lookups`, `choices`, `caller`, `roles`, `roleUse` and `layerNames` as inventory-discover.js answers them. Without `usage`, `uses` says
 //            whose use to read; without `dependents`, `asks` says whose dependents.
 //   covers, provesOrigin   inventory-coverage.js
 
@@ -24,7 +27,7 @@ const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { navigationGenPageIds } = require('../features/app/sitemap-pages.js');
 const { manifestResourceName } = require('../features/pages/manifest.js');
 const { pinProblem } = require('../features/forms/form-lookup.js');
-const { recordsOf, low, byText, UNREAD } = require('./inventory-records.js');
+const { recordsOf, columnsBeside, low, byText, UNREAD } = require('./inventory-records.js');
 const { settleRoleRows, roleDeleteVerdict } = require('./delete-outcomes.js');
 const { TYPE, FLOW, HELD_BY_APPS, summaryName, modelName } = require('../transport/teardown-inventory-reads.js');
 
@@ -142,6 +145,7 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
     const item = add(step, 'remove', null, { id, effects: [{ action: 'delete', kind: 'table', id }] });
     if (!provesOrigin('table', id)) raise(item, 'undecided', 'origin-unproven');
     takeTable(item, logical, id);
+    item.columns = columnsBeside(spec, facts, logical);
     return item;
   };
   for (const step of plan) if (step.kind === 'table') byTable.set(step.target.logical, findTable(step));
@@ -386,6 +390,16 @@ function decideInventory(plan, spec, facts, { covers, provesOrigin }) {
   // In the order of the plan, and within a step by id: the order the service answers in changes nothing.
   const order = new Map(plan.map((step, at) => [step, at]));
   items.sort((a, b) => order.get(a.step) - order.get(b.step) || byText(a.id || '', b.id || ''));
+
+  // A business rule that somebody else made on a table that goes, with its activated copy: it goes with the table. Any other process keeps the table (judge).
+  const known = new Set(items.flatMap((item) => [item.id, ...item.also]));
+  for (const item of byTable.values()) {
+    for (const [id, row] of workflows.byId) {
+      if (!item.tables.includes(low(row.primaryentity)) || row.category !== RULE || known.has(id) || known.has(low(row._parentworkflowid_value))) continue;
+      if (row.ismanaged) raise(item, 'keep', 'holds-kept');
+      else item.things.push({ type: TYPE.workflow, id, ask: row.type === 1, ...(row.type === 1 ? { child: { kind: 'business-rule', name: row.name } } : {}) });
+    }
+  }
 
   // --- what stays protects what it needs
   const parts = items.filter((item) => item.kind !== 'solution');

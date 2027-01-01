@@ -45,12 +45,13 @@ const READS = Object.freeze([
   'charts', 'buttons', 'summaries', 'models', 'relationships', 'lookup', 'webResources', 'dashboards', 'pinned', 'choice', 'caller', 'rootUnit', 'roles', 'roleUse', 'usage', 'dependents', 'answer',
 ]);
 
-// The answer for one item. What goes with a table and the spec does not name is listed by name: a view of another maker's is removed too. The
+// The answer for one item. What goes with a table and the spec does not name is listed by name (`beside`): a column, view or rule of another maker's is
+// removed too, and a host shows it as a warning, with `includes`, which says that every row is. `columnsUnread`: there may be columns not listed. The
 // table that would go with a process flow is named (`backing`), and the other solutions that hold the flow (`alsoIn`).
 function describe(item, { facts, named }) {
   const apps = [...item.usedBy].sort().map((layer) => facts.layerNames.get(layer));
   const byId = new Map(apps.filter(Boolean).map((app) => [app.id, app]));
-  const beside = item.things.filter((thing) => thing.child && !named.has(thing.id)).map(({ id, child }) => ({ kind: child.kind, id, name: child.name }));
+  const beside = item.things.filter((thing) => thing.child && !named.has(thing.id)).map(({ id, child }) => ({ kind: child.kind, id, name: child.name })).concat(item.columns ? item.columns.others : []);
   const removed = item.state === 'remove';
   return {
     kind: item.kind,
@@ -62,7 +63,7 @@ function describe(item, { facts, named }) {
     ...(removed ? { effects: item.effects.map(({ action, kind, id }) => ({ action, kind, id })) } : {}),
     ...(item.backing ? { backing: { ...item.backing } } : {}),
     ...(item.alsoIn ? { alsoIn: [...item.alsoIn] } : {}),
-    ...(removed && item.tables.length ? { includes: [...CONTENTS], beside } : {}),
+    ...(removed && item.tables.length ? { includes: [...CONTENTS], beside, ...(item.columns.unread ? { columnsUnread: true } : {}) } : {}),
     ...(removed && item.changes ? { changes: [...item.changes] } : {}),
     ...(byId.size ? { usedBy: [...byId.values()] } : {}),
     ...(apps.includes(undefined) ? { usedByUnnamed: apps.filter((app) => app === undefined).length } : {}),
@@ -96,7 +97,7 @@ function cutOff(answer) {
 function digestOf({ op, spec, facts, decided, environment, version, solutionId, appId }) {
   const item = (one) => ({
     kind: one.kind, name: one.name, table: one.table, id: one.id, outcome: OUTCOMES[one.state], reason: one.reason || undefined, version: one.version || undefined,
-    also: [...one.also].sort(), backing: one.backing, alsoIn: one.alsoIn, changes: one.changes, evidence: decided.evidenceOf(one),
+    also: [...one.also].sort(), backing: one.backing, alsoIn: one.alsoIn, changes: one.changes, columns: one.columns && (one.columns.unread ? 'unread' : one.columns.others.map((column) => column.id).sort()), evidence: decided.evidenceOf(one),
   });
   return sha256Hex(canonicalJson({
     digest: DIGEST_VERSION,
@@ -194,7 +195,8 @@ module.exports = {
       backing: R.object({ name: R.requested }),
       alsoIn: R.list(R.requested),
       includes: R.list(R.engine(CONTENTS)),
-      beside: R.list(R.object({ kind: R.engine(['form', 'view', 'chart']), id: R.requested, name: R.requested })),
+      beside: R.list(R.object({ kind: R.engine(['form', 'view', 'chart', 'business-rule', 'column']), id: R.requested, name: R.requested })),
+      columnsUnread: R.boolean,
       changes: R.list(R.authored),
       usedBy: R.list(R.object({ id: R.requested, name: R.requested })),
       usedByUnnamed: R.count,

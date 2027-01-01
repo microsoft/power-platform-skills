@@ -50,6 +50,8 @@ function teardownOrg(size = {}) {
   const id = () => { next += 1; return `00000000-0000-4000-8000-${String(next).padStart(12, '0')}`; };
   const org = { lists: Object.fromEntries(Object.values(LISTS).map((name) => [name, []])), choices: new Map(), columns: new Map(), keys: new Map(), dependents: new Map(), ids: {}, root: ROOT };
   const { lists, ids } = org;
+  lists.attributes = [];
+  org.columnOn = (table, LogicalName, more = {}) => { const made = id(); lists.attributes.push({ table, MetadataId: made, LogicalName, AttributeOf: null, IsCustomAttribute: true, IsPrimaryId: false, ...more }); return made; };
   let stamp = 0;
   const row = (list, value) => { stamp += 1; const made = { '@odata.etag': `W/"${stamp}"`, ...value }; list.push(made); return made; };
   const part = (type, objectid) => lists.components.push({ objectid, componenttype: type, rootcomponentbehavior: 0, _solutionid_value: ids.solution });
@@ -149,6 +151,8 @@ function teardownOrg(size = {}) {
     const [path, query = ''] = at.split(/\?(.*)/s);
     const lookup = /^EntityDefinitions\(LogicalName='(\w+)'\)\/Attributes\(LogicalName='(\w+)'\)$/.exec(path);
     if (lookup) return org.columns.has(`${lookup[1]}.${lookup[2]}`) ? { status: 200, body: { MetadataId: org.columns.get(`${lookup[1]}.${lookup[2]}`), LogicalName: lookup[2] } } : { status: 404, body: { error: { code: '0x0', message: 'not found' } } };
+    const columns = /^EntityDefinitions\(LogicalName='(\w+)'\)\/Attributes$/.exec(path);
+    if (columns) return { status: 200, body: { value: org.lists.attributes.filter((one) => one.table === columns[1]).map(({ table, ...one }) => one) } };
     const inside = /^EntityDefinitions\(LogicalName='(\w+)'\)$/.exec(path);
     if (inside) {
       const links = org.lists.relationships.filter((one) => one.IntersectEntityName && [one.Entity1LogicalName, one.Entity2LogicalName].includes(inside[1]));

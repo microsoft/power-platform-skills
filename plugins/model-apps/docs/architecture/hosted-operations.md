@@ -266,15 +266,18 @@ Each of `items` has `kind`, `name`, `outcome` (`removed`, `removed-with-table`, 
 |---|---|
 | `used-by-app`, `needed-by` | another app holds it (`usedBy`), or something that stays still needs it (`neededBy`) |
 | `holds-button` | a command button is on the table: the platform refuses to delete a table that has one, and the preview removes none |
-| `holds-kept`, `has-own-process` | a table with something in it, or a relationship at its end, that must stay; or that a rule or flow runs on which is not the app's |
+| `holds-kept`, `has-own-process` | a table with something in it, or a relationship at its end, that must stay; or that a flow runs on which is not the app's |
 | `table-stays`, `still-holds` | it is on a table that stays; the solution still holds something of the app that stays |
 | `not-in-solution`, `part-of-table`, `other-publisher`, `managed`, `not-custom`, `existing` | it is not the app's |
 | `no-marker`, `created-by-other`, `modified-by-other` | a role this tooling did not make, or that someone else changed |
 | `default-view`, `last-main-form`, `no-other-form` | a table that stays keeps its default view and one main form that is on; no other form can take the place of this one without changing what is not the app's |
 
 **One approval covers a table and everything in it:** its rows, columns, keys, relationships, forms, views and charts. `includes` says so, and
-`beside` lists the forms, views and charts the spec does not name, another maker's among them. A business rule is an item of its own, with its
-own `effects`. What the solution holds beside the app is in `other` and is not removed.
+`beside` names the columns, forms, views, charts and business rules in it that the spec does not name, another maker's among them. They do not keep the
+table: a host shows them as a warning on the same card, with the sentence that all rows of the table are deleted, and the digest covers them, so one that
+appears afterwards needs a new approval. `columnsUnread` is there when the columns could not be listed, and the card has to say so. Only what is
+outside the table keeps it, and a part of an installed product in it (`holds-kept`).
+A business rule of the spec is an item of its own, with its own `effects`. What the solution holds beside the app is in `other` and is not removed.
 
 **What the platform's answers do not say** was measured, and is read otherwise:
 - a view that joins only the link table of an N:N is named by no answer about dependents, and is broken once the table is gone. Such views are looked
@@ -310,7 +313,7 @@ anything is removed: another digest is another decision.
 
 **Limits.** A preview makes at most 1,000 requests and reads at most 20 pages of a list, and its lists hold at most 10,000 entries. What meets one is
 `undecided`, and `unread` says which read it was, with `limit`: its `kind` (`requests`, `pages`, `entries`), the `maximum`, and how much was
-`observed`, at least. It costs one request for each thing that would be removed, sent four at a time, one for each table, and about twenty-five beside them, and
+`observed`, at least. It costs one request for each thing that would be removed, sent four at a time, two for each table, and about twenty-five beside them, and
 one for each thing an earlier layer of an app holds; a request that the transport sends again is counted once. How long that takes is for the host to measure against its own time limit.
 
 `scripts/tests/teardown/teardown-plan-hosted.test.js` holds each of these, the numbers, and the effects to the command line's.
