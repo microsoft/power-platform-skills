@@ -601,6 +601,9 @@ required`.
   and `maxLength`** — the same rule one level down: a `maxlength`, `autonumberFormat`, `requiredLevel` or
   `type` there is refused, naming the key it most likely meant (the name column is always text, so it has
   no `type`).
+- **Two tables whose `schemaName`s make one collection name** (`new_box` and `new_boxe`: both `new_boxes`; the
+  plural you write plays no part) get a validation warning, and a build that has to make one of them stops
+  before it writes. Give the table that is not made yet another `schemaName`.
 - **Column `type`:** `Text · Memo · Choice · MultiChoice · Boolean · Money · DateTime ·
   Integer · BigInt · Decimal · Double · File · Image · AutoNumber · Customer`.
   **Lookups are NOT columns** — declare a `OneToMany` relationship instead.
