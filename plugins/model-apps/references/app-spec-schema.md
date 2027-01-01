@@ -851,7 +851,7 @@ list with "reach for it when…" guidance.
 | `commandStates[]` | show, hide, enable or disable an existing table-scoped modern button by its row id |
 | `businessRules[]` | declarative form logic, no code |
 | `businessProcessFlows[]` | guided, staged process on a table |
-| `dashboards[]` | chart/list/iframe/web-resource tiles |
+| `dashboards[]` | chart/list/iframe/web-resource tiles. A tile's caption is written in the language of the build only: a reader of another language sees that caption, or the name of the tile's table once the table has a name in that language and the dashboard is published again |
 | `roleGrants[]` | extend a role you did NOT author |
 | `businessProcessFlows[].securityRoles` | who may run a flow |
 | `fieldSecurityProfiles[]` | confidential columns (`columns[].isSecured`) and who may read or change them |

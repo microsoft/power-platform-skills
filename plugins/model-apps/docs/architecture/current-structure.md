@@ -114,7 +114,7 @@ else, tracked or new, whatever this doc says.
 | `engine/features/charts/` | 5 | 3 | ~550 |
 | `engine/features/commands/` | 5 | 7 | ~2,200 |
 | `engine/features/configuration/` | 5 | 18 | ~11,900 |
-| `engine/features/dashboards/` | 5 | 10 | ~3,600 |
+| `engine/features/dashboards/` | 5 | 10 | ~3,500 |
 | `engine/features/forms/` | 5 | 8 | ~3,700 |
 | `engine/features/pages/` | 5 | 40 | ~16,200 |
 | `engine/features/process-flows/` | 5 | 9 | ~3,600 |
@@ -123,7 +123,7 @@ else, tracked or new, whatever this doc says.
 | `engine/features/tables/` | 5 | 28 | ~9,500 |
 | `engine/features/views/` | 5 | 8 | ~1,200 |
 | `engine/features/web-resources/` | 5 | 2 | ~620 |
-| `engine/managed/` | 4 | 54 | ~16,600 |
+| `engine/managed/` | 4 | 54 | ~16,700 |
 | `engine/gates/` | 3 | 41 | ~9,800 |
 | `engine/state/` | 3 | 17 | ~2,800 |
 | `engine/transport/` | 2 | 46 | ~12,200 |

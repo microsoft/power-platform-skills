@@ -247,4 +247,38 @@ function captionsKeptOf(saved, published) {
   return { own, kept };
 }
 
-module.exports = { sameFormXmlAcrossLayers, needsBaseLanguage, sameDashboardLayers, comparableSavedFormXml };
+/**
+ * A dashboard's FormXML, of either layer, as it is compared for a build that wrote its captions in `lcid` alone. Which other languages a read carries, and
+ * in which words, depends on the reader and on the moment. Live-measured for one tile sent with a 1033 caption, where the base language is 1031 and "Items" is
+ * the name of its table, read by one user, nothing written in between but the dashboard's own publish:
+ *   saved                         <labels><label description="Items" languagecode="1031" /><label description="List" languagecode="1033" /></labels>
+ *   published, before and once after the publish   <labels><label description="Items" languagecode="1031" /></labels>
+ *   published, after the publish                   <labels><label description="List" languagecode="1033" /></labels>
+ * So comparableSavedFormXml, which goes by the languages the published read carries, answers another text for the same saved row from read to read, and no
+ * hash recorded before the publish is found after it. Here instead, in each text on its own:
+ *   - a cell's `<labels>` that has a caption in `lcid` keeps that one of its captions alone; one that has none stays as it is, so a layer that does not
+ *     show the caption sent still differs;
+ *   - a tab's or a section's `<labels>` of empty captions only, which the service words in the reader's language, becomes the one empty caption in `lcid`.
+ * All else is byte for byte. A text with captions in `lcid` alone, or one that is not a well-formed document, is answered unchanged.
+ */
+function dashboardXmlIn(xml, lcid) {
+  const read = typeof xml === 'string' ? readXmlElements(xml, (name) => name === 'label' || name === 'labels', { spans: true }) : { ok: false };
+  if (!read.ok) return xml;
+  let out = xml;
+  for (const labels of read.elements.filter((e) => e.name === 'labels').reverse()) {
+    const owner = labels.path.split('/').pop();
+    if (!['cell', 'tab', 'section'].includes(owner)) continue;
+    const text = xml.slice(labels.start, labels.end);
+    const captions = read.elements.filter((e) => e.name === 'label' && e.start > labels.start && e.end < labels.end).map((e) => xml.slice(e.start, e.end));
+    // Only captions as the service writes them, and nothing else between them: '<labels><label description="Items" languagecode="1031" /></labels>'.
+    const all = captions.map((c) => /^<label description="([^"<]*)" languagecode="(\d+)" ?\/>$/.exec(c));
+    if (!captions.length || all.includes(null) || text !== `<labels>${captions.join('')}</labels>`) continue;
+    let kept;
+    if (owner === 'cell') kept = captions.filter((c, i) => normalizeLanguageCode(all[i][2]) === lcid);
+    else kept = all.every((c) => c[1] === '') ? [captions[0].replace(/languagecode="\d+"/, `languagecode="${lcid}"`)] : [];
+    if (kept.length) out = `${out.slice(0, labels.start)}<labels>${kept.join('')}</labels>${out.slice(labels.end)}`;
+  }
+  return out;
+}
+
+module.exports = { sameFormXmlAcrossLayers, needsBaseLanguage, sameDashboardLayers, comparableSavedFormXml, dashboardXmlIn };

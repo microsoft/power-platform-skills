@@ -302,8 +302,7 @@ const declared = () => ({
   name: 'Ops', key: 'ops', reconcile: 'declared', description: 'Täglich',
   tiles: [{ key: 'map', type: 'iframe', url: 'https://contoso.example/map', name: 'Karte' }],
 });
-async function declaredBuild(languages, language = GERMAN) {
-  const wire = createManagedWire();
+async function declaredBuild(languages, language = GERMAN, wire = createManagedWire()) {
   const dir = makeTempDir('dash-language-declared-');
   const dashboard = declared();
   const build = async () => {
@@ -316,7 +315,7 @@ async function declaredBuild(languages, language = GERMAN) {
       app: { name: 'Tafeln', uniqueName: APP },
       dashboards: [dashboard],
       appShell: { areas: [{ label: 'Arbeit', groups: [{ label: 'Tafeln', subAreas: [{ dashboard: 'Ops', title: 'Ops' }] }] }] },
-    }, { sdk, apply: true, publish: false, workspaceDir: dir, appDir: dir, env: ORIGIN, warn: () => {}, phases: ['dashboards'], publicationBarrier: barrier, sendObserver, provisionedLanguages: async () => languages });
+    }, { sdk, apply: true, publish: false, workspaceDir: dir, appDir: dir, env: ORIGIN, warn: () => {}, phases: ['dashboards'], publicationBarrier: barrier, sendObserver, publicationSettle: { sleep: async () => {} }, provisionedLanguages: async () => (typeof languages === 'function' ? languages() : languages) });
     return { sdk, log: wire.log.slice(at) };
   };
   const group = () => openManagedBindings({ workspaceDir: dir, environment: ORIGIN, appUniqueName: APP, solutionUniqueName: SOLUTION }).readGroup('dashboard', 'ops').committed;
@@ -386,7 +385,9 @@ test('the language of the build is asked for only where another one than the rea
 });
 
 test('a proof without its language in an organization of two is not guessed at; the next build records it again, and changes nothing', async () => {
-  const d = await declaredBuild([GERMAN, ENGLISH]);
+  // Its tile as an earlier release sent it: the caption in both languages.
+  const both = (xml) => cells(xml, (labels) => labels + caption(ENGLISH, 'Karte'));
+  const d = await declaredBuild([GERMAN, ENGLISH], GERMAN, wireReadBy({ saved: both, published: both }));
   d.forgetLanguage();
   assert.deepEqual(await d.judged(GERMAN), CHANGED);
   const { log } = await d.build();
@@ -423,5 +424,58 @@ for (const [label, languages] of [['German alone', [GERMAN]], ['German and Engli
     assert.deepEqual(await judged(), ['dashboard-changed'], 'the tile has another name in the language of the build');
     row.formxml = built.replace('showlabel="false"', 'showlabel="true"');
     assert.deepEqual(await judged(), ['dashboard-kept-content-changed'], 'only what changed is named');
+  });
+}
+
+// What a reader gets of a declared dashboard whose tile was sent with the caption of the build alone, or with one in every installed language,
+// as measured live (base language 1031; 1033 and 1041 installed). "Posten" is the name of the tile's table. Each answers a layer's FormXML as
+// that user's read of it, from the stored one; "live" is whether the dashboard was published by its own publish since.
+const caption = (lcid, text) => `<label description="${text}" languagecode="${lcid}" />`;
+const cells = (xml, change) => xml.replace(/(<cell\b[^>]*><labels>)((?:<label [^>]*\/>)*)(<\/labels>)/g, (all, pre, labels, post) => pre + change(labels) + post);
+const empty = (xml, lcid) => xml.replace(/<(tab|section)\b([^>]*)>(?:<labels><label description="" languagecode="\d+" \/><\/labels>)?/g, (all, tag, rest) => `<${tag}${rest}><labels>${caption(lcid, '')}</labels>`);
+const READERS = {
+  'a German build, read in English, the tables named in German alone': {
+    language: GERMAN,
+    saved: (xml) => empty(xml, ENGLISH),
+    // A caption in another language brings the table's name into the German one.
+    published: (xml) => cells(empty(xml, ENGLISH), (labels) => (/languagecode="1033"/.test(labels) ? labels.replace(/description="[^"]*" languagecode="1031"/, 'description="Posten" languagecode="1031"') : labels)),
+  },
+  'a German build, read in English, the tables named in both languages': {
+    language: GERMAN,
+    saved: (xml) => cells(empty(xml, ENGLISH), (labels) => labels + (/languagecode="1033"/.test(labels) ? '' : caption(ENGLISH, 'Work items'))),
+    published: (xml) => cells(empty(xml, ENGLISH), (labels) => caption(ENGLISH, 'Items') + labels.replace(/<label [^>]*languagecode="1033" \/>/, '')),
+  },
+  'an English build where the base language is German': {
+    language: ENGLISH,
+    saved: (xml) => cells(empty(xml, ENGLISH), (labels) => (/languagecode="1031"/.test(labels) ? '' : caption(GERMAN, 'Posten')) + labels),
+    published: (xml, live) => cells(empty(xml, ENGLISH), (labels) => (live ? labels.replace(/<label [^>]*languagecode="1031" \/>/, '') : caption(GERMAN, 'Posten'))),
+  },
+};
+function wireReadBy({ saved, published }) {
+  const wire = createManagedWire({ platform: { createPublishesDashboardCaptions: true } });
+  const request = wire.request;
+  wire.request = async (req) => {
+    const res = await request(req);
+    const where = decodeURIComponent(new URL(req.url).pathname);
+    if (req.method !== 'GET' || !/\/systemforms\(/.test(where) || res.statusCode !== 200) return res;
+    const row = JSON.parse(res.body);
+    if (typeof row.formxml === 'string') row.formxml = where.includes('RetrieveUnpublished') ? saved(row.formxml) : published(row.formxml, wire.publishes().length > 0);
+    return { ...res, body: JSON.stringify(row) };
+  };
+  return wire;
+}
+for (const [label, reader] of Object.entries(READERS)) {
+  const { language } = reader;
+  test(`a declared dashboard is sent with the caption of the build alone, published once and confirmed, and then left alone: ${label}`, async () => {
+    const wire = wireReadBy(reader);
+    const d = await declaredBuild(() => assert.fail('the installed languages are not asked'), language, wire);
+    const sent = wire.log.filter((c) => c.method === 'POST' && c.path === 'systemforms').map((c) => c.body.formxml);
+    assert.deepEqual(sent.map((xml) => [...xml.matchAll(/<label [^>]*>/g)].map((m) => m[0])), [[caption(language, 'Karte')]]);
+    assert.ok(['confirmed', 'not-needed'].includes(d.group().publication.state), d.group().publication.state);
+    assert.deepEqual(await d.judged(language), []);
+    const before = wire.publishes().length;
+    const { log } = await d.build();
+    assert.deepEqual(log.filter((c) => c.method !== 'GET' && /systemforms|PublishXml/i.test(c.path)), []);
+    assert.equal(wire.publishes().length, before);
   });
 }

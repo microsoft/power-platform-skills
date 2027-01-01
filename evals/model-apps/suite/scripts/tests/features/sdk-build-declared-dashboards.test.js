@@ -205,7 +205,7 @@ for (const [label, platform, dashboard] of [
 
 // What the platform does to a dashboard's captions on its own (helpers/managed-wire.js `platform`): on create it saves an empty
 // caption on each tab and section sent without one; in an organization with a second language the saved read carries a caption in
-// it on each cell — on a new tile the one the write sent it in that language (dashboard-reconcile.js tileCaptionEdits) — which the
+// it on each cell, with text of its own, which the
 // published read never returns; and straight after a publish the published read may answer the cell captions still being
 // rewritten. None of them is a change of the dashboard, so none stops its create or its publish.
 test('a declared dashboard settles and its publish is confirmed over the captions the platform writes: empty tab and section captions, a second language, a lagging read-back', async () => {

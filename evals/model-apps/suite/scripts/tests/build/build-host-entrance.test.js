@@ -1181,37 +1181,37 @@ function languagesOverRequest(log) {
   };
 }
 // The body's readers of the languages, as the body calls them with what it is handed (`provisionedLanguages`): the localized-label check
-// before anything is written (host/entity-provision.js checkLocalizedLabelLanguages), and a dashboard write that adds a tile, which reads
-// them for its settle (host/dashboard-reconcile.js tileCaptionLanguages).
-const languageReaders = (spec, tile) => async (o) => {
+// before anything is written (host/entity-provision.js checkLocalizedLabelLanguages), and a dashboard an earlier build held, which an English
+// build looks at again where more than one is installed (engine/build/writer/dashboards.js otherLanguagesIn).
+const languageReaders = (spec, held) => async (o) => {
   await require('../../../../../../plugins/model-apps/scripts/host/entity-provision.js').checkLocalizedLabelLanguages(spec, o.provisionedLanguages);
-  if (tile) await o.provisionedLanguages();
+  if (held) await o.provisionedLanguages();
   return { ok: true, dryRun: false, created: {} };
 };
 
 test('the provisioned languages are read only when a reader needs them, once per build on the engine route', async () => {
   const labelled = { ...SPEC, entities: [{ ...SPEC.entities[0], displayName: { 1033: 'Order', 3082: 'Pedido' }, pluralName: { 1033: 'Orders', 3082: 'Pedidos' } }] };
   const cases = [
-    ['no localized label and no new tile', SPEC, {}],
+    ['no localized label and nothing held', SPEC, {}],
     ['a localized label', labelled, {}],
-    ['a new dashboard tile', SPEC, { tile: true }],
+    ['a dashboard an earlier build held', SPEC, { held: true }],
     ['an explicit language', SPEC, { languageCode: 3082 }],
     ['an explicit language and a localized label', labelled, { languageCode: 3082 }],
   ];
   const reads = (log) => log.filter((l) => l === 'provisioned languages').length;
-  for (const [what, spec, { tile = false, languageCode }] of cases) {
+  for (const [what, spec, { held = false, languageCode }] of cases) {
     const log = [];
     const { host, server } = await realRootHost(log);
     try {
-      const { run, input } = engineCommand(log, spec, { host, work: languageReaders(spec, tile), modules: languagesOverRequest(log) });
+      const { run, input } = engineCommand(log, spec, { host, work: languageReaders(spec, held), modules: languagesOverRequest(log) });
       input.languageCode = languageCode;
       input.opts.env = input.env;
       const out = await run.cli.exports.runBuildCommand(input);
       assert.strictEqual(out.ok, true, `${what}, engine: ${JSON.stringify(out.payload).slice(0, 400)}`);
     } finally { await server.close(); }
 
-    // Read only when a reader needs them (a localized label, a new tile, or an explicit language to check), and then once.
-    assert.strictEqual(reads(log), tile || languageCode || spec === labelled ? 1 : 0, what);
+    // Read only when a reader needs them (a localized label, a held dashboard, or an explicit language to check), and then once.
+    assert.strictEqual(reads(log), held || languageCode || spec === labelled ? 1 : 0, what);
   }
 });
 

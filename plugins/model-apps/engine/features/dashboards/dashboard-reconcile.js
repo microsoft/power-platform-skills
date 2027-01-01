@@ -43,11 +43,9 @@
 // preservation hash of THAT: every appended cell and a create's seed whole, attribute by attribute. A send the model
 // shows would not come out as declared, or would change anything the spec does not own, is refused before it is sent
 // (`dashboard-layout-unsupported`). After the send, the stored row must hash exactly as modelled - no cut, no tolerance.
-// In an organization with more than one language, a tile the write creates (a create's tiles, an append) is sent
-// with its caption in EVERY provisioned language, each with the declared caption text (tileCaptionEdits): the
-// platform would otherwise add one with text of its own, which no rule can tell from a maker's. The languages are read
-// before the send (the build's provisionedLanguages); when they cannot be read, the dashboard stops before anything is
-// sent (`dashboard-languages-unreadable`). A single-language organization's send is unchanged.
+// A tile the write creates (a create's tiles, an append) is sent with its caption in the build's language alone. In an
+// organization with more than one language the platform adds one in another, with text of its own; the proof sets those
+// aside on the tiles this attempt created, and on no other (withSentLanguageAlone).
 // Both hashes, and the root's type and table, are taken from the ONE saved row (read with its root fields) whose hash
 // the publication records. So a run that stopped after the service accepted its change cannot bind or publish what
 // someone changed on the dashboard since: recovery recomputes both hashes from a fresh read and the expected proof alone.
@@ -95,7 +93,7 @@ const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 const identity = () => require('../../contract/creates-identity.js');
 const { rootCreateAcknowledged: storeRootCreateAcknowledged, dashboardCreateAcknowledged } = require('../../managed/binding-facts.js');
 const { CREATION_RECORD_UNSETTLED, PUBLICATION_UNVERIFIED, PUBLICATION_REFUSED } = require('../../managed/managed-feature-contract.js');
-const { readSystemFormPublication, readSystemFormRootPresence, systemFormRootLayerSha256 } = require('../../managed/systemform-published.js');
+const { readSystemFormPublication, readSystemFormRootPresence, systemFormRootLayerSha256, dashboardLayerHashes, dashboardProofLanguage } = require('../../managed/systemform-published.js');
 const { normalizeLanguageCode } = require('../../contract/app-spec.js');
 const { LAYER_READERS } = require('../../managed/layer-readers.js');
 
@@ -108,8 +106,6 @@ const PROOF_SCHEMA = 'dashboard-v1';
 const proofSchemaIn = (languageCode) => `${PROOF_SCHEMA};${normalizeLanguageCode(languageCode) || DEFAULT_LCID}`;
 // Whether a committed proof can stay as it is for a build in `languageCode`: it says that language, or it says none and is read in 1033 anyway.
 const provedIn = (group, languageCode) => group.proofSchema === proofSchemaIn(languageCode) || (group.proofSchema === PROOF_SCHEMA && proofSchemaIn(languageCode) === proofSchemaIn(DEFAULT_LCID));
-/** The language the proof of a committed group says it was made in, or null when it says none. */
-const proofLanguageOf = (group) => normalizeLanguageCode((/^dashboard-v1;(\d+)$/.exec((group && group.proofSchema) || '') || [])[1]);
 const { OWNED_PARAMS, lc, isDeclaredDashboard, dashboardKey, validateDeclaredDashboard } = require('../../contract/dashboard-reconcile.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { outcomeUnknown } = require('../../transport/write-outcome.js');
@@ -293,9 +289,7 @@ const withoutAttrs = (el, names) => ({ ...el, a: (el.a || []).filter((p) => !(Ar
  * Everything else in the cell stays and is proved: its other attributes (showlabel, auto, ...), every other label and
  * language, the control's attributes, its non-authored parameters (RecordsPerPage, ...) and any other child. The
  * tile's name itself is in the semantic projection, read by the SDK's read rule (its language, else the first label).
- * That includes the captions in the organization's other languages that a write gives a tile it creates
- * (tileCaptionEdits): they are what the write sent, so they are proved as sent (one the platform dropped is put back
- * for that proof: withDroppedTileCaptions).
+ * The proof of a send sets aside the captions in other languages on the tiles that send created (withSentLanguageAlone).
  */
 function strippedManagedCell(cell, type, languageCode) {
   const owned = new Set(OWNED_PARAMS[type] || []);
@@ -345,12 +339,42 @@ function isPlatformEmptyCaption(el) {
     attrOf(l, 'description') === '' && /^\d+$/.test(String(attrOf(l, 'languagecode') || '')));
 }
 
+/** `bag` with `fn` applied to the cell of each tile in `createdIds` (bare control ids); every other element as it is. */
+function mapCreatedCells(bag, createdIds, fn) {
+  const walk = (el) => {
+    if (!el || typeof el !== 'object') return el;
+    if (el.n !== 'cell') return mapChildren(el, walk);
+    const controls = childrenNamed(el, 'control');
+    const id = controls.length === 1 ? bareId(attrOf(controls[0], 'id')) : '';
+    return id && createdIds.has(id) ? fn(el, id) : el;
+  };
+  return walk(bag);
+}
+
+/**
+ * `bag` with every caption in another language than the one sent taken off the cells of the tiles this write created, for
+ * the proof's comparison with what was sent. Used for that comparison only: the proof commits the hash of the row as read.
+ *
+ * Why: such a tile is sent with its caption in the build's language alone, and in an organization with more languages the
+ * platform adds one of its own in another, the name of the tile's table there, after the caption sent or ahead of it.
+ * Live-measured straight after a create, for a build in 1033 where the base language is 1031:
+ *   sent   <cell ...><labels><label description="Items by kind" languagecode="1033" /></labels><control ...
+ *   saved  <cell ...><labels><label description="Items" languagecode="1031" /><label description="Items by kind" languagecode="1033" /></labels><control ...
+ * Its text is the platform's, so no rule can tell it from a translation somebody types on the new tile before the proof:
+ * that one is set aside too, and is published with the dashboard. Nothing typed is written over. The captions sent in
+ * every language instead (releases 2.21.0 to 2.32.0) made the published layer show the table's name in the build's own
+ * language to a reader of another one, so that the publish was never confirmed (live-measured).
+ * The caller has first held each cell to createdCaptionProblem, so the caption sent is there, plain, and once.
+ */
+const withSentLanguageAlone = (bag, createdIds, languageCode) => mapCreatedCells(bag, createdIds, (cell) => mapChildren(cell, (child) => (child && child.n === 'labels'
+  ? { ...child, c: (child.c || []).filter((l) => normalizeLanguageCode(attrOf(nodeOf(l), 'languagecode')) === normalizeLanguageCode(languageCode)) } : child)));
+
 /**
  * `bag` with the captions put back that the platform DROPPED from the cells of tiles this write created (`createdIds`,
  * bare control ids), so the proof can compare it with what was sent. Used for that comparison only: the proof commits
- * the hash of the row as read.
+ * the hash of the row as read. Only for an attempt an earlier release planned (its proof schema names no language).
  *
- * Why: such a tile is sent with its caption in every provisioned language (tileCaptionEdits), and the platform does not
+ * Why: that release sent such a tile with its caption in every provisioned language, and the platform does not
  * keep all of them. Live-measured in an organization of 1033 and 3082, the saved row read straight after a create
  * (RetrieveUnpublished): a view-list tile kept the 3082 caption sent, and an iframe tile lost it, the platform adding
  * none of its own in its place:
@@ -395,36 +419,28 @@ function withDroppedTileCaptions(bag, createdIds, languages, languageCode) {
     const rebuilt = order.map((l) => byCode.get(l) || { ...base, a: base.a.map((p) => (p[0] === 'languagecode' ? ['languagecode', String(l)] : [...p])), c: [] });
     return mapChildren(cell, (child) => (child === labelsEl ? { ...child, c: rebuilt } : child));
   };
-  const walk = (el) => {
-    if (!el || typeof el !== 'object') return el;
-    if (el.n === 'cell') {
-      const controls = childrenNamed(el, 'control');
-      const id = controls.length === 1 ? bareId(attrOf(controls[0], 'id')) : '';
-      return id && createdIds.has(id) ? restored(el) : el;
-    }
-    return mapChildren(el, walk);
-  };
-  const out = walk(bag);
+  const out = mapCreatedCells(bag, createdIds, restored);
   return invalid ? null : out;
 }
 
 /**
  * Why the cell of a tile this attempt created does not carry its captions in the shape the write sent them, or null.
- * The write sends (tileCaptionEdits; the SDK's own label alone in a one-language organization):
- *   <labels><label description="<declared caption>" languagecode="<SDK language>" />[<label ... languagecode="<other>" /> ...]</labels>
- * so the cell must hold exactly one <labels>, with no attribute, holding only <label> elements, each with no child and
- * exactly one `description` and one `languagecode` (numeric) and nothing else, no language twice, and FIRST the label
- * in the SDK's language (`own`).
+ * The write sends:
+ *   <labels><label description="<declared caption>" languagecode="<SDK language>" /></labels>
+ * and the platform may add labels in other languages, before or after it. So the cell must hold exactly one <labels>, with
+ * no attribute, holding only <label> elements, each with no child and exactly one `description` and one `languagecode`
+ * (numeric) and nothing else, no language twice, and the label in the SDK's language (`own`). With `first` that one must
+ * be the first: what an earlier release sent, with the labels in the other languages after it.
  *
  * Why this is checked on its own, before EITHER preservation hash: preservation takes the SDK-language label out of a
  * managed cell WHOLE, attributes and all (strippedManagedCell), and the semantic projection reads the tile's name from
  * the first label when that one is missing - so, with that label deleted while a sent caption in another language with
  * the same text stays, or with an attribute added to it, both hashes still matched and the row was certified and
- * published. With the base label present, plain and first, the semantic projection reads the name from IT, so the
- * semantic hash proves its text is the one sent; every other label is in the preserved layout and compared exactly.
+ * published. With the base label present and plain, the semantic projection reads the name from IT, so the
+ * semantic hash proves its text is the one sent.
  * The SDK's fallback name (read from another label) is never taken as proof that the base caption is there.
  */
-function createdCaptionProblem(cell, own) {
+function createdCaptionProblem(cell, own, first = true) {
   const labelsAt = childrenNamed(cell, 'labels');
   if (labelsAt.length !== 1) return labelsAt.length ? 'more than one caption list' : 'no caption';
   const labelsEl = labelsAt[0];
@@ -436,25 +452,15 @@ function createdCaptionProblem(cell, own) {
   if (!labels.every(plain)) return 'a caption not in the shape sent';
   const codes = labels.map((l) => normalizeLanguageCode(attrOf(l, 'languagecode')));
   if (new Set(codes).size !== codes.length) return 'a language captioned twice';
-  if (codes[0] !== own) return 'no caption in the base language first';
+  if (first ? codes[0] !== own : !codes.includes(own)) return `no caption in the base language${first ? ' first' : ''}`;
   return null;
 }
 
 /** The bare control ids, in `bag`, of the created tiles (`createdIds`) whose cell fails createdCaptionProblem. */
-function createdCaptionProblems(bag, createdIds, languageCode) {
+function createdCaptionProblems(bag, createdIds, languageCode, first) {
   const own = normalizeLanguageCode(languageCode);
   const bad = [];
-  const walk = (el) => {
-    if (!el || typeof el !== 'object') return;
-    if (el.n === 'cell') {
-      const controls = childrenNamed(el, 'control');
-      const id = controls.length === 1 ? bareId(attrOf(controls[0], 'id')) : '';
-      if (id && createdIds.has(id) && createdCaptionProblem(el, own)) bad.push(id);
-      return;
-    }
-    for (const ch of el.c || []) walk(nodeOf(ch));
-  };
-  walk(bag);
+  mapCreatedCells(bag, createdIds, (cell, id) => { if (createdCaptionProblem(cell, own, first)) bad.push(id); return cell; });
   return bad;
 }
 
@@ -797,14 +803,11 @@ function reseedBag(seedBag, tabId, sectionId) {
 const newTileComponent = (e) => ({ ...e.component, id: braced(e.controlId), bag: { a: [['id', braced(e.cellId)]], c: [] } });
 
 /**
- * The languages the organization has provisioned (LCIDs, de-duplicated, in the order read), read once per settle with the
- * build's `provisionedLanguages` (dataverse-auth.js readProvisionedLanguages: RetrieveProvisionedLanguages, fail-soft to
- * null). Read only when this write creates a tile, BEFORE anything is sent. Never inferred from a layer read: a language
- * none of the dashboard's captions uses yet is still one the platform captions a new tile in. One that cannot be read
- * (null, an empty or unusable list, a throw) stops the dashboard: `dashboard-languages-unreadable`, nothing sent.
+ * The languages the organization has provisioned (LCIDs, de-duplicated, in the order read), or null when they cannot be read
+ * (null, an empty or unusable list, a throw): the build's `provisionedLanguages`. Read only for the recovery of an attempt an
+ * earlier release planned, whose new tiles were sent with a caption in each of them (withDroppedTileCaptions).
  */
-async function tileCaptionLanguages(s) {
-  if (s.tileLanguages) return s.tileLanguages;
+async function provisionedLanguagesOf(s) {
   let answered = null;
   try {
     answered = typeof s.provisionedLanguages === 'function' ? await s.provisionedLanguages() : s.provisionedLanguages;
@@ -812,69 +815,7 @@ async function tileCaptionLanguages(s) {
     answered = null;
   }
   const list = Array.isArray(answered) ? [...new Set(answered.map(normalizeLanguageCode).filter((l) => l !== null))] : [];
-  if (!list.length) {
-    throw stop('dashboard-languages-unreadable', `the languages of the environment could not be read, so the new tiles of dashboard "${s.key}" cannot be given their caption in each of them; nothing was sent. Run again, or add the tiles in Maker`);
-  }
-  s.tileLanguages = list;
-  return list;
-}
-
-/**
- * The edits that give each tile this write creates its caption in every provisioned language, on `art` as the SDK holds
- * it once the tiles are added (`sent`: that artifact as the SDK serializes and reads it back), or [] when there is no
- * language besides the SDK's own - a single-language organization's send is the SDK's own, byte for byte.
- *
- * Why: the SDK writes ONE caption on a new tile's cell, in its own language, and the platform then adds, in each other
- * provisioned language the cell does not carry, a caption with text of ITS OWN - live-measured in an organization of
- * 1033 and 3082, the saved row read straight after the create:
- *   sent   <cell ...><labels><label description="By Priority" languagecode="1033" /></labels><control ...
- *   saved  <cell ...><labels><label description="By Priority" languagecode="1033" /><label description="Work Orders" languagecode="3082" /></labels><control ...
- * Its text is not predictable from what was sent, so no rule can tell it from a caption a maker types onto the new tile
- * before the proof, and the proof sets none aside. Instead the write leaves the platform nothing to add: each new tile's
- * cell is sent with a caption in every provisioned language, each with the declared caption text (the text the SDK
- * writes in its own language), after the SDK's own one, and the proof compares exactly what was sent - save a sent
- * caption the platform DROPS, which the proof puts back as sent before it compares (withDroppedTileCaptions).
- *
- * The SDK has no input for a new cell's other labels (it builds the cell itself, with its one label), so the captioned
- * cells go in through the root bag: the edits replace `/bag` with the serialized layout carrying the extra labels, and
- * move each new tile's component to the position its cell has there. The SDK then finds every tile's cell in place and
- * writes only what differs from it - nothing - so what is sent is that bag. intendedDashboard models the same edits
- * on the same artifact, and the stored row is proved against that model. Existing tiles and foreign content are not
- * touched: they are compared in every language as before.
- */
-function tileCaptionEdits(art, sent, r, languages, languageCode) {
-  const own = normalizeLanguageCode(languageCode);
-  const others = (languages || []).filter((l) => l !== own);
-  if (!others.length || !r.additions.length) return [];
-  const ids = new Set(r.additions.map((e) => bareId(e.controlId)));
-  const captioned = new Set();
-  const walk = (el) => {
-    if (!el || typeof el !== 'object') return el;
-    if (el.n === 'cell') {
-      const controls = childrenNamed(el, 'control');
-      const id = controls.length === 1 ? bareId(attrOf(controls[0], 'id')) : '';
-      if (id && ids.has(id)) {
-        const labelsEl = childrenNamed(el, 'labels')[0] || null;
-        const labels = childrenNamed(labelsEl, 'label');
-        const written = labels.find((l) => normalizeLanguageCode(attrOf(l, 'languagecode')) === own);
-        if (!written || captioned.has(id)) throw new Error(`the SDK did not write the caption of the new tile ${id} as modelled`);
-        captioned.add(id);
-        const text = String(attrOf(written, 'description') == null ? '' : attrOf(written, 'description'));
-        const has = new Set(labels.map((l) => normalizeLanguageCode(attrOf(l, 'languagecode'))));
-        const added = others.filter((l) => !has.has(l)).map((l) => ({ n: 'label', a: [['description', text], ['languagecode', String(l)]], c: [] }));
-        return mapChildren(el, (child) => (child === labelsEl ? { ...child, c: [...(child.c || []), ...added] } : child));
-      }
-    }
-    return mapChildren(el, walk);
-  };
-  const bag = walk(JSON.parse(JSON.stringify(sent.bag)));
-  const positions = new Map((sent.components || []).filter((c) => ids.has(bareId(c.id))).map((c) => [bareId(c.id), c.position]));
-  if (captioned.size !== ids.size || positions.size !== ids.size) throw new Error('the SDK did not place every new tile as modelled');
-  const edits = [{ path: '/bag', value: bag }];
-  (art.components || []).forEach((c, k) => {
-    if (ids.has(bareId(c.id))) edits.push({ path: `/components/${k}/position`, value: positions.get(bareId(c.id)) });
-  });
-  return edits;
+  return list.length ? list : null;
 }
 
 // The in-place edits of an existing dashboard's bound tiles, as the SDK's updateElement paths and values: one per
@@ -905,12 +846,11 @@ function setAtPointer(obj, pointer, value) {
  * catalog ids; the SDK's read of the live row otherwise), then the adapter's own serializer (fromArtifact: the formxml
  * its push sends) and its own reader (toArtifact). That covers what the SDK writes and the declaration does not author:
  * an appended cell's showlabel, rowspan default and label, the seed tab's and section's attributes, the label the SDK
- * adds for a renamed tile (keeping every other one), and the rows it drops or adds; and, in an organization with more
- * than one language, the caption in each of them a new tile is given (tileCaptionEdits, `r.tileLanguages`). The
- * service stores the formxml it is sent, so the proof after the send compares the stored row with this one exactly.
- * Answers { intended, captionEdits }: the modelled dashboard, and the caption edits applyDashboard must make after its
- * own ([] for one language). Throws `dashboard-rejected` when the SDK's serializer refuses the planned artifact
- * (nothing was sent).
+ * adds for a renamed tile (keeping every other one), and the rows it drops or adds. The service stores the formxml it is
+ * sent, so the proof after the send compares the stored row with this one exactly, but for the captions the platform adds
+ * to a new tile in other languages (withSentLanguageAlone).
+ * Answers { intended }: the modelled dashboard. Throws `dashboard-rejected` when the SDK's serializer refuses the planned
+ * artifact (nothing was sent).
  */
 function intendedDashboard(s, r) {
   const adapter = dashboardAdapter(s.languageCode, s.key, s.env);
@@ -926,17 +866,10 @@ function intendedDashboard(s, r) {
     art.components = [...(art.components || []), ...r.additions.map((e) => JSON.parse(JSON.stringify(newTileComponent(e))))];
     if (!r.create && r.description !== undefined) art.description = r.description;
     const readBack = (row) => JSON.parse(JSON.stringify(adapter.toArtifact({ formid: r.id, name: row.name, description: row.description, formxml: row.formxml, type: row.type, objecttypecode: row.objecttypecode })));
-    let intended = readBack(adapter.fromArtifact(art));
-    // A tile this write creates gets its caption in every provisioned language (tileCaptionEdits): the same edits
-    // applyDashboard makes, on the same artifact, then the SDK's serializer again.
-    const captionEdits = tileCaptionEdits(art, intended, r, r.tileLanguages, s.languageCode);
-    if (captionEdits.length) {
-      for (const { path, value } of captionEdits) setAtPointer(art, path, value);
-      intended = readBack(adapter.fromArtifact(art));
-    }
+    const intended = readBack(adapter.fromArtifact(art));
     // A create's complete local draft, as applyDashboard must assemble it in the workspace: the one its create receipt
     // pins the POST to (applyDashboard compares the assembled artifact with it, whole, before anything is sent).
-    return { intended, captionEdits, ...(r.create ? { createDraft: JSON.parse(JSON.stringify(art)) } : {}) };
+    return { intended, ...(r.create ? { createDraft: JSON.parse(JSON.stringify(art)) } : {}) };
   } catch (err) {
     if (err && err.code === 'dashboard-seed-unrecognized') throw err;
     throw stop('dashboard-rejected', `the planned edit of dashboard "${s.key}" could not be written by the SDK; nothing was sent`, { cause: err });
@@ -1238,21 +1171,18 @@ async function resolveDashboard(s, committed, pending) {
 /**
  * A resolution with its modelled result (`intended`, intendedDashboard) when it sends anything, after the pre-send
  * gates (unpreservableSend): a send whose result could not be proved, or that would change what the spec does not own,
- * is refused with `dashboard-layout-unsupported` for every tile it would add or edit - nothing sent. When it creates a
- * tile, the organization's languages are read first (tileCaptionLanguages; unreadable: `dashboard-languages-unreadable`,
- * nothing sent), and the resolution carries them (`tileLanguages`) and the caption edits the send makes (`captionEdits`).
+ * is refused with `dashboard-layout-unsupported` for every tile it would add or edit - nothing sent.
  */
 async function withIntended(s, r) {
   if (!r.writes) return r;
-  const tileLanguages = r.additions.length ? await tileCaptionLanguages(s) : null;
-  const { intended, captionEdits, createDraft } = intendedDashboard(s, { ...r, tileLanguages });
+  const { intended, createDraft } = intendedDashboard(s, r);
   const why = unpreservableSend(s, r, intended, plannedTiles(r));
   if (why) {
     const keys = r.entries.filter((e) => r.create || r.additions.includes(e) || (e.changed && e.changed.length)).map((e) => e.tileKey);
     const refusals = (keys.length ? keys : [s.key]).map((k) => ({ key: k, code: 'dashboard-layout-unsupported', message: `${why}; make this change in Maker` }));
     throw stop('dashboard-layout-unsupported', `declared dashboard "${s.key}": ${refusals.map((x) => `${x.key}: ${x.message}`).join('; ')}`, { refusals });
   }
-  return { ...r, tileLanguages, intended, captionEdits, ...(createDraft ? { createDraft } : {}) };
+  return { ...r, intended, ...(createDraft ? { createDraft } : {}) };
 }
 
 /** A dashboard no id names that is not there: it is created under its catalog id, every tile a catalog child of it. */
@@ -1381,8 +1311,6 @@ async function applyDashboard(s, r, { token = null, sendEpoch = null } = {}, eng
       for (const e of r.additions) await sdk.addElement(KIND, id, '/components', newTileComponent(e));
       if (r.description !== undefined) await sdk.updateElement(KIND, id, '/description', r.description);
     }
-    // The new tiles' captions in the organization's other languages (tileCaptionEdits), exactly as modelled.
-    for (const { path, value } of r.captionEdits || []) await sdk.updateElement(KIND, id, path, value);
   } catch (err) {
     if (err && err.code === 'dashboard-create-id-not-kept') throw err;
     throw stop(err && err.code === 'dashboard-seed-unrecognized' ? err.code : 'dashboard-rejected', `the edit of dashboard "${key}" was refused before it was sent`, { cause: err, rules: rulesOf(err) });
@@ -1449,8 +1377,8 @@ async function createReceipted(s, r, { token, sendEpoch }, wire) {
 }
 
 /**
- * The bare control ids of the tiles this attempt created, which are the ones its send captioned in every language
- * (tileCaptionEdits):
+ * The bare control ids of the tiles this attempt created, on whose cells the platform adds captions of its own in other
+ * languages:
  *   - this run's own send: those applyDashboard answers it added (`applied.createdTiles`);
  *   - a recovered create (no base observation): every expected tile, all created with the root;
  *   - a recovered append: the tiles of the attempt's own declaration that no componentId pins and no record of the
@@ -1475,20 +1403,16 @@ function createdTileIds(s, expected, applied, { recovering, created, declaration
  * attempt created (`ids`, createdTileIds) put back as they were sent (withDroppedTileCaptions), for the proof to match
  * with the expected model; null when no tile was created or a created cell is no candidate for that - the restored
  * layout is then not accepted, so a dropped caption is refused, never accepted on a guess. The proof commits the row
- * as read either way. The languages are the organization's (tileCaptionLanguages: this settle's read, re-read on a
- * recovery); called only when the row as read does not already match. When they cannot be read, the proof cannot be
+ * as read either way. Only for an attempt an earlier release planned, and only when the row as read does not already match.
+ * The languages are the organization's (provisionedLanguagesOf). When they cannot be read, the proof cannot be
  * made either way: that is `dashboard-languages-unreadable`, a read to retry - nothing about the row is known to be
  * wrong, so it is not reported as a content mismatch. A wrong tile or language set can only refuse: it puts back a
  * label the expected model does not hold.
  */
 async function withSentTileCaptions(s, saved, projected, ids) {
   if (!ids.size) return null;
-  let languages;
-  try {
-    languages = await tileCaptionLanguages(s);
-  } catch (err) {
-    throw stop('dashboard-languages-unreadable', `the languages of the environment could not be read, so dashboard "${s.key}" could not be proved; it was left as it is and was not bound or published. Run the build again`, { cause: err });
-  }
+  const languages = await provisionedLanguagesOf(s);
+  if (!languages) throw stop('dashboard-languages-unreadable', `the languages of the environment could not be read, so dashboard "${s.key}" could not be proved; it was left as it is and was not bound or published. Run the build again`);
   const bag = withDroppedTileCaptions(saved.bag, ids, languages, s.languageCode);
   return bag ? preservationSha256(bag, new Map(projected.tiles.map((t) => [t.id, t.type])), s.languageCode) : null;
 }
@@ -1570,28 +1494,27 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
   // a foreign cell, a row. Binding or publishing it would claim content this build never wrote - after a crash,
   // someone's edit made since. The committed preservation is then the stored row's, as projectDashboard answers it to
   // verify and hydrate. An attempt an earlier build of this release planned recorded the raw hash (preservationMatches).
-  // This proof holds the saved row AS READ, every caption in every language. It never uses the publication view
+  // This proof holds the saved row AS READ, captions in every language. It never uses the publication view
   // (savedCompared, comparableSavedFormXml), which sets aside captions in a language the published read does not
   // return: a maker's caption with text, in 3082 or 1036, added between the send and this read, would then be
   // certified and published as this build's. Nothing with text is set aside here, on any cell: the only caption the
-  // preserved layout leaves out is the EMPTY one on a tab or section (isPlatformEmptyCaption). The caption the platform
-  // would add, with text of its own, to a new tile's cell in another provisioned language is not there to accept: the
-  // write sent each new tile with its caption in every provisioned language (tileCaptionEdits), and the model this is
-  // compared with holds them as sent. The platform keeps some of those and drops others (withDroppedTileCaptions): on
-  // the cells of the tiles this attempt created, and only for that comparison, a sent caption the row lacks is put back
-  // as it was sent - never a label that is there, so nothing the write did not send is ever certified. First, though,
-  // every created cell must hold its captions in the shape sent, its base-language caption present and first
-  // (createdCaptionProblem), before EITHER hash is accepted: both set that caption aside, so neither can see it go. The
-  // languages are read for the restored comparison only, when the row as read does not already match. A recovery
-  // compares with the same recorded model, the same way.
+  // preserved layout leaves out is the EMPTY one on a tab or section (isPlatformEmptyCaption). One exception: on the cells
+  // of the tiles this attempt created, a caption in another language than the one sent is set aside for the comparison
+  // (withSentLanguageAlone): the platform adds such a caption itself, and its text cannot be told from somebody's. First,
+  // though, every created cell must hold the caption sent, plain and once (createdCaptionProblem), before EITHER hash is
+  // accepted: both set that caption aside, so neither can see it go. A recovery compares with the same recorded model, the
+  // same way; an attempt an earlier release planned sent a caption in every language and is held to all of them, save one
+  // the platform dropped (withDroppedTileCaptions).
+  const sentInEvery = expected.proofSchema === PROOF_SCHEMA;
   const createdIds = createdTileIds(s, expected, applied, { recovering, created, declaration, committed });
-  const unshaped = createdCaptionProblems(saved.bag, createdIds, s.languageCode);
+  const unshaped = createdCaptionProblems(saved.bag, createdIds, s.languageCode, sentInEvery);
   const sentKeys = (ids) => expected.children.filter((c) => ids.includes(bareId(c.id))).map((c) => c.key).join(', ');
   if (unshaped.length) {
-    throw stop('create-completion-required', `the stored dashboard "${key}" does not hold the captions this build sent on its new tiles (${sentKeys(unshaped)}): the caption in the base language is missing or changed, or another one was added; it was not bound or published${orphan}`);
+    throw stop('create-completion-required', `the stored dashboard "${key}" does not hold the captions this build sent on its new tiles (${sentKeys(unshaped)}): the caption in the language of the build is missing, or a caption has another form than the one sent; it was not bound or published${orphan}`);
   }
   if (semantic !== expected.sentProjectionSha256 || !(preservationMatches(projected, expected.preservationSha256) ||
-    (await withSentTileCaptions(s, saved, projected, createdIds)) === expected.preservationSha256)) {
+    (sentInEvery ? await withSentTileCaptions(s, saved, projected, createdIds)
+      : preservationSha256(withSentLanguageAlone(saved.bag, createdIds, s.languageCode), new Map(projected.tiles.map((t) => [t.id, t.type])), s.languageCode)) === expected.preservationSha256)) {
     throw stop('create-completion-required', `the stored dashboard "${key}" is not the one this build sent; it was not bound or published${orphan}`);
   }
   const preserved = projected.preservationSha256;
@@ -1618,10 +1541,12 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
   // A recovered create no answer acknowledged asks the store for its isolated draft's digest (dashboard-retained-draft.js).
   if (recovering && !rootCreateAcknowledged) (0, s.env.recovery.requestRetainedDigest)(s, attempt, records[records.length - 1]);
   // The debt's desired hash is the one the shared `dashboard` layer reader answers, so publishManagedScope compares like with like:
-  // of the saved row as compared with the published one (savedCompared, systemform-published.js). The proof's savedSha256 stays the
-  // hash of the saved row as read - it says which saved layer was proved, and compares with no other layer.
+  // of the saved row as compared with the published one, in the language of this proof (dashboardLayerHashes). The proof's savedSha256 stays
+  // the hash of the saved row as read - it says which saved layer was proved, and compares with no other layer.
   const savedSha = systemFormRootLayerSha256(pub.saved);
-  const desiredSha = systemFormRootLayerSha256(pub.savedCompared);
+  const layers = dashboardLayerHashes(pub, normalizeLanguageCode(s.languageCode) || DEFAULT_LCID);
+  const desiredSha = layers.savedSha256;
+  const live = desiredSha === layers.publishedSha256;
   const scope = scopeOf(id);
   const notNeeded = { scope, state: 'not-needed', desiredSha256: null, dispatchToken: null };
   // Publication provenance: a debt is owed only for THIS attempt's proved content write (its planned publication - the
@@ -1631,9 +1556,11 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
   const plannedPub = recovering ? (attempt ? attempt.publication : null) : (s.lastPlan ? s.lastPlan.publication : null);
   let publication = notNeeded;
   if (plannedPub && plannedPub.state === 'owed') {
-    publication = pub.state === 'equal' ? notNeeded : { scope, state: 'owed', desiredSha256: desiredSha, dispatchToken: null };
-  } else if (committed && committed.publication && committed.publication.state === 'owed' && pub.state !== 'equal') {
-    publication = { ...committed.publication };
+    publication = live ? notNeeded : { scope, state: 'owed', desiredSha256: desiredSha, dispatchToken: null };
+  } else if (committed && committed.publication && committed.publication.state === 'owed' && !live) {
+    // What an earlier release's proof owes was hashed as that release compares the layers; owed of the same saved row, it is taken over as this proof does.
+    const owed = committed.publication.desiredSha256;
+    publication = { ...committed.publication, desiredSha256: owed === dashboardLayerHashes(pub, dashboardProofLanguage(committed)).savedSha256 ? desiredSha : owed };
   }
   // The declaration this attempt was sent with: the one the attempt recorded before the send (the wrapper's
   // `declaration`; on a recovery always the attempt's), never rebuilt from today's spec. It must be the one the
@@ -1937,7 +1864,6 @@ module.exports = {
   TILE_KIND,
   PROOF_SCHEMA,
   DEFAULT_LCID,
-  proofLanguageOf,
   OWNED_PARAMS,
   isDeclaredDashboard,
   dashboardKey,

@@ -14,7 +14,8 @@
 // workspace is the caller's own and throwaway (verify's isolated reader, the download's SDK), never the build's. It shows
 // whether the row still is what the last build proved; it shows nothing about an edit that lands after it.
 const { canonicalJson } = require('../../contract/declared-reconcile.js');
-const { KIND, projectDashboard, preservationMatches, DEFAULT_LCID, proofLanguageOf, committedProjectionInput, committedDeclaration, canonicalDeclaration } = require('./dashboard-reconcile.js');
+const { KIND, projectDashboard, preservationMatches, DEFAULT_LCID, committedProjectionInput, committedDeclaration, canonicalDeclaration } = require('./dashboard-reconcile.js');
+const { dashboardProofLanguage } = require('../../managed/systemform-published.js');
 const { normalizeLanguageCode } = require('../../contract/app-spec.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
@@ -43,12 +44,12 @@ async function readLiveDashboard(sdk, id) {
 /**
  * Why `art` (the dashboard read by the group's bound id) is not what the committed dashboard `group` last proved, as
  * [{ code, message }]; [] when it is. `languageCode` is that of the SDK that read it (sdk.languageCode; verify's reader is given none and so
- * reads in 1033: host/verify-node.js throwawayReaderFor). A proof is read in the language it says it was made in (proofLanguageOf). One of an
+ * reads in 1033: host/verify-node.js throwawayReaderFor). A proof is read in the language it says it was made in (dashboardProofLanguage). One of an
  * earlier release says none: it is read in the reader's language, and else, when `unmarkedLanguage` finds one, in that language, if it is the
  * one the build writes (`buildLanguage`, when the caller knows it). Both hashes must be the proof's either way.
  */
 function dashboardProofIssues(group, art, languageCode, buildLanguage = null) {
-  const made = proofLanguageOf(group);
+  const made = dashboardProofLanguage(group);
   if (made !== null) return issuesInLanguage(group, namedIn(art, made), made);
   const issues = issuesInLanguage(group, art, languageCode);
   const sole = issues.length ? unmarkedLanguage(group, art, languageCode) : null;
@@ -62,7 +63,7 @@ function dashboardProofIssues(group, art, languageCode, buildLanguage = null) {
  * caption somebody moved to another language, in a folder that is since built in that very language: that one still passes as unchanged.
  */
 function unmarkedLanguage(group, art, languageCode) {
-  if (proofLanguageOf(group) !== null || !issuesInLanguage(group, art, languageCode).length) return null;
+  if (dashboardProofLanguage(group) !== null || !issuesInLanguage(group, art, languageCode).length) return null;
   const tiles = [...tileCaptions(art).values()].map((own) => own.filter((c) => c.text));
   const all = new Set(tiles.flatMap((own) => own.map((c) => c.lcid)));
   // Not the reader's own: the dashboard was read in that one already, and the environment is not asked for the build's language over it.

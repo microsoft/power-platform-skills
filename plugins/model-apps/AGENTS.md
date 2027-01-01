@@ -4084,7 +4084,10 @@ organization with a second language (3082) provisioned, the saved read of every 
 language that is on only some `<labels>` of the saved text AND that the published read does not carry is NOT
 COMPARED; a caption of a language both carry, and anything else, still is; one language never sets anything
 aside, so a single-language organization's hashes are unchanged. A form with a second language on every
-label, or a published read in more than one language, keeps failing closed. That comparison is the
+label, or a published read in more than one language, keeps failing closed. A declared DASHBOARD whose proof names its
+language (`dashboard-v1;<lcid>`) is compared in that one in both layers first (`dashboardXmlIn`, `dashboardLayerHashes`): live, one
+reader's published read of an unchanged dashboard carried the table's name in the base language alone, then the sent caption
+alone, so the rule above gave the same saved row another hash from read to read. That comparison is the
 PUBLICATION VIEW only: it decides whether a publish is live, and no certification, binding or proof uses it.
 Live, an adopted form's saved read also gave a base-language sub-grid caption that its published read, under the
 SAME `@odata.etag`, did not, so no publish of its table confirmed. When every unconfirmed read's saved hash still
@@ -4094,39 +4097,28 @@ aside: a base-language caption is exactly what a maker edits, and an equal saved
 The acceptance makes the publish owed again, so each later publish of that table can stop the same way. The
 drift stop (a saved layer its group did not prove: the scope is blocked and its publish not sent) says whether
 that layer is also unpublished and gives the matching remedy; its code is unchanged.
-A declared dashboard's proof holds the saved row AS READ to what the write sent, every caption in every
-language; the only caption it sets aside is the empty `<labels><label description="" languagecode="…" /></labels>`
-the platform adds to a tab or section sent without one (`isPlatformEmptyCaption` in `host/dashboard-reconcile.js`:
+A declared dashboard's proof holds the saved row AS READ to what the write sent; the first caption it sets aside is the
+empty `<labels><label description="" languagecode="…" /></labels>` the platform adds to a tab or section sent without one
+(`isPlatformEmptyCaption` in `host/dashboard-reconcile.js`:
 an empty caption with only `description` and `languagecode`; a caption with text is kept), on EVERY tab and
-section, an existing dashboard's included, since it carries no visible content. In an organization with a second
-language the platform also gives a new tile's cell a caption in each provisioned language it lacks, with text of
-its OWN (live: "Work Orders" in 3082 beside "By Priority" in 1033), which no rule can tell from a maker's. So the
-write leaves it nothing to add: each tile it creates (a create's tiles, an append, and their recoveries) is sent
-with its caption in every provisioned language, each with the declared text (`tileCaptionEdits`, through the SDK's
-root bag, since the SDK writes a new cell with its own language's label alone), and the proof compares exactly
-that, with one measured exception: the platform does not keep every caption sent. Live, in an organization of
-1033 and 3082, a view-list tile kept the 3082 caption it was sent and an iframe tile lost it, the platform adding
-none in its place; no sent caption was stored with other text (charts and web resources were not measured). So,
-for the comparison only, on the cells of the tiles this attempt created, a sent caption the row LACKS is put back
-as it was sent (`withDroppedTileCaptions`). Before EITHER the row as read or the restored row is accepted, every
-created tile's cell must hold its captions in the shape sent (`createdCaptionProblem`): one `<labels>` with no
-attribute, plain labels with only `description` and `languagecode`, no language twice, and the base-language
-caption present and FIRST — whose text the semantic hash then proves, since the tile's name is read from it. This
-is checked on its own because both hashes set that label aside whole, and the SDK reads a tile's name from its
-first label when the base one is missing: without the check a deleted base caption, or one given an attribute,
-was certified. The fallback name is never proof that the base caption exists. A created cell whose other captions
-are not sent languages in the sent order makes the restored row unusable, not a cell compared as read. A
-caption that is there is never put back or set aside, so one with other text, in another language, a second one
-in a sent language or one without a description still stops the write; what this cannot see is someone deleting
-a new tile's caption in another language between the send and the proof. A recovery puts back the same captions
-(the tiles of the attempt's own declaration that no `componentId` pins and no record binds, or every tile of a
-create). The languages are read only when the row as read does not match; when they cannot be read then, the stop
-is `dashboard-languages-unreadable` (run again; the row is left as it is), not a content mismatch.
-The languages are the build's `provisionedLanguages` (`readProvisionedLanguages`), read before the send and
-never inferred from a layer read; when they cannot be read the dashboard stops before anything is sent
-(`dashboard-languages-unreadable`). A single-language organization's send is the SDK's own, byte for byte.
+section, an existing dashboard's included, since it carries no visible content. A new tile (a create's, an append) is sent
+with its caption in the build's language alone. In an organization with a second language the platform then gives its cell a
+caption there too, with text of its OWN, the name of the tile's table (live: "Work Orders" in 3082 beside "By Priority" in 1033;
+"Items" in 1031, the base language, AHEAD of a 1033 caption), which no rule can tell from a maker's. So, for the comparison only
+and on the cells of the tiles this attempt created, every caption in another language is set aside (`withSentLanguageAlone`):
+one somebody types there before the proof is taken along and published, never written over. Releases 2.21.0 to 2.32.0 sent the
+caption in every provisioned language instead; live, the published read then showed a reader of another language the table's name
+in the build's own language, so the publish was never confirmed. Before the hashes are accepted, every
+created tile's cell must hold the caption sent (`createdCaptionProblem`): one `<labels>` with no attribute, plain labels with only
+`description` and `languagecode`, no language twice, and one in the build's language — whose text the semantic hash then proves.
+This is checked on its own because both hashes set that label aside whole, and the SDK reads a tile's name from its
+first label when its own is missing: without the check a deleted caption, or one given an attribute, was certified.
+An attempt an earlier release planned (its proof schema names no language) is still held to every caption it sent, save one
+the platform dropped (live, an iframe tile's), which is put back for the comparison (`withDroppedTileCaptions`). The languages are
+read for that alone; when they cannot be read, the stop is `dashboard-languages-unreadable` (run again; the row is left as it is).
+No other build of a declared dashboard reads them, and in an organization of one language what it sends is the SDK's own, byte for byte.
 Existing tiles and foreign content are not touched and are compared in every language, so a caption with text
-typed on any cell, tab or section between the send and the proof, in any language, stops the write
+typed on one of their cells, a tab or a section between the send and the proof, in any language, stops the write
 (`create-completion-required`). A create stopped that way leaves a row nothing binds, publishes or adds to the
 solution, and the stop names its id. Only when this build's own create was acknowledged (this run's answer, or
 one the pending attempt durably recorded) does it say to delete the row and run again, which creates it anew

@@ -245,7 +245,7 @@ test('dashboard publication in verify: a created dashboard whose publish never l
   assert.equal(plain['@odata.etag'], saved['@odata.etag'], 'verify meets one token');
   assert.ok(!/description="[^"]/.test(plain.formxml), 'the published read shows every caption blank');
   assert.match(saved.formxml, /description="Status"/, 'the saved read holds the captions');
-  assert.deepEqual([...new Set([...plain.formxml.matchAll(/languagecode="(\d+)"/g)].map((m) => m[1]))].sort(), ['1033', '3082'], 'the published read carries both languages');
+  assert.deepEqual([...new Set([...plain.formxml.matchAll(/languagecode="(\d+)"/g)].map((m) => m[1]))].sort(), ['1033'], 'the build sends its captions in its own language alone, with a second one installed');
   const run = clean(await harness.measure(() => harness.verify(app)), 'verify');
   const check = run.value.checks.find((c) => c.kind === 'dashboard' && c.name === name);
   assert.equal(check.present, false, `the published dashboard shows blank captions (the build: ${JSON.stringify(built.value && built.value.result.errors)})`);

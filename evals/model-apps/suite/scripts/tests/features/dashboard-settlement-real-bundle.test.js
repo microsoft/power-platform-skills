@@ -11,6 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { placeInFamilies } = require('../helpers/sdk-views.js');
+const { withIframeCaptionsInBaseLanguageOnly } = require('../helpers/platform-labels.js');
 const { ORIGIN, createManagedWire: createWire, sdkOver, clientOver } = require('../helpers/managed-wire.js');
 // These cases use the wire's default, the worst-case model of the window after a dashboard's create (helpers/managed-wire.js header;
 // blank published captions seen for a period on 9.2.26115.1): its identity and token are published, its captions read blank on the
@@ -564,7 +565,7 @@ function recordReceipts(store) {
 }
 
 for (const secondLanguage of [null, 1036]) {
-  test(`a new declared dashboard's create receipt holds the exact body the POST sent and the draft its copy was assembled to${secondLanguage ? ', with its captions in a second language' : ''}`, async () => {
+  test(`a new declared dashboard's create receipt holds the exact body the POST sent and the draft its copy was assembled to${secondLanguage ? ', in an organization of two languages' : ''}`, async () => {
     const w = await world(secondLanguage ? { platform: { secondLanguage } } : undefined);
     const calls = recordReceipts(w.store);
     const d = declared([{ key: 'open', type: 'list', view: 'Open cases' }, { key: 'all', type: 'list', view: 'All cases' }]);
@@ -577,7 +578,7 @@ for (const secondLanguage of [null, 1036]) {
     assert.equal(calls.draft[0].bodySha256, sha256Hex(canonicalJson(posts[0].body)), 'the body hash is the hash of the body sent');
     assert.equal(calls.dispatch.length, 1);
     assert.equal(calls.answer.length, 1, 'the success acknowledged it');
-    if (secondLanguage) assert.match(posts[0].body.formxml, new RegExp(`languagecode="${secondLanguage}"`), 'the tiles were sent with their second-language captions');
+    if (secondLanguage) assert.doesNotMatch(posts[0].body.formxml, new RegExp(`languagecode="${secondLanguage}"`), 'the tiles were sent with the caption of the build alone');
     const root = w.store.readGroup('dashboard', 'ops').committed.records.find((r) => r.kind === 'dashboard');
     assert.equal(root.origin, 'created');
     assert.deepEqual(root.localCreateDraft, { formatVersion: 1, rootId: id, attemptToken: root.localCreateDraft.attemptToken, draftSha256: calls.draft[0].draftSha256, bodySha256: calls.draft[0].bodySha256 });
@@ -1008,6 +1009,7 @@ const caption = (lcid, text) => `<label description="${text}" languagecode="${lc
 const withTabCaption = (lcid, text) => (xml) => xml.replace(/(<tab\b[^>]*><labels>(?:<label [^>]*\/>)*)(<\/labels>)/, `$1${caption(lcid, text)}$2`);
 const withCellCaption = (controlId, lcid, text) => (xml) => xml.replace(
   new RegExp(`(<cell\\b[^>]*><labels>(?:<label [^>]*\\/>)*)(<\\/labels><control\\b[^>]*\\bid="\\{${controlId}\\}")`, 'i'), `$1${caption(lcid, text)}$2`);
+const NOT_ASKED = async () => assert.fail('the installed languages are not asked');
 const TWO_LANGUAGES = { emptyContainerCaptions: true, secondLanguage: 3082 };
 const refusedUnbound = async (w, d, name = '') => {
   assert.equal(await codeOf(settle(w, d)), 'create-completion-required', name);
@@ -1037,65 +1039,71 @@ const tileIds = (w) => w.store.readGroup('dashboard', 'ops').committed.records.f
 
 // In an organization of more than one language the platform gives a new tile's cell, in each provisioned language it does
 // not carry, a caption with text of its own (the wire's `secondLanguage`: "Platform caption", live "Work Orders" beside
-// "By Priority"), which no rule could tell from a maker's. So the write sends each tile it creates with its caption in every
-// provisioned language, each with the declared text: the platform has nothing to add, and the stored cell is what was sent.
-test('a two-language create sends each new tile its caption in both languages; the stored row is what was sent, and it settles', async () => {
+// "By Priority"). A new tile is sent with the caption of the build alone, and the proof sets the platform's aside.
+test('a two-language create sends each new tile the caption of the build alone; the platform adds its own, and it settles', async () => {
   const w = await world({ platform: TWO_LANGUAGES });
   const d = declared([{ key: 'open', type: 'list', view: 'Open cases', name: 'Authored tile' }, { key: 'all', type: 'list', view: 'All cases' }]);
-  const out = await settle(w, d);
+  const out = await settle(w, d, { provisionedLanguages: NOT_ASKED });
   assert.deepEqual(out.result, { committed: true, recovered: false });
-  const xml = w.wire.saved.get(out.id).formxml;
   const names = { 'ops/open': 'Authored tile', 'ops/all': 'All cases' };
-  for (const [key, id] of tileIds(w)) assert.deepEqual(cellCaptions(xml, id), [[1033, names[key]], [3082, names[key]]], key);
-  assert.ok(!xml.includes('Platform caption'), 'the platform had no caption of its own to add');
-  const sent = contentWrites(w.wire).map((e) => JSON.stringify(e.body)).join('\n');
-  assert.match(sent, /Authored tile\\" languagecode=\\"3082\\"/, 'the caption in the second language is in the send itself');
-  assert.equal((await projectCommitted(w, out.id)).certified, true);
+  for (const [key, id] of tileIds(w)) assert.deepEqual(cellCaptions(w.wire.saved.get(out.id).formxml, id), [[1033, names[key]]], key);
+  assert.equal((await projectCommitted(w, out.id)).certified, true, 'the committed proof is of the row as read, the platform\u2019s captions included');
 });
 
-// An adoption with an append: the appended tile gets its caption in both languages; the existing tiles keep the caption
-// the platform gave them before (read with the dashboard, compared as read), and a caption typed on any cell after the send
-// is refused.
-test('a two-language adoption with an append sends the new tile its caption in both languages; a caption typed on any cell is refused', async () => {
+// An adoption with an append: the appended tile is sent with the caption of the build alone; the existing tiles keep the caption
+// the platform gave them before (read with the dashboard, compared as read), and a caption typed on one of them after the send
+// is refused. One typed on the new tile cannot be told from the platform's: it is taken along.
+test('a two-language adoption with an append sends the new tile the caption of the build alone; a caption typed on any other cell is refused', async () => {
   const d = declared([{ key: 'open', type: 'list', view: 'Open cases', componentId: C_OPEN, name: 'Open now' }, { key: 'mine', type: 'list', view: 'My cases' }], { dashboardId: DID });
   const w = await world({ platform: TWO_LANGUAGES });
   putExisting(w.wire);
-  assert.deepEqual((await settle(w, d)).result, { committed: true, recovered: false });
+  assert.deepEqual((await settle(w, d, { provisionedLanguages: NOT_ASKED })).result, { committed: true, recovered: false });
   const xml = w.wire.saved.get(DID).formxml;
   const mine = tileIds(w).find(([key]) => key === 'ops/mine')[1];
-  assert.deepEqual(cellCaptions(xml, mine), [[1033, 'My cases'], [3082, 'My cases']]);
+  assert.deepEqual(cellCaptions(xml, mine), [[1033, 'My cases']]);
   assert.deepEqual(cellCaptions(xml, C_FOREIGN), [[1033, 'Foreign'], [3082, 'Platform caption']], 'a foreign tile is as the platform keeps it');
   assert.deepEqual(cellCaptions(xml, C_OPEN), [[1033, 'Open now'], [3082, 'Platform caption']], 'the pinned tile: the SDK renames it in its own language only');
-  for (const [target, lcid] of [[C_OPEN, 1036], [C_FOREIGN, 1036], [mine, 3082], [mine, 1036]]) {
+  for (const [target, lcid, taken] of [[C_OPEN, 1036, false], [C_FOREIGN, 1036, false], [mine, 3082, true], [mine, 1036, true]]) {
     const v = await world({ platform: TWO_LANGUAGES });
     putExisting(v.wire);
     const state = changeBetweenSendAndProof(v, (x) => withCellCaption(target, lcid, 'Maker')(x));
-    await refusedUnbound(v, d, `${target} ${lcid}`);
+    if (taken) assert.deepEqual((await settle(v, d)).result, { committed: true, recovered: false });
+    else await refusedUnbound(v, d, `${target} ${lcid}`);
     assert.equal(state.injected, true, target);
   }
 });
 
-// Someone types on a new tile's caption between the send and the proof: whatever the language — the base one, the
-// organization's second one, a third or two more — and whatever the shape, the stored cell is not the one sent, so it is
-// not certified, bound or published. Nothing is set aside on a tile cell.
-for (const [name, change] of [
-  ['a second caption with text in the second language', (labels) => labels + caption(3082, 'Maker second')],
-  ['the second-language caption sent, retyped', (labels) => labels.replace(caption(3082, 'Authored tile'), caption(3082, 'Maker second'))],
-  ['a caption with text in a third language', (labels) => labels + caption(1036, 'Maker third')],
-  ['captions in two more languages', (labels) => labels + caption(1036, 'Maker third') + caption(1041, 'Maker fourth')],
+// Someone types on a new tile's caption between the send and the proof. Another language: the platform adds such a caption
+// itself, so it is set aside, kept, and published with the dashboard. The language of the build, or a caption in another shape
+// than the platform writes: the stored cell is not the one sent, so nothing is certified, bound or published.
+for (const [name, change, taken] of [
+  ['a caption in the second language', (labels) => labels + caption(3082, 'Maker second'), true],
+  ['a caption in the second language ahead of the one sent', (labels) => caption(3082, 'Maker second') + labels, true],
+  ['captions in two more languages', (labels) => labels + caption(1036, 'Maker third') + caption(1041, 'Maker fourth'), true],
   ['a caption without a description', (labels) => `${labels}<label languagecode="1036" />`],
-  ['the base-language caption retyped', (labels) => labels.replace(caption(1033, 'Authored tile'), caption(1033, 'Maker base'))],
+  ['two captions in one language', (labels) => labels + caption(1036, 'Maker third') + caption(1036, 'Maker fourth')],
+  ['the caption sent, retyped', (labels) => labels.replace(caption(1033, 'Authored tile'), caption(1033, 'Maker base'))],
+  // The tile's name reads the same from the caption that is left.
+  ['the caption sent, moved to the second language', (labels) => labels.replace(caption(1033, 'Authored tile'), caption(3082, 'Authored tile'))],
+  ['an attribute added to the caption sent', (labels) => labels.replace('languagecode="1033"', 'languagecode="1033" maker="yes"')],
 ]) {
-  test(`a new tile's caption changed between the send and the proof is refused, nothing bound or published: ${name}`, async () => {
+  test(`a new tile's caption changed between the send and the proof is ${taken ? 'taken along' : 'refused, nothing bound or published'}: ${name}`, async () => {
     const w = await world({ platform: TWO_LANGUAGES });
-    const state = changeBetweenSendAndProof(w, (xml) => xml.replace(/(<cell\b[^>]*><labels>)((?:<label [^>]*\/>)*)(<\/labels>)/, (all, pre, labels, post) => pre + change(labels) + post));
-    await refusedUnbound(w, declared([{ key: 'open', type: 'list', view: 'Open cases', name: 'Authored tile' }]), name);
+    let typed = '';
+    const state = changeBetweenSendAndProof(w, (xml) => (typed = xml.replace(/(<cell\b[^>]*><labels>)((?:<label [^>]*\/>)*)(<\/labels>)/, (all, pre, labels, post) => pre + change(labels) + post)));
+    const d = declared([{ key: 'open', type: 'list', view: 'Open cases', name: 'Authored tile' }]);
+    if (taken) {
+      const out = await settle(w, d);
+      assert.deepEqual(out.result, { committed: true, recovered: false });
+      assert.equal(w.wire.saved.get(out.id).formxml, typed, 'nothing typed is written over');
+      assert.equal((await projectCommitted(w, out.id)).certified, true);
+    } else await refusedUnbound(w, d, name);
     assert.equal(state.injected, true, name);
   });
 }
 
-// A recovery compares the stored row with the same model, captions in every language included.
-test('a two-language append whose commit was lost is recovered over the captions it sent; a caption typed on the pinned tile meanwhile is refused', async () => {
+// A recovery compares the stored row with the same model, the same way.
+test('a two-language append whose commit was lost is recovered over the caption it sent; a caption typed on the pinned tile meanwhile is refused', async () => {
   const d = declared([{ key: 'open', type: 'list', view: 'Open cases', componentId: C_OPEN, name: 'Open now' }, { key: 'mine', type: 'list', view: 'My cases' }], { dashboardId: DID });
   for (const typed of [null, withCellCaption(C_OPEN, 1036, 'Maker')]) {
     const { failing, deps } = failNextStoreWrite();
@@ -1114,37 +1122,13 @@ test('a two-language append whose commit was lost is recovered over the captions
     if (!typed) {
       assert.deepEqual((await settle(next, d)).result, { committed: true, recovered: true });
       const mine = tileIds(next).find(([key]) => key === 'ops/mine')[1];
-      assert.deepEqual(cellCaptions(w.wire.saved.get(DID).formxml, mine), [[1033, 'My cases'], [3082, 'My cases']]);
+      assert.deepEqual(cellCaptions(w.wire.saved.get(DID).formxml, mine), [[1033, 'My cases']]);
       continue;
     }
     assert.equal(await codeOf(settle(next, d)), 'create-completion-required');
     assert.equal(next.store.readGroup('dashboard', 'ops').committed, null);
     assert.equal(w.wire.publishes().length, 0);
   }
-});
-
-// The languages are read before a write that creates a tile; one that cannot be read stops the dashboard before anything
-// is sent. A write that creates no tile does not need them.
-test('a write that creates a tile stops before it is sent when the languages cannot be read; one that creates none goes on', async () => {
-  for (const [name, provisionedLanguages] of [
-    ['no reader', undefined], ['an unread answer', async () => null], ['an empty list', async () => []],
-    ['a reader that throws', async () => { throw new Error('offline'); }], ['an unusable list', async () => ['es']],
-  ]) {
-    for (const existing of [false, true]) {
-      const w = await world({ platform: TWO_LANGUAGES });
-      if (existing) putExisting(w.wire);
-      const d = existing
-        ? declared([{ key: 'open', type: 'list', view: 'Open cases', componentId: C_OPEN, name: 'Open now' }, { key: 'mine', type: 'list', view: 'My cases' }], { dashboardId: DID })
-        : declared([{ key: 'open', type: 'list', view: 'Open cases' }]);
-      assert.equal(await codeOf(settle(w, d, { provisionedLanguages })), 'dashboard-languages-unreadable', name);
-      assert.equal(contentWrites(w.wire).length, 0, `${name}: nothing sent`);
-      assert.equal(w.store.readGroup('dashboard', 'ops').committed, null);
-    }
-  }
-  const w = await world({ platform: TWO_LANGUAGES });
-  putExisting(w.wire);
-  const d = declared([{ key: 'open', type: 'list', view: 'Open cases', componentId: C_OPEN, name: 'Open now' }], { dashboardId: DID });
-  assert.deepEqual((await settle(w, d, { provisionedLanguages: async () => null })).result, { committed: true, recovered: false });
 });
 
 // In an organization of one language the send is the SDK's own, byte for byte: the hashes of the systemforms bodies of a
@@ -1160,27 +1144,19 @@ test('a single-language create and append send exactly what they sent before per
   assert.deepEqual(contentWrites(append.wire).map((e) => `${e.method} ${sha(e.body)}`), ['PATCH 282ac6081ff826e574471500e4290b0c090f5baaf6c92081588f604ee8c70c58']);
 });
 
-// The organization as measured: the write that sends each new tile its caption in both languages is stored with the
-// 3082 caption kept on a view-list tile and DROPPED on an iframe tile, the platform adding none of its own there
-// (helpers/platform-labels.js withIframeCaptionsInBaseLanguageOnly). The absence of a caption the write sent is no one's
-// content, so such a create settles; every caption that is there is still compared exactly as sent.
+// The organization as measured: a view-list tile gets a caption of the platform's own in 3082, an iframe tile gets none, and one sent to
+// it is DROPPED (helpers/platform-labels.js withIframeCaptionsInBaseLanguageOnly).
 const MEASURED_TWO_LANGUAGES = { ...TWO_LANGUAGES, iframeCaptionsInBaseLanguageOnly: true };
 const LIST_AND_IFRAME = [{ key: 'open', type: 'list', view: 'Open cases', name: 'Open work orders' }, { key: 'map', type: 'iframe', url: 'https://contoso.example/field-map', name: 'Crew map' }];
 const controlIds = (d, actualRootId) => catalogFor(d).reserveChildren('dashboard', 'ops', { ...(actualRootId ? { actualRootId } : {}), children: d.tiles.map((t) => ({ locator: t.key, childKind: 'dashboardControl', keyParts: [t.key, 'control'] })) }).childIds;
 const withCellLabels = (controlId, change) => (xml) => xml.replace(
   new RegExp(`(<cell\\b[^>]*><labels>)((?:<label [^>]*\\/>)*)(<\\/labels><control\\b[^>]*\\bid="\\{${controlId}\\}")`, 'i'), (all, pre, labels, post) => pre + change(labels) + post);
 
-test('a two-language create whose iframe tile loses the second-language caption it was sent settles, binds and publishes once; a rebuild sends nothing', async () => {
+test('on the measured two-language platform a create settles, binds and publishes once; a rebuild sends nothing', async () => {
   const w = await world({ platform: MEASURED_TWO_LANGUAGES });
   const d = declared(LIST_AND_IFRAME);
-  const ids = controlIds(d);
-  const out = await settle(w, d);
+  const out = await settle(w, d, { provisionedLanguages: NOT_ASKED });
   assert.deepEqual(out.result, { committed: true, recovered: false });
-  const xml = w.wire.saved.get(out.id).formxml;
-  assert.deepEqual(cellCaptions(xml, ids.open), [[1033, 'Open work orders'], [3082, 'Open work orders']], 'the list tile keeps both');
-  assert.deepEqual(cellCaptions(xml, ids.map), [[1033, 'Crew map']], 'the iframe tile lost the one in 3082');
-  const sent = contentWrites(w.wire).map((e) => JSON.stringify(e.body)).join('\n');
-  assert.match(sent, /Crew map\\" languagecode=\\"3082\\"/, 'it was sent');
   assert.equal((await projectCommitted(w, out.id)).certified, true, 'the committed proof is of the row as read');
   assert.equal((await publish(w, 'ops', out.id)).sent, true);
   assert.equal(w.wire.publishes().length, 1);
@@ -1193,51 +1169,8 @@ test('a two-language create whose iframe tile loses the second-language caption 
   assert.equal(w.wire.publishes().length, 1);
 });
 
-// What the platform drops is put back for the comparison only where it is absent, and only as it was sent; every label
-// that is there is compared exactly. So whatever someone types on either new tile between the send and the proof — on
-// the iframe tile, whose second-language caption the platform dropped, too — is refused, nothing bound or published.
-for (const [name, change, tiles] of [
-  ['an unsent caption with text in the second language', (labels) => labels + caption(3082, 'Maker second'), ['open', 'map']],
-  ['the second-language caption sent, retyped', (labels) => labels.replace(caption(3082, 'Open work orders'), caption(3082, 'Maker second')), ['open']],
-  ['a caption with text in a third language', (labels) => labels + caption(1036, 'Maker third'), ['open', 'map']],
-  ['captions in two more languages', (labels) => labels + caption(1036, 'Maker third') + caption(1041, 'Maker fourth'), ['open', 'map']],
-  ['a caption without a description', (labels) => `${labels}<label languagecode="1036" />`, ['open', 'map']],
-  ['the base-language caption retyped', (labels) => labels.replace(/description="(Open work orders|Crew map)" languagecode="1033"/, 'description="Maker base" languagecode="1033"'), ['open', 'map']],
-  // On the list tile the sent 3082 caption, with the same text, stays: the tile's name still reads the same from it.
-  ['the base-language caption deleted', (labels) => labels.replace(/<label [^>]*languagecode="1033" \/>/, ''), ['open', 'map']],
-  ['an attribute added to the base-language caption', (labels) => labels.replace('languagecode="1033"', 'languagecode="1033" maker="yes"'), ['open', 'map']],
-]) {
-  for (const tile of tiles) {
-    test(`on the measured two-language platform, a ${tile} tile's caption changed between the send and the proof is refused: ${name}`, async () => {
-      const w = await world({ platform: MEASURED_TWO_LANGUAGES });
-      const d = declared(LIST_AND_IFRAME);
-      const state = changeBetweenSendAndProof(w, withCellLabels(controlIds(d)[tile], change));
-      await refusedUnbound(w, d, name);
-      assert.equal(state.injected, true, name);
-      await w.sdk.publishArtifact('dashboard', catalogFor(d).identityFor('dashboard', 'ops').derivedId).catch(() => {});
-      assert.equal(w.wire.publishes().length, 0, 'no path publishes it');
-    });
-  }
-}
-
-// Where the platform keeps every caption sent, the row as read matches the model without anything put back, so the
-// shape of a new tile's captions is checked before that hash too: both hashes set the base-language caption aside, and
-// with it gone the tile's name reads the same from the sent 3082 caption.
-for (const [name, change] of [
-  ['the base-language caption deleted', (labels) => labels.replace(caption(1033, 'Open work orders'), '')],
-  ['an attribute added to the base-language caption', (labels) => labels.replace('languagecode="1033"', 'languagecode="1033" maker="yes"')],
-]) {
-  test(`on a two-language platform that keeps every caption, a new tile's caption changed between the send and the proof is refused: ${name}`, async () => {
-    const w = await world({ platform: TWO_LANGUAGES });
-    const d = declared(LIST_AND_IFRAME);
-    const state = changeBetweenSendAndProof(w, withCellLabels(controlIds(d).open, change));
-    await refusedUnbound(w, d, name);
-    assert.equal(state.injected, true, name);
-  });
-}
-
-// A lost create answer is recovered by the same proof: a created tile whose base-language caption is gone while its
-// sent 3082 caption (the same text) stays is not bound, nothing is sent again and nothing is published.
+// A lost create answer is recovered by the same proof: a created tile whose caption is in another language now, with the
+// same text, is not bound, nothing is sent again and nothing is published.
 test('a create whose answer was lost is not recovered when a new tile lost its base-language caption since', async () => {
   const w = await world({ platform: MEASURED_TWO_LANGUAGES });
   const d = declared(LIST_AND_IFRAME);
@@ -1246,7 +1179,7 @@ test('a create whose answer was lost is not recovered when a new tile lost its b
   const pending = w.store.readGroup('dashboard', 'ops').pending;
   const row = w.wire.saved.get(pending.root.id);
   const previous = row.formxml;
-  row.formxml = withCellLabels(controlIds(d).open, (l) => l.replace(caption(1033, 'Open work orders'), ''))(previous);
+  row.formxml = withCellLabels(controlIds(d).open, (l) => l.replace(caption(1033, 'Open work orders'), caption(3082, 'Open work orders')))(previous);
   assert.notEqual(row.formxml, previous);
   const writes = contentWrites(w.wire).length;
   const next = await rerun(w);
@@ -1284,16 +1217,33 @@ test('a create that was not applied, with a competing row under its id, is named
   assert.ok(w.wire.saved.get(id).formxml.includes('Another maker'), 'the competing row is left as it is');
 });
 
-// A recovery puts back the same dropped captions, for a create (every tile was created with the root) and for an
+// An attempt releases 2.21.0 to 2.32.0 planned and did not finish: it sent each new tile its caption in every installed language, each with
+// the same text, and its record names no language. Made here from one of this release: the captions are added to the stored row (`lcid`),
+// the attempt's model is taken of it, and the iframe tile then loses its second caption, as the platform dropped it.
+async function asEarlierRelease(w, id, tiles, lcid) {
+  const row = w.wire.saved.get(id);
+  for (const control of tiles) row.formxml = withCellLabels(control, (labels) => labels + labels.replace('languagecode="1033"', `languagecode="${lcid}"`))(row.formxml);
+  const file = fs.readdirSync(w.dir).filter((n) => /^managed-bindings\..*\.json$/.test(n)).map((n) => path.join(w.dir, n))[0];
+  const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const { expected } = stored.attempts[0];
+  expected.proofSchema = 'dashboard-v1';
+  expected.preservationSha256 = projectDashboard(await freshRead(w, id), { managed: expected.children.map((c) => ({ key: c.key, id: c.id })), languageCode: 1033 }).preservationSha256;
+  fs.writeFileSync(file, JSON.stringify(stored));
+  row.formxml = withIframeCaptionsInBaseLanguageOnly(row.formxml);
+  return row.formxml;
+}
+
+// It is held to every caption it sent, save one the platform dropped, for a create (every tile was created with the root) and for an
 // append (the tiles the attempt's own declaration added). With the languages unreadable it cannot be proved either
 // way: that is a read to retry (`dashboard-languages-unreadable`), the row is left as it is and nobody is told to
 // delete it; the next run whose read works recovers the same row with no write.
-test('on the measured two-language platform, a create and an append whose commit was lost are recovered over the dropped caption; unreadable languages ask for a retry first', async () => {
+test('an attempt an earlier release left, its new tiles sent with a caption in every language, is recovered over the one the platform dropped; unreadable languages ask for a retry first', async () => {
   const d = declared(LIST_AND_IFRAME);
+  const ids = controlIds(d);
   const w = await world({ platform: MEASURED_TWO_LANGUAGES });
   const pending = await strandedAttempt(w, d);
-  const stored = w.wire.saved.get(pending.root.id).formxml;
-  assert.deepEqual(cellCaptions(stored, controlIds(d).map), [[1033, 'Crew map']]);
+  const stored = await asEarlierRelease(w, pending.root.id, [ids.open, ids.map], 3082);
+  assert.deepEqual([cellCaptions(stored, ids.open), cellCaptions(stored, ids.map)], [[[1033, 'Open work orders'], [3082, 'Open work orders']], [[1033, 'Crew map']]]);
   const writes = contentWrites(w.wire).length;
   const blind = await rerun(w);
   let err;
@@ -1303,26 +1253,25 @@ test('on the measured two-language platform, a create and an append whose commit
   assert.match(message, /Run the build again/, message);
   assert.doesNotMatch(message, /delete it/, message);
   assert.equal(blind.store.readGroup('dashboard', 'ops').committed, null);
+  for (const typed of [(l) => l.replace(caption(3082, 'Open work orders'), caption(3082, 'Maker second')), (l) => l + caption(1036, 'Maker third')]) {
+    w.wire.saved.get(pending.root.id).formxml = withCellLabels(ids.open, typed)(stored);
+    assert.equal(await codeOf(settle(await rerun(w), d)), 'create-completion-required', 'what it sent in another language is still held to its text');
+  }
+  w.wire.saved.get(pending.root.id).formxml = stored;
   const next = await rerun(w);
   assert.deepEqual((await settle(next, d)).result, { committed: true, recovered: true });
   assert.equal(contentWrites(w.wire).length, writes, 'no write');
   assert.equal(w.wire.saved.get(pending.root.id).formxml, stored);
   assert.equal(w.wire.publishes().length, 0);
 
-  const kept = await world({ platform: TWO_LANGUAGES });
-  await strandedAttempt(kept, d);
-  assert.deepEqual((await settle(await rerun(kept), d, { provisionedLanguages: async () => null })).result, { committed: true, recovered: true },
-    'a row that kept every caption sent is proved as read: no language read is needed');
-
   const a = declared([{ key: 'open', type: 'list', view: 'Open cases', componentId: C_OPEN, name: 'Open now' }, { key: 'map', type: 'iframe', url: 'https://contoso.example/field-map', name: 'Crew map' }], { dashboardId: DID });
-
   const { failing, deps } = failNextStoreWrite();
   const v = await world({ platform: MEASURED_TWO_LANGUAGES });
   v.store = openManagedContext({ workspaceDir: v.dir, environment: ENV, appUniqueName: APP, solutionUniqueName: SOL, barrier: v.barrier, deps }).store;
   putExisting(v.wire);
   assert.ok(await codeOf(settle(v, a, { ensureMembership: async () => { failing.armed = true; } })), 'the commit failed');
   assert.equal(v.store.readGroup('dashboard', 'ops').committed, null);
-  assert.deepEqual(cellCaptions(v.wire.saved.get(DID).formxml, controlIds(a, DID).map), [[1033, 'Crew map']]);
+  await asEarlierRelease(v, DID, [controlIds(a, DID).map], 3082);
   assert.deepEqual((await settle(await rerun(v), a)).result, { committed: true, recovered: true });
 });
 
@@ -1332,7 +1281,7 @@ test('a create that does not prove names the dashboard it left and its remedy; d
   const w = await world({ platform: MEASURED_TWO_LANGUAGES });
   const d = declared(LIST_AND_IFRAME);
   const id = catalogFor(d).identityFor('dashboard', 'ops').derivedId;
-  changeBetweenSendAndProof(w, withCellLabels(controlIds(d).map, (labels) => labels + caption(1036, 'Maker third')));
+  changeBetweenSendAndProof(w, withCellLabels(controlIds(d).map, (labels) => labels.replace('Crew map', 'Maker map')));
   let err;
   try { await settle(w, d); } catch (e) { err = e; }
   assert.equal(err && err.code, 'create-completion-required');

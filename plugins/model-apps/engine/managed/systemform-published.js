@@ -19,7 +19,8 @@
 // The `never-published` classification below stays for a row that reaches the service another way.
 
 const { normalizeGuid, intentSha256 } = require('../contract/declared-reconcile.js');
-const { comparableSavedFormXml } = require('./formxml-layers.js');
+const { normalizeLanguageCode } = require('../contract/app-spec.js');
+const { comparableSavedFormXml, dashboardXmlIn } = require('./formxml-layers.js');
 
 const SELECT = '$select=formid,name,description,formxml';
 // The root fields a dashboard's support and identity depend on: its systemform `type` (0 a Standard dashboard, 10 an
@@ -224,13 +225,27 @@ async function readSystemFormLayers(client, group) {
   return out;
 }
 
+/** The language the proof of a committed dashboard group says it was made in (`dashboard-v1;1031`), or null when it says none: an earlier release made it. */
+const dashboardProofLanguage = (group) => normalizeLanguageCode((/^dashboard-v1;(\d+)$/.exec((group && group.proofSchema) || '') || [])[1]);
+
+/**
+ * The two layers of a dashboard (readSystemFormPublication's answer, root fields read) as the hashes its publication is recorded and confirmed by:
+ * { savedSha256, publishedSha256 }. `lcid` is the language of its proof: both layers are then compared in it (formxml-layers.js dashboardXmlIn), and
+ * the captions in other languages with text of a tab or section go by the rule of `savedCompared`. With null, a proof of an earlier release,
+ * `savedCompared` and `published` are hashed as they are, as that release does. The two agree where no caption is in another language.
+ */
+function dashboardLayerHashes({ saved, savedCompared, published }, lcid) {
+  const live = published && lcid ? { ...published, formxml: dashboardXmlIn(published.formxml, lcid) } : published;
+  const own = lcid ? { ...saved, formxml: comparableSavedFormXml(dashboardXmlIn(saved.formxml, lcid), live && live.formxml) } : savedCompared;
+  return { savedSha256: systemFormRootLayerSha256(own), publishedSha256: live ? systemFormRootLayerSha256(live) : NEVER_PUBLISHED_SHA256 };
+}
+
 /**
  * The layer reader of a managed dashboard group: readSystemFormLayers with the root fields read and hashed too
- * (systemFormRootLayerSha256), the hash a dashboard group records as its `publication.desiredSha256`.
+ * (dashboardLayerHashes), the hash a dashboard group records as its `publication.desiredSha256`.
  */
 async function readSystemFormRootLayers(client, group) {
-  const r = await readSystemFormPublication(client, group && group.root && group.root.id, { rootFields: true });
-  return { savedSha256: systemFormRootLayerSha256(r.savedCompared), publishedSha256: r.published ? systemFormRootLayerSha256(r.published) : NEVER_PUBLISHED_SHA256 };
+  return dashboardLayerHashes(await readSystemFormPublication(client, group && group.root && group.root.id, { rootFields: true }), dashboardProofLanguage(group));
 }
 
 /**
@@ -259,5 +274,5 @@ async function readSystemFormRootPresence(client, rawId) {
 
 module.exports = {
   readSystemFormPublication, readSystemFormSaved, readSystemFormLayers, readSystemFormRootLayers, readSystemFormRootPresence,
-  systemFormLayerSha256, systemFormRootLayerSha256, NEVER_PUBLISHED_SHA256, UNVERIFIED,
+  dashboardProofLanguage, dashboardLayerHashes, systemFormLayerSha256, systemFormRootLayerSha256, NEVER_PUBLISHED_SHA256, UNVERIFIED,
 };
