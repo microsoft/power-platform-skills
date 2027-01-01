@@ -29,4 +29,7 @@ test('every top folder with modules says that they are CommonJS, and the plugin 
     try { assert.deepEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, name, 'package.json'), 'utf8')), EXPECTED); return false; } catch { return true; }
   });
   assert.deepEqual(wrong, [], `these folders hold modules and need a package.json of exactly ${JSON.stringify(EXPECTED)}`);
+  // The nearest one counts, so one further down must not say otherwise (scripts/_vendor-build has its own, without a type).
+  const nested = fs.readdirSync(PLUGIN_ROOT, { recursive: true }).filter((file) => path.basename(file) === 'package.json' && !file.includes('node_modules'));
+  assert.deepEqual(nested.filter((file) => JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, file), 'utf8')).type === 'module'), [], 'no package.json below says "module"');
 });
