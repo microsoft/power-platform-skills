@@ -20,22 +20,29 @@
 // NOT covered: a change to one of them is not seen here. A saved read that lacks a field the projection needs - `istabletenabled`
 // when the create sent it, or `objecttypecode` - proves nothing either way (missingSavedField): no recording shows the service
 // answering a global dashboard's `objecttypecode` as anything but "none", so a missing or null one is not taken for it.
-// The one change of the platform's own that is set aside: in the SAVED text, a `<labels>` that is the FIRST child of a `<tab>` or a
-// `<section>` and holds exactly one empty caption in the one language every caption with text is in - the service inserts one into
-// a tab or section created without a caption (live-verified on 9.2.26115.1), e.g.
-//   sent   <tab id="{...}" name="General" showlabel="true"><columns>...
-//   saved  <tab id="{...}" name="General" showlabel="true"><labels><label description="" languagecode="1033" /></labels><columns>...
+// The create writes every caption in ONE language, so the saved text is compared in that language, and two additions of the platform's own
+// are set aside (live-verified; the second and the language of the first in an organization of more than one language):
+//   - a `<labels>` that is the FIRST child of a `<tab>` or a `<section>` and holds empty captions only. The service inserts one into a tab
+//     or section created without a caption, in the language of the user who is signed in, which need not be the one sent, e.g.
+//       sent   <tab id="{...}" name="General" showlabel="true"><columns>...
+//       saved  <tab id="{...}" name="General" showlabel="true"><labels><label description="" languagecode="1033" /></labels><columns>...
+//   - a caption of a `<cell>` in another language than the one sent. The service adds one when the tile's table has a name there, e.g.
+//       sent   <cell ...><labels><label description="Nach Status" languagecode="1031" /></labels>...
+//       saved  <cell ...><labels><label description="Nach Status" languagecode="1031" /><label description="Tickets" languagecode="1033" /></labels>...
+//     Its text is the service's own, so it cannot be told from a translation a maker typed onto the new tile: that one is set aside too, and
+//     so is published with the dashboard. Nothing a maker typed is written over, and what was sent is still what is proved.
 // The bundled SDK sends its form XML with no whitespace between tags and no caption on a tab or section it creates bare, so a sent
 // body that already holds such an empty caption, or captions with text in more than one language, gives no projection: it is not
-// the create this rule was measured on. Every caption with text, every translation and every other node counts byte for byte; an
-// empty caption in another language than the inserted one is not set aside. A saved read that carries a second-language caption the
-// create did not send (an organization with that language provisioned) differs, so such a dashboard is never settled.
+// the create this rule was measured on. Every caption in the language sent, a tab's or section's caption with text in any language, and
+// every other node counts byte for byte.
 
 const { intentSha256 } = require('../../contract/declared-reconcile.js');
 const { readXmlElements } = require('../../codec/strict-xml.js');
 
 const SENT_KEYS = new Set(['formid', 'name', 'description', 'formxml', 'istabletenabled', 'type']);
-const EMPTY_CAPTION = /^<label description="" languagecode="(\d+)" ?\/>$/;
+const EMPTY_CAPTIONS = /^(?:<label description="" languagecode="\d+" ?\/>)+$/;
+// One caption as the service writes it, with its language, e.g. `<label description="Tickets" languagecode="1033" />`.
+const CAPTION = /^<label description="[^"<]*" languagecode="(\d+)" ?\/>$/;
 const attribute = (tag, name) => (new RegExp(`\\s${name}="([^"]*)"`).exec(tag) || [])[1];
 // The languages of the captions with text, e.g. `<label description="Status" languagecode="1033" />` gives "1033".
 const captionLanguages = (xml) => new Set([...xml.matchAll(/<label\b[^>]*>/g)].filter((m) => attribute(m[0], 'description')).map((m) => attribute(m[0], 'languagecode')));
@@ -50,7 +57,8 @@ function startTagEnd(xml, at) {
   return -1;
 }
 
-// The empty first-child container captions of the form XML, as [{ start, end, lcid }], or null when it is not XML the strict reader accepts.
+// The first-child `<labels>` of the form XML's tabs and sections that hold empty captions only, as [{ start, end }], or null when it is not
+// XML the strict reader accepts.
 function containerCaptions(xml) {
   const read = readXmlElements(xml, (n) => n === 'tab' || n === 'section' || n === 'labels', { spans: true });
   if (!read.ok) return null;
@@ -60,27 +68,35 @@ function containerCaptions(xml) {
     const owner = containers.get(e.start);
     if (!owner || `${owner.path}/${owner.name}` !== e.path) return false;
     const inner = xml.slice(e.start, e.end).replace(/^<labels>/, '').replace(/<\/labels>$/, '');
-    return inner !== xml.slice(e.start, e.end) && EMPTY_CAPTION.test(inner);
+    return inner !== xml.slice(e.start, e.end) && EMPTY_CAPTIONS.test(inner);
   });
-  return cut.map((e) => ({ start: e.start, end: e.end, lcid: EMPTY_CAPTION.exec(xml.slice(e.start, e.end).replace(/^<labels>/, '').replace(/<\/labels>$/, ''))[1] }));
+  return cut.map((e) => ({ start: e.start, end: e.end }));
 }
 
-// The form XML without the empty first-child container captions in language `lcid`, or null when it is not XML the strict reader accepts.
-function withoutInsertedContainerCaptions(xml, lcid) {
-  const cut = containerCaptions(xml);
-  if (cut === null) return null;
+// The captions of the form XML's cells in another language than `lcid`, as [{ start, end }]. One that is not a caption as the service writes it
+// (it has content, or another attribute) is not among them, so it counts.
+function addedCellCaptions(xml, lcid) {
+  const read = readXmlElements(xml, (n) => n === 'label', { spans: true });
+  return read.ok ? read.elements.filter((e) => /(?:^|\/)cell\/labels$/.test(e.path)
+    && ![undefined, lcid].includes((CAPTION.exec(xml.slice(e.start, e.end)) || [])[1])) : [];
+}
+
+// The form XML without what the service adds to a dashboard created with its captions in language `lcid`, or null when it is not XML the strict reader accepts.
+function withoutServiceCaptions(xml, lcid) {
+  const containers = containerCaptions(xml);
+  if (containers === null) return null;
   let out = xml;
-  for (const e of cut.filter((c) => c.lcid === String(lcid)).sort((a, b) => b.start - a.start)) out = out.slice(0, e.start) + out.slice(e.end);
+  for (const e of [...containers, ...addedCellCaptions(xml, lcid)].sort((a, b) => b.start - a.start)) out = out.slice(0, e.start) + out.slice(e.end);
   return out;
 }
 
-function projection({ name, description, formxml, type, tablet }, side) {
+// `lcid`: the language a saved row is read in; undefined for the create as sent.
+function projection({ name, description, formxml, type, tablet }, lcid) {
   if (typeof name !== 'string' || typeof formxml !== 'string') return null;
   if (description !== undefined && description !== null && typeof description !== 'string') return null;
   if (type !== 0 && type !== '0') return null;
-  const languages = captionLanguages(formxml);
-  if (side === 'sent' && (languages.size !== 1 || (containerCaptions(formxml) || [1]).length)) return null;
-  const xml = side === 'sent' || languages.size !== 1 ? formxml : withoutInsertedContainerCaptions(formxml, [...languages][0]);
+  if (lcid === undefined && (captionLanguages(formxml).size !== 1 || (containerCaptions(formxml) || [1]).length)) return null;
+  const xml = lcid === undefined ? formxml : withoutServiceCaptions(formxml, lcid);
   if (xml === null) return null;
   return { name, description: description || '', formxml: xml, type: 0, ...(tablet === undefined ? {} : { istabletenabled: tablet }) };
 }
@@ -92,18 +108,34 @@ function projection({ name, description, formxml, type, tablet }, side) {
 function sentDashboardDigest(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((k) => !SENT_KEYS.has(k))) return null;
   if (body.istabletenabled !== undefined && typeof body.istabletenabled !== 'boolean') return null;
-  const p = projection({ ...body, tablet: body.istabletenabled }, 'sent');
+  const p = projection({ ...body, tablet: body.istabletenabled });
   return p ? { sha256: intentSha256(p), tablet: body.istabletenabled !== undefined } : null;
 }
 
 /**
- * The same digest of a saved row (read with the root fields and `istabletenabled`), or null when the row is not a global standard
- * dashboard (`type` 0, `objecttypecode` "none") or lacks a field the projection needs (missingSavedField).
+ * The language (LCID) a create sent its captions in, when `saved` (a row read with the root fields and `istabletenabled`) still is what that
+ * create sent; else null. `sha256` and `tablet` are the create's (sentDashboardDigest), which says nothing of the language, so each language
+ * a caption with text is in is tried: only the one sent can give that digest back. Null too for a row that is not a global standard dashboard
+ * (`type` 0, `objecttypecode` "none") or lacks a field the projection needs (missingSavedField).
  */
-function savedDashboardDigest(saved, { tablet }) {
-  if (!saved || typeof saved !== 'object' || missingSavedField(saved, { tablet }) || saved.objecttypecode !== 'none') return null;
-  const p = projection({ ...saved, tablet: tablet ? saved.istabletenabled : undefined }, 'saved');
-  return p ? intentSha256(p) : null;
+function savedDashboardLanguage(saved, { sha256, tablet }) {
+  if (!saved || typeof saved !== 'object' || saved.type !== 0 || missingSavedField(saved, { tablet }) || saved.objecttypecode !== 'none' || typeof saved.formxml !== 'string') return null;
+  for (const lcid of captionLanguages(saved.formxml)) {
+    const p = projection({ ...saved, tablet: tablet ? saved.istabletenabled : undefined }, lcid);
+    if (p && intentSha256(p) === sha256) return Number(lcid);
+  }
+  return null;
+}
+
+/**
+ * Whether a row is published as its create sent it: `lcid` is savedDashboardLanguage of its saved layer (null: it is not that create's), and the
+ * rest what readSystemFormPublication answers. Both layers are equal, or equal in everything but the captions the service adds, which the
+ * published read words, or leaves out, for the user who reads.
+ */
+function isPublishedIn({ state, saved, published }, lcid) {
+  if (lcid === null || state !== 'differs') return lcid !== null && state === 'equal';
+  return ['name', 'description', 'type', 'objecttypecode'].every((k) => saved[k] === published[k]) && typeof published.formxml === 'string'
+    && withoutServiceCaptions(published.formxml, String(lcid)) === withoutServiceCaptions(saved.formxml, String(lcid));
 }
 
 // The field a saved read lacks that the projection needs, or null: such a read is unreadable, neither drift nor equal.
@@ -112,4 +144,4 @@ function missingSavedField(saved, { tablet }) {
   return saved.objecttypecode === null || saved.objecttypecode === undefined ? 'objecttypecode' : null;
 }
 
-module.exports = { sentDashboardDigest, savedDashboardDigest, missingSavedField, withoutInsertedContainerCaptions };
+module.exports = { sentDashboardDigest, savedDashboardLanguage, missingSavedField, isPublishedIn };

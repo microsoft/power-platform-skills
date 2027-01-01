@@ -34,7 +34,7 @@ const { judgeFailure, refusal, serviceFailure } = require('../../transport/retry
 const { settleDelays } = require('../../managed/managed-feature-contract.js');
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { readSystemFormPublication, readSystemFormRootPresence } = require('../../managed/systemform-published.js');
-const { sentDashboardDigest, savedDashboardDigest, missingSavedField } = require('../forms/dashboard-create-projection.js');
+const { sentDashboardDigest, savedDashboardLanguage, missingSavedField, isPublishedIn } = require('../forms/dashboard-create-projection.js');
 const { postPublishXml } = require('../../codec/publish-xml.js');
 const { scopedClient } = require('../../context/request-scope.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
@@ -289,7 +289,7 @@ function createDashboardPlainPublication(ports) {
       return write(e, undefined).ok;
     }
 
-    // Both layers of `e.id`, read now. Answers { entry } (the proof: saved reads as the create sent it, and the entry is `created`), or a hold.
+    // Both layers of `e.id`, read now. Answers { entry, published } (the proof: saved reads as the create sent it, and the entry is `created`), or a hold.
     async function prove(e) {
       let read;
       try {
@@ -316,20 +316,24 @@ function createDashboardPlainPublication(ports) {
         const next = journal.next(e, { held: { reason: 'missing', detail: missing } });
         return { err: write(e, next).ok ? held(next, heldHold(next)) : revokedHold(e, 'its record could not be written') };
       }
-      if (read.saved.type !== 0 || savedDashboardDigest(read.saved, { tablet: e.tablet }) !== e.sha256) {
+      const language = savedDashboardLanguage(read.saved, e);
+      if (language === null) {
         if (e.state === 'created' && e.mem === 'done') {
           // In the solution already and changed since: the maker's dashboard now. Nothing is owed on the build's account.
           const gone = write(e, undefined);
           tell(`${label(e)} (${e.id}): its saved content no longer reads as this build's create sent it, so no publish was sent for it; it is in solution '${solutionUniqueName}' and is left as it is.${earlier(e)}`);
           return gone.ok ? { gone: true, kept: e.id } : { err: revokedHold(e, gone.why) };
         }
+        // Held for it already: the entry is left as it is, so the key its maker was given still names it.
+        if (e.held && e.held.reason === 'conflict') return { err: held(e, heldHold(e)) };
         const next = journal.next(e, { held: { reason: 'conflict' } });
         return { err: write(e, next).ok ? held(next, heldHold(next)) : revokedHold(e, 'its record could not be written') };
       }
-      const patch = { ...(e.state !== 'created' ? { state: 'created' } : {}), ...(e.held ? { held: undefined } : {}), ...(read.state === 'equal' && e.pub !== 'done' ? { pub: 'done' } : {}) };
-      if (!Object.keys(patch).length) return { entry: e, read };
+      const published = isPublishedIn(read, language);
+      const patch = { ...(e.state !== 'created' ? { state: 'created' } : {}), ...(e.held ? { held: undefined } : {}), ...(published && e.pub !== 'done' ? { pub: 'done' } : {}) };
+      if (!Object.keys(patch).length) return { entry: e, published };
       const next = journal.next(e, patch);
-      return write(e, next).ok ? { entry: next, read } : { err: revokedHold(e, 'its record could not be written') };
+      return write(e, next).ok ? { entry: next, published } : { err: revokedHold(e, 'its record could not be written') };
     }
 
     // PublishXml of the one dashboard and its read-back, owed only for a matching saved layer whose published one reads differently or not at all.
@@ -406,12 +410,13 @@ function createDashboardPlainPublication(ports) {
           let back;
           try { back = await readSystemFormPublication(dataverse, e.id, { rootFields: true, tablet: e.tablet }); } catch { continue; }
           if (missingSavedField(back.saved, { tablet: e.tablet })) continue;
-          if (back.saved.type !== 0 || savedDashboardDigest(back.saved, { tablet: e.tablet }) !== e.sha256) {
+          const language = savedDashboardLanguage(back.saved, e);
+          if (language === null) {
             // Changed during the build: the earlier proof no longer holds, so nothing is added on it.
             const next = journal.next(current, { held: { reason: 'conflict' } });
             return { err: write(current, next).ok ? held(next, heldHold(next)) : revokedHold(current, 'its record could not be written'), entry: current };
           }
-          if (back.state === 'equal') {
+          if (isPublishedIn(back, language)) {
             const next = journal.next(current, { pub: 'done' });
             return write(current, next).ok ? { entry: next } : { err: revokedHold(current, 'its record could not be written'), entry: current };
           }
@@ -431,9 +436,9 @@ function createDashboardPlainPublication(ports) {
 
     // The owed steps of an entry whose saved layer was just proven: publish (when its published layer differs), then the solution add.
     // `fresh`: the create was sent in this run and its add has never been tried, so it is added without asking membership first.
-    async function finish(e, read, fresh) {
+    async function finish(e, published, fresh) {
       let cur = e;
-      if (cur.pub !== 'done' && read.state !== 'equal') {
+      if (cur.pub !== 'done' && !published) {
         const p = await publish(cur);
         if (p.err) return { err: p.err };
         cur = p.entry;
@@ -465,11 +470,22 @@ function createDashboardPlainPublication(ports) {
       return { id: cur.id };
     }
 
+    // Whether an entry the maker chose to keep reads as its create sent it in both layers: an earlier release asked for that choice over captions the
+    // service had added. It lacks only the solution then, and is finished. Anything else, a failed read included, leaves the choice as it was made.
+    async function keptAsCreated(e, now) {
+      if (e.state !== 'created' || e.sha256 === undefined || now !== e.decl || !leaseOk() || !gated()) return false;
+      try {
+        const read = await readSystemFormPublication(dataverse, e.id, { rootFields: true, tablet: e.tablet });
+        return isPublishedIn(read, savedDashboardLanguage(read.saved, e));
+      } catch { return false; }
+    }
+
     // The one recovery decision of an entry in this invocation.
     async function recoverOne(e, dash, isDeclared) {
       if (invocation.decided.has(did(e))) return { hold: invocation.decided.get(did(e)) };
       if (journal.isRevoked(e.name, e.id)) return { hold: held(e, revokedHold(e, 'an earlier write of it failed in this invocation')) };
-      if (e.held && e.held.reason === 'kept') return { use: e.id };
+      const now = dash && !isDeclared(dash) ? (0, dashboardJournal.declarationOf)(dash) : (dash ? 'declared' : 'absent');
+      if (e.held && e.held.reason === 'kept' && !(await keptAsCreated(e, now))) return { use: e.id };
       if (e.held && e.held.reason === 'older') {
         // Read again on every build, so the hold says what is there now (keep is offered only for a row that exists). No read: no change.
         let now = null;
@@ -478,8 +494,8 @@ function createDashboardPlainPublication(ports) {
         const next = journal.next(e, { held: { reason: 'older', detail: now } });
         return { hold: held(next, write(e, next).ok ? heldHold(next) : revokedHold(e, 'its record could not be written')) };
       }
-      if (e.held && e.held.reason !== 'missing') return { hold: held(e, heldHold(e)) };
-      const now = dash && !isDeclared(dash) ? (0, dashboardJournal.declarationOf)(dash) : (dash ? 'declared' : 'absent');
+      // A `conflict` is looked at again on every build: an earlier release gave it to dashboards nobody had changed.
+      if (e.held && !['missing', 'kept'].includes(e.held.reason) && !(e.held.reason === 'conflict' && now === e.decl)) return { hold: held(e, heldHold(e)) };
       if (now !== e.decl) {
         const next = journal.next(e, { held: { reason: 'suspended', detail: now } });
         return { hold: held(next, write(e, next).ok ? heldHold(next) : revokedHold(e, 'its record could not be written')) };
@@ -488,7 +504,7 @@ function createDashboardPlainPublication(ports) {
       const p = await prove(e);
       if (p.err) return { hold: p.err };
       if (p.gone) return p.kept ? { use: p.kept } : null;
-      const f = await finish(p.entry, p.read, false);
+      const f = await finish(p.entry, p.published, false);
       return f.err ? { hold: held(p.entry, f.err) } : { use: f.id };
     }
 
@@ -593,7 +609,7 @@ function createDashboardPlainPublication(ports) {
         const p = await prove(next);
         if (p.err) throw p.err;
         if (p.gone) throw hold(`${label(next)}: the dashboard this build created as ${id} is gone again; a later build may create "${name}".`);
-        const f = await finish(p.entry, p.read, true);
+        const f = await finish(p.entry, p.published, true);
         if (f.err) throw f.err;
         return f.id;
       },

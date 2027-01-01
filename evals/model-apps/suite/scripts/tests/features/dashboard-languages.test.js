@@ -1,0 +1,227 @@
+'use strict'; // @test area=features layer=root kind=behaviour
+// Dashboards where the build's language is not the only one in play: the organization has another language provisioned, or the signed-in
+// user reads another one. What the service adds to a dashboard on its own in such an organization was measured live (base language 1031,
+// 1033 provisioned) on the create of a dashboard with German captions:
+//   - a user who reads English: an empty 1033 caption on the tab and the section, which the create sent without one;
+//   - tables with names in both languages: the table's 1033 name as a second caption of the tile.
+// Neither is anybody's edit. Before, both made the build refuse its own dashboard, which was then never added to the solution.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
+const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
+const { ORIGIN, createManagedWire, clientOver, sdkOver } = require('../helpers/managed-wire.js');
+const { runSdkBuild } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
+const { openManagedBindings } = require('../../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { readerFor, isolatedReaderFor } = require('../../../../../../plugins/model-apps/scripts/verify-model-app.js');
+const { verifyDeclaredDashboard } = require('../../../../../../plugins/model-apps/engine/features/dashboards/declared-dashboard-io.js');
+const { parseDashboardDecision, applyDashboardDecision } = require('../../../../../../plugins/model-apps/scripts/host/dashboard-create-journal.js');
+const { sentDashboardDigest, savedDashboardLanguage } = require('../../../../../../plugins/model-apps/engine/features/forms/dashboard-create-projection.js');
+
+const GERMAN = 1031;
+const ENGLISH = 1033;
+
+// --- the comparison ---------------------------------------------------------------------------------------------------------------------------------------
+
+// A dashboard create as the build sent it live, its ids and tile parameters shortened.
+const SENT = '<form><tabs><tab id="{1}" name="General" showlabel="true" expanded="true" verticallayout="true"><columns><column width="100%"><sections>'
+  + '<section id="{2}" name="Section 1" showlabel="false" columns="2"><rows><row>'
+  + '<cell id="{3}" colspan="1" rowspan="12" showlabel="true"><labels><label description="Posten nach Art" languagecode="1031" /></labels><control id="{4}"><parameters><ChartGridMode>Chart</ChartGridMode></parameters></control></cell>'
+  + '<cell id="{5}" colspan="1" rowspan="12" showlabel="true"><labels><label description="Liste" languagecode="1031" /></labels><control id="{6}"><parameters><ChartGridMode>Grid</ChartGridMode></parameters></control></cell>'
+  + '</row></rows></section></sections></column></columns></tab></tabs></form>';
+// What the service adds on its own: an empty caption on each tab and section (`container`, its languages), and the table's name on a tile (`tile`).
+const withContainers = (xml, languages) => xml.replace(/<(tab|section)\b[^>]*>(?!<labels>)/g, (tag) => `${tag}<labels>${languages.map((l) => `<label description="" languagecode="${l}" />`).join('')}</labels>`);
+const withTileCaption = (xml, text, lcid) => xml.replace(/(<cell\b[^>]*><labels><label [^>]*\/>)(<\/labels>)/, `$1<label description="${text}" languagecode="${lcid}" />$2`);
+const create = { formid: '11111111-1111-4111-8111-111111111111', name: 'Tafel', description: '', formxml: SENT, istabletenabled: false, type: '0' };
+const savedAs = (formxml, more = {}) => ({ formid: create.formid, name: 'Tafel', description: null, type: 0, objecttypecode: 'none', istabletenabled: false, formxml, ...more });
+const languageOf = (saved) => savedDashboardLanguage(saved, sentDashboardDigest(create));
+
+for (const [label, xml] of [
+  ['nothing', SENT],
+  ['an empty caption in its own language', withContainers(SENT, [GERMAN])],
+  ['an empty caption in the language of the user', withContainers(SENT, [ENGLISH])],
+  ['an empty caption in each language', withContainers(SENT, [GERMAN, ENGLISH, 1041])],
+  ["the table's name in a second language", withTileCaption(SENT, 'Tickets', ENGLISH)],
+  ['both', withTileCaption(withContainers(SENT, [ENGLISH]), 'Tickets', ENGLISH)],
+  ["the table's name ahead of the caption sent", withTileCaption(SENT, 'Tickets', ENGLISH).replace(/(<label description="Posten nach Art" [^>]*\/>)(<label [^>]*\/>)/, '$2$1')],
+]) {
+  test(`a saved dashboard the service added ${label} to reads as the create sent it, in the language that was sent`, () => {
+    assert.equal(languageOf(savedAs(xml)), GERMAN);
+  });
+}
+
+const platform = withTileCaption(withContainers(SENT, [ENGLISH]), 'Tickets', ENGLISH);
+for (const [label, saved] of [
+  ['a caption that was sent has another text', savedAs(platform.replace('Posten nach Art', 'Posten'))],
+  ['a caption that was sent is gone', savedAs(platform.replace('<label description="Posten nach Art" languagecode="1031" />', ''))],
+  ['a caption that was sent is in another language now', savedAs(platform.replace('description="Liste" languagecode="1031"', 'description="Liste" languagecode="1033"'))],
+  ['a tab has a caption with text, in whatever language', savedAs(platform.replace('description="" languagecode="1033"', 'description="Overview" languagecode="1033"'))],
+  ['a tile shows something else', savedAs(platform.replace('>Grid<', '>Chart<'))],
+  ['a tile is gone', savedAs(platform.replace(/<cell id="\{5\}".*?<\/cell>/, ''))],
+  ['a second-language caption holds more than a caption', savedAs(platform.replace('<label description="Tickets" languagecode="1033" />', '<label description="Tickets" languagecode="1033"><x /></label>'))],
+  ['it has another name', savedAs(platform, { name: 'Tafel 2' })],
+  ['it has a description', savedAs(platform, { description: 'Neu' })],
+]) {
+  test(`a saved dashboard does not read as the create when ${label}`, () => {
+    assert.equal(languageOf(saved), null);
+  });
+}
+
+// --- a plain dashboard, built, rebuilt and torn down ----------------------------------------------------------------------------------------------------------
+
+const BOARD = 'Tafel';
+const SOLUTION = 'ContosoTafel';
+const APP = 'contoso_tafel';
+const spec = () => ({
+  schemaVersion: 2,
+  solution: { uniqueName: SOLUTION, displayName: 'Contoso Tafel', publisherPrefix: 'contoso' },
+  app: { name: 'Tafeln', uniqueName: APP },
+  entities: [{ schemaName: 'contact', displayName: 'Contact', existing: true, primaryAttribute: { schemaName: 'fullname', displayName: 'Full Name' }, columns: [] }],
+  dashboards: [{ name: BOARD, tiles: [{ type: 'iframe', url: 'https://contoso.example/status', name: 'Stand' }] }],
+  appShell: { areas: [{ label: 'Arbeit', groups: [{ label: 'Tafeln', subAreas: [{ dashboard: BOARD, title: 'Übersicht' }] }] }] },
+});
+
+// The fake behind what an organization with a second language answers of a dashboard. The saved read carries the additions above. The
+// published read carries the base language alone for a user who reads that one (measured), and for a user who reads the other one both, each
+// empty caption in the user's language (`user`: modelled on the published reads measured for such a user, not measured for a new dashboard).
+// `createPublishesDashboardCaptions`: the fake's own (platform-labels.js), whether the create publishes the captions or a publish has to.
+function germanOrganization({ user = GERMAN, ...options } = {}) {
+  const org = createLifecycleOrg({ baseLanguage: GERMAN, ...options });
+  const wire = [];
+  const edits = [];
+  const added = (xml) => withTileCaption(withContainers(xml.replace(/<labels><label description="" languagecode="\d+" \/><\/labels>/g, ''), [user]), 'Contacts', ENGLISH);
+  const request = async (req) => {
+    const where = decodeURIComponent(new URL(req.url).pathname + new URL(req.url).search).replace(/^\/api\/data\/v9\.\d/, '');
+    const body = typeof req.body === 'string' && req.body.startsWith('{') ? JSON.parse(req.body) : {};
+    wire.push({ method: req.method, where, body });
+    const res = await org.request(req);
+    if (req.method !== 'GET' || !/^\/systemforms\(/.test(where) || !/formxml/.test(where) || res.statusCode !== 200) return res;
+    const row = JSON.parse(res.body);
+    const saved = where.includes('RetrieveUnpublished');
+    if (typeof row.formxml === 'string' && /FD2A7985/i.test(row.formxml)) {
+      row.formxml = added(row.formxml);
+      if (!saved && user === GERMAN) row.formxml = row.formxml.replace(/<label [^>]*languagecode="1033" \/>/g, '');
+      for (const edit of edits) row.formxml = edit(row.formxml, saved);
+    }
+    return { ...res, body: JSON.stringify(row) };
+  };
+  const harness = createLifecycleHarness({ ...org, request }, makeTempDir('dash-language-'));
+  const settle = { publicationSettle: { sleep: async () => {} }, languageCode: GERMAN };
+  const build = async () => { const at = wire.length; const step = await harness.measure(() => harness.build(spec(), settle)); return { ...step, sent: wire.slice(at) }; };
+  return { org, harness, build, edits };
+}
+const said = (step) => `${step.error ? step.error.message : ''}${JSON.stringify(step.value || null)}`;
+const posts = (step, matches) => step.sent.filter((r) => r.method === 'POST' && matches(r)).length;
+const counts = (step) => ({
+  created: posts(step, (r) => /^\/systemforms(\?|$)/.test(r.where) && String(r.body.type) === '0'),
+  published: posts(step, (r) => r.where === '/PublishXml' && String(r.body.ParameterXml).includes('<dashboards>')),
+  added: posts(step, (r) => r.where === '/AddSolutionComponent' && Number(r.body.ComponentType) === 60),
+});
+const record = (env) => {
+  const name = fs.readdirSync(env.harness.workspaceDir).find((f) => f.startsWith('dashboard-publication.'));
+  return name ? Object.values(JSON.parse(fs.readFileSync(path.join(env.harness.workspaceDir, name), 'utf8')).entries)[0] : null;
+};
+const passes = (step, label) => {
+  if (step.error) throw step.error;
+  assert.equal(step.value.result.ok, true, `${label}: ${JSON.stringify(step.value.result.errors || step.value.result.verify)}`);
+};
+
+for (const [label, user] of [['the base language', GERMAN], ['another language', ENGLISH]]) {
+  test(`a user who reads ${label} builds a dashboard in an organization of two languages: created, in the solution, and torn down completely`, async () => {
+    const env = germanOrganization({ user });
+    const first = await env.build();
+    passes(first, 'the build');
+    assert.deepEqual([counts(first).created, counts(first).added, record(env)], [1, 1, null], 'created once, added, nothing left owed');
+    const again = await env.build();
+    passes(again, 'the rebuild');
+    assert.deepEqual(counts(again), { created: 0, published: 0, added: 0 });
+    const { result } = await env.harness.teardown(spec());
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(env.org.find('systemforms', (f) => Number(f.type) === 0 && f.name === BOARD).length, 0);
+  });
+}
+
+// The stop an earlier version left behind: its record says the dashboard is not the one the build made (`conflict`), or the maker said
+// to use it all the same (`kept`), and it was never added to the solution.
+const maker = (xml) => xml.replace('description="Stand"', 'description="Stand heute"');
+async function stopped(env, { keep }) {
+  env.edits.push(maker);
+  const halted = await env.build();
+  assert.equal(record(env).held.reason, 'conflict');
+  assert.equal(counts(halted).added, 0);
+  if (!keep) return halted;
+  const key = /keep:dashboard-create:[0-9a-f-]{36}\/[0-9a-f]{32}/.exec(said(halted))[0];
+  const decided = applyDashboardDecision({ workspaceDir: env.harness.workspaceDir, environment: env.org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, leaseOk: () => true }, parseDashboardDecision([key]));
+  assert.equal(decided.ok, true);
+  return halted;
+}
+for (const keep of [false, true]) {
+  const what = keep ? 'kept by the maker' : 'held';
+  test(`a dashboard ${what} since an earlier build refused it is finished by the next build, once it reads as the build sent it`, async () => {
+    const env = germanOrganization({ createPublishesDashboardCaptions: keep });
+    await stopped(env, { keep });
+    env.edits.length = 0;
+    const next = await env.build();
+    passes(next, 'the next build');
+    assert.deepEqual([counts(next).created, counts(next).added, record(env)], [0, 1, null]);
+  });
+
+  test(`a dashboard ${what} that somebody did change stays as it is: not published, not added, and the key given before still counts`, async () => {
+    const env = germanOrganization();
+    await stopped(env, { keep });
+    const before = record(env);
+    const next = await env.build();
+    assert.deepEqual(counts(next), { created: 0, published: 0, added: 0 });
+    assert.deepEqual(record(env), before, 'the record is not written again, so the key it gave is still its key');
+    assert.equal(/keep:dashboard-create:/.test(said(next)), !keep, keep ? 'nothing is asked again' : 'the choice is given again');
+  });
+}
+
+test('a dashboard the maker kept whose published layer still reads otherwise stays kept, and the build is as it was', async () => {
+  const env = germanOrganization({ createPublishesDashboardCaptions: false });
+  await stopped(env, { keep: true });
+  env.edits.length = 0;
+  const before = record(env);
+  const next = await env.build();
+  assert.deepEqual([counts(next), record(env)], [{ created: 0, published: 0, added: 0 }, before]);
+});
+
+// --- a declared dashboard -------------------------------------------------------------------------------------------------------------------------------------
+
+// verify reads a declared dashboard through an SDK of its own, which is given no language, so its default (1033) is used (verify-node.js
+// throwawayReaderFor). The build's proof is in the language it writes: 1031 here.
+const declared = () => ({
+  name: 'Ops', key: 'ops', reconcile: 'declared', description: 'Täglich',
+  tiles: [{ key: 'map', type: 'iframe', url: 'https://contoso.example/map', name: 'Karte' }],
+});
+for (const [label, languages] of [['German alone', [GERMAN]], ['German and English', [GERMAN, ENGLISH]]]) {
+  test(`verify passes a declared dashboard as its German build proved it, in an organization of ${label}, and still sees an edit`, async () => {
+    const wire = createManagedWire();
+    const dir = makeTempDir('dash-language-declared-');
+    const barrier = createPublicationBarrier();
+    const sendObserver = createAttemptSendObserver();
+    const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, languageCode: GERMAN });
+    const dashboard = declared();
+    await runSdkBuild({
+      solution: { uniqueName: SOLUTION, displayName: 'Contoso Tafel', publisherPrefix: 'contoso' },
+      app: { name: 'Tafeln', uniqueName: APP },
+      dashboards: [dashboard],
+      appShell: { areas: [{ label: 'Arbeit', groups: [{ label: 'Tafeln', subAreas: [{ dashboard: 'Ops', title: 'Ops' }] }] }] },
+    }, { sdk, apply: true, publish: false, workspaceDir: dir, appDir: dir, env: ORIGIN, warn: () => {}, phases: ['dashboards'], publicationBarrier: barrier, sendObserver, provisionedLanguages: async () => languages });
+    const group = openManagedBindings({ workspaceDir: dir, environment: ORIGIN, appUniqueName: APP, solutionUniqueName: SOLUTION }).readGroup('dashboard', 'ops').committed;
+    const read = async () => readerFor(sdk, APP, { isolatedReader: isolatedReaderFor(ORIGIN, { httpClient: clientOver(wire) }) }).declaredDashboard(group.root.id);
+    const judged = async () => { const live = await read(); return verifyDeclaredDashboard({ dashboard, group, art: live.artifact, languageCode: live.languageCode }).map((i) => i.code); };
+    assert.notEqual((await read()).languageCode, GERMAN, 'the reader does not know the language of the build');
+    assert.deepEqual(await judged(), []);
+    const row = wire.saved.get(group.root.id);
+    const built = row.formxml;
+    row.formxml = built.replace('description="Karte" languagecode="1031"', 'description="Plan" languagecode="1031"');
+    assert.deepEqual(await judged(), ['dashboard-changed'], 'the tile has another name in the language of the build');
+    row.formxml = built.replace('showlabel="false"', 'showlabel="true"');
+    assert.deepEqual(await judged(), ['dashboard-kept-content-changed'], 'only what changed is named');
+  });
+}

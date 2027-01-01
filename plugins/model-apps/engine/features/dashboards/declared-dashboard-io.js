@@ -15,11 +15,13 @@
 // whether the row still is what the last build proved; it shows nothing about an edit that lands after it.
 const { canonicalJson } = require('../../contract/declared-reconcile.js');
 const { KIND, projectDashboard, preservationMatches, committedProjectionInput, committedDeclaration, canonicalDeclaration } = require('./dashboard-reconcile.js');
+const { normalizeLanguageCode } = require('../../contract/app-spec.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const bareId = (id) => String(id == null ? '' : id).toLowerCase().replace(/^\{|\}$/g, '');
 
+const KEPT_CHANGED = 'dashboard-kept-content-changed';
 // What each of projectDashboard's `invalid` codes means for a dashboard a build already proved.
 const INVALID_MESSAGES = {
   'dashboard-interactive-unsupported': 'the dashboard is no longer a Standard dashboard',
@@ -41,10 +43,55 @@ async function readLiveDashboard(sdk, id) {
 
 /**
  * Why `art` (the dashboard read by the group's bound id) is not what the committed dashboard `group` last proved, as
- * [{ code, message }]; [] when it is. `languageCode` must be that of the SDK that read it (sdk.languageCode), which picks the
- * label a tile's name is read from, as the build's proof did: a different one never certifies (the hashes differ).
+ * [{ code, message }]; [] when it is. `languageCode` is that of the SDK that read it (sdk.languageCode). The proof is in the language the
+ * build wrote, and the group does not record which: verify's reader is given none (host/verify-node.js throwawayReaderFor) and so reads in
+ * 1033, which no build in German is proved in. So when the dashboard does not certify in the reader's language, each other language a tile is
+ * captioned in is tried, with the tiles' names read in it (namedIn). That excuses no change: the first hash then covers the caption the second
+ * one leaves out, and both must be the proof's. Nothing certifies it: the findings are those of the language that leaves the fewest,
+ * and of two that leave as many the one in which everything around the tiles is as proved, which is the language of the proof.
  */
 function dashboardProofIssues(group, art, languageCode) {
+  let best = issuesInLanguage(group, art, languageCode);
+  if (!best.length) return best;
+  const weight = (found) => 2 * found.length + (found.some((i) => i.code === KEPT_CHANGED) ? 1 : 0);
+  const captions = tileCaptions(art);
+  for (const lcid of new Set([...captions.values()].flatMap((own) => own.map((c) => c.lcid)))) {
+    const found = issuesInLanguage(group, namedIn(art, captions, lcid), lcid);
+    if (weight(found) < weight(best)) best = found;
+    if (!best.length) break;
+  }
+  return best;
+}
+
+// The captions of each tile of a dashboard as the SDK reads it, by bare control id: [{ lcid, text }] in the order of its cell. In the bag a cell is
+//   { n: 'cell', c: [{ i: 0, node: { n: 'labels', c: [{ n: 'label', a: [['description', 'Karte'], ['languagecode', '1031']] }] } }, { n: 'control', a: [['id', '{...}']] }] }
+function tileCaptions(art) {
+  const found = new Map();
+  const nodes = (el) => ((el && el.c) || []).map((child) => (child && child.node) || child).filter((child) => child && typeof child === 'object');
+  const attr = (el, name) => ((el.a || []).find((p) => Array.isArray(p) && p[0] === name) || [])[1];
+  const walk = (el) => {
+    const own = nodes(el);
+    if (el && el.n === 'cell') {
+      const labels = nodes(own.find((child) => child.n === 'labels')).filter((child) => child.n === 'label');
+      const captions = labels.map((label) => ({ lcid: normalizeLanguageCode(attr(label, 'languagecode')), text: attr(label, 'description') })).filter((c) => c.lcid !== null);
+      for (const control of own.filter((child) => child.n === 'control')) found.set(bareId(attr(control, 'id')), captions);
+    } else own.forEach(walk);
+  };
+  walk(art && art.bag);
+  return found;
+}
+
+// `art` with each tile's name read in `lcid`, as the SDK reads one in its own language: the caption in it, else the first.
+const namedIn = (art, captions, lcid) => ({
+  ...art,
+  components: (art.components || []).map((c) => {
+    const own = captions.get(bareId(c.id)) || [];
+    const caption = own.find((x) => x.lcid === lcid) || own[0];
+    return caption ? { ...c, name: caption.text } : c;
+  }),
+});
+
+function issuesInLanguage(group, art, languageCode) {
   const p = projectDashboard(art, { ...committedProjectionInput(group), languageCode });
   const proof = (group && group.proof) || {};
   const issues = [];
@@ -56,7 +103,7 @@ function dashboardProofIssues(group, art, languageCode) {
     issues.push({ code: 'dashboard-changed', message: 'the dashboard\'s name, description or managed tiles are not what its last build proved' });
   }
   if (!preservationMatches(p, proof.preservationSha256)) {
-    issues.push({ code: 'dashboard-kept-content-changed', message: 'what the declaration does not own (another tile, a tab, a section, the layout, or a managed tile\'s other settings) is not what its last build proved' });
+    issues.push({ code: KEPT_CHANGED, message: 'what the declaration does not own (another tile, a tab, a section, the layout, or a managed tile\'s other settings) is not what its last build proved' });
   }
   return issues;
 }

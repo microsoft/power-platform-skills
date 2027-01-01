@@ -10,7 +10,7 @@ const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { inLeasePublication } = require('../helpers/lease-publication-host.js');
 const S = require('../helpers/request-scope-scenarios.js');
 const { TERMINAL_CODES } = require('../../../../../../plugins/model-apps/engine/gates/build-ports.js');
-const { savedDashboardDigest } = require('../../../../../../plugins/model-apps/engine/features/forms/dashboard-create-projection.js');
+const { sentDashboardDigest } = require('../../../../../../plugins/model-apps/engine/features/forms/dashboard-create-projection.js');
 const { openDashboardJournal } = require('../../../../../../plugins/model-apps/scripts/host/dashboard-create-journal.js');
 const { openPlainDashboardPublication, consumeOrdinaryClaim } = require('../../../../../../plugins/model-apps/scripts/host/dashboard-plain-publication.js');
 const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
@@ -26,7 +26,7 @@ const BASES = Object.freeze({ provision: Object.freeze({}), sdk: Object.freeze({
 // A record of one created dashboard whose publish is owed (in the solution already, so the add is not asked), in `dir`.
 function recorded(dir) {
   const journal = openDashboardJournal({ workspaceDir: dir, ...WHERE, leaseOk: () => true });
-  const entry = journal.next(journal.draft(NAME, ID, { sha256: savedDashboardDigest(SAVED, { tablet: false }), tablet: false }, DASH), { state: 'created', mem: 'done' });
+  const entry = journal.next(journal.draft(NAME, ID, sentDashboardDigest({ formid: ID, name: NAME, formxml: XML, type: '0' }), DASH), { state: 'created', mem: 'done' });
   assert.equal(journal.cas(NAME, undefined, entry).ok, true);
   return () => openDashboardJournal({ workspaceDir: dir, ...WHERE, leaseOk: () => true }).entries();
 }

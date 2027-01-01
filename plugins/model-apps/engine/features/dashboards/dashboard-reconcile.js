@@ -265,7 +265,7 @@ function projectionSha256(root, tiles) {
 // The cell attributes a declared tile authors: its spans. The semantic projection compares them.
 const AUTHORED_CELL_ATTRS = new Set(['colspan', 'rowspan']);
 // The label a tile's name is read from when a READER names no language (verify and download read with an SDK made without one).
-// A read only: a proof recorded in another language then does not match, so the dashboard is reported not proved, never passed.
+// A read only: a proof recorded in another language then does not match here, and declared-dashboard-io.js tries the languages of the tiles.
 // A settle never uses it: it refuses without a resolved language (settleDeclaredDashboard, dashboardAdapter).
 const DEFAULT_LCID = 1033;
 

@@ -30,7 +30,7 @@ const { sha256 } = require('../../../../../../plugins/model-apps/engine/support/
 const { environmentFingerprint } = require('../../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
 const { dashboardNameKey } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const { parseDashboardDecision, applyDashboardDecision, BOUND } = require('../../../../../../plugins/model-apps/scripts/host/dashboard-create-journal.js');
-const { sentDashboardDigest, savedDashboardDigest, missingSavedField, withoutInsertedContainerCaptions } = require('../../../../../../plugins/model-apps/engine/features/forms/dashboard-create-projection.js');
+const { sentDashboardDigest, savedDashboardLanguage, missingSavedField } = require('../../../../../../plugins/model-apps/engine/features/forms/dashboard-create-projection.js');
 
 const BOARD = 'Ops Overview';
 const SOLUTION = 'ContosoBoards';
@@ -389,7 +389,7 @@ for (const [label, edit, publishes] of [['a different body', (xml) => xml.replac
 
 for (const [label, change] of [
   ['only `istabletenabled`', (row) => ({ istabletenabled: !row.istabletenabled })],
-  ['only a hidden translation', (row) => ({ formxml: row.formxml.replace(/(<label description="Status" languagecode="1033" \/>)/, '$1<label description="Estado" languagecode="3082" />') })],
+  ['only the caption of a tile', (row) => ({ formxml: row.formxml.replace('<label description="Status" languagecode="1033" />', '<label description="Estado" languagecode="1033" />') })],
 ]) {
   test(`a record entry whose saved row changed in ${label}: no publish, no add, held for the maker`, async () => {
     const env = environment();
@@ -405,27 +405,27 @@ for (const [label, change] of [
   });
 }
 
-test('the projection: type "0" and 0 are one, an inserted empty container caption in the captions\' language reads as none, every other difference counts', () => {
+test('the projection: type "0" and 0 are one, an inserted empty container caption reads as none, every other difference in the language sent counts', () => {
   const xml = '<form><tabs><tab id="{1}" name="General" showlabel="true"><columns><column width="100%"><sections><section id="{2}" name="S" showlabel="false"><labels><label description="Status" languagecode="1033" /></labels><rows /></section></sections></column></columns></tab></tabs></form>';
   const inserted = xml.replace('showlabel="true">', 'showlabel="true"><labels><label description="" languagecode="1033" /></labels>');
   const body = { formid: '11111111-1111-4111-8111-111111111111', name: 'Ops', description: '', formxml: xml, istabletenabled: false, type: '0' };
   const digest = sentDashboardDigest(body);
   assert.deepEqual(sentDashboardDigest({ ...body, type: 0 }), digest);
   const saved = { formid: body.formid, name: 'Ops', description: null, formxml: inserted, type: 0, objecttypecode: 'none', istabletenabled: false };
-  assert.equal(savedDashboardDigest(saved, { tablet: true }), digest.sha256, 'the platform\'s inserted empty tab caption is set aside');
-  assert.equal(withoutInsertedContainerCaptions(inserted, '1033'), xml);
+  const reads = (row) => savedDashboardLanguage(row, digest);
+  assert.equal(reads(saved), 1033, 'the platform\'s inserted empty tab caption is set aside');
   assert.equal(sentDashboardDigest({ ...body, formxml: inserted }), null, 'a create that already sends an empty container caption is not the one measured');
   assert.equal(sentDashboardDigest({ ...body, formxml: xml.replace('<label description="Status" languagecode="1033" />', '<label description="Status" languagecode="1033" /><label description="Estado" languagecode="3082" />') }), null, 'nor one with captions in two languages');
-  assert.notEqual(savedDashboardDigest({ ...saved, formxml: inserted.replace('languagecode="1033" /></labels><columns>', 'languagecode="3082" /></labels><columns>') }, { tablet: true }), digest.sha256, 'an empty caption in another language than the captions\' is not set aside');
-  assert.notEqual(savedDashboardDigest({ ...saved, istabletenabled: true }, { tablet: true }), digest.sha256);
-  assert.equal(savedDashboardDigest({ ...saved, istabletenabled: null }, { tablet: true }), null, 'a missing tablet flag is not false');
+  assert.equal(reads({ ...saved, formxml: inserted.replace('languagecode="1033" /></labels><columns>', 'languagecode="3082" /></labels><columns>') }), 1033, 'in whatever language the signed-in user reads');
+  assert.equal(reads({ ...saved, istabletenabled: true }), null);
+  assert.equal(reads({ ...saved, istabletenabled: null }), null, 'a missing tablet flag is not false');
   assert.equal(missingSavedField({ ...saved, istabletenabled: null }, { tablet: true }), 'istabletenabled');
   assert.equal(missingSavedField({ ...saved, objecttypecode: null }, { tablet: true }), 'objecttypecode', 'a missing table is not taken for "none"');
-  assert.equal(savedDashboardDigest({ ...saved, objecttypecode: null }, { tablet: true }), null);
+  assert.equal(reads({ ...saved, objecttypecode: null }), null);
   assert.equal(missingSavedField(saved, { tablet: true }), null);
-  assert.notEqual(savedDashboardDigest({ ...saved, formxml: inserted.replace('description=""', 'description="Tab"') }, { tablet: true }), digest.sha256);
-  assert.notEqual(savedDashboardDigest({ ...saved, formxml: inserted.replace('<label description="Status" languagecode="1033" />', '<label description="Status" languagecode="1033" /><label description="Estado" languagecode="3082" />') }, { tablet: true }), digest.sha256);
-  assert.equal(savedDashboardDigest({ ...saved, objecttypecode: 'account' }, { tablet: true }), null, 'only a global dashboard');
+  assert.equal(reads({ ...saved, formxml: inserted.replace('description=""', 'description="Tab"') }), null);
+  assert.equal(reads({ ...saved, formxml: inserted.replace('<label description="Status" languagecode="1033" />', '<label description="Status" languagecode="1033" /><label description="Estado" languagecode="3082" />') }), null, 'a second caption of a section is an edit');
+  assert.equal(reads({ ...saved, objecttypecode: 'account' }), null, 'only a global dashboard');
   assert.equal(sentDashboardDigest({ ...body, type: 10 }), null, 'only a standard dashboard');
   assert.equal(sentDashboardDigest({ ...body, extra: 1 }), null, 'a create with a field the projection does not read gives none');
 });
