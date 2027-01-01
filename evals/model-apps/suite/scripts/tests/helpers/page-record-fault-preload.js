@@ -2,6 +2,8 @@
 // A `node --require` preload that makes the record of a placed page create (scripts/host/create-intent-store.js) fail at the moment it is
 // made - after the run has read that there is none, before its first send - as PAGE_RECORD_FAULT says:
 //   contended   another run makes its record (OTHER_RECORD) just before this run opens its own: the exclusive open finds it there
+//   unavailable the record cannot be opened (EACCES), so no usable recovery record exists
+//   unflushed   the record cannot be flushed (EIO) but can be removed, so no usable recovery record exists
 //   stuck       this run's record cannot be flushed (EIO), and cannot be removed (EPERM): it stays
 // Every other file call is the real one. The number of requests the run had handed over by then - the lines of `<log.json>.attempts`, which
 // page-upload-rerun-child.js appends to before each request is answered - goes to `<log.json>.gate`: a run that stops at its record hands over
@@ -29,8 +31,9 @@ if (fault) {
     if (reached || flags !== 'wx' || !RECORD.test(String(file))) return openSync.call(this, file, flags, ...rest);
     gate();
     if (fault === 'contended') writeFileSync(file, OTHER_RECORD, { flag: 'wx', mode: 0o600 });
+    if (fault === 'unavailable') throw failed('EACCES');
     const opened = openSync.call(this, file, flags, ...rest);
-    if (fault === 'stuck') fd = opened;
+    if (fault === 'stuck' || fault === 'unflushed') fd = opened;
     return opened;
   };
   fs.fsyncSync = function fsync(target) {
@@ -38,7 +41,7 @@ if (fault) {
     return fsyncSync.call(this, target);
   };
   fs.unlinkSync = function unlink(file) {
-    if (fd === null || !RECORD.test(String(file))) return unlinkSync.call(this, file);
+    if (fault !== 'stuck' || fd === null || !RECORD.test(String(file))) return unlinkSync.call(this, file);
     // The run has closed its descriptor by now; its number may be another file's next.
     fd = null;
     throw failed('EPERM');

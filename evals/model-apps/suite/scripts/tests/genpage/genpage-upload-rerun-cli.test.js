@@ -163,7 +163,10 @@ function assertNothingSent(m, second, what, before) {
   assert.equal(second.log.app.publishAttempts, 0, `${what}: nothing published`);
   // The way the refusal gives finishes the page with the base marker (`finishes`: the page's id), which it makes say so; nothing else touches the marker.
   const marker = readMarker(path.join(m.work, 'page.tsx'));
-  if (before.finishes) assert.deepEqual([marker.pageId, marker.appId, marker.unfinished], [before.finishes, APP_ID.toLowerCase(), 'place'], `${what}: the base marker says the page is unfinished`);
+  if (before.finishes) {
+    assert.ok(marker, `${what}: missing or unreadable base marker: ${second.stdout}${second.stderr}`);
+    assert.deepEqual([marker.pageId, marker.appId, marker.unfinished], [before.finishes, APP_ID.toLowerCase(), 'place'], `${what}: the base marker says the page is unfinished`);
+  }
   else assert.deepEqual(marker, before.marker, `${what}: the base marker is as it was`);
   assert.equal(records(m).length, 1, `${what}: the record is kept`);
 }
@@ -183,13 +186,14 @@ for (const route of ['script', 'dispatch']) {
       const marker = readMarker(path.join(m.work, 'page.tsx'));
       const second = await run(m, route, rerun);
       const drafted = first.includes(draftFlag) || rerun.includes(draftFlag);
-      assertNothingSent(m, second, what, { xml: NAVIGATION, marker, finishes: drafted ? null : page.id.toLowerCase() });
       assertRecordedAtDispatch(m, m.firstRun.first, m.firstRun.batch, page.id, first);
+      assert.ok(second.result, `${what}: no CLI result: ${second.stdout}${second.stderr}`);
       assert.equal(second.result.code, 'page-create-pending', `${what}: ${second.stdout}`);
       assert.equal(second.result.outcome, 'nothing', what);
       assert.equal(second.result.existingPageId, page.id.toLowerCase(), `${what}: the first run's page, by its id`);
       assert.equal(page.name, 'Accounts', 'under the name it was given');
       assert.ok(second.result.error.includes(page.id.toLowerCase()) && second.result.error.includes('"Accounts"'), `${what}: ${second.result.error}`);
+      assertNothingSent(m, second, what, { xml: NAVIGATION, marker, finishes: drafted ? null : page.id.toLowerCase() });
       // A placement it suggests is a draft when either run asked for one.
       assert.equal(/--page-id [0-9a-f-]+ --draft\./.test(second.result.error), drafted, `${what}: ${second.result.error}`);
     });
@@ -328,6 +332,24 @@ const RECORD_STOPS = [
     (text) => assert.equal(JSON.parse(text).name, 'Accounts')],
 ];
 for (const route of ['script', 'dispatch']) {
+  for (const [fault, code] of [['unavailable', 'EACCES'], ['unflushed', 'EIO']]) {
+    test(`${route}: a placed create refuses to send without a durable record (${code})`, async () => {
+      const m = machine();
+      // On the unfixed route the send commits and the process dies before it can finish the placement.
+      const first = await run(m, route, PLACED, { killAfterWrite: 1, execArgv: ['--require', RECORD_FAULT], extraEnv: { PAGE_RECORD_FAULT: fault } });
+      assert.deepEqual(writesOf(first), [], 'a placed create is never sent without its durable ID');
+      assert.equal(first.code, 1, `${first.stdout}${first.stderr}`);
+      assert.deepEqual(first.log.pages, SEEDED.map(({ id, name }) => ({ id, name })));
+      assert.equal(first.log.app.xml, NAVIGATION);
+      assert.deepEqual(records(m), []);
+      const handed = Number(fs.readFileSync(path.join(m.dir, `run-${m.runs}.log.json.gate`), 'utf8'));
+      assert.ok(handed > 0, 'the run reached the record gate');
+      assert.equal(first.attempts.length, handed, 'no request was sent after the record failure');
+      assert.equal(first.result.outcome, 'nothing');
+      assert.match(first.result.error, new RegExp(`recovery record could not be saved \\(${code}\\).*No page was sent`));
+    });
+  }
+
   for (const [fault, what, words, holds] of RECORD_STOPS) {
     test(`${route}: a placed create that finds, as it makes its record, that ${what}, sends nothing and leaves that file`, async () => {
       const m = machine();

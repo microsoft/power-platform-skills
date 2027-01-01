@@ -13,7 +13,8 @@
 //          "sourceSha256": "<64 hex>", "sent": { "source": "<64 hex>", "name": "<64 hex>", "dataSources": null, ... },
 //          "options": { "publish": true, "dataSources": null, "model": null, "bindingsSha256": null } }
 //      `sent` is the marks of every field sent (engine/state/page-content-marks.js): the run that finishes the page writes over that content alone.
-//      Every field is checked when the record is read back: a record missing one, or holding one of another type, is not acted on.
+//      If the record cannot be saved, nothing is sent. Every field is checked when it is read back: a record missing one, or holding one
+//      of another type, is not acted on.
 //      The id is never handed to the create as `pageId`: a create given an id is a RESUMED one, which changes how it is sent. The record is
 //      removed once the page is placed (the navigation check then speaks for it), or when the create proved it wrote nothing.
 //   3. A record: the rerun reads the page under the recorded id, drafts included, and sends nothing. Still under this title, it is refused
@@ -166,17 +167,16 @@ async function recordedPageCreate(genpage, flags, args = {}, warn) {
   const beforeSend = async (id, sent) => {
     const pageId = String(id).toLowerCase();
     const sourceSha256 = sent && typeof sent.sourceSha256 === 'string' ? sent.sourceSha256.toLowerCase() : '';
-    // A send the record could not describe in full is sent unrecorded, as before records existed: a partial record would only stop the rerun.
     const result = GUID.test(pageId) && SHA256.test(sourceSha256)
       ? createRecord(file, { version: 1, env, appId, title, name, pageId, sourceSha256, sent: contentMarks(createdFieldsOf(args)), options: optionsOf(args) })
-      : { state: 'unrecorded' };
+      : { state: 'unrecorded', reason: 'the page ID or source hash was not available' };
     // Neither stop saw the record as it is now: the other run may since have retired its record, and a file this run could not remove may be gone.
     if (result.state === 'contended') throw new Error(`another run of this create made its record while this one was starting, so this one sent nothing. ${checkBeforeClearing(file, 'unconfirmed')} ${ESCAPE}`);
     if (result.state === 'stuck') throw new Error(`this run's record could not be made: ${result.reason}, so the page was not sent. ${checkBeforeClearing(file, 'unconfirmed')} ${ESCAPE}`);
-    if (result.state === 'created') {
-      mine = true;
-      made.set(genpage, { file, pageId, owned: result.owned, warn });
-    }
+    // An unplaced page is not in the app's navigation. Without this record a killed create can be sent again under a new ID.
+    if (result.state !== 'created') throw new Error(`the recovery record could not be saved (${result.reason}). No page was sent. Check that the private record can be saved at ${file}, then run the same command again.`);
+    mine = true;
+    made.set(genpage, { file, pageId, owned: result.owned, warn });
     if (typeof args.beforeSend === 'function') await args.beforeSend(id, sent);
   };
   try {
