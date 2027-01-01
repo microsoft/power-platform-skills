@@ -478,6 +478,8 @@ async function pushedAndProved(push, onUnknown, onKept) {
     const { error } = result.publish;
     await onKept(result);
     const proof = require('../transport/governed-answer.js');
+    // A deadlock proves nothing of the rest of the publish, and the app may be published again: the error itself has the build run again (retry-policy.js), and its caller says what became of the app.
+    if (result.type === 'app' && proof.lostDeadlock(error)) throw error;
     const proved = proof.provedUnapplied(error);
     if (!proved && !proof.lockHeld(error)) onUnknown(error);
     throw refusal(`push ${result.type} ${result.id}: it was saved, and its publish ${proved ? 'was refused before anything of it was applied' : `was answered by the customization lock, so ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}`} (${failureWords(error)}). It is not sent again.`, { code: 'PUSH_OUTCOME_UNKNOWN', cause: error });

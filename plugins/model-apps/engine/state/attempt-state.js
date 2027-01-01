@@ -75,7 +75,7 @@
  * @property {Function} resolvedMainForms the app's main forms, read once
  * @property {object[]} pendingAiReconfirm AI features to re-issue after the publish
  * @property {object} dataModel what data-model built (provisionDataModel); written by that phase
- * @property {boolean} appWasExisting whether the app step found the app; written by app-shell, read by pages
+ * @property {boolean} appWasExisting whether the app step found the app (false for one this invocation created and finished, left as its create leaves it); written by app-shell, read by pages
  * @property {object|null} createAppWithPages the create app-shell left to pages; written by app-shell, read by pages
  * @property {boolean} appPublishedByPublishPhase whether the publish phase published the app; written by it, read after the steps
  * @property {Map<string, object>|null} unkeyedSampleRows what the preflight decided for the sample rows without a key, for the sample data phase

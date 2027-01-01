@@ -14,8 +14,9 @@ for (const [what, told, edit] of MATRIX) {
     const as = await stateOf(w, id);
     const refusal = await w.run(undefined, UNATTENDED);
     assert.equal(refusedBy(refusal).code, 'refused', refusedBy(refusal).message);
-    assert.match(refusedBy(refusal).message, /non-interactive run . refusing to overwrite an existing app\. Re-run with --allow-destructive/);
-    assert.ok(/created by this build and not finished; since then ([^)]*)/.exec(refusedBy(refusal).message)[1].split(', ').includes(told), refusedBy(refusal).message);
+    if (told instanceof RegExp) assert.match(refusedBy(refusal).message, told);
+    else assert.match(refusedBy(refusal).message, /non-interactive run . refusing to overwrite an existing app\. Re-run with --allow-destructive/);
+    if (!(told instanceof RegExp)) assert.ok(/created by this build and not finished; since then ([^)]*)/.exec(refusedBy(refusal).message)[1].split(', ').includes(told), refusedBy(refusal).message);
     assert.deepEqual(refusal.sent.filter((r) => r.method !== 'GET'), [], 'nothing at all is written');
     assert.equal(await stateOf(w, id), as);
 
@@ -23,7 +24,7 @@ for (const [what, told, edit] of MATRIX) {
     let edited;
     const second = await later.w.run(undefined, { ...UNATTENDED, stop: { when: (r) => r.method === 'GET' && r.where.startsWith('/webresourceset'), first: async () => { await edit(later.w, later.id); edited = await stateOf(later.w, later.id); } } });
     assert.equal(refusedBy(second).code, 'app-name-taken', refusedBy(second).message);
-    assert.match(refusedBy(second).message, / That was kept\. Run the same command again/);
+    assert.match(refusedBy(second).message, told instanceof RegExp ? told : / That was kept\. Run the same command again/);
     assert.equal(await stateOf(later.w, later.id), edited, 'nothing of the app is written');
     assert.equal(refusedBy(await later.w.run(undefined, UNATTENDED)).code, 'refused');
   });
