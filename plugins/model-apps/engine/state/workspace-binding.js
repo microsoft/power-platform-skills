@@ -45,10 +45,8 @@
 // that, so only a fresh folder is offered for it.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/discovery-service (the `ApiUrl` of an environment)
 const { dataverseOrigin } = require('../contract/dataverse-origin.js');
-const { normalizeGuid } = require('../contract/canonical.js');
 const { WORKSPACE_MANIFEST } = require('./workspace-manifest.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
-const { causeChain } = lazyFunctions(() => require('../transport/write-outcome.js'));
 
 // The module's I/O is two ports, taken once by createWorkspaceBinding: `files` (the reads of the folder: its manifest and its
 // listing, and the path math) and `url` (the WHATWG parse a recorded URL is read with - null where `new URL` throws).
@@ -442,8 +440,9 @@ return {
 const WORKSPACE_BASELINE_CORRUPT = 'WORKSPACE_BASELINE_CORRUPT';
 const INCOMPATIBLE_WORKSPACE = 'INCOMPATIBLE_WORKSPACE';
 function missingBaselineHeader(error, expectedType, expectedId) {
-  const cause = causeChain(error).find((e) => e.code === WORKSPACE_BASELINE_CORRUPT && e.reason === 'missingHeader');
+  const cause = require('../transport/retry-policy.js').causeChain(error).find((e) => e.code === WORKSPACE_BASELINE_CORRUPT && e.reason === 'missingHeader');
   if (!cause || !['form', 'view', 'app'].includes(cause.type) || (expectedType && cause.type !== expectedType)) return null;
+  const { normalizeGuid } = require('../contract/canonical.js');
   const id = normalizeGuid(cause.id);
   if (!id || (expectedId !== undefined && id !== normalizeGuid(expectedId))) return null;
   const folder = `${cause.type}s`;

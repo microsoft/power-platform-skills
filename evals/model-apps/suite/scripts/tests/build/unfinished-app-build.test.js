@@ -103,7 +103,7 @@ test('at no write of the workspace after its first publish does an app read as f
       const label = `the publish ${what}, a stop before write ${at}`;
       // The SDK records a synced copy in two files, of any artifact and at any push: a stop between them is told as a torn record. The app is live by then.
       const said = next.halt ? next.halt.message : next.out.log.slice(-1).join('');
-      const torn = live && /baseline record of app '[^']+' is missing or corrupt/.test(said);
+      const torn = live && said.includes(`the workspace baseline for app '${id}' has no header (missingHeader)`);
       assert.ok(torn || (!next.halt && next.out.result.ok), `${label}: ${said}`);
       assert.equal(next.attempted.filter(creates('appmodules')).length, id ? 0 : 1, `${label}: no second app`);
       assert.equal(w.apps().length, 1, label);
