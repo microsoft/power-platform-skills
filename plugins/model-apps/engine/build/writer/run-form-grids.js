@@ -7,6 +7,8 @@ const {
   findSectionLocation,
   subgridSectionIntent,
   formEventsRegionIntent,
+  eventHandlerKey,
+  eventHandlersOf,
   firstColumnSectionsPointer,
 } = require('../../features/forms/artifact-intent.js');
 const { isEngineHostSection } = require('../../contract/form-container-match.js');
@@ -315,7 +317,7 @@ function setupFormGrids(run) {
 
   // Wire onload/onsave/onchange handlers into the form's root-bag <events> region. First build: the
   // region doesn't exist -> add it whole. Rebuild: MERGE (append only handlers not already present,
-  // keyed by event+function+library) so a re-run never duplicates a handler or appends a second
+  // keyed by event, column of an onchange, function and library) so a re-run never duplicates a handler or appends a second
   // <events> root. The adapter mints each handlerUniqueId at serialize (we omit it).
   const wireFormEvents = async (formId, events) => {
     const wanted = (events || []).filter((ev) => FORM_EVENTS.has(ev.event) && ev.library && ev.function);
@@ -328,17 +330,11 @@ function setupFormGrids(run) {
       await provision.addElement('form', formId, '/bag/c', { i: nextI, node: formEventsRegionIntent(wanted) });
       return true;
     }
-    // Existing region: append only handlers not already wired.
-    const region = bagC[regionIdx].node;
-    const attrOf = (node, key) => ((node.a || []).find((a) => a[0] === key) || [])[1];
-    const existing = new Set();
-    for (const evNode of region.c || []) {
-      const handler = (((evNode.c || [])[0] || {}).c || [])[0];
-      existing.add(`${attrOf(evNode, 'name')}|${handler && attrOf(handler, 'functionName')}|${handler && attrOf(handler, 'libraryName')}`);
-    }
+    // Existing region: append only handlers that are on the form nowhere, in no event.
+    const existing = new Set(eventHandlersOf(form).map(({ key }) => key));
     let added = false;
     for (const ev of wanted) {
-      if (existing.has(`${ev.event}|${ev.function}|${ev.library}`)) continue;
+      if (existing.has(eventHandlerKey(ev))) continue;
       await provision.addElement('form', formId, `/bag/c/${regionIdx}/node/c`, formEventsRegionIntent([ev]).c[0]);
       added = true;
     }

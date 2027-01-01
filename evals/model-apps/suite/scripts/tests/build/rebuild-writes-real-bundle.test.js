@@ -650,6 +650,47 @@ test('rebuild writes: wiring a form event handler defers its publish too, and a 
   assert.deepEqual(s.fake.unpublished(), []);
 });
 
+// What a maker's form holds when the build comes to it, as the service stores it. A handler is the spec's when its event, its library and its
+// function are, and for an onchange its column too; it may stand anywhere in an event, and a designer can put several into one.
+const LIB = 'new_ticketlib.js';
+const RECALCULATE = ['new_code', 'new_area'].map((attribute) => ({ event: 'onchange', attribute, library: LIB, function: 'App.recalculate' }));
+const liveEvent = (name, attribute, ...handlers) => `<event name="${name}" application="false" active="false"${attribute ? ` attribute="${attribute}"` : ''}><Handlers>${handlers.map(([fn, library = LIB], i) => `<Handler functionName="${fn}" libraryName="${library}" handlerUniqueId="{00000000-0000-4000-8000-00000000000${i}}" enabled="true" parameters="" passExecutionContext="true" />`).join('')}</Handlers></event>`;
+const CODE = liveEvent('onchange', 'new_code', ['App.recalculate']);
+const AREA = liveEvent('onchange', 'new_area', ['App.recalculate']);
+for (const [what, live, events, adds] of [
+  ['no handler', '', RECALCULATE, 2],
+  ['one of two columns with the same function', CODE, RECALCULATE, 1],
+  ['both of them', CODE + AREA, RECALCULATE, 0],
+  ['both, with a column in capitals', CODE + AREA.replace('"new_area"', '"new_Area"'), RECALCULATE, 0],
+  ['another function on one of them', liveEvent('onchange', 'new_code', ['Other.check']) + AREA, RECALCULATE, 1],
+  ['one that stands second in its event', liveEvent('onload', null, ['Other.first'], ['App.onLoad']), [{ event: 'onload', library: LIB, function: 'App.onLoad' }], 0],
+  ['the first and the third in one event', liveEvent('onload', null, ['App.onLoad'], ['Other.second'], ['App.third']), ['App.onLoad', 'App.third'].map((fn) => ({ event: 'onload', library: LIB, function: fn })), 0],
+  ['a library written as a reference', liveEvent('onload', null, ['App.onLoad', `$webresource:${LIB}`]), [{ event: 'onload', library: LIB, function: 'App.onLoad' }], 0],
+  ['the same function in another case', liveEvent('onload', null, ['app.onload']), [{ event: 'onload', library: LIB, function: 'App.onLoad' }], 1],
+]) {
+  test(`rebuild writes: an existing form with ${what} gains ${adds || 'no'} event handler${adds === 1 ? '' : 's'}, once`, async () => {
+    const s = scenario();
+    const spec = specFor();
+    await s.build(spec);
+    const row = s.fake.rows('systemforms').find((r) => r.data.name === 'Ticket');
+    for (const layer of [row.data, row.published]) if (layer) layer.formxml = layer.formxml.replace('</form>', `${live ? `<events>${live}</events>` : ''}</form>`);
+    const handlers = () => (row.data.formxml.match(/<Handler /g) || []).length;
+    const before = handlers();
+    spec.forms[0].events = events;
+
+    const first = await s.build(spec);
+    assert.equal(handlers() - before, adds);
+    assert.equal(first.writes['PATCH systemforms'] || 0, adds ? 1 : 0, JSON.stringify(first.writes));
+    for (const ev of events) {
+      const there = [...row.data.formxml.matchAll(/<event ([^>]*)>([\s\S]*?)<\/event>/g)].filter(([, attributes, inside]) => attributes.includes(`name="${ev.event}"`) && (!ev.attribute || attributes.toLowerCase().includes(`attribute="${ev.attribute}"`)) && inside.includes(`functionName="${ev.function}"`));
+      assert.equal(there.length, 1, `${ev.event} ${ev.attribute || ''} ${ev.function} is there once`);
+    }
+
+    assert.deepEqual((await s.build(spec)).writes, { 'POST PublishXml': 1 }, 'a second rebuild changes nothing');
+    assert.equal(handlers() - before, adds);
+  });
+}
+
 // ------------------------------------------------------------------------------------ forms: pushed only when changed
 
 test('rebuild writes: an existing form the reconcile changes is still pushed once, with its new field', async () => {
