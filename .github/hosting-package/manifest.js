@@ -17,8 +17,10 @@ const CONTRACT = { name: 'app-builder-hosting', major: 1, minor: 0 };
 // The bounds of the contract for what a host shows and keeps. The engine has no such numbers; it owns only the last limit below.
 const HOST_LIMITS = { approvalSeconds: 900, warnings: 50, warningCharacters: 1000, listEntries: 100 };
 const CODE_ROLES = ['engine', 'sdk', 'compiler'];
-// What every run over an environment needs from its host.
-const LIVE = ['sdk', 'http', 'clock', 'entropy'];
+// The operations the contract gives to the host (section 2.2). A package never has one, of whatever version it is.
+const HOST_OPERATIONS = [
+  'describe', 'app.inspect', 'app.extend.plan', 'app.extend.apply', 'edit.read', 'edit.plan', 'edit.readBack', 'edit.hash', 'edit.apply', 'run.follow', 'run.check', 'run.cancel',
+];
 
 // What an operation of the engine needs, by the tables admission goes by (engine/ports/requirements.js). For one that can not be called yet it
 // is what the same tables say today. A URL parser is needed by every call and a cancel signal by every live one, so neither is listed.
@@ -70,23 +72,33 @@ const filesUnder = (folder, at = '') => fs.readdirSync(path.join(folder, at), { 
 });
 const twice = (names) => [...new Set(names.filter((name, i) => names.indexOf(name) !== i))];
 
-// What the form of a manifest can not say (the hosting contract, "the loader also checks").
+// JSON text in which neither the order of members nor the order of the entries of a list counts.
+const unordered = (value) => (Array.isArray(value) ? `[${value.map(unordered).sort().join()}]`
+  : value !== null && typeof value === 'object' ? `{${Object.keys(value).sort().map((name) => `${JSON.stringify(name)}:${unordered(value[name])}`).join()}}` : JSON.stringify(value));
+
+// What the form of a manifest can not say (the hosting contract, "the loader also checks"). An operation this engine has is held to ALL the engine
+// declares of it: what a host would be told of a write that is open, a port it need not give or a way to sign is not for a manifest to change. Another
+// operation is passed over where a later minor added it and nothing requires it (the contract, "Negotiation").
 function manifestProblems(manifest) {
   const found = problems(SCHEMA, manifest, SCHEMA, 'manifest');
   if (found.length) return found;
   for (const id of twice(manifest.artifacts.map((a) => a.id))) found.push(`two artifacts are called ${id}`);
   for (const file of twice(manifest.artifacts.map((a) => a.file.toLowerCase()))) found.push(`two artifacts are the file ${file}`);
   for (const { id, role, code } of manifest.artifacts) if (code !== CODE_ROLES.includes(role)) found.push(`${id}: a file of the role ${role} is ${code ? 'no code' : 'code'}`);
-  const known = new Map(operations().map((o) => [o.id, o]));
+  const declared = new Map(operations().map((o) => [o.id, o]));
+  const later = manifest.contract.minor > CONTRACT.minor;
   for (const id of twice(manifest.operations.map((o) => o.id))) found.push(`the operation ${id} is listed twice`);
   for (const op of manifest.operations) {
-    const ports = op.ports.map((p) => p.capability);
-    if (!known.has(op.id)) found.push(`${op.id} is no operation of the package`);
-    else if (known.get(op.id).kind !== op.kind) found.push(`${op.id} is a ${known.get(op.id).kind} operation, not ${op.kind}`);
-    const needs = op.kind === 'pure' ? [] : [...LIVE, ...(op.kind === 'write' ? ['authority'] : [])];
-    for (const name of needs) if (!ports.includes(name)) found.push(`${op.id} names no port ${name}`);
-    if (op.kind === 'write' && op.ports.some((p) => p.capability === 'http' && p.access !== 'write')) found.push(`${op.id} writes, and its http port only reads`);
+    const own = declared.get(op.id);
+    if (HOST_OPERATIONS.includes(op.id)) found.push(`${op.id} is an operation of the host, never of the package`);
+    else if (own) for (const name of ['kind', 'state', 'ports']) if (unordered(op[name]) !== unordered(own[name])) found.push(`${op.id}: its ${name} is not what the engine declares`);
+    if (!own && !HOST_OPERATIONS.includes(op.id) && !later) found.push(`${op.id} is no operation of contract ${CONTRACT.major}.${CONTRACT.minor}`);
   }
+  for (const id of declared.keys()) if (!manifest.operations.some((o) => o.id === id)) found.push(`${id} is missing`);
+  // No `capability:` is defined yet, so each one is unknown.
+  const { features, rules } = engine('index.js').PROFILES.hosting;
+  const known = { operation: declared, feature: new Map(Object.entries(features)), rule: new Map(Object.entries(rules)), capability: new Map() };
+  for (const asked of manifest.requires) if (!known[asked.slice(0, asked.indexOf(':'))].has(asked.slice(asked.indexOf(':') + 1))) found.push(`it requires ${asked}, which nobody here knows`);
   return found;
 }
 

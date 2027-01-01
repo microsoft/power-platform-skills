@@ -36,7 +36,11 @@ test('the package is whole: its own check finds nothing, its text has LF line en
 
 test('the manifest and the wire schema say the same of what can be called and what it needs', () => {
   const schema = JSON.parse(read(out, 'schema', 'engine-schema.json'))['x-operations'];
-  const callable = JSON.parse(read(out, 'manifest.json')).operations.filter((o) => o.state === 'callable');
+  const manifest = JSON.parse(read(out, 'manifest.json'));
+  // Each error an answer can have is in the list of codes a host maps, and a code beside them is one of a call that never was an answer.
+  const errors = JSON.parse(read(out, 'schema', 'engine-schema.json')).$defs.error.oneOf.map((d) => d.$ref.split('error.')[1]);
+  assert.deepEqual(errors.filter((code) => !manifest.errorCodes.includes(code)), []);
+  const callable = manifest.operations.filter((o) => o.state === 'callable');
   assert.deepEqual(callable.map((o) => o.id), Object.keys(schema));
   for (const { id, kind, ports } of callable) {
     // The contract does not list what every call needs.
@@ -97,15 +101,36 @@ test('a manifest is held to the contract, in its form and beyond it', () => {
     [(m) => { artifact(m, 'guide').file = 'guides/../../a.md'; }, /is not of the form/],
     [(m) => { artifact(m, 'notices').id = 'engine'; }, /two artifacts are called engine/],
     [(m) => { artifact(m, 'notices').file = 'ENGINE/engine.js'; }, /two artifacts are the file engine\/engine\.js/],
-    [(m) => { m.operations.push({ ...op(m, 'spec.lint'), id: 'app.extend.plan' }); }, /app\.extend\.plan is no operation of the package/],
+    [(m) => { m.operations.push({ ...op(m, 'spec.lint'), id: 'app.extend.plan' }); }, /app\.extend\.plan is an operation of the host, never of the package/],
+    [(m) => { m.contract.minor = 1; m.operations.push({ ...op(m, 'spec.lint'), id: 'run.follow' }); }, /run\.follow is an operation of the host/],
+    [(m) => { m.operations.push({ ...op(m, 'spec.lint'), id: 'app.publish' }); }, /app\.publish is no operation of contract 1\.0/],
+    [(m) => { m.operations = m.operations.filter((o) => o.id !== 'app.plan'); }, /app\.plan is missing/],
     [(m) => { m.operations.push(op(m, 'spec.lint')); }, /spec\.lint is listed twice/],
-    [(m) => { op(m, 'data.add').kind = 'read'; }, /data\.add is a write operation, not read/],
-    [(m) => { op(m, 'data.plan').ports.shift(); }, /data\.plan names no port sdk/],
-    [(m) => { op(m, 'data.add').ports.find((p) => p.capability === 'http').access = 'read'; }, /its http port only reads/],
+    [(m) => { op(m, 'data.add').kind = 'read'; }, /data\.add: its kind is not what the engine declares/],
+    [(m) => { op(m, 'data.plan').ports.shift(); }, /data\.plan: its ports is not what the engine declares/],
+    [(m) => { op(m, 'data.add').ports.find((p) => p.capability === 'http').access = 'read'; }, /data\.add: its ports is not what the engine declares/],
     [(m) => { delete op(m, 'data.plan').ports.find((p) => p.capability === 'http').signing; }, /signing: is missing/],
     [(m) => { op(m, 'app.build').ports.find((p) => p.when).at = undefined; delete op(m, 'app.build').ports.find((p) => p.when).at; }, /at: is missing beside when/],
     [(m) => { m.limits.approvalSeconds = 901; }, /901 is over 900/],
+    [(m) => { op(m, 'app.build').state = 'callable'; }, /app\.build: its state is not/],
+    [(m) => { op(m, 'data.plan').state = 'notCallable'; }, /data\.plan: its state is not/],
+    [(m) => { op(m, 'data.plan').ports.find((p) => p.capability === 'http').access = 'write'; }, /data\.plan: its ports is not/],
+    [(m) => { op(m, 'data.plan').ports.find((p) => p.capability === 'http').signing = ['engine']; }, /data\.plan: its ports is not/],
+    [(m) => { op(m, 'app.verify').ports = op(m, 'app.verify').ports.filter((p) => p.capability !== 'storage'); }, /app\.verify: its ports is not/],
+    [(m) => { op(m, 'app.build').ports.find((p) => p.when).when = 'sometimes'; }, /app\.build: its ports is not/],
+    [(m) => { op(m, 'spec.lint').ports.push({ capability: 'clock' }); }, /spec\.lint: its ports is not/],
+    [(m) => { m.requires = ['operation:app.publish']; }, /it requires operation:app\.publish, which nobody here knows/],
+    [(m) => { m.requires = ['feature:entities', 'feature:teleport']; }, /^it requires feature:teleport, which/],
+    [(m) => { m.requires = ['rule:noAssignment', 'rule:no']; }, /^it requires rule:no, which/],
+    [(m) => { m.requires = ['capability:resume']; }, /capability:resume/],
   ]) assert.match(with_(change), said);
+  // What a later minor adds and does not require is passed over, and what is known is still held to the engine.
+  const later = (m) => { m.contract.minor = 1; m.operations.push({ ...op(m, 'spec.lint'), id: 'app.publish' }); };
+  assert.equal(with_(later), '');
+  assert.match(with_((m) => { later(m); m.requires = ['operation:app.publish']; }), /requires operation:app\.publish/);
+  assert.match(with_((m) => { later(m); op(m, 'app.build').state = 'callable'; }), /app\.build: its state is not/);
+  // In another order it says the same.
+  assert.equal(with_((m) => { m.operations.reverse(); op(m, 'app.build').ports.reverse(); m.requires = ['operation:app.plan', 'feature:entities', 'rule:noAssignment']; }), '');
 });
 
 test('the files of a commit are written as git stores them', () => {
