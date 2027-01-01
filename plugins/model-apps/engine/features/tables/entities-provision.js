@@ -235,8 +235,11 @@ function entitiesProvisionRun(ports) {
     // unreadable language list does not stop the build). The data-model phase is told, so the list is read once.
     await environment.checkLocalizedLabelLanguages(spec);
 
-    // Sample rows with no key are asked about here too, before the solution: a table that cannot be read stops the run with nothing written.
     const addsRows = Boolean(opts.sampleData && spec.sampleData);
+    // Before a row is looked for: a table whose rows have another table's address can not take any, and none is made that would take that address.
+    await environment.checkCollectionNames(spec, { sampleData: addsRows });
+
+    // Sample rows with no key are asked about here too, before the solution: a table that cannot be read stops the run with nothing written.
     const unkeyed = rowCheck ? await rowCheck.checkSampleRows(spec) : null;
 
     await environment.provisionSolution({ runner, solution: spec.solution });

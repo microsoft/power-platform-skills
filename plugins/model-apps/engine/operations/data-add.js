@@ -28,6 +28,7 @@ const { lazyFunctions } = require('../support/lazy-functions.js');
 // What only the run needs loads at its first call (lazy-functions.js): creating the engine loads the descriptor alone.
 const { makeRunner } = lazyFunctions(() => require('../features/tables/entity-provision.js'));
 const { sampleDataPhase } = lazyFunctions(() => require('../build/writer/sample-data.js'));
+const { checkCollectionNames } = lazyFunctions(() => require('../features/tables/collection-names.js'));
 const { phaseCall, sampleSteps, withRows } = lazyFunctions(() => require('../build/sample-rows.js'));
 
 module.exports = {
@@ -58,7 +59,10 @@ module.exports = {
       // would have put them (Object.assign, at the same point: after the inserts). The answer counts this call's tables only: the host's
       // object may hold earlier entries, or members that throw when read, and neither is this run's to report.
       const own = {};
-      const call = phaseCall({ spec, sdk, provision, dataModelInRun, seeded, origin, line: (text) => ports.environment.line(text) });
+      const line = (text) => ports.environment.line(text);
+      const call = phaseCall({ spec, sdk, provision, dataModelInRun, seeded, origin, line });
+      // A build asked already, before it made its tables.
+      if (!dataModelInRun) await checkCollectionNames({ spec, makesTables: false, addsRows: true, provision, warn: (text) => line(`${text}\n`) });
       await sampleDataPhase(call, { runner: steps, result: { created: { records: own } }, dataModel });
       Object.assign(records, own);
       // Counts only: the ids stay in the host's `records`, which may hold as many as there are rows.

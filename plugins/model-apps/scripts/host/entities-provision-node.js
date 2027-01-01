@@ -39,6 +39,10 @@ function entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, p
       take();
       return checkLocalizedLabelLanguages(spec, deps.provisionedLanguages);
     },
+    checkCollectionNames: (spec, { sampleData }) => {
+      const { provision, warn } = take();
+      return require('../../engine/features/tables/collection-names.js').checkCollectionNames({ spec, makesTables: true, addsRows: sampleData, provision, warn });
+    },
     checkSampleRows: (spec) => {
       const { provision } = take();
       return require('../../engine/features/tables/unkeyed-sample-rows.js').decideUnkeyedSampleRows({ spec, provision, stage: 'run', bindsOf: require('../../engine/features/tables/entity-provision.js').sampleBinds(spec), whoAmI });

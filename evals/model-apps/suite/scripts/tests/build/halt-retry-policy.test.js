@@ -34,6 +34,7 @@ const {
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { BuildHalt, makeRunner, requireSuccessfulPush, findExistingTable, resolveLanguageCode, checkLocalizedLabelLanguages } = require('../../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 const { decideUnkeyedSampleRows } = require('../../../../../../plugins/model-apps/engine/features/tables/unkeyed-sample-rows.js');
+const { checkCollectionNames } = require('../../../../../../plugins/model-apps/engine/features/tables/collection-names.js');
 const { buildModelApp, isTransientHalt } = require('../helpers/build-host-for-test.js');
 const { SdkError, ConnectionError, createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { serviceFailure } = require('../../../../../../plugins/model-apps/scripts/host/retry-policy.js');
@@ -56,6 +57,7 @@ const PAGES = 'genpage/sdk-build-pages-deploy.test.js';
 const POLICY = {
   'language-not-provisioned': { kinds: ['never'] },
   'localized-label-language-not-provisioned': { kinds: ['never'] },
+  'collection-name-taken': { kinds: ['never'] },
   'already-exists': { kinds: ['never'] },
   // An ordinary form or view create answered 408/425/429/502/503/504 or ended by a timeout once it could have left (host/push-outcome.js unansweredCreateHalt): it may have landed, and a run
   // again drafts it under a new id, so it is final whatever the answer would say. The SDK raises the same code for a create whose answer it sees was lost.
@@ -496,6 +498,7 @@ const ROWS = {
   },
   'language-not-provisioned': () => haltOf(() => resolveLanguageCode({ spec: {}, languageCode: 1031, provisionedLanguages: async () => [1033] })),
   'localized-label-language-not-provisioned': () => haltOf(() => checkLocalizedLabelLanguages({ entities: [{ schemaName: LABEL, displayName: { 1033: 'Name', 3082: 'Nombre' }, columns: [] }] }, async () => [1033])),
+  'collection-name-taken': () => haltOf(() => checkCollectionNames({ spec: { entities: [{ schemaName: LABEL, columns: [] }], sampleData: { [LABEL]: [{}] } }, makesTables: false, addsRows: true, provision: { dataverse: { get: async () => ({ status: 200, body: { value: [LABEL, 'contoso_box'].map((LogicalName) => ({ LogicalName, EntitySetName: 'contoso_boxes' })) } }) } } })),
   'table-probe-inconclusive': ({ failure }) => haltOf(() => findExistingTable({ dataverse: { get: async () => { throw failure || Object.assign(new Error('bad request'), { statusCode: 400 }); } } }, LABEL, { hasLocalizedLabels: true, attempts: 1 })),
   'SAMPLE_DATA_STATE_UNREAD': ({ failure }) => haltOf(() => decideUnkeyedSampleRows({ spec: keylessSpec(), provision: { dataverse: { get: async () => { throw failure || Object.assign(new Error('bad request'), { statusCode: 400 }); } } } })),
   'SAMPLE_DATA_PARENT_NOT_ADDED': () => haltOf(() => decideUnkeyedSampleRows({ spec: keylessSpec(), provision: { dataverse: { get: async (url) => ({ status: 200, body: /EntityDefinitions/.test(url) ? { EntitySetName: 'contoso_logs', PrimaryIdAttribute: 'contoso_logid' } : { '@odata.count': 1, value: [{ contoso_logid: APP }] } }) } } })),

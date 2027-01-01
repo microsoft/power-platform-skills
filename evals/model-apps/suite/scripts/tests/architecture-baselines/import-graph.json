@@ -8,8 +8,8 @@
       "modulesInCycles": 17
     },
     "closureSize": {
-      "engine/contract/spec-lint.js": 43,
-      "scripts/host/app-spec.js": 39
+      "engine/contract/spec-lint.js": 44,
+      "scripts/host/app-spec.js": 40
     },
     "hardIoKinds": {
       "engine/bindings.js": 0,
@@ -148,6 +148,7 @@
       "engine/contract/canonical.js": 0,
       "engine/contract/chart-reconcile.js": 0,
       "engine/contract/cli-failure.js": 0,
+      "engine/contract/collection-name.js": 0,
       "engine/contract/column-types.js": 0,
       "engine/contract/command-reconcile.js": 0,
       "engine/contract/command-state-approvals.js": 0,
@@ -380,6 +381,7 @@
       "engine/features/solution/settings-run.js": 0,
       "engine/features/solution/settings-transport.js": 0,
       "engine/features/tables/authoring-language.js": 0,
+      "engine/features/tables/collection-names.js": 0,
       "engine/features/tables/created-table-identities.js": 0,
       "engine/features/tables/date-behavior.js": 0,
       "engine/features/tables/download-column-options.js": 0,
