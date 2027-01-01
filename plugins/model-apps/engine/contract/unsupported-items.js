@@ -12,7 +12,7 @@
 const { judgeSpec, KINDS_RULE, RULES, RULE_CODES, KIND_CODE, MAX_SAMPLE_ROWS_PER_TABLE } = require('./request-policy.js');
 const { ID_MEASURES, isDeclaredChart } = require('./chart-reconcile.js');
 const { SPEC_FEATURES } = require('./spec-features.js');
-const { R } = require('./result-schema.js');
+const { R, MAX_PLACES } = require('./result-schema.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { migrateAppSpec, validateAppSpec } = lazyFunctions(() => require('./app-spec.js'));
 const { lintAppSpec } = lazyFunctions(() => require('./spec-lint.js'));
@@ -22,7 +22,6 @@ const { lintAppSpec } = lazyFunctions(() => require('./spec-lint.js'));
 // gives that entry - both the caller's own words; `message` and each option's `text` the engine's fixed ones. `count` is how many places
 // the item stands for: 1, unless there are more than MAX_PLACES of one kind in one section, which one item then names together by that
 // section, so the list is whole however large the spec is.
-const MAX_PLACES = 100;
 const SHAPE_CODES = Object.freeze(['not-an-object', 'section-malformed', 'entry-malformed', 'wrong-type', 'unencodable']);
 const UNSUPPORTED_RESULT = R.list(R.object({
   code: R.engine(['NOT_ENABLED_IN_PROFILE', 'FEATURE_DISABLED', ...Object.values(RULE_CODES), KIND_CODE, 'SPEC_NOT_OBJECT', 'SPEC_MALFORMED']),

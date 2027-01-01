@@ -7,6 +7,8 @@
 //           profile's name and its reasons, a pinned SDK message); `retry` as a strict Boolean; a validated `outcome`; and only the
 //           details the code's schema below declares, each typed and bounded. No caller value goes anywhere: a refusal or a notice
 //           names what it is about by position only (a section from the closed list, an index, a count).
+//   refusals, notices  each one rebuilt from its code and typed details. A hosted answer has them whole: one that can not be rebuilt fails the
+//           answer, and more than MAX_PLACES of one kind in one section are one entry with their number (`grouped`).
 //   findings  an invalid input, an invalid spec and a refused plan carry at most MAX_FINDINGS structured findings { code, path }:
 //           a finding code from a closed list, and a path of engine-owned tokens (a section, an input or option name, an index); any
 //           other token - a caller's own key - is '*'. Never the validator's text, never a nested Error.
@@ -29,7 +31,7 @@ const {
 } = require('./contract/request-policy.js');
 const { SPEC_FEATURES, TOP_LEVEL_KEYS } = require('./contract/spec-features.js');
 const { IDENTITY_CHANGED_MESSAGE } = require('./tokens.js');
-const { assemble } = require('./contract/result-schema.js');
+const { assemble, MAX_PLACES } = require('./contract/result-schema.js');
 
 const MAX_FINDINGS = 20;
 const MAX_TEXT = 128;
@@ -87,6 +89,24 @@ function size(v, unread) {
   }
 }
 
+// Rebuilt refusals or notices in their order, where more than MAX_PLACES of one kind (the same words) in one section are ONE entry in the place of the
+// first: `count`, and of their details those that are the same in all of them. So one without a `count` is one thing, with its place.
+function grouped(entries) {
+  const kindOf = (entry) => JSON.stringify([entry.code, entry.message, entry.details.section]);
+  const kinds = new Map();
+  for (const entry of entries) {
+    if (!kinds.has(kindOf(entry))) kinds.set(kindOf(entry), []);
+    kinds.get(kindOf(entry)).push(entry);
+  }
+  return entries.flatMap((entry) => {
+    const same = kinds.get(kindOf(entry));
+    if (same.length <= MAX_PLACES) return [entry];
+    if (entry !== same[0]) return [];
+    const shared = Object.entries(entry.details).filter(([name, value]) => same.every(({ details }) => details[name] === value));
+    return [{ ...entry, details: Object.fromEntries(shared), count: same.length }];
+  });
+}
+
 /**
  * `operations` is what the profile can call: a list of descriptors, or - what an engine hands, so that making a projector loads no
  * operation's file - `{ ids, find(id) }`, the ids in catalogue order and the descriptor of one of them, loaded when it is asked for.
@@ -118,6 +138,15 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
   const data = (value, key) => ownData(value, key, unread);
   const items = (value, max) => list(value, max, unread);
   const sized = (value) => size(value, unread);
+  const hosted = profile.name !== 'local';
+  // Every entry of a list a host acts on, each rebuilt by `make`: [] is never said of a list with entries, nor a shorter list of a longer one. The
+  // command line's profile keeps what it always had: at most 10000, without those `make` does not know.
+  const rebuiltAll = (raw, make) => {
+    if (!hosted) return items(raw).map(make).filter(Boolean);
+    const all = items(raw, sized(raw)).map(make);
+    if (!all.every(Boolean)) throw new Error('a refusal or a notice has no words');
+    return grouped(all);
+  };
   const listed = Array.isArray(operations);
   const opIds = listed ? operations.map((o) => o.id) : operations.ids;
   const descriptorOf = listed ? (id) => operations.find((o) => o.id === id) : (id) => (opIds.includes(id) ? operations.find(id) : undefined);
@@ -220,7 +249,7 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
       return { message: `the build refused to plan this App Spec (${details.count} finding${details.count === 1 ? '' : 's'})`, details };
     },
     [CODES.POLICY_REFUSED]: (error, opId) => {
-      const refusals = items(data(data(error, 'details'), 'refusals')).map((r) => rebuildRefusal(r, opId)).filter(Boolean);
+      const refusals = rebuiltAll(data(data(error, 'details'), 'refusals'), (r) => rebuildRefusal(r, opId));
       if (!refusals.length) return null;
       return { message: refusals.map((r) => r.message).join(' '), details: { operation: opId, profile: profile.name, refusals } };
     },
@@ -341,14 +370,14 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
     return out;
   }
 
-  /** The policy's notices, rebuilt: a fixed message per code, the table's position and the row count as typed details. */
+  /** The policy's notices, rebuilt: a fixed message per code, the table's position and the row count as typed details. Throws for a hosted run's notice that has no words. */
   function notices(raw) {
-    return items(raw).map((n) => {
+    return rebuiltAll(raw, (n) => {
       const code = data(n, 'code');
       if (typeof code !== 'string' || !Object.prototype.hasOwnProperty.call(NOTICE_MESSAGES, code)) return null;
       const d = data(n, 'details');
       return { code, message: NOTICE_MESSAGES[code], details: defined([['section', oneOf(data(d, 'section'), POSITIONED)], ['index', count(data(d, 'index'))], ['rows', count(data(d, 'rows'))]]) };
-    }).filter(Boolean);
+    });
   }
 
   /**

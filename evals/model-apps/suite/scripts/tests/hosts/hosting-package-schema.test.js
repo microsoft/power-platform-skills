@@ -145,6 +145,35 @@ test('the sample-data plan: an undecided answer, and each way the policy refuses
   }
 });
 
+test('refusals and notices are whole however many there are: more of one kind than a list names is one entry with their number', async () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ name: `contoso_/f${i}.css`, type: 'css', contentPath: `f${i}.css` }));
+  const inline = { section: 'webResources' };
+  for (const n of [1, 100, 101, 10001]) {
+    const answer = plain(await planned(specOf((s) => { s.webResources = many(n); s.personas = [{ persona: 'Lead', assignTo: { users: ['a'] } }]; })));
+    assert.equal(answer.error.code, CODES.POLICY_REFUSED, JSON.stringify(answer).slice(0, 300));
+    fits('answer.data.plan', answer);
+    const { refusals } = answer.error.details;
+    const files = refusals.filter((r) => r.rule === 'inlineContent');
+    assert.deepEqual(files.map((r) => [r.details, r.count]), n > 100 ? [[inline, n]] : Array.from({ length: n }, (_, index) => [{ ...inline, index }, undefined]), String(n));
+    assert.deepEqual(refusals.filter((r) => r.rule === 'noAssignment').map((r) => [r.details, r.count]), [[{ section: 'personas', index: 0 }, undefined]], 'another kind is named beside it');
+    assert.equal(answer.error.message, refusals.map((r) => r.message).join(' '));
+  }
+  const notices = (n) => projector().notices(Array.from({ length: n }, (_, index) => ({ code: 'TEARDOWN_LEAVES_ROWS', details: { section: 'sampleData', index, rows: 2 } })));
+  assert.equal(notices(100).length, 100);
+  const [notice, ...rest] = plain(notices(10001));
+  assert.deepEqual([rest, notice.count, notice.details], [[], 10001, { section: 'sampleData', rows: 2 }], 'what each of them says is still said');
+  fits('notice', notice);
+  // One nobody can word is not passed over: the answer would look whole.
+  const unworded = { code: CODES.POLICY_REFUSED, outcome: 'nothing', details: { refusals: [{ code: RULE_CODES.inlineContent, details: inline }, { code: 'NO_SUCH_CODE' }] } };
+  assert.equal(projector().error(unworded, 'data.plan').code, CODES.OPERATION_FAILED);
+  assert.throws(() => projector().notices([{ code: 'NO_SUCH_CODE' }]));
+  // The command line's profile answers as it did.
+  const local = createSafeProjector({ profile: PROFILES.local, capabilities: [], services: [], operations: [] });
+  const raw = (n) => ({ code: CODES.POLICY_REFUSED, details: { refusals: [{ code: 'NO_SUCH_CODE' }, ...Array.from({ length: n }, (_, index) => ({ code: RULE_CODES.inlineContent, details: { ...inline, index } }))] } });
+  assert.deepEqual(local.error(raw(101), null).details.refusals.map((r) => [r.details.index, r.count]), Array.from({ length: 101 }, (_, i) => [i, undefined]));
+  assert.deepEqual(local.notices([{ code: 'NO_SUCH_CODE' }]), []);
+});
+
 test('a name the engine does not run is answered in the shape of a refusal', async () => {
   for (const op of ['app.build', 'app.plan', 'no.such', 7]) fits('answer.refused', plain(await hosted().run({ op, input: {} })));
 });

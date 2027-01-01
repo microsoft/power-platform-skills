@@ -34,7 +34,7 @@ const { findChecked } = engine('operations/registry.js');
 const HOSTED = engine('hosted-operations.js');
 const { resultSchema, answerSchema, describedInput } = engine('bindings.js');
 const { UNSUPPORTED_RESULT } = engine('contract/unsupported-items.js');
-const { MAX_LIST } = engine('contract/result-schema.js');
+const { MAX_LIST, MAX_PLACES } = engine('contract/result-schema.js');
 const { RULE_CODES, KIND_CODE, KINDS_RULE, RULES, KINDS, REFUSAL_MESSAGES, NOTICE_MESSAGES, OPERATION_VARIANTS } = engine('contract/request-policy.js');
 const { SPEC_FEATURES } = engine('contract/spec-features.js');
 const { SESSION_FAULT_CODES } = engine('errors.js');
@@ -53,6 +53,8 @@ const COMMAND = 'node .github/hosting-package/engine-schema.js --write';
 // --- small makers. Every object is closed: a member the engine starts to send is a change of the wire, not a surprise for the host.
 const text = { type: 'string' };
 const count = { type: 'integer', minimum: 0 };
+// How many things of one kind one entry stands for (safe-envelope.js `grouped`).
+const together = { type: 'integer', minimum: MAX_PLACES + 1, description: 'how many of this kind there are, when they are named together; without it the entry is one' };
 const flag = { type: 'boolean' };
 const oneOf = (values) => ({ enum: [...values] });
 const closed = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
@@ -128,7 +130,7 @@ function errorDetails() {
   const feature = notEnabled({ feature: oneOf(SPEC_FEATURES.map((f) => f.key)) });
   const disabled = closed({ operation, feature: oneOf(rolledOut.map((f) => f.key)), flag: oneOf(rolledOut.map((f) => f.rollout)) }, ['operation', 'feature', 'flag']);
   const position = { section: oneOf(WIRE_LISTS.positioned), index: count, rows: count };
-  const refusal = (rule, code, details) => closed({ rule, code, message: text, details }, ['rule', 'code', 'message', 'details']);
+  const refusal = (rule, code, details) => closed({ rule, code, message: text, details, count: together }, ['rule', 'code', 'message', 'details']);
   return {
     [CODES.UNKNOWN_OPERATION]: null,
     [CODES.OPERATION_NOT_CALLABLE]: closed({ operation, profile, cell: oneOf(['on', 'off', 'later']) }, ['operation', 'profile', 'cell']),
@@ -195,7 +197,7 @@ function engineSchema() {
   const defs = {
     // A path names parts of a request or a spec the engine knows; any other word of the caller is '*' (safe-envelope.js path).
     path: { type: 'array', maxItems: MAX_PATH, items: { type: ['string', 'integer'] } },
-    notice: closed({ code: oneOf(Object.keys(NOTICE_MESSAGES)), message: text, details: closed({ section: oneOf(WIRE_LISTS.positioned), index: count, rows: count }) }, ['code', 'message', 'details']),
+    notice: closed({ code: oneOf(Object.keys(NOTICE_MESSAGES)), message: text, details: closed({ section: oneOf(WIRE_LISTS.positioned), index: count, rows: count }), count: together }, ['code', 'message', 'details']),
     ...errorSchemas(),
     error: { oneOf: codes.map((code) => ref(`error.${code}`)) },
   };

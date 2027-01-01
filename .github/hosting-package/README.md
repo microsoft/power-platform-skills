@@ -45,7 +45,8 @@ The way back is the package that was pinned before.
 - **A result field that is not `required` and absent is not known.** Never read it as false, zero or empty. A field that is `required`, or that
   goes with a value of another one (`if`, `then`, `else`), is always there: the engine gives no answer without it.
 - **A list is whole.** The engine never shortens one. A list over its bound, or with an entry it can not state, gives a failure instead.
-  Only findings are cut, and they say so (`count`, `truncated`).
+  Only findings are cut, and they say so (`count`, `truncated`). More refusals or notices of one kind than can be read are one entry that says
+  how many (`count`); one without a `count` is one thing.
 - Decide by `code` and `details`, never by a `message`.
 - A request is `op` and `input`, nothing beside them. The engine itself passes over another member; a host has no reason to send one.
 - `x-operations` says what a call is handed beside its request: `services` once for the engine, `invocation` and its `ports` with each call.

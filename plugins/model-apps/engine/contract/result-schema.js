@@ -47,6 +47,9 @@
 const TEXT_CLASSES = Object.freeze(['authored', 'engine', 'diagnostic', 'requested']);
 const PROJECTIONS = Object.freeze(['code', 'presence', 'count', 'findings']);
 const MAX_LIST = 10000;
+// How many things of one kind a list names one by one. More are one entry with their number, so a list a person acts on is whole and can still be read
+// (unsupported-items.js; the refusals and notices of safe-envelope.js).
+const MAX_PLACES = 100;
 // The bounds of a requested value's copy: deeper than any Web API answer nests (an expanded record of expanded records is a handful of
 // levels), and more values than a page of records holds (5000 rows of a few fields each), so no real answer meets them, while a value
 // built to exhaust the copy's stack or the host's memory stops at them.
@@ -318,4 +321,4 @@ const R = Object.freeze({
   object: (fields, { always, only } = {}) => ({ type: 'object', fields, ...(always ? { always } : {}), ...(only ? { only } : {}) }),
 });
 
-module.exports = { checkSchema, assemble, undeclared, leaves, R, TEXT_CLASSES, MAX_LIST, MAX_REQUESTED_DEPTH, MAX_REQUESTED_NODES };
+module.exports = { checkSchema, assemble, undeclared, leaves, R, TEXT_CLASSES, MAX_LIST, MAX_PLACES, MAX_REQUESTED_DEPTH, MAX_REQUESTED_NODES };

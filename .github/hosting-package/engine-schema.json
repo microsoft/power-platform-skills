@@ -154,6 +154,11 @@
      },
      "required": [],
      "additionalProperties": false
+    },
+    "count": {
+     "type": "integer",
+     "minimum": 101,
+     "description": "how many of this kind there are, when they are named together; without it the entry is one"
     }
    },
    "required": [
@@ -631,6 +636,11 @@
             },
             "required": [],
             "additionalProperties": false
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 101,
+            "description": "how many of this kind there are, when they are named together; without it the entry is one"
            }
           },
           "required": [
@@ -724,6 +734,11 @@
              "cell"
             ],
             "additionalProperties": false
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 101,
+            "description": "how many of this kind there are, when they are named together; without it the entry is one"
            }
           },
           "required": [
@@ -775,6 +790,11 @@
              "flag"
             ],
             "additionalProperties": false
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 101,
+            "description": "how many of this kind there are, when they are named together; without it the entry is one"
            }
           },
           "required": [
