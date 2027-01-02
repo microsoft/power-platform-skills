@@ -60,6 +60,7 @@ const { setupFormCells } = require('./run-form-cells.js');
 const { setupFormReconcile } = require('./run-form-reconcile.js');
 const { setupArtifacts } = require('./run-artifacts.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { unpublishedLabels } = require('../../transport/write-outcome.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const { startAttempt, dryRun } = attemptOver({
@@ -464,7 +465,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   for (const logical of owed.barrier.routedWanted()) markIncomplete({ phase: 'publish', code: 'managed-publication-owed', message: (pubRecovery && pubRecovery.says(logical)) || `table ${logical}: its publish is owed to the managed binding store and was not sent in this run; the change is saved, re-run the build to publish it` });
   // Without a publish phase: a table whose own publish was refused, and which no write of the app sent again.
   if (run.refusals.tables?.size) await run.refusals.tables.settle({ tablePublication, barrier: owed.barrier, markIncomplete });
-  if (opts.unpublishedLabels?.size) await require('./refused-tables.js').settleLabels(opts.unpublishedLabels, { tablePublication, client: requestClientOf(provision), barrier: owed.barrier, markIncomplete, spec });
+  if (attemptState.createdTables && unpublishedLabels(attemptState.createdTables).size) await require('./refused-tables.js').settleLabels(unpublishedLabels(attemptState.createdTables), { tablePublication, client: requestClientOf(provision), barrier: owed.barrier, markIncomplete, spec });
   // A table whose publish was refused: whether what this build saved there is live all the same.
   if (attemptState.refusedPublishes && attemptState.refusedPublishes.size) await require('./publication.js').settleRefusedPublishes(attemptState.refusedPublishes, { client: requestClientOf(provision), warn: opts.warn, markIncomplete, checked: Boolean(commandStateRun) });
   // An app publish the customization lock refused (whichever step sent it) and no publish the service took since.

@@ -17,7 +17,7 @@ const {
 } = require('../../managed/table-publish.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../managed/membership.js');
 const { RETRY, causeChain } = require('../../transport/retry-policy.js');
-const { noteAppCreated } = require('../../transport/write-outcome.js');
+const { noteAppCreated, unpublishedLabels } = require('../../transport/write-outcome.js');
 const { describeWithheldApp } = require('../../support/publication-withheld-text.js'); const HOLD_APP_RECORD = Symbol.for('power-platform-skills.model-apps.hold-app-record'); // transport/sensitive-configuration.js
 const { serviceAnswerText } = require('../../contract/command-state-contract.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
@@ -270,7 +270,7 @@ function setupPublishAndApp(run) {
   // The tables whose Main forms this run's writes of the app added: the app holds them from then on.
   const appAdded = new Set();
   const publishTablesBeforeApp = (existingAppId, { addedTables, publishPhaseAsk, carriesStepAsk } = {}) => {
-    const tablesRun = beforeApp.then(async () => { if (opts.unpublishedLabels?.size) await require('./refused-tables.js').sendLabelsAgain(opts.unpublishedLabels, { tablePublication, client: requestClientOf(provision), barrier: owed.barrier });
+    const tablesRun = beforeApp.then(async () => { const labels = run.attemptState?.createdTables && unpublishedLabels(run.attemptState.createdTables); if (labels?.size) await require('./refused-tables.js').sendLabelsAgain(labels, { tablePublication, client: requestClientOf(provision), barrier: owed.barrier });
       // One refused since a request named it is named again.
       for (const logical of refusals.tables?.tables() || []) { reconciledTables.add(logical); namedBeforeApp.delete(logical); }
       const reconciled = new Set(reconciledTables);

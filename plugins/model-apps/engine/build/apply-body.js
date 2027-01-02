@@ -186,8 +186,6 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // at the end of its own data-model phase; what a halt carries replaces it, being everything that is still owed. A halt that carries
   // no list (one thrown before the engine, or by a stand-in for it) leaves it as it was.
   let owedLengths = [];
-  // The tables whose new lookup label an attempt saved and could not publish (entity-provision.js publishRelabelledTables): the next attempt finds the label right and publishes nothing for it.
-  const unpublishedLabels = new Map();
   // The tables an attempt of THIS invocation created, by the acknowledged answer of the create (entity-provision.js, provisionDataModelSteps). The set itself is handed to every attempt and lives as long as
   // the invocation, because the retry runs the whole build again: the next attempt finds the table and reuses it, and only this set remembers that this build made it. It decides whether the platform's
   // metadata-cache lag on a table's default views is the lag of a table just created (retry-policy.js, markFreshTable): the server's answers, and the build's own stop before a default view whose copy
@@ -268,7 +266,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         sdk: deps.sdk,
         provisionSdk: deps.provisionSdk,
         owedLengths,
-        createdTables, seededSamples, sampleKeyTypes, unpublishedLabels,
+        createdTables, seededSamples, sampleKeyTypes,
         // The read-only admission's verdict (engine/build/grant-admission.js), which the security phase requires of an apply that grants.
         ...(opts.grantAdmission ? { grantAdmission: opts.grantAdmission } : {}),
         ...(opts.apply ? { retryFreshRead } : {}),

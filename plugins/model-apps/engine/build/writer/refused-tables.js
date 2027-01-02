@@ -7,7 +7,7 @@
 // finds unchanged too.
 //
 // The tables whose new lookup label was saved and whose publish was refused (features/tables/entity-provision.js publishRelabelledTables) have a list of their own, for no view or form of the
-// spec need be on them: `labels`, table -> { columns, outcome }, `outcome` publishTablesXml's last, kept for the whole command (build/apply-body.js). They are published by name, before the next write of the app and at the end of
+// spec need be on them: `labels`, table -> { columns, outcome }, `outcome` publishTablesXml's last, kept for the whole command (transport/write-outcome.js unpublishedLabels). They are published by name, before the next write of the app and at the end of
 // the run. The label itself stays as it was saved: an app opened afresh shows a column's label before it is published (live-verified), so to put the old one back would take the right one away.
 const { failureWords } = require('../../transport/retry-policy.js');
 const { RUN_AGAIN } = require('../../support/publication-withheld-text.js');
