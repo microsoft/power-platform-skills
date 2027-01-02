@@ -90,6 +90,18 @@ for (const did of [NOTHING, ALL]) {
   });
 }
 
+// The list of what builds created (the solution's creation record) goes by the answer of a create, and this create was answered: only its publish was lost.
+test('a new app whose first publish lost a deadlock is in the list of what the build created, once, and so are its tables, under that app', async () => {
+  const entriesOf = (w) => w.env.org.creationRecords().flatMap((row) => JSON.parse(Buffer.from(row.content, 'base64').toString('utf8')).entries);
+  const control = world();
+  await control.run(undefined, UNATTENDED);
+  const first = await firstBuild([DEADLOCK]);
+  const entries = entriesOf(first.w);
+  assert.deepEqual(entries.map((e) => [e.kind, e.name]).sort(), entriesOf(control).map((e) => [e.kind, e.name]).sort());
+  assert.deepEqual(entries.filter((e) => e.kind === 'app').map((e) => e.id), [first.id]);
+  assert.ok(entries.every((e) => e.app === first.id));
+});
+
 // An app without pages has its whole navigation from its create, so a build that created it writes it no more; one that found it does. Measured live: after a deadlock the same build took the app
 // it had just finished for one it had found, and wrote the navigation, added the components and published the app once more.
 const pageless = (edit = () => {}) => {

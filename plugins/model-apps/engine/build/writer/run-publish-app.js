@@ -17,7 +17,7 @@ const {
 } = require('../../managed/table-publish.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../managed/membership.js');
 const { RETRY, causeChain } = require('../../transport/retry-policy.js');
-const { noteAppCreated, appMade } = require('../../transport/write-outcome.js');
+const { noteAppCreated, appMade, noteCreation } = require('../../transport/write-outcome.js');
 const { describeWithheldApp } = require('../../support/publication-withheld-text.js'); const HOLD_APP_RECORD = Symbol.for('power-platform-skills.model-apps.hold-app-record'); // transport/sensitive-configuration.js
 const { serviceAnswerText } = require('../../contract/command-state-contract.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
@@ -406,7 +406,7 @@ function setupPublishAndApp(run) {
         return pushed;
       } catch (error) {
         const { nameTakenHalt, withoutRemovalAdvice, keptInDoubt } = require('../../features/app/unfinished-app.js');
-        if (require('../../transport/governed-answer.js').lostDeadlock(error)) throw keptInDoubt(error);
+        if (require('../../transport/governed-answer.js').lostDeadlock(error)) { noteCreation(opts.createdTables, 'app', art.id, def.uniqueName); throw keptInDoubt(error); } // its create was answered before: this run made the app, and it stays (creation-record.js)
         throw causeChain(error).some((e) => e && e.statusCode === 400) ? await nameTakenHalt(provision, def.uniqueName, withoutRemovalAdvice(error)) : withoutRemovalAdvice(error);
       }
     },
