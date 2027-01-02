@@ -550,7 +550,10 @@ test('a view two apps of the folder show is settled by whichever of them is buil
   const gone = spec();
   delete gone.views;
   delete gone.entities[1].enrichDefaultViews;
-  assert.equal(await at.build(gone), null);
+  // Their width is only saved, and this build publishes the table: asked about once.
+  const asks = await at.build(gone);
+  assert.match(asks && asks.message, /did not publish[^]*\n {2}- cnf_note: 100 wide, saved as 333$/);
+  assert.equal(await at.build(gone, { authorizedOverwrite: [keyOf(asks)] }), null);
   assert.deepEqual([at.records().length, /width="333"/.test(at.view().layoutxml), /cnf_phone/.test(at.view().layoutxml)], [1, true, false]);
   const second = spec({ ...wider, app: { name: 'Second desk', uniqueName: 'cnf_second' } });
   assert.equal(await at.build(second), null);

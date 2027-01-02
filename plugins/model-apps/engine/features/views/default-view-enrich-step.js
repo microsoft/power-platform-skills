@@ -21,9 +21,6 @@ const { unsettledEnrichmentOf, mayHaveWritten, neverResend } = require('../../su
 const { partialEnrichment } = require('./default-view-enrichment.js');
 const { familiesOf } = require('../../support/sdk-families.js');
 const { causeChain, serviceCodeOf, RETRY } = require('../../transport/retry-policy.js');
-const { BuildHalt } = require('../../transport/halt.js');
-const { requestClientOf } = require('../../transport/dataverse-requests.js');
-const { odataGuid } = require('../../contract/odata-guid.js');
 
 // The hold is the barrier's own block under this label, so it lives exactly as long as the invocation's barrier
 // (host/publication-barrier.js) and is read back from it (withheld()): an engine module keeps no table of its own between callers.
@@ -114,7 +111,8 @@ async function readWaitingView(sdk, logical, id, guard, conflicts, waits = true)
 const NO_CONFLICTS = Object.freeze({ isJudged: () => false, defaultView: () => Object.freeze({ isRefused: () => false, check: async ({ goesLive } = {}) => { if (goesLive) throw require('./default-view-additions.js').unpublishedHalt('the default view', goesLive); }, settled: () => {}, gone: () => {} }), takeView: async () => false, takeViewCopy: async () => false, isUnpublished: () => false });
 const LEFT = 'a build only adds to this view what is new in the spec. What the view does not have of that edit was dropped';
 
-const unreadHalt = (logical, id, why) => new BuildHalt(`Run the same command again: the default view ${id} of ${logical} could not be read (${why}), so it is not known whether somebody's unpublished change of it would go live with this build. The view was not changed.`, { phase: 'views', code: 'default-view-held', recoverable: true, retry: RETRY.NEVER });
+// What this needs is loaded here and below: the module itself comes along with every build and teardown.
+const unreadHalt = (logical, id, why) => new (require('../../transport/halt.js').BuildHalt)(`Run the same command again: the default view ${id} of ${logical} could not be read (${why}), so it is not known whether somebody's unpublished change of it would go live with this build. The view was not changed.`, { phase: 'views', code: 'default-view-held', recoverable: true, retry: RETRY.NEVER });
 const tableOf = (copy) => String((copy || {}).entityLogicalName).toLowerCase();
 const isSet = (columns, cols) => (columns || []).length === cols.length && cols.every((c, at) => String(columns[at].name).toLowerCase() === c.name && Number(columns[at].width) === Number(c.width));
 
@@ -196,6 +194,8 @@ async function columnsOfStoppedSaves(sdk, ids) {
 //     { "Label": { "LocalizedLabels": [{ "Label": "Open items", "LanguageCode": 1033 }] } }      an empty list where none is live
 // https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveloclabels
 async function liveDescription(sdk, logical, id, saved) {
+  const { requestClientOf } = require('../../transport/dataverse-requests.js');
+  const { odataGuid } = require('../../contract/odata-guid.js');
   const answer = await requestClientOf(sdk).get(`/RetrieveLocLabels(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=false)?@e={'@odata.id':'savedqueries(${odataGuid(id)})'}&@a='description'`).catch((error) => ({ why: (error && (error.code || error.message)) || 'no answer' }));
   const labels = answer.status === 200 && answer.body && answer.body.Label && answer.body.Label.LocalizedLabels;
   if (!Array.isArray(labels)) throw unreadHalt(logical, id, `its description: ${answer.why || `HTTP ${answer.status}`}`);

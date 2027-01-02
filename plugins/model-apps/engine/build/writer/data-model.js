@@ -6,9 +6,7 @@
 // instead, which on the local route is those same three, each looked up when called (sdk-build.js nodeWriterPorts).
 const { provisionDataModel } = require('../../features/tables/entity-provision.js');
 const { takePorts } = require('../../support/required-ports.js');
-const { PHASES } = require('../../support/stages.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
-const { defaultViewColumns, enrichesDefaultViews } = require('../../features/views/default-view-enrichment.js');
 
 // The data-model phase: the tables, columns and relationships.
 async function dataModelPhase(callInputs, attemptState) {
@@ -22,6 +20,8 @@ async function dataModelPhase(callInputs, attemptState) {
     const firstBuildTables = apply && callInputs.ports.firstBuildTables && (() => callInputs.ports.firstBuildTables.open({ workspaceDir: callInputs.ports.leases.workspaceOf(opts), environment: opts.env, solution: spec.solution.uniqueName, app: appUniqueName(spec), solutionId: attemptState.solutionId, create: true }));
     // Told the columns a table that is there gets, before they are made: what its default views are to show of them is written down (features/views/default-view-holds.js).
     const columnsToCome = (logical, columns) => {
+      const { PHASES } = require('../../support/stages.js');
+      const { defaultViewColumns, enrichesDefaultViews } = require('../../features/views/default-view-enrichment.js');
       const entity = (spec.entities || []).find((one) => String(one.schemaName).toLowerCase() === logical);
       const holds = entity && apply && opts.env && (opts.phases || PHASES).includes('views') && callInputs.ports.stores.defaultViewHolds.defaultViewHolds({ workspaceDir: callInputs.ports.leases.workspaceOf(opts), environment: opts.env, apply });
       if (!holds || !holds.owe || !enrichesDefaultViews(spec, entity)) return;
