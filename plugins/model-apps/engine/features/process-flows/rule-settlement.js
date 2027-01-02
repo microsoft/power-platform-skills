@@ -510,7 +510,7 @@ function isRefusedAvailability(err, url) {
  * @returns {{ committed?: true, recovered?: boolean, noop?: true, skipped?: 'unavailable', id?: string, cause?: Error }}
  */
 async function settleRule(hands, input, runFeature = null) {
-  const { rule, sdk, store, catalog, approvals = null, opts = {}, halt, phase = 'business-rules', barrier, httpClient = null, instanceUrl = null, sendObserver = null, freshTable = null, retryFreshRead = null, workflowEffect = null } = input || {};
+  const { rule, sdk, store, catalog, approvals = null, opts = {}, halt, phase = 'business-rules', barrier, httpClient = null, instanceUrl = null, sendObserver = null, freshTable = null, retryFreshRead = null, waitRefused = null, workflowEffect = null } = input || {};
   const ensureMembership = (input && input.ensureMembership) || (async () => {});
   if (!isDeclaredRule(rule)) throw coded(CODES.notSettled, 'settleDeclaredRule takes a rule with reconcile: "declared"');
   if (!store || typeof store.snapshot !== 'function') throw coded(CODES.notSettled, 'settleDeclaredRule needs the managed binding store');
@@ -529,9 +529,9 @@ async function settleRule(hands, input, runFeature = null) {
 
   // ----- reads and writes (./workflow-drive.js): the version is read before the body, every write is sent once inside
   // its persisted effect, and an unproved write is proved by reading, never sent again.
-  const { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = (0, hands.createWorkflowDriver)({ // called bare, as the released module called it
+  const { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, sendCreate, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = (0, hands.createWorkflowDriver)({ // called bare, as the released module called it
     store, sdk, httpClient, instanceUrl, family: FAMILY, key, label, noun: 'rule', driftCode: 'rule-drift',
-    conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY, effect: workflowEffect, claimed: Boolean(runFeature),
+    conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY, effect: workflowEffect, claimed: Boolean(runFeature), waitRefused,
   });
   // The local SDK copy is checked before anything reads over it, reseeds or deletes it (an unsent edit stops the build).
   const guard = createCopyGuard({ sdk, artifact: ARTIFACT, label, noun: 'rule' });
@@ -613,9 +613,9 @@ async function settleRule(hands, input, runFeature = null) {
     if (!create || create.state === 'definitely-unsent') {
       const s = staged || await stageCreate(id);
       if (create && create.desiredSha256 !== s.desiredSha256) throw coded(CODES.pending, `${label}: the create waiting to be sent was made from another declaration; restore it to finish`);
-      failure = await sendOnce(token, create, {
+      failure = await sendCreate(token, create, {
         rowId: id, effect: 'create', request: { method: 'POST', shape: 'rule-create' }, desiredSha256: s.desiredSha256, desiredState: null, expectedVersion: null,
-      }, (w, view) => (w ? w.provision : view(sdk)).pushPrepared(s.prep));
+      }, s.prep, async () => (await prepared(id, s.desiredStatus)).prep);
       create = effectOf(token, (e) => e.effect === 'create');
       if (!failure) writer().noteSaved(token, { proof: null, acknowledgedRoot: true, phase: 'state-pending' });
       // The documented availability answer to a create (see isRefusedAvailability), with a fresh read that finds no

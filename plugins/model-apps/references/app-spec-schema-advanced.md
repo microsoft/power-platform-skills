@@ -263,7 +263,9 @@ picked by its row id. Nothing else about the button changes, and a row is never 
   after it finds no new definition of that rule (the platform can also save a rule and then fail
   with the same answer). Otherwise — a new definition, a rule created earlier in the build, or any
   other code or status — the build halts as before. `--verify` will report those
-  rules as not applicable on this environment, which is the truth.
+  rules as not applicable on this environment, which is the truth. The build also records them in its workspace, so
+  a verify run from there on its own later lists them as not available here and passes too. It only reads, so without that record
+  (another maker's workspace, another folder, an environment built by an earlier release) a missing rule counts as missing, and the line says why.
 - **Same-name definitions are not automatically disposable.** Rebuild reuses the oldest matching
   definition and keeps additional pre-existing ids with a warning. After a create, the SDK's returned
   definition is kept. Every other same-name id is reported as not attributable to this run, including
@@ -1257,7 +1259,9 @@ Requires `minimumPluginVersion: "2.21.0"`. A rule without `reconcile` builds exa
   and only then activated (when its `status` is `Active`). The activation carries the version of that
   read, and Dataverse enforces it: if the rule was changed in Maker after the build read it, the build
   does not activate it and stops. A repeated create of the same rule is answered by Dataverse without a
-  duplicate, so a create whose answer was lost is proved by reading it, never sent twice.
+  duplicate, so a create whose answer was lost is proved by reading it, never sent twice. A create that
+  Dataverse refused because too many requests came did not start: the build waits as long as it is asked,
+  within its five minutes, and sends the same one again. Where the wait is longer, run the build again later.
 - **A lost state change.** An activation, or a change to the Draft the spec declares, whose answer was
   lost is never sent again either: while the rule is not in that state, every rerun stops
   `managed-settlement-pending`. Set the rule to that state in Maker yourself (activate it, or set it

@@ -38,12 +38,18 @@ function renderVerification({ report: r, components, warnings }, emit) {
     emit(() => `\u2298 ${unverified.length} check${unverified.length === 1 ? '' : 's'} could not be verified \u2014 ${unverified.length === 1 ? 'it is' : 'they are'} neither passed nor failed:\n`);
     for (const u of unverified) emit(() => `  \u2298 ${u}\n`);
   }
+  // Nor is what the environment cannot host, as the last build of this workspace found: listed, as the build's own verify lists it, and not counted.
+  const notHere = r.environmentSkipped || [];
+  if (notHere.length) {
+    emit(() => `\u2298 ${notHere.length} not available here \u2014 the last build in this workspace found that this environment cannot host business rules (run the build again if that has changed):\n`);
+    for (const rule of notHere) emit(() => `  \u2298 ${rule}\n`);
+  }
   // `errors` (alias of missing) lets emitResult's failure note report an accurate count; the inspection's lines join it.
   const missing = r.missing.map((m) => `${m.kind}:${m.name}${m.detail ? ` (${m.detail})` : ''}`);
   // `warnings` repeats the `WARNING:` lines printed on stderr for a caller that reads only this JSON. Like `unverified` it is left out when
   // there is none, and it changes neither `ok` nor the exit status. `components` is there only with --inspect-components.
   const componentProblems = components ? components.problems : [];
-  const result = { ok, present: r.checks.length - r.missing.length, total: r.checks.length, missing, errors: components ? [...missing, ...componentProblems] : missing, ...(unverified.length ? { unverified } : {}), ...(components ? { components: { ok: components.ok, summary: components.summary, problems: componentProblems, ...(components.note ? { note: components.note } : {}) } } : {}), ...(warnings.length ? { warnings } : {}) };
+  const result = { ok, present: r.checks.length - r.missing.length, total: r.checks.length, missing, errors: components ? [...missing, ...componentProblems] : missing, ...(unverified.length ? { unverified } : {}), ...(notHere.length ? { environmentSkipped: notHere } : {}), ...(components ? { components: { ok: components.ok, summary: components.summary, problems: componentProblems, ...(components.note ? { note: components.note } : {}) } } : {}), ...(warnings.length ? { warnings } : {}) };
   return { ok, result };
 }
 

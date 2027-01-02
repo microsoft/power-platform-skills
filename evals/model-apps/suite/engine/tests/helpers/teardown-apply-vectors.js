@@ -32,8 +32,8 @@ function answered(status, message, body) {
 
 const FAILURES = {
   'none': () => null,
-  '403 refused': () => answered(403, 'HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.2/x(b): principal lacks privilege'),
-  '404 already gone': () => answered(404, 'HTTP 404: Resource not found'),
+  '403 refused': () => answered(403, 'HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.2/x(b): principal lacks privilege', CODE_BODY('0x80040220', 'principal lacks privilege')),
+  '404 already gone': () => answered(404, 'HTTP 404: Resource not found', CODE_BODY('0x80040217', 'Resource not found')),
   '404 words only': () => new Error('Entity with id b does not exist'),
   '0 were found': () => new Error('Expected 1 record but 0 were found'),
   '409 conflict': () => answered(409, 'HTTP 409: A record with matching key values already exists'),
@@ -46,8 +46,8 @@ const FAILURES = {
   '504 gateway timeout': () => answered(504, 'HTTP 504: Gateway Timeout'),
   'cut connection': () => Object.assign(new Error('Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/x(b): socket hang up'), { code: 'ECONNRESET' }),
   'timed out': () => new Error('Request timed out'),
-  'referenced': () => answered(400, 'HTTP 400: The Role(b) component cannot be deleted because it is referenced by 2 other components'),
-  'system managed': () => answered(400, 'HTTP 400: Cannot delete a system-managed view'),
+  'referenced': () => answered(400, 'HTTP 400: The Role(b) component cannot be deleted because it is referenced by 2 other components', CODE_BODY('0x8004F01F', 'The Role(b) component cannot be deleted because it is referenced by 2 other components')),
+  'system managed': () => answered(400, 'HTTP 400: Cannot delete a system-managed view', CODE_BODY('0x80040203', 'Cannot delete a system-managed view')),
   'last main form': () => answered(400, 'HTTP 400: You must have at least one active Main form.', CODE_BODY('0x8004F661', 'This operation can’t be completed. You must have at least one active Main form.')),
   'fail closed': () => Object.assign(new Error('could not prove the app is gone: not found'), { failClosed: true }),
   'non-error': () => 'socket hang up',

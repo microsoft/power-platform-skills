@@ -42,7 +42,7 @@
     "testSeam": {},
     "ambientRecordings": {},
     "seamUsers": {
-      "scripts/tests/architecture-one-route.test.js": 2,
+      "scripts/tests/architecture/architecture-one-route.test.js": 2,
       "scripts/tests/helpers/one-route.js": 2
     }
   },

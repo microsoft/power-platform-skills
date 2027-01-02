@@ -238,7 +238,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
             // #796: as for a declared rule, the flow's table when this invocation created it (an identity read that meets its
             // metadata-cache lag is read again in place within the build's one retry allowance).
             freshTable: createdTables.has(String(flow.entity).toLowerCase()) ? String(flow.entity).toLowerCase() : null,
-            retryFreshRead,
+            retryFreshRead, waitRefused: attemptState.waitRefused,
           }, bound ? boundRunner(bound, 'provision') : undefined);
         } catch (err) {
           // Every stop of a declared flow is final for this run (bpf-structure-refused, workflow-edit-refused, bpf-drift, a held
