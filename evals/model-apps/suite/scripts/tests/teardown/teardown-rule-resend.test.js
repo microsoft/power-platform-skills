@@ -27,7 +27,8 @@ const list = (value, more = {}, status = 200) => ({ status, headers: {}, body: {
 // the rule runs, with its activated copy. `reread(id, nth, rows)`: an answer of its own for the nth read of one row by its id; it may change the row first.
 // `race(id, nth, rows)`: runs right before the nth delete of a row is looked at.
 // `switches`: what the next switch-offs answer, each before it does anything; `{ done: true }` runs it and answers a 500 all the same.
-async function world({ deletes = {}, switches = [], active = true, reread = () => null, race = () => {} } = {}) {
+// `tables`: what the next deletes of the rule's table answer.
+async function world({ deletes = {}, switches = [], tables = [], active = true, reread = () => null, race = () => {} } = {}) {
   const fake = createFakeDataverse({ entities: { new_order: { attributes: { new_name: 'String' } } } });
   const rows = new Map([[RULE, { type: 1, statecode: active ? 1 : 0, version: 10 }], ...(active ? [[COPY, { type: 2, statecode: 1, version: 20, _parentworkflowid_value: RULE }]] : [])]);
   const state = { rows, table: true, sent: [], waits: [] };
@@ -63,7 +64,8 @@ async function world({ deletes = {}, switches = [], active = true, reread = () =
       return reread(one, reads[one], rows) || list([...rows].filter(([key]) => key === one).map(shown));
     }
     if (at.startsWith('/workflows?')) return list(at.includes("name eq 'Lock closed orders'") ? [...rows].map(shown) : []);
-    if (method === 'DELETE' && at.startsWith("/EntityDefinitions(LogicalName='new_order')")) { state.table = false; return { status: 204, headers: {}, body: {} }; }
+    if (method === 'DELETE' && at.startsWith("/EntityDefinitions(LogicalName='new_order')")) {
+      if (tables.length) return tables.shift(); state.table = false; return { status: 204, headers: {}, body: {} }; }
     if (at.startsWith('/EntityDefinitions?')) return list(state.table ? [{ LogicalName: 'new_order', SchemaName: 'new_Order', EntitySetName: 'new_orders', IsCustomEntity: true }] : []);
     return null;
   };
@@ -210,4 +212,32 @@ test('REAL BUNDLE: a switch-off that failed and was done all the same is followe
   const s = await world({ switches: [{ done: true }] });
   finished(s);
   assert.deepEqual(s.ofRules, ['PATCH <rule>', 'read <rule>', 'DELETE <rule>', 'DELETE <copy>']);
+});
+
+// Any other delete answered 429. `asked`: its Retry-After, as the HTTP client hands it on (transport/http-client.js HTTP_RETRY_AFTER).
+const busy = (asked = 0, code = '0x80071151') => {
+  const answer = odata(429, code, 'Cannot start the requested operation [Delete] because there is another [Publish] running at this moment.');
+  if (asked) Object.defineProperty(answer.body, Symbol.for('power-platform-skills.http-retry-after'), { value: { askedMs: asked, notBefore: 0 } });
+  return answer;
+};
+const tableDeletes = (s) => s.sent.filter((line) => line.startsWith('DELETE /EntityDefinitions')).length;
+
+test('REAL BUNDLE: a delete that was not started, as something else was changing the environment, is sent again after the time it asks for', async () => {
+  const s = await world({ tables: [busy(), busy(20000)], deletes: { [RULE]: [busy(7000)] } });
+  finished(s);
+  assert.equal(tableDeletes(s), 3);
+  assert.deepEqual(s.waits, [7000, 5000, 20000]);
+});
+
+test('REAL BUNDLE: it is sent again three times at most, and not at all when it asks for minutes or the client has waited it out', async () => {
+  for (const [what, tables, sends, waits] of [
+    ['always busy', [busy(), busy(), busy(), busy()], 4, [5000, 15000, 30000]],
+    ['asks for three minutes', [busy(180000)], 1, []],
+    ['a service protection limit, which the HTTP client has waited out', [busy(4000, '0x80072322')], 1, []],
+  ]) {
+    const s = await world({ tables });
+    assert.equal(s.result.ok, false, what);
+    assert.deepEqual([tableDeletes(s), s.waits, s.table], [sends, waits, true], what);
+    assert.match(s.result.errors[0].message, /HTTP 429/, what);
+  }
 });

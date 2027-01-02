@@ -257,4 +257,8 @@ async function lookedAt(client, step, items, { ids, withTable, gone }) {
   return items;
 }
 
-module.exports = { ownershipOf, lookedAt, LOOKED_AGAIN };
+// Whether what such a step deletes is still there, asked before its delete is sent again (busy.js); null for a step that deletes by an exact id. A run that has stopped looks at nothing,
+// and sends nothing either.
+const stillOf = ({ kind }, look) => (LOOKED_AGAIN.has(kind) ? async () => { const now = await look(); return !Array.isArray(now) || now.length > 0; } : null);
+
+module.exports = { ownershipOf, lookedAt, LOOKED_AGAIN, stillOf };

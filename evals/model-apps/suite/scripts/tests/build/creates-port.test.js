@@ -447,7 +447,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // their table. last-forms.js, what a table's last main form shows, took the place of another module of that step - no stable-identity module.
 // 822 with the solution's creation record: engine/build/writer/creation-record.js, its rules (engine/contract/creation-record.js) and the workspace's file for it
 // (engine/state/creation-record-file.js), lazy edges taken only by a build that created something or whose workspace still owes the record - no stable-identity module.
-const TODAYS_ROUTE = { modules: 827, sha256: 'ce4244b6a6322c1b1aa99d59ba0028c0734028b6d87280c2adb1d7e6a445ea60' };
+// 828 with engine/teardown/busy.js, beside the rest of the teardown: a delete that was not started is sent again - no stable-identity module.
+const TODAYS_ROUTE = { modules: 828, sha256: '123da648f9e9480b5767733219922de1839af0df2a02c2c5a3443a19fe8c6eb2' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

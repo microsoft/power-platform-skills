@@ -97,7 +97,7 @@ const { createPageOwnershipRecords } = require('../state/page-ownership-records.
 const { takePorts } = require('../support/required-ports.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../features/app/app-sitemap-dangling.js');
 const { flowEnds } = require('./flow-ends.js');
-const { MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, checkedApps } = require('./preflight.js'); const { lookedAt, LOOKED_AGAIN } = require('./ownership.js');
+const { MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, checkedApps } = require('./preflight.js'); const { lookedAt, LOOKED_AGAIN, stillOf } = require('./ownership.js');
 const { guardedHandlers, tableProvenGone, goneTables, findStep, stillGone, foundAfterAll, pinnedFormGone } = require('./guarded.js');
 const { lastForms: lastFormsOf } = require('./last-forms.js');
 const { takeLookupOffStockViews, resetHolds } = require('./stock-view-lookup.js');
@@ -309,7 +309,7 @@ const GUARDED_HANDLERS = { ...guardedHandlers({ isNotFound, isLastMainFormRefusa
 // a global choice): a teardown run again used to report each of those `(1 deleted)`.
 // `run` is the step's place in its run: { guard (engine/teardown/run-guard.js - every send goes through it, and its map of handled ids is
 // consulted by every handler), kind, label, afterDelete(item, verdict) (a guarded step's per-row evidence), acknowledged (the ids whose
-// delete the service acknowledged are added to it) }. Without one - a single step on its own - the step has a guard of its own.
+// delete the service acknowledged are added to it), busy: { wait, inRun, still } (see busy.js; without it nothing is sent again) }. Without one - a single step on its own - the step has a guard of its own.
 async function deleteStep(sdk, handler, items, ctx, run = {}) {
   const guard = run.guard || runGuard.createRunGuard();
   const send = (item) => guard.effect('delete', () => handler.del(sdk, item, ctx));
@@ -344,7 +344,8 @@ async function deleteStep(sdk, handler, items, ctx, run = {}) {
     if (once && key !== null && guard.handled.has(key)) { handledIds.push(item.id); continue; } // sent a delete earlier in this run: never a second one
     if (key !== null) guard.handled.set(key, 'sent');
     try {
-      const outcome = await send(item);
+      let outcome; // a delete that was refused because something else was changing the environment is sent again (busy.js)
+      try { outcome = await send(item); } catch (refused) { if (!run.busy || httpStatus(refused) !== 429) throw refused; outcome = await require('./busy.js').sendAgain({ ...run.busy, refused, statusOf: httpStatus, send: () => send(item) }); }
       if (runGuard.isStopped(outcome)) break; // not sent: the run has stopped
       if (Array.isArray(run.acknowledged)) run.acknowledged.push(item.id);
       if (typeof handler.foundNothing === 'function' && handler.foundNothing(outcome)) absentIds.push(item.id);
@@ -852,7 +853,7 @@ function createTeardownApply(ports) {
         // Deactivate before delete. Dataverse refuses to delete an activated process, and the error it
         // returns names neither the rule nor the reason clearly. This also flips the activated copy to
         // Draft, which is what makes the copy deletable in the step that follows.
-        if (item.statecode === 1) await switchRuleOff(sdk, item, wait);
+        if (item.statecode === 1) await switchRuleOff(sdk, item);
         return deleteRuleRow(sdk, item, { wait, isLost: isLostTransactionAnswer, resends: LOST_TRANSACTION_RESENDS });
       },
       tolerateNotFound: true,
@@ -1559,7 +1560,7 @@ function createTeardownApply(ports) {
           completePageDeletions(opts.workspaceDir, step.target.appUnique, [item.id], opts.env);
           if (verdict === 'deleted') { completePendingCreations(opts.workspaceDir, step.target.appUnique, [item.id], opts.env); guard.settle(step.label, item.id); }
         }) : undefined;
-        const { deletedIds, absentIds, skipped, handledIds = [], notAttemptedIds = [], answeredAbsentIds = [] } = await deleteStep(sdk, handler, items, step.kind === 'resetDefaultViews' || pageStep || ['app', 'relationship'].includes(step.kind) ? deferredResetPublishes : undefined, { guard, kind: step.kind, label: step.label, afterDelete, acknowledged });
+        const { deletedIds, absentIds, skipped, handledIds = [], notAttemptedIds = [], answeredAbsentIds = [] } = await deleteStep(sdk, handler, items, step.kind === 'resetDefaultViews' || pageStep || ['app', 'relationship'].includes(step.kind) ? deferredResetPublishes : undefined, { guard, kind: step.kind, label: step.label, afterDelete, acknowledged, busy: step.kind === 'resetDefaultViews' ? null : { wait, inRun: deferredResetPublishes, still: stillOf(step, () => guard.effect('read', () => lookedAt(requestClientOf(sdk), step, items, facts))) } });
         if (step.kind === 'table' && (deletedIds.length || absentIds.length)) tablesGone.add(String(step.target.logical).toLowerCase()); else if (step.kind === 'resetDefaultViews' && deletedIds.length && provenGone.get(step.target.entityLogical)) throw guard.raise(resolveUnprovenError(step, foundAfterAll(step.target.entityLogical))); // it found a view
         const parts = stepParts(keptLabels, skipped, handledIds, notAttemptedIds);
         // The step met a survivor: the guard recorded it when it was met. What the step did delete is reported, and nothing more runs - no bookkeeping, no evidence.

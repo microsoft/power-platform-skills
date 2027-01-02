@@ -323,20 +323,23 @@ test('what goes with a table and is not in the spec is named before and after, a
   assert.match(text, /table contoso_ticket \(1 deleted, with column contoso_Cost and view "Theirs", which the spec does not name\)/);
 });
 
-test('a table that was deleted and made again between the look and its delete is not deleted', async () => {
+// `same`: how many looks at the table find the one that was there; a delete that Dataverse did not start, as something else was changing the environment, has one more before it is sent again.
+for (const [when, same, sends] of [['between the look and its delete', 1, 0], ['while its delete waits to be sent again', 2, 1]]) test(`a table that was deleted and made again ${when} is not deleted`, async () => {
   const world = await built();
   const id = idOfTable(world.org, 'contoso_ticket');
   let looks = 0;
+  let refused = 0;
   world.org.answer = async (req, real) => {
+    if (req.method === 'DELETE' && /EntityDefinitions\(LogicalName='contoso_ticket'\)/.test(req.url) && (refused += 1)) return json({ error: { code: '0x80071151', message: 'Cannot start the requested operation [Delete] because there is another [Publish] running at this moment.' } }, 429);
     if (req.method !== 'GET' || !/EntityDefinitions\(LogicalName='contoso_ticket'\)\?\$select=LogicalName(,|%2C)MetadataId/.test(decodeURIComponent(req.url))) return undefined;
     looks += 1;
     const answer = await real();
-    return looks === 1 ? answer : json({ ...JSON.parse(answer.body), MetadataId: other(12) });
+    return looks <= same ? answer : json({ ...JSON.parse(answer.body), MetadataId: other(12) });
   };
-  const { result, writes } = await teardown(world);
+  const { result } = await teardown(world);
   assert.equal(result.ok, false);
   assert.match(result.errors[0].message, /table contoso_ticket was not deleted: it is not the one that was looked at before the first delete/);
-  assert.equal(writes.some((one) => one.startsWith('DELETE /EntityDefinitions') && /contoso_ticket/.test(one)), false);
+  assert.equal(refused, sends);
   assert.equal(idOfTable(world.org, 'contoso_ticket'), id);
 });
 
