@@ -331,6 +331,187 @@ test('a teardown by an account that reads another name for the dashboard deletes
   assert.deepEqual([gone.ok, d.boards(), d.org.find('savedqueryvisualizations', (r) => r.name === 'Nach Art').length], [true, [other], 0], JSON.stringify(gone.errors));
 });
 
+// --- which row an entry is, kind by kind -----------------------------------------------------------------------------------------------------------------------
+
+const KINDS = {
+  view: { list: 'views', ids: 'views', set: 'savedqueries', id: 'savedqueryid', type: 0, key: (name) => `contoso_project|${name}`, names: [VIEW, 'Open projects'] },
+  form: { list: 'forms', ids: 'forms', set: 'systemforms', id: 'formid', type: 2, key: (name) => `contoso_project|Main|${name}`, names: [FORM, 'Project'] },
+  dashboard: { list: 'dashboards', ids: 'dashboards', set: 'systemforms', id: 'formid', type: 0, key: (name) => name, names: [BOARD, 'Overview'] },
+};
+const FIELDS = (fields) => [{ label: 'Allgemein', sections: [{ label: 'Angaben', fields }] }];
+// An app with a view, a form and a dashboard in the navigation, in German, for an account that reads English. `second`: and with a second one of each.
+async function withEach(t, { second = false } = {}) {
+  const more = structuredClone(WITH_BOARD);
+  const d = await built(t, { more, tabs: FIELDS(['contoso_name', 'contoso_notes']) });
+  const [nav] = d.spec.appShell.areas[0].groups;
+  const add = () => {
+    d.spec.views.push({ entity: 'contoso_project', name: KINDS.view.names[1], columns: ['contoso_name'] });
+    d.spec.forms.push({ entity: 'contoso_project', name: KINDS.form.names[1], tabs: FIELDS(['contoso_name', 'contoso_notes']) });
+    d.spec.dashboards.push({ name: KINDS.dashboard.names[1], tiles: more.dashboards[0].tiles });
+    nav.subAreas.push({ dashboard: KINDS.dashboard.names[1] });
+  };
+  if (second) { add(); ok((await d.build()).run); }
+  const file = path.join(d.folder.workspaceDir, 'last-applied.json');
+  const ids = (kind) => d.recorded().__deployedIds[KINDS[kind].ids];
+  const translate = (kind, id, texts) => d.org.maker(KINDS[kind].set, id, 'name', texts);
+  const stranger = (kind, id) => d.org.seedRow(KINDS[kind].set, { ...d.org.rowsOf(KINDS[kind].set).get(id).data, [KINDS[kind].id]: undefined, name: KINDS[kind].names[0], description: 'Somebody else\'s' }, { published: true })[KINDS[kind].id];
+  const there = (kind, id) => d.org.rowsOf(KINDS[kind].set).has(id);
+  const verify = async () => (await REAL['./host/verify-spec.js'].verifySpec(d.spec, d.reader(), { languageCode: GERMAN, baselineSpec: d.recorded() })).missing.filter((m) => Object.hasOwn(KINDS, m.kind)).map((m) => `${m.kind}:${m.name.replace('contoso_project.', '')}`);
+  // A field taken out of a form's layout, by a build nobody approved it for.
+  const gate = async (form) => {
+    form.tabs = FIELDS(['contoso_name']);
+    const asked = await d.build({ argv: ['--publish'] });
+    form.tabs = FIELDS(['contoso_name', 'contoso_notes']);
+    return [asked.writes, /contoso_notes/.test(asked.said)];
+  };
+  const opens = () => [...d.org.find('sitemaps', () => true)[0].sitemapxml.matchAll(/DefaultDashboard="\{?([0-9a-f-]+)/gi)].map((m) => m[1].toLowerCase());
+  const teardown = () => { d.spec.entities[0].existing = true; return d.teardown(); };
+  return { ...d, nav, add, file, ids, translate, stranger, there, verify, gate, opens, teardown };
+}
+const first = (d) => Object.fromEntries(Object.entries(KINDS).map(([kind, k]) => [kind, d.ids(kind)[k.key(k.names[0])]]));
+const secondOf = (d) => Object.fromEntries(Object.entries(KINDS).map(([kind, k]) => [kind, d.ids(kind)[k.key(k.names[1])]]));
+
+// What is arranged, and what each of the four then holds to. `mine`: the rows the spec's entries are. `left`: what a teardown must leave.
+const CASES = {
+  'the recorded one has another name here, and two others have the spec\'s': async (t) => {
+    const d = await withEach(t);
+    const mine = first(d);
+    const left = Object.keys(KINDS).flatMap((kind) => [[kind, d.stranger(kind, mine[kind])], [kind, d.stranger(kind, mine[kind])]]);
+    for (const kind of Object.keys(KINDS)) d.translate(kind, mine[kind], { [ENGLISH]: 'Something else' });
+    return { d, mine, left };
+  },
+  'the recorded one and another one have the spec\'s name': async (t) => {
+    const d = await withEach(t);
+    const mine = first(d);
+    const left = Object.keys(KINDS).map((kind) => [kind, d.stranger(kind, mine[kind])]);
+    // A member of the app's solution too, as the copy is that an earlier build made: what the solution holds does not tell the two apart.
+    const member = d.org.find('solutioncomponents', (c) => String(c.objectid).toLowerCase() === mine.dashboard)[0];
+    d.org.seedRow('solutioncomponents', { ...member, solutioncomponentid: undefined, objectid: left.find(([kind]) => kind === 'dashboard')[1] });
+    return { d, mine, left };
+  },
+  'another one recorded has the name here, and the spec has dropped it since': async (t) => {
+    const d = await withEach(t, { second: true });
+    const [gone, mine] = [first(d), secondOf(d)];
+    for (const [kind, k] of Object.entries(KINDS)) { d.translate(kind, gone[kind], { [ENGLISH]: k.names[1] }); d.spec[k.list].shift(); }
+    d.spec.dashboards[0].tiles = [{ type: 'list', entity: 'contoso_project', view: KINDS.view.names[1] }];
+    d.nav.subAreas.splice(1, 1);
+    return { d, mine, left: Object.entries(gone) };
+  },
+};
+for (const [name, arrange] of Object.entries(CASES)) {
+  test(`${name}: build, removal gate, verify and teardown take the recorded view, form and dashboard`, async (t) => {
+    const { d, mine, left } = await arrange(t);
+    assert.deepEqual(await d.verify(), []);
+    assert.deepEqual(await d.gate(d.spec.forms[0]), [[], true], 'the removal gate');
+    d.spec.views[0].columns = ['contoso_name', 'contoso_notes'];
+    const again = await d.build();
+    const { ok: built_, verify } = again.run.run.printed.payload;
+    // A form the spec has dropped is still on the table, and can open first: that is said whatever this is about.
+    assert.deepEqual([built_, again.made, verify.missing.filter((m) => !m.startsWith('form-order-served:'))], [true, [], []]);
+    assert.deepEqual(Object.fromEntries(Object.entries(KINDS).map(([kind, k]) => [kind, d.ids(kind)[k.key(d.spec[k.list][0].name)]])), mine);
+    assert.deepEqual([d.opens(), /contoso_notes/.test(d.org.rowsOf('savedqueries').get(mine.view).data.layoutxml)], [[mine.dashboard], true]);
+    const gone = await d.teardown();
+    assert.deepEqual(Object.keys(KINDS).filter((kind) => d.there(kind, mine[kind])), [], JSON.stringify([gone.errors, gone.skipped]));
+    assert.deepEqual(left.filter(([kind, id]) => !d.there(kind, id)), []);
+  });
+}
+
+test('a teardown before the next build leaves what the record gives to an entry the spec has dropped', async (t) => {
+  const { d, mine, left } = await CASES['another one recorded has the name here, and the spec has dropped it since'](t);
+  const gone = await d.teardown();
+  assert.deepEqual([gone.ok, Object.keys(KINDS).filter((kind) => d.there(kind, mine[kind])), left.filter(([kind, id]) => !d.there(kind, id))], [true, [], []], JSON.stringify(gone.errors));
+});
+
+// The spec has other entries now, which have the very names the recorded ones have in the account's language.
+async function replaced(t) {
+  const d = await withEach(t);
+  const old = first(d);
+  for (const [kind, k] of Object.entries(KINDS)) { d.translate(kind, old[kind], { [ENGLISH]: k.names[1] }); d.spec[k.list] = []; }
+  d.nav.subAreas.pop();
+  d.add();
+  d.spec.dashboards[0].tiles = [{ type: 'list', entity: 'contoso_project', view: KINDS.view.names[1] }];
+  return { d, old };
+}
+
+test('a view, form and dashboard recorded under a name the spec no longer has are not taken for entries that have no record yet: the build makes those, and verify misses them before', async (t) => {
+  const { d, old } = await replaced(t);
+  assert.deepEqual((await d.verify()).sort(), Object.entries(KINDS).map(([kind, k]) => `${kind}:${k.names[1]}`).sort());
+  const again = await d.build();
+  assert.deepEqual([again.run.run.printed.payload.ok, [...again.made].sort()], [true, ['POST savedqueries', 'POST systemforms', 'POST systemforms']]);
+  for (const kind of Object.keys(KINDS)) assert.ok(d.there(kind, old[kind]) && secondOf(d)[kind] !== old[kind], kind);
+});
+
+test('a teardown deletes no view, form or dashboard that is recorded under a name the spec no longer has, also where it was renamed in every language', async (t) => {
+  const { d, old } = await replaced(t);
+  for (const [kind, k] of Object.entries(KINDS)) d.translate(kind, old[kind], { [GERMAN]: k.names[1] });
+  const gone = await d.teardown();
+  assert.deepEqual([gone.ok, Object.keys(KINDS).filter((kind) => !d.there(kind, old[kind]))], [true, []], JSON.stringify(gone.errors));
+});
+
+// As an earlier build could leave it: the row of the first entry had the second one's name in the account's language, and was recorded for both.
+async function recordedTwice(t) {
+  const d = await withEach(t);
+  const mine = first(d);
+  d.add();
+  const record = JSON.parse(fs.readFileSync(d.file, 'utf8'));
+  for (const [kind, k] of Object.entries(KINDS)) { d.translate(kind, mine[kind], { [ENGLISH]: k.names[1] }); record.__deployedIds[k.ids][k.key(k.names[1])] = mine[kind]; }
+  fs.writeFileSync(d.file, JSON.stringify(record));
+  return { d, mine };
+}
+
+test('one row recorded for two entries is none of them by the record: verify passes it once, and the build goes by name until each has its own', async (t) => {
+  const { d, mine } = await recordedTwice(t);
+  assert.deepEqual((await d.verify()).sort(), Object.entries(KINDS).map(([kind, k]) => `${kind}:${k.names[0]}`).sort());
+  assert.deepEqual(await d.gate(d.spec.forms[1]), [[], true], 'the removal gate');
+  for (const which of ['the first', 'the next']) {
+    const again = await d.build();
+    ok(again.run);
+    assert.deepEqual(again.run.run.printed.payload.verify.missing, [], which);
+    assert.deepEqual(secondOf(d), mine, which);
+    for (const kind of Object.keys(KINDS)) assert.equal(new Set(Object.values(d.ids(kind))).size, 2, `${which}, ${kind}`);
+  }
+});
+
+test('one row recorded for two entries is deleted by neither, and the teardown names both', async (t) => {
+  const { d, mine } = await recordedTwice(t);
+  const gone = await d.teardown();
+  assert.deepEqual(Object.keys(KINDS).filter((kind) => !d.there(kind, mine[kind])), []);
+  for (const [kind, k] of Object.entries(KINDS)) assert.equal(gone.skipped.filter((line) => line.includes(`the last build recorded one ${kind} for '`) && k.names.every((name) => line.includes(`'${name}'`))).length, 2, kind);
+});
+
+test('a name the spec only spells otherwise is still the recorded one\'s, also with English alone', async (t) => {
+  const d = await withEach(t);
+  const mine = first(d);
+  d.spec.views[0].name = VIEW.toUpperCase();
+  d.spec.forms[0].name = FORM.toUpperCase();
+  d.spec.dashboards[0].name = BOARD.toUpperCase();
+  d.spec.dashboards[0].tiles[0].view = d.spec.views[0].name;
+  d.nav.subAreas[1].dashboard = d.spec.dashboards[0].name;
+  const again = await d.build({ languages: [GERMAN] });
+  ok(again.run);
+  assert.deepEqual([again.made, d.opens(), d.ids('view')[KINDS.view.key(VIEW.toUpperCase())]], [[], [mine.dashboard], mine.view]);
+});
+
+test('a dashboard renamed in every language stays the one of its entry, and an entry with the new name gets its own', async (t) => {
+  const d = await withBoard(t, { named: both('Lage', 'Lage') });
+  d.spec.dashboards.unshift({ name: 'Lage', tiles: WITH_BOARD.dashboards[0].tiles });
+  d.spec.appShell.areas[0].groups[0].subAreas.push({ dashboard: 'Lage' });
+  const again = await d.build();
+  ok(again.run);
+  assert.deepEqual([d.boards().length, new Set(d.opens()).size, d.opens()[0], again.run.run.printed.payload.verify.missing], [2, 2, d.board, []]);
+});
+
+test('a dashboard whose new name the spec follows stays the one of the app, also with English alone', async (t) => {
+  const d = await withEach(t);
+  const mine = first(d);
+  d.translate('dashboard', mine.dashboard, { [GERMAN]: 'Lage', [ENGLISH]: 'Lage' });
+  d.spec.dashboards[0].name = 'Lage';
+  d.nav.subAreas[1].dashboard = 'Lage';
+  const again = await d.build({ languages: [GERMAN] });
+  ok(again.run);
+  assert.deepEqual([again.made, d.opens(), again.run.run.printed.payload.verify.missing], [[], [mine.dashboard], []]);
+});
+
 // --- descriptions ----------------------------------------------------------------------------------------------------------------------------------------------
 
 const both = (german, english) => ({ [GERMAN]: german, [ENGLISH]: english });

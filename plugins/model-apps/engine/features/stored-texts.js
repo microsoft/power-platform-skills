@@ -111,8 +111,9 @@ async function createTextWriter({ holder, languageCode, provisionedLanguages, wa
  * The rows an entry of the spec is, where its lookup by name answered `found` (ids) and the last build of this folder recorded `recorded` (deployed-baseline.js
  * recordedFor; asked only where its namesAnother says so). That name is compared in the user's language. So the row a build made is not found once it has another
  * name there, and a row made for ANOTHER entry can have this name there.
- *   - The recorded row is the entry as long as it is on the same table, of the same type, and has the name in ANY language; then a namesake is left alone.
- *   - A row that is another entry's in that way is never this one: what else has the name is looked for, and if nothing has, the entry is not there.
+ *   - The recorded row is the entry, however many rows have the name, as long as it is on the same table, of the same type, and has the name in ANY language; then a
+ *     namesake is left alone.
+ *   - A row recorded under another name, and still that one in that way (or `always`), is never this one: what else has the name is looked for, and if nothing has, the entry is not there.
  * `found` null: that lookup stopped at several rows of the name, which are read here. A read that fails is thrown: not read is not gone, and a second view or form would be made for it. `published`: judged by the names that are live.
  * @returns {Promise<string[]>}
  */
@@ -130,18 +131,18 @@ async function recordedRows(holder, { kind, table, name, type }, found, recorded
     return Object.values(await readTexts(client, kind, id, 'name', { published })).map(lower).includes(lower(itsName));
   };
   const named = async (except) => {
-    const res = await client.get(`/${set}?$select=${idField}&$filter=${encodeURIComponent(`${on} eq '${odataLit(lower(table))}' and name eq '${odataLit(name)}' and ${typeField} eq ${type}${except.map((id) => ` and ${idField} ne ${odataGuid(id)}`).join('')}`)}`);
+    const res = await client.get(`/${set}?$select=${idField}&$filter=${encodeURIComponent(`${on ? `${on} eq '${odataLit(lower(table))}' and ` : ''}name eq '${odataLit(name)}' and ${typeField} eq ${type}${except.map((id) => ` and ${idField} ne ${odataGuid(id)}`).join('')}`)}`);
     if (!ok(res) || !Array.isArray(res.body && res.body.value)) throw unanswered(`the ${kind}s named "${name}" could not be read`, res);
     return res.body.value.map((row) => row[idField]);
   };
   let rows = found || await named([]);
-  if (recorded.id && !rows.some((id) => bareId(id) === bareId(recorded.id)) && await isStill(recorded.id, name)) return [recorded.id];
+  if (recorded.id && (rows.some((id) => bareId(id) === bareId(recorded.id)) || await isStill(recorded.id, name))) return [recorded.id];
   const taken = [];
   for (;;) {
     const before = taken.length;
     for (const id of rows) {
       const other = recorded.others.find((o) => bareId(o.id) === bareId(id));
-      if (other && await isStill(id, other.name)) taken.push(id);
+      if (other && (other.always || await isStill(id, other.name))) taken.push(id);
     }
     if (taken.length === before) return rows;
     rows = await named(taken);
@@ -151,9 +152,9 @@ async function recordedRows(holder, { kind, table, name, type }, found, recorded
 /** recordedRows of public views (savedquery querytype 0). */
 const recordedViews = (holder, { table, name }, found, recorded) => recordedRows(holder, { kind: 'view', table, name, type: 0 }, found, recorded);
 
-/** The view an entry is where the SDK's lookup by name stopped with `error`: several views have the name in the account's language, and another entry of the spec may be one of them. Throws `error` where that does not leave one. */
+/** The view an entry is where the SDK's lookup by name stopped with `error`: several views have the name in the account's language, and the record may say which it is, or which it is not. Throws `error` where that does not leave one. */
 async function viewAmongNamesakes(holder, what, error, recorded) {
-  const rows = error && error.code === 'AMBIGUOUS_ARTIFACT' && recorded.others.length ? await recordedViews(holder, what, null, recorded) : [];
+  const rows = error && error.code === 'AMBIGUOUS_ARTIFACT' ? await recordedViews(holder, what, null, recorded) : [];
   if (rows.length !== 1) throw error;
   return rows[0];
 }

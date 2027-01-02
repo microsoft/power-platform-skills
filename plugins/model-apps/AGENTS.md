@@ -6757,14 +6757,17 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   way (`applyAppHeader`, `settleApp`), after the push of the app and before the publish its step makes, which carries them.
   **A view or form is found again by the id the last build recorded** (`last-applied.json` `__deployedIds.views` and
   `.forms`, `recordedFor`) where its name is another one in the account's language: it is on the same table, of the same
-  type, and has the spec's name in ANY language (`recordedRows`); another row of that name is then left alone. A row that is ANOTHER entry of the spec in that
-  way is never taken by its name in the account's language: then the entry is not there. Verify goes by the names that are live. Build,
+  type, and has the spec's name in ANY language (`recordedRows`). **One rule:** the recorded row IS the entry, however many rows
+  have the name, and a row recorded under another name is never taken by its name, also where the spec has dropped or renamed
+  that entry since. A build and verify count it as the other's while it still has that name in some language; a teardown always
+  does, and deletes nothing the record gives to another entry. One id recorded for two entries says nothing for either
+  (`shared`): a build and verify go by name, and a teardown deletes neither and names both. Verify goes by the names that are live. Build,
   the removal gate before it, verify and teardown all ask this, and it costs a request only when the name did not find
   that id. A read that fails stops the step: not read is not gone. A dry run does not ask it, and lists such a view or form as
   one to create.
   **A dashboard is found the same way** (`findOwnDashboards`, `__deployedIds.dashboards`; build, verify and teardown), with one
   difference: where nothing has the spec's name in the account's language, the recorded dashboard is used whatever it is called
-  now, as a build never renames one. **Never make a dashboard where the app's navigation opens one this folder does not know**
+  now, also where another one has the spec's name, as a build never renames one. **Never make a dashboard where the app's navigation opens one this folder does not know**
   (`refuseToReplace`): the navigation is written from the spec alone, so the new one would take its place without a word. In an
   organization of several languages the build stops and names it with its id, for `dashboardId`. With one language installed, and
   for an app that is new, the navigation is not read.

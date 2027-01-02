@@ -97,6 +97,10 @@ module.exports = {
     ["SDK","filter:","businessRuleFilter(rule.name,table)"],
     ["SDK","filter:","businessRuleFilter(rule.name,table)"],
   ] },
+  "engine/features/stored-texts.js": { why: "The whole filter is encoded: table and name are escaped literals, each excluded row goes through odataGuid, the columns come from the fixed KINDS table and the type is a number of the caller's (FORM_TYPE_CODE, or 0).", sites: [
+    ["URL","","encodeURIComponent(on?on eq 'odataLit(lower(table))' and :name eq 'odataLit(name)' and typeField eq typeexcept.map((id)=> and idField ne odataGuid(id)).join())"],
+    ["SDK"," eq ","type"],
+  ] },
   "engine/features/tables/download-column-options.js": { why: "namedColumns builds the complete filter using odataFilterLiteral for each name.", sites: [
     ["URL","","named"],
   ] },

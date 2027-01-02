@@ -4,7 +4,7 @@
 const { readBaseline, recordedFor, namesAnother } = require('../state/deployed-baseline.js');
 const { appUniqueName, missingAppParts } = require('../contract/app-unique-name.js');
 
-/** `(step) -> target` of a run's view, form and dashboard steps: with `recorded`, what the record says of it (recordedFor), where that is something. The record is read at the first of them. */
+/** `(step) -> target` of a run's view, form and dashboard steps: with `recorded`, what the record says of it (recordedFor), where that is something, or `unproven`, why nothing is deleted. The record is read at the first of them. */
 function recordedTargets({ spec, opts, url, records }) {
   let baseline;
   return (step) => {
@@ -14,11 +14,15 @@ function recordedTargets({ spec, opts, url, records }) {
       baseline = at ? readBaseline(opts.workspaceDir, { environment: at.origin, appUniqueName: appUniqueName(spec) }, records) : null;
     }
     const recorded = recordedFor(baseline, step.kind, step.target, spec);
-    return recorded ? { ...step.target, recorded } : step.target;
+    if (!recorded) return step.target;
+    // One row for two entries: the record does not say whose it is, and a name does not either.
+    if (recorded.shared) return { ...step.target, unproven: `the last build recorded one ${step.kind} for ${recorded.shared.map((name) => `'${name}'`).join(' and ')}, so which of them it is cannot be told \u2014 it is not deleted; delete it in Power Apps if it is this app's, or build the app again first` };
+    // A build takes a row that was renamed in every language for the entry with the new name. A delete does not: what is recorded under another name stays.
+    return { ...step.target, recorded: { id: recorded.id, others: recorded.others.map((o) => ({ ...o, always: true })) } };
   };
 }
 
-/** The views a step deletes, of the `items` its name found: the recorded one alone where that is another row, as a view of the spec's name is then somebody else's; and none that is another view of the spec, whose own step deletes it. */
+/** The views a step deletes, of the `items` its name found: the recorded one alone, as any other of the name is somebody else's; and none that is recorded under another name. */
 async function viewsToDelete(sdk, { entity, name, recorded }, items) {
   const found = items.map((x) => x.id);
   const ids = namesAnother(recorded, found) ? await require('../features/stored-texts.js').recordedViews(sdk, { table: entity, name }, found, recorded) : found;

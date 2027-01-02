@@ -22,7 +22,7 @@
 // downloaded from one environment keeps that environment's ids when it is built into another, where
 // the build falls back to the name and resolves different ones.
 
-const { migrateAppSpec, formIdentityKey } = require('../contract/app-spec.js');
+const { migrateAppSpec, formIdentityKey, dashboardNameKey } = require('../contract/app-spec.js');
 const { ownValue } = require('../support/own-keys.js');
 
 // The baseline's reads and its one atomic write go through a `files` port (path math, the app folder's confined source read, the
@@ -102,31 +102,49 @@ function deployedIdsFor(spec, { created, previous, fromSpec = false } = {}) {
   return { dashboards, pages, ...(Object.keys(views).length ? { views } : {}), ...(Object.keys(forms).length ? { forms } : {}) };
 }
 
-// How the ids of each kind are keyed in the record.
+// How the ids of each kind are keyed in the record: what comes before the name is the table, and of a form its type.
 const KEYS = { view: VIEW_KEY, form: formIdentityKey, dashboard: (d) => d.name };
+const KEY_PARTS = { view: 1, form: 2, dashboard: 0 };
+function recordedRowsOf(ids, kind) {
+  return Object.entries(ids).filter(([, id]) => typeof id === 'string' && id).map(([key, id]) => {
+    const parts = key.split('|');
+    return { key, id, of: parts.slice(0, KEY_PARTS[kind]).join('|'), name: parts.slice(KEY_PARTS[kind]).join('|') };
+  });
+}
 /**
- * What `baseline` recorded of a view, form or dashboard of `spec` (`kind`, and the spec's own entry `item`): `{ id, others }`, or undefined where that is nothing.
- *   id       its own; undefined when none was recorded, or another entry of its kind is pinned to that very row, which then is that one
- *   others   `[{ id, name }]`, those of the other entries of its kind on the same table (of dashboards, which have none: of all). Such a row is that entry's, whatever name it has in some language.
+ * What `baseline` recorded of a view, form or dashboard of `spec` (`kind`, and the spec's own entry `item`), or undefined where that is nothing. One rule:
+ * the row recorded for an entry IS that entry, and a row recorded under another name is never taken by its name.
+ *   id       the row recorded for it. Also under a name the spec has since spelled otherwise, where the service takes the two for one name (dashboardNameKey).
+ *   others   `[{ id, name, always }]`, the rows recorded under other names, on the same table and of the same type, also where the spec has dropped or renamed that
+ *            entry since. `always`: a dashboard another entry of the spec is, whatever it is called now. Any other counts while it still has that name in some
+ *            language: a view renamed in every language is the entry that has the new name.
+ *   shared   the names, where one row is recorded for this entry and others: then the record says nothing for any of them. An explicit id in the spec decides instead.
  */
 function recordedFor(baseline, kind, item, spec) {
   const ids = ownValue(baseline && ownValue(baseline, IDS_KEY), `${kind}s`);
   if (!ids || !item) return undefined;
   const keyOf = KEYS[kind];
   const entries = (Array.isArray(spec && spec[`${kind}s`]) ? spec[`${kind}s`] : []).filter((x) => x && typeof x === 'object');
-  const recorded = (entry) => { const id = ownValue(ids, keyOf(entry)); return typeof id === 'string' && id ? id : undefined; };
-  const table = String(item.entity).toLowerCase();
-  const mine = recorded(item);
-  const id = mine && !entries.some((x) => bareId(x[`${kind}Id`]) === bareId(mine)) ? mine : undefined;
-  const others = entries.filter((x) => String(x.entity).toLowerCase() === table && keyOf(x) !== keyOf(item) && recorded(x) && bareId(recorded(x)) !== bareId(id)).map((x) => ({ id: recorded(x), name: x.name }));
-  return id || others.length ? { id, others } : undefined;
+  const declared = new Set(entries.map(keyOf));
+  const ownKey = keyOf(item);
+  const [{ of }] = recordedRowsOf({ [ownKey]: '-' }, kind);
+  const rows = recordedRowsOf(ids, kind).filter((row) => row.of === of);
+  const own = rows.find((row) => row.key === ownKey) || rows.find((row) => !declared.has(row.key) && dashboardNameKey(row.name) === dashboardNameKey(item.name));
+  const same = (row) => !!own && bareId(row.id) === bareId(own.id);
+  const pinned = (x) => bareId(x[`${kind}Id`]);
+  const pinnedElsewhere = !!own && entries.some((x) => keyOf(x) !== ownKey && pinned(x) === bareId(own.id));
+  const twice = own && !pinnedElsewhere && !pinned(item) ? rows.filter((row) => row !== own && same(row)) : [];
+  const id = own && !pinnedElsewhere && !twice.length ? own.id : undefined;
+  const others = rows.filter((row) => row !== own && !(same(row) && (id || twice.length))).map((row) => ({ id: row.id, name: row.name, always: kind === 'dashboard' && declared.has(row.key) }));
+  if (!id && !others.length && !twice.length) return undefined;
+  return { id, others, ...(twice.length ? { shared: [own, ...twice].map((row) => row.name) } : {}) };
 }
 const bareId = (value) => String(value || '').replace(/[{}]/g, '').toLowerCase();
 /** The id of every dashboard the record holds, by whatever name it was declared then: one the spec has since renamed or dropped included. */
 const recordedDashboards = (baseline) => Object.values((baseline && baseline[IDS_KEY] && baseline[IDS_KEY].dashboards) || {}).map(bareId);
 
-/** Whether `found`, the ids a lookup by name answered, leave open which row the entry is (features/stored-texts.js recordedRows). In the usual case it is the one recorded, and nothing is loaded or asked. */
-const namesAnother = (recorded, found) => !!recorded && ((found.length < 2 && !!recorded.id && bareId(found[0]) !== bareId(recorded.id)) || found.some((id) => recorded.others.some((o) => bareId(o.id) === bareId(id))));
+/** Whether `found`, the ids a lookup by name answered, leave open which row the entry is (features/stored-texts.js recordedRows). In the usual case it is the one recorded, alone, and nothing is loaded or asked. */
+const namesAnother = (recorded, found) => !!recorded && ((!!recorded.id && !(found.length === 1 && bareId(found[0]) === bareId(recorded.id))) || found.some((id) => recorded.others.some((o) => bareId(o.id) === bareId(id))));
 
 /**
  * `spec` annotated with the hash of each page's source, as the baseline records it. What a page's `__contentSha` says is "the source an apply SENT", and the build's Griffel check judges a

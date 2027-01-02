@@ -87,9 +87,8 @@ async function findPinnedDashboard(sdk, pin) {
  * The dashboards the entry `name` of a spec is, as `[{ id, name }]`: what has its name (findDashboardsByName), or the one the last build from this folder
  * recorded for it (`recorded`, state/deployed-baseline.js recordedFor). A name is one text per language and is compared in the signed-in user's, so a dashboard
  * somebody named in that language was not found, a second one was made, and the app's navigation moved to it.
- *   - Nothing has the name: the recorded one, whatever it is called now. A build does not rename a dashboard, so it is used under that name.
- *   - Another one has the name: the recorded one where it still has it in some language (features/stored-texts.js recordedRows), else that other one, as before.
- *   - One recorded for another entry of the spec is never this one.
+ *   - The recorded one, as long as it is there, however many have the name and whatever it is called now. A build does not rename a dashboard, so it is used as it is.
+ *   - Without one, what has the name, but none that is recorded under another name (recordedFor `others`).
  * In the usual case the name finds the recorded one alone, and nothing more is asked (`recordedElsewhere`). Shared by build, verify and teardown, so all three bind the same dashboard.
  */
 async function findOwnDashboards(sdk, name, recorded) {
@@ -97,19 +96,17 @@ async function findOwnDashboards(sdk, name, recorded) {
   return recordedElsewhere(recorded, named) ? withRecorded(sdk, name, recorded, named) : named;
 }
 const bare = (id) => String(id).replace(/[{}]/g, '').toLowerCase();
-/** Whether what the name found (`named`) leaves open which dashboard the entry is: the recorded one is not among it, or another entry's is. */
-const recordedElsewhere = (recorded, named) => !!recorded && ((!!recorded.id && !named.some((d) => bare(d.id) === bare(recorded.id))) || named.some((d) => recorded.others.some((o) => bare(o.id) === bare(d.id))));
+/** Whether what the name found (`named`) leaves open which dashboard the entry is: it is not the recorded one alone, or one that is recorded under another name is among it. */
+const recordedElsewhere = (recorded, named) => !!recorded && ((!!recorded.id && !(named.length === 1 && bare(named[0].id) === bare(recorded.id))) || named.some((d) => recorded.others.some((o) => bare(o.id) === bare(d.id))));
 
 /** findOwnDashboards where recordedElsewhere says so. */
 async function withRecorded(sdk, name, recorded, named) {
-  const found = named.filter((d) => !recorded.others.some((o) => bare(o.id) === bare(d.id)));
-  if (!recorded.id || found.some((d) => bare(d.id) === bare(recorded.id))) return found;
-  if (found.length) {
-    const [id] = await require('../stored-texts.js').recordedRows(sdk, { kind: 'dashboard', name, type: 0 }, found.map((d) => d.id), { id: recorded.id, others: [] });
-    return bare(id) === bare(recorded.id) ? [{ id: recorded.id, name }] : found;
-  }
-  const row = await findPinnedDashboard(sdk, recorded.id);
-  return row ? [row] : [];
+  const is = (id) => (d) => bare(d.id) === bare(id);
+  const own = recorded.id && (named.find(is(recorded.id)) || await findPinnedDashboard(sdk, recorded.id));
+  if (own) return [own];
+  const ids = named.map((d) => d.id);
+  const left = recorded.others.some((o) => named.some(is(o.id))) ? await require('../stored-texts.js').recordedRows(sdk, { kind: 'dashboard', name, type: 0 }, ids, { others: recorded.others }) : ids;
+  return left.map((id) => named.find(is(id)) || { id, name });
 }
 
 /**
