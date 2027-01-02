@@ -7,6 +7,7 @@ const path = require('node:path');
 const test = require('node:test');
 const { isUtf8 } = require('node:buffer');
 const { COMMANDS, measure } = require('../helpers/memory-budget.js');
+const { steadyPeak } = require('../helpers/steady-peak.js');
 const { manyPages } = require('../helpers/many-pages.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { RELEASES, releaseRoot } = require('../helpers/downgrade-release.js');
@@ -380,10 +381,11 @@ for (const row of [SMALL, VERIFY]) {
   });
 }
 
-async function measureRow(row, root, { plugin, budget, traceGc, countModules } = {}) {
+async function measureRow(row, root, { plugin, budget, traceGc, countModules, nodeFlags } = {}) {
   const result = await measure({
     command: row.command, input: row.input, plugin, budget, traceGc, root,
     answer: row.paged ? downloadAnswer(true).answer : null,
+    ...(nodeFlags ? { nodeFlags } : {}),
     ...(countModules ? { ...moduleCapture, inspect: ({ run }) => moduleCounts(run)[0] } : {}),
   });
   return countModules ? { ...result, modules: result.inspected } : result;
@@ -460,14 +462,22 @@ async function smallest(row, root, requests) {
   });
 }
 
-// `margin`: how many MiB above the release's median peak this checkout's may be (cli/dispatcher-freeze.test.js PLAN_GATE says why there is
+// `margin`: how many MiB above the release's peak this checkout's may be (cli/dispatcher-freeze.test.js PLAN_GATE says why there is
 // one). Over 30 runs of one tree on Node 26 a download's peak differed by 1.2 MiB and a verify's by 0.6; 2.31.0 went 17 and 3 below 2.30.0.
+// What is compared is steadyPeak, the second lowest of seven, never the median: a download's runs fall into two groups, 28.6 to 30.1 MiB and 33.1 to 33.2, and nothing lies between them. In the high one a scavenge comes just
+// before the mark-compact instead of after it, so one fewer follows, and the run ends with 9.9 MiB nobody has collected instead of 5.5 to 6.8; what the last scavenge left is the same. Measured over 69 runs of 2.32.0 and
+// 69 of 2.31.1 (high: 3 and 4; on four processors 3 and 1 of 22): a median of five was high about once in fifty jobs, with nothing grown. Six high runs of seven are less than one in ten thousand.
+const SAMPLES_PER_ROW = 7;
+const HELD = 48;
+const peaksOf = (runs) => runs.map((run) => run.peakMiB);
+const grewBeyond = (current, release, margin) => steadyPeak(peaksOf(current)) > steadyPeak(peaksOf(release)) + margin;
 for (const [row, peak, rung, requests, margin] of [[SMALL, 32, 28, 58, 3], [VERIFY, 25, 20, 9, 2]]) {
   test(`download floors quiet: ${row.command} small`, { skip: !QUIET, timeout: TIMEOUT }, async (t) => {
     assert.ok(RELEASE, `model-apps ${RELEASES[0].version} is not here to compare with: fetch its commit (${RELEASES[0].commit}) or name its plugins/model-apps folder in DOWNLOAD_FLOORS_RELEASE_PLUGIN`);
     const root = makeTempDir('df-');
-    const { current, control, runs } = await defaultHeap(row, root, RELEASE);
+    const { current, control, runs, controlRuns } = await defaultHeap(row, root, RELEASE, { trials: SAMPLES_PER_ROW });
     t.diagnostic(JSON.stringify({ current, release: control }));
+    t.diagnostic(`peak MiB of each run: ${peaksOf(runs).join('; ')} (second lowest ${steadyPeak(peaksOf(runs))}); release: ${peaksOf(controlRuns).join('; ')} (second lowest ${steadyPeak(peaksOf(controlRuns))})`);
     for (const run of runs) {
       assert.equal(run.requests, requests);
       assert.equal(run.writes, 0);
@@ -478,12 +488,34 @@ for (const [row, peak, rung, requests, margin] of [[SMALL, 32, 28, 58, 3], [VERI
     for (const [, smallestMiB] of rungs) t.diagnostic(`smallest passing MiB: ${smallestMiB === Infinity ? '>64' : smallestMiB}`);
     await ceilings(t, [
       ['absolute peak MiB', current.peakMiB, peak],
-      [`peak MiB within ${margin} of the release's`, current.peakMiB, control.peakMiB + margin],
+      [`peak MiB within ${margin} of the release's`, steadyPeak(peaksOf(runs)), steadyPeak(peaksOf(controlRuns)) + margin],
       ['wall seconds no slower than release', current.seconds, control.seconds],
       ...rungs,
     ]);
+    if (row !== SMALL) return;
+    // The comparison is worth nothing if it misses what it is for. The same command, holding 3 MiB more from its start to its end, must fail it.
+    await t.test(`a growth of ${margin} MiB would fail it`, async () => {
+      const plant = path.join(root, 'holds-more.js');
+      // `HELD` arrays of 8,192 numbers that are no small integers, 8 bytes each: 3.0 MiB of the JS heap after a full collection, measured.
+      fs.writeFileSync(plant, 'globalThis.heldForTheMeasure = Array.from({ length: HELD }, () => new Array(8192).fill(0.5));'.replace('HELD', String(HELD)));
+      const grown = [];
+      for (let i = 0; i < SAMPLES_PER_ROW; i += 1) grown.push(await measureRow(row, root, { traceGc: true, nodeFlags: ['--require', plant] }));
+      for (const run of grown) success(run);
+      t.diagnostic(`peak MiB of each run that holds ${margin} MiB more: ${peaksOf(grown).join('; ')} (second lowest ${steadyPeak(peaksOf(grown))})`);
+      assert.ok(grewBeyond(grown, controlRuns, margin));
+    });
   });
 }
+
+test('the peak comparison of a download: the high group decides nothing, and a growth of 3 MiB fails it in either group', () => {
+  const of = (...peaks) => peaks.map((peakMiB) => ({ peakMiB }));
+  const release = of(28.7, 28.8, 29.6, 28.7, 33.1, 28.9, 28.8);
+  const high = of(33.2, 29.8, 33.2, 33.2, 28.8, 33.1, 29.7); // four of seven: the median is high
+  assert.equal(grewBeyond(high, release, 3), false);
+  assert.equal(grewBeyond(high.map(({ peakMiB }) => ({ peakMiB: peakMiB + 3 })), release, 3), true);
+  assert.equal(grewBeyond(of(29.8, 29.8, 29.7, 29.8, 30, 30, 20), release, 3), false, 'a run far too low');
+  assert.equal(grewBeyond(of(32.8, 32.8, 32.7, 32.8, 33, 33, 20), release, 3), true, 'nor does it hide a growth');
+});
 
 // Only add a capacity ceiling or a traffic comparison where that row has that reference measure.
 for (const row of [
