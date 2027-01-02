@@ -91,13 +91,61 @@ test('every integerFormat literal validates cleanly on an Integer column', () =>
   }
 });
 
-test('a limit Dataverse does not keep with the integerFormat is a warning that says what is stored, and one it keeps is none', () => {
-  const said = (change) => { const r = validateAppSpec(specWith([{ ...MINUTES, ...change }])); assert.deepStrictEqual(r.errors, []); return r.warnings.filter((w) => /will not be kept/.test(w)); };
-  for (const [change, kept] of [[{ integerFormat: 'Duration', minValue: -5 }, 'minValue -5 will not be kept: Dataverse stores 0 on'], [{ integerFormat: 'Locale', minValue: -1 }, 'stores 0 on'], [{ integerFormat: 'TimeZone', minValue: -1501 }, 'stores -1500 on'], [{ integerFormat: 'TimeZone', maxValue: 1501 }, 'maxValue 1501 will not be kept: Dataverse stores 1500 on']]) {
-    const list = said(change);
-    assert.ok(list.length === 1 && list[0].includes(kept) && list[0].includes('new_minutes'), JSON.stringify(list));
+// Each pair as it was measured live: what was sent for a new column, and what Dataverse stored, answering success. A limit the spec leaves out is sent as the lowest or highest
+// whole number (the SDK's create, below), so the pairs with one of those stand for a spec with one limit.
+const LOWEST = -2147483648;
+const HIGHEST = 2147483647;
+const MEASURED = [
+  ['Duration', -5, 100, 0, 100], ['Duration', -5, -1, 0, HIGHEST], ['Duration', -10, -5, 0, HIGHEST], ['Duration', 5, 100, 5, 100], ['Duration', 0, HIGHEST, 0, HIGHEST],
+  ['Language', -1, 100, 0, HIGHEST], ['Language', 0, 100, 0, HIGHEST], ['Language', 5, 100, 0, HIGHEST], ['Language', LOWEST, 100, 0, HIGHEST], ['Language', 5, HIGHEST, 0, HIGHEST], ['Language', LOWEST, HIGHEST, 0, HIGHEST],
+  ['Locale', -1, 100, 0, HIGHEST], ['Locale', 0, 100, 0, HIGHEST], ['Locale', 5, 100, 0, HIGHEST], ['Locale', LOWEST, 100, 0, HIGHEST], ['Locale', LOWEST, HIGHEST, 0, HIGHEST],
+  ['TimeZone', -2000, 2000, -1500, 1500], ['TimeZone', -2000, -1800, -1500, 1500], ['TimeZone', 2000, 3000, 2000, 1500], ['TimeZone', LOWEST, HIGHEST, -1500, 1500], ['TimeZone', -720, 840, -720, 840], ['TimeZone', -1500, 100, -1500, 100],
+  ['None', -5, 100, -5, 100], ['None', -10, -5, -10, -5],
+];
+const limitsSaid = (change) => { const r = validateAppSpec(specWith([{ ...MINUTES, ...change }])); assert.deepStrictEqual(r.errors, []); return r.warnings.filter((w) => /will not be kept|no value to enter/.test(w)); };
+// The spec each way of the message leads to, read from the message itself.
+function waysOf(line, change) {
+  const { integerFormat, ...plain } = change;
+  const use = /\. Use minValue (-?\d+) and maxValue (-?\d+), or leave integerFormat out/.exec(line);
+  assert.ok(use || /\. Leave minValue and maxValue out, or leave integerFormat out/.test(line), line);
+  return [use ? { integerFormat, minValue: Number(use[1]), maxValue: Number(use[2]) } : { integerFormat }, plain];
+}
+
+for (const [integerFormat, min, max, storedMin, storedMax] of MEASURED) {
+  test(`limits ${min} to ${max} on ${integerFormat}, stored as ${storedMin} to ${storedMax}: the check says so where they differ, and each way it names is kept`, () => {
+    // Both limits written, and the same with a limit left out that is sent as the lowest or highest number.
+    const specs = [{ integerFormat, minValue: min, maxValue: max }];
+    if (min === LOWEST || max === HIGHEST) specs.push({ integerFormat, ...(min === LOWEST ? {} : { minValue: min }), ...(max === HIGHEST ? {} : { maxValue: max }) });
+    for (const change of specs) {
+      const given = [change.minValue, change.maxValue];
+      const differs = [[0, storedMin], [1, storedMax]].filter(([end, stored]) => given[end] !== undefined && given[end] !== stored);
+      const said = limitsSaid(change);
+      assert.equal(said.length, differs.length ? 1 : 0, JSON.stringify([change, said]));
+      if (!said.length) continue;
+      for (const [end] of differs) assert.ok(said[0].includes(`${['minValue', 'maxValue'][end]} ${given[end]}`), said[0]);
+      assert.match(said[0], ['Language', 'Locale'].includes(integerFormat) ? /Dataverse keeps no limits on a column/ : new RegExp(`Dataverse stores ${storedMin} to ${storedMax} on a column`));
+      assert.match(said[0], /new_minutes.* Leaving it out helps only for a column that is not created yet: one that is there keeps its format and its limits$/);
+      for (const way of waysOf(said[0], change)) {
+        assert.deepStrictEqual(limitsSaid(way), [], 'silent');
+        assert.ok(!(way.minValue > way.maxValue), `refused as reversed: ${JSON.stringify(way)}`);
+      }
+    }
+  });
+}
+
+test('one limit alone is judged beside what is sent for the other: a maximum below the lowest is replaced, a minimum above the highest leaves no value', () => {
+  for (const [change, words] of [
+    [{ integerFormat: 'Duration', maxValue: -5 }, /: maxValue -5 will not be kept: Dataverse stores 0 to 2147483647 on .*Use minValue 0 and maxValue 2147483647,/],
+    [{ integerFormat: 'Duration', minValue: -5 }, /: minValue -5 will not be kept: Dataverse stores 0 to 2147483647 on /],
+    [{ integerFormat: 'TimeZone', minValue: 1600 }, /: minValue 1600 leaves no value to enter: Dataverse stores 1600 to 1500 on .*Use minValue -1500 and maxValue 1500,/],
+    [{ integerFormat: 'TimeZone', maxValue: 1501 }, /: maxValue 1501 will not be kept: Dataverse stores -1500 to 1500 on /],
+  ]) {
+    const said = limitsSaid(change);
+    assert.equal(said.length, 1);
+    assert.match(said[0], words);
+    for (const way of waysOf(said[0], change)) assert.deepStrictEqual(limitsSaid(way), []);
   }
-  for (const change of [{ minValue: -5 }, { integerFormat: 'None', minValue: -5 }, { integerFormat: 'Duration', minValue: 0, maxValue: 90 }, { integerFormat: 'Duration' }, { integerFormat: 'TimeZone', minValue: -1500, maxValue: 1500 }]) assert.deepStrictEqual(said(change), []);
+  for (const change of [{ minValue: -5 }, { integerFormat: 'Duration' }, { integerFormat: 'Language' }, { integerFormat: 'Duration', maxValue: 90 }, { integerFormat: 'TimeZone', maxValue: 840 }]) assert.deepStrictEqual(limitsSaid(change), []);
 });
 
 test('omitting integerFormat is valid', () => {
@@ -424,6 +472,18 @@ test('REAL BUNDLE: createColumn sends Format for an explicit integerFormat', asy
     await r.sdk.createColumn('new_ticket', { schemaName: 'new_minutes', displayName: 'Minutes', type: 'integer', integerFormat: 'Duration' });
     const post = r.requests.find((x) => x.verb === 'post');
     assert.strictEqual(post.body.Format, 'Duration');
+  } finally {
+    r.cleanup();
+  }
+});
+
+// The check of the limits (limitWarnings) judges a limit the spec leaves out as the one sent here.
+test('REAL BUNDLE: createColumn sends a whole number\'s limit that is left out as the lowest or highest there is', async () => {
+  const r = realSdk();
+  try {
+    await r.sdk.createColumn('new_ticket', { schemaName: 'new_minutes', displayName: 'Minutes', type: 'integer', integerFormat: 'Duration', maxValue: -5 });
+    await r.sdk.createColumn('new_ticket', { schemaName: 'new_offset', displayName: 'Offset', type: 'integer', integerFormat: 'TimeZone', minValue: 1600 });
+    assert.deepStrictEqual(r.requests.filter((x) => x.verb === 'post').map(({ body }) => [body.MinValue, body.MaxValue]), [[LOWEST, -5], [1600, HIGHEST]]);
   } finally {
     r.cleanup();
   }

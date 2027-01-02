@@ -272,15 +272,34 @@ function validateFieldSecurityProfiles(spec, errors, warnings) {
   });
 }
 
-// What Dataverse keeps of a whole number's limits depends on its format: a create and an update that ask for more are answered with success, and the
-// nearest of these is stored (measured live: a Duration column asked for a minimum of -5 stores 0 both times; the others were asked for -2147483648
-// to 2147483647). So a limit outside them can not be had, and it is said where the spec is checked.
-const FORMAT_LIMITS = Object.freeze({ Duration: [0, 2147483647], Language: [0, 2147483647], Locale: [0, 2147483647], TimeZone: [-1500, 1500] });
+// What Dataverse keeps of a whole number's limits depends on its format, and it answers success whatever it keeps (measured live, asked -> stored):
+//   Language, Locale   5..100 -> 0..2147483647     no limits at all: these two whatever is asked for
+//   Duration           -5..100 -> 0..100           a minimum below the format's own becomes that
+//                      -10..-5 -> 0..2147483647    and a maximum below that minimum becomes the format's highest
+//   TimeZone           -2000..2000 -> -1500..1500, -2000..-1800 -> -1500..1500
+//                      2000..3000 -> 2000..1500    a minimum above the highest stays, and no value is left
+// A limit the spec leaves out is sent as the lowest or highest whole number there is (the SDK's create), so a maximum below 0 alone is replaced, too. Two limits the wrong way
+// round are refused ("Min/max values are reversed"), so what is advised here always names both.
+const WHOLE = [-2147483648, 2147483647];
+const KEEPS_NO_LIMITS = new Set(['Language', 'Locale']);
+const FORMAT_LIMITS = Object.freeze({ Duration: [0, WHOLE[1]], Language: [0, WHOLE[1]], Locale: [0, WHOLE[1]], TimeZone: [-1500, 1500] });
 function limitWarnings(c, at) {
   if (c.type !== 'Integer' || typeof c.integerFormat !== 'string' || !has(FORMAT_LIMITS, c.integerFormat)) return [];
+  const given = ['minValue', 'maxValue'].map((name) => (typeof c[name] === 'number' ? c[name] : undefined));
   const [least, most] = FORMAT_LIMITS[c.integerFormat];
-  const says = (name, kept) => `${at}: ${name} ${c[name]} will not be kept: Dataverse stores ${kept} on a column with integerFormat '${c.integerFormat}'. Use ${kept}, or leave integerFormat out`;
-  return [...(typeof c.minValue === 'number' && c.minValue < least ? [says('minValue', least)] : []), ...(typeof c.maxValue === 'number' && c.maxValue > most ? [says('maxValue', most)] : [])];
+  const [min, max] = given.map((value, end) => (value === undefined ? WHOLE[end] : value));
+  if (min > max) return []; // refused, whatever the format
+  const none = KEEPS_NO_LIMITS.has(c.integerFormat);
+  const stored = none ? [least, most] : [Math.max(min, least), max < least ? most : Math.min(max, most)];
+  const named = (values, ends = [0, 1]) => ends.map((end) => `${['minValue', 'maxValue'][end]} ${values[end]}`).join(' and ');
+  const lost = [0, 1].filter((end) => given[end] !== undefined && given[end] !== stored[end]);
+  const empty = stored[0] > stored[1];
+  if (!lost.length && !empty) return [];
+  const on = `on a column with integerFormat '${c.integerFormat}'`;
+  const what = empty ? `${named(given, [0, 1].filter((end) => given[end] !== undefined))} leave${given[1] === undefined ? 's' : ''} no value to enter: Dataverse stores ${stored[0]} to ${stored[1]} ${on}`
+    : `${named(given, lost)} will not be kept: Dataverse ${none ? 'keeps no limits' : `stores ${stored[0]} to ${stored[1]}`} ${on}`;
+  const use = none ? 'Leave minValue and maxValue out' : `Use ${named(empty ? [least, most] : stored)}`;
+  return [`${at}: ${what}. ${use}, or leave integerFormat out for a plain number with these limits. Leaving it out helps only for a column that is not created yet: one that is there keeps its format and its limits`];
 }
 
 // The second argument (`{ profile }`) is the shared helper signature; this contract applies the same rules to every spec profile.

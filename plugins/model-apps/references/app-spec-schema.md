@@ -610,8 +610,8 @@ required`.
   `"recommended"` / `false`; Text/Memo → `maxLength`; Text →
   `format` (`Text`/`Email`/`Url`/`Phone`); numeric → `minValue`/`maxValue`/`precision`;
   Integer → also `integerFormat` (`None`/`Duration`/`TimeZone`/`Language`/`Locale` — e.g. render a
-  raw minute count as a Duration picker instead of a plain number. Dataverse keeps no `minValue` below 0 with
-  `Duration`, `Language` or `Locale`, and only -1500 to 1500 with `TimeZone`; the check warns); DateTime → `dateFormat`
+  raw minute count as a Duration picker instead of a plain number. Dataverse keeps no limits
+  with `Language` or `Locale`, none below 0 with `Duration`, and only -1500 to 1500 with `TimeZone`; the check warns and says what is stored); DateTime → `dateFormat`
   (`DateOnly`/`DateAndTime`) and `dateTimeBehavior` (`UserLocal`/`DateOnly`/`TimeZoneIndependent`);
   any type but Customer → `isSecured`; Choice/MultiChoice `options[]` items → a label or
   `{ "value", "label" }` (the last three: see *Conditional features* below); Boolean →
