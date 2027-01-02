@@ -1259,7 +1259,9 @@ Requires `minimumPluginVersion: "2.21.0"`. A rule without `reconcile` builds exa
   and only then activated (when its `status` is `Active`). The activation carries the version of that
   read, and Dataverse enforces it: if the rule was changed in Maker after the build read it, the build
   does not activate it and stops. A repeated create of the same rule is answered by Dataverse without a
-  duplicate, so a create whose answer was lost is proved by reading it, never sent twice.
+  duplicate, so a create whose answer was lost is proved by reading it, never sent twice. A create that
+  Dataverse refused because too many requests came did not start: the build waits as long as it is asked,
+  within its five minutes, and sends the same one again. Where the wait is longer, run the build again later.
 - **A lost state change.** An activation, or a change to the Draft the spec declares, whose answer was
   lost is never sent again either: while the rule is not in that state, every rerun stops
   `managed-settlement-pending`. Set the rule to that state in Maker yourself (activate it, or set it

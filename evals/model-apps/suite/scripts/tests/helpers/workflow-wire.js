@@ -144,7 +144,7 @@ function createWorkflowWire({ enforceIfMatch = true, renumberSteps = true } = {}
       const [{ answer }] = scripted.splice(at, 1);
       if (!answer.unapplied) apply(entry.method, p, body, entry.headers, url.search);
       if (answer.error) return { error: answer.error, code: answer.code || 'ECONNRESET' };
-      return json(answer.statusCode, answer.body);
+      return json(answer.statusCode, answer.body, answer.headers);
     }
     return apply(entry.method, p, body, entry.headers, url.search);
   }

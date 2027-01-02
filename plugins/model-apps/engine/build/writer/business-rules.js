@@ -350,7 +350,7 @@ async function businessRulesPhase(callInputs, attemptState) {
             // #796: the rule's table when this invocation created it, so an identity read that meets the table's metadata-cache lag
             // is read again in place within the build's one retry allowance (`retryFreshRead`) rather than stopping it.
             freshTable: createdTables.has(String(rule.entity).toLowerCase()) ? String(rule.entity).toLowerCase() : null,
-            retryFreshRead,
+            retryFreshRead, waitRefused: attemptState.waitRefused,
           }, bound ? boundRunner(bound, 'provision') : undefined);
         } catch (err) {
           // Every stop of a declared rule is final for this run - a refusal (workflow-edit-refused, rule-drift, ...) or a held

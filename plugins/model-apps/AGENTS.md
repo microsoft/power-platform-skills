@@ -3593,7 +3593,10 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   every declared rule with zero writes and the same one warning as the legacy path, except after a declared
   rule was created in the same run (`business-rule-unavailable-after-create`, a halt). Only a create this run
   sent and saw answered counts: an adopted rule, or one an earlier run created and this run only proved, does
-  not. The skip never covers a declared rule whose stored attempt has a write that may have been sent: that
+  not. A create that Dataverse refuses because too many requests came (429 with a service protection code and a wait) did not start: its effect is
+  noted unsent, the wait comes out of the run's throttle budget, and the same create is sent again under the same id, for a flow too
+  (`engine/features/process-flows/service-waits.js` `sendCreate`). A wait that does not fit ends the run, and the next one sends it. Any other 429, a 5xx
+  or a lost answer leaves the effect uncertain: proved by reading, never sent again. The skip never covers a declared rule whose stored attempt has a write that may have been sent: that
   rule keeps the run incomplete (`managed-not-settled`), nothing is sent for it and its attempt is kept. A
   stored rule attempt whose declaration left the spec keeps the run incomplete (`managed-not-settled`) while
   any of its effects may have been sent (`holdRemovedWorkflowAttempts`): the legacy path neither reads nor

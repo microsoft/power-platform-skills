@@ -444,7 +444,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // engine/teardown/rule-delete.js, the re-send of a rule's delete, beside the rest of the teardown - no stable-identity module.
 // 817 with engine/features/process-flows/busy-switch.js, the wait for a busy service where a rule is switched on: a lazy edge, taken only after such an answer -
 // no stable-identity module.
-const TODAYS_ROUTE = { modules: 817, sha256: '8fc7f6666af3b721d388447d897502f22cf5ce0740aac05247cb1ded11c55e64' };
+// 818 with engine/features/process-flows/service-waits.js, the waits that one shares with the refused create of a declared rule or flow: a lazy edge, taken only
+// for such a create or after a busy answer - no stable-identity module.
+const TODAYS_ROUTE = { modules: 818, sha256: '9c1b0841293273687e08fa8d73bd67de5ff9937146862bbad657b4a6ac646b7b' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

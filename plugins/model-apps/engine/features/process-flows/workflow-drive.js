@@ -193,9 +193,10 @@ function createCopyGuard({ sdk, artifact, label, noun }) {
  *                        through the child it hands `fn`. Omitted (today's route), every write runs as it always has.
  *   onStateSent          told `(state)` when a state change THIS call sent, held to a row version, was answered as made; not for one found
  *                        made, proved by reading, or left without an answer. Omitted: nobody asks
+ *   waitRefused          takes the wait the service asked for after it refused the create (service-waits.js waitOut). Omitted: the next run sends it
  *   claimed              the settlement runs on the lease's bound runner: a write leaves only inside a claimed apply (within)
  */
-function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = null, family, key, label, noun, driftCode, conditionalEdits = false, editRefusedRemedy = '', effect: openEffect = null, claimed = false, onStateSent = null }) {
+function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = null, family, key, label, noun, driftCode, conditionalEdits = false, editRefusedRemedy = '', effect: openEffect = null, claimed = false, onStateSent = null, waitRefused = null }) {
   if (openEffect !== null && typeof openEffect !== 'function') throw new TypeError('createWorkflowDriver: a workflow port\'s effect must be a function');
   // The contract's own check of the port is that `ops.workflow.effect` is a function; the port is made once, so every
   // fresh record of this driver is handed the same one.
@@ -348,6 +349,8 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
       return err;
     }
   }
+  // Send the attempt's own create, again where the service proves that it did not start it (service-waits.js), within what `waitRefused` allows.
+  const sendCreate = (...given) => require('./service-waits.js').sendCreate({ sendOnce, effectOf, noteNoStart, sdk, label, noun, waitRefused }, ...given);
   // A write the server refused before it started: its effect may be sent again under its own record.
   function noteNoStart(effect) {
     if (effect.state === 'dispatching' || effect.state === 'unconfirmed') writer().noteEffectOutcome(effect.token, 'definite-no-start');
@@ -515,7 +518,7 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
     }, { observedState: ACTIVE, observedVersion: live.version });
   }
 
-  return { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer };
+  return { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, sendCreate, noteNoStart, driveState, activateOwnCreate, refuseRecordedEdits, within, writer };
 }
 
 // On the engine route the state change addresses its row by this URL, and it is checked before the settlement's first write:

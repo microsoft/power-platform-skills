@@ -12,7 +12,8 @@
 // switched on. What a caller without a condition leaves open is the time of its first request, as ever.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
 // Loaded only once such an answer came.
-const { retryAfterMs, throttleBackoffMs } = require('../../transport/http-client.js');
+const { retryAfterMs } = require('../../transport/http-client.js');
+const { waitOut } = require('./service-waits.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { GRANT_ONCE } = require('../../transport/answer-evidence.js');
 const { CHANGED_MEANWHILE } = require('../../transport/write-outcome.js');
@@ -50,18 +51,11 @@ async function switchLater(answer, args, send, { session, slots = [], throttle, 
   const waitFor = async (busy) => {
     const at = lag.now();
     const asked = retryAfterMs(busy.headers, at, Infinity, (text) => { const date = parseHttpDate(text, { now: at }); return date.kind === 'time' ? date.ms : NaN; });
-    const wait = Math.max(throttleBackoffMs(attempt, lag.random), asked);
-    attempt += 1;
-    if (!throttle.fits(wait, at)) {
-      throttle.decline({ askedMs: asked, waitMs: wait });
-      return 'refused';
-    }
-    const added = throttle.spend(wait, at);
     // The first wait is said however short it is: whoever ends the command meanwhile then knows where it stood.
-    const line = `Dataverse was busy when a business rule or a process flow was to be switched ${onOrOff} (HTTP ${busy.status}); waiting ${Math.ceil(wait / 1000)} s before doing it again (${throttle.note()})`;
-    if (attempt === 1 && wait >= 1000 && typeof warn === 'function') warn(`${line}. If you end the command now, the rule or flow stays as it is, and the same command goes on from there.`);
-    else throttle.announce(line, added);
-    return (await throttle.wait(clock, wait)) ? 'cancelled' : 'over';
+    return waitOut({
+      askedMs: asked, attempt: attempt++, first: 'If you end the command now, the rule or flow stays as it is, and the same command goes on from there.',
+      line: (seconds) => `Dataverse was busy when a business rule or a process flow was to be switched ${onOrOff} (HTTP ${busy.status}); waiting ${seconds} s before doing it again`,
+    }, { throttle, warn, clock, lag });
   };
   if (version === undefined) {
     // Asked once: a version read after a wait could be that of somebody's new draft.

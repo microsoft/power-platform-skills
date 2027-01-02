@@ -439,7 +439,7 @@ function wholeBodyErrors(flow, view) {
  *   what security-role grants and the app's components must use.
  */
 async function settleBpf(hands, input, runFeature = null) {
-  const { flow, sdk, store, catalog, approvals = null, opts = {}, halt, phase = 'business-process-flows', barrier, httpClient = null, instanceUrl = null, sendObserver = null, freshTable = null, retryFreshRead = null, workflowEffect = null, onActivated = null } = input || {};
+  const { flow, sdk, store, catalog, approvals = null, opts = {}, halt, phase = 'business-process-flows', barrier, httpClient = null, instanceUrl = null, sendObserver = null, freshTable = null, retryFreshRead = null, waitRefused = null, workflowEffect = null, onActivated = null } = input || {};
   const ensureMembership = (input && input.ensureMembership) || (async () => {});
   if (!isDeclaredBpf(flow)) throw coded(CODES.notSettled, 'settleDeclaredBpf takes a flow with reconcile: "declared"');
   if (!store || typeof store.snapshot !== 'function') throw coded(CODES.notSettled, 'settleDeclaredBpf needs the managed binding store');
@@ -455,9 +455,9 @@ async function settleBpf(hands, input, runFeature = null) {
     kind, key: k, id, intentSha256: declarationSha256, origin, ...(parentKey ? { parentKey } : {}),
   });
   const run = { token: null, committed: null };
-  const { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = (0, hands.createWorkflowDriver)({ // called bare, as the released module called it
+  const { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, sendCreate, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = (0, hands.createWorkflowDriver)({ // called bare, as the released module called it
     store, sdk, httpClient, instanceUrl, family: FAMILY, key, label, noun: 'process flow', driftCode: 'bpf-drift',
-    conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY, effect: workflowEffect, claimed: Boolean(runFeature),
+    conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY, effect: workflowEffect, claimed: Boolean(runFeature), waitRefused,
     ...(onActivated ? { onStateSent: (state) => { if (state === ACTIVE) onActivated(); } } : {}),
   });
   // The local SDK copy is checked before anything reads over it, reseeds or deletes it (an unsent edit stops the build).
@@ -668,9 +668,9 @@ async function settleBpf(hands, input, runFeature = null) {
     if (!create || create.state === 'definitely-unsent') {
       const s = staged || await stageCreate(id, createMap().map);
       if (create && create.desiredSha256 !== s.desiredSha256) throw coded(CODES.pending, `${label}: the create waiting to be sent was made from another declaration; restore it to finish`);
-      failure = await sendOnce(token, create, {
+      failure = await sendCreate(token, create, {
         rowId: id, effect: 'create', request: { method: 'POST', shape: 'bpf-create' }, desiredSha256: s.desiredSha256, desiredState: null, expectedVersion: null,
-      }, (w, view) => (w ? w.provision : view(sdk)).pushPrepared(s.prep));
+      }, s.prep, async () => (await prepared(id, s.desiredStatus, 'create')).prep);
       if (!failure) writer().noteSaved(token, { proof: null, acknowledgedRoot: true, phase: 'state-pending' });
     }
     return finishCreate(token, id, failure);
