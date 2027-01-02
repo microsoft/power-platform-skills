@@ -670,8 +670,9 @@ test('killProcessTree ends a real POSIX child and the grandchild it started, thr
     const r = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' });
     return r.status === 0 && !/^\s*Z/.test(r.stdout);
   };
+  const dir = scratch('process-runner-posix-tree-');
   const script = "const { spawn } = require('node:child_process');"
-    + "const g = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });"
+    + `const g = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)', ${JSON.stringify(dir)}], { stdio: 'ignore' });`
     + "process.stdout.write(g.pid + '\\n'); setTimeout(() => {}, 60000);";
   const child = spawn(process.execPath, ['-e', script], { stdio: ['ignore', 'pipe', 'ignore'] });
   let grandchild = 0;
@@ -688,7 +689,7 @@ test('killProcessTree ends a real POSIX child and the grandchild it started, thr
     assert.ok(!running(grandchild), 'the grandchild was ended with the child');
   } finally {
     try { child.kill('SIGKILL'); } catch { /* already gone */ }
-    endIfStill(grandchild, 'setTimeout(() => {}, 60000)');
+    endIfStill(grandchild, dir);
   }
 });
 
@@ -740,8 +741,9 @@ test('spawnResultTree ends a call that outlasts its timeout: the process is gone
 });
 
 test('spawnResultTree ends a call that writes past maxBuffer, as spawnSync reports it — ENOBUFS — with the process gone', async () => {
+  const dir = scratch('process-runner-max-buffer-');
   const script = "process.stderr.write(String(process.pid) + '\\n'); const chunk = 'x'.repeat(65536); setInterval(() => process.stdout.write(chunk), 5);";
-  const result = await runner.spawnResultTree(NODE_NAME, ['-e', script], { timeout: 60000, maxBuffer: 100000 }, { env: nodeEnv() });
+  const result = await runner.spawnResultTree(NODE_NAME, ['-e', script, dir], { timeout: 60000, maxBuffer: 100000 }, { env: nodeEnv() });
   const pid = Number(result.stderr.split('\n')[0]);
   try {
     assert.deepStrictEqual([result.status, result.error && result.error.code], [null, 'ENOBUFS']);
@@ -749,7 +751,7 @@ test('spawnResultTree ends a call that writes past maxBuffer, as spawnSync repor
     assert.strictEqual(await goneWithin(pid, 10000), true, 'the process that was flooding the pipe is no longer running');
     assert.strictEqual(result.error.containment, 'confirmed');
   } finally {
-    endIfStill(pid, script);
+    endIfStill(pid, dir);
   }
 });
 
@@ -908,14 +910,17 @@ test('execFileAsync with `tree` answers in execFile\'s shape — the output, an 
   const missing = await new Promise((resolve) => runner.execFileAsync('no-such-program-anywhere', [], { encoding: 'utf8', timeout: 30000 }, (error) => resolve(error), { env, tree: true }));
   assert.strictEqual(missing && missing.code, 'ENOENT', 'a program that is not on PATH reads as missing (host/cli-failure.js)');
   const idle = "process.stdout.write(String(process.pid)); setTimeout(() => {}, 120000)";
-  const timedOut = await call(['-e', idle], { encoding: 'utf8', timeout: 1000 });
-  const ended = await call(['-e', idle], { encoding: 'utf8', timeout: 60000, end: 1000 });
+  const timeoutDir = scratch('process-runner-exec-timeout-');
+  const endedDir = scratch('process-runner-exec-end-');
+  const timedOut = await call(['-e', idle, timeoutDir], { encoding: 'utf8', timeout: 1000 });
+  const ended = await call(['-e', idle, endedDir], { encoding: 'utf8', timeout: 60000, end: 1000 });
   try {
     assert.strictEqual(timedOut.error.code, 'ETIMEDOUT', 'a timeout reads as one (host/cli-failure.js cliFailureKind)');
     assert.strictEqual(ended.error.code, 'ABORT_ERR', 'endCall ended the call, long before its timeout');
     for (const { stdout } of [timedOut, ended]) assert.strictEqual(await goneWithin(Number(stdout), 10000), true, 'the process is gone');
   } finally {
-    for (const { stdout } of [timedOut, ended]) endIfStill(Number(stdout), idle);
+    endIfStill(Number(timedOut.stdout), timeoutDir);
+    endIfStill(Number(ended.stdout), endedDir);
   }
   // Anything else — a ChildProcess, a test's stand-in — is ended through killProcessTree, as before: one that never started is only asked to die.
   const plain = fakeChild(undefined);
@@ -932,7 +937,8 @@ test('a tree call ends its process through the exported killProcessTree, on a ti
   runner.killProcessTree = function spy(child, ...rest) { seen.push(child && child.pid); return real.call(this, child, ...rest); };
   const idle = "process.stdout.write(String(process.pid)); setTimeout(() => {}, 120000)";
   const call = (options) => new Promise((resolve) => {
-    const handle = runner.execFileAsync(NODE_NAME, ['-e', idle], { encoding: 'utf8', ...options }, (error, stdout) => resolve({ error, stdout }), { env, tree: true });
+    const dir = scratch('process-runner-tree-spy-');
+    const handle = runner.execFileAsync(NODE_NAME, ['-e', idle, dir], { encoding: 'utf8', ...options }, (error, stdout) => resolve({ error, stdout, dir }), { env, tree: true });
     if (options.end) setTimeout(() => runner.endCall(handle), options.end);
   });
   let timedOut;
@@ -942,7 +948,7 @@ test('a tree call ends its process through the exported killProcessTree, on a ti
     ended = await call({ timeout: 60000, end: 1000 });
   } finally {
     runner.killProcessTree = real;
-    for (const r of [timedOut, ended]) if (r) endIfStill(Number(r.stdout), idle);
+    for (const r of [timedOut, ended]) if (r) endIfStill(Number(r.stdout), r.dir);
   }
   assert.deepStrictEqual([timedOut.error.code, ended.error.code], ['ETIMEDOUT', 'ABORT_ERR']);
   assert.deepStrictEqual(seen, [Number(timedOut.stdout), Number(ended.stdout)], 'one kill per call, each of that call\'s own process');

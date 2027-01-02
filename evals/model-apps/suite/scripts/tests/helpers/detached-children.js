@@ -125,7 +125,9 @@ function commandLineOf(pid) {
  * @returns {boolean} whether it was ended here
  */
 function endIfStill(pid, mark) {
-  if (!Number.isInteger(pid) || pid <= 0 || !alive(pid) || !commandLineOf(pid).includes(path.isAbsolute(mark) ? path.basename(mark) : mark)) return false;
+  if (!Number.isInteger(pid) || pid <= 0 || typeof mark !== 'string' || !mark) return false;
+  const witness = path.isAbsolute(mark) ? path.basename(mark) : mark;
+  if (!witness || !alive(pid) || !commandLineOf(pid).includes(witness)) return false;
   try { process.kill(pid, 'SIGKILL'); return true; } catch { return false; }
 }
 

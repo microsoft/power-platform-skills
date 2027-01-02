@@ -186,6 +186,7 @@ test('a process is ended by a pid a test was told only while it is still that pr
   try {
     await new Promise((resolve, reject) => other.once('spawn', resolve).once('error', reject));
     assert.strictEqual(endIfStill(other.pid, makeTempDir('cli-runner-told-')), false);
+    assert.strictEqual(endIfStill(other.pid, ''), false, 'an empty marker proves no ownership');
     assert.strictEqual(await Promise.race([ended, new Promise((resolve) => setTimeout(() => resolve('running'), 300))]), 'running');
     assert.strictEqual(endIfStill(other.pid, folder), true);
     assert.ok(await ended);

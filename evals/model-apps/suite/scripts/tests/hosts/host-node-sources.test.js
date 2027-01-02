@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { registerSourcesConformance, SOURCE_FILES } = require('../../../engine/tests/port-conformance/sources.js');
 const { checkSourceSnapshot } = require('../../../../../../plugins/model-apps/engine/ports/sources.js');
 const { createNodeSources } = require('../../../../../../plugins/model-apps/scripts/host/node/sources.js');
@@ -339,7 +339,7 @@ const racerSource = (dir, stop, before = '') => `
     const pages = path.join(dir, 'pages'), real = path.join(dir, 'pages-real');
     const kind = process.platform === 'win32' ? 'junction' : 'dir';
     const what = (name) => { try { const at = fs.lstatSync(name); return at.isSymbolicLink() ? 'a link' : at.isDirectory() ? 'a folder' : 'a file'; } catch (e) { return e.code; } };
-    let swaps = 0, answered = 0, stuck = '';
+    let swaps = 0, answered = 0, stuck = '', ready = false;
     ${before}
     while (!stuck && !fs.existsSync(stop)) {
       try { fs.renameSync(pages, real); } catch { continue; }
@@ -350,30 +350,46 @@ const racerSource = (dir, stop, before = '') => `
           if (fs.existsSync(stop)) { stuck = 'after ' + tries + ' tries to put the folder back: ' + e.syscall + ' answers ' + e.code + ', pages is ' + what(pages) + ', pages-real is ' + what(real); break; }
         }
       }
-      if (swaps === 1) process.stdout.write('ready\\n');
+      if (swaps && !ready) { ready = true; process.stdout.write('ready\\n'); }
     }
     if (stuck) process.stdout.write('stuck ' + stuck + '\\n');
     process.stdout.write('swaps ' + swaps + (answered ? ', put back ' + answered + ' times by a rename that answered an error' : '') + '\\n');
   `;
 const racing = () => { const dir = fresh(); return [dir, path.join(BASE, `stop-${path.basename(dir)}`)]; };
 const startRacer = (dir, stop, before) => {
-  const racer = require('node:child_process').spawn(process.execPath, ['-e', racerSource(dir, stop, before)], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const racer = spawn(process.execPath, ['-e', racerSource(dir, stop, before)], { stdio: ['ignore', 'pipe', 'inherit'] });
   let said = '';
-  const heard = [];
-  racer.stdout.on('data', (chunk) => { said += chunk; for (const wait of heard.splice(0)) wait(); });
-  const exited = new Promise((resolve) => { racer.on('exit', (code, signal) => resolve({ code, signal })); });
+  const heard = new Set();
+  const notify = () => { for (const wait of heard) wait(); };
+  racer.stdout.on('data', (chunk) => { said += chunk; notify(); });
+  let outcome;
+  let error;
+  racer.once('error', (err) => { error = err; });
+  // 'exit' can precede the final bytes on stdout. The diagnostic (and the swap count) need the drained pipe.
+  const closed = new Promise((resolve) => racer.once('close', (code, signal) => {
+    outcome = error ? { code, signal, error: error.message } : { code, signal };
+    notify();
+    resolve(outcome);
+  }));
   // Waits, at most `ms`, until the racer has said `what`.
-  const until = async (what, ms) => {
-    const end = Date.now() + ms;
-    while (!said.includes(what) && Date.now() < end) await new Promise((resolve) => { heard.push(resolve); setTimeout(resolve, 50); });
-    return said.includes(what);
-  };
+  const until = (what, ms) => new Promise((resolve) => {
+    const finish = () => { clearTimeout(timer); heard.delete(check); resolve(said.includes(what)); };
+    const check = () => { if (outcome || said.includes(what)) finish(); };
+    const timer = setTimeout(finish, ms);
+    heard.add(check);
+    check();
+  });
   // Tells the racer to stop. Bounded: one that does not is killed, and the case fails rather than hang. Answers how it ended, null when it was killed, and what it had said.
   const halt = async () => {
     fs.writeFileSync(stop, '');
-    const ended = await Promise.race([exited, new Promise((resolve) => { setTimeout(() => resolve(null), 20000); })]);
-    if (!ended) { racer.kill('SIGKILL'); await exited; }
-    return { ended, said };
+    let deadline;
+    try {
+      const ended = await Promise.race([closed, new Promise((resolve) => { deadline = setTimeout(() => resolve(null), 20000); })]);
+      if (!ended) { racer.kill('SIGKILL'); await closed; }
+      return { ended, said };
+    } finally {
+      clearTimeout(deadline);
+    }
   };
   return { until, halt };
 };
@@ -405,7 +421,7 @@ test('node sources: a real process swapping a folder for a link to outside the r
   } finally {
     ({ ended, said } = await halt());
   }
-  assert.ok(ended, `the racer stopped within 20 s of being told to; it looks at every turn and said nothing of being stuck (it said ${JSON.stringify(said)}), so its process did not run`);
+  assert.ok(ended, `the racer did not close within 20 s of being told to stop; output: ${JSON.stringify(said)}`);
   assert.doesNotMatch(said, /^stuck/m, 'the racer could always put the folder back');
   assert.deepEqual(ended, { code: 0, signal: null });
   const swaps = Number((said.match(/swaps (\d+)/) || [])[1]);
@@ -416,19 +432,30 @@ test('node sources: a real process swapping a folder for a link to outside the r
   assert.ok(sawLink, 'the folder was seen as a link while the racer ran');
 });
 
+test('the racer reports readiness once even if later links cannot be made', async () => {
+  const { until, halt } = startRacer(...racing(), `const link = fs.symlinkSync; let links = 0;
+    fs.symlinkSync = (...args) => { if (++links === 1) return link(...args);
+      if (links === 3) process.stdout.write('refused twice\\n');
+      throw Object.assign(new Error('link refused'), { code: 'EPERM' }); };`);
+  let result;
+  try { assert.ok(await until('refused twice', 20000)); } finally { result = await halt(); }
+  assert.deepEqual(result.ended, { code: 0, signal: null });
+  assert.match(result.said, /^ready\nrefused twice\nswaps 1\n$/);
+});
+
 // Off (the racer going on once the folder is back, or its look at the stop file while it is not): the first never stops, and the second is killed after 20 s with nothing said.
 test('the racer of the case above goes on after a rename that was made and answered an error, and one that cannot put the folder back says so and stops', async () => {
   // The third time the folder is put back goes wrong; the racer says so, and says when it has put it back twice more.
   const faulty = (body) => `const rename = fs.renameSync; let backs = 0;
     fs.renameSync = (from, to) => { if (from !== real) return rename(from, to); backs += 1; if (backs === 5) process.stdout.write('went on\\n'); if (backs !== 3) return rename(from, to); process.stdout.write('met\\n'); ${body} };`;
   const madeAndRefused = startRacer(...racing(), faulty("rename(from, to); throw Object.assign(new Error('made'), { code: 'EINTR', syscall: 'rename' });"));
-  assert.ok(await madeAndRefused.until('went on', 20000));
-  const on = await madeAndRefused.halt();
+  let on;
+  try { assert.ok(await madeAndRefused.until('went on', 20000)); } finally { on = await madeAndRefused.halt(); }
   assert.deepEqual(on.ended, { code: 0, signal: null });
   assert.match(on.said, /^ready\nmet\nwent on\nswaps \d+, put back 1 times by a rename that answered an error\n$/);
   const gone = startRacer(...racing(), faulty('fs.rmSync(real, { recursive: true }); backs = 9; return rename(from, to);'));
-  assert.ok(await gone.until('met', 20000));
-  const left = await gone.halt();
+  let left;
+  try { assert.ok(await gone.until('met', 20000)); } finally { left = await gone.halt(); }
   assert.deepEqual(left.ended, { code: 0, signal: null });
   assert.match(left.said, /^ready\nmet\nstuck after \d+ tries to put the folder back: rename answers ENOENT, pages is ENOENT, pages-real is ENOENT\nswaps 3\n$/);
 });
