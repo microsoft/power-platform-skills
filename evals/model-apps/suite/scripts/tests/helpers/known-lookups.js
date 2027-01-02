@@ -88,7 +88,9 @@ function asBeforeFirstLook(lines, looks, tables = [], again = 0) {
   const isTaken = (line) => isPreflightRead(line) && !/WhoAmI/.test(line); // the look's went with the creation record's requests (creation-record-requests.js); a role's delete asks it too
   const taken = lines.filter(isTaken);
   const second = lines.filter(isLookedAgain);
-  if (second.length !== again) throw new Error(`${second.length} reads right before a step writes, not ${again}:\n${second.join('\n')}`);
+  // One of them for each table it then deletes: some of these runs stop before that.
+  const deletes = lines.filter((line) => /^DELETE \/EntityDefinitions\(LogicalName=/.test(line)).length;
+  if (second.length !== again + deletes) throw new Error(`${second.length} reads right before a step writes, not ${again} and ${deletes}:\n${second.join('\n')}`);
   if (taken.length !== looks) throw new Error(`${taken.length} reads of the first look, not ${looks}:\n${taken.join('\n')}`);
   const handed = tables.flatMap((table) => [`GET /systemforms?$select=formid,formactivationstate,isdefault&$filter=objecttypecode eq '${table}' and type eq 2&$top=50`, 'PATCH /systemforms(G)']);
   return [...handed, ...lines.filter((line) => !isTaken(line) && !isLookedAgain(line))].map(findAsBefore);

@@ -806,7 +806,10 @@ test('a dry run, verify and a teardown say the same of that live app', async () 
   assert.ok(after.includes(` An unattended apply (--non-interactive) will refuse: ${NEEDS} Pass that flag only`), after);
   assert.equal((await w.folder.verify(kitchenSinkSpec())).ok, true);
   const other = await liveUnconfirmed();
-  await other.w.folder.teardown(kitchenSinkSpec());
+  // That build stopped before it could send its list of what it created. Its workspace has it, which the command line reads (teardown/teardown-ownership-command.test.js) and this
+  // direct call does not, so its parts are approved.
+  const { result: { offer } } = await other.w.folder.teardown(kitchenSinkSpec(), { apply: false });
+  await other.w.folder.teardown(kitchenSinkSpec(), { choice: { ids: offer.ids, digest: offer.digest } });
   assert.deepEqual([other.w.apps(), mapsOf(other.w)], [[], []]);
 });
 
