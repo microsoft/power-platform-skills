@@ -42,7 +42,7 @@ function answerOf(path, made, appOf, place = PLACE) {
   }
   if (path.startsWith(`/appmodules(${GONE_APP})/`)) return { status: 404, headers: {}, body: { error: { code: '0x80040217', message: 'Does Not Exist' } } };
   // What of a table is saved and not published, asked before its stock views are reset (engine/teardown/stock-view-lookup.js resetHolds): nothing.
-  if (/\?\$select=\w+,name,componentstate&\$filter=\w+ eq '[^']+' and componentstate ne 0$/.test(path)) return list([]);
+  if (/\?\$select=\w+,(?:sitemap)?name,componentstate&\$filter=\w+ eq '[^']+' and componentstate ne 0$/.test(path)) return list([]);
   if (/^\/systemforms\?\$select=formid(?:,objecttypecode,type,name)?&\$filter=[^ ]*$/.test(path)) return list([]);
   return null;
 }

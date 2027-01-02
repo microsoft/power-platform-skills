@@ -494,11 +494,17 @@ for (const [what, arrange, says, kept] of [
   assert.ok(kept(now, before, writes), now.join('\n'));
 });
 
-test('a form that an earlier teardown emptied and could not fill again is named by the next one', async () => {
+for (const blank of [false, true]) test(`a form that an earlier teardown emptied and could not fill again is named by the next one${blank ? ', also when Dataverse blanked a label of the saved one alone' : ''}`, async () => {
   const world = await built(specOf(PARENT));
   let n = 0;
   asDataverse(world.org, (req) => (TICKET(req) ? json(IN_USE, 400) : isFormWrite(req) && (n += 1) === 2 ? json({ error: { code: '0x80040220', message: 'missing prvWriteForm' } }, 403) : undefined));
   assert.match((await teardown(world)).text, /could NOT be put back \(missing prvWriteForm\)/);
+  if (blank) {
+    const ours = mains(world.org, 'contoso_ticket').find((form) => form.name === 'Desk ticket').formid;
+    await asColleague(world.org, 'systemforms', ours, { formxml: (await contentsOf(world.org, ours))[0].replace('description="General"', 'description=""') });
+    const [saved, published] = await contentsOf(world.org, ours);
+    assert.ok(saved !== published && /description=""/.test(saved));
+  }
   const { text, writes } = await teardown(world);
   assert.match(text, /form "Desk ticket" of contoso_ticket is still as an earlier teardown left it, with nothing but the name, and its table stays: build the app again to fill it/);
   assert.deepEqual(formWrites(writes), []);

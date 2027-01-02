@@ -2202,7 +2202,8 @@
         "GET https://contoso.crm.dynamics.com/api/data/v9.0/savedqueryvisualizations/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryvisualizationid,name,primaryentitytypecode&$filter=(primaryentitytypecode%20eq%20%27contoso_milestone%27%20or%20primaryentitytypecode%20eq%20%27contoso_task%27%20or%20primaryentitytypecode%20eq%20%27contoso_project%27) #521721519335ac06",
         "GET https://contoso.crm.dynamics.com/api/data/v9.0/workflows?$select=workflowid,name,primaryentity&$filter=(primaryentity%20eq%20%27contoso_milestone%27%20or%20primaryentity%20eq%20%27contoso_task%27%20or%20primaryentity%20eq%20%27contoso_project%27)%20and%20category%20eq%202%20and%20(type%20eq%201%20or%20type%20eq%202) #521721519335ac06",
         "GET https://contoso.crm.dynamics.com/api/data/v9.0/WhoAmI() #521721519335ac06",
-        "GET https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset(8063cd35-8329-8638-a178-04ab110d2a1a)?$select=webresourceid,content,ismanaged #521721519335ac06"
+        "GET https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset(8063cd35-8329-8638-a178-04ab110d2a1a)?$select=webresourceid,content,ismanaged #521721519335ac06",
+        "GET https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,componentstate&$filter=sitemapnameunique%20eq%20%27contoso_oracleprojects%27%20and%20componentstate%20ne%200 #521721519335ac06"
       ],
       "calls": [],
       "workspace": "(none)",

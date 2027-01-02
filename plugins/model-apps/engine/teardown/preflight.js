@@ -99,6 +99,7 @@ async function preflightTeardown(plan, spec, client, { wait = null, apply = fals
       if (going.length) notes.set(step, { tables: going.map((row) => row.table) });
     }
     await nameEmptied();
+    if (!apply && appStep && decision.ids.has(appStep)) await nameNavigation(appStep);
   } catch (error) {
     if (!error || error.unread !== true) throw error;
     return nothing({ step: asking, message: `${error.message}. Nothing was deleted. Run the teardown again.` });
@@ -113,6 +114,14 @@ async function preflightTeardown(plan, spec, client, { wait = null, apply = fals
       const rows = await rowsOf(client, `/systemforms?$select=formid,name,formxml&$filter=objecttypecode eq ${odataFilterLiteral(table)} and type eq ${MAIN}`, `the main forms of ${table}`, (row) => isId(row.formid)).catch(() => []);
       for (const step of ours) if (low(step.target.entity) === table && rows.some((row) => row.name === step.target.name && stillEmpty(row.formxml))) kept.set(step, `${kept.get(step)}; the form is ${LEFT_EMPTY}`);
     }
+  }
+
+  // The app's own navigation goes with the app, and a change of it that is saved and not published goes too: in the dry run it is named, as it can be somebody else's.
+  async function nameNavigation(step) {
+    asking = step;
+    const rows = await rowsOf(client, `/sitemaps${SAVED}?$select=sitemapid,sitemapname,componentstate&$filter=sitemapnameunique eq ${odataFilterLiteral(step.target.uniqueName)} and componentstate ne 0`,
+      'whether the app\u2019s navigation has a change that is not published', (row) => isId(row.sitemapid) && Number.isInteger(row.componentstate));
+    if (rows.some((row) => row.componentstate === 1)) told.goes.set(step, [told.goes.get(step), 'with its navigation, which has a change that is saved and not published'].filter(Boolean).join('; '));
   }
 
   // What `ask` answers, asked again while its answers disagree.

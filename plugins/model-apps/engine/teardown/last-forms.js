@@ -98,8 +98,9 @@ function lastForms({ plan, spec, facts, sdk, guard, publishes, tablesGone, wait:
     const [saved] = await layerOf(form, SAVED);
     form.text = low([saved, published].map((row) => (row ? row.formxml : '')).join('\n'));
     // A change that is saved and not published is somebody's: the publish after the emptying, or after the putting back, would put it live.
-    if (!saved || !published || saved.formxml !== published.formxml) form.original = { why: 'it has a change that is saved and not published' };
-    else form.left = stillEmpty(published.formxml);
+    // But for a form that an earlier run left empty: Dataverse can have blanked a label in the saved one alone (measured live), which is nobody's change.
+    if (saved && published && stillEmpty(published.formxml) && reads(saved.formxml, published.formxml)) form.left = true;
+    else if (!saved || !published || saved.formxml !== published.formxml) form.original = { why: 'it has a change that is saved and not published' };
     if (!form.original) form.original = published['@odata.etag'] ? { formxml: saved.formxml, version: published['@odata.etag'] } : { why: 'its version is not known' };
   }
   const layerOf = ({ id, step }, layer) => rowsOf(requestClientOf(sdk), `/systemforms${layer}?$select=formid,formxml&$filter=formid eq ${odataGuid(id)}`, step.label, isFormRow(id));

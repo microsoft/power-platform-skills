@@ -54,7 +54,7 @@ const PREFLIGHT = new RegExp([
   '/(?:solutions|appmodules(?:/Microsoft\\.Dynamics\\.CRM\\.RetrieveUnpublishedMultiple\\(\\))?)\\?\\$select=(?:solutionid|appmoduleid),uniquename,ismanaged(?:,createdon)?&(?!.*\\$top=)',
   "/EntityDefinitions\\(LogicalName='\\w+'\\)\\?\\$select=LogicalName,MetadataId(?:,CreatedOn|$|[&\\s])", '/RetrieveDependenciesForDelete\\(ObjectId=(?:G|[0-9a-f-]+),ComponentType=(?:1|10|26|59|60)\\)',
   '/RelationshipDefinitions/Microsoft\\.Dynamics\\.CRM\\.(?:OneToMany|ManyToMany)RelationshipMetadata\\?\\$select=MetadataId,(?:ReferencingEntity,ReferencingAttribute|IntersectEntityName),IsManaged&', "/Attributes\\(LogicalName='\\w+'\\)\\?\\$select=MetadataId,CreatedOn",
-  '\\$select=(?:savedqueryid,name,returnedtypecode,(?:createdon|canbedeleted)|formid,name,objecttypecode,type&|savedqueryvisualizationid,name,primaryentitytypecode&|workflowid,name,(?:category,)?primaryentity&|workflowid,uniquename,statecode,createdon&|sitemapid,sitemapname,sitemapnameunique&|appactionid,name,buttonlabeltext|controlconfigurationid,uniquename|objectid,createdon&|webresourceid,content,ismanaged)',
+  '\\$select=(?:savedqueryid,name,returnedtypecode,(?:createdon|canbedeleted)|formid,name,objecttypecode,type&|savedqueryvisualizationid,name,primaryentitytypecode&|workflowid,name,(?:category,)?primaryentity&|workflowid,uniquename,statecode,createdon&|sitemapid,sitemapname,(?:sitemapnameunique|componentstate)&|appactionid,name,buttonlabeltext|controlconfigurationid,uniquename|objectid,createdon&|webresourceid,content,ismanaged)',
   '/WhoAmI\\(\\)',
 ].join('|'));
 // What a step asks right before it deletes or writes: whether a table or a relationship is still the one that was looked at (ownership.js lookedAt), and whether anything of a table is saved

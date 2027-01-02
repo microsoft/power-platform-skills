@@ -24,6 +24,7 @@ const other = (name) => `dddddddd-0000-4000-8000-${String(name).padStart(12, '0'
 function organization() {
   const org = createLifecycleOrg();
   const real = org.request.bind(org);
+  org.real = real;
   org.request = async (req) => (org.answer && await org.answer(req, () => real(req))) || real(req);
   return org;
 }
@@ -69,6 +70,18 @@ test('an ordinary app goes completely in one run, and nothing is asked', async (
   const again = await teardown(world);
   assert.equal(again.result.ok, true, JSON.stringify(again.result.errors));
   assert.deepEqual(again.writes, []);
+});
+
+test('a change of the app\u2019s own navigation that somebody saved and did not publish goes with the app, and the dry run says so', async () => {
+  const world = await built();
+  const lineOfApp = async () => lineOf(await teardown(world, false), 'app module "Desk"');
+  assert.doesNotMatch(await lineOfApp(), /navigation/);
+  const [map] = world.org.find('sitemaps', (one) => one.sitemapnameunique === 'contoso_desk');
+  const { statusCode } = await world.org.real({ method: 'PATCH', url: `https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(${map.sitemapid})`, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sitemapxml: map.sitemapxml.replace('Tickets', 'Our tickets') }) });
+  assert.equal(statusCode, 204);
+  assert.match(await lineOfApp(), /with its navigation, which has a change that is saved and not published/);
+  const { result } = await teardown(world);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
 });
 
 // What does not prove it, each on its own: the table is kept, or offered where the maker can say so, and nothing is sent.
