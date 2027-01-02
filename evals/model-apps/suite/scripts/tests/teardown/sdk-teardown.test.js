@@ -3216,6 +3216,36 @@ test('an app delete that fails AFTER the app is gone still tears down its depend
   assert.ok(!r.skipped.some((s) => /not attempted/.test(s)), 'nothing may be reported as abandoned for an app that was deleted');
 });
 
+// What Dataverse answers the delete of an app that is not there (measured), as the SDK hands it on: for the change set of the app and its
+// sitemap the cause is the multipart text, for the app's own row the parsed body.
+const APP_GONE = { error: { code: '0x80040216', message: 'There should be at least one entity returned for EntityName: AppModule, Id: 729160a1-8106-f211-b015-000d3a343dd7' } };
+const GONE_PARTS = ['--batchresponse_x', 'Content-Type: multipart/mixed; boundary=changesetresponse_x', '', '--changesetresponse_x', 'Content-Type: application/http', 'Content-ID: 1', '', 'HTTP/1.1 400 Bad Request', '', JSON.stringify(APP_GONE), '--changesetresponse_x--', '--batchresponse_x--', ''].join('\r\n');
+for (const [what, url, cause, text] of [
+  ['its change set', '$batch', GONE_PARTS, GONE_PARTS],
+  ['its own row', 'appmodules(729160a1-8106-f211-b015-000d3a343dd7)', APP_GONE, APP_GONE.error.message],
+]) {
+  for (const gone of [true, false]) {
+    test(`an app delete (${what}) answered "there should be at least one entity": ${gone ? 'the app is gone, so it is a clean delete' : 'the app is still there, so nothing else is deleted'}`, async () => {
+      const base = mockSdk({
+        appmodules: { [appUniqueName(desk)]: { appmoduleid: 'app-1', name: 'Support Desk' } },
+        tables: ['new_customer', 'new_ticket', 'new_comment'],
+        solutions: { ContosoSupportDesk: { solutionid: 'sol-1', uniquename: 'ContosoSupportDesk' } },
+      });
+      const sdk = {
+        ...base,
+        deleteAppCascade: async (id, unique) => {
+          if (gone) await base.deleteAppCascade(id, unique); // by an earlier send, or by somebody else
+          const where = `https://contoso.crm.dynamics.com/api/data/v9.0/${url}`;
+          throw Object.assign(new Error(`HTTP 400 from ${where}: ${text}`), { code: 'CONNECTION_ERROR', statusCode: 400, url: where, cause });
+        },
+      };
+      const r = await runTeardown(desk, { apply: true }, { sdk, emit: () => {} });
+      assert.deepStrictEqual([r.ok, r.errors.length], gone ? [true, 0] : [false, 1], JSON.stringify(r.errors));
+      assert.strictEqual(base.db.tables.size, gone ? 0 : 3);
+    });
+  }
+}
+
 // Control for the rule above: a 404 whose app is CONFIRMED gone is a clean delete, handled (and
 // verified) by deleteStep — it must not be turned into the "failed after the delete" error.
 test('a 404 from an app delete whose app is confirmed gone is still a clean delete', async () => {
