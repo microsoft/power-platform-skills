@@ -256,7 +256,7 @@ function rateLimited(orgOf, { deliver, answer }) {
     return answer;
   };
 }
-const unproved = (id) => `The create of dashboard '${L.KEY}' returned HTTP 429 (Too Many Requests). That answer does not confirm whether the row at ${id} was created. The build stopped rather than sending the create again. Keep the workspace. Check that ID. If it is the dashboard you want to adopt, run the build again with --authorize "adopt:dashboard:${L.KEY}".`;
+const unproved = (id) => `The create of dashboard '${L.KEY}' returned HTTP 429 (Too Many Requests). That answer does not confirm whether the row at ${id} was created. The build stopped rather than sending the create again. Keep the workspace. Check that ID. If it is the dashboard you want to adopt, run the build again with --authorize "adopt:dashboard:${L.KEY}" added.`;
 test('a dashboard create answered by a 429 that proves no refusal stops with one create on either route, saying the answer does not confirm the row; the next build keeps the draft as a lost create\'s', async () => {
   // Every route pair with every kind of 429: each an organisation and a folder of its own.
   const sequences = L.PAIRS.flatMap(([first, second]) => Object.entries(RATE_LIMITED).map(([name, how]) => [first, second, name, how]));

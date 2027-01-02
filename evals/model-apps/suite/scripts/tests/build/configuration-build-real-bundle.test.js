@@ -248,10 +248,10 @@ test('a configuration change that needs consent halts with its exact --authorize
   const refused = await build(h, cleared);
   assert.equal(refused.thrown && refused.thrown.code, 'configuration-incomplete');
   assert.deepEqual(refused.writes, []);
-  assert.match(refused.thrown.message, /1 configuration item not completed: environmentVariable contoso_Mode \(DESTRUCTIVE_CHANGE_UNAUTHORIZED\) \(approve with --authorize environmentVariable:contoso_mode:defaultValue\)$/);
+  assert.match(refused.thrown.message, /1 configuration item not completed: environmentVariable contoso_Mode \(DESTRUCTIVE_CHANGE_UNAUTHORIZED\) \(approve with --authorize environmentVariable:contoso_mode:defaultValue added\)$/);
   assert.ok(!/enabled/.test([refused.thrown.message, ...refused.logs, ...refused.warns].join('\n')), 'the halt never prints the value');
 
-  const printed = /--authorize (\S+)\)$/.exec(refused.thrown.message)[1];
+  const printed = /--authorize (\S+) added\)$/.exec(refused.thrown.message)[1];
   const parsed = authorizationKeys(['--authorize', printed], cleared);
   assert.equal(parsed.error, null);
   const approved = await build(h, cleared, { opts: { authorizedDestructive: parsed.keys } });
@@ -852,7 +852,7 @@ test('protected configuration through the build command: an edit needs its exact
   let mark = out.org.requests.length;
   for (const argv of [DATA, [...DATA, ...authorize(['customApi:contoso_Calc:executePrivilegeName'])]]) {
     const refused = await runAgain(edited, out, argv);
-    assert.match(String(refused.thrown && refused.thrown.message), /customApi contoso_Calc \(DESTRUCTIVE_CHANGE_UNAUTHORIZED\) \(approve with --authorize customApi:contoso_calc:isPrivate\)/);
+    assert.match(String(refused.thrown && refused.thrown.message), /customApi contoso_Calc \(DESTRUCTIVE_CHANGE_UNAUTHORIZED\) \(approve with --authorize customApi:contoso_calc:isPrivate added\)/);
     assert.deepEqual(out.org.writes(mark), []);
   }
   const id = out.org.rows('customapis')[0].customapiid;
@@ -1015,7 +1015,7 @@ test('protected configuration through the build command: a changed-only apply ru
   // An edit is refused without its approval and applied, at the bound id, with it.
   const edited = protectedSpec({ customApis: [{ ...CONFIGURATION_FIELDS.customApis[0], isPrivate: true }] });
   const refused = await changedOnlyAgain(edited, out);
-  assert.match(String(refused.thrown && refused.thrown.message), /approve with --authorize customApi:contoso_calc:isPrivate/);
+  assert.match(String(refused.thrown && refused.thrown.message), /approve with --authorize customApi:contoso_calc:isPrivate added\)/);
   assert.deepEqual(out.org.writes(mark), []);
   const id = out.org.rows('customapis')[0].customapiid;
   const done = await changedOnlyAgain(edited, out, { argv: [...CHANGED_ONLY, ...authorize(['customApi:contoso_Calc:isPrivate'])] });

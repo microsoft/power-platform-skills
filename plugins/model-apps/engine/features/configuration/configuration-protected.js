@@ -1,4 +1,5 @@
 'use strict';
+const { flagWithin } = require('../../contract/cli-failure.js');
 const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // Protected configuration (`configurationIdentity: "stable-v1"`): the build side of exact ids and a binding store for the
 // declared environment variables, connection references, Custom APIs and duplicate detection rules.
@@ -117,7 +118,7 @@ const approvesOverwrite = (approved, key) => (approved instanceof Set || Array.i
 const draftMessage = (kind, key, id) => `the local copy of the ${kind} "${key}" (${id}) in the workspace differs from the server's (an edit an earlier run did not send, `
   + 'or one made by hand), or could not be compared; nothing was read over it or written, and the copy was kept. '
   + 'Put any change you want to keep into the App Spec, then approve replacing the local copy with the server\'s: '
-  + A.authorizeFlags([`overwrite:${overwriteKey(kind, key)}`]);
+  + `run again with ${flagWithin(A.authorizeFlags([`overwrite:${overwriteKey(kind, key)}`]))}`;
 
 // The declared lists of the protected kinds, in the order configuration-artifacts.js applies them.
 const LISTS = Object.freeze([
@@ -1652,7 +1653,7 @@ function pendingSweep({ spec, store, retirements = [] }) {
     const token = retireToken(unit.family, unit.key, a.token);
     halts.push({ kind: unit.family, key: unit.key, code: PENDING_CODE, authorize: [token], message: `the binding store holds an unfinished attempt for ${name}, which this App Spec no longer declares. `
       + 'Restore its declaration, with configurationIdentity "stable-v1", so a build can settle it, then run again. '
-      + `It may have been sent, so it is not dropped silently: to stop tracking it, run again with ${A.authorizeFlags([token])}. Rows it may have created at its derived ids then stay in the environment, unmanaged; nothing is deleted. `
+      + `It may have been sent, so it is not dropped silently: to stop tracking it, run again with ${flagWithin(A.authorizeFlags([token]))}. Rows it may have created at its derived ids then stay in the environment, unmanaged; nothing is deleted. `
       + 'No service changes were sent by this build.' });
   }
   return { halts, retired };

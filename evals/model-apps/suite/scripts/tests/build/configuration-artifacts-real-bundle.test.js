@@ -855,7 +855,7 @@ test('build wiring: one step per phase; authority is the normalized token Set; a
   const refused = await C.runConfigurationStep(edited, wire(['customApi:contoso_Calc:request:A']), 'data-model');
   assert.deepEqual(refused.halt, {
     phase: 'data-model', code: 'configuration-incomplete', retry: 'never',
-    message: '1 configuration item not completed: customApi contoso_Calc (DESTRUCTIVE_CHANGE_UNAUTHORIZED) (approve with --authorize customApi:contoso_calc:request:b)',
+    message: '1 configuration item not completed: customApi contoso_Calc (DESTRUCTIVE_CHANGE_UNAUTHORIZED) (approve with --authorize customApi:contoso_calc:request:b added)',
     items: [{ kind: 'customApi', key: 'contoso_Calc', code: 'DESTRUCTIVE_CHANGE_UNAUTHORIZED', authorize: ['customApi:contoso_calc:request:b'] }],
   });
   assert.deepEqual(h.org.writes(mark), []);
@@ -936,7 +936,7 @@ test('a consent halt for a rule key with spaces or quotes prints a flag that rea
     assert.deepEqual(h.org.writes(mark), [], key);
     const token = `duplicateRule:${key}:description`;
     assert.deepEqual(step.halt.items.map((i) => i.authorize), [[token]], `${key}: the item keeps the raw token`);
-    const approve = /\(approve with (--authorize \S+|--authorize '[^']*')(?: — (.*))?\)$/.exec(step.halt.message);
+    const approve = /\(approve with (--authorize \S+|--authorize '[^']*')(?: added| — (.*))?\)$/.exec(step.halt.message);
     assert.ok(approve, `${key}: ${step.halt.message}`);
     let argv;
     if (spelling === 'placeholder') {

@@ -333,7 +333,7 @@ test('a declared flow found unbound halts through the build halt with the typed 
     assert.equal(halt.code, 'create-ownership-required');
     assert.equal(halt.retry, RETRY.NEVER);
     assert.deepEqual(halt.findings.map((f) => f.code), ['create-ownership-required']);
-    assert.match(halt.message, /\(approve with --authorize "adopt:bpf:new_ticket\/Ticket process"\)/);
+    assert.match(halt.message, /\(approve with --authorize "adopt:bpf:new_ticket\/Ticket process" added\)/);
 
     const adopted = await build(wire, dir, specWith([FLOW]), { authorizedAdoption: new Set([APPROVAL]) });
     assert.equal(adopted.err, undefined, chainText(adopted.err));

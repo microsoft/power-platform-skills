@@ -64,8 +64,8 @@ function heldWords({ people, teams }) {
   return people && teams ? 'At least one person and at least one team hold it.' : `At least one ${people ? 'person' : 'team'} holds it.`;
 }
 
-// The rights in `gone` (id -> depth) in words, 'read, write on contoso_log (organization)'. A privilege's name is prv<Access><table>, such as prvAppendTocontoso_log; any other one is said by its name.
-async function rightsWords(read, gone, names, asked) {
+// The rights in `gone` (id -> depth) in words, 'read, write on contoso_log (organization)', or 'read on contoso_log from organization to user' for one the persona keeps for fewer rows (`to`: id -> that depth). A privilege's name is prv<Access><table>, such as prvAppendTocontoso_log; any other one is said by its name.
+async function rightsWords(read, { gone, to }, names, asked) {
   await readNames(read, [...gone.keys()], names, asked);
   const places = new Map();
   let unread = 0;
@@ -74,23 +74,24 @@ async function rightsWords(read, gone, names, asked) {
     if (OF_EVERY_ROLE.has(name)) continue;
     if (!name) { unread += 1; continue; }
     const [, access, table] = /^prv(Read|Create|Write|Delete|AppendTo|Append|Assign|Share)(.+)$/.exec(name) || [];
-    const place = `${table ? `${table.toLowerCase()} ` : ''}(${SCOPE_WORDS[depth] || 'a depth that could not be read'})`;
+    const from = SCOPE_WORDS[depth] || 'a depth that could not be read';
+    const place = `${table ? `on ${table.toLowerCase()} ` : ''}${to.has(id) ? `from ${from} to ${SCOPE_WORDS[to.get(id)]}` : `(${from})`}`;
     places.set(place, [...(places.get(place) || []), table ? ACCESS_WORDS[access] : name]);
   }
-  const said = [...places].map(([place, what]) => `${what.join(', ')} ${place.startsWith('(') ? '' : 'on '}${place}`);
+  const said = [...places].map(([place, what]) => `${what.join(', ')} ${place}`);
   return [...said.slice(0, MAX_NAMED), ...(said.length > MAX_NAMED ? [`rights on ${said.length - MAX_NAMED} more tables`] : []), ...(unread ? [`${unread} whose names could not be read`] : [])].join('; ');
 }
 
-// What a replacement would take from a role that holds `live`: id -> depth, of each right the persona does not get, or gets for fewer rows.
+// What a replacement would take from a role that holds `live`: `all`, id -> depth, of each right the persona does not get, or gets for fewer rows, and `to`, id -> the depth of those it keeps.
 function takenBy(p, spec, facts, live) {
   const present = (table) => (facts.tables.get(table) || {}).presence === 'present';
   const grants = declaredGrants(spec).filter((g) => g.source === 'persona' && lower(g.target.name) === lower(p.persona) && present(g.table)); // nobody holds a right on a table that is not there
   const requests = grants.flatMap((g) => [...g.accesses].map(([access, scope]) => ({ entity: g.table, access: [access], scope })));
   if (p.appAccess !== false && present(APP_READ.entity)) requests.push({ ...APP_READ, access: APP_READ.access.slice() });
   let wanted;
-  try { wanted = compileRolePrivileges(requests, new Map([...facts.tables].filter(([, f]) => f.privileges).map(([table, f]) => [table, f.privileges]))); } catch { return new Map(); } // the decision refuses such grants
-  const gone = privilegesBeyond(live, new Map([...wanted].map(([id, v]) => [id, v.depth])));
-  return new Map([...live].filter(([id]) => gone.has(id)));
+  try { wanted = compileRolePrivileges(requests, new Map([...facts.tables].filter(([, f]) => f.privileges).map(([table, f]) => [table, f.privileges]))); } catch { return { all: new Map(), to: new Map() }; } // the decision refuses such grants
+  const kept = new Map([...wanted].map(([id, v]) => [id, v.depth])), gone = privilegesBeyond(live, kept);
+  return { all: new Map([...live].filter(([id]) => gone.has(id))), to: new Map([...kept].filter(([id]) => gone.has(id))) };
 }
 
 // Whether `unit` is the root business unit: admission read which one is for a persona that names no unit, and otherwise it is read here.
@@ -116,7 +117,7 @@ async function takeovers(spec, facts, read, approved = new Set()) {
     if (!facts.rolePrivileges.has(fact.roleId)) facts.rolePrivileges.set(fact.roleId, await readRolePrivileges(read, fact.roleId)); // all its grants are on tables that are not there yet
     const live = facts.rolePrivileges.get(fact.roleId);
     const asked = new Set();
-    const all = live && takenBy(p, spec, facts, live);
+    const { all, to } = live ? takenBy(p, spec, facts, live) : {};
     if (all) fact.mayGo = [...all];
     const gone = all && await withoutFlows(read, all, names, asked, flowsOf(spec, p));
     if (gone && (!gone.size || await onlyOfEveryRole(read, gone, names, asked))) continue;
@@ -124,7 +125,7 @@ async function takeovers(spec, facts, read, approved = new Set()) {
     const owner = approved.has(key) ? { ours: true } : await roleOwner(read, fact.roleId, spec, () => isRoot(read, fact.businessUnitId, facts.rootBu));
     const where = fact.businessUnitId === facts.rootBu ? 'in the root business unit' : `in business unit ${fact.businessUnitId}`;
     if (owner.ours) {
-      const rights = gone && await rightsWords(read, gone, names, asked);
+      const rights = gone && await rightsWords(read, { gone, to }, names, asked);
       if (gone && !rights) continue; // what every role has, at another depth
       takes.push(`Persona role '${p.persona.trim()}' ${where} was there before this run, and ${gone ? `this build ${[...gone.keys()].some((id) => names.has(id) && !OF_EVERY_ROLE.has(names.get(id))) ? 'takes' : 'may take'} rights from it: ${rights}` : 'what it holds now could not be read, so which rights this build takes from it is not known'}. ${heldWords(owner.holders || await roleHolders(read, fact.roleId))}`);
       continue;
@@ -133,7 +134,7 @@ async function takeovers(spec, facts, read, approved = new Set()) {
     const held = [...(owner.apps.length ? [`it is used by ${users}`] : []), ...(owner.solutions.length ? [`${owner.apps.length ? '' : 'it '}is in the solution${owner.solutions.length > 1 ? 's' : ''} ${owner.solutions.join(', ')}`] : [])].join(' and ');
     const whose = owner.shared ? `and it is not this app's alone: ${users} use${owner.apps.length > 1 ? '' : 's'} it too`
       : owner.ours === null ? 'and whether it is this app\'s could not be read' : held ? `and it is not this app's: ${held}` : `and nothing here shows that it is this app's: no app uses it, ${owner.holders ? `it is in no solution, and ${owner.holders.people ? 'at least one person' : 'at least one team'} holds it` : 'and it is in no solution'}`;
-    const lost = gone ? `whoever holds it would lose: ${await rightsWords(read, gone, names, asked)}` : 'what it holds now could not be read, so what would be lost is not known';
+    const lost = gone ? `whoever holds it would lose: ${await rightsWords(read, { gone, to }, names, asked)}` : 'what it holds now could not be read, so what would be lost is not known';
     found.push({ key, only: owner.shared ? 'Only if those rights may go' : 'Only if this role is to become this app\'s',
       text: `Persona role '${p.persona.trim()}' ${where} is there already, ${whose}. This build would replace its rights, and ${lost}. ${owner.ours === null ? 'Run the same command again once it can be read. Or give' : 'Give'} this persona another name in the App Spec: it then gets a role of its own.` });
   }
@@ -153,7 +154,7 @@ async function decideWithRoles(spec, facts, read, given, { decide, refuse, headl
   const missing = decided.missing || [];
   const keys = [...found, ...missing].map(({ key }) => `--authorize ${key}`);
   const lines = found.map(({ key, text, only }) => `${text} ${only}, ${keys.length > 1 ? 'approve it' : 'run the same command again'} with: --authorize ${key}`);
-  if (keys.length > 1) lines.push(`${missing.length ? `The same command needs an approval for these grants too: ${missing.map((g) => `${g.label}: ${describeAccesses(g)}`).join('; ')}. ` : ''}If every name stays, run it again with all of these: ${keys.join(' ')}. With another name for a persona, its keys are others: the next run prints them.`);
+  if (keys.length > 1) lines.push(`${missing.length ? `The same command needs an approval for these grants too: ${missing.map((g) => `${g.label}: ${describeAccesses(g)}`).join('; ')}. ` : ''}With another name for a persona, its keys are others: the next run prints them. If every name stays, run it again with all of these: ${keys.join(' ')}`);
   return { refusal: refuse(lines) };
 }
 

@@ -254,7 +254,7 @@ function createDashboardPlainPublication(ports) {
     };
     const quarantineHold = (name) => {
       const q = journal.quarantined();
-      return hold(`dashboard "${name}": the build's dashboard record ${q.file ? `${q.file} ` : ''}could not be read (${q.why}), so no plain dashboard is created, published or added. Set it aside with --authorize relinquish:dashboard-record:${q.hash || '<unreadable>'}; that gives up every protection it holds, and a later build may create those dashboards again.${EARLIER}`);
+      return hold(`dashboard "${name}": the build's dashboard record ${q.file ? `${q.file} ` : ''}could not be read (${q.why}), so no plain dashboard is created, published or added. Set it aside with --authorize relinquish:dashboard-record:${q.hash || '<unreadable>'} added to the command; that gives up every protection it holds, and a later build may create those dashboards again.${EARLIER}`);
     };
     // A hold given to the entry, as its outcome for this invocation (a retry re-applies it without a read or a send).
     const held = (e, err) => { invocation.decided.set(did(e), err); outcomes.set(dashboardNameKey(e.name), { hold: err }); return err; };

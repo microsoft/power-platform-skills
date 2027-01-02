@@ -911,7 +911,7 @@ test('a bound protected item whose workspace copy differs from the server\'s is 
   assert.equal(await dirty(), true);
   const out = await pass(reopen(h), spec);
   assertCopyStop(out, 'customApi', 'contoso_calc');
-  assert.match(out.halt.message, /local copy of the customApi "contoso_calc" .* the copy was kept\. Put any change you want to keep into the App Spec, then approve replacing the local copy with the server's: --authorize overwrite:customApi:contoso_calc/);
+  assert.match(out.halt.message, /local copy of the customApi "contoso_calc" .* the copy was kept\. Put any change you want to keep into the App Spec, then approve replacing the local copy with the server's: run again with --authorize overwrite:customApi:contoso_calc added/);
   assert.equal(await dirty(), true, 'the draft is kept');
   // Without the preflight, the plan's own exact read stops on it too (typed, the id named), before any fetch over it.
   const runtime = createConfigurationRuntime({ spec, sdk: h.sdk, opts: { protectedConfiguration: reopen(h).protectedConfiguration }, appUniqueName: 'contoso_configured' });
@@ -2613,7 +2613,7 @@ const valueRefusedLine = (token, code = '0x80072040') => `1 configuration item n
   + 'the variable is still pending and its definition may remain at the original id. This build does not recreate or delete the definition. '
   + 'Correct its value in the deployment settings (for a secret, use a Key Vault secret reference this environment can read), keep its App Spec definition unchanged, and build again. '
   + 'After fresh checks and any required ownership approval, only the missing value can be sent. To stop tracking this attempt instead, remove the variable from the App Spec and its entry '
-  + `from deployment settings, then run the build with --apply --authorize 'retire:environmentVariable:contoso_key@${token}'. No row is deleted by retirement; restoring the declaration `
+  + `from deployment settings, then run the build with --apply --authorize 'retire:environmentVariable:contoso_key@${token}' added. No row is deleted by retirement; restoring the declaration `
   + 'while its derived id is occupied stops with create-identity-conflict)';
 
 test('a secret variable whose value request alone the service refused stops with create-value-refused; the corrected rebuild sends only the value, once', async () => {

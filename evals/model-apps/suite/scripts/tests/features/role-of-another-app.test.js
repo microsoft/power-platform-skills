@@ -206,6 +206,16 @@ test('also of its own role, and of one that was approved, a build says what it t
   assert.match(said(approved).join('\n'), /takes rights from it: read on contoso_log \(organization\)\. Nobody your account can see holds it\.$/);
 });
 
+test('a right the persona keeps for fewer rows is said from where to where, and not as one that goes', LIMIT, async () => {
+  const first = world().maker();
+  assert.equal((await first(spec())).ok, true);
+  const lower = spec({ access: ['read'] });
+  lower.personas[0].jobs[0].privileges[0].scope = 'user';
+  const less = await first(lower);
+  assert.equal(less.ok, true, less.message);
+  assert.match(said(less).join('\n'), /takes rights from it: (?:read on contoso_log from organization to user; write on contoso_log \(organization\)|write on contoso_log \(organization\); read on contoso_log from organization to user)\. Nobody/);
+});
+
 test('the access a process flow gives the persona stays, so it is not said to go and nobody is asked about it; taken out of the flow, it goes and is said', LIMIT, async () => {
   const flow = { name: 'Log Handling', entity: 'contoso_log', status: 'Active', stages: [{ name: 'Triage', steps: [{ name: 'Name', field: 'contoso_name' }] }] };
   const withFlow = (more = {}) => ({ ...spec(), businessProcessFlows: [{ ...flow, ...more }] });
@@ -231,7 +241,7 @@ test('where grants need an approval as well, the stop names every key the same c
   assert.deepEqual([r.ok, r.writes], [false, []]);
   assert.ok(r.message.includes(`Only if this role is to become this app's, approve it with: --authorize ${keys[0]}`), r.message);
   assert.match(r.message, /The same command needs an approval for these grants too: Persona role 'Clerk': contoso_visit . read at organization, write at organization\./);
-  assert.ok(r.message.includes(`If every name stays, run it again with all of these: ${keys.map((k) => `--authorize ${k}`).join(' ')}. With another name for a persona, its keys are others: the next run prints them.`), r.message);
+  assert.ok(r.message.includes(`With another name for a persona, its keys are others: the next run prints them. If every name stays, run it again with all of these: ${keys.map((k) => `--authorize ${k}`).join(' ')}`), r.message);
   const all = await second(spec(OTHER), { authorize: keys });
   assert.equal(all.ok, true, all.message);
 });

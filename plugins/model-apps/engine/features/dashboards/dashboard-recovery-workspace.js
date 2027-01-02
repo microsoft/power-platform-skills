@@ -90,7 +90,7 @@ function recoveryWords(deps) {
     const named = !!pending && !!pending.root && guid(pending.root.id) === guid(id);
     if (named && (0, deps.dashboardCreateAcknowledged)(pending)) return { words: `Dataverse acknowledged the create of dashboard '${key}' at ${id}, but the build did not finish this step. Keep the workspace copy and run the build again to check that ID.` };
     const unconfirmed = limited ? `${limited.words} Check that ID.` : `The build could not confirm the create of dashboard '${key}'. It may exist at ${id}. The build stopped rather than sending another create to find out. Keep the workspace copy and check that ID.`;
-    return { words: named && retainedDraft().unacknowledgedCreateReceipt(pending) ? `${unconfirmed} If it is the dashboard you want to adopt, run the build again with ${adoptFlag(key)}.` : unconfirmed };
+    return { words: named && retainedDraft().unacknowledgedCreateReceipt(pending) ? `${unconfirmed} If it is the dashboard you want to adopt, run the build again with ${adoptFlag(key)} added.` : unconfirmed };
   }
   return { adoptFlag, absentAt, unsentCopyMessage, unknownWriteMessage, unknownWrite, unknownWriteStop };
 }

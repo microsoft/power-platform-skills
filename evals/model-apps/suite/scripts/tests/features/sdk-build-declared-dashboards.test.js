@@ -289,7 +289,7 @@ test('a declared dashboard found by name halts naming the typed adoption approva
     const halted = await build(wire, dir, makeSpec());
     assert.ok(halted.err, 'the unbound dashboard is not taken over');
     const text = chainText(halted.err);
-    assert.match(text, new RegExp(`\\(approve with --authorize "?adopt:dashboard:${KEY}"?\\)`), text);
+    assert.match(text, new RegExp(`\\(approve with --authorize "?adopt:dashboard:${KEY}"? added\\)`), text);
     const own = ownHalt(halted.err);
     assert.ok(own, text);
     assert.equal(own.name, 'BuildHalt');
@@ -342,7 +342,7 @@ test('a tile changed outside the spec halts naming the typed overwrite of that o
     const halted = await build(wire, dir, moved);
     assert.ok(halted.err);
     const text = chainText(halted.err);
-    assert.ok(text.includes('(approve with --authorize overwrite:dashboard:ops/map)'), text);
+    assert.ok(text.includes('(approve with --authorize overwrite:dashboard:ops/map added)'), text);
     assert.deepEqual(ownHalt(halted.err).findings.map((f) => `${f.code} ${f.label}`), ['dashboard-tile-drift declared dashboard "ops/map"']);
     assert.deepEqual(halted.formWrites, []);
     assert.deepEqual(halted.publishes, []);

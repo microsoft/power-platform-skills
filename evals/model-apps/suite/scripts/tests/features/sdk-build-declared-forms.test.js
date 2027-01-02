@@ -254,7 +254,7 @@ test('a declared form found unbound halts through the build halt naming the type
     assert.equal(halted.err.code, 'form-layout-adoption-not-authorized');
     assert.equal(halted.err.transient, false);
     assert.match(halted.err.message, /declared form "contoso_item\/main\/declared item"/);
-    assert.ok(halted.err.message.includes(`(approve with --authorize "adopt:form:${KEY}")`), halted.err.message);
+    assert.ok(halted.err.message.includes(`(approve with --authorize "adopt:form:${KEY}" added)`), halted.err.message);
     // The phase runner wraps the halt the helper threw; that halt is the build's own (managedStop), with the finding it names.
     const own = (() => { for (let e = halted.err; e; e = e.cause) if (Array.isArray(e.findings)) return e; return null; })();
     assert.ok(own, chainText(halted.err));

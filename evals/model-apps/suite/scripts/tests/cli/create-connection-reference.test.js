@@ -116,7 +116,7 @@ test('rebinding a bound reference needs the exact --authorize token, which the r
   const refused = await run('new_sp', SP, '--connection-id', 'conn-2');
   assert.deepEqual(refused.writes, []);
   assert.equal(refused.emit.ok, false);
-  assert.match(refused.emit.payload.message, /run this again with --authorize connectionReference:new_sp:connectionId\. Nothing was written\.$/);
+  assert.match(refused.emit.payload.message, /run this again with --authorize connectionReference:new_sp:connectionId added\. Nothing was written\.$/);
   const done = await run('new_sp', SP, '--connection-id', 'conn-2', '--authorize', 'connectionReference:new_sp:connectionId');
   assert.equal(done.emit.ok, true);
   assert.equal(done.writes.length, 1);

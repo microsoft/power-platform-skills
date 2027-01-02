@@ -60,7 +60,7 @@
 //   inventoryRefusals()    the build root's connection inventory refusals (isInventoryRefusal)
 // A host that hands one wrongly is refused, typed PORT_MISSING, with nothing done. The write scopes a build handed as its own
 // and the default create port's key are one per instance.
-const { commandArgOrPlaceholder } = require('../../contract/cli-failure.js');
+const { commandArgOrPlaceholder, flagWithin } = require('../../contract/cli-failure.js');
 const { portsOnUse } = require('../../support/required-ports.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { outcomeUnknown } = require('../../transport/write-outcome.js');
@@ -2380,7 +2380,7 @@ function valueRefusedHint(p) {
   const token = typeof p.pendingAttemptToken === 'string' && GUID.test(p.pendingAttemptToken) ? lower(p.pendingAttemptToken) : null;
   const retire = token
     ? ' To stop tracking this attempt instead, remove the variable from the App Spec and its entry from deployment settings, then run the build with --apply '
-      + `${authorizeFlags([`retire:${p.kind}:${portKeyOf(p.kind, p.key)}@${token}`])}. No row is deleted by retirement; restoring the declaration while its derived id is occupied stops with create-identity-conflict`
+      + `${flagWithin(authorizeFlags([`retire:${p.kind}:${portKeyOf(p.kind, p.key)}@${token}`]))}. No row is deleted by retirement; restoring the declaration while its derived id is occupied stops with create-identity-conflict`
     : '';
   return `the service refused the value request${code} before it started; the variable is still pending and its definition may remain at the original id. `
     + 'This build does not recreate or delete the definition. Correct its value in the deployment settings (for a secret, use a Key Vault secret reference this environment can read), '
@@ -2403,7 +2403,7 @@ function configurationHaltMessage(items, extraHint) {
       return '';
     }
   };
-  const line = (p) => `${p.kind} ${p.key} (${p.code})${p.authorize && p.authorize.length ? ` (approve with ${authorizeFlags(p.authorize)})` : ''}${hint(p)}${extra(p)}`;
+  const line = (p) => `${p.kind} ${p.key} (${p.code})${p.authorize && p.authorize.length ? ` (approve with ${flagWithin(authorizeFlags(p.authorize))})` : ''}${hint(p)}${extra(p)}`;
   return `${items.length} configuration item${items.length === 1 ? '' : 's'} not completed: ${items.map(line).join(', ')}`;
 }
 

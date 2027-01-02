@@ -1825,7 +1825,7 @@ async function guardExistingTableDates({ sdk, provision, runner, entity, logical
   if (declared.length) {
     const plan = planDateBehaviorRepairs({ schemaName: logical, columns: declared }, evidence, { authorizedDestructive, known: existingCols });
     if (plan.refused.length) {
-      const why = plan.refused.map((r) => `${r.target}: ${r.reason}${r.code === 'DESTRUCTIVE_NOT_AUTHORIZED' ? ` (to make it, run the build again with --authorize ${r.key})` : ''}`).join('; ');
+      const why = plan.refused.map((r) => `${r.target}: ${r.reason}${r.code === 'DESTRUCTIVE_NOT_AUTHORIZED' ? ` (to make it, run the build again with --authorize ${r.key} added)` : ''}`).join('; ');
       await runner.run('data-model', `date and time behaviour ${name}`, async () => {
         throw refusal(`the declared Date and Time behaviour cannot be applied \u2014 ${why}. Nothing was changed.`, { code: plan.refused[0].code });
       });
@@ -1872,7 +1872,7 @@ async function reconcileColumnSecurity({ sdk, provision, runner, name, logical, 
   }
   if (plan.refused.length) {
     await runner.run('data-model', `column security ${name}`, async () => {
-      throw refusal(`the declared column security cannot be applied \u2014 ${plan.refused.map((r) => `${r.target}: ${r.reason} (to make it, run the build again with --authorize ${r.key})`).join('; ')}. Nothing was changed.`, { code: plan.refused[0].code });
+      throw refusal(`the declared column security cannot be applied \u2014 ${plan.refused.map((r) => `${r.target}: ${r.reason} (to make it, run the build again with --authorize ${r.key} added)`).join('; ')}. Nothing was changed.`, { code: plan.refused[0].code });
     });
   }
   for (const op of plan.operations) {
@@ -3006,7 +3006,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     for (const u of plan.unknown) if (typeof warn === 'function') warn(`could not read the current table flags of ${logical} \u2014 ${u.reason}`);
     if (!plan.refused.length && !plan.operations.length) { runner.skip('data-model', `table flags ${e.schemaName} (already as declared)`); continue; }
     await runner.run('data-model', `table flags ${e.schemaName}`, async () => {
-      const refusedOf = (list) => refusal(`the declared table flags of ${logical} cannot be applied \u2014 ${list.map((r) => `${r.reason}${r.code === 'DESTRUCTIVE_NOT_AUTHORIZED' ? ` (to make it, run the build again with --authorize ${r.key})` : ''}`).join('; ')}`, { code: list[0].code });
+      const refusedOf = (list) => refusal(`the declared table flags of ${logical} cannot be applied \u2014 ${list.map((r) => `${r.reason}${r.code === 'DESTRUCTIVE_NOT_AUTHORIZED' ? ` (to make it, run the build again with --authorize ${r.key} added)` : ''}`).join('; ')}`, { code: list[0].code });
       // A refused flag stops the table before any of its flags is written, so a table is never left half as declared by this step.
       if (plan.refused.length) throw refusedOf(plan.refused);
       const applied = await applyTableFlags(plan, { sdk, provision, publication });

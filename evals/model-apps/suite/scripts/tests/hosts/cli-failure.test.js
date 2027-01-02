@@ -261,3 +261,16 @@ test('a value commandArg has no spelling for is one a real Windows shell does no
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('an approval key that is printed inside a sentence has a word behind it, so that it is copied whole', () => {
+  const engine = path.join(__dirname, '../../../../../../plugins/model-apps/engine');
+  const { authorizeFlag, flagWithin } = require(path.join(engine, 'contract/cli-failure.js'));
+  assert.equal(flagWithin(authorizeFlag('adopt:view:new_ticket/Open')), '--authorize adopt:view:new_ticket/Open added');
+  const noSpelling = authorizeFlag('adopt:view:new_ticket/a "b"');
+  assert.equal(flagWithin(noSpelling), noSpelling, 'nothing to copy there');
+  // In the engine's own sentences: `--authorize ${key}`, or a call that spells it, with the sentence's sign right behind it.
+  const attached = /(?:--authorize \$\{[^{}]*\}(?:`\)\.join\(' '\)\})?|(?<!flagWithin\((?:\w+\.)?)(?:authorizeFlags?|adoptFlag)\((?:[^{}]|\$\{[^{}]*\})*\)\})[.,;)]/;
+  const found = fs.readdirSync(engine, { recursive: true }).filter((name) => name.endsWith('.js'))
+    .flatMap((name) => fs.readFileSync(path.join(engine, name), 'utf8').split(/\r?\n/).filter((line) => !/^\s*(?:\/\/|\*|\/\*)/.test(line) && attached.test(line)).map((line) => `${name}: ${line.trim().slice(0, 200)}`));
+  assert.deepEqual(found, []);
+});

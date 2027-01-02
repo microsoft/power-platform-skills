@@ -351,7 +351,7 @@ test('a record written for another environment is set aside as unreadable: nothi
   fs.writeFileSync(recordFile(env), JSON.stringify({ ...held, environmentFingerprint: environmentFingerprint('https://fabrikam.crm.dynamics.com') }));
   const rerun = await env.build();
   assert.deepEqual([physicalCreates(env, rerun.seen).length, dashboardPublishes(env.org, rerun.mark).length, memberships(env.org, rerun.mark).length], [0, 0, 0]);
-  assert.match(said(rerun), /could not be read .*--authorize relinquish:dashboard-record:[0-9a-f]{64}; that gives up every protection it holds/);
+  assert.match(said(rerun), /could not be read .*--authorize relinquish:dashboard-record:[0-9a-f]{64} added to the command; that gives up every protection it holds/);
   assert.doesNotMatch(withoutPath(said(rerun), env.harness.workspaceDir), /delete/i, 'never advises deleting the record');
 });
 
