@@ -126,6 +126,7 @@ const RULES = Object.freeze({
   'rule.table-unknown': 'The business rule is of a table that entities[] does not declare. Name a declared table, or add the table.',
   'rule.conditions-missing': 'The business rule has no condition, so it would never run. Add at least one to conditions[].',
   'rule.actions-missing': 'The business rule does nothing. Add at least one action to actions[], or take the rule out.',
+  'rule.value': 'A value, a comparison or a recommendation of the business rule is not written as its column needs it, so a build may leave the rule out, or the rule may do nothing. Use a value of the column\'s type and a comparison that type takes, and give a recommendation its acceptanceText.',
   'flow.name': 'The business process flow has no name. Give it one, as text.',
   'flow.name-is-table': 'Dataverse makes a table for the flow, and the name it derives for it is that of a table of this spec. Give the flow another name.',
   'flow.table-unknown': 'The business process flow is of a table that entities[] does not declare. Name a declared table, or add the table.',

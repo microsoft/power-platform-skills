@@ -471,7 +471,7 @@
     "{}: key '{}' is used twice (keys are unique across conditions, actions and apply-actions)",
     "{}: {} does not take '{}'",
     "{}: {} dataType must be one of {}",
-    "{}: {} must be a literal string, number or boolean",
+    "{}: {} must be a literal string, number or boolean, or {} for a lookup",
     "{}: {} must be a non-empty string",
     "{}: action type must be one of {}",
     "{}: {} needs 'value'",
@@ -481,7 +481,9 @@
     "{}: {} must be an object",
     "{}: {} needs a field",
     "{}: {} needs 'value'",
-    "business rule '{}': scope must be one of {}"
+    "business rule '{}': scope must be one of {}",
+    "{} holds {}, and the column {}{}",
+    "the recommendation on '{}' needs acceptanceText, the words of the button that accepts it"
   ],
   "schema-feature-contract.js": [
     "{} must have exactly 'value' and 'label'{}{} — or be a plain label",

@@ -237,6 +237,16 @@ test('the place is of the record that is wrong: the property that was read, a ro
   for (const op of ['spec.validate', 'spec.lint']) { const { result } = await hosted(op, []); assert.ok(result.errors.findings.every((f) => f.path.length <= 1 && f.message !== GENERAL.OUTSIDE), op); }
 });
 
+test('a business rule whose value does not fit its column is named with the rule, and nothing of the spec is said', async () => {
+  const rule = (condition, more = {}) => ({ name: 'zqmark rule', entity: TABLE, conditions: [condition], actions: [{ type: 'SetVisibility', field: 'zqmark_name', visible: false }], ...more });
+  const spec = whole({ businessRules: [rule({ field: 'zqmark_name', operator: 'Equals', value: 'x' }), rule({ field: 'zqmark_name', operator: 'Equals', value: 'x', dataType: 'Integer' }, { name: 'zqmark other' })] });
+  for (const op of ['spec.validate', 'spec.lint']) {
+    const { result } = await hosted(op, spec);
+    const said = [...result.errors.findings, ...result.warnings.findings].filter((f) => f.path[0] === 'businessRules');
+    assert.deepEqual(said.map((f) => [f.rule, f.path, f.message]), [['rule.value', ['businessRules', 1], RULES['rule.value']]], `${op}: ${JSON.stringify(result.warnings)}`);
+  }
+});
+
 test('what is known of a finding is beside it once: a shape both gates report is told by each, and a text that is made again has its own', async () => {
   const { result } = await hosted('spec.lint', whole({ views: 7 }));
   const shape = result.errors.findings.filter((f) => f.path[0] === 'views');

@@ -3695,7 +3695,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       }
     }
 
-    for (const note of ruleValueNotes(spec, r)) warnings.push(`${label}: ${note}`);
+    for (const note of ruleValueNotes(spec, r)) warnings.push(tag(warnings, 'rule.value', [], `${label}: ${note}`));
 
     if (!Array.isArray(r.actions) || !r.actions.length) {
       errors.push(tag(errors, 'rule.actions-missing', ['actions'], `${label}: actions[] is required (a rule that does nothing is not worth deploying)`));
