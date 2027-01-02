@@ -15,7 +15,7 @@
 // command goes on. Loaded only for a build whose store holds such an attempt, or a rule whose recorded create has other values than this version sends
 // (business-rule-values.js planAnew), which is let go in the same way (letGoOfCreate).
 const { odataLit } = require('../../contract/odata.js');
-const { canonicalJson } = require('../../contract/declared-reconcile.js');
+const { canonicalJson, localCopyFile } = require('../../contract/declared-reconcile.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { refusal } = require('../../transport/retry-policy.js');
 const { runEnded } = require('../../features/tables/unkeyed-sample-rows.js');
@@ -149,8 +149,7 @@ async function releaseRefusedCreates(run, refused) {
     const local = drafts ? await require('../../managed/creates-local.js').readLocalCreateState(provision, family, root.id).catch(() => ({ state: 'unreadable' })) : { state: 'fresh' };
     // The workspace's index still lists a draft whose file the maker deleted, as a copy without edits: nothing is left in it to keep.
     const clean = local.state === 'fresh' || (local.state === 'synced' && !local.dirty);
-    const slash = /\\/.test(opts.workspaceDir || '') ? '\\' : '/';
-    const file = [opts.workspaceDir || '.maker-workspace', drafts, `${root.id}.json`].join(slash);
+    const file = drafts && localCopyFile(opts.workspaceDir, family, root.id);
     const was = `Dataverse refused the create of the declared ${noun} "${key}" in an earlier build, and a fresh read shows that nothing of it exists in the environment`;
     if (entry && !clean) {
       const message = `${was}. What is left is its local draft, which a build never removes: put anything you want to keep of it into the spec, delete the file ${file}, then run the same command again. It goes on from there, with the entry corrected or as it is`;
