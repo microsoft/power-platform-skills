@@ -31,8 +31,8 @@
 //     at the old-space limit exiting 0, printing what the unrestricted run printed, and making as many requests.
 //     The same inputs are measured on the release this one replaces too (helpers/downgrade-release.js, or the plugins/model-apps folder
 //     DISPATCHER_FREEZE_RELEASE names), in the same session, alternating with this checkout. Every run must print what the release
-//     prints and send the requests it sends, and each input must be no worse than the release: this checkout's lowest unrestricted peak
-//     at most the release's lowest and the input's margin (PLAN_GATE says how each was measured).
+//     prints and send the requests it sends, and each input must be no worse than the release: this checkout's second lowest
+//     unrestricted peak at most the release's and the input's margin (PLAN_GATE says how each was measured, steadyPeak why the second).
 //     Each Node version prints one table of all of it (plan gate on Node vX), to be read as it is.
 // DISPATCHER_FREEZE_PARENT (optional) names another checkout's plugins/model-apps folder (an earlier commit's): each route is then also
 // run on it, without the probe, and must print, exit and leave files exactly as this checkout does.
@@ -440,7 +440,7 @@ function defineTests() {
   // The direct dry plan's approved targets, per input. Every part below is a subtest of its own, so a missed peak still shows whether
   // the run at the limit completed with the same output and requests, and the other way round.
   //
-  // `marginMiB`: how far above the release's lowest peak this checkout's may be. A peak is sampled between collections, so one build's own
+  // `marginMiB`: how far above the release's peak (steadyPeak) this checkout's may be. A peak is sampled between collections, so one build's own
   // runs differ: over 30 runs of one tree on Node 26, r220 by 3.3 MiB, wide by 13.3, small by 0.1. Without a
   // margin the comparison fails by chance as soon as the release is as light as this checkout; each margin is above that spread and below
   // what a release has moved an input by (from 2.30.0 to 2.31.0: 28, 16 to 23 and 14 MiB).
@@ -449,15 +449,41 @@ function defineTests() {
     { input: 'wide', seconds: 1.0, peakMiB: 65, limitMiB: 48, marginMiB: 15 },
     { input: 'small', seconds: null, peakMiB: 26, limitMiB: 24, marginMiB: 2 },
   ];
-  // The lowest of the samples is compared, not their median. On r220 a run peaks at about 86 or about 97 MiB, by when V8 last collected before
-  // the top; on hosted Windows runners 4 of 60 runs of the release were high and 9 to 13 of 60 of three later commits, while the memory in use
-  // (`retainedMiB`) was the same within 0.5 MiB. Two high runs of three failed the median about once in eight; five high runs of five are
-  // rarer than one in a thousand. Growth of the build lifts its low runs too, so the lowest still shows it.
+  // What is compared is the second lowest of the samples: one run that is out of line, high or low, on either side, decides nothing.
+  //   - Not the median. On r220 a run peaks at about 86 or about 97 MiB, by when V8 last collected before the top; on hosted Windows runners 4 of
+  //     60 runs of the release were high and 9 to 13 of 60 of three later commits, while the memory in use (`retainedMiB`) was the same within 0.5 MiB.
+  //   - Not the lowest. A run can also come out far too low: on a hosted runner one of the release took 2.4 s where the others took 0.6, and peaked at
+  //     67.4 MiB where they peaked at 85.3 to 85.5. That one run made this checkout look 19 MiB heavier.
+  // Six high runs of seven, which would lift the second lowest, are as rare as five of five were: less than one in a thousand at 13 of 60. Growth of
+  // the build lifts its low runs too, so the second lowest still shows it.
   // r220's margin leaves room for the release's rare run at 79 MiB (4 of 60). What a run keeps in use hardly moves (22 to 25 MiB on r220), so it is
   // held closer: LIVE_MARGIN_MIB, over the median of what a full collection left.
-  const SAMPLES_PER_INPUT = 5;
+  const SAMPLES_PER_INPUT = 7;
+  const steadyPeak = (peaks) => [...peaks].sort((a, b) => a - b)[1];
+  const peakVerdict = (candidate, release, marginMiB) => {
+    const peaks = { candidate: steadyPeak(candidate), release: steadyPeak(release) };
+    return { ...peaks, within: peaks.candidate <= peaks.release + marginMiB };
+  };
   const LIVE_MARGIN_MIB = 3;
   const gateRows = [];
+
+  test('the peak comparison: no single run decides it, high or low, on either side, and a growth of 10 MiB still fails it', () => {
+    const [{ marginMiB }] = PLAN_GATE;
+    // r220 on a hosted runner, as it was measured: nothing had grown, and the release's last run was the slow one.
+    const candidate = [86.4, 86.4, 98.9, 97.1, 87.8];
+    const release = [85.3, 85.4, 85.3, 85.5, 67.4];
+    assert.deepEqual(peakVerdict(candidate, release, marginMiB), { candidate: 86.4, release: 85.3, within: true });
+    const grown = candidate.map((peak) => peak + 10);
+    assert.equal(peakVerdict(grown, release, marginMiB).within, false, 'a growth of 10 MiB, with the slow run on the release\u2019s side');
+    const usual = release.slice(0, 4);
+    for (const out of [40, 67.4, 79, 97, 150]) {
+      assert.equal(peakVerdict(candidate, [...usual, out], marginMiB).within, true, `no growth, one run of the release at ${out}`);
+      assert.equal(peakVerdict([...candidate.slice(0, 4), out], usual, marginMiB).within, true, `no growth, one run of this checkout at ${out}`);
+      assert.equal(peakVerdict(grown, [...usual, out], marginMiB).within, false, `10 MiB more, one run of the release at ${out}`);
+      assert.equal(peakVerdict([...grown, out], usual, marginMiB).within, false, `10 MiB more, one run of this checkout at ${out}`);
+    }
+  });
+
   const sampleText = (runs) => runs.map((s) => `${s.peakMiB}/${s.rssMiB}/${s.seconds}`).join('; ');
   for (const gate of PLAN_GATE) {
     test(`quiet: the direct dry plan of ${gate.input} is within ${gate.seconds === null ? '' : `${gate.seconds} s, `}${gate.peakMiB} MiB and completes under ${gate.limitMiB} MiB`, quiet, async (t) => {
@@ -482,11 +508,11 @@ function defineTests() {
       const limited = await dry({ budget: String(gate.limitMiB) });
       const outputEqual = isDeepStrictEqual(printed(limited), printed(samples[0]));
       const requestsEqual = limited.requests === samples[0].requests;
-      const peaks = { candidate: Math.min(...samples.map((s) => s.peakMiB)), release: Math.min(...release.map((s) => s.peakMiB)) };
+      const peaks = peakVerdict(samples.map((s) => s.peakMiB), release.map((s) => s.peakMiB), gate.marginMiB);
       // Reported here and asserted below: whether both did the same work, so the comparison is like for like.
       const releaseSame = isDeepStrictEqual(release[0].did, samples[0].did);
-      t.diagnostic(`${gate.input} candidate (peak MiB/RSS MiB/wall s): ${sampleText(samples)}; lowest peak ${peaks.candidate} MiB`);
-      t.diagnostic(`${gate.input} release (peak MiB/RSS MiB/wall s): ${sampleText(release)}; lowest peak ${peaks.release} MiB; same output and requests: ${releaseSame ? 'yes' : 'no'}`);
+      t.diagnostic(`${gate.input} candidate (peak MiB/RSS MiB/wall s): ${sampleText(samples)}; second lowest peak ${peaks.candidate} MiB`);
+      t.diagnostic(`${gate.input} release (peak MiB/RSS MiB/wall s): ${sampleText(release)}; second lowest peak ${peaks.release} MiB; same output and requests: ${releaseSame ? 'yes' : 'no'}`);
       t.diagnostic(`${gate.input} at ${gate.limitMiB} MiB: exit ${limited.status}, ${limited.peakMiB} MiB, ${limited.seconds} s, output ${outputEqual ? 'equal' : 'DIFFERENT'}, requests ${limited.requests} against ${samples[0].requests}`);
       gateRows.push({ gate, samples, release, releaseSame, limited, outputEqual, requestsEqual, peaks });
 
@@ -515,8 +541,8 @@ function defineTests() {
       await t.test('prints what the release prints and sends the requests it sends, in every run', () => {
         assertSameAsRelease(gate.input, samples.map((s) => s.did), release.map((s) => s.did));
       });
-      await t.test(`lowest unrestricted peak within ${gate.marginMiB} MiB of the release's`, () => {
-        assert.ok(peaks.candidate <= peaks.release + gate.marginMiB, `${gate.input}: lowest peak ${peaks.candidate} MiB, over the release's ${peaks.release} MiB by more than ${gate.marginMiB}`);
+      await t.test(`second lowest unrestricted peak within ${gate.marginMiB} MiB of the release's`, () => {
+        assert.ok(peaks.within, `${gate.input}: second lowest peak ${peaks.candidate} MiB, over the release's ${peaks.release} MiB by more than ${gate.marginMiB}`);
       });
       await t.test(`median memory in use within ${LIVE_MARGIN_MIB} MiB of the release's`, () => {
         const live = { candidate: median(samples.map((s) => s.retainedMiB)), release: median(release.map((s) => s.retainedMiB)) };
@@ -533,8 +559,8 @@ function defineTests() {
       'input | candidate samples | release samples (same output and requests) | ceiling | at limit: exit / output equal / requests equal',
       ...gateRows.map(({ gate, samples, release, releaseSame, limited, outputEqual, requestsEqual, peaks }) => [
         gate.input,
-        `${sampleText(samples)} (lowest peak ${peaks.candidate})`,
-        `${sampleText(release)} (lowest peak ${peaks.release}; ${releaseSame ? 'same' : 'DIFFERENT'})`,
+        `${sampleText(samples)} (second lowest peak ${peaks.candidate})`,
+        `${sampleText(release)} (second lowest peak ${peaks.release}; ${releaseSame ? 'same' : 'DIFFERENT'})`,
         `${gate.peakMiB} MiB${gate.seconds === null ? '' : `, ${gate.seconds} s`}, limit ${gate.limitMiB} MiB`,
         `${limited.status} / ${outputEqual ? 'yes' : 'no'} / ${requestsEqual ? 'yes' : 'no'}`,
       ].join(' | ')),
