@@ -13,13 +13,15 @@
 //
 // A build never removes a local draft. Where one is left at the id (dashboards, views, charts), the maker is told its one file: once it is deleted, the same
 // command goes on. Loaded only for a build whose store holds such an attempt.
-const { createRefused } = require('../../managed/binding-facts.js');
 const { odataLit } = require('../../contract/odata.js');
 const { canonicalJson } = require('../../contract/declared-reconcile.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { refusal } = require('../../transport/retry-policy.js');
 
 const ROW_MISSING = '0x80040217'; // "<table> With Id = <id> Does Not Exist"
+// An empty list says nothing else of itself: no error and no link to a next page, whatever they hold, no more rows and no count of any.
+const isEmptyPage = (body) => !!body && Array.isArray(body.value) && !body.value.length && !['error', 'Error', '@odata.nextLink'].some((key) => key in body)
+  && [undefined, false].includes(body['@Microsoft.Dynamics.CRM.morerecords']) && [undefined, 0].includes(body['@odata.count']);
 const lc = (value) => String(value === undefined || value === null ? '' : value).toLowerCase();
 const named = (name, more) => (name ? `name eq '${odataLit(name)}' and ${more}` : null);
 // Per family: its collection and id column, its layers, the folder of its local drafts, and the filter for a row of one name on one table.
@@ -51,19 +53,20 @@ async function nothingThere(client, attempt) {
   for (const layer of kind.layered ? [unpublished(true), ''] : ['']) {
     const res = await get(`/${kind.set}(${attempt.root.id})${layer}?$select=${kind.id}`);
     const error = res && res.status === 404 && res.body && (res.body.error || res.body.Error);
-    if (!error || lc(error.code) !== ROW_MISSING) return false;
+    if (!error || typeof error.code !== 'string' || lc(error.code) !== ROW_MISSING) return false;
   }
   const filter = kind.byName(name, table);
   for (const layer of filter ? (kind.layered ? [unpublished(false), ''] : ['']) : []) {
     const res = await get(`/${kind.set}${layer}?$select=${kind.id}&$filter=${encodeURIComponent(filter)}`);
-    const body = res && res.status === 200 && res.body;
-    if (!body || !Array.isArray(body.value) || body.value.length || body.error || body['@odata.nextLink'] || body['@Microsoft.Dynamics.CRM.morerecords']) return false;
+    if (!res || res.status !== 200 || !isEmptyPage(res.body)) return false;
   }
   return true;
 }
 
-// The entry of today's spec that declares `key`, or undefined.
-function entryOf(spec, family, key) {
+// The entry of today's spec that declares the attempt, or undefined; and `other`, the other entry that makes a rule or flow of its name on its table, if any:
+// a plain one, or a declared one with a key of its own. It would be made under another id.
+function entryOf(spec, attempt) {
+  const { family, key } = attempt;
   const { isDeclaredRuleOn, isDeclaredBpfOn, isDeclaredDashboardOn } = require('./common.js');
   const [list, isDeclared, keyOf] = {
     rule: () => [spec.businessRules, isDeclaredRuleOn, require('../../contract/rule-settlement.js').ruleKey],
@@ -73,7 +76,9 @@ function entryOf(spec, family, key) {
     view: () => [spec.views, require('../../contract/view-reconcile.js').isDeclaredView, require('../../contract/view-reconcile.js').declaredViewKey],
     chart: () => [spec.charts, require('../../contract/chart-reconcile.js').isDeclaredChart, require('../../contract/chart-reconcile.js').declaredChartKey],
   }[family]();
-  return (list || []).find((entry) => isDeclared(entry) && keyOf(entry) === key);
+  const entry = (list || []).find((x) => isDeclared(x) && keyOf(x) === key);
+  const { name, table } = namedBy(attempt);
+  return { entry, other: (list || []).find((x) => x !== entry && lc(x.entity) === table && lc(x.name) === lc(name)) };
 }
 // Whether this view create was refused by the service protection limits (429) and the workspace has the record of it, readable or not: while its entry is
 // declared, the next build sends the same create again by that record, with steps of its own (engine/managed/stable-view-refusal.js).
@@ -89,20 +94,28 @@ function unchangedDashboard(entry, attempt) {
 
 /**
  * Let go of every refused create of the store that a fresh read shows nothing of, before the build writes anything.
- * @param {object} run the attempt's shared state (run.js). A create whose local draft is still there is kept for a declared entry, and
+ * @param {object} run the attempt's shared state (run.js)
+ * @param {{ attempt: object, exact: boolean }[]} refused the store's refused creates (managed-bindings.js refusedCreates). A create whose local draft is still there is kept for a declared entry, and
  *   `run.refusedDraft(family, key)` then answers what the maker does about it, or null.
  */
-async function releaseRefusedCreates(run) {
+async function releaseRefusedCreates(run, refused) {
   const { spec, provision, opts, bindingGroups: { store } } = run;
   const client = requestClientOf(provision);
   const advice = new Map();
   run.refusedDraft = (family, key) => advice.get(`${family}\0${key}`) || null;
-  const { attempts, workflowEffects } = store.snapshot().envelope;
-  for (const attempt of attempts.filter((a) => KINDS[a.family] && createRefused(a, workflowEffects))) {
+  for (const { attempt, exact } of refused.filter((x) => KINDS[x.attempt.family])) {
     const { family, key, token, root } = attempt;
     const { noun, drafts } = KINDS[family];
     // The maker's copy of a refused dashboard create is taken up again as it is while its entry is unchanged (dashboard-create-reopen.js).
-    const entry = entryOf(spec, family, key);
+    const { entry, other } = entryOf(spec, attempt);
+    // A rule or flow an older version left need not say which of its requests was refused (`exact`, binding-facts.js createRefused). Its first create may still arrive,
+    // and is made only once as long as its id is kept: so not while another entry of its name would be made under an id of its own. A plain entry meets the
+    // stop of the phase, which holds its name and says what to do (run-artifacts.js holdRemovedWorkflowAttempts); a declared one is stopped here.
+    if (!entry && !exact && (other || attempt.sendWindow.epoch > 1)) {
+      if (!other || other.reconcile !== 'declared') continue;
+      const message = `declared ${noun} "${key}": an earlier build's create of it is still waiting to be proved, and the spec now has the same ${noun} under another key, which could make it twice. Put its entry back under the key it had and run the build again; once that build settles it, the key can be changed`;
+      throw run.managedStop('preflight', `declared ${noun} "${key}"`, 'managed-not-settled', { cause: refusal(message, { code: 'managed-not-settled' }) });
+    }
     if (family === 'dashboard' && unchangedDashboard(entry, attempt)) continue;
     if (entry && rateLimitedView(run.ports.stores.refusedViewCreates, store, attempt)) continue;
     if (!client || !(await nothingThere(client, attempt))) continue;
