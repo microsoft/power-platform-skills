@@ -205,6 +205,7 @@ module.exports = {
     plan: R.counted,
     deleted: R.presence,
     skipped: R.counted,
+    stays: R.counted,
     errors: R.counted,
     warnings: R.counted,
     survivors: R.counted,

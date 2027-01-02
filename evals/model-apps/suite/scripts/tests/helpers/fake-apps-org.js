@@ -150,7 +150,7 @@ function createFakeAppsOrg(options = {}) {
   const state = {
     solutions: options.solutions || [{ solutionid: randomUUID(), uniquename: 'ContosoCore', friendlyname: 'Contoso Core', ismanaged: false }],
     pages: (options.pages || []).map((page) => ({ componentstate: 0, ...page })),
-    apps: (options.apps || []).map((app) => ({ description: null, componentstate: 0, appmoduleidunique: randomUUID(), ...app })),
+    apps: (options.apps || []).map((app) => ({ description: null, ismanaged: false, componentstate: 0, appmoduleidunique: randomUUID(), ...app })),
     sitemaps: (options.sitemaps || []).map((sitemap) => ({ sitemapname: sitemap.sitemapnameunique, sitemapxml: '<SiteMap />', ...sitemap })),
     tables: options.tables || [],
     forms: options.forms || [],
@@ -318,7 +318,7 @@ function createFakeAppsOrg(options = {}) {
       if (state.apps.some((app) => lc(app.uniquename) === lc(body.uniquename))) {
         return json(400, { error: { code: '0x80040237', message: `A record with the same unique name '${body.uniquename}' already exists.` } });
       }
-      state.apps.push({ appmoduleid: body.appmoduleid, appmoduleidunique: randomUUID(), name: body.name, uniquename: body.uniquename, description: body.description || null, componentstate: 1 });
+      state.apps.push({ appmoduleid: body.appmoduleid, appmoduleidunique: randomUUID(), name: body.name, uniquename: body.uniquename, description: body.description || null, ismanaged: false, componentstate: 1 });
       return noContent({ 'odata-entityid': `${origin}/api/data/v9.0/appmodules(${body.appmoduleid})` });
     }
     if (/^\/sitemaps(\?|$)/.test(where)) {

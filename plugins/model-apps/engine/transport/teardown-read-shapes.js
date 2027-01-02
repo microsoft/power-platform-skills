@@ -16,6 +16,7 @@
 //   <set>  |  <set>(<GUID>)                                  a listed entity set, its collection or one row of it
 //   <set>/Microsoft.Dynamics.CRM.<Function>()                a listed Function bound to that set's collection, without parameters
 //   EntityDefinitions(LogicalName='<name>') | EntityDefinitions(<GUID>)   the table metadata the SDK reads an entity set's name from
+//   EntityDefinitions                                        the list of tables, which alone proves that one is not there (teardown/preflight.js)
 // The set's name is matched in any case (the Web API resolves it ignoring case, and the service may frame a continuation link in
 // another case than the request it continues, as read-policy.js ENTITY_SEGMENT says); a Function's name, a metadata set and a key are
 // matched exactly. Nothing else is a target: no `$batch`, no unbound Function, no navigation past the set or Function, no
@@ -40,9 +41,11 @@ const API_ROOT = '/api/data/v9.0/';
 const UNPUBLISHED_MULTIPLE = 'Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()';
 // The targets, derived from the code by the inventory test. Each list is closed and sorted; the metadata set is the SDK's.
 const TEARDOWN_PLAN_TARGETS = deepFreeze({
-  entitySets: ['appmodulecomponents', 'appmodules', 'sitemaps', 'systemforms', 'webresourceset'],
+  entitySets: ['appmodulecomponents', 'appmodules', 'roles', 'sitemaps', 'solutions', 'systemforms', 'webresourceset', 'workflows'],
   functions: [
     `appmodules/${UNPUBLISHED_MULTIPLE}`,
+    `savedqueries/${UNPUBLISHED_MULTIPLE}`,
+    `savedqueryvisualizations/${UNPUBLISHED_MULTIPLE}`,
     `sitemaps/${UNPUBLISHED_MULTIPLE}`,
     `systemforms/${UNPUBLISHED_MULTIPLE}`,
     `uxagentprojects/${UNPUBLISHED_MULTIPLE}`,
@@ -66,7 +69,7 @@ const TEARDOWN_PLAN_HEADERS = deepFreeze({
 
 const GUID = '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}';
 const SET_SEGMENT = new RegExp(`^([A-Za-z]+)(?:\\((${GUID})\\))?$`);
-const METADATA_SEGMENT = new RegExp(`^(EntityDefinitions)\\((?:LogicalName='[a-z][a-z0-9_]*'|${GUID})\\)$`);
+const METADATA_SEGMENT = new RegExp(`^(EntityDefinitions)(?:\\((?:LogicalName='[a-z][a-z0-9_]*'|${GUID})\\))?$`);
 const SETS = new Set(TEARDOWN_PLAN_TARGETS.entitySets);
 const FUNCTIONS = new Set(TEARDOWN_PLAN_TARGETS.functions);
 

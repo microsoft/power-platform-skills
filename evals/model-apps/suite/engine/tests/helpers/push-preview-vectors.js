@@ -1,5 +1,5 @@
 'use strict';
-// The push preview golden's runner (scripts/tests/push-preview-golden.test.js): plain-data cases run through a module's
+// The push preview golden's runner (scripts/tests/build/push-preview-golden.test.js): plain-data cases run through a module's
 // `runPushPreview`, `preparePushPreview` + `previewPreparedArtifacts`, `validatePreviewItems`, `previewItemsFromPlan` and
 // `summarizePreview`, over a scripted SDK (handed in through the `deps.makerSdk` seam) whose every call is traced. Each case's trace
 // also holds where the throwaway folder is made and removed, so what is read, prepared, previewed and cleaned up — and in which order

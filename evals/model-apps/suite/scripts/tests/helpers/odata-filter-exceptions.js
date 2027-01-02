@@ -85,8 +85,9 @@ module.exports = {
     ["SDK"," and componenttype eq ","COMPONENT_TYPE.dashboard"],
     ["SDK"," and (","chunk.map((id)=>objectid eq odataGuid(id)).join( or )"],
   ] },
-  "engine/features/forms/form-lookup.js": { why: "The optional filter clause uses the numeric form-type table.", sites: [
-    ["SDK","'","typeFilter"],
+  "engine/features/forms/form-lookup.js": { why: "formFilterOf escapes the table and the name; its type is a number of the form-type table.", sites: [
+    ["SDK","filter:","formFilterOf(def)"],
+    ["SDK","filter:","formFilterOf(def)"],
     ["SDK"," and type eq ","typeCode"],
   ] },
   "engine/features/process-flows/bpf-settlement.js": { why: "bpfFilter and bpfBackingFilter escape names in the complete SDK filter.", sites: [
@@ -106,8 +107,14 @@ module.exports = {
   "engine/features/tables/lookup-labels.js": { why: "The complete filter uses odataFilterLiteral for each requested column.", sites: [
     ["URL","","filter"],
   ] },
-  "engine/features/tables/unkeyed-sample-rows.js": { why: "Complete OR filters: the rows' own encodes each sample key term using odataLit; the key columns' uses odataFilterLiteral for each name.", sites: [
+  "engine/features/tables/keyed-sample-rows.js": { why: "A complete OR filter, which uses odataGuid for each id.", sites: [
+    ["URL","","[...some.keys()].map((id)=>table.id eq odataGuid(id)).join( or )"],
+  ] },
+  "engine/features/tables/sample-row-reads.js": { why: "A complete OR filter, which encodes each sample key term using odataLit.", sites: [
     ["URL","","filter"],
+  ] },
+  "engine/features/tables/unkeyed-sample-rows.js": { why: "Complete OR filters: the key columns' uses odataFilterLiteral for each name; the sample rows' uses odataGuid for each id.", sites: [
+    ["URL","","ids.slice(from,from+size).map((id)=>column eq odataGuid(id)).join( or )"],
     ["URL","","columns.map((c)=>LogicalName eq odataFilterLiteral(c,{preserveSpelling:true})).join( or )"],
   ] },
   "engine/gates/theme-read.js": { why: "Parsed filter metadata: this property does not construct a request.", sites: [
@@ -146,6 +153,15 @@ module.exports = {
   ] },
   "engine/teardown/guarded.js": { why: "The ID column comes from the fixed teardown route.", sites: [
     ["URL","","idField"],
+  ] },
+  "engine/teardown/preflight.js": { why: "bpfFilter and formFilterOf build complete predicates from checked values; MAIN is the fixed number of a main form.", sites: [
+    ["URL","","encodeURIComponent(bpfFilter(target.name,target.entity))"],
+    ["URL","","encodeURIComponent(formFilterOf(def))"],
+    ["URL"," and type eq ","MAIN"],
+    ["URL"," and type ne ","MAIN"],
+  ] },
+  "engine/teardown/stock-view-lookup.js": { why: "The table column is one of the three written in MARKED.", sites: [
+    ["URL","","of"],
   ] },
   "engine/verify/dashboard-checks.js": { why: "The ID column is selected from the fixed dashboard records map.", sites: [
     ["SDK","","idColumn"],

@@ -140,14 +140,18 @@ function referencesOf(file, source, index) {
   const tokens = tokenize(source);
   const known = new Map(Object.entries(rootsFor(file)).map(([name, base]) => [name, { base, tail: [] }]));
   const consumed = new Set();
-  const refer = ({ base, tail, open }) => {
+  const refer = ({ base, tail, open }, at) => {
     const rel = tail.join('/');
+    // `require(path.join(ROOT, 'scripts', 'host', 'name'))` names a module without its extension, as a specifier does.
+    const required = !open && isPunct(tokens[at - 1], '(') && !!tokens[at - 2] && tokens[at - 2].value === 'require';
+    const spelled = (name, held) => (required && ['', '.js', '.cjs', '.json', '/index.js'].map((end) => `${name}${end}`).find(held)) || name;
     if (base !== null) {
       const full = normal(path.join(base, rel));
-      if (!open || !CODE_FOLDERS.has(full)) add(filesAt(index, full));
+      if (!open || !CODE_FOLDERS.has(full)) add(filesAt(index, spelled(full, (one) => index.all.has(one))));
       return;
     }
-    add(filesEnding(index, normal(rel).replace(/^(?:\.\.\/)+/, '')));
+    const tailName = normal(rel).replace(/^(?:\.\.\/)+/, '');
+    add(filesEnding(index, spelled(tailName, (one) => index.bySuffix.has(one))));
   };
   // `const X = path.join(...)` or `const X = __dirname`: what X names, for the paths built on it.
   const declared = new Set();
@@ -166,12 +170,12 @@ function referencesOf(file, source, index) {
     if (consumed.has(k)) continue;
     if (isPathCall(tokens, k)) {
       const value = pathValue(tokens, k, known, dir);
-      refer(value);
+      refer(value, k);
       for (let at = k; at <= value.close; at += 1) consumed.add(at);
       continue;
     }
     if (t.type === 'name' && known.has(t.value) && !declared.has(k) && !isPunct(tokens[k - 1], '.') && !isPunct(tokens[k + 1], ':')) {
-      refer(known.get(t.value));
+      refer(known.get(t.value), k);
       continue;
     }
     // A template head that starts a relative path: `./ports/${key}.js` reads something in that folder.

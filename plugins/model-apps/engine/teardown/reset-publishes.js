@@ -74,9 +74,12 @@ function resetTap(ctx) {
 // Whether a layer row reads as the reset saved the view: each field its write carried, a description of "" read as none.
 const readsAsSaved = (row, definition) => Object.entries(definition).every(([field, value]) => (field === 'description' ? (row.description || null) === value : row[field] === value));
 
-function warnDeferredResetPublishFailure(ctx, table, err) {
+// What a publish is owed for: a default-view reset, or what `what` says (a form that was emptied, last-forms.js).
+const whatOf = (target) => target.what || `default-view reset for ${target.table}`;
+
+function warnDeferredResetPublishFailure(ctx, target, err) {
   if (!ctx) return;
-  const message = `default-view reset for ${table} is saved but may still be unpublished: ${errMsg(err)} \u2014 `
+  const message = `${whatOf(target)} is saved but may still be unpublished: ${errMsg(err)} \u2014 `
     + 'the next relationship delete may still report the lookup as still referenced until that table publishes';
   ctx.warnings.push(message);
   if (typeof ctx.warn === 'function') ctx.warn(message);
@@ -85,8 +88,8 @@ function warnDeferredResetPublishFailure(ctx, table, err) {
 // A reset whose table publish the managed fence withholds (host/managed-standalone-fence.js): a build of this app left a managed change on that table
 // unproved, or a publication of it that may have been sent and is not confirmed, and a publish now would put that saved state live. The reset stays
 // saved; the relationship delete that follows may then report the lookup as still referenced, which is the failure a re-run can finish.
-function warnWithheldResetPublish(ctx, table, why) {
-  const message = `default-view reset for ${table} is saved and was not published: ${why} \u2014 `
+function warnWithheldResetPublish(ctx, target, why) {
+  const message = `${whatOf(target)} is saved and was not published: ${why} \u2014 `
     + 'the next relationship delete may still report the lookup as still referenced; build the app again to settle the managed change, then rerun the teardown';
   ctx.warnings.push(message);
   if (typeof ctx.warn === 'function') ctx.warn(message);
@@ -128,8 +131,8 @@ async function settleDeferredResetPublishes(sdk, ctx) {
     const owed = [];
     for (const target of ctx.owedByTable.values()) {
       if (target.unsettled) warnUnsettledReset(ctx, target);
-      else if (ctx.managedFenceError) warnWithheldResetPublish(ctx, target.table, `the app's managed binding store could not be read (${errMsg(ctx.managedFenceError)})`);
-      else if (ctx.barrier && !ctx.barrier.allow(target.table, TEARDOWN_RESET_PUBLISH)) warnWithheldResetPublish(ctx, target.table, 'a managed change of this table, made by a build, is not yet proved or may have been sent and is not confirmed');
+      else if (ctx.managedFenceError) warnWithheldResetPublish(ctx, target, `the app's managed binding store could not be read (${errMsg(ctx.managedFenceError)})`);
+      else if (ctx.barrier && !ctx.barrier.allow(target.table, TEARDOWN_RESET_PUBLISH)) warnWithheldResetPublish(ctx, target, 'a managed change of this table, made by a build, is not yet proved or may have been sent and is not confirmed');
       else owed.push(target);
     }
     ctx.owedByTable.clear();
@@ -149,7 +152,7 @@ async function settleDeferredResetPublishes(sdk, ctx) {
       const failed = witnessed.thrown ? witnessed.error : publishFailure(witnessed.value);
       if (!witnessed.thrown && publishUnproved(witnessed.value)) open.push([target, ((witnessed.value || {}).publish || {}).error]);
       else if (failed && sentAndOpen(witnessed, failed)) open.push([target, failed]);
-      else if (failed) warnDeferredResetPublishFailure(ctx, target.table, failed);
+      else if (failed) warnDeferredResetPublishFailure(ctx, target, failed);
     };
     if (owed.length === 1 || typeof (sdk && sdk.publishArtifacts) !== 'function') {
       for (const target of owed) await publishOne(target);
@@ -200,6 +203,7 @@ async function proveResetPublished(sdk, ctx, open) {
   for (const [target, error] of open) {
     // The customization lock's refusal is not read back: the publish it refused may still run once the lock ends, so no read now settles it.
     const locked = error !== undefined && require('../transport/governed-answer.js').lockHeld(error);
+    ctx.locked = ctx.locked || locked;
     let why = stopped ? 'the teardown stopped before it was read' : locked ? 'no read now settles it' : null;
     if (!why && (!target.views || !target.views.length)) why = 'no view of it is known to read back';
     for (const id of why ? [] : target.views) {
@@ -216,7 +220,7 @@ async function proveResetPublished(sdk, ctx, open) {
     }
     if (!why) continue;
     if (error?.code === 'publish-owed') ctx.publishOwed = true;
-    const message = `default-view reset for ${target.table}: its publish was sent and ${error === undefined ? 'its answer did not account for it' : locked ? 'was refused by the customization lock (HTTP 429)' : failureWords(error)}, and ${why}, so it may still take effect; it was not sent again `
+    const message = `${whatOf(target)}: its publish was sent and ${error === undefined ? 'its answer did not account for it' : locked ? 'was refused by the customization lock (HTTP 429)' : failureWords(error)}, and ${why}, so it may still take effect; it was not sent again `
       + `\u2014 the reset is saved; the teardown stopped before any relationship delete. ${locked ? `${require('../transport/governed-answer.js').LOCK_ADVICE} Then rerun the teardown` : 'Check the table\'s views once the cause is cleared, then rerun the teardown'}`;
     ctx.warnings.push(message);
     if (typeof ctx.warn === 'function') ctx.warn(message);
@@ -231,7 +235,7 @@ function warnStoppedResetPublishes(ctx) {
   if (!ctx || !ctx.owedByTable.size) return;
   for (const target of ctx.owedByTable.values()) {
     if (target.unsettled) warnUnsettledReset(ctx, target);
-    else warnWithheldResetPublish(ctx, target.table, 'the teardown stopped at a row it keeps, so nothing more was sent');
+    else warnWithheldResetPublish(ctx, target, 'the teardown stopped at a row it keeps, so nothing more was sent');
   }
   ctx.owedByTable.clear();
 }

@@ -70,6 +70,7 @@ module.exports = {
         readers: createPageReaders(records, { origin, appUniqueName: uniqueName, pageNames }),
         handlers: guardedFlags(Boolean(sdkFacts && sdkFacts.guardedDeletes === true)),
         emit: (line) => lines.push({ phase: line.phase, n: line.n, total: line.total, label: line.label }),
+        wait: sdkFacts && sdkFacts.wait,
       });
       return { preview, lines };
     };

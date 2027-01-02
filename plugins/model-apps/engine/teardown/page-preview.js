@@ -19,6 +19,7 @@ const { savedPageRows, currentLayerRow } = require('../managed/app-components.js
 const { fetchSitemap, navigationProof } = require('../features/app/sitemap-pages.js');
 const { formText } = require('../features/forms/page-reference-guard.js');
 const { commandBarPreview } = require('../features/commands/bar-scope.js');
+const { flowNote } = require('./preflight.js');
 const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 async function resolvePageCandidates(sdk, target, readers) {
@@ -210,7 +211,7 @@ async function dryRunFormBlockers(plan, pageResolutions, scanForms) {
 
 // The preview's lines and errors, from the plan, the page resolutions read before it and the form blockers: one line per step, one per page
 // candidate of a page step, each emitted as it is made. Synchronous, so the command line's preview answers in the turn it did.
-function previewLines(plan, pageResolutions, formBlockers, emit) {
+function previewLines(plan, pageResolutions, formBlockers, emit, facts) {
   const labels = [];
   const errors = [];
   const total = plan.length;
@@ -229,7 +230,7 @@ function previewLines(plan, pageResolutions, formBlockers, emit) {
     if (blocked) errors.push({ step: p.label, message: blocked.message });
     const lines = candidates.length
       ? candidates.map((item) => `${p.label}: ${item.id} ${JSON.stringify(item.name)} (${readError ? `kept \u2014 page proof unreadable: ${readError}` : item.absent ? 'not found \u2014 manifest name only' : item.reason ? `kept \u2014 ${item.reason}` : blocked ? blocked.verdictOf(item.id) : 'would delete'})`)
-      : [readError ? `${p.label} (page discovery failed: ${readError})` : p.kind === 'commands' ? commandBarPreview(p.label, p.target) : p.label];
+      : [readError ? `${p.label} (page discovery failed: ${readError})` : p.kind === 'commands' ? commandBarPreview(p.label, p.target) : facts.kept.has(p) ? `${p.label} (${facts.kept.get(p)})` : facts.notes.has(p) ? `${p.label} (${flowNote(facts.notes.get(p), false)})` : p.label];
     for (const label of lines) {
       labels.push(label);
       emit({ phase: p.phase, status: 'skip', label, n: i + 1, total });

@@ -119,6 +119,8 @@ function workspaceClear({ apply, flags, workspaceDir }, { snapStore, assertTeard
   const underLease = async (result, { workspaceCreated }) => {
     if (apply && flags['clear-workspace'] && result && result.survivors) { clearOutcome = { cleared: { ok: false, reason: survivorClearRefusal(result.survivors) } }; return; }
     if (!(apply && flags['clear-workspace'] && result && result.ok && !result.dryRun)) return;
+    // Parts of the app stay on purpose (preflight.js), and the next build or teardown works on them with what this folder records of them.
+    if (Array.isArray(result.stays) && result.stays.length) { clearOutcome = { cleared: { ok: false, reason: `${result.stays.length} part(s) of the app stay, and the next build or teardown needs what this folder records` } }; return; }
     // A workspace folder this teardown made itself (none was there) holds nothing but the lease's lock: the teardown removes it once the
     // lock is let go, as it always did, and the clear then finds nothing to clear (said below).
     if (workspaceCreated) { clearOutcome = { deferred: true }; return; }
