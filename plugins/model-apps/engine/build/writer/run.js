@@ -50,7 +50,8 @@ const requireAdmission = (spec, opts, where, invocation) => {
 };
 const { setupFeatureState } = require('./run-feature-state.js');
 const { setupFormRetirement } = require('./run-form-retirement.js');
-const { setupPublishAndApp, finishPinHalt } = require('./run-publish-app.js');
+const { setupPublishAndApp } = require('./run-publish-app.js');
+const { finishPinHalt } = require('./halt-debts.js');
 const { setupNotes } = require('./run-notes.js');
 const { setupSaveConflicts } = require('./run-save-conflicts.js');
 const { setupFormGrids } = require('./run-form-grids.js');
@@ -462,6 +463,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   // (no client to publish with) leaves the build incomplete, its debt kept in the store.
   if (managedTables && owed.barrier.routedWanted().length) await tablePublication.managed(owed.barrier.routedWanted(), { phase: 'publish', path: 'managed publication', observed: 'managed-end-of-build' });
   for (const logical of owed.barrier.routedWanted()) markIncomplete({ phase: 'publish', code: 'managed-publication-owed', message: (pubRecovery && pubRecovery.says(logical)) || `table ${logical}: its publish is owed to the managed binding store and was not sent in this run; the change is saved, re-run the build to publish it` });
+  if (attemptState.dataModel && attemptState.dataModel.labelRepair) await attemptState.dataModel.labelRepair.settle(markIncomplete);
   // Without a publish phase: a table whose own publish was refused, and which no write of the app sent again.
   if (run.refusals.tables?.size) await run.refusals.tables.settle({ tablePublication, barrier: owed.barrier, markIncomplete });
   // A table whose publish was refused: whether what this build saved there is live all the same.

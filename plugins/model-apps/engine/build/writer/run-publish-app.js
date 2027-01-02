@@ -271,6 +271,9 @@ function setupPublishAndApp(run) {
   const appAdded = new Set();
   const publishTablesBeforeApp = (existingAppId, { addedTables, publishPhaseAsk, carriesStepAsk } = {}) => {
     const tablesRun = beforeApp.then(async () => {
+      // The new label of a lookup whose publish did not go through (features/tables/lookup-label-repair.js).
+      const { labelRepair } = (run.attemptState && run.attemptState.dataModel) || {};
+      if (labelRepair) await labelRepair.beforeApp();
       // One refused since a request named it is named again.
       for (const logical of refusals.tables?.tables() || []) { reconciledTables.add(logical); namedBeforeApp.delete(logical); }
       const reconciled = new Set(reconciledTables);
@@ -575,26 +578,4 @@ function setupPublishAndApp(run) {
   run.appPublication = appPublication;
 }
 
-// The halt of an app whose component pin stayed unconfirmed (pinUnconfirmedHalt, above), finished where the steps stop. Only the
-// step runner's wrapper (entity-provision.js makeRunner) of that very error is changed: the signal is the error object this attempt's writer
-// threw, kept on its own `run`, so no other failure - one that merely shares the code included - is read or touched. The wrapper object itself is
-// kept, because the step driver has already put on it what the attempt owes (halt-debts.js settleHaltDebts) and the pages phase what its disposal
-// left (keep-primary.js); only the words and the policy the runner gave it by default are replaced: the pin's phase and code, recoverable (a full
-// re-run finishes it), never retried by this run (the change set may have committed, so sending it again is no repair), and the run's incomplete
-// work, earlier entries included, as the end-of-build halt carries it. `stopsServiceWrites` makes the settlement after the halt send nothing
-// (apply-body.js), so no deferred table publish or name column length is written after the build stopped short of the app's publish.
-function finishPinHalt(run, err) {
-  const signal = run.pinHaltSignal;
-  if (!signal || !(err instanceof BuildHalt) || err.cause !== signal) return;
-  err.phase = 'app-shell';
-  err.code = signal.code;
-  err.message = signal.message;
-  err.recoverable = true;
-  err.retry = RETRY.NEVER;
-  err.transient = false;
-  // Not enumerable, like owedPublishes: they ride along for the caller, never into a serialized error or the journal.
-  Object.defineProperty(err, 'incomplete', { value: run.incomplete, enumerable: false, configurable: true, writable: true });
-  Object.defineProperty(err, 'stopsServiceWrites', { value: true, enumerable: false, configurable: true });
-}
-
-module.exports = { setupPublishAndApp, finishPinHalt };
+module.exports = { setupPublishAndApp };

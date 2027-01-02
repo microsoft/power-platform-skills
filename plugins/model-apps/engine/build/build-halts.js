@@ -152,7 +152,7 @@ function acceptPublicationRiskAtStart(store, accepted, say) {
 // app pin halt APP_PIN_UNCONFIRMED, all RETRY.NEVER, carry the signal); on the first attempt the halt is returned as it is.
 function stoppedAfterEarlierAttempts(err, attempt, owedPublishes, owedLengths, warn) {
   const say = (message) => { if (typeof warn === 'function') warn(message); };
-  // The halt of an app whose component pin stayed unconfirmed (writer/run-publish-app.js finishPinHalt) stops the build after it has written, so what it owes
+  // The halt of an app whose component pin stayed unconfirmed (writer/halt-debts.js finishPinHalt) stops the build after it has written, so what it owes
   // may be this attempt's own as well as an earlier one's: it is said of this build. Every other halt here stops before writing, as above.
   const pinHalt = !!err && err.code === 'APP_PIN_UNCONFIRMED' && err.stopsServiceWrites === true;
   const who = pinHalt ? 'this build' : 'an earlier attempt of this run';

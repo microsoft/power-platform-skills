@@ -441,7 +441,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // stable-identity module.
 // One more with engine/build/writer/refused-tables.js, the tables whose own publish was refused in a build without --publish: a lazy edge, taken at the first such refusal, so the runtime counts are
 // unchanged - no stable-identity module.
-const TODAYS_ROUTE = { modules: 823, sha256: '6aa65198139a3f3712bf41668b5ce562cda56c6bf74b9b6eede1cf26e580a991' };
+// 824 with engine/features/tables/lookup-label-repair.js, the publish of a relabelled lookup, moved out of entity-provision.js (already on the route): a lazy edge, taken only when a lookup is
+// relabelled - no stable-identity module.
+const TODAYS_ROUTE = { modules: 824, sha256: 'a7d67e985ad05dd157eab45ad434aaf5951593db0f9c34821ac51e24dab3529d' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
