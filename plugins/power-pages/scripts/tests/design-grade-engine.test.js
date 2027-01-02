@@ -6,6 +6,9 @@ const { scoreFromIssues, rankIssues, verdictFor } = require('../lib/design-grade
 const { validateJudgments } = require('../lib/design-grade/grade');
 const { loadCatalog, judgmentIds } = require('../lib/design-grade/catalog');
 
+// A committed file as Git keeps it: a Windows checkout (core.autocrlf) writes its lines with \r\n, and what the code makes has \n on every system.
+const committed = (file) => require('node:fs').readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+
 const iss = (severity, extra = {}) => ({ severity, key: extra.key || severity, routes: ['/'], aboveFold: false, effort: 'S', dimension: 'RA', gate: null, ...extra });
 
 test('catalog is well-formed', () => {
@@ -181,11 +184,10 @@ test('page screenshot names stay unique when readable slugs collide', () => {
 
 
 test('design-rubric-checks.md is generated from the current catalog', () => {
-  const fs = require('fs');
   const { render, OUT } = require('../lib/design-grade/render-rubric');
-  assert.equal(fs.readFileSync(OUT, 'utf8'), render(), 'run: node scripts/lib/design-grade/render-rubric.js');
+  assert.equal(committed(OUT), render(), 'run: node scripts/lib/design-grade/render-rubric.js');
   const { outputs, renderJudge, JUDGE_MAX_BYTES } = require('../lib/design-grade/render-rubric');
-  for (const [file, md] of outputs()) assert.equal(fs.readFileSync(file, 'utf8'), md, `${file} is stale; run: node scripts/lib/design-grade/render-rubric.js`);
+  for (const [file, md] of outputs()) assert.equal(committed(file), md, `${file} is stale; run: node scripts/lib/design-grade/render-rubric.js`);
   const cat = loadCatalog();
   const pagesMd = renderJudge('pages');
   const tasksMd = renderJudge('tasks');
@@ -478,10 +480,9 @@ test('reviewer feedback v2.9: J-26 on 2 pages, 14 font sizes on one page, and th
 });
 
 test('the report uses the same shell as the audit-permissions report: tabs, stat cards, expandable issues', () => {
-  const fs = require('fs');
   const path = require('path');
   const { SHELL_CSS } = require('../lib/design-grade/report-shell');
-  const tpl = fs.readFileSync(path.join(__dirname, '..', '..', 'skills', 'audit-permissions', 'assets', 'audit-report.html'), 'utf8');
+  const tpl = committed(path.join(__dirname, '..', '..', 'skills', 'audit-permissions', 'assets', 'audit-report.html'));
   assert.equal(SHELL_CSS, tpl.slice(tpl.indexOf('<style>') + 7, tpl.indexOf('</style>')), 'copy the audit-report.html <style> block into report-shell.js');
 
   const { page } = require('./design-grade-synthetic');
