@@ -162,6 +162,16 @@ const PUBLISHED_READ = /^GET \/(?:uxagentprojects\([0-9a-f-]{36}\)\?\$select=uxa
 // The earlier build said of a page it found, sending no create, that its create's answer was lost. This one says that the page was there (genpage-backend.js takeOver).
 const LOST = /the answer to creating page (\S+) was lost \(a create an earlier build sent under id ([0-9a-f-]{36}), whose outcome was never learned\), but reading the id it was created under \(\2\) showed that it had been written \u2014 so it was not sent again/;
 const saidNow = (prior) => ({ ...prior, stdout: prior.stdout.replace(LOST, 'page $1 ($2) was there already, from an earlier create under this id, and was not live \u2014 so it was not sent again, only published') });
+// Over a page of its own whose code someone changed, the earlier build said to read it and no more. This one names the way on and leaves a copy of that code (page-upload-ways.js changedCreate).
+const WAY_ON = / Its history holds this turn, so this upload made it and someone changed its code since\. A copy .*? stays open: do not run it again\./;
+function withoutWayOn(answer) {
+  const { 'page.tsx.deployed.tsx': copy, ...files } = answer.files;
+  if (copy === undefined) return answer;
+  for (const stream of ['stdout', 'stderr']) assert.match(answer[stream], WAY_ON, stream);
+  const { deployedCopy, ...said } = JSON.parse(answer.stdout.replace(WAY_ON, ''));
+  assert.match(deployedCopy, /page\.tsx\.deployed\.tsx$/);
+  return { ...answer, files, stdout: `${JSON.stringify(said)}\n`, stderr: answer.stderr.replace(WAY_ON, '') };
+}
 function beforePublishedReads(answer, prior) {
   const sent = [];
   const added = [];
@@ -195,7 +205,7 @@ for (const [name, shape] of Object.entries(RESUMED)) {
   });
 
   test(`a turn the earlier build bound (${name}) resumes as that build's own run when this build lists it as equivalent - but that a retry reads what is published first`, () => {
-    assert.deepStrictEqual(beforePublishedReads(run(name, EQUIVALENT), PRIOR[name]), saidNow(PRIOR[name]));
+    assert.deepStrictEqual(beforePublishedReads(withoutWayOn(run(name, EQUIVALENT)), PRIOR[name]), saidNow(PRIOR[name]));
   });
 }
 

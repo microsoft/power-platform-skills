@@ -2282,6 +2282,7 @@ const THEIR_CODE = SOURCE.replace('Stock', 'Theirs');
 const UNPLACED_CHANGES = {
   name: (env) => { env.server.state.projects.get(env.page()).name = 'Their name'; },
   model: (env) => THEIR_MODEL.make(env, env.page()),
+  tables: (env) => CHANGES['a table they removed'].make(env, env.page()),
   'compiled output': (env) => CHANGES['the compiled output alone'].make(env, env.page()),
   code: (env) => env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', THEIR_CODE),
   'code and model': (env) => { THEIR_MODEL.make(env, env.page()); env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', THEIR_CODE); },
@@ -2295,6 +2296,7 @@ const asSaid = (words, way) => {
 };
 const without = (args, out) => args.filter((arg, i) => !out.includes(arg) && !(out.includes(args[i - 1]) && !arg.startsWith('--')));
 for (const [where, more] of Object.entries(UNPLACED)) for (const turn of [[], ['--turn-id', TURN]]) for (const [what, change] of Object.entries(UNPLACED_CHANGES)) {
+  if (what === 'tables' && !more.includes('--data-sources')) continue; // none to remove
   test(`a page uploaded ${where} and not to be placed${turn.length ? ', under a turn' : ''}, its ${what} changed by someone before it was finished: keeping it and replacing it both end, as the stop says`, async () => {
     for (const way of ['keep', 'replace']) {
       const env = world();
@@ -2326,7 +2328,7 @@ for (const [where, more] of Object.entries(UNPLACED)) for (const turn of [[], ['
       assert.deepStrictEqual([marker.pageId, marker.unfinished], [page, undefined], words);
       const [saved, live] = layersOf(env, page);
       assert.deepStrictEqual(saved, live, 'what is saved is live');
-      const holds = { name: () => env.server.state.projects.get(page).name === 'Their name', model: () => configOf(env, page).model === 'their-model', 'compiled output': () => saved['src/pages/page.compiled'] === theirs['src/pages/page.compiled'] || JSON.stringify(saved) === JSON.stringify(theirs), code: () => /Theirs/.test(saved['src/pages/page.tsx']), 'code and model': () => /Theirs/.test(saved['src/pages/page.tsx']) && configOf(env, page).model === 'their-model' }[what];
+      const holds = { name: () => env.server.state.projects.get(page).name === 'Their name', model: () => configOf(env, page).model === 'their-model', tables: () => configOf(env, page).dataSources.length === 0, 'compiled output': () => saved['src/pages/page.compiled'] === theirs['src/pages/page.compiled'] || JSON.stringify(saved) === JSON.stringify(theirs), code: () => /Theirs/.test(saved['src/pages/page.tsx']), 'code and model': () => /Theirs/.test(saved['src/pages/page.tsx']) && configOf(env, page).model === 'their-model' }[what];
       const replaces = way === 'replace' && !(where === 'with no app' && /model/.test(what)); // that command gives no model
       if (what === 'code and model' && way === 'replace') assert.doesNotMatch(saved['src/pages/page.tsx'], /Theirs/); else assert.strictEqual(holds(), !replaces, `${way}: ${words}`);
       if (!turn.length) continue;
