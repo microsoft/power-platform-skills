@@ -793,7 +793,7 @@
       "servedBy": ["script:genpage.js"],
       "profile": [],
       "commands": {
-        "add-to-app": ["env", "app-id", "page-id", "title", "views-only", "draft", "app-dir"],
+        "add-to-app": ["env", "app-id", "page-id", "title", "views-only", "draft", "app-dir", "code-file"],
         "delete": ["env", "page-id", "allow-destructive"],
         "download": ["env", "page-id", "output-directory", "app-id"],
         "list": ["env", "app-id", "include-unpublished"],
@@ -811,6 +811,7 @@
         "add-to-app --views-only": "scripts/tests/genpage/genpage.test.js",
         "add-to-app --draft": "scripts/tests/golden/cli-genpage.json",
         "add-to-app --app-dir": "scripts/tests/genpage/genpage-draft-lease-real-bundle.test.js",
+        "add-to-app --code-file": "scripts/tests/genpage/page-republish-rule.test.js",
         "delete": "scripts/tests/genpage/genpage.test.js",
         "delete --env": "scripts/tests/genpage/genpage.test.js",
         "delete --page-id": "scripts/tests/genpage/genpage.test.js",

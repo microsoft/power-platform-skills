@@ -15,11 +15,12 @@ const writeMarker = (codeFile, marker) => pure.writeMarker(codeFile, marker, por
 const deleteMarker = (codeFile) => pure.deleteMarker(codeFile, ports);
 const compareWithMarker = (marker, options) => pure.compareWithMarker(marker, options, ports);
 const keepPage = (kept) => pure.keepPage(kept, ports);
+const finishMarker = (finished) => pure.finishMarker(finished, ports);
 const recordedSettings = (page) => pure.recordedSettings(page, ports);
 const readPlainText = (filePath) => pure.readPlainText(filePath, ports);
 
 // The names are exported as one object literal of names, in the order the module had before it was split: Node finds a CommonJS
 // module's named exports for an ESM `import { name }` only in that shape (a spread or a computed value hides them).
 module.exports = {
-  normalizePageText, pageHash, markerPath, deployedCopyPath, readMarker, writeMarker, deleteMarker, compareWithMarker, lineDelta, readPlainText, keepPage, recordedSettings,
+  normalizePageText, pageHash, markerPath, deployedCopyPath, readMarker, writeMarker, deleteMarker, compareWithMarker, lineDelta, readPlainText, keepPage, recordedSettings, finishMarker,
 };

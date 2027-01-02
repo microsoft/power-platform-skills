@@ -904,9 +904,9 @@ function createGenpageBackend(host) {
       // one that cannot be read (`GENPAGE_UNREADABLE`), and one the SDK cannot project semantically (`GENPAGE_NO_SOURCE`): a page
       // whose rows are not laid out as the maker lays them out is held as raw files, with no `source`, and is reported - never
       // answered as a page with an empty source, which a caller would check, compare and overwrite as if it were one.
-      read(pageId) {
-        return readGenPage(pageId, () => getSdk(), presentPage);
-      },
+      read(pageId) { return readGenPage(pageId, () => getSdk(), presentPage); },
+      // Whether the published copy of `page`, as `read` answers it, is what it holds, the compiled output included. It throws when that copy cannot be read (finishing-page.js cannotTell).
+      async isLive(page) { return alreadyLive(await getSdk(), String(page.id).toLowerCase(), page); },
 
       // CREATE: mint the page's id here, write it as one atomic change set, publish it, and prove the published copy.
       //   args: { name, source, dataSources, model, prompt, agentMessage, connectorBindings, actionBindings, pageId, sentBefore, caller, beforeSend, runtimeEvidence, throttle }

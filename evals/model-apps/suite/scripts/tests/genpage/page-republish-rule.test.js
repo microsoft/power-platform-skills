@@ -1944,3 +1944,96 @@ test('a create under its turn whose page has another name and other code names n
   const out = failed(await env.upload(...PLACED, '--turn-id', TURN));
   assert.match(out.error, /its source is not the one that was sent\..*; read the page before going on\.$/);
 });
+
+// A page an upload created and did not finish, finished with the command its stop prints. Off (add-to-app says nothing in the base marker): each next edit stops until it is run with --add-to-sitemap and
+// --overwrite-deployed.
+const edits = (env, ...given) => uploadMain(['--env', INSTANCE, '--app-id', APP_ID, '--app-dir', env.dir, '--code-file', env.file, '--prompt', 'the next edit', '--agent-message', 'm', '--page-id', env.page(), ...given], env.deps);
+const place = (env, out) => commandMain(['add-to-app', ...commandIn(out.error, 'add-to-app')], env.deps);
+for (const turn of [[], ['--turn-id', TURN]]) for (const [what, { theirs, holds, flag, kept }] of Object.entries({
+  name: { theirs: (e) => { e.server.state.projects.get(e.page()).name = 'Their name'; }, holds: (e) => e.server.state.projects.get(e.page()).name === 'Their name', flag: '--name' },
+  model: { theirs: (e) => THEIR_MODEL.make(e, e.page()), holds: (e) => configOf(e, e.page()).model === 'their-model', flag: '--model' },
+  'compiled output': { theirs: (e) => CHANGES['the compiled output alone'].make(e, e.page()), holds: () => true },
+})) {
+  test(`a ${what} kept on a page whose create did not finish${turn.length ? ', under a turn' : ''}: add-to-app says so in the base marker, and the next edit goes on`, async () => {
+    const env = world();
+    env.fault = { at: 'page', applied: false };
+    failed(await env.upload(...PLACED, ...TABLE, ...turn));
+    theirs(env);
+    const out = failed(await env.upload(...PLACED, ...TABLE, ...turn, '--page-id', env.page()));
+    // Not published yet: the page is placed, and the marker stays.
+    const before = readMarker(env.file);
+    const early = ok(await place(env, out));
+    assert.strictEqual(early.finished, undefined);
+    assert.match(early.warnings.join(' '), new RegExp(`still says that it is unfinished.* What the page holds is not what is published: review it and publish page ${env.page()} in Maker, and then run this same command again\\.`));
+    assert.deepStrictEqual(readMarker(env.file), before);
+    env.server.otherWorkspacePublishes(env.page());
+    env.sent = [];
+    const done = ok(await place(env, out));
+    assert.deepStrictEqual([done.finished, done.kept, env.sent], [true, [what], []]);
+    assert.strictEqual(done.warnings.join(' ').includes(`with ${flag} left out, or it writes over what you kept`), Boolean(flag), done.warnings.join(' '));
+    const { unfinished, sent, ...marker } = readMarker(env.file);
+    assert.deepStrictEqual([unfinished, sent, marker.deployedSha256], [undefined, undefined, before.deployedSha256]);
+    ok(await edits(env.edit('Stock, next')));
+    assert.ok(holds(env) && /Stock, next/.test(layersOf(env, env.page())[1]['src/pages/page.tsx']));
+    // What is changed after that is caught as ever.
+    env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE.replace('Stock', 'Theirs'));
+    assert.strictEqual(failed(await edits(env.edit('Stock, last'))).code, 'deployed-changed');
+  });
+}
+test('a page whose publish was applied all the same, placed with the command the stop prints, is finished; its next edit is an ordinary update', async () => {
+  const env = world();
+  env.fault = { at: 'page', applied: true };
+  const done = ok(await place(env, failed(await env.upload(...PLACED, ...TABLE))));
+  assert.deepStrictEqual([done.finished, done.kept, done.warnings], [true, undefined, undefined]);
+  const twin = world();
+  ok(await twin.upload(...PLACED, ...TABLE));
+  const seen = [env, twin].map((e) => { e.sent = []; e.reads = []; return e; });
+  for (const e of seen) ok(await edits(e.edit('Stock, next')));
+  assert.deepStrictEqual(...seen.map((e) => [e.sent, e.reads.length]));
+});
+test('code someone changed on a page that is then finished is not taken over: the next upload of the file stops and shows it', async () => {
+  const env = world();
+  env.fault = { at: 'page', applied: false };
+  const out = failed(await env.upload(...PLACED, ...TABLE));
+  env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE.replace('Stock', 'Theirs'));
+  env.server.otherWorkspacePublishes(env.page());
+  const done = ok(await place(env, out));
+  assert.deepStrictEqual([done.finished, done.kept], [true, ['source']]);
+  assert.match(done.warnings.join(' '), /does not have that change of the source: the next upload stops and shows it\./);
+  env.sent = [];
+  const next = failed(await edits(env.edit('Stock, next')));
+  assert.deepStrictEqual([next.code, env.sent], ['deployed-changed', []]);
+  assert.match(fs.readFileSync(next.deployedCopy, 'utf8'), /Theirs/);
+});
+test('add-to-app records a page as finished only when it is seen live in the app that runs, and reads nothing more for a file without an unfinished marker', async () => {
+  const env = world();
+  env.fault = { at: 'page', applied: true };
+  const out = failed(await env.upload(...PLACED, ...TABLE));
+  const marker = readMarker(env.file);
+  ok(await place(env, out));
+  // The placement reads the published navigation too, so only the reads after its own are refused.
+  env.reads = [];
+  ok(await env.command('add-to-app', env.page()));
+  const navigations = () => env.reads.filter((read) => /^published .*\/sitemaps/.test(read)).length;
+  const own = navigations();
+  assert.ok(own > 0, env.reads.join('\n'));
+  for (const [unread, why] of [[unreadPage, /That could not be settled: the published copy of page .* could not be read/], [(route) => unreadNavigation(route) && navigations() > own, /What the app that runs shows could not be read/]]) {
+    writeMarker(env.file, marker);
+    env.reads = [];
+    env.unread = unread;
+    const done = ok(await place(env, out));
+    env.unread = null;
+    assert.strictEqual(done.finished, undefined);
+    assert.match(done.warnings.join(' '), why);
+    assert.strictEqual(readMarker(env.file).unfinished, 'place');
+  }
+  const counts = [];
+  for (const more of [[], ['--code-file', env.file], ['--code-file', path.join(env.dir, 'none.tsx')]]) {
+    if (more[1] === env.file) { const { unfinished, sent, ...finished } = marker; writeMarker(env.file, finished); }
+    env.reads = [];
+    ok(await env.command('add-to-app', env.page(), ...more));
+    counts.push(env.reads.length);
+  }
+  assert.strictEqual(new Set(counts).size, 1, counts.join());
+  for (const other of ['--draft', '--views-only']) await assert.rejects(commandMain(['add-to-app', '--env', INSTANCE, '--app-id', APP_ID, '--page-id', env.page(), '--code-file', env.file, other], { ...env.deps, usageError: (message) => { throw new Error(message); } }), /finish no page: leave it out/);
+});

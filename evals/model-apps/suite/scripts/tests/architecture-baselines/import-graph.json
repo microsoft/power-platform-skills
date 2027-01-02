@@ -895,6 +895,7 @@
       "scripts/host/entity-provision.js": 4,
       "scripts/host/exclusive-file.js": 0,
       "scripts/host/feature-flags.js": 1,
+      "scripts/host/finished-page.js": 2,
       "scripts/host/first-build-account.js": 3,
       "scripts/host/form-layout-reconcile.js": 5,
       "scripts/host/genpage-base.js": 2,

@@ -742,7 +742,7 @@ test('a page written but left out of the app is a failure that carries its id; a
   assert.strictEqual(r.payload.pageId, NEW_ID, 'the id must still be reported so the operator can place it');
   assert.strictEqual(r.payload.appId, APP);
   assert.match(r.payload.error, new RegExp(`page ${NEW_ID} was created and published, but NOT added to app ${APP}'s navigation: app .* could not be read`));
-  assert.match(r.payload.error, new RegExp(`Add the page to the app navigation with node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id ${NEW_ID}(?:, or run the same command again with --page-id |\\.$)`), 'the verb that places a page, ready to run, not Maker');
+  assert.match(r.payload.error, new RegExp(`Add the page to the app navigation with node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id ${NEW_ID} --code-file (?:'[^']+'|\\S+)(?:, or run the same command again with --page-id |\\.$)`), 'the verb that places a page, ready to run, not Maker');
   assert.doesNotMatch(r.payload.error, /in Maker/);
   assert.strictEqual(readMarker(file).pageId, NEW_ID, 'the page exists, so its base is recorded all the same');
 
@@ -785,7 +785,7 @@ test('a page whose publish may have been applied is not said to be live or not: 
     assert.doesNotMatch(r.payload.error, /it is not live yet|still serves the previously published copy/);
   }
   assert.match(upd.payload.error, new RegExp(`If it does not show this content: run the upload again as an update \\(--page-id ${PAGE}\\)`));
-  assert.match(placing.payload.error, new RegExp(`If it does, only its placement is left: node scripts/genpage\\.js add-to-app --env \\S+ --app-id \\S+ --page-id ${NEW_ID}\\.$`));
+  assert.match(placing.payload.error, new RegExp(`If it does, only its placement is left: node scripts/genpage\\.js add-to-app --env \\S+ --app-id \\S+ --page-id ${NEW_ID} --code-file (?:'[^']+'|\\S+)\\.$`));
   assert.doesNotMatch(created.payload.error, /only its placement is left/);
   // The upload also adds the default view of each table the page reads to the app, after the publish: a lost one leaves that undone, and publishing again is not the way to it.
   const none = codeFile();
@@ -985,7 +985,7 @@ test('a create that could not be placed leaves the page unfinished too — and t
   const first = await run(args, genpage);
   assert.strictEqual(first.ok, false);
   assert.match(first.payload.error, new RegExp(`page ${NEW_ID} was created and published, but NOT added to app ${APP}'s navigation: the app could not be saved`));
-  assert.match(first.payload.error, new RegExp(`Add the page to the app navigation with node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id ${NEW_ID}, or run the same command again with --page-id `));
+  assert.match(first.payload.error, new RegExp(`Add the page to the app navigation with node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id ${NEW_ID} --code-file (?:'[^']+'|\\S+), or run the same command again with --page-id `));
   assert.doesNotMatch(first.payload.error, /in Maker/);
   assert.strictEqual(readMarker(file).unfinished, 'place');
 
@@ -1099,7 +1099,7 @@ test('an upload whose app publish failed with nothing new saved says that the pa
 // What a page published in Maker still lacks in its app. Off (`inApp`, and `views` of changedPageWays): the maker who follows the message ends with a live page that no app shows,
 // or whose tables the maker's "/" picker does not list.
 test('publish it in Maker is never the last step for a page that still has to be placed, or whose tables\u2019 views are left', async () => {
-  const placeIt = `then run node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id (?:${NEW_ID}|${PAGE})`;
+  const placeIt = `then run node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id (?:${NEW_ID}|${PAGE})(?: --code-file (?:'[^']+'|\\S+))?`;
   const noMarker = (file) => fs.mkdirSync(path.join(path.dirname(file), `.${path.basename(file)}.genpage-base.json`)); // a folder at the marker's name: it cannot be written
   for (const [extra, said] of [[['--add-to-sitemap'], `${placeIt}, or delete it`], [['--data-sources', 'account'], `${placeIt} --views-only for the default views of the tables it reads, or delete it`], [[], 'Maker, or delete it']]) {
     const file = codeFile();
@@ -1273,7 +1273,7 @@ test('a completion whose language cannot be read AND whose base marker could not
   genpage.baseLanguage = async () => { throw Object.assign(new Error(`HTTP 503 from ${ENV}/api/data/v9.0/organizations?$select=languagecode: the service is busy`), { code: 'CONNECTION_ERROR' }); };
   const r = await run(['--env', ENV, '--app-id', APP, '--code-file', file, ...NAMED, '--add-to-sitemap', ...adviceFor(first)], genpage, { base: { ...realBase, writeMarker() { throw new Error('disk full'); } } });
   assert.strictEqual(r.ok, false);
-  assert.match(r.payload.error, new RegExp(`^page ${NEW_ID} was saved and published, but its placement in app ${APP}'s navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read \\(.*\\); no other language is assumed in its place\\. This run changed nothing in the app's navigation\\. Once the language can be read, node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id ${NEW_ID} places the page, or finishes a placement that was saved, whichever is left\\.$`));
+  assert.match(r.payload.error, new RegExp(`^page ${NEW_ID} was saved and published, but its placement in app ${APP}'s navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read \\(.*\\); no other language is assumed in its place\\. This run changed nothing in the app's navigation\\. Once the language can be read, node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id ${NEW_ID} --code-file (?:'[^']+'|\\S+) places the page, or finishes a placement that was saved, whichever is left\\.$`));
   assert.doesNotMatch(r.payload.error, /same command again|NOT added/);
 });
 

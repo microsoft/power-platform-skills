@@ -39,7 +39,7 @@ const UNFINISHED = new Set(['publish', 'place']);
 // between content, stay - those are the page.
 
 const { sha256Of } = require('./hashing.js');
-const { areMarks, contentMarks, leftOut, settingsMarks, SETTINGS, readSettings, settingsOfConfig } = require('./page-content-marks.js');
+const { areMarks, contentMarks, keysDiffering, leftOut, settingsMarks, SETTINGS, readSettings, settingsOfConfig } = require('./page-content-marks.js');
 
 // The marker's reads and writes go through a `files` port (path math, the checked reads and the plugin's safe write and remove), and
 // its stamp through a `clock`; each such function takes them as its last argument. scripts/host/genpage-base.js binds them to Node's,
@@ -211,6 +211,21 @@ function keepPage({ codeFile, pageId, appId, page, localSha256 }, ports) {
   return null;
 }
 
+/**
+ * Takes `unfinished` off the marker of a page another command finished (genpage.js add-to-app --code-file), which that command has proved to be published as it is saved and shown by its app: the
+ * proof of its place in the app is made again for every update from here on. What the page holds is kept as its maker keeps it with keepPage: the settings are known as they are now. A source that
+ * is not the one this maker's upload sent is not taken over: the marker keeps its hash, so the next upload of the file stops over that change as over any other, and shows it.
+ * @returns {{ kept: string[] }} the fields (page-content-marks.js) in which the page is not as that upload, or a later one without an answer, sent it; what a marker without `sent` cannot tell is the source alone
+ */
+function finishMarker({ codeFile, pageId, appId, page }, ports) {
+  const { unfinished, sent, later = [], settingsSent, recordedAt, ...rest } = readMarker(codeFile, ports);
+  const now = { ...contentMarks(page, sha256Of(ports)), source: pageHash(page.source, ports) };
+  const states = [{ ...sent, source: rest.deployedSha256 }, ...later.filter(areMarks)];
+  const nearest = states.map((state) => ({ state, kept: keysDiffering(state, now, Object.keys(state)) })).reduce((best, next) => (next.kept.length <= best.kept.length ? next : best));
+  writeMarker(codeFile, { ...rest, pageId, appId, deployedSha256: nearest.state.source, settings: settingsMarks(page, SETTINGS, sha256Of(ports)) }, ports);
+  return { kept: nearest.kept };
+}
+
 // LCS-free multiset delta: a line that appears twice on one side and once on the other counts
 // as one added or removed, not as a full rewrite. Normalized the same way as the hash, so the
 // BOM and final CRLF a page an earlier release deployed carries do not inflate a summary of a real
@@ -293,6 +308,7 @@ module.exports = {
   deleteMarker,
   compareWithMarker,
   keepPage,
+  finishMarker,
   lineDelta,
   readPlainText,
   recordedSettings,

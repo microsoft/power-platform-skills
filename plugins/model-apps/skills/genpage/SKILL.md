@@ -1164,7 +1164,8 @@ the **same command again with `--page-id '<page-id>'` added** and nothing else c
 if it was given): that publishes the page and places it, without the check of the app's navigation an ordinary
 update makes — for that page only — and a page that already holds the content is published, not written again.
 Never create the page a second time. If that run stops with `"code": "deployed-changed"`, someone changed the page since the
-create: apply the choice below for that code; `error` gives the command for each answer.
+create: apply the choice below for that code; `error` gives the command for each answer. Run an `add-to-app` it gives with
+its `--code-file`: that records the page as finished, and its warning names what the next upload has to leave out.
 
 **`"code": "publish-owed"`** means a publish — the page's, or that of the app it was placed in or its tables' default views
 were added to — may have taken effect. Follow `error`: the command it gives reads what is published first, and publishes only

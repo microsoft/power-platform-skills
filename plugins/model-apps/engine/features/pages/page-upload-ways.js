@@ -17,9 +17,9 @@ function commandLine(words, values, end = '') {
   return `${[words, ...args].join(' ')}${end}${notes.length ? ` (${notes.join(' ')})` : ''}`;
 }
 
-// The commands that finish a page of the app `flags` name.
+// The commands that finish a page of the app `flags` name. A placement that is published names the code file too, whose base marker then says that the page is finished; a draft and the views alone finish none.
 const placePage = (flags, pageId, end = '') => commandLine('node scripts/genpage.js add-to-app', [['--env', flags.env, '<env>'], ['--app-id', flags['app-id'], '<app-id>'],
-  ['--app-dir', flags['app-dir'], '<app-dir>'], ['--page-id', pageId, '<page-id>']], end);
+  ['--app-dir', flags['app-dir'], '<app-dir>'], ['--page-id', pageId, '<page-id>'], ...(end ? [] : [['--code-file', flags['code-file'], '<page.tsx>']])], end);
 const joinSolution = (flags, pageId, solution) => commandLine('node scripts/add-page-to-solution.js', [['', flags.env, '<env>'], ['', solution, '<solution>'], ['--page-ids', pageId, '<page-id>']]);
 
 // How the page joins the solution (null: none left to join) after a stop before that step. `byRun`: the way given is a run of the upload, which adds the page itself.
