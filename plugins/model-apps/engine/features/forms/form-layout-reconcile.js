@@ -1955,9 +1955,8 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
     const differs = layers.state !== 'equal';
     let publication;
     if (differs && ((applied && applied.sent) || recovering)) {
-      // Hashed exactly as the shared form reader (LAYER_READERS.form) hashes the saved layer it will compare: the saved row
-      // as compared with the published one (savedCompared, systemform-published.js), not the row as read.
-      publication = { scope, state: 'owed', desiredSha256: systemFormLayerSha256(layers.savedCompared), dispatchToken: null };
+      // Hashed exactly as the shared form reader (LAYER_READERS.form) hashes the saved layer it will compare (formLayerHashes, systemform-published.js).
+      publication = { scope, state: 'owed', desiredSha256: systemFormLayerSha256(layers.saved), dispatchToken: null };
     } else if (differs && committed && committed.publication && committed.publication.state === 'owed') {
       // Debt this group already owed stays owed for exactly what it owed: if the saved layer has moved on since,
       // the publish refuses it (the saved layer is not ours to put live).

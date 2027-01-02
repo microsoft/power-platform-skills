@@ -3,6 +3,7 @@
 // language, so what was changed must not pass for what the build proved; and a change that is published already leaves nothing to protect. Loaded by
 // dashboard-reconcile.js only where a publish is owed; what it reads a dashboard with is handed in by it.
 const { readSystemFormSaved, systemFormRootLayerSha256, dashboardLayerHashes, dashboardProofLanguage, dashboardInSeveralLanguages, dashboardUncomparedLanguages } = require('../../managed/systemform-published.js');
+const { asLastDeclared } = require('./answered-captions.js');
 const DEFAULT_LCID = 1033;
 
 /**
@@ -24,12 +25,12 @@ function createOwedRules({ projectDashboard, preservationMatches, committedProje
   function layersAgreeWhole(s, pub, committed) {
     if (!pub.published || typeof pub.saved.formxml !== 'string' || typeof pub.published.formxml !== 'string') return false;
     if (systemFormRootLayerSha256(pub.saved) === systemFormRootLayerSha256(pub.published)) return true;
-    if (pub.state !== 'equal') return false;
+    if (pub.state !== 'equal' && !pub.captionsUnseen) return false;
     const languageCode = dashboardProofLanguage(committed);
     if (languageCode === null) return false;
     const { savedSha256, publishedSha256 } = dashboardLayerHashes(pub, languageCode);
     return savedSha256 === publishedSha256 && preservationMatches(
-      projectDashboard(savedSnapshot(languageCode, pub.saved, s.key, s.env), { ...committedProjectionInput(committed), languageCode }), committed.proof.preservationSha256);
+      projectDashboard(asLastDeclared(committed, savedSnapshot(languageCode, pub.saved, s.key, s.env), languageCode), { ...committedProjectionInput(committed), languageCode }), committed.proof.preservationSha256);
   }
 
   /**

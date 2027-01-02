@@ -953,9 +953,14 @@ itself, and these do not count as a difference:
   live, a caption in a language that the published layer does not return, and that is not on every label
   of the form, is not compared.** Thus a change only to such a translation is not seen as unpublished and
   does not stop the build as drift. A caption in a language that both layers return is compared, and so is
-  all other content. A form that has a second language on every label, or a published read in more than
-  one language (the read of a user whose own language is not the base one), can stay unconfirmed. A declared
-  dashboard is compared in the language of the build, whoever reads it.
+  all other content. A declared dashboard is compared in the language of the build, whoever reads it.
+- If your account reads another language than the base language of the organization, Dataverse shows it the
+  caption of a tab, a section and an iframe in one language only: usually yours, sometimes the base language.
+  All captions are still there. **The build compares such a caption only in a language that it is shown, and
+  never changes or repairs one that it is not shown.** When two reads have no language in common, the
+  captions say nothing, and the rest of the layout decides. So a change that someone makes to a caption in a
+  language your account is not shown is not seen, and is published with the next publish. A caption in a
+  language your account is shown that is neither the text of the App Spec nor the earlier one stops the build.
 - A publish makes every saved caption live, in all languages. If someone changes a caption of a declared dashboard
   in any language after the build proved it, and its publish is still to be sent, the build does not send it and
   stops, also when the spec changed. Publish that change in Power Apps, or undo it there and save. Then run the

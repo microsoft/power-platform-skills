@@ -127,8 +127,9 @@ const needsBaseLanguage = (published, saved, versions) => typeof textVerdict(pub
 // sameFormXmlAcrossLayers with the base language asked of `baseLanguage()` (a promise of an LCID, or of null) only when needsBaseLanguage says so:
 // then a promise of the verdict; otherwise the verdict itself, so a caller that does not wait on a boolean runs as it did before the base was read.
 function sameDashboardLayers(published, saved, versions, baseLanguage) {
-  const verdict = textVerdict(published, saved, versions);
-  return typeof verdict === 'boolean' ? verdict : Promise.resolve(baseLanguage()).then((base) => baseVerdict(published, saved, verdict, base));
+  const [theirs, mine] = withoutAgreed(published, saved);
+  const verdict = textVerdict(theirs, mine, versions);
+  return typeof verdict === 'boolean' ? verdict : Promise.resolve(baseLanguage()).then((base) => baseVerdict(theirs, mine, verdict, base));
 }
 
 // What to say beside "publish it" of two reads that are not the same, as `{ hint }`, or `{}`. At one version, where captions alone differ and there are some in
@@ -293,10 +294,70 @@ function dashboardXmlIn(xml, lcid) {
   return out;
 }
 
+// The controls whose caption is answered in the reader's language alone: an iframe, and a web resource, which has the same kind of cell.
+const IN_ONE_LANGUAGE = /^<control\b[^>]*\bclassid="\{(?:FD2A7985-3187-444E-908D-6624B21F69C0|9FDF5F91-88B1-47F4-AD53-C11EFC01A01D)\}"/i;
+
+// A FormXML in parts: the captions of each `<labels>` as the service writes them ({ texts: Map(lcid -> text), alone, start, end }), `alone` for one that is answered
+// in one language alone, and `rest`, all the text beside them. null for a text that is not one well-formed document.
+function captionParts(xml) {
+  const read = typeof xml === 'string' ? readXmlElements(xml, (name) => name === 'labels', { spans: true }) : { ok: false };
+  if (!read.ok) return null;
+  const captions = [];
+  let rest = '';
+  let at = 0;
+  for (const { start, end, path } of read.elements) {
+    const labels = /^<labels>((?:<label description="[^"<]*" languagecode="\d+" ?\/>)+)<\/labels>$/.exec(xml.slice(start, end));
+    if (!labels) continue;
+    const texts = new Map([...labels[1].matchAll(/description="([^"]*)" languagecode="(\d+)"/g)].map((m) => [m[2], m[1]]));
+    captions.push({ texts, alone: texts.size === 1 && (/(?:^|\/)(?:tab|section)$/.test(path) || IN_ONE_LANGUAGE.test(xml.slice(end, end + 400))), start, end });
+    rest += `${xml.slice(at, start)}<labels/>`;
+    at = end;
+  }
+  return { captions, rest: rest + xml.slice(at) };
+}
+const sameInCommon = (saved, published) => [...published.texts].every(([lcid, text]) => !saved.texts.has(lcid) || saved.texts.get(lcid) === text);
+
+/**
+ * Whether the two reads of one form or dashboard are the same where both answer. For an account that reads another language than the base one, a tab's, a section's
+ * and an iframe's caption is answered in the reader's language alone, and the published read answers now that one, now the base one (live-measured of one
+ * unchanged row):
+ *   saved      <labels><label description="Map" languagecode="1033" /></labels>
+ *   published  <labels><label description="Karte" languagecode="1031" /></labels>
+ * So these are compared in the languages both reads have, and with none in common they say nothing: the rest of the layout decides, byte for byte. Any other
+ * caption is answered in every language by the saved read and in fewer by the published one, so what the published one has must be saved. `every`: each caption
+ * is compared as the first kind, for two texts that were cut to one language before (dashboardXmlIn).
+ */
+function agreeWhereBothAnswer(saved, published, every = false) {
+  const [one, other] = [captionParts(saved), captionParts(published)];
+  return !!one && !!other && one.rest === other.rest && one.captions.every((mine, i) => {
+    const theirs = other.captions[i];
+    return sameInCommon(mine, theirs) && (every || mine.alone || [...theirs.texts.keys()].every((lcid) => mine.texts.has(lcid)));
+  });
+}
+
+// Both texts without the captions answered in one language alone that agree where both answer, for a comparison of the rest; as they are when they are not one layout.
+function withoutAgreed(published, saved) {
+  const [theirs, mine] = [captionParts(published), captionParts(saved)];
+  if (!theirs || !mine || theirs.rest !== mine.rest) return [published, saved];
+  const cut = (xml, { captions }) => captions.reduceRight((out, c, i) => (mine.captions[i].alone && sameInCommon(mine.captions[i], theirs.captions[i]) ? `${out.slice(0, c.start)}<labels/>${out.slice(c.end)}` : out), xml);
+  return [cut(published, theirs), cut(saved, mine)];
+}
+
+/** Whether one of the `cells` (bare ids) of a dashboard's FormXML answers captions and none in `lcid`: what the account is not shown there, it can not see published. */
+function answersWithout(xml, cells, lcid) {
+  const { ok, elements } = readXmlElements(xml, (name) => name === 'cell' || name === 'label', { spans: true });
+  if (!ok) return false;
+  return elements.some((cell) => {
+    if (cell.name !== 'cell' || !cells.has(String(cell.attrs.id).replace(/[{}]/g, '').toLowerCase())) return false;
+    const captions = elements.filter((e) => e.name === 'label' && e.start > cell.start && e.end < cell.end);
+    return captions.length > 0 && !captions.some((caption) => languageOf(caption) === lcid);
+  });
+}
+
 /** The languages the FormXML has a caption in, or (`text`) a caption with text. Read as XML, so the order of a caption's attributes and their quotes do not matter. */
 const captionLanguages = (xml, text) => new Set((captionsOf(xml) || []).filter((caption) => !text || caption.attrs.description).map(languageOf));
 
 /** Whether the FormXML carries a caption with text in another language than `lcid`. */
 const carriesOtherLanguage = (xml, lcid) => [...captionLanguages(xml, true)].some((code) => code !== lcid);
 
-module.exports = { captionLanguages, carriesOtherLanguage, sameFormXmlAcrossLayers, needsBaseLanguage, sameDashboardLayers, publishHint, comparableSavedFormXml, dashboardXmlIn };
+module.exports = { captionLanguages, carriesOtherLanguage, sameFormXmlAcrossLayers, needsBaseLanguage, sameDashboardLayers, publishHint, comparableSavedFormXml, dashboardXmlIn, agreeWhereBothAnswer, answersWithout };

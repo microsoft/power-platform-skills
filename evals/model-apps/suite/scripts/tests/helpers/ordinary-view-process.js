@@ -2,7 +2,8 @@
 // One maker command, a build or a teardown, run in an OS process of its own over an organisation another process holds
 // (helpers/ordinary-view-processes.js forks it). What a stopped view create leaves for the next run must reach it through the disk
 // alone: a record or a draft that only lived in a process's memory dies with that process here, as it does for a maker.
-//   job (the first IPC message): { kind: 'build' | 'teardown', route: 'engine' | 'today', origin, spec, folder, argv? }
+//   job (the first IPC message): { kind: 'build' | 'teardown', route: 'engine' | 'today', origin, spec, folder, argv?, languages? }
+//   `languages`: the organization's, the base language first, which an `engine` build writes (English alone without it).
 // Every request the command sends goes back over IPC — first to the parent's `answer` (a fault it plants: a cut, a late commit),
 // then, when that answers nothing, to the organisation — and the run's { exit, stderr, wire } is the last message.
 // A job with `clock: 'virtual'` runs on helpers/virtual-clock.js: the waits the command takes while it waits for nothing else are
@@ -46,7 +47,7 @@ async function build(job, orgOf, t) {
   const entry = require('./engine-entry-route.js');
   fs.writeFileSync(job.folder.specPath, JSON.stringify(job.spec));
   if (job.route === 'engine') {
-    const r = await entry.mainRun(t, job.spec, { folder: job.folder, orgOf, argv: job.argv || entry.RESUME_ARGV, answer: answer('engine') });
+    const r = await entry.mainRun(t, job.spec, { folder: job.folder, orgOf, argv: job.argv || entry.RESUME_ARGV, answer: answer('engine'), ...(job.languages ? { languages: job.languages, modules: { './host/entity-provision.js': { ...require('../../../../../../plugins/model-apps/scripts/host/entity-provision.js'), resolveAuthoringLanguage: async () => job.languages[0] } } } : {}) });
     let exit = r.settled.exitCode;
     let failure;
     if (Object.hasOwn(r.settled, 'thrown')) {

@@ -4,6 +4,7 @@
 // the app's workspace, the writes that made the environment, the one that was interrupted, and what the next build of the last release given does with them. Run over a whole checkout (or `git archive`) of that release, e.g.
 //   git archive <commit of 2.31.1> plugins/model-apps | tar -x -C <dir>
 //   node scripts/tests/record-older-dashboard-attempts.js --out scripts/tests/fixtures/older-dashboard-attempts.json.gz 2.28.0=<dir of it> 2.31.1=<dir of it>
+// With --stopped, the dashboards a build of that release made and then refused itself (stopped-dashboards.json.gz; 2.31.1 and 2.32.0).
 // The environment is this checkout's stand-in (helpers/managed-wire.js), so both releases and this one are answered alike. No test writes the fixture.
 const fs = require('node:fs');
 const os = require('node:os');
@@ -11,7 +12,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const { mock } = require('node:test');
 const { ORIGIN, createManagedWire } = require('./helpers/managed-wire.js');
-const { CASES, specOf, platformOf, languagesOf, contentWrites, replay, requestLine, LATER_MS } = require('./helpers/older-dashboard-attempts.js');
+const { CASES: INTERRUPTED, STOPPED, specOf, platformOf, languagesOf, contentWrites, replay, requestLine, LATER_MS } = require('./helpers/older-dashboard-attempts.js');
 
 // Where the releases keep the modules this needs: scripts/host since 2.29.0, scripts/lib before.
 const load = (root, ...names) => {
@@ -25,7 +26,7 @@ const filesOf = (dir, at = '') => fs.readdirSync(path.join(dir, at), { withFileT
 });
 
 // One build of the release over `dir`: why it stopped, or null.
-async function build(root, wire, dir, { languages, more, authorize = {} }) {
+async function build(root, wire, dir, { languages, more, own = 1033, authorize = {} }) {
   const { runSdkBuild } = load(root, 'sdk-build.js');
   const { createPublicationBarrier } = load(root, 'publication-barrier.js');
   const { createAttemptSendObserver } = load(root, 'managed-feature-contract.js');
@@ -34,7 +35,7 @@ async function build(root, wire, dir, { languages, more, authorize = {} }) {
   const barrier = createPublicationBarrier();
   const sendObserver = createAttemptSendObserver();
   const httpClient = createAzHttpClient(ORIGIN, { getToken: () => 'x'.repeat(40), request: barrier.gateRequest(sendObserver.wrap(wire.request)), sleep: async () => {} });
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: ORIGIN, httpClient, languageCode: 1033 });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: ORIGIN, httpClient, languageCode: own });
   await sdk.initWorkspace();
   try {
     await runSdkBuild(specOf(more), { sdk, apply: true, publish: false, workspaceDir: dir, appDir: dir, env: ORIGIN, warn: () => {}, phases: ['dashboards'], publicationBarrier: barrier, sendObserver, publicationSettle: { sleep: async () => {} }, provisionedLanguages: async () => languagesOf(languages), ...authorize });
@@ -78,7 +79,8 @@ async function leave(root, goesOn, c) {
 }
 
 async function main() {
-  const args = process.argv.slice(2);
+  const args = process.argv.slice(2).filter((a) => a !== '--stopped');
+  const CASES = process.argv.includes('--stopped') ? STOPPED : INTERRUPTED;
   const at = args.indexOf('--out');
   if (at < 0 || !args[at + 1]) throw new Error('usage: record-older-dashboard-attempts.js --out <file> <release>=<checkout> ...');
   const out = path.resolve(args[at + 1]);

@@ -1145,7 +1145,7 @@ test('a single-language create and append send exactly what they sent before per
 });
 
 // The organization as measured: a view-list tile gets a caption of the platform's own in 3082, an iframe tile gets none, and one sent to
-// it is DROPPED (helpers/platform-labels.js withIframeCaptionsInBaseLanguageOnly).
+// it is not ANSWERED (helpers/platform-labels.js withIframeCaptionsInBaseLanguageOnly).
 const MEASURED_TWO_LANGUAGES = { ...TWO_LANGUAGES, iframeCaptionsInBaseLanguageOnly: true };
 const LIST_AND_IFRAME = [{ key: 'open', type: 'list', view: 'Open cases', name: 'Open work orders' }, { key: 'map', type: 'iframe', url: 'https://contoso.example/field-map', name: 'Crew map' }];
 const controlIds = (d, actualRootId) => catalogFor(d).reserveChildren('dashboard', 'ops', { ...(actualRootId ? { actualRootId } : {}), children: d.tiles.map((t) => ({ locator: t.key, childKind: 'dashboardControl', keyParts: [t.key, 'control'] })) }).childIds;
@@ -1219,7 +1219,7 @@ test('a create that was not applied, with a competing row under its id, is named
 
 // An attempt releases 2.21.0 to 2.32.0 planned and did not finish: it sent each new tile its caption in every installed language, each with
 // the same text, and its record names no language. Made here from one of this release: the captions are added to the stored row (`lcid`),
-// the attempt's model is taken of it, and the iframe tile then loses its second caption, as the platform dropped it.
+// the attempt's model is taken of it, and the iframe tile then shows its second caption no more, as the platform answers one alone.
 async function asEarlierRelease(w, id, tiles, lcid) {
   const row = w.wire.saved.get(id);
   for (const control of tiles) row.formxml = withCellLabels(control, (labels) => labels + labels.replace('languagecode="1033"', `languagecode="${lcid}"`))(row.formxml);
@@ -1233,11 +1233,11 @@ async function asEarlierRelease(w, id, tiles, lcid) {
   return row.formxml;
 }
 
-// It is held to every caption it sent, save one the platform dropped, for a create (every tile was created with the root) and for an
+// It is held to every caption it sent, save one it is not answered, for a create (every tile was created with the root) and for an
 // append (the tiles the attempt's own declaration added). With the languages unreadable it cannot be proved either
 // way: that is a read to retry (`dashboard-languages-unreadable`), the row is left as it is and nobody is told to
 // delete it; the next run whose read works recovers the same row with no write.
-test('an attempt an earlier release left, its new tiles sent with a caption in every language, is recovered over the one the platform dropped; unreadable languages ask for a retry first', async () => {
+test('an attempt an earlier release left, its new tiles sent with a caption in every language, is recovered over the one that is not answered; unreadable languages ask for a retry first', async () => {
   const d = declared(LIST_AND_IFRAME);
   const ids = controlIds(d);
   const w = await world({ platform: MEASURED_TWO_LANGUAGES });

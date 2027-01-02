@@ -3,7 +3,7 @@
   "lower": "node scripts/tests/helpers/architecture.js --lower",
   "why": {
     "linesOverBudget › scripts/lib/telemetry/lib/local-log.js": "A byte copy of shared/telemetry/lib/local-log.js, the telemetry library the adopting plugins bundle (shared/telemetry/tests/bundled-copies.test.js keeps every copy equal to the source), not model-apps code. It passed 600 lines when the shared library added its session clean-up. This entry is not an exact pin: like every entry here it allows 25 lines of growth (to 819) before failing. The copy may not be edited or split in this plugin; a split belongs in shared/telemetry/lib.",
-    "linesOverBudget › engine/features/dashboards/dashboard-reconcile.js": "Back at its count of 2.31.1: an attempt an earlier release left open is planned, sent and proved with that release's caption rule (tileCaptionEdits, withDroppedTileCaptions), which was taken out too early. They go with the last release whose attempts are still finished."
+    "linesOverBudget › engine/features/dashboards/dashboard-reconcile.js": "Back at its count of 2.31.1: an attempt an earlier release left open is planned, sent and proved with that release's caption rule (tileCaptionEdits, withUnansweredCaptions), which was taken out too early. They go with the last release whose attempts are still finished."
   },
   "groups": {
     "linesOverBudget": {

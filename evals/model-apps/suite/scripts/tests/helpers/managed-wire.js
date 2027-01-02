@@ -68,8 +68,10 @@
 //                           text of the platform's own, beside a cell's base-language one when the cell carries none in it, and
 //                           the published-layer read never carries one;
 //   iframeCaptionsInBaseLanguageOnly  with secondLanguage, as that organization was measured: a write stores an IFRAME tile's
-//                           cell with its base-language caption only, a sent one in another language dropped, and the saved
+//                           cell with its base-language caption only, as a reader of it is answered, and the saved
 //                           read adds none to it; every other cell keeps what was sent;
+//   captionsFor: () => ({ base, saved, published })  the language each layer's read answers an IFRAME tile's, a tab's and a section's caption in (helpers/platform-labels.js
+//                           asAnswered), for an account that reads another than the base one; null: the base one. Every caption sent is kept, and a save merges them;
 //   rewritingReads: <n>     the first n published-layer reads of a row after a PublishXml that names it answer its cell captions
 //                           as still being rewritten (empty); the read after them is the published row;
 //   createPublishesDashboardCaptions  a type-0 dashboard's create publishes its captions too, with no window (as on
@@ -82,7 +84,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../.
 const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { appSitemapLinkRows } = require('./app-sitemap-link-rows.js');
-const { withEmptyContainerCaptions, withSecondLanguageCaptions, withIframeCaptionsInBaseLanguageOnly, withoutLanguage, withRewritingCellCaptions, withBlankCaptions, withBlankContainerCaptions, withLabelTextOf, CREATE_PUBLISHES_DASHBOARD_CAPTIONS } = require('./platform-labels.js');
+const { withEmptyContainerCaptions, withSecondLanguageCaptions, withIframeCaptionsInBaseLanguageOnly, asAnswered, withKeptCaptions, withoutLanguage, withRewritingCellCaptions, withBlankCaptions, withBlankContainerCaptions, withLabelTextOf, CREATE_PUBLISHES_DASHBOARD_CAPTIONS } = require('./platform-labels.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const ENTITY_SETS = { systemform: 'systemforms', workflow: 'workflows', savedquery: 'savedqueries' };
@@ -128,10 +130,11 @@ function createManagedWire({ platform = {} } = {}) {
   const notFound = () => json(404, { error: { code: '0x80040217', message: 'Does Not Exist' } });
   const lcid = platform.secondLanguage;
   const iframeBaseOnly = !!(lcid && platform.iframeCaptionsInBaseLanguageOnly);
-  const savedRead = (r) => (lcid ? { ...r, formxml: withSecondLanguageCaptions(r.formxml, lcid, { iframeBaseOnly }) } : r);
+  const { captionsFor } = platform;
+  const savedRead = (r) => (captionsFor ? { ...r, formxml: asAnswered(r.formxml, captionsFor().saved, captionsFor().base) } : lcid ? { ...r, formxml: withSecondLanguageCaptions(r.formxml, lcid, { iframeBaseOnly }) } : r);
   const stored = (body) => (iframeBaseOnly && body && typeof body.formxml === 'string' ? { ...body, formxml: withIframeCaptionsInBaseLanguageOnly(body.formxml) } : body);
   const publishedRead = (id, r) => {
-    let out = lcid ? { ...r, formxml: withoutLanguage(r.formxml, lcid) } : r;
+    let out = captionsFor ? { ...r, formxml: asAnswered(r.formxml, captionsFor().published, captionsFor().base, { published: true }) } : lcid ? { ...r, formxml: withoutLanguage(r.formxml, lcid) } : r;
     const left = rewriting.get(id) || 0;
     if (left > 0) { rewriting.set(id, left - 1); out = { ...out, formxml: withRewritingCellCaptions(out.formxml) }; }
     return out;
@@ -207,7 +210,7 @@ function createManagedWire({ platform = {} } = {}) {
         const ifMatch = (Object.entries(headers || {}).find(([k]) => k.toLowerCase() === 'if-match') || [])[1];
         if (ifMatch && ifMatch !== '*' && ifMatch !== (plainToken || versions.get(id))) return json(412, { error: { code: '0x80060882', message: "The version of the existing record doesn't match the RowVersion property provided." } });
       }
-      saved.set(id, { ...saved.get(id), ...stored(body), formid: id });
+      saved.set(id, { ...saved.get(id), ...stored(body), ...(captionsFor && body && body.formxml ? { formxml: withKeptCaptions(body.formxml, saved.get(id).formxml) } : {}), formid: id });
       bump(id);
       const prefer = (Object.entries(headers || {}).find(([k]) => k.toLowerCase() === 'prefer') || [])[1];
       if (tableForm && /return=representation/i.test(String(prefer || ''))) {

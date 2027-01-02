@@ -102,7 +102,7 @@ function fingerprintOfCopy(row) {
 }
 
 // The stopped forms an observation may explain: a stored managed FORM group whose root is a form id, on a table scope, read by
-// the stop that decided with a saved layer that is not the published one. Answers [{ formId, key, savedSha256, publishedSha256 }],
+// the stop that decided with a saved layer that is not the published one. Answers [{ formId, key, savedSha256, publishedSha256, recorded? }],
 // one per form (the first observation of a form wins).
 function eligibleRoots(entries, scope) {
   if (!scope || scope.type !== 'table' || typeof scope.table !== 'string' || !TABLE.test(scope.table)) return [];
@@ -114,7 +114,7 @@ function eligibleRoots(entries, scope) {
     if (!formId || seen.has(formId)) continue;
     if (typeof o.savedSha256 !== 'string' || typeof o.publishedSha256 !== 'string' || o.savedSha256 === o.publishedSha256) continue;
     seen.add(formId);
-    out.push({ formId, key: typeof o.key === 'string' ? o.key : '', savedSha256: o.savedSha256, publishedSha256: o.publishedSha256 });
+    out.push({ formId, key: typeof o.key === 'string' ? o.key : '', savedSha256: o.savedSha256, publishedSha256: o.publishedSha256, ...(o.group.publication ? { recorded: o.group.publication.desiredSha256 } : {}) });
   }
   return out;
 }
@@ -126,7 +126,7 @@ function eligibleRoots(entries, scope) {
 // the raw saved row, and never the dashboard root hash, or an organization with a second language would never match. The cell
 // comparison below then uses the RAW saved XML, so what is shown is what the saved read holds.
 async function readRoot(client, root, table) {
-  const { readSystemFormPublication, systemFormLayerSha256 } = require('./systemform-published.js');
+  const { readSystemFormPublication, formLayerHashes } = require('./systemform-published.js');
   const { readFormCaptionCells, captionPairDifferences } = require('./caption-diagnostics.js');
   let fresh;
   try {
@@ -138,7 +138,8 @@ async function readRoot(client, root, table) {
   for (const row of [fresh.saved, fresh.published]) {
     if (!FORM_TYPES.has(row.type) || typeof row.objecttypecode !== 'string' || row.objecttypecode.toLowerCase() !== table) return { reason: 'observations-changed' };
   }
-  if (systemFormLayerSha256(fresh.savedCompared) !== root.savedSha256 || systemFormLayerSha256(fresh.published) !== root.publishedSha256) return { reason: 'observations-changed' };
+  const now = formLayerHashes(fresh, root.recorded);
+  if (now.savedSha256 !== root.savedSha256 || now.publishedSha256 !== root.publishedSha256) return { reason: 'observations-changed' };
   const saved = readFormCaptionCells(fresh.saved.formxml);
   if (!saved.ok) return { reason: saved.reason };
   const published = readFormCaptionCells(fresh.published.formxml);

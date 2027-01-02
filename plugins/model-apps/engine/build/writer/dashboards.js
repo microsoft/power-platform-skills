@@ -158,22 +158,13 @@ async function dashboardsPhase(callInputs, attemptState) {
     let dashboardCatalog = null;
     // The helper calls the halt factory with { cause } only. Its refusals name the dashboard (`<key>`) or one tile
     // (`<key>/<tile>`), each with its own approval, so each is a finding labelled for cliApproval.
-    // What helps where a publish of texts in another language than English stays unconfirmed: the published read answers the texts of the account's own language,
-    // and may leave out the ones that were sent. Another build, approval or publish by the same account ends the same way.
-    const unseenLanguage = (key, code) => {
-      if (code !== 'managed-publication-unconfirmed' || !bindingGroups || !bindingGroups.store) return '';
-      const { dashboardProofLanguage } = require('../../managed/systemform-published.js');
-      let language;
-      try { language = dashboardProofLanguage(bindingGroups.store.readGroup('dashboard', key).committed); } catch { return ''; } // the stop itself is said either way
-      return language === null || language === 1033 ? '' : ` This publish ships texts in language ${language}. An account that reads another language may not be shown them, and then cannot see that they are live. What helps: run the build once as a user who reads language ${language}, or set your own language to ${language} in the Power Apps settings for that one run. Then run it again as before.`;
-    };
     const declaredDashboardStop = (phase, label, code, { cause } = {}) => {
       const refusals = cause && Array.isArray(cause.refusals) ? cause.refusals.filter((r) => r && r.code) : [];
       return managedStop(phase, label, code, {
         cause,
         findings: refusals.length
           ? refusals.map((r) => ({ key: r.key, label: `declared dashboard "${r.key}"`, code: r.code, message: String(r.message || r.code).replace(/\s+/g, ' ') }))
-          : [{ key: label, code, message: String((cause && cause.message) || code).replace(/\s+/g, ' ') + unseenLanguage(/"(.*)"$/.exec(label)[1], code) }],
+          : [{ key: label, code, message: String((cause && cause.message) || code).replace(/\s+/g, ' ') }],
       });
     };
     const settleDeclaredDashboardOf = (dash) => {
@@ -244,7 +235,7 @@ async function dashboardsPhase(callInputs, attemptState) {
               // The refusal keeps its cause: a blocked uncertain publication carries its dispatch as data there (build-model-app.js
               // blockedPublicationOf reads err.cause), never in the message.
               const code = (err && err.code) || 'managed-publication-failed';
-              throw managedStop('dashboards', label, code, { cause: err, findings: [{ key, code, message: String((err && err.message) || err).replace(/\s+/g, ' ') + unseenLanguage(key, code) }] });
+              throw managedStop('dashboards', label, code, { cause: err, findings: [{ key, code, message: String((err && err.message) || err).replace(/\s+/g, ' ') }] });
             }
             if (pub && pub.withheld) {
               markIncomplete({

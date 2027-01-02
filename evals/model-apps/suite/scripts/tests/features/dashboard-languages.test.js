@@ -354,9 +354,11 @@ async function declaredBuild(languages, language = GERMAN, wire = createManagedW
 const CHANGED = ['dashboard-kept-content-changed'];
 const toJapanese = (xml) => xml.replace('description="Karte" languagecode="1031"', 'description="Karte" languagecode="1041"');
 
-test('a declared dashboard whose only caption was moved to another language is changed', async () => {
+test('a declared iframe tile whose caption is answered in another language alone is changed when that is another text, and not when it is the same', async () => {
   const d = await declaredBuild([GERMAN]);
   d.row().formxml = toJapanese(d.row().formxml);
+  assert.deepEqual(await d.judged(), [], 'the one caption an account is shown of such a tile, in its own language');
+  d.row().formxml = d.row().formxml.replace('description="Karte"', 'description="Chizu"');
   assert.deepEqual(await d.judged(), CHANGED);
 });
 
@@ -554,20 +556,13 @@ test('a publish owed in German is sent by an English build whose account is show
   const d = await owing();
   d.showEnglishAlone();
   const { error, sent } = await d.tries({ as: ENGLISH });
-  assert.deepEqual(sent, ['POST PublishXml']);
-  // What it did cannot be read by this account: it is said so, and never taken for done by what the dashboard shows in English.
-  assert.match(String(error && error.message), /managed-publication-unconfirmed.*run the build once as a user who reads language 1031, or set your own language to 1031/);
-  assert.deepEqual([d.group().proofSchema, d.group().publication.state], ['dashboard-v1;1031', 'unconfirmed']);
-  // The next build by the same account says it too. One by a user who reads German confirms it, in whatever language it writes (and ends unfinished, as every
-  // build that only confirms an earlier publish does); then the first account's goes on.
+  // It was answered, and all this account is shown of it is live: the German text it is not shown says nothing.
+  assert.deepEqual([error, sent, d.group().proofSchema], [null, ['POST PublishXml'], 'dashboard-v1;1033']);
+  assert.notEqual(d.group().publication.state, 'owed');
   const again = await d.tries({ as: ENGLISH });
-  assert.deepEqual([/reads language 1031/.test(String(again.error && again.error.message)), again.sent], [true, []]);
+  assert.deepEqual([again.error, again.sent], [null, []]);
   d.showEnglishAlone(false);
-  const german = await d.tries({ as: ENGLISH });
-  assert.deepEqual([german.error && german.error.code, german.sent, d.group().publication.state === 'unconfirmed'], ['publication-withheld', [], false]);
-  d.showEnglishAlone();
-  const then = await d.tries({ as: ENGLISH });
-  assert.deepEqual([then.error, then.sent, d.group().proofSchema], [null, [], 'dashboard-v1;1033']);
+  assert.match(await d.published(), /description="Plan" languagecode="1031"/);
 });
 
 test('while a publish owed in German cannot be sent, an English build settles nothing: it stays owed in German, and the next build pays it', async () => {

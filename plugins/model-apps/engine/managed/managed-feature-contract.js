@@ -1022,7 +1022,7 @@ async function confirmUncertainPublication({ store, barrier, scope, client, read
       let read;
       try { read = await reader(client, o.group); } catch { code = PUBLICATION_UNVERIFIED; break; }
       if (!read || typeof read.publishedSha256 !== 'string') { code = PUBLICATION_UNVERIFIED; break; }
-      if (read.publishedSha256 !== shipped) {
+      if (read.publishedSha256 !== shipped || read.captionsUnseen) { // captions this account is not shown say nothing of a publish whose answer was lost
         code = PUBLICATION_UNCONFIRMED;
         apart = read.savedSha256 === shipped;
         if (apart && read.captionDifferences !== undefined) apartReads.push({ family: o.family, key: o.key, captionDifferences: read.captionDifferences });
@@ -1251,7 +1251,7 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
       // A reader's caption diagnostic (systemform-published.js readSystemFormLayers) rides beside the hashes for the
       // message of a stop only: no decision below reads it, and every store write projects its own fields.
       const diagnostic = read.captionDifferences !== undefined ? { captionDifferences: read.captionDifferences } : {};
-      out.push({ ...o, savedSha256: read.savedSha256, publishedSha256: read.publishedSha256, equal: read.publishedSha256 === desired, paid: read.publishedSha256 === desired && read.whollyPublished !== false, safe, ...diagnostic });
+      out.push({ ...o, savedSha256: read.savedSha256, publishedSha256: read.publishedSha256, equal: read.publishedSha256 === desired, paid: read.publishedSha256 === desired && read.whollyPublished !== false && !read.captionsUnseen, safe, ...diagnostic });
     }
     return out;
   };

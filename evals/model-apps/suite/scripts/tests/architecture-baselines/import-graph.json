@@ -306,6 +306,7 @@
       "engine/features/configuration/configuration-recovery-run.js": 0,
       "engine/features/configuration/configuration-value-entrance.js": 0,
       "engine/features/configuration/connection-reference-create.js": 0,
+      "engine/features/dashboards/answered-captions.js": 0,
       "engine/features/dashboards/dashboard-create-reopen.js": 0,
       "engine/features/dashboards/dashboard-false-refusals.js": 0,
       "engine/features/dashboards/dashboard-lookup.js": 0,

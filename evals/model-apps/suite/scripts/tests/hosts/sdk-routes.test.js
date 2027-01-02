@@ -1342,7 +1342,7 @@ test('each routed read site, its family replaced at each place it is supplied, i
 
 // Four sites a guard that inferred SDK receivers by spelling let revert to a read by name, each named here.
 const REVERSIONS = [
-  ['engine/features/dashboards/dashboard-reconcile.js', 1893, 'familiesOf(via).session.fetchArtifact', 'via.fetchArtifact', 'fetchArtifact'],
+  ['engine/features/dashboards/dashboard-reconcile.js', 1886, 'familiesOf(via).session.fetchArtifact', 'via.fetchArtifact', 'fetchArtifact'],
   ['engine/features/pages/page-binding-targets.js', 183, 'familiesOf(reader).records.queryRecords', 'reader.queryRecords', 'queryRecords'],
   ['engine/operations/app-read.js', 148, 'familiesOf(facade).records.queryRecords', 'facade.queryRecords', 'queryRecords'],
   ['scripts/list-languages.js', 55, 'familiesOf(make()).discovery.getEnvironmentLanguages', 'make().getEnvironmentLanguages', 'getEnvironmentLanguages'],

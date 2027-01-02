@@ -1098,6 +1098,62 @@ test('the publication a settled form owes is paid once per table by one plain Pu
   assert.equal(wire.publishes().length, 1, 'paid once');
 });
 
+// An account that reads English where the base language is German: of a tab's and a section's caption it is answered one language, its own in the saved read and,
+// now and then, the base one in the published read (helpers/platform-labels.js asAnswered). The two then say nothing of each other.
+async function readInEnglish() {
+  const reads = { base: 1031, saved: 1033, published: 1033 };
+  const wire = createManagedWire({ platform: { captionsFor: () => reads } });
+  const id = guid(4100);
+  await onWire(wire, id, 'Main', 0);
+  for (const layer of [wire.saved, wire.published]) layer.get(id).formxml = layer.get(id).formxml.replace(/(<label description=")([^"]*)(" languagecode=")1033(" \/>)/g, '$1$2 (de)$31031$4$&');
+  const w = etagged(wire);
+  const ctx = ports({ authorizedAdoption: true });
+  const spec = wireSpec('Main');
+  const first = await wireRun(w, ctx, spec, id);
+  assert.deepEqual([codes(first.result), first.result.action], [[], 'update'], JSON.stringify(first.result));
+  const state = () => groupOf(ctx, spec.forms[0]).committed.publication.state;
+  assert.equal(state(), 'owed');
+  return { wire, id, reads, state, run: () => wireRun(w, ctx, spec, id), publish: (sdk) => publishTable(ctx, sdk), first };
+}
+
+test('a form\'s publish is confirmed where its two reads have no language in common for a tab and a section, and nothing is owed afterwards, whichever is answered', async () => {
+  const f = await readInEnglish();
+  f.reads.published = null;
+  const paid = await f.publish(f.first.sdk);
+  assert.equal(paid.sent, true, JSON.stringify(paid));
+  assert.equal(f.state(), 'confirmed');
+  assert.match(f.wire.published.get(f.id).formxml, /new_code/);
+  for (const published of [1033, null]) {
+    f.reads.published = published;
+    const again = await f.run();
+    assert.equal(again.result.action, 'noop');
+    assert.equal((await f.publish(again.sdk)).sent, false);
+  }
+  assert.equal(f.wire.publishes().length, 1);
+});
+
+test('a form\'s publish that did not put its layout live is not taken for done, though its captions say nothing', async () => {
+  const f = await readInEnglish();
+  f.reads.published = null;
+  f.wire.script((e) => e.path === 'PublishXml', { statusCode: 204, body: '', unapplied: true });
+  const held = await f.publish(f.first.sdk);
+  assert.equal(held.code, 'managed-publication-unconfirmed', JSON.stringify(held));
+  assert.equal(f.state(), 'unconfirmed');
+});
+
+test('a tab\'s caption somebody saved in the language the account is answered holds a form\'s publish', async () => {
+  const f = await readInEnglish();
+  const row = f.wire.saved.get(f.id);
+  assert.match(row.formxml, /"Overview" languagecode="1033"/);
+  row.formxml = row.formxml.replace('"Overview" languagecode="1033"', '"Start" languagecode="1033"');
+  for (const published of [1033, null]) {
+    f.reads.published = published;
+    const held = await f.publish((await f.run()).sdk);
+    assert.ok(held.code, JSON.stringify(held));
+    assert.equal(f.wire.publishes().length, 0);
+  }
+});
+
 test('the publish of a declared form table answers the client\'s answer unchanged, and throws a failure it knows of with its cause kept, never as a definite no-start', async () => {
   // A settled form owes its table's publish. The publish request reaches the wire through the barrier's permit; the
   // client's answer to it is replaced by `answer` (a function of the real one), as an SDK answering otherwise would.

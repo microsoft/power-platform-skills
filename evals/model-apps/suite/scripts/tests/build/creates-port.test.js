@@ -450,7 +450,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 822 with engine/features/stored-texts.js, the name and description of a view or form in every language, engine/build/writer/run-stored-texts.js, which writes
 // them in a build, and engine/teardown/recorded-rows.js, which finds them for a teardown: the first is a lazy edge of the build, taken only for a spec that states
 // a description or a row that is not found by its name - no stable-identity module.
-const TODAYS_ROUTE = { modules: 822, sha256: 'ca5793317f8ebe01e3bd472bd2c60830b20c8b53c34e6fdb8506bb1d7895417d' };
+// 823 with engine/features/dashboards/answered-captions.js, the caption of an iframe tile for an account that is answered it in another language alone: a lazy edge,
+// taken only where a declared dashboard is read - no stable-identity module.
+const TODAYS_ROUTE = { modules: 823, sha256: '0cbc7ed8f47adcac4d229a5c6668880f673f86643810b1179aab8ba17f8ec888' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

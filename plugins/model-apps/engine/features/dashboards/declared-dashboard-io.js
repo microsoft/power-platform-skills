@@ -14,6 +14,7 @@
 // workspace is the caller's own and throwaway (verify's isolated reader, the download's SDK), never the build's. It shows
 // whether the row still is what the last build proved; it shows nothing about an edit that lands after it.
 const { canonicalJson } = require('../../contract/declared-reconcile.js');
+const { asLastDeclared } = require('./answered-captions.js');
 const { KIND, projectDashboard, preservationMatches, DEFAULT_LCID, committedProjectionInput, committedDeclaration, canonicalDeclaration } = require('./dashboard-reconcile.js');
 const { dashboardProofLanguage } = require('../../managed/systemform-published.js');
 const { normalizeLanguageCode } = require('../../contract/app-spec.js');
@@ -95,7 +96,7 @@ function namedIn(art, lcid) {
 }
 
 function issuesInLanguage(group, art, languageCode) {
-  const p = projectDashboard(art, { ...committedProjectionInput(group), languageCode });
+  const p = projectDashboard(asLastDeclared(group, art, languageCode), { ...committedProjectionInput(group), languageCode });
   const proof = (group && group.proof) || {};
   const issues = [];
   for (const code of p.invalid) issues.push({ code, message: INVALID_MESSAGES[code] || code });
