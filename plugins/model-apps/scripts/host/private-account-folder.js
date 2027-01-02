@@ -19,8 +19,8 @@ const JOURNAL = /^made-here\.(\d+)\.jsonl$/;
 // Long past every bound of the lock-down's own steps (private-folder.js, windows-access-helper.js): a thread that is not done then is not waited for any more.
 const THREAD_MS = 3 * 60 * 1000;
 // A thread that has not begun by then never will (a file loaded into every thread of the process can fail there first). Its end is heard while the build goes on (`gone`); this bound is for a thread that
-// ends while this one waits, and hears nothing. A busy machine can take seconds to begin one.
-const START_MS = 20 * 1000;
+// ends while this one waits, and hears nothing.
+const START_MS = 5000;
 // Every wait here is counted on the process's own clock, which only runs forward. This thread sleeps while it waits, so nothing else could end a wait for a thread that is gone: counted on the
 // computer's clock, one set back meanwhile, or standing still, would make it last.
 const { performance } = require('node:perf_hooks');
@@ -105,7 +105,11 @@ function takeFolder(state, ms = THREAD_MS) {
   const answer = waitFor(state.thread, 1, ms);
   if (answer && answer.unavailable) state.folder = { unavailable: answer.unavailable };
   else if (answer && answer.proof) state.folder = { folder: require('./private-folder.js').reopenPrivateFolder(answer.dir, answer.proof) };
-  else dropThread(state);
+  else {
+    // Where a thread ends before it begins, so does the one that asks Windows PowerShell, each time it is started: it is not waited for either, a minute and more.
+    if (state.thread.gone && Atomics.load(state.thread.signal, 1) !== 1) require('./windows-access-helper.js').withoutThread();
+    dropThread(state);
+  }
 }
 function takeJournal(state, ms = THREAD_MS) {
   takeFolder(state, ms);

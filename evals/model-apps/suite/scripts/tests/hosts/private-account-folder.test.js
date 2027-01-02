@@ -24,6 +24,9 @@ function inProcess(config, body) {
   return JSON.parse(done.stdout);
 }
 const folderIn = (config) => path.join(config, 'model-apps', 'first-build');
+// The programs Windows has, by their place: a build agent's PATH can name another `whoami` first. A list is read by one `cacls`, or by two where Windows writes this user's account by a short name (`LA`, the
+// machine's own Administrator, as a build agent's user is) and is asked how it does: so programs are compared with those of one note, never with a fixed number.
+const system = (program) => path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', `${program}.exe`);
 const MANY = 'for (let i = 0; i < 11; i += 1) account.keep(note(`page-${i}`));';
 
 test('everything a run notes is in one file, a line each, and a later run reads it and adds a file of its own; what is noted stays as it is', () => {
@@ -32,8 +35,8 @@ test('everything a run notes is in one file, a line each, and a later run reads 
   assert.deepEqual(fs.readdirSync(folderIn(config)), ['made-here.1.jsonl']);
   const lines = fs.readFileSync(path.join(folderIn(config), 'made-here.1.jsonl'), 'utf8').split('\n');
   assert.deepEqual([lines.length, lines.pop(), JSON.parse(lines[10])], [12, '', note('page-10')]);
-  // Off (a file and its check for each note): eleven more.
-  if (WINDOWS) assert.ok(started.filter((name) => name === 'cacls.exe').length <= 3, started.join(' '));
+  // Off (a file and its check for each note): ten more.
+  if (WINDOWS) assert.deepEqual(started, inProcess(makeTempDir('notes-'), 'account.keep(note("page-0"));').started, 'as many programs for eleven notes as for one');
   const later = inProcess(config, 'account.keep(note("page-3")); const before = fs.readdirSync(folder.folderPath()).length; account.keep(note("another")); return [before, !!account.read(note("page-10")), account.read(note("nobody")), fs.readdirSync(folder.folderPath())];');
   assert.deepEqual(later.answer, [1, true, null, ['made-here.1.jsonl', 'made-here.2.jsonl']]);
 });
@@ -57,8 +60,8 @@ test('made ready by a thread: the run starts no program itself, its notes are in
   assert.deepEqual(fs.readdirSync(folderIn(config)), ['made-here.1.jsonl']);
   const file = path.join(folderIn(config), 'made-here.1.jsonl');
   assert.equal(fs.readFileSync(file, 'utf8').split('\n').length, 12);
-  const list = (at) => /"(.*)"/.exec(spawnSync('cacls', [at, '/S', '/L'], { encoding: 'utf8' }).stdout)[1];
-  const user = /"(S-1-[\d-]+)"/.exec(spawnSync('whoami', ['/user', '/fo', 'csv', '/nh'], { encoding: 'utf8' }).stdout)[1];
+  const list = (at) => /"(.*)"/.exec(spawnSync(system('cacls'), [at, '/S', '/L'], { encoding: 'utf8' }).stdout)[1];
+  const user = /"(S-1-[\d-]+)"/.exec(spawnSync(system('whoami'), ['/user', '/fo', 'csv', '/nh'], { encoding: 'utf8' }).stdout)[1];
   const named = (text) => text.replace(/;(?:LA|LG|SY|LS|NS)\)/, `;${user})`); // the accounts Windows writes by a name
   assert.deepEqual([named(list(folderIn(config))), named(list(file))], [`D:PAI(A;OICI;FA;;;${user})`, `D:AI(A;ID;FA;;;${user})`]);
 });
@@ -66,7 +69,7 @@ test('made ready by a thread: the run starts no program itself, its notes are in
 test('the account of first builds makes its records in the folder the thread locked down, each still checked on its own', { skip: !WINDOWS }, () => {
   const config = makeTempDir('notes-');
   const { started } = inProcess(config, `account.expect(); const first = require(${JSON.stringify(path.join(HOST, 'first-build-account.js'))}); const before = first.any(); first.keep(['table', 'a'], { version: 1 }); ${MANY} return [before, first.any()];`);
-  assert.deepEqual(started, ['cacls.exe']);
+  assert.ok([1, 2].includes(started.length) && started.every((name) => name === 'cacls.exe'), `the one record's own list is read, and nothing else: ${started.join(' ')}`);
   assert.deepEqual(fs.readdirSync(folderIn(config)).map((name) => path.extname(name)).sort(), ['.json', '.jsonl']);
 });
 
@@ -96,4 +99,13 @@ test('where no thread can be had, or the thread ends before it begins, the run d
     assert.ok(started.includes('cacls.exe'), broken);
     assert.deepEqual(fs.readdirSync(folderIn(config)), ['made-here.1.jsonl']);
   }
+});
+
+test('where a thread ended before it began, none is started and waited for to ask Windows PowerShell either', { skip: !WINDOWS }, () => {
+  const config = makeTempDir('notes-');
+  const script = `const threads = require('node:worker_threads'); let made = 0; threads.Worker = class extends threads.Worker { constructor() { made += 1; super('throw new Error(1);', { eval: true, stderr: true }); } };
+    const account = require(${JSON.stringify(path.join(HOST, 'made-here-account.js'))}); const helper = require(${JSON.stringify(path.join(HOST, 'windows-access-helper.js'))});
+    account.expect(); setTimeout(() => { account.keep(${JSON.stringify(note('a'))}); const before = performance.now(); const answer = helper.spell('D:'); process.stdout.write(JSON.stringify([made, answer, helper.failure(), performance.now() - before < 1000])); }, 1500);`;
+  const done = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_CONFIG_DIR: config } });
+  assert.deepEqual(JSON.parse(done.stdout), [1, null, 'unavailable', true], done.stderr);
 });

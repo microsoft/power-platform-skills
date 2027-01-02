@@ -1829,8 +1829,13 @@ async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], 
   fs.writeFileSync(dirs.config, JSON.stringify(config));
   const env = childEnv(dirs, fakeAz, { [CHILD_ENV]: dirs.config });
   const cwd = path.join(dirs.run, ...header.inputs.cwd.replace(/^<run>\/?/, '').split('/').filter(Boolean));
-  // The route preload is the last, outermost loader hook, so a passive witness among `preloads` still observes the selector itself.
-  const args = [...firstPreloads.flatMap((p) => ['--require', p]), '--require', recorder, ...[...preloads, ...routePreloads].flatMap((p) => ['--require', p]), entryFile(pluginDir, header.source.entry), ...header.inputs.argv];
+  // The route preload is the last, outermost loader hook, so a passive witness among `preloads` still observes the selector itself. They are loaded by one file, in the run's main thread alone: a
+  // `--require` of Node goes to every thread of the process as well, where there is no recorder and a preload of it throws - which ends the thread before it began, and a build that starts one
+  // (host/private-account-folder.js) then waits for what never comes.
+  const loader = path.join(dirs.work, 'preloads.js');
+  const later = [...preloads, ...routePreloads].map((p) => path.resolve(p));
+  if (later.length) fs.writeFileSync(loader, `if (require('node:worker_threads').isMainThread) for (const file of ${JSON.stringify(later)}) require(file);\n`);
+  const args = [...firstPreloads.flatMap((p) => ['--require', p]), '--require', recorder, ...(later.length ? ['--require', loader] : []), entryFile(pluginDir, header.source.entry), ...header.inputs.argv];
   const exit = await spawnChild(args, { cwd, env, dirs, timeoutMs });
   // The recorder opens the events file as the child starts, so a child with none died before that (a module that failed to load, or
   // a process Windows could not start): say how it ended and what it printed, not only that the file is missing.

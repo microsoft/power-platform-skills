@@ -162,12 +162,17 @@ function endWithoutAnswer(started) {
   return null;
 }
 
+let threadless = false;
+/** No thread of this process can begin (host/private-account-folder.js saw one end before it did): a request is answered as where none can be had, at once. */
+function withoutThread() { threadless = true; }
+
 function start(env) {
   const { Worker, MessageChannel } = require('node:worker_threads');
   const { port1, port2 } = new MessageChannel();
   const shared = new SharedArrayBuffer(12);
   let worker;
   try {
+    if (threadless) throw new Error('no thread');
     worker = new Worker(path.join(__dirname, 'windows-access-helper-worker.js'), { workerData: { port: port2, signal: shared, env: { ...env }, script: limits.script, lineBytes: limits.lineBytes, queued: limits.queued }, transferList: [port2] });
   } catch {
     // No thread can be had: there is no helper, which the caller takes as it takes a program that cannot be started.
@@ -257,4 +262,4 @@ function spell(list, env) {
 
 // `pid` (a number to look for, never one to signal), `queued` (the messages waiting to be taken), `end` and `limits` are for the tests of the bounds; `failure` is why the last request had no
 // answer and `phase` where it ended (`startup` or `request`): fixed words only, never what the program printed.
-module.exports = { read, replace, spell, end, failure: () => failure, phase: () => phase, pid: () => (helper ? helper.pid : null), queued: () => (helper ? Atomics.load(helper.signal, 1) : 0), limits };
+module.exports = { read, replace, spell, end, withoutThread, failure: () => failure, phase: () => phase, pid: () => (helper ? helper.pid : null), queued: () => (helper ? Atomics.load(helper.signal, 1) : 0), limits };

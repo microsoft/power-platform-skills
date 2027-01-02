@@ -165,6 +165,28 @@ test('a changed dashboard of the spec stops only a build that publishes a dashbo
   assert.deepEqual(printedFlags(stopped.error), ['--authorize', `publish:dashboard:${id}`]);
 });
 
+// A downloaded spec pins its dashboard by id, which still holds it after a new name; a spec that names it alone finds it by the published name. Neither answer may depend on which entry comes first.
+const withNew = (spec, pin, newFirst) => { const old = { ...spec.dashboards[0], ...(pin ? { dashboardId: pin } : {}) }; const made = { ...spec.dashboards[0], name: 'Sales' }; return { ...spec, dashboards: newFirst ? [made, old] : [old, made] }; };
+for (const newFirst of [true, false]) {
+  test(`a dashboard of the spec renamed and not published stops the build that makes another, ${newFirst ? 'the new one first' : 'the new one last'} in the spec`, async () => {
+    const first = specOf({ dashboard: true });
+    const after = withNew(first, null, newFirst);
+    const renamed = (pinned, note) => async (edit) => { note.id = await edit('Operations', (row) => ({ name: 'Operations now', ...reshaped(row) })); if (pinned) after.dashboards.find((d) => d.name === 'Operations').dashboardId = note.id; };
+    const pinned = {};
+    const stopped = await rebuild(after, { first, between: renamed(true, pinned) });
+    stops(stopped, 'pinned');
+    assert.match(stopped.error, /dashboard "Operations now" \(published as "Operations"\) has unpublished changes/);
+    assert.deepEqual(printedFlags(stopped.error), ['--authorize', `publish:dashboard:${pinned.id}`]);
+    assert.doesNotMatch(stopped.error, /also publishes what is saved and not published in/);
+    delete after.dashboards.find((d) => d.name === 'Operations').dashboardId;
+    const named = {};
+    const late = await rebuild(after, { first, between: renamed(false, named) });
+    assert.deepEqual([late.status, late.code], [1, 'unpublished-form-changes'], `by name ${late.said.slice(-1800)}`);
+    assert.deepEqual(printedFlags(late.error), ['--authorize', `publish:dashboard:${named.id}`]);
+    assert.equal(late.sent.filter((r) => /PublishXml/.test(r.at) && /<dashboard>/.test(r.body)).length, 0, 'no dashboard was published');
+  });
+}
+
 test('other dashboards with unpublished changes are named once before a dashboard is published, ten at most, and stop nothing', async () => {
   const spec = specOf({ dashboard: true });
   const others = Array.from({ length: 12 }, (_, at) => `Board ${String(at + 1).padStart(2, '0')}`);

@@ -32,6 +32,7 @@ const { refusal, serviceFailure } = require('../../transport/retry-policy.js');
 const { isApproved } = require('../../contract/declared-reconcile.js');
 const { isDeclaredFormOn } = require('../../contract/form-order.js');
 const { FORM_TYPE_CODE, dashboardNameKey } = require('../../contract/app-spec.js');
+const { dashboardKey } = require('../../contract/dashboard-reconcile.js');
 const { formLayoutKey } = require('../../contract/form-layout-reconcile.js');
 const { authorizeFlag } = require('../../contract/cli-failure.js');
 const { odataGuid } = require('../../contract/odata-guid.js');
@@ -41,6 +42,7 @@ const { errMsg } = require('../../support/err-msg.js');
 const { unconfirmedWork } = require('../../support/unsynced-edits.js');
 const { familiesOf } = require('../../support/sdk-families.js');
 const { UNPUBLISHED_CHANGE } = require('../../support/publication-withheld-text.js');
+const { isDeclaredDashboardOn } = require('./common.js');
 const { existingAppSitemapIsWritten } = require('./page-checks.js');
 
 const lower = (value) => String(value === undefined || value === null ? '' : value).replace(/[{}]/g, '').trim().toLowerCase();
@@ -114,7 +116,19 @@ function createFormsLook(callInputs, attemptState) {
   const { featureCtx, owed, result, bindingGroups } = attemptState;
   const client = () => requestClientOf(provision);
   const notes = ports.formWrites && ports.formWrites.open({ workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env, app: require('../../contract/app-unique-name.js').appUniqueName(spec) });
-  const specDashboards = new Set((spec.dashboards || []).filter((d) => d && d.name).map((d) => dashboardNameKey(d.name)));
+  // The spec's dashboards as the dashboards step finds them (dashboards.js): by the id a managed group is bound to or the spec pins, which a new name does not change, else by the published name. All are
+  // known from the start: which of them the step has come to so far depends on their order in the spec, and a publish of the first puts a change of the last live.
+  let identities = null;
+  const specDashboards = () => (identities = identities || (spec.dashboards || []).filter((d) => d && d.name).map((d) => {
+    const store = isDeclaredDashboardOn(d) && bindingGroups && bindingGroups.store;
+    let group = null;
+    try { group = store ? store.readGroup('dashboard', dashboardKey(d)) : null; } catch { /* that step refuses a group it cannot read */ }
+    return { name: dashboardNameKey(d.name), ids: [d.dashboardId, ...(group ? [group.committed, group.pending] : []).map((one) => one && one.root && one.root.id)].filter(Boolean).map(lower) };
+  }));
+  // `published`: the published names by id, where they were read; the list has only the saved one.
+  const isSpecDashboard = (row, published = new Map()) => specDashboards().some(({ name, ids }) => ids.includes(row.id) || name === dashboardNameKey(row.name) || name === published.get(row.id));
+  let names = null; // the read of every dashboard's published name, asked for once
+  const publishedNames = () => (names = names || collectionRows(client(), '/systemforms?$select=formid,name&$filter=type eq 0', 'the dashboards').then((rows) => new Map(rows.map((row) => [lower(row.formid), dashboardNameKey(String(row.name))]))));
   const made = () => (opts.createdTables instanceof Set ? opts.createdTables : new Set());
   const isDashboard = (row) => row.kind === 'dashboard' && row.table === 'none';
   let list = null; // the read of the list, asked for once
@@ -168,8 +182,8 @@ function createFormsLook(callInputs, attemptState) {
   // Whether this run makes a dashboard of the spec, and so publishes one: asked only when one of the spec's has unpublished changes. Not known: it does not stop here but before that publish.
   async function makesDashboard() {
     try {
-      const there = new Set((await collectionRows(client(), '/systemforms?$select=formid,name&$filter=type eq 0', 'the dashboards')).map((row) => dashboardNameKey(String(row.name))));
-      return [...specDashboards].some((name) => !there.has(name));
+      const there = await publishedNames();
+      return specDashboards().some(({ name, ids }) => !ids.some((id) => there.has(id)) && ![...there.values()].includes(name));
     } catch { return false; }
   }
 
@@ -187,8 +201,8 @@ function createFormsLook(callInputs, attemptState) {
         // An app that cannot be read is published without those tables (the build says so then).
         if (held.ok) ours.push(...perhaps.filter((row) => held.tables.has(row.table)));
       }
-      const changed = has('dashboards') ? open.filter((row) => isDashboard(row) && specDashboards.has(dashboardNameKey(row.name))) : [];
-      if (changed.length && await makesDashboard()) ours.push(...changed);
+      const boards = has('dashboards') ? open.filter(isDashboard) : [];
+      if (boards.some((row) => isSpecDashboard(row)) && await makesDashboard()) { const published = await publishedNames(); ours.push(...boards.filter((row) => isSpecDashboard(row, published))); }
       return judge(ours, 'solution');
     },
     async on(tables, phase) {
@@ -200,11 +214,13 @@ function createFormsLook(callInputs, attemptState) {
       await load();
       const others = open.filter((row) => isDashboard(row) && row.id !== lower(id));
       const known = new Set(Object.values(result.created.dashboards || {}).map(lower));
-      const mine = others.filter((row) => known.has(row.id) || specDashboards.has(dashboardNameKey(row.name)));
+      // A new name that is not published hides one the spec finds by its published name; not known, it is named below.
+      const published = others.every((row) => known.has(row.id) || isSpecDashboard(row)) ? undefined : await publishedNames().catch(() => undefined);
+      const mine = others.filter((row) => known.has(row.id) || isSpecDashboard(row, published));
       const found = await judge(mine, 'dashboards');
       if (found.length) return found;
-      const names = others.filter((row) => !mine.includes(row)).map((row) => `"${row.name}"`);
-      if (names.length && typeof opts.warn === 'function') opts.warn(`Dataverse publishes every dashboard of the environment when one is published, so publishing this build's dashboard also publishes what is saved and not published in ${names.slice(0, NAMED).join(', ')}${names.length > NAMED ? ` and ${names.length - NAMED} more` : ''}.`);
+      const unasked = others.filter((row) => !mine.includes(row)).map((row) => `"${row.name}"`);
+      if (unasked.length && typeof opts.warn === 'function') opts.warn(`Dataverse publishes every dashboard of the environment when one is published, so publishing this build's dashboard also publishes what is saved and not published in ${unasked.slice(0, NAMED).join(', ')}${unasked.length > NAMED ? ` and ${unasked.length - NAMED} more` : ''}.`);
       open = open.filter((row) => !others.includes(row)); // said once
       return [];
     },
