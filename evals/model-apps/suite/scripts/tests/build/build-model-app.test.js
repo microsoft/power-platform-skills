@@ -1969,6 +1969,24 @@ test('--authorize adopt:/overwrite: approve exactly the declared view or chart t
   }
 });
 
+test('--authorize takes the key a stop prints for a view that has a key of its own, and only that one', () => {
+  const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
+  const spec = {
+    entities: [{ schemaName: 'new_Ticket', columns: [{ schemaName: 'new_Kind', type: 'Choice', options: ['A', 'B'] }] }],
+    views: [{ entity: 'new_ticket', name: 'Open', key: 'open-tickets', reconcile: 'declared', columns: ['new_name'] }, { entity: 'new_ticket', name: 'Mine', key: 'Team A/Mine', reconcile: 'declared', columns: ['new_name'] }],
+    charts: [{ entity: 'new_ticket', name: 'By Kind', chartType: 'Pie', groupBy: 'new_kind', reconcile: 'declared' }],
+  };
+  for (const [key, verb, id] of [['adopt:view:open-tickets', 'adopt', 'view:open-tickets'], ['overwrite:view:Team A/Mine', 'overwrite', 'view:Team A/Mine']]) {
+    const r = authorizationKeys(['--authorize', key], spec);
+    assert.deepStrictEqual([r.error, [...r[verb]], r.adopt.size + r.overwrite.size], [null, [id], 1], key);
+  }
+  for (const key of ['adopt:chart:open-tickets', 'adopt:view:Open-Tickets', 'adopt:view:new_ticket/Open']) {
+    const r = authorizationKeys(['--authorize', key], spec);
+    assert.match(r.error, /approves an artifact the spec does not declare/, key);
+    assert.strictEqual(r.adopt.size + r.overwrite.size, 0, key);
+  }
+});
+
 test('--authorize: an untyped key that could name a view and a chart, or two names differing in case, is refused with the typed keys', () => {
   const { authorizationKeys } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   const spec = {

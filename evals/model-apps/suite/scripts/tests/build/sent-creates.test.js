@@ -43,8 +43,8 @@ const stored = (res) => {
 
 // How the first build's create ends, its row saved each time: with the answer to it, or to the reads after it.
 const HOW = ['refused', 'its answer lost', 'its read after it lost'];
-async function world(t, kind, how) {
-  const K = KINDS[kind];
+async function world(t, kind, how, ownKey = null) {
+  const K = ownKey ? { ...KINDS[kind], key: ownKey, spec: () => { const spec = KINDS[kind].spec(); spec[KINDS[kind].list][0].key = ownKey; return spec; } } : KINDS[kind];
   const orgOf = org.makeOrg();
   const w = { K, creates: 0, writes: [], read: null, publishes: 0 };
   const send = (req, text) => orgOf.request({ url: req.url, method: req.method, headers: req.headers, body: text });
@@ -159,6 +159,16 @@ for (const kind of ['view', 'chart', 'form']) {
     assert.deepEqual(ended(next), { ...DONE, made: 'adopted' }, next.said.slice(0, 1500));
     assert.deepEqual(ended(await w.build()), { ...DONE, made: 'adopted' });
   });
+
+  if (kind === 'view') {
+    test(`a ${kind} with a key of its own that somebody changed is taken over with exactly the approval the stop prints`, async (t) => {
+      const w = await world(t, kind, 'refused', 'own-key');
+      await w.edit({ name: 'Renamed' });
+      await w.publish();
+      stopsBeforeWriting(await w.build(), [new RegExp(`--authorize "?adopt:${kind}:own-key`)]);
+      assert.deepEqual(ended(await w.build({ approve: true })), { ...DONE, made: 'adopted' });
+    });
+  }
 
   test(`a ${kind} that cannot be read stops with everything kept, and goes on when it can`, async (t) => {
     const w = await world(t, kind, 'refused');

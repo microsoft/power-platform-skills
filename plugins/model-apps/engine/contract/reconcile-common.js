@@ -225,8 +225,10 @@ function authorizationKeys(argv, spec) {
   // loop first, into Sets of their own).
   // <table>/<name>: the name may hold spaces, ':' and '/', so only the first '/' splits.
   const tableAndName = (text) => { const m = /^([A-Za-z0-9_]+)\/(.+)$/.exec(text); return m ? `${lower(m[1])}/${m[2]}` : null; };
+  // A view with a `key` of its own is named by that key, in any form it has and exactly as written: adopt:view:open-orders. A chart has none.
+  const viewId = (text) => (declared.view.has(text) ? text : tableAndName(text));
   const families = {
-    view: { verbs: ['adopt', 'overwrite'], id: tableAndName, needs: 'a view with reconcile: "declared"' },
+    view: { verbs: ['adopt', 'overwrite'], id: viewId, needs: 'a view with reconcile: "declared"' },
     chart: { verbs: ['adopt', 'overwrite'], id: tableAndName, needs: 'a chart with reconcile: "declared"' },
     quickfind: { verbs: ['overwrite'], id: (text) => (/^[A-Za-z0-9_]+$/.test(text) ? lower(text) : null), needs: 'a table that declares quickFind' },
     // <table>/<form type>/<name>, matched in any case: the form's key is lower case throughout (formLayoutKey), as the build matches forms.
