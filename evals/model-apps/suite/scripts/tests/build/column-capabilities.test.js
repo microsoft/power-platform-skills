@@ -91,6 +91,15 @@ test('every integerFormat literal validates cleanly on an Integer column', () =>
   }
 });
 
+test('a limit Dataverse does not keep with the integerFormat is a warning that says what is stored, and one it keeps is none', () => {
+  const said = (change) => { const r = validateAppSpec(specWith([{ ...MINUTES, ...change }])); assert.deepStrictEqual(r.errors, []); return r.warnings.filter((w) => /will not be kept/.test(w)); };
+  for (const [change, kept] of [[{ integerFormat: 'Duration', minValue: -5 }, 'minValue -5 will not be kept: Dataverse stores 0 on'], [{ integerFormat: 'Locale', minValue: -1 }, 'stores 0 on'], [{ integerFormat: 'TimeZone', minValue: -1501 }, 'stores -1500 on'], [{ integerFormat: 'TimeZone', maxValue: 1501 }, 'maxValue 1501 will not be kept: Dataverse stores 1500 on']]) {
+    const list = said(change);
+    assert.ok(list.length === 1 && list[0].includes(kept) && list[0].includes('new_minutes'), JSON.stringify(list));
+  }
+  for (const change of [{ minValue: -5 }, { integerFormat: 'None', minValue: -5 }, { integerFormat: 'Duration', minValue: 0, maxValue: 90 }, { integerFormat: 'Duration' }, { integerFormat: 'TimeZone', minValue: -1500, maxValue: 1500 }]) assert.deepStrictEqual(said(change), []);
+});
+
 test('omitting integerFormat is valid', () => {
   const res = validateAppSpec(specWith([MINUTES]));
   assert.strictEqual(res.errors.filter((e) => /integerFormat/.test(e)).length, 0);
