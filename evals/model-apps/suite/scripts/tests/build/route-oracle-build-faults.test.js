@@ -16,7 +16,7 @@ const { tempDir, runner } = kit;
 const skip = recordingsSkip('route-oracle');
 
 const VIEWS = ['/savedqueries(f0e00000-0000-4000-8000-0000000008c6)?$select=savedqueryid', '/savedqueries(f0e00000-0000-4000-8000-0000000008c7)?$select=savedqueryid'];
-const SIDE_BY_SIDE = ["/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml&$filter=returnedtypecode%20eq%20'contoso_project'%20and%20name%20eq%20'Open%20Projects'&$top=1", "/systemforms?$select=formid%2Cname&$filter=type%20eq%200%20and%20name%20eq%20'Status%20board'"];
+const SIDE_BY_SIDE = ["/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml%2Cstatecode&$filter=returnedtypecode%20eq%20'contoso_project'%20and%20name%20eq%20'Open%20Projects'&$top=1", "/systemforms?$select=formid%2Cname&$filter=type%20eq%200%20and%20name%20eq%20'Status%20board'"];
 const RULE = '/duplicaterules';
 const RULE_CONDITION = '/duplicateruleconditions';
 const RECEIPT_ROW = '/webresourceset(f0e00000-0000-4000-8000-0000000008d2)';

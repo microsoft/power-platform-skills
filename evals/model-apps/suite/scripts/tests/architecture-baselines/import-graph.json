@@ -793,6 +793,8 @@
       "engine/verify/page-checks.js": 0,
       "engine/verify/process-flow-checks.js": 0,
       "engine/verify/security-checks.js": 0,
+      "engine/verify/setting-checks.js": 0,
+      "engine/verify/setting-reads.js": 0,
       "engine/verify/single-flight-reads.js": 0,
       "engine/verify/subgrid-checks.js": 0,
       "engine/verify/table-checks.js": 0,

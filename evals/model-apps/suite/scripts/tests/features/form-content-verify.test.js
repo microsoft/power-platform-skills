@@ -280,7 +280,7 @@ test('in a build: a part it sent is looked for three times in both layers before
   const look = (saved, published) => judge({ first: without.grid, saved, published, inline: true, writes: writesFor() });
   const gone = await look([without.grid], [without.grid]);
   only(gone, 'failed', NAMES.grid);
-  assert.match(gone.failed[0], /; build again or run verify again$/);
+  assert.match(gone.failed[0], /: the sub-grid of new_task \u2014 neither the saved nor the published form has it; run verify again, and if it still says so, build again$/);
   assert.deepEqual(gone.asked, ['saved', 'published', 'saved again', 'published', 'saved again', 'published']);
   silent(await look([without.grid, without.grid, WHOLE], [without.grid, without.grid, WHOLE]));
   silent(await look([without.grid, WHOLE], [WHOLE]));

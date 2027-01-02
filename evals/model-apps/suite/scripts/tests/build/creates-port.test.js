@@ -455,6 +455,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // (engine/state/creation-record-file.js), lazy edges taken only by a build that created something or whose workspace still owes the record - no stable-identity module.
 // 817 with engine/features/tables/marked-tables.js, which a build loads when a table the spec marks as existing is not found - no stable-identity module.
 // 818 with engine/features/tables/sample-rows-before-writing.js, the look for sample rows a build is certain to stop at: a lazy edge, taken only for rows with a status reason or a parent - no stable-identity module.
+// 817 with the verify command's wider reads and what it says of them: engine/verify/setting-reads.js and engine/verify/setting-checks.js, lazy edges of
+// that command which a build never takes - no stable-identity module.
 const TODAYS_ROUTE = { modules: 825, sha256: '968e4b1c3873e311369b7fbd7dd869b24a7fd1cb545d7da94d5a6aa802e53d0b' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {

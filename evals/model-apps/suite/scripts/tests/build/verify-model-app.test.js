@@ -19,6 +19,16 @@ const { measure } = require('../helpers/memory-budget.js');
 const GP_OVERVIEW = '13ecbc57-a3a4-4132-b0a2-a6c6b12691e8';
 const GP_DETAIL   = '5c0a4889-45fd-46ea-91a8-ff876914d644';
 
+// The Dataverse client of an SDK stub whose tables all have these columns: the verify command reads the columns of a table with a request of its own.
+// Each is a text column, recommended, that can be created, read and updated.
+const columnsClient = (names, { onRead = () => {} } = {}) => ({
+  get: async (path) => {
+    const table = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\/Attributes\?/.exec(path);
+    if (table) onRead(table[1]);
+    return { status: 200, headers: {}, body: { value: table ? names.map((LogicalName) => ({ LogicalName, AttributeType: 'String', RequiredLevel: { Value: LogicalName === 'new_name' ? 'None' : 'Recommended', CanBeChanged: true }, IsValidForCreate: true, IsValidForRead: true, IsValidForUpdate: true })) : [] } };
+  },
+});
+
 // SDK stub that provides enough surface for readerFor (appId resolution, sitemap, webresource).
 // `sitemap` when provided causes stubSdk to route appmodulecomponent + sitemap queries appropriately
 // so fetchSitemap returns { ok:true, xml, ids }.
@@ -889,7 +899,7 @@ async function verifyOlderSpec(specObject, harnessOptions = {}) {
     sdkFactory: () => ({
       initWorkspace: async () => {},
       findTables: async () => { reads.push('tables'); return [{ logicalName: 'new_ticket' }]; },
-      findColumns: async (name) => { reads.push(`columns ${name}`); return [{ logicalName: 'new_name' }, { logicalName: 'new_ref' }, { logicalName: 'new_status' }]; },
+      dataverse: columnsClient(['new_name', 'new_ref', 'new_status'], { onRead: (name) => reads.push(`columns ${name}`) }),
       queryRecords: async (set) => (set === 'appmodule' ? [{ appmoduleid: '11111111-2222-3333-4444-555555555555' }] : []),
       fetchEntityMetadata: async () => ({ Relationships: [] }),
       resolveArtifact: async () => [],

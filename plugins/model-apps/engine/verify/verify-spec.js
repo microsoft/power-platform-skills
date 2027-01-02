@@ -130,7 +130,9 @@ function createVerifySpec(ports) {
 
     // The families, in the order the report lists their checks (each registers its checks on `plan` and answers what later
     // families read; see each module).
-    const ctx = { spec, read, opts, plan, selectedDefaultForms, orderSpec, declaredMainFormsByEntity, ranPhases, environmentSkippedRules, businessRulesPhaseRan, ports: taken };
+    // What the verify command's own reader keeps for its warnings (setting-reads.js); a build hands none, and nothing is said of settings.
+    const seen = opts.seen || null;
+    const ctx = { spec, read, opts, plan, seen, selectedDefaultForms, orderSpec, declaredMainFormsByEntity, ranPhases, environmentSkippedRules, businessRulesPhaseRan, ports: taken };
     Object.assign(ctx, registerEntities(ctx));
     Object.assign(ctx, registerBindingIdentity(ctx));
     Object.assign(ctx, registerViews(ctx));
@@ -164,6 +166,12 @@ function createVerifySpec(ports) {
       }
     }
     const { checks, environmentSkipped, phaseSkipped, unverified } = ran;
+    // What the spec states of things that are there and the environment has otherwise (setting-checks.js): warnings only.
+    if (seen) {
+      const settings = require('./setting-checks.js').settingChecks(spec, seen);
+      checks.push(...settings.checks);
+      unverified.push(...settings.unverified);
+    }
     const add = (kind, name, present, detail) => checks.push({ kind, name, present: !!present, detail: detail || '' });
     await ctx.checkServedAgain({ add, unverified }); // the form order of a table whose first form was not served yet (form-checks.js)
 

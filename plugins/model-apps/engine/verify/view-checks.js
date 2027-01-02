@@ -17,7 +17,7 @@ const { expectedViewFetchParts, parseFetchXml, conditionMatches, orderMatches, f
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerViews(ctx) {
-  const { spec, read, opts, plan, readChoices, viewGuid, keyedNamesake, viewIdentity } = ctx;
+  const { spec, read, opts, plan, readChoices, viewGuid, keyedNamesake, viewIdentity, seen } = ctx;
   // The content checks of one view against one savedquery row: the column, filter and sort checks the ordinary route reports, in
   // that order, as { kind, present, detail, unknown }. `unknown` marks a failure that is only that the content could not be read,
   // or that a label's options could not be (the deployed value may be the one the failed read would have named) - no contradiction
@@ -149,6 +149,7 @@ function registerViews(ctx) {
       unverified.push(`view-content:${viewName} (several views on ${String(v.entity).toLowerCase()} have this name, and this one (${namesakeKey}) has neither a managed binding nor a viewId, so which of the rows it is cannot be told)`);
       return;
     }
+    if (row && seen) seen.views.push({ entity: String(v.entity).toLowerCase(), name: v.name, id: row.savedqueryid });
     if (row) for (const c of await viewContentChecks(v, ordinal, row)) add(c.kind, viewName, c.present, c.detail);
   };
 
@@ -340,6 +341,7 @@ function registerViews(ctx) {
         continue;
       }
       sinkOf(mem).add('view', mem.label, true, '');
+      if (seen) seen.views.push({ entity: table, name: mem.v.name, id: row.savedqueryid });
       for (const c of await viewContentChecks(mem.v, mem.ordinal, row)) sinkOf(mem).add(c.kind, mem.label, c.present, keyedDetail(mem.v, c.present, c.detail));
       identity.set(mem.ordinal, { key: mem.key, id: mem.preferred, by: `the view at its stable id (${mem.preferred})`, source: 'stable id' });
     }

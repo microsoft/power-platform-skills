@@ -78,7 +78,7 @@ const { choiceOptionsForSdk, choiceOptionLabels, declaredTableFlags, readTableFl
 const { readExistingDateBehaviors, planDateBehaviorRepairs, applyDateBehaviorRepairs, assertSchemaWriteReady } = require('./date-behavior.js');
 const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require('./field-security.js');
 
-const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
+const { SDK_COLUMN_TYPE, buildableColumns, requiredLevelOf: REQUIRED, columnsWithLevel, statedPermissions } = require('../../contract/column-types.js');
 const { requestClientOf, inspect, inventoryAnswer } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped, taken, lookupsMade, columnsMade, waitsFor, noteCreation, notReadyOf, RUN_AGAIN } = require('../../transport/write-outcome.js');
 const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptInLag, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
@@ -86,9 +86,9 @@ const { countingWrites, keyedInserts, foldedKeyAnswers, keyFoldOf, sampleSeeding
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 const { refusesSampleRows } = require('../../contract/sample-row-key.js'); const { sampleRowValueFindings } = lazyFunctions(() => require('../../contract/sample-row-values.js'));
 const { keyedStep, organizationKnown } = lazyFunctions(() => require('./keyed-sample-rows.js')); const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, sampleRowIds, decideRefused, identityReader, proofOf, unkeyedRowsWarning, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts, idStatedTwice } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
-// The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
-// (requiredValueProblem, host/app-spec.js) - it refuses the rest instead of having them read as None here.
-const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
+// The level a spec's `required` asks for (REQUIRED), the columns a build makes and the settings it writes are rules the verify asks too:
+// contract/column-types.js has them.
+
 
 
 // Every LCID the spec's LOCALIZED labels ask for, deduped and sorted, with an example of where each
@@ -2340,7 +2340,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     let existingTable = tablesThere?.get(logical) || (marked?.has(logical) ? marked.get(logical) : await findExistingTable(provision, e.schemaName, { hasLocalizedLabels: entityIsLocalized, includeKeys: !!(e.alternateKeys && e.alternateKeys.length) }));
     if (!existingTable && apply && e.existing === true && !marked) existingTable = (marked = await require('./marked-tables.js').askMarkedAgain(spec, e, { createdTables, find: (name, how) => findExistingTable(provision, name, how), sleep, warn })).get(logical);
     // Every buildable column: all scalar types + Customer (a Lookup comes from a relationship).
-    const buildable = (e.columns || []).filter((c) => SDK_COLUMN_TYPE[c.type || 'Text'] || c.type === 'Customer');
+    const buildable = buildableColumns(e);
     // The new table's ordinary columns are created together, in ONE change set right after the table, when the SDK has
     // `createColumns` and a read can confirm them afterwards (createColumnsInOneRequest). `inlineColumns: false` is the
     // one-request-per-column path, which is also the oracle the table-columns-in-create tests compare to.
@@ -2550,13 +2550,13 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     // outer entity loop is already sequential, so serial columns here means one metadata
     // customization is in flight per entity at a time - the only order Dataverse permits. A column the change set above
     // created needs no request of its own: its step is narrated here, in spec order, with the id the read-back gave it.
-    const requiredDeclared = [
-      e.primaryAttribute,
-      ...buildable,
-    ].filter((c) => c && c.schemaName && hasExplicitRequired(c));
+    // The primary column's level too. An omitted `required` is not the spec's to set (columnsWithLevel), and a Customer column's
+    // capabilities are never written.
+    const requiredDeclared = columnsWithLevel(e);
     const capabilityDeclared = buildable.filter((c) => c.type !== 'Customer'
       && (c.defaultValue !== undefined || c.integerFormat !== undefined
-        || c.isValidForCreate !== undefined || c.isValidForUpdate !== undefined || c.isValidForRead !== undefined));
+        || Object.keys(statedPermissions(c)).length > 0));
+
     const existingColMeta = new Map(existingColRows.map((c) => [String(c.logicalName || c.schemaName || '').toLowerCase(), c]));
     for (const c of [e.primaryAttribute, ...buildable]) {
       const live = c && c.schemaName && existingColMeta.get(c.schemaName.toLowerCase());
@@ -2674,9 +2674,9 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         if (c.type === 'Integer' && c.integerFormat !== undefined) opts.integerFormat = c.integerFormat;
         // `!== undefined`, not truthy - same reasoning as columnOptions(): an explicit `false` is the
         // whole point of isValidForUpdate/Create/Read, and of `defaultValue` too.
-        if (c.isValidForCreate !== undefined) opts.isValidForCreate = c.isValidForCreate;
-        if (c.isValidForUpdate !== undefined) opts.isValidForUpdate = c.isValidForUpdate;
-        if (c.isValidForRead !== undefined) opts.isValidForRead = c.isValidForRead;
+        // The rule verify asks too (contract/column-types.js), so what it says the next build sets back is
+        // what is written here.
+        Object.assign(opts, statedPermissions(c));
         // A downloaded Whole Number format is an instruction to preserve it, not a reason to
         // PUT an unchanged definition on every rebuild. This scalar read replaces updateColumn's
         // own GET on a no-op; a real edit still takes the SDK's read-mutate-write path.

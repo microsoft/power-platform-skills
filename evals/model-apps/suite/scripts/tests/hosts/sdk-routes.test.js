@@ -1239,8 +1239,8 @@ test('the plugin reads the SDK only through the family each read is placed in: n
   assert.equal(guard.READS.length, 43, 'the 42 classified reads and the local generateGenPageRuntimeTypes');
   assert.ok(files > 900, `the scan read the plugin (${files} files)`);
   assert.equal(routed.length, ROUTED_SITES);
-  assert.equal(guard.EXCEPTIONS.length, 54, 'the scoped exceptions');
-  assert.equal(guard.EXCEPTIONS.reduce((n, e) => n + e.count, 0), 80, 'the occurrences they excuse');
+  assert.equal(guard.EXCEPTIONS.length, 56, 'the scoped exceptions');
+  assert.equal(guard.EXCEPTIONS.reduce((n, e) => n + e.count, 0), 82, 'the occurrences they excuse');
   for (const e of guard.EXCEPTIONS) {
     assert.ok(typeof e.file === 'string' && typeof e.binding === 'string' && typeof e.text === 'string' && e.text, JSON.stringify(e));
     assert.ok(Number.isInteger(e.count) && e.count >= 1 && typeof e.why === 'string' && e.why, JSON.stringify(e));
