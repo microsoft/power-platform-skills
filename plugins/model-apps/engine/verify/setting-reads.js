@@ -1,16 +1,17 @@
 'use strict';
 // The verify command's wider reads (verify-run.js): what the pass reads anyway, with the columns its warnings need in the same request (setting-checks.js).
-// They only ever add warnings. What passes or fails is decided by the reads verify always made: a wider answer is taken only when it is one plain, complete
-// page, and then it holds the same rows; anything else, whatever it is, has the old read sent, whose answer, failure and words decide, and the settings are
-// "not compared". A build's own verify is never given these: it sends what it always sent, and says nothing of settings, which it may have just written.
+// They only ever add warnings. What fails is decided by the reads verify always made: a wider answer is taken only when it is one plain, complete page and
+// shows everything that is looked for in it. Anything else, whatever it is, has the old read sent, whose answer, failure and words decide; where that one
+// says otherwise, the settings are "not compared". A build's own verify is never given these: it sends what it always sent, and says nothing of settings, which it may have just written.
 const { odataLit, odataFilterLiteral } = require('../contract/odata.js');
 const { hasMoreOf } = require('../support/query-completeness.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js');
 const { createSeen, guid } = require('./setting-checks.js');
+const { columnTypeChecks } = require('../features/tables/schema-feature-contract.js');
 
 const COLUMNS = encodeURIComponent('LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute,RequiredLevel,IsValidForCreate,IsValidForRead,IsValidForUpdate,IsCustomizable');
 const ACTIONS = 'appactionid,type,buttonlabeltext,onclickeventjavascriptfunctionname&$expand=OnClickEventJavaScriptWebResourceId($select=name)';
-const PARTLY = 'its answer was not one complete list';
+const PARTLY = 'its answer was not one complete list', LESS = 'its answer left out what is there';
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 // The rows of one page, or { why }. { "value": [ ... ] } and nothing that says otherwise: no error beside it, no next link, no claim of more, no count.
@@ -30,16 +31,16 @@ const columnOf = (a) => ({
   requiredLevel: a.RequiredLevel, isValidForCreate: a.IsValidForCreate, isValidForRead: a.IsValidForRead, isValidForUpdate: a.IsValidForUpdate, customizable: isObject(a.IsCustomizable) ? a.IsCustomizable.Value : undefined,
 });
 
-/** Give `reader` (createVerifyReader) the wider reads, for one pass. Answers { reader, seen }: `seen` is what it keeps of them (createSeen). */
-function withSettings(reader, sdk) {
+/** Give `reader` (createVerifyReader) the wider reads, for one pass over `spec`. Answers { reader, seen }: `seen` is what it keeps of them (createSeen). */
+function withSettings(reader, sdk, spec) {
   const seen = createSeen();
-  // `wide` answers { answer, kept } or { why }; `keep` is told what the settings are, or why they are not known.
-  const widened = async (wide, old, keep) => {
+  // `wide` answers { answer, kept } or { why }; `short` says that an answer would fail a check; `keep` is told what the settings are, or why they are not known.
+  const widened = async (wide, old, keep, short = (answer) => !answer) => {
     let got;
     try { got = await wide(); } catch (error) { got = { why: error && error.statusCode > 0 ? `it was answered HTTP ${error.statusCode}` : 'it got no answer' }; }
-    if (!got.why) { keep(got.kept, got.answer); return got.answer; }
+    if (!got.why && !short(got.answer)) { keep(got.kept, got.answer); return got.answer; }
     const answer = await old();
-    keep({ why: `the read of its settings: ${got.why}` }, answer);
+    keep(got.why || !short(answer) ? { why: `the read of its settings: ${got.why || LESS}` } : got.kept, answer);
     return answer;
   };
   const { findColumns, commandBar, queryRecords, formRow, appEntityComponents } = reader;
@@ -49,7 +50,10 @@ function withSettings(reader, sdk) {
       if (why || !rows.every((a) => typeof a.LogicalName === 'string')) return { why: why || PARTLY };
       const answer = rows.map(columnOf);
       return { answer, kept: { rows: answer } };
-    }, () => findColumns(logical), (kept) => seen.columns.set(logical, kept)),
+    }, () => findColumns(logical), (kept) => seen.columns.set(logical, kept), (rows) => {
+      const table = (spec.entities || []).find((e) => e.schemaName.toLowerCase() === logical) || {};
+      return (table.columns || []).some((c) => !rows.some((row) => row.logicalName.toLowerCase() === c.schemaName.toLowerCase())) || columnTypeChecks(table, rows).failed.length > 0;
+    }),
     commandBar: (entity) => widened(async () => {
       const page = await onePage(requestClientOf(sdk), `/appactions?$select=${ACTIONS}&$filter=contextvalue eq ${odataFilterLiteral(String(entity).toLowerCase())}`);
       return page.why ? page : { answer: page.rows.length > 0, kept: page };
@@ -58,7 +62,7 @@ function withSettings(reader, sdk) {
     queryRecords: (set, options) => (set !== 'savedquery' || !options || !(options.select || []).includes('layoutxml') ? queryRecords(set, options) : widened(async () => {
       const answer = await queryRecords(set, { ...options, select: [...options.select, 'statecode'] });
       return Array.isArray(answer) && hasMoreOf(answer) !== true ? { answer, kept: { active: (answer[0] || {}).statecode } } : { why: PARTLY };
-    }, () => queryRecords(set, options), (kept, answer) => { const row = answer && answer[0]; if (row) seen.viewStates.set(guid(row.savedqueryid), kept); })),
+    }, () => queryRecords(set, options), (kept, answer) => { const row = answer && answer[0]; if (row) seen.viewStates.set(guid(row.savedqueryid), kept); }, (rows) => !rows || !rows.length)),
     formRow: (entity, id) => widened(async () => {
       const answer = await formRow(entity, id, ['formactivationstate']);
       return answer !== undefined ? { answer, kept: { active: (answer || {}).active } } : { why: PARTLY };

@@ -152,6 +152,43 @@ for (const [what, { spec: add = () => {}, change = () => {}, meet, open = [], mo
   });
 }
 
+// A wider answer that lacks something fails nothing by itself: the old read is sent, and that one decides.
+//   wide(req)   the wider read;  empty(body)  what its answer leaves out;  gone(org)  the same thing really gone;  more  the requests the command then sends beside the old ones
+const LACKS = {
+  columns: { wide: (req) => /IsCustomizable/.test(req.url) && /contoso_project/.test(req.url), empty: (body) => { body.value = body.value.filter((c) => c.LogicalName !== 'contoso_rate'); }, gone: (org) => org.metadata.tables.get('contoso_project').Attributes.delete('contoso_rate'), open: /^column-settings:contoso_project /, more: 1 },
+  'the command bar': { wide: (req) => ofBar(req) && /expand/.test(req.url), empty: (body) => { body.value = []; }, gone: (org) => { for (const r of rows(org, 'appactions')) org.rowsOf('appactions').delete(r.id); }, open: /^command-button:contoso_project /, more: 1 },
+  'the row of a view': { wide: (req) => /savedqueries\?/.test(req.url) && /statecode/.test(req.url) && /Open(%20|\+| )Projects/.test(req.url), empty: (body) => { body.value = []; }, gone: (org) => org.rowsOf('savedqueries').delete(view(org).id), open: /^view-active:contoso_project\.Open Projects /, more: 1 },
+  'the row of a form': { wide: (req) => /systemforms\?/.test(req.url) && /formactivationstate/.test(req.url) && req.url.includes(form.id), empty: (body) => { body.value = []; }, gone: (org) => org.rowsOf('systemforms').delete(form(org).id), open: /^form-active:contoso_project\.Project /, more: 0 },
+  'the table with its quick create': { wide: (req) => /contoso_task'\)\?/.test(req.url) && /IsQuickCreateEnabled/.test(req.url), empty: (body) => { for (const k of Object.keys(body)) delete body[k]; }, gone: (org) => org.metadata.tables.delete('contoso_task'), open: /^quick-create:contoso_task /, more: 1 },
+};
+for (const [what, { wide, empty, gone, open, more: added }] of Object.entries(LACKS)) {
+  test(`the verify command: ${what}: a wider answer that lacks it has the old read decide`, { timeout: 120000 }, async (t) => {
+    const spec = appSpec();
+    const { org, harness, tap } = await builtApp(spec);
+    form.id = form(org).id;
+    let met = 0;
+    tap.meet = async (req) => { if (!wide(req)) return null; met += 1; return inner(org, tap.real, req, empty); };
+    const report = await verifyCommand(harness, org, spec);
+    assert.deepEqual([met, report.ok, report.said, report.reads], [1, true, [], READS + 1], report.text);
+    assert.equal(report.open.length, 1, report.open.join('\n'));
+    assert.match(report.open[0], open);
+    assert.match(report.open[0], what.startsWith('the table') ? /\(not compared: the read of its settings: its answer was not the table\)$/ : /\(not compared: the read of its settings: its answer left out what is there\)$/);
+
+    // Really gone: the old failure, in its words, its code and its exit.
+    tap.meet = async () => null;
+    gone(org);
+    const now = await verifyCommand(harness, org, spec).catch((error) => error);
+    const plain = t.mock.method(require(path.join(PLUGIN_ROOT, 'engine', 'verify', 'setting-reads.js')), 'withSettings', (reader) => ({ reader, seen: null }));
+    const before = await verifyCommand(harness, org, spec).catch((error) => error);
+    plain.mock.restore();
+    assert.equal(before.ok, false, 'it fails');
+    const failed = ({ ok, payload: { warnings, unverified, ...rest } }) => ({ ok, ...rest });
+    assert.deepEqual(failed(now), failed(before));
+    assert.equal(now.reads - before.reads, added, 'the old read is the one request more');
+    if (added && !what.startsWith('the table')) assert.deepEqual(now.open, before.open, 'both say it is gone, so the settings of the rest are known');
+  });
+}
+
 test('the verify command: a list of columns that is not whole, or has an error beside it, ends the run in the words it always had', { timeout: 120000 }, async (t) => {
   const spec = appSpec();
   const { org, harness, tap } = await builtApp(spec);

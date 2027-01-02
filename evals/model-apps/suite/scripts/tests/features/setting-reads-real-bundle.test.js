@@ -20,6 +20,7 @@ const BUTTON = { appactionid: ID, type: 0, buttonlabeltext: 'Go', onclickeventja
 const VIEW = { savedqueryid: ID, layoutxml: '<grid />', fetchxml: '<fetch />', statecode: 0 };
 const FORM = { formid: ID, isdefault: true, formxml: '<form />', formactivationstate: 1 };
 const TABLE = { MetadataId: ID, IsQuickCreateEnabled: false };
+const SPEC = { entities: [{ schemaName: 'new_Ticket', columns: [{ schemaName: 'new_A', type: 'Text' }] }] };
 const link = (set) => ORIGIN + '/api/data/v9.0/' + set + '?$skiptoken=p1';
 // The five reads: how each is asked, whether a request is its wider one, the collection and a row of it, and where its settings are kept.
 const READS = {
@@ -44,7 +45,7 @@ async function outcome(read, meet, decorate) {
   return withThrowawaySdk({ env: ORIGIN, httpClient, prefix: 'setting-reads-' }, async (make) => {
     const sdk = make();
     const old = readerFor(sdk, 'contoso_app', {});
-    const { reader, seen } = decorate ? withSettings(old, sdk) : { reader: old };
+    const { reader, seen } = decorate ? withSettings(old, sdk, SPEC) : { reader: old };
     let got;
     try {
       const value = await read.ask(reader);
@@ -90,8 +91,17 @@ for (const [name, read] of Object.entries(READS)) {
   test(name + ': one plain page with no row is what it was: nothing is there', async () => {
     const none = () => ({ statusCode: 200, body: { value: [] } });
     const [old, now] = [await outcome(read, none, false), await outcome(read, none, true)];
-    assert.deepEqual([now.got, now.sent.length], [old.got, old.sent.length]);
+    assert.deepEqual([now.got, now.sent.length], [old.got, old.sent.length + 1], 'the old read is asked before anything fails');
     if (name === 'buttons') assert.deepEqual(now.got, { value: false });
+  });
+  test(name + ': a plain page that lacks what is looked for fails nothing: the old read decides', async () => {
+    const healthy = await outcome(read, () => null, false);
+    const short = { 'no row': [], ...(name === 'columns' ? { 'another column': [{ ...COLUMN, LogicalName: 'new_b' }], 'a column of another type': [{ ...COLUMN, AttributeType: 'Money' }] } : {}) };
+    for (const [what, value] of Object.entries(short)) {
+      const { got, sent, kept } = await outcome(read, (wide) => (wide ? { statusCode: 200, body: { value } } : null), true);
+      assert.deepEqual([got, sent.length], [healthy.got, healthy.sent.length + 1], what);
+      assert.equal(kept.why, 'the read of its settings: its answer left out what is there', what);
+    }
   });
   test(name + ': whatever else the wider read answers, the old read decides, and the settings are not known', async (t) => {
     for (const [what, answer] of Object.entries(answers(read.set))) {
@@ -120,7 +130,7 @@ test('a table: whatever the wider read of its id answers, the old one decides', 
     const client = { get: async (url) => { sent.push(url); return meet(url) || { status: 200, body: body(url) }; }, apiUrl: (p) => ORIGIN + p };
     const sdk = { dataverse: client, queryRecords: async () => [{ appmoduleid: ID, appmoduleidunique: ID }] };
     const plain = { appEntityComponents: (tables, readTable) => appEntityComponentsFor(sdk, 'contoso_app', tables, sdk.queryRecords, readTable) };
-    const { reader, seen } = decorate ? withSettings(plain, sdk) : { reader: plain };
+    const { reader, seen } = decorate ? withSettings(plain, sdk, SPEC) : { reader: plain };
     return { answer: await reader.appEntityComponents(['new_ticket']), sent: sent.filter((url) => /EntityDefinitions/.test(url)), kept: decorate && seen.quickCreate.get('new_ticket') };
   };
   const wide = (answer) => (url) => (/IsQuickCreateEnabled/.test(url) ? answer : null);
