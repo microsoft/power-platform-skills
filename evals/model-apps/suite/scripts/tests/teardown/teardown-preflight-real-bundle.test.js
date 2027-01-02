@@ -327,7 +327,9 @@ function asDataverse(org, more = () => undefined) {
   const inUse = (what) => json({ error: { code: '0x8004f01f', message: `The ${what} component cannot be deleted because it is referenced by 1 other components.` } }, 400);
   org.answer = async (req, real) => {
     const own = await more(req, real);
-    if (own || req.method !== 'DELETE') return own;
+    if (own) return own;
+    if (req.method === 'GET' && /^\/RetrieveDependenciesForDelete\(ObjectId=[^,]+,ComponentType=1\)/.test(at(req))) return json({ value: [] }); // no other app uses a table
+    if (req.method !== 'DELETE') return undefined;
     const path = at(req);
     const id = (/\(([0-9a-f-]{36})\)/i.exec(path) || [])[1];
     const rows = async (layer) => JSON.parse((await org.real({ method: 'GET', url: `https://contoso.crm.dynamics.com/api/data/v9.0/systemforms${layer}?$select=formid,objecttypecode,type,formactivationstate,formxml`, headers: {} })).body).value;
@@ -446,6 +448,24 @@ test('a colleague\'s form that is off is never switched on, also when the table 
 });
 
 const TICKET = (req) => req.method === 'DELETE' && at(req).startsWith("/EntityDefinitions(LogicalName='contoso_ticket')");
+const isFormWrite = (req) => req.method === 'PATCH' && at(req).startsWith('/systemforms(');
+const isOwnPublish = (req) => req.method === 'POST' && /\/PublishXml/.test(req.url) && /contoso_ticket<\/entity>/.test(String(req.body));
+// As Dataverse now and then does (measured live): the text that is written is kept, but for one label, which it stores as "".
+const blankLabelOn = (nth) => { let n = 0; return (req) => { if (TICKET(req)) return json(IN_USE, 400); if (isFormWrite(req) && (n += 1) === nth) req.body = JSON.stringify({ formxml: JSON.parse(req.body).formxml.replace(/(<label [^<>]*?description=")[^"]+/, '$1') }); return undefined; }; };
+const THEIRS = '<form><tabs><!-- theirs --></tabs></form>';
+// A colleague saves the form right before the `nth` write of it is read for, or right after it.
+const savesAround = (org, ours, nth, when, formxml = () => THEIRS) => {
+  let n = 0;
+  return async (req, real) => {
+    if (TICKET(req)) return json(IN_USE, 400);
+    if (isFormWrite(req)) n += 1;
+    if (when === 'before' && n === nth - 1 && /savedqueryvisualizations.*componentstate ne 0/.test(at(req))) { n = nth; await asColleague(org, 'systemforms', ours, { formxml: formxml() }); }
+    if (when !== 'after' || !isFormWrite(req) || n !== nth) return undefined;
+    const answer = await real();
+    await asColleague(org, 'systemforms', ours, { formxml: formxml() });
+    return answer;
+  };
+};
 for (const [what, arrange, says, kept] of [
   ['somebody changed the emptied form meanwhile: it is left as it is', (org, ours) => async (req) => { if (!TICKET(req)) return undefined; await asColleague(org, 'systemforms', ours, { formxml: '<form><tabs><!-- theirs --></tabs></form>' }); return json(IN_USE, 400); }, /was emptied .*could NOT be put back \(it is no longer as this teardown left it, so it is left as it is\)/, (now) => /theirs/.test(now[0])],
   ['somebody saved it right after the emptying: theirs is not written over, and not published', (org, ours) => { let first = true; return async (req, real) => { if (TICKET(req)) return json(IN_USE, 400); if (!first || req.method !== 'PATCH' || !at(req).startsWith('/systemforms(')) return undefined; first = false; const answer = await real(); await asColleague(org, 'systemforms', ours, { formxml: '<form><tabs><!-- theirs --></tabs></form>' }); return answer; }; }, /could not be emptied \(somebody changed it meanwhile\)/, (now, before) => /theirs/.test(now[0]) && now[1] === before[1]],
@@ -454,6 +474,13 @@ for (const [what, arrange, says, kept] of [
   ['the emptying got no answer, and had been done', (org) => { let lost = false; return async (req, real) => { if (TICKET(req)) return json(IN_USE, 400); if (lost || req.method !== 'PATCH' || !at(req).startsWith('/systemforms(')) return undefined; lost = true; await real(); throw new Error('socket hang up'); }; }, /was emptied .*Its content was put back and published/, (now, before) => now[0] === before[0] && now[1] === before[1]],
   ['the form had a change that is not published: it is not emptied', (org, ours) => asColleague(org, 'systemforms', ours, { formxml: mains(org, 'contoso_ticket').find((form) => form.formid === ours).formxml.replace('Notes', 'Our notes') }).then(() => (req) => (TICKET(req) ? json(IN_USE, 400) : undefined)), /could not be emptied \(it has a change that is saved and not published\)/, (now, before) => now[0] === before[0] && now[1] === before[1]],
   ['somebody published a change just before the emptying: nothing is written', (org, ours) => { let first = true; return async (req) => { if (TICKET(req)) return json(IN_USE, 400); if (!first || req.method !== 'PATCH' || !at(req).startsWith('/systemforms(')) return undefined; first = false; await asColleague(org, 'systemforms', ours, { formxml: '<form><tabs><!-- theirs --></tabs></form>' }); await publishTable(org, 'contoso_ticket'); return undefined; }; }, /could not be emptied \(somebody changed it meanwhile\)/, (now) => now.every((xml) => /theirs/.test(xml))],
+  ['Dataverse stored a label of the emptied form as "": it is still ours, and gets its content back', () => blankLabelOn(1), /was emptied .*Its content was put back and published/, (now) => now[0] === now[1] && /contoso_name/.test(now[0]) && !/6d1f0000/.test(now[0])],
+  ['somebody gave a label of the emptied form other words: that is his, and is left', (org, ours) => async (req) => { if (!TICKET(req)) return undefined; const [now] = await contentsOf(org, ours); await asColleague(org, 'systemforms', ours, { formxml: now.replace('description="General"', 'description="Theirs"') }); return json(IN_USE, 400); }, /could NOT be put back \(it is no longer as this teardown left it/, (now) => /description="Theirs"/.test(now[0]) && !/Theirs/.test(now[1])],
+  ['somebody saved it right before the emptying: nothing is written', (org, ours) => savesAround(org, ours, 1, 'before'), /could not be emptied \(somebody changed it meanwhile\)/, (now, before, writes) => now[0] === THEIRS && now[1] === before[1] && !/6d1f0000/.test(writes.join(''))],
+  ['somebody saved it right after its content was put back: theirs is not published, and the run does not claim otherwise', (org, ours) => savesAround(org, ours, 2, 'after'), /could NOT be put back \(somebody saved it at the same moment, and what is saved now is his: it was not published\)/, (now) => now[0] === THEIRS && !/theirs/.test(now[1])],
+  ['Dataverse stored a label of the content as "" when it was put back: it is published, and the label is named', () => blankLabelOn(2), /Its content was put back and published.*\. Dataverse left a label of it blank: look at its labels in Power Apps/, (now) => now[0] === now[1] && /description=""/.test(now[0])],
+  ['another app uses the other table, so nothing can go: it is neither emptied nor filled again', (org) => { const note = org.metadata.tables.get('contoso_note').MetadataId.toLowerCase(); return (req) => (TICKET(req) ? json(IN_USE, 400) : req.method === 'GET' && at(req).toLowerCase().startsWith(`/retrievedependenciesfordelete(objectid=${note},componenttype=1)`) ? json({ value: [{ dependentcomponenttype: 80, dependentcomponentobjectid: 'dddddddd-0000-4000-8000-000000000001' }] }) : undefined); }, /could not be emptied \(another app uses table contoso_note, which therefore stays\): take the sub-grids off it/, (now, before, writes) => now[0] === before[0] && now[1] === before[1] && !formWrites(writes).length && !writes.some((one) => /contoso_ticket<\/entity>/.test(one))],
+  ['another publish was running when it was to be published: it is sent again after a wait', () => { let locked = true; return (req) => { if (TICKET(req)) return json(IN_USE, 400); if (!locked || !isOwnPublish(req)) return undefined; locked = false; return json({ error: { code: '0x80071151', message: 'Cannot start the requested operation [Publish] because there is another [Publish] running at this moment.' } }, 429); }; }, /was emptied .*Its content was put back and published/, (now) => now[0] === now[1] && /contoso_name/.test(now[0]) && !/6d1f0000/.test(now[0])],
   ['putting it back is refused', () => { let n = 0; return (req) => { if (TICKET(req)) return json(IN_USE, 400); return req.method === 'PATCH' && at(req).startsWith('/systemforms(') && (n += 1) === 2 ? json({ error: { code: '0x80040220', message: 'missing prvWriteForm' } }, 403) : undefined; }; }, /was emptied .*could NOT be put back \(missing prvWriteForm\): look at it in Power Apps, or build the app again/, () => true],
 ]) test(`an emptied form whose table stays - ${what}`, async () => {
   const world = await built(specOf(PARENT));
@@ -466,6 +493,60 @@ for (const [what, arrange, says, kept] of [
   assert.match(text, says);
   const now = await contentsOf(world.org, ours);
   assert.ok(kept(now, before, writes), now.join('\n'));
+});
+
+test('a form that an earlier teardown emptied and could not fill again is named by the next one', async () => {
+  const world = await built(specOf(PARENT));
+  let n = 0;
+  asDataverse(world.org, (req) => (TICKET(req) ? json(IN_USE, 400) : isFormWrite(req) && (n += 1) === 2 ? json({ error: { code: '0x80040220', message: 'missing prvWriteForm' } }, 403) : undefined));
+  assert.match((await teardown(world)).text, /could NOT be put back \(missing prvWriteForm\)/);
+  const { text, writes } = await teardown(world);
+  assert.match(text, /form "Desk ticket" of contoso_ticket is still as an earlier teardown left it, with nothing but the name, and its table stays: build the app again to fill it/);
+  assert.deepEqual(formWrites(writes), []);
+});
+
+// Somebody's change that is saved and not published, on a table whose stock views the run would reset and whose publish it would send.
+const LINKED = { entities: [table('contoso_ticket'), table('contoso_note')], relationships: PARENT.relationships, forms: [{ entity: 'contoso_note', name: 'Desk note', layout: 'auto', columns: ['contoso_name'] }] };
+const NOTE = (req) => req.method === 'DELETE' && at(req).startsWith("/EntityDefinitions(LogicalName='contoso_note')");
+const stockView = (org) => org.find('savedqueries', (view) => view.returnedtypecode === 'contoso_note' && /contoso_ticketid/.test(view.layoutxml))[0];
+const bothLayers = async (org, set, id, column) => { const out = []; for (const layer of ['/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()', '']) out.push(JSON.parse((await org.real({ method: 'GET', url: `https://contoso.crm.dynamics.com/api/data/v9.0/${set}${layer}?$select=${column}&$filter=${set === 'systemforms' ? 'formid' : 'savedqueryid'} eq ${id}`, headers: {} })).body).value[0][column]); return out; };
+for (const [what, change] of [
+  ['a form', (org) => ['systemforms', org.seedRow('systemforms', { objecttypecode: 'contoso_note', type: 2, name: 'Theirs', formactivationstate: 1, isdefault: false, formxml: '<form/>', ismanaged: false }, { published: true }).formid, 'formxml', THEIRS, /form "Theirs"/]],
+  ['one of the stock views that would be reset', (org) => { const view = stockView(org); return ['savedqueries', view.savedqueryid, 'layoutxml', view.layoutxml.replace('width="', 'width="1'), new RegExp(`view "${view.name}"`)]; }],
+]) {
+  test(`a saved, unpublished change of ${what} on a table that stays is neither published nor written over, and is named`, async () => {
+    const world = await built(specOf(LINKED));
+    const [set, id, column, theirs, named] = change(world.org);
+    const [, live] = await bothLayers(world.org, set, id, column);
+    await asColleague(world.org, set, id, { [column]: theirs });
+    asDataverse(world.org, (req) => (NOTE(req) ? json(IN_USE, 400) : undefined));
+    const { result, writes, text } = await teardown(world);
+    assert.equal(result.ok, false);
+    assert.deepEqual(await bothLayers(world.org, set, id, column), [theirs, live], writes.join('\n'));
+    assert.ok(!writes.some((one) => /^PATCH \/savedqueries|contoso_note<\/entity>/.test(one)), writes.join('\n'));
+    const line = text.split('\n').find((one) => one.includes('reset default views for contoso_note')) || '';
+    assert.match(line, named);
+    assert.match(line, /kept as they are/);
+    assert.match(text, /relationship contoso_ticket_contoso_note \(kept for now \u2014 it goes with table contoso_note\. Should that stay: .*Publish or undo them in Power Apps/);
+  });
+}
+test('the same on a table that goes: nothing is published, the lookup goes with the table, and the app goes in one run', async () => {
+  const world = await built(specOf(LINKED));
+  await asColleague(world.org, 'savedqueries', stockView(world.org).savedqueryid, { layoutxml: stockView(world.org).layoutxml.replace('width="', 'width="1') });
+  asDataverse(world.org);
+  const { result, writes } = await teardown(world);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.ok(!writes.some((one) => /PublishXml/.test(one)), writes.join('\n'));
+  assert.deepEqual([...world.org.metadata.tables.keys()].filter((name) => /^contoso_/.test(name)), []);
+  assert.equal((await teardown(world)).result.ok, true);
+});
+test('whether a table has such a change can not be read: nothing of it is written or published', async () => {
+  const world = await built(specOf(LINKED));
+  asDataverse(world.org, (req) => (req.method === 'GET' && /^\/savedqueries\/.*componentstate ne 0/.test(at(req)) ? json({ error: { code: '0x80040220', message: 'missing prvReadQuery' } }, 403) : undefined));
+  const { result, writes, text } = await teardown(world);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.ok(!writes.some((one) => /^PATCH \/savedqueries|PublishXml/.test(one)), writes.join('\n'));
+  assert.match(text, /reset default views for contoso_note .*could not be read \(.*missing prvReadQuery/);
 });
 
 test('when Dataverse refuses to empty our own form, no other form is written for it, and the run says what to do', async () => {

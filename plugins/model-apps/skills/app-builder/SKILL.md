@@ -921,6 +921,7 @@ in it; both runs name that table — point it out before the user approves. When
 the table, the flow is switched on again, unless somebody changed it meanwhile, and the step says how it was left. When one of these facts cannot be read, nothing
 is deleted and the message says so. When a step says that a flow is or **may be switched off**, or a warning names a form
 that **was emptied** and not given its content back, or a standard view that **lost columns** to an early version of this tool,
+or changes of a table that are **saved and not published** (the run then leaves that table's views, and a lookup on it, as they are),
 tell the user which one and what the message says to do. **Teardown only
 deletes tables this build created** — a **system/standard table** (account, contact, …) is
 auto-detected and **skipped**, and a **reused custom table** is skipped when its entity is flagged

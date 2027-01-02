@@ -74,6 +74,7 @@ const resolveFrom = (file, specifier) => (specifier.startsWith('.') ? path.posix
 // Names imported from an effect module, or handed the SDK, that are pure: each takes data and returns data, sending, reading and writing nothing.
 const PURE = new Map([
   ['lastFormsOf', 'makes the object whose `refused` reads and writes, a call that stands in `guard.effect`; making it does no I/O'],
+  ['resetHolds', 'makes the question asked before a table is written or published, a call that stands in `guard.effect`; making it does no I/O'],
   ['formText', 'renders a form\'s XML to text for the reference search; no I/O'],
   ['roleBuClause', 'builds an OData filter clause from a business-unit id; no I/O'],
   ['navigationProof', 'judges an already-read sitemap against a page id; no I/O'],

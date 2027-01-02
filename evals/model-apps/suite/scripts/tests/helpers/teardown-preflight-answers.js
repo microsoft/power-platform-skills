@@ -13,6 +13,8 @@ function answerOf(path) {
   if (/^\/workflows\?\$select=workflowid,uniquename,statecode&/.test(path)) return list([]);
   const table = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=LogicalName,IsCustomEntity,IsManaged$/.exec(path);
   if (table) return { status: 200, headers: {}, body: { LogicalName: table[1], IsCustomEntity: table[1].includes('_'), IsManaged: false } };
+  // What of a table is saved and not published, asked before its stock views are reset (engine/teardown/stock-view-lookup.js resetHolds): nothing.
+  if (/\?\$select=\w+,name,componentstate&\$filter=\w+ eq '[^']+' and componentstate ne 0$/.test(path)) return list([]);
   if (/^\/systemforms\?\$select=formid(?:,objecttypecode,type,name)?&\$filter=[^ ]*$/.test(path)) return list([]);
   return null;
 }

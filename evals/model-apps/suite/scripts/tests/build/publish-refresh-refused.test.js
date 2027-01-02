@@ -105,7 +105,7 @@ test('SDK rejected and resolved failures retain their own refusal: app, rejectin
   // build made another main form of each of the two the default again, which a teardown no longer does.
   await sameAsBefore('teardown', async (body, mode) => {
     const run = await runs.refusedTeardown(body, mode);
-    return { ...run, requests: require('../helpers/known-lookups.js').asBeforeFirstLook(run.requests, 4, ['contoso_project', 'contoso_task']).sort() };
+    return { ...run, requests: require('../helpers/known-lookups.js').asBeforeFirstLook(run.requests, 4, ['contoso_project', 'contoso_task'], 6).sort() };
   });
 });
 

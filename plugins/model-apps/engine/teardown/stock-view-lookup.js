@@ -81,6 +81,27 @@ async function unpublishedOf(client, table, deleted) {
   return [...new Set(found)];
 }
 
+// The steps that wait because a table has something saved and not published: the reset of its stock views writes them and publishes the table, which would write over such a change or put
+// it live (measured live: a colleague's form went live, and his view was overwritten). It may be the maker's own, which nothing tells apart. Asked before the first write on the table;
+// then nothing is written or published there. A lookup on it goes with the table when that goes. When the table stays its delete is sent all the same, as its views may not hold it.
+function resetHolds({ sdk, plan, facts, publishes, tablesGone }) {
+  const held = new Map(); // a table -> what is not published there, or that it could not be read
+  return async function whyStays(step) {
+    if (step.kind === 'resetDefaultViews') {
+      const table = low(step.target.entityLogical);
+      const why = await unpublishedOf(requestClientOf(sdk), table, publishes.deleted).then((found) => (found.length ? `${table} has changes that are saved and not published: ${found.join(', ')}` : null),
+        (error) => (error && error.service === '0x80041102' ? null : `whether ${table} has changes that are saved and not published could not be read (${errMsg(error)})`)); // the table is not there
+      if (why) held.set(table, why);
+      return why && `kept as they are \u2014 ${why}. Resetting them would write over such changes or publish them`;
+    }
+    const { rel, ends } = facts.relationshipOf(step.target.schemaName);
+    const table = rel && rel.type !== 'ManyToMany' ? ends[1] : '';
+    const own = plan.find((one) => one.kind === 'table' && one.target.logical === table);
+    if (!held.has(table) || step.target.existing || tablesGone.has(table) || !own || own.target.existing || facts.kept.has(own) || plan.indexOf(own) < plan.indexOf(step)) return null;
+    return `kept for now \u2014 it goes with table ${table}. Should that stay: ${held.get(table)}. Publish or undo them in Power Apps, then run the teardown again`;
+  };
+}
+
 // { table, column, views: [{ id, view, fetchxml, layoutxml }] } when stock views are all that holds the relationship, or null.
 async function viewsToWrite(client, schemaName) {
   const [rel] = await rowsOf(client, `/RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata?$select=MetadataId,ReferencingEntity,ReferencingAttribute&$filter=SchemaName eq ${odataFilterLiteral(schemaName, { preserveSpelling: true })}`, `relationship ${schemaName}`, (row) => Boolean(row.MetadataId && row.ReferencingEntity && row.ReferencingAttribute));
@@ -103,4 +124,4 @@ async function viewsToWrite(client, schemaName) {
   return { table, column, views };
 }
 
-module.exports = { takeLookupOffStockViews, unpublishedOf };
+module.exports = { takeLookupOffStockViews, unpublishedOf, resetHolds };

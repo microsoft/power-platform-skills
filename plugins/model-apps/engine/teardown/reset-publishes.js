@@ -203,6 +203,7 @@ async function proveResetPublished(sdk, ctx, open) {
   for (const [target, error] of open) {
     // The customization lock's refusal is not read back: the publish it refused may still run once the lock ends, so no read now settles it.
     const locked = error !== undefined && require('../transport/governed-answer.js').lockHeld(error);
+    ctx.locked = ctx.locked || locked;
     let why = stopped ? 'the teardown stopped before it was read' : locked ? 'no read now settles it' : null;
     if (!why && (!target.views || !target.views.length)) why = 'no view of it is known to read back';
     for (const id of why ? [] : target.views) {

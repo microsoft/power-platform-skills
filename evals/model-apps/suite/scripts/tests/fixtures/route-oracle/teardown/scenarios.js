@@ -161,6 +161,8 @@ const RULES = [
     return json(200, { savedqueryid: m[1] }, { ETag: `W/"${7100 + Number(m[1].slice(-2))}"` });
   }],
   [/^POST \/PublishXml$/, () => noContent()],
+  // Nothing of a table is saved and not published but what this run wrote: asked before its stock views are reset (engine/teardown/stock-view-lookup.js).
+  [/^GET \/(?:systemforms|savedqueries|savedqueryvisualizations)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?\$select=\w+,name,componentstate&\$filter=\w+ eq '\w+' and componentstate ne 0$/, () => rows([])],
   [/^GET \/RelationshipDefinitions\?\$filter=SchemaName eq '(\w+)'&\$select=MetadataId$/, (m, req, st) => {
     const table = Object.values(TABLES).find((t) => t.relationship === m[1]);
     return rows(table && !st.gone.has(`/RelationshipDefinitions(${table.relationshipId})`) ? [{ MetadataId: table.relationshipId }] : []);
@@ -397,4 +399,7 @@ for (const scenario of Object.values(scenarios)) {
 // The command line's --apply on the product (engine) route, through the tests' entry for it (helpers/teardown-engine-entry.js:
 // teardown-model-app.js runOnEngine over a socket the entry hands it). `route: 'product'` has the recorder answer the engine's own
 // Node requests and run its backoffs on a logical clock (route-oracle-recorder.js runEntry), with no preload.
-module.exports = { operation: 'teardown', entry: 'scripts/tests/helpers/teardown-engine-entry.js', route: 'product', scenarios };
+// A whole teardown is about sixty requests since it looks at each table before it writes there, each line whole.
+const maxBytes = 256 * 1024;
+
+module.exports = { operation: 'teardown', entry: 'scripts/tests/helpers/teardown-engine-entry.js', route: 'product', maxBytes, scenarios };

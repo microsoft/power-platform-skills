@@ -222,7 +222,7 @@ test('REAL BUNDLE: a business rule whose find says the table is not known, of a 
 
 test('REAL BUNDLE: a default view found on a table read as gone stops the run before its relationship and the table are deleted', async () => {
   const spec = { ...SPEC, relationships: [ORDER_ITEMS] };
-  const { state, run, fake } = await world({ spec, stale: (r) => /^\/savedqueryvisualizations\?|^\/savedqueries\?.*name eq/.test(r) || isTableRead(r) });
+  const { state, run, fake } = await world({ spec, stale: (r) => /^\/savedqueryvisualizations\?|^\/savedqueries\?.*name eq/.test(r) || isTableRead(r), forms: (r) => (/componentstate ne 0/.test(r) ? rowsOf([]) : null) }); // nothing of it is saved and not published
   fake.seedDefaultViews('new_item', 'Items');
   state.ruleDeletes = [];
   const { result, sent, lines } = await run();

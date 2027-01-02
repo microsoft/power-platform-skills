@@ -100,7 +100,7 @@ const { flowEnds } = require('./flow-ends.js');
 const { MANAGED_RISK, MANAGED_SOLUTION, checkedAppId, checkedApps } = require('./preflight.js');
 const { guardedHandlers, tableProvenGone, goneTables, findStep, stillGone, foundAfterAll, pinnedFormGone } = require('./guarded.js');
 const { lastForms: lastFormsOf } = require('./last-forms.js');
-const { takeLookupOffStockViews } = require('./stock-view-lookup.js');
+const { takeLookupOffStockViews, resetHolds } = require('./stock-view-lookup.js');
 const deleteRuleRow = (...args) => require('./rule-delete.js').deleteRuleRow(...args); // only a teardown with a business rule loads it
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
@@ -1421,7 +1421,8 @@ function createTeardownApply(ports) {
     // The tables this run deleted, or found already gone: lower-cased logical names.
     const tablesGone = new Set();
     // What such a form shows waits for its table (last-forms.js); the run around the steps says what became of it (run.js).
-    const lastForms = holder.lastForms = lastFormsOf({ plan, spec, facts, sdk, guard, tablesGone, publishes: deferredResetPublishes });
+    const lastForms = holder.lastForms = lastFormsOf({ plan, spec, facts, sdk, guard, tablesGone, publishes: deferredResetPublishes, wait });
+    const heldReset = resetHolds({ sdk, plan, facts, publishes: deferredResetPublishes, tablesGone }); // a table with somebody's unpublished change
     const provenGone = goneTables(plan, spec); // of a table whose find failed: whether a read then proved it gone, by logical name (tableProvenGone)
     for (const table of facts.gone) provenGone.set(table, true); // proven before the first step, by the same read (preflight.js goneTable)
     const settleDeferredForms = async () => {
@@ -1464,7 +1465,7 @@ function createTeardownApply(ports) {
         emit({ phase: step.phase, status: 'skip', skip: 'kept', label: why, n: myN, total });
         continue;
       }
-      const stays = facts.kept.get(step) || lastForms.whyStays(step);
+      const stays = facts.kept.get(step) || lastForms.whyStays(step) || (['resetDefaultViews', 'relationship'].includes(step.kind) ? await guard.effect('read', () => heldReset(step)) : null);
       if (stays) {
         const why = `${step.label} (${stays})`;
         result.skipped.push(why);

@@ -51,6 +51,9 @@ function recordWithout(record, isTaken) {
 // The solution step's own find asks for the same columns, and for one row ($top).
 const PREFLIGHT = /\/(?:solutions|appmodules(?:\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\))?)\?(?:\$|%24)select=(?:solutionid|appmoduleid),uniquename,ismanaged(?:&|%26)(?!.*(?:\$|%24)top=)|EntityDefinitions\(LogicalName=(?:'|%27)\w+(?:'|%27)\)\?(?:\$|%24)select=LogicalName(?:,|%2C)IsCustomEntity(?:,|%2C)IsManaged/;
 const isPreflightRead = (text) => typeof text === 'string' && PREFLIGHT.test(text);
+// What a step asks right before it writes: whether anything of a table is saved and not published, before its stock views are reset (stock-view-lookup.js).
+const LOOKED_AGAIN = /RetrieveUnpublishedMultiple\(\)\?(?:\$|%24)select=\w+(?:,|%2C)name(?:,|%2C)componentstate&.*componentstate(?: |%20)ne(?: |%20)0/;
+const isLookedAgain = (text) => typeof text === 'string' && LOOKED_AGAIN.test(text);
 /**
  * A run's requests without those reads, which must be there - the app and the solution at least - and come one after the other, after the look for the app's
  * pages and before the first delete. `textOf` is where a request says what it is.
@@ -69,14 +72,16 @@ const findAsBefore = (line) => line.replace('$select=appmoduleid,name,appmodulei
 /**
  * A list of texts that name requests, in any order, as a teardown sent them before it had a first look: without that look's reads, which must be exactly `looks`
  * many, and with the finds of the app and of the solution as they were, before they asked whether theirs is managed. For each of `tables`, the read and the write
- * are added that made the table's other main form the default again before the app's own went, which a teardown no longer does. So what was recorded then still
- * holds everything else: each write, its place and its number.
+ * are added that made the table's other main form the default again before the app's own went, which a teardown no longer does. `again`: how many of its reads come
+ * right before a step writes. So what was recorded then still holds everything else: each write, its place and its number.
  */
-function asBeforeFirstLook(lines, looks, tables = []) {
+function asBeforeFirstLook(lines, looks, tables = [], again = 0) {
   const taken = lines.filter(isPreflightRead);
+  const second = lines.filter(isLookedAgain);
+  if (second.length !== again) throw new Error(`${second.length} reads right before a step writes, not ${again}:\n${second.join('\n')}`);
   if (taken.length !== looks) throw new Error(`${taken.length} reads of the first look, not ${looks}:\n${taken.join('\n')}`);
   const handed = tables.flatMap((table) => [`GET /systemforms?$select=formid,formactivationstate,isdefault&$filter=objecttypecode eq '${table}' and type eq 2&$top=50`, 'PATCH /systemforms(G)']);
-  return [...handed, ...lines].filter((line) => !isPreflightRead(line)).map(findAsBefore);
+  return [...handed, ...lines].filter((line) => !isPreflightRead(line) && !isLookedAgain(line)).map(findAsBefore);
 }
 /** A teardown-plan record of today without those reads. */
 function recordWithoutPreflight(record) {
@@ -109,8 +114,8 @@ function refusedAtFirstRead(record, read) {
  * calls that stay are numbered again in the order they were offered.
  */
 const callsWithoutKnownLookups = (calls) => callsWithout(calls, isKnownLookup);
-/** The same for the preflight's reads (isPreflightRead). */
-const callsWithoutPreflight = (calls) => callsWithout(calls, isPreflightRead);
+/** The same for the preflight's reads and those right before a step writes (isPreflightRead, isLookedAgain). */
+const callsWithoutPreflight = (calls) => callsWithout(calls, (url) => isPreflightRead(url) || isLookedAgain(url));
 function callsWithout(calls, isTaken) {
   const numbers = new Map();
   let offered = 0;
@@ -118,4 +123,4 @@ function callsWithout(calls, isTaken) {
   return calls.filter((call) => numbers.get(call.o) !== null).map((call) => (numbers.has(call.o) ? { ...call, o: numbers.get(call.o) } : call));
 }
 
-module.exports = { withoutFirstLook, asBeforeFirstLook, findAsBefore, callsWithoutPreflight, isPreflightRead, recordWithoutPreflight, firstReadOf, refusedAtFirstRead, isKnownLookup, withoutKnownLookups, recordWithoutKnownLookups, callsWithoutKnownLookups };
+module.exports = { withoutFirstLook, asBeforeFirstLook, findAsBefore, callsWithoutPreflight, isPreflightRead, isLookedAgain, recordWithoutPreflight, firstReadOf, refusedAtFirstRead, isKnownLookup, withoutKnownLookups, recordWithoutKnownLookups, callsWithoutKnownLookups };

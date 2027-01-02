@@ -28,7 +28,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ENVIRONMENT, runOn } = require('../helpers/teardown-socket-run.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
-const { withoutKnownLookups, callsWithoutKnownLookups, callsWithoutPreflight, withoutFirstLook } = require('../helpers/known-lookups.js');
+const { withoutKnownLookups, callsWithoutKnownLookups, callsWithoutPreflight, withoutFirstLook, isLookedAgain } = require('../helpers/known-lookups.js');
 const { recordingsDir, recordingsSkip } = require('../helpers/recordings-dir.js');
 const { scenarios, API, ID, RULE, SWEPT_PARENT } = require('../helpers/teardown-socket-scenarios.js');
 
@@ -166,9 +166,9 @@ describe('teardown scenarios on the engine route', { concurrency: 2, skip }, () 
       assert.equal(Object.hasOwn(expected, 'sha'), false, `${name}: the recording carries no top-level revision`);
       // Recorded before the engine knew the platform tables' collection names, so read without those lookups (helpers/known-lookups.js).
       const recorded = { ...expected.run, requests: withoutKnownLookups(expected.run.requests), calls: callsWithoutKnownLookups(expected.run.calls) };
-      // They are older than the preflight's reads too (engine/teardown/preflight.js).
+      // They are older than the preflight's reads too (engine/teardown/preflight.js), and than those right before a step writes.
       const now = portable(run);
-      const ran = { ...now, requests: withoutFirstLook(now.requests, (req) => req.url), calls: callsWithoutPreflight(now.calls) };
+      const ran = { ...now, requests: withoutFirstLook(now.requests, (req) => req.url).filter((req) => !isLookedAgain(req.url)), calls: callsWithoutPreflight(now.calls) };
       assert.deepEqual(differences(withManagedAsked(recorded, ran, name), ran), [], `${name}: the run differs from its expected run`);
     });
   }

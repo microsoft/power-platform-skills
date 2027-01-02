@@ -1543,7 +1543,10 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   puts that, and the tables it is on, after the form's table. Only when no order is left - a sub-grid of a child table needs the relationship,
   which the form's own table can not go before - is OUR form written with the table's name column alone and published (`If-Match`; not when it has
   an unpublished change). If its table then stays, for whatever reason, a stopped run included (`guard.undo`), the form gets its content back, without the
-  controls of what the run had deleted by then, and is published - only while it is still what the run wrote; the run says so, or why not. **The app that was asked about is the app that is deleted**: its step reads id and `ismanaged`
+  controls of what the run had deleted by then, and is published - only while it is still what the run wrote, but for labels that Dataverse now and then stores as `""` (measured live); the run says so, or why not.
+  It is not emptied while another app uses one of the tables (that would stay), and one that an earlier run left empty is named. Dataverse does not hold a write to a version that is only saved, so each write
+  reads right before it and right after; what is saved in the moment between is written over, unseen. **Nobody's saved, unpublished change is written over or published by the reset of default views**
+  (`stock-view-lookup.js` `resetHolds`): a table with one is asked for before the first write, then nothing of it is written, its lookup goes with the table, and both are named. **The app that was asked about is the app that is deleted**: its step reads id and `ismanaged`
   once more in the find it makes anyway, and any other id, `true` or no answer ends the run before its first delete; no row
   there is no absence when the first look saw the app: it is then read by its id, and only its own 404 counts. **A flow whose delete is
   refused is switched on again** only when this run is known to have switched it off and nobody changed it since (`flow-ends.js`): its
