@@ -19,6 +19,8 @@
 // spec, then refreshes the local copy on purpose. There is no overwrite approval that skips this check.
 
 const { createStop } = require('../contract/creates-identity.js');
+const { discardSteps } = require('../contract/declared-reconcile.js');
+const { copyIsGone } = require('../support/unsynced-edits.js');
 const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The refusal category the build already uses for a local copy that differs from the server's (sdk-build.js refuseUnsentCopy).
@@ -61,31 +63,42 @@ async function readLocalCreateState(sdk, type, id) {
  * (category workspace-copy-unsent-edits) and leaves the copy untouched:
  *   synced with any edit - inside or outside what the spec declares - or `isDirty` with an empty diff;
  *   a pending local create (a draft at this id the server never acknowledged);
- *   an orphaned baseline, a malformed or unreadable workspace.
+ *   an orphaned baseline (but for a `bound` row, below), a malformed or unreadable workspace.
  * `advice` replaces what the stop tells the maker to do next (creates-stable-build.js: the order that settles a change still
- * pending in the binding store); by default, to put the change into the spec and refresh the local copy.
+ * pending in the binding store); by default, to put the change into the spec and refresh the local copy. `draft(type, id)` answers the file of the
+ * local copy, which the stop names. `bound`: the store says that the row at `id` is this build's own, so it can be fetched, and a copy whose file was deleted is no copy
+ * (unsynced-edits.js copyIsGone): deleting that one file is the way on. Without a row, the SDK's record of it is named as well.
  */
-async function assertCleanContinuation(sdk, type, id, { advice } = {}) {
+async function assertCleanContinuation(sdk, type, id, { advice, draft, bound = false } = {}) {
   const next = advice || `Put any change you want to keep into the spec, then refresh the local copy of this ${type}. Running the build again without that stops here again`;
-  const stop = (found) => {
-    const err = createStop('create-completion-required', `the local copy of the ${type} ${id} in the workspace ${found}, so the build stopped before it fetched over, reapplied or pushed it; the local copy was kept exactly as it is and this attempt wrote nothing. ${next}`, { create: { kind: type, id } });
+  const stop = (found, then = next) => {
+    const err = createStop('create-completion-required', `the local copy of the ${type} ${id} in the workspace ${found}, so the build stopped before it fetched over, reapplied or pushed it; the local copy was kept exactly as it is and this attempt wrote nothing. ${then}`, { create: { kind: type, id } });
     err.category = UNSENT_EDITS;
     return err;
   };
   if (!sdk || typeof familiesOf(sdk).session.listArtifacts !== 'function' || typeof familiesOf(sdk).session.diffArtifact !== 'function') throw stop('could not be compared with the server\'s (the SDK cannot list or compare local copies)');
+  const discard = (noRow) => (draft && !advice ? discardSteps(draft(type, id), noRow) : next);
   let local;
   try {
     local = await readLocalCreateState(sdk, type, id);
   } catch (err) {
+    local = { state: 'unreadable', err };
+  }
+  if (/^(orphaned|unreadable)$/.test(local.state) && await copyIsGone(sdk, type, id)) {
+    if (bound) return { state: 'synced' };
+    throw stop('was deleted, but the SDK still holds what it last fetched of it', discard(true));
+  }
+  if (local.state === 'unreadable') {
+    const { err } = local;
     throw stop(`could not be read consistently (${(err && err.message) || err})`);
   }
   if (local.state === 'fresh') return { state: 'fresh' };
   if (local.state === 'synced' && !local.dirty) return { state: 'synced' };
   if (local.state === 'synced') {
     const at = (local.changes || []).map((c) => c && c.pointer).filter((p) => typeof p === 'string' && p).slice(0, 4);
-    throw stop(at.length ? `holds edits the server has not seen (${at.join(', ')})` : 'is marked as edited and the server has not seen the edit');
+    throw stop(at.length ? `holds edits the server has not seen (${at.join(', ')})` : 'is marked as edited and the server has not seen the edit', discard(!bound));
   }
-  if (local.state === 'pending') throw stop('holds a local create the server never acknowledged');
+  if (local.state === 'pending') throw stop('holds a local create the server never acknowledged', discard(false));
   throw stop(`cannot be continued from (${local.why || local.state})`);
 }
 

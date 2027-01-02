@@ -113,6 +113,9 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   run.unkeyedSampleRows = await require('./sample-data.js').checkUnkeyedSampleRows(callInputs); // sample rows with no key: which tables take them, asked of the tables' own rows before anything is written
   runner.stopIfRefused('preflight');
   setupFeatureState(run);
+  // A declared create that Dataverse refused in an earlier build, and that a fresh read shows nothing of, is let go before anything is planned over it.
+  const refused = run.bindingGroups && run.bindingGroups.store && run.bindingGroups.store.refusedCreates ? run.bindingGroups.store.refusedCreates() : [];
+  if (refused.length) await require('./refused-creates.js').releaseRefusedCreates(run, refused);
   const { result, featureIncomplete, settledPublishes, settleFeatureResult, bindingGroups, managedStop, unconfirmedRetirements } = run;
   if (bindingGroups && bindingGroups.store) {
     const store = bindingGroups.store;

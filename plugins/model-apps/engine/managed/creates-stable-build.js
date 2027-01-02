@@ -111,10 +111,10 @@ const coded = (code, message, extra) => Object.assign(new Error(message), { code
  * @param {{ spec: object, sdk: object, store: object|null, barrier?: object|null, basePort: { run: Function }, fallback?: { lookup?: Function, recordApplied?: Function } }} args
  *   sdk       the build's provisioning SDK (listArtifacts, diffArtifact, fetchArtifact and getArtifact are read here);
  *   store     the managed binding store handle (managed-bindings.js openManagedBindings), or null for identity alone;
- *   barrier   the run's publication barrier (publication-barrier.js): an attempt's hold and quarantine, and the route that sends
- *             a committed group's table publish through the managed coverage protocol;
+ *   barrier   the run's publication barrier (publication-barrier.js): an attempt's hold and quarantine, and the route of a committed group's table publish;
  *   basePort  the build's own create port, which every request that is not a protected create goes to;
  *   fallback  the build's own managed-artifacts port, answered for a key that is not protected;
+ *   refusedDraft(kind, key)  the way out of a refused create's local draft (build/writer/refused-creates.js), or null; localCopy(kind, id): the file of a local copy, asked for the words of a stop
  * @param {Function|null} [runFeature] engine route only (today's caller passes nothing): the provision base's bound runner, which
  *   settle and recoverUndeclared run every attempt on; with a store it also gets `lane` (engine/managed/stable-create-lane.js), loaded only then.
  * @param {{run: Function}|null} [creationPort] engine route only: its creation port. A create is refused at plan without one (never pushed by the build's own SDK) and is made only on it (answered as `managedPort`, which the build hands the view and chart reconcilers as theirs).
@@ -124,7 +124,7 @@ const coded = (code, message, extra) => Object.assign(new Error(message), { code
  *   `recoverUndeclared`. With a store: both, so a spec whose last view or chart was removed still gets an adapter whose
  *   `recoverUndeclared` recovers the attempts the store holds.
  */
-function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, basePort, fallback = null } = {}, runFeature = null, creationPort = null) {
+function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, basePort, fallback = null, refusedDraft = () => null, localCopy = null } = {}, runFeature = null, creationPort = null) {
   const hand = handOf(take);
   const refusal = () => hand('refusal');
   if (!basePort || typeof basePort.run !== 'function') throw new TypeError('createStableCreates: basePort must be a create port');
@@ -207,10 +207,11 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
   // While the store holds this artifact's change pending at that id, the stop tells the order that settles it (pendingAdvice).
   async function assertContinuable(kind, key, id) {
     if (refusedHeld.has(`${kind}\0${key}`)) return;
-    const pending = store ? store.readGroup(kind, key).pending : null;
+    const { pending, committed } = store ? store.readGroup(kind, key) : {};
+    const bound = !!committed && normalizeGuid(committed.root.id) === normalizeGuid(id);
     const atPending = !!pending && normalizeGuid(pending.root.id) === normalizeGuid(id);
     try {
-      await assertCleanContinuation(sdk, kind, id, atPending ? { advice: refusal().pendingAdvice(kind, key, refusedHeld) } : {});
+      await assertCleanContinuation(sdk, kind, id, atPending ? { advice: refusedDraft(kind, key) || refusal().pendingAdvice(kind, key, refusedHeld), bound } : { draft: localCopy, bound });
     } catch (err) {
       // The advice is ordered steps whose last one names an approval only if a later build asks for it; the halt's footer reads this
       // flag (sdk-build.js managedStop) to send the maker through the steps instead of offering that approval as an alternative.
@@ -260,7 +261,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
     } catch (err) {
       refuse(`the create request the draft makes could not be worked out (${diagnosticText((err && err.message) || err).slice(0, 200)})`);
     }
-    if ([...refusedHeld.values()].some((h) => h.viewId === normalizeGuid(id) && h.bodySha256 !== intentSha256(expected))) refuse('the create request is not the one the service protection limits refused');
+    if ([...refusedHeld.values()].some((h) => h.viewId === normalizeGuid(id) && h.bodySha256 !== intentSha256(expected))) refuse('the create request is not the one an earlier build prepared');
     // The pin belongs to the create running this push (the scope port.runScoped hands). Outside one there is no lifetime to tie it to, and a
     // pin nobody releases would hold the row for the rest of the run, so the draft is refused instead.
     const own = createRun;
@@ -284,14 +285,13 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
   // draft. It is never removed here - `deleteArtifact` is not conditional, so whatever check came before it, a draft another
   // process edited in between would be erased with it. Answers the `create-local-draft-kept` finding for the halt when a draft
   // is (or may be) there, null when the workspace holds none.
+  // For a view the store proves unsent, and not refused, whose draft nobody changed, the next build takes the draft up (acceptRefusal): the finding says that.
+  const neverSent = (kind, key, id, a = kind === 'view' && store && store.readGroup(kind, key).pending) => !!a && !!a.sendWindow && !a.sendWindow.notStarted
+    && !draftRefusals.has(draftKey(kind, id)) && hand('bindings').attemptProvenUnsent(a, store.snapshot().envelope.workflowEffects);
   async function keptOwnDraft(kind, key, id, stop = null) {
-    let local;
-    try {
-      local = await readLocalCreateState(sdk, kind, id);
-    } catch {
-      return refusal().keptDraft(kind, key, id, stop);
-    }
-    return local.state === 'pending' ? refusal().keptDraft(kind, key, id, stop) : null;
+    const local = await readLocalCreateState(sdk, kind, id).catch(() => null);
+    if (local && local.state !== 'pending') return null;
+    return refusal().keptDraft(kind, key, id, local && !stop && neverSent(kind, key, id) ? { unsent: true } : stop);
   }
 
   // A stop the lookup makes is made while planning, before anything is written or sent: it is certified as such (creates-port.js
@@ -420,11 +420,11 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
       // run it. Without a client a feature run has no way to confirm it and only refuses.
       client,
       adoptionApproved,
-      halt: (ph, lb, code, { cause } = {}) => halt(ph, lb, code, { cause: refusedHeld.has(`${kind}\0${key}`) ? refusal().heldStop(cause) : cause,
+      halt: (ph, lb, code, { cause } = {}) => halt(ph, lb, code, { cause: refusedHeld.has(`${kind}\0${key}`) ? refusal().heldStop(cause, refusedHeld.get(`${kind}\0${key}`)) : cause,
         findings: (cause && cause.findings) || [] }),
       preflight: async ({ committed, pending, effects }) => {
         const rec = committedRecord(committed, kind, key);
-        // An unchanged rerun after this view's create was proved refused by the service protection limits (stable-view-refusal.js acceptRefusal).
+        // An unchanged rerun after this view's create was proved refused by the service protection limits, or never sent (stable-view-refusal.js acceptRefusal).
         if (!rec && pending && (runFeature || sendObserver)) await refusal().acceptRefusal({ committed, pending, effects, store, sdk, kind, key, label, fam, resume: resumeCreate, stop: (m) => coded(CODES.completion, m), into: refusedHeld });
         await assertContinuable(kind, key, rec ? normalizeGuid(rec.id) : pending ? pending.root.id : composite.identityFor(kind, key).id);
       },
@@ -485,7 +485,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
           }
           // An unsettled create's local copy is its draft, which stays as it is (keptOwnDraft): only an edit's copy is reset.
           if (!creating && typeof onUnsettled === 'function') await onUnsettled(planned.source, r);
-          const findings = [...(changed ? [changedFinding(changed)] : []), ...r.refused, ...(stop ? [stop] : refusal().unproved(r.unknown, key, id)), ...(kept ? [kept] : [])];
+          const findings = [...(changed ? [changedFinding(changed)] : []), ...r.refused, ...(stop ? [stop] : refusal().unproved(r.unknown, key, id, !!kept && kept.unsent === true)), ...(kept ? [kept] : [])];
           throw coded((findings[0] && findings[0].code) || CODES.notSettled, findings.map((f) => `${f.code}: ${f.message}`).join('; '), { findings });
         }
         return { created };

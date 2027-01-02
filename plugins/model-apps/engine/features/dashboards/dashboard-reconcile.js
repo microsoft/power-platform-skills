@@ -87,9 +87,9 @@ const {
   pushChecked, wroteNothingAnswer,
   pushIfChanged,
   normalizeGuid,
-  rulesOf, withWriteReceipt,
+  rulesOf, withWriteReceipt, localCopyFile, discardSteps,
 } = require('../../contract/declared-reconcile.js');
-const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
+const { hasUnsyncedEdits, copyIsGone, unconfirmedWork } = require('../../support/unsynced-edits.js');
 // Loaded lazily, by the one accessor below: reseedBag runs only for a declared dashboard's create, and a default build must not
 // load the stable-identity modules (creates-port.test.js walks every require edge of the default build).
 const identity = () => require('../../contract/creates-identity.js');
@@ -1017,10 +1017,10 @@ async function preflightDashboard(s, { committed, pending, effects }) {
   try { ids.push(catalog.identityFor(KIND, key).derivedId); } catch { /* not in the catalog: resolve stops it */ }
   let isolate = null;
   for (const id of [...new Set(ids.map(normalizeGuid).filter(Boolean))]) {
-    if (!(await hasUnsyncedEdits(sdk, KIND, id))) continue;
+    const hasRow = [committed && committed.root.id, s.resolvedId].some((known) => known && normalizeGuid(known) === id); if (!(await hasUnsyncedEdits(sdk, KIND, id)) || (hasRow && await copyIsGone(sdk, KIND, id))) continue;
     const draftSha256 = await retainedCreateDraft(s, id, { committed, pending, effects });
     if (!draftSha256) {
-      throw stop('create-completion-required', (await (0, s.env.recovery.unsentCopyMessage)(key, id, pending, sdk)) || `the workspace copy of dashboard "${key}" holds edits that were never sent; save them into the spec or discard the copy before the build reconciles it`, { category: 'workspace-copy-unsent-edits', id });
+      throw stop('create-completion-required', (await (0, s.env.recovery.unsentCopyMessage)(key, id, pending, sdk)) || `the workspace copy of dashboard "${key}" holds edits that were never sent${pending && !hasRow ? '; save them into the spec or discard the copy before the build reconciles it' : `. ${discardSteps(localCopyFile(s.workspaceDir, KIND, id), !hasRow && !(await unconfirmedWork(sdk, KIND, id).catch(() => ({}))).draft)}`}`, { category: 'workspace-copy-unsent-edits', id });
     }
     isolate = { id, draftSha256 };
   }
@@ -1733,7 +1733,7 @@ function createDashboardReconcile(ports) {
       // workspace scope a retained create draft is isolated in (preflightDashboard); `s.sdk` becomes its isolated SDK then.
       barrier: args.barrier || null,
       sendObserver: args.sendObserver || null,
-      workspaceScope: args.workspaceScope || null,
+      workspaceScope: args.workspaceScope || null, workspaceDir: args.workspaceDir,
       resolveTile: args.resolveTile, toComponent: args.toComponent,
       retainedCreationIds: (args.retainedCreationIds || []).map(normalizeGuid).filter(Boolean),
       resolvedId: args.resolvedId || null,
