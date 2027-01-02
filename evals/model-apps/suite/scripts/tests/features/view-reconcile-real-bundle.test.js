@@ -377,6 +377,16 @@ test('a view create whose answer was lost says the row may exist and no second c
   const refused = await outcome(async () => ({ saved: false }));
   assert.deepEqual(refused.refused.map((r) => [r.code, r.message]), [['view-create-refused', 'this attempt did not create the view; it wrote nothing']]);
   for (const r of [...lost.unknown, ...refused.refused]) assert.doesNotMatch(r.message, /nothing was written/);
+  // A step of it that failed in the workspace is said, in its own words and without a credential in them.
+  const srv = createRowTableServer({ tables: { savedqueries: 'savedqueryid' } });
+  const sdk = await srv.newSdk();
+  const ctx = { managed: fakeManaged(), creates: passThroughCreates() };
+  const plan = await planViewReconcile({ view, sdk }, ctx);
+  const token = ['eyJhbGciOiJSUzI1NiJ9', 'eyJzdWIiOiJhYmNkZWZnaCJ9', 'c2lnbmF0dXJlLXNpZ25hdHVyZQ'].join('.');
+  const busy = new Proxy(sdk, { get(t, p) { return p === 'createArtifact' ? async () => { throw Object.assign(new Error(`EBUSY: resource busy or locked, mkdir 'views' Bearer ${token}`), { code: 'EBUSY' }); } : (typeof t[p] === 'function' ? t[p].bind(t) : t[p]); } });
+  const [stopped] = (await applyViewReconcile(plan, { sdk: busy }, ctx)).refused;
+  assert.match(stopped.message, /^this attempt did not create the view; it wrote nothing \(EBUSY: resource busy or locked, mkdir 'views'/);
+  assert.ok(!stopped.message.includes(token), stopped.message);
 });
 
 // Publication follows settlement: a created view whose result carries an unknown leaves nothing in the
