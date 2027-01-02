@@ -1,6 +1,6 @@
 'use strict';
 // Shared scenarios for the request-scope proof: the same interleavings run once with the ambient AsyncLocalStorage
-// scopes (scripts/tests/request-scope-characterization.test.js) and once with explicit scoped clients
+// scopes (scripts/tests/engine-core/request-scope-characterization.test.js) and once with explicit scoped clients
 // (engine/tests/request-scope-explicit.test.js), and both must give the same trail.
 //
 // A trail is the list of requests the fake transport received, in order, as `<METHOD> <path> #<n>` where n counts sends

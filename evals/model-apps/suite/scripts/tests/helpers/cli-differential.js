@@ -181,7 +181,7 @@ const NEXT_PAGE = '&$skiptoken=cli-differential-page2';
 // Fault schedules. A fault: { method?, path? (a RegExp on `/api/data/...?query`), token? (only a request carrying that token
 // generation, counted from the measured run's first fetch), nth (the nth matching request, from 1), times (how many matching requests
 // from the nth on it answers; default 1), min (how many of those must fire; default times), answer: { statusCode, headers, body } |
-// transform(request, org) => answer | undefined, resend? (after it fires, answer only its resend next: answerSequencer) }. Every fault must fire `min` times, or the recording has a problem: a schedule that no
+// { silent: true } (never answered: the client's own limit runs out) | transform(request, org) => answer | undefined, resend? (after it fires, answer only its resend next: answerSequencer) }. Every fault must fire `min` times, or the recording has a problem: a schedule that no
 // longer meets its request proves nothing.
 const fault = (method, pathPattern, answer, extra = {}) => ({ method, path: pathPattern, nth: 1, answer, ...extra });
 // A collection read answered as two pages: the first row on the first page with a link to the second, then the rest. `second`
@@ -374,7 +374,7 @@ const oneAppNamedByBearer = [
 // that holds the bearer: the plan quotes the name in the page step's line. (It quotes it in the step's error too, when the page
 // cannot be looked up; that text also quotes the URL of the failed read, so it is not a scenario here — the output rule leaves a
 // quoted URL's query out, an approved change, and the scenario could not compare equal with a tree from before it.
-// scripts/tests/bearer-echo-stand-in.test.js records that run itself.)
+// scripts/tests/cli/bearer-echo-stand-in.test.js records that run itself.)
 const PAGE_MANIFEST = /^\/api\/data\/v9\.\d\/webresourceset\?\$select=content/;
 const manifestWithBearer = {
   method: 'GET', path: PAGE_MANIFEST, nth: 1,
@@ -956,8 +956,9 @@ const POWERSHELL_STARTUP_PROFILE = 'home/AppData/Local/Microsoft/Windows/PowerSh
 
 // Every entry under a folder, by '/'-separated relative path: { kind, mode, size, digest of the raw bytes, link target }. An entry that
 // cannot be read fails the recording: an unreadable file recorded as empty would hide the very change it holds.
-function snapshot(dir, skip) {
+function snapshot(dir, skip, accessOf = null) {
   const out = new Map();
+  const access = accessOf ? accessOf(dir) : null;
   const walk = (at, rel) => {
     for (const e of fs.readdirSync(at, { withFileTypes: true })) {
       const r = rel ? `${rel}/${e.name}` : e.name;
@@ -975,6 +976,7 @@ function snapshot(dir, skip) {
     }
   };
   walk(dir, '');
+  if (access) for (const [rel, e] of out) e.access = access.get(rel) || 'not read';
   return out;
 }
 
@@ -1027,6 +1029,7 @@ function faultAnswerer(scenario, arrivals, tokenBase) {
       // The arrival this answers is the one whose headers object this is (startService hands both the same `req.headers`).
       const arrival = [...arrivals].reverse().find((a) => a.headers === request.headers);
       if (arrival) arrival.fault = i + 1;
+      if (given.silent) return { silent: true }; // never answered: the client's own limit runs out (cli-differential-preload.js, NO ANSWER)
       const body = given.body === undefined || given.body === null ? '' : given.body;
       return { statusCode: given.statusCode, headers: given.headers || {}, body };
     }
@@ -1214,7 +1217,8 @@ function headerLines(block) {
   return lines;
 }
 
-async function recordScenario(plugin, scenario, { root, texts = false } = {}) {
+// `accessOf` (optional): (the run's folder) => Map of path to who may open it, asked for before and after the run; each file recorded then says it (`… access <text>`), and one whose access alone changed is recorded.
+async function recordScenario(plugin, scenario, { root, texts = false, accessOf = null } = {}) {
   if (FAKE_LOADED_FIRST) throw new Error('cli-differential.js must be loaded before the fake service (its ids would not be known as drawn)');
   const script = typeof scenario.command === 'string' ? harness().COMMANDS[scenario.command].script : scenario.command.script;
   if (!fs.existsSync(path.join(plugin, 'scripts', script))) return { absent: `scripts/${script}` };
@@ -1258,7 +1262,7 @@ async function recordScenario(plugin, scenario, { root, texts = false } = {}) {
       fs.mkdirSync(recorder(run), { recursive: true });
       // What the scenario's command line needs to find (a package, a settings file, a program on PATH) is there before the run, so it is no effect of the run.
       if (scenario.prepare) scenario.prepare(run);
-      before = snapshot(run, HARNESS_ENTRY);
+      before = snapshot(run, HARNESS_ENTRY, accessOf);
       const calls = readJsonLines(azLog(run));
       azBefore = calls.length;
       setupTokens = calls.filter((c) => c.generation).length;
@@ -1273,19 +1277,19 @@ async function recordScenario(plugin, scenario, { root, texts = false } = {}) {
       then(arrival && arrival.fault);
       return given;
     },
-    inspect: ({ run, result: r, setupPids }) => inspectRun({ run, r, setupPids, plugin, scenario, arrivals, before, azBefore, setupTokens, started, faults, sequencer, keepTexts: texts }),
+    inspect: ({ run, result: r, setupPids }) => inspectRun({ run, r, setupPids, plugin, scenario, arrivals, before, azBefore, setupTokens, started, faults, sequencer, keepTexts: texts, accessOf }),
   });
   return { exit: result.status, ...result.inspected };
 }
 
-function inspectRun({ run, r, setupPids, plugin, scenario, arrivals, before, azBefore, setupTokens, started, faults, sequencer, keepTexts = false }) {
+function inspectRun({ run, r, setupPids, plugin, scenario, arrivals, before, azBefore, setupTokens, started, faults, sequencer, keepTexts = false, accessOf = null }) {
   const dir = path.join(run, RECORDER_DIR);
   const tape = readJsonLines(path.join(dir, 'tape.jsonl'));
   const setupTape = readJsonLines(path.join(dir, 'setup-tape.jsonl'));
   const readEffects = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null);
   const effects = readEffects(path.join(dir, 'fs-effects.json'));
   const setupEffects = readEffects(path.join(dir, 'setup-fs.json'));
-  const after = snapshot(run, HARNESS_ENTRY);
+  const after = snapshot(run, HARNESS_ENTRY, accessOf);
   const ids = new Set(DRAWN_HERE);
   const drawnByProduct = new Set();
   for (const e of [...tape, ...setupTape]) if (e.e === 'uuid') drawnByProduct.add(String(e.v).toLowerCase());
@@ -1338,6 +1342,8 @@ function inspectRun({ run, r, setupPids, plugin, scenario, arrivals, before, azB
   const describe = ({ norm, blank }, digest) => {
     const problems = [...faults.problems(), ...sequencer.problems];
     if (r.timedOut) problems.push('the run was killed: it did not end in time');
+    // Said for an unchanged file too, which is in no other part of the recording.
+    for (const [when, held] of [['before', before], ['after', after]]) for (const [rel, e] of held) if (e.access === 'not read') problems.push(`who may open ${norm(rel)} was not read ${when} the run`);
     if (!tape.some((e) => e.e === 'start')) problems.push('the recorded process wrote no tape (the preload did not load)');
     const requests = tapeRequests.map((t) => {
       const text = t.body && t.body.length ? textOf(t.body) : null;
@@ -1407,8 +1413,8 @@ function inspectRun({ run, r, setupPids, plugin, scenario, arrivals, before, azB
 
     // Files: every entry created, changed, removed or re-permissioned. Paths in a fixed order before they are normalised (by their text
     // and content with every volatile value blanked), so a file named by an id gets the same name each run.
-    const describeEntry = (e) => (e.kind === 'file' ? `file ${e.mode} ${digest(e.bytes)}` : e.kind === 'symlink' ? `symlink ${norm(e.target)}` : `${e.kind} ${e.mode}`);
-    const changedEntry = (x, y) => x.kind !== y.kind || x.mode !== y.mode || x.raw !== y.raw || x.target !== y.target;
+    const describeEntry = (e) => (e.kind === 'file' ? `file ${e.mode} ${digest(e.bytes)}` : e.kind === 'symlink' ? `symlink ${norm(e.target)}` : `${e.kind} ${e.mode}`) + (e.access ? ` access ${e.access}` : '');
+    const changedEntry = (x, y) => x.kind !== y.kind || x.mode !== y.mode || x.raw !== y.raw || x.target !== y.target || x.access !== y.access;
     const touched = [...after.keys()].filter((rel) => !before.has(rel) || changedEntry(before.get(rel), after.get(rel)));
     const sortKey = (rel) => `${blank(rel)}\u0000${after.get(rel).bytes ? blank(after.get(rel).bytes.toString('latin1')) : ''}`;
     const files = {};
@@ -1421,7 +1427,7 @@ function inspectRun({ run, r, setupPids, plugin, scenario, arrivals, before, azB
       const was = before.get(rel);
       const now = after.get(rel);
       if (!was) put(rel, `created ${describeEntry(now)}`);
-      else if (was.kind === now.kind && was.raw === now.raw && was.target === now.target) put(rel, `mode ${was.mode} -> ${now.mode}`);
+      else if (was.kind === now.kind && was.raw === now.raw && was.target === now.target) put(rel, `mode ${was.mode} -> ${now.mode}${now.access ? ` access ${now.access}` : ''}`);
       else put(rel, `changed ${describeEntry(now)}${was.mode !== now.mode ? ` (mode was ${was.mode})` : ''}`);
     }
     for (const rel of [...before.keys()].sort()) if (!after.has(rel)) put(rel, `removed ${before.get(rel).kind}`);
@@ -2131,7 +2137,8 @@ function compareRenumbered(base, head) {
 // entry names it (`match.platform`: win32, linux or darwin) and applies to a comparison recorded there and to no other: elsewhere it explains nothing and is owed nothing (it is not stale), so that
 // platform's own differences are UNEXPLAINED — the comparison fails — until entries recorded there are added. An entry without it applies everywhere. No other part of a comparison is relaxed.
 // Entries are pinned (approved-changes.pins.json: id -> sha256 of the entry): an entry merged once is never edited or deleted.
-const PARTS = new Set(['scenario', 'exit', 'requests', 'unmatched', 'tokens', 'retries', 'spawns', 'waits', 'stdout', 'stderr', 'fileOps', 'files', 'problems']);
+// `access`: who may open a file left, taken out of `files` by a reader that asked for it (recordScenario `accessOf`).
+const PARTS = new Set(['scenario', 'exit', 'requests', 'unmatched', 'tokens', 'retries', 'spawns', 'waits', 'stdout', 'stderr', 'fileOps', 'files', 'access', 'problems']);
 const CHANGES = new Set(['added', 'removed', 'changed', 'moved']);
 const ENTRY_FIELDS = ['id', 'unit', 'match', 'before', 'after', 'count', 'why', 'affected', 'changelog', 'test'];
 const MATCH_FIELDS = ['scenarios', 'part', 'change', 'subject', 'subjectPattern', 'platform'];
