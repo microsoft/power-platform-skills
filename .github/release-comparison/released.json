@@ -1,0 +1,18 @@
+{
+  "about": "The released version every check compares with, and the one before it (makers who skipped an update still have it). `version` is model-apps', `pcf` is PCF's. Read by lib/lists.js; next-release.js moves it on. `witness` stays as it is: three versions a control of controls.js runs, one that took a spec, one that wrongly refused it and one that takes it again. The commits are of this repository.",
+  "released": {
+    "version": "2.31.1",
+    "pcf": "1.2.0",
+    "commit": "50849340dded6a3f9d448bd96f615af2ed7942ad"
+  },
+  "before": {
+    "version": "2.31.0",
+    "pcf": "1.2.0",
+    "commit": "d8d658c5bee051fd142e5655dcb1b74038d69bd6"
+  },
+  "witness": {
+    "accepts": "71be9589ce3eefb4b95a7ab11fa21cb9ecdda562",
+    "refuses": "d8d658c5bee051fd142e5655dcb1b74038d69bd6",
+    "fixed": "50849340dded6a3f9d448bd96f615af2ed7942ad"
+  }
+}

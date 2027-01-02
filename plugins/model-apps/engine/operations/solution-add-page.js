@@ -16,7 +16,8 @@
 //      are read - a failed read stops the run, and an answer that is not exactly one row of the name asked for with a GUID id stops
 //      it as having changed nothing (outcome `nothing`), the solution untouched.
 //   3. Then the writes, app first: a run that stops part-way never leaves pages in the solution without the app whose navigation
-//      opens them.
+//      opens them. One that stops after a part was added names the parts that were (`details.added`, in the shape of the answer), since the
+//      solution keeps them.
 // A repeated id (in any letter case) is added once: adding the same component twice is a wasted write.
 //
 // The environment port: `origin()` answers the bound origin, `request({ method, path, body })` answers `{ status, data }` for a path under the Web API root, and
@@ -154,6 +155,17 @@ async function addComponent(environment, solutionUniqueName, componentId, compon
   environment.ensureOk(res, `Add component ${componentId} (type ${componentType}) to ${solutionUniqueName}`);
 }
 
+// A part as a message names it, e.g. `page 2222...`, `connection reference contoso_ref (4444...)`.
+const PART = { appmodule: 'app', uxagentproject: 'page', connectionreference: 'connection reference' };
+const partText = ({ type, id, logicalName }) => (logicalName === undefined ? `${PART[type]} ${id}` : `${PART[type]} ${shownText(logicalName)} (${id})`);
+// What the command line prints for a failed run: once a part was added, an answer with the parts, in the shape a success gives them (its
+// `error` is printed on stderr too); else the error the run threw, or a refusal in the operation's words, as it always was.
+function failureShown(error) {
+  const added = error.details && error.details.added;
+  if (Array.isArray(added)) return { ok: false, error: error.message, added };
+  return 'cause' in error ? error.cause : new Error(error.message);
+}
+
 module.exports = {
   id: 'solution.addPage',
   summary: 'Add an app, its generative pages and their connection references to an unmanaged solution.',
@@ -234,17 +246,26 @@ module.exports = {
     }
 
     const added = [];
-    if (appId !== undefined) {
-      await addComponent(environment, solutionUniqueName, appId, APPMODULE_COMPONENT_TYPE, true);
-      added.push({ type: 'appmodule', id: appId });
-    }
-    for (const pageId of pageIds) {
-      await addComponent(environment, solutionUniqueName, pageId, pageComponentType, PAGE_ADD_REQUIRED_COMPONENTS);
-      added.push({ type: 'uxagentproject', id: pageId });
-    }
-    for (const { logicalName, id } of references) {
-      await addComponent(environment, solutionUniqueName, id, referenceComponentType, false);
-      added.push({ type: 'connectionreference', logicalName, id });
+    try {
+      if (appId !== undefined) {
+        await addComponent(environment, solutionUniqueName, appId, APPMODULE_COMPONENT_TYPE, true);
+        added.push({ type: 'appmodule', id: appId });
+      }
+      for (const pageId of pageIds) {
+        await addComponent(environment, solutionUniqueName, pageId, pageComponentType, PAGE_ADD_REQUIRED_COMPONENTS);
+        added.push({ type: 'uxagentproject', id: pageId });
+      }
+      for (const { logicalName, id } of references) {
+        await addComponent(environment, solutionUniqueName, id, referenceComponentType, false);
+        added.push({ type: 'connectionreference', logicalName, id });
+      }
+    } catch (err) {
+      // With nothing added before it, the failure is all there is to say, and is thrown on as it always was. Its own message names the part
+      // that failed. The outcome stays 'unknown': that part's answer may be a lost one. An add of a part already there changes nothing
+      // (docs/architecture.md, the one POST that keeps the older retry loop), so the whole run may be sent again.
+      if (!added.length) throw err;
+      return failure(CODES.OPERATION_FAILED, `${(err && err.message) || String(err)}\nAlready added to ${solutionUniqueName}: ${added.map(partText).join(', ')}. The solution keeps them. Once the error is resolved, run the same command again to add the rest: adding a part that is already there changes nothing.`,
+        { outcome: 'unknown', details: { added }, cause: err });
     }
     return { added };
   },
@@ -262,4 +283,5 @@ module.exports = {
   readComponentType,
   readConnectionReferences,
   connectionReferenceList,
+  failureShown,
 };
