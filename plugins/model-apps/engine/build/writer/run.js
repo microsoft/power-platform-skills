@@ -114,7 +114,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   runner.stopIfRefused('preflight');
   setupFeatureState(run);
   // A declared create that Dataverse refused in an earlier build, and that a fresh read shows nothing of, is let go before anything is planned over it.
-  if (run.bindingGroups && run.bindingGroups.store && run.bindingGroups.store.snapshot().envelope.attempts.some((a) => a.sendWindow && a.sendWindow.notStarted > 0)) await require('./refused-creates.js').releaseRefusedCreates(run);
+  const refused = run.bindingGroups && run.bindingGroups.store && run.bindingGroups.store.refusedCreates ? run.bindingGroups.store.refusedCreates() : [];
+  if (refused.length) await require('./refused-creates.js').releaseRefusedCreates(run, refused);
   const { result, featureIncomplete, settledPublishes, settleFeatureResult, bindingGroups, managedStop, unconfirmedRetirements } = run;
   if (bindingGroups && bindingGroups.store) {
     const store = bindingGroups.store;

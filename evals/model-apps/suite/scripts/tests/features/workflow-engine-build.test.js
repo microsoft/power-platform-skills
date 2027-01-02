@@ -543,7 +543,7 @@ for (const kind of ['rule', 'bpf']) {
     const today = await activationThenRerun((at) => (run += 1) === 1 ? todayBuild(as, at) : todayRecorded(as, at, seen), REFUSED_412);
     assert.deepEqual(today.patches, [1, 1], 'today\'s route: one activation per run');
     assert.equal(stopOf(today.second), '', 'today\'s route builds on the rerun');
-    assert.deepEqual([...seen.store].sort(), ['commitGroup', 'confirmEffect', 'incarnations', 'markEffectDispatching', 'noteAttemptDispatch', 'readGroup', 'snapshot']);
+    assert.deepEqual([...seen.store].sort(), ['commitGroup', 'confirmEffect', 'incarnations', 'markEffectDispatching', 'noteAttemptDispatch', 'readGroup', 'refusedCreates', 'snapshot']);
     assert.deepEqual([...seen.observer].sort(), ['installed', 'open', 'wrap']);
     assert.deepEqual([...seen.opts].sort(), ['allowDestructive', 'apply', 'authorizedAdoption', 'authorizedOverwrite', 'bindingGroups', 'buildLease', 'changedOnly',
       'concurrency', 'configurationQuarantineAcknowledgment', 'createdTables', 'creates', 'emit', 'env', 'environmentFingerprint', 'managedArtifacts', 'managedCreateGate',

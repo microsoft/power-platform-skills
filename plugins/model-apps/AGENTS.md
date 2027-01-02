@@ -3593,11 +3593,15 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   `engine/build/writer/refused-creates.js`, loaded only when the store holds an attempt with an answered
   refusal): its attempt used to stop every later build, whatever the maker did with the entry. Now the next
   build, before it writes anything, lets go of it (`releaseRefusedCreate`) when BOTH hold: the store says that
-  every send of the create was answered with the service's own refusal (`createRefused` in
+  the create was answered with the service's own refusal (`createRefused` in
   `managed/binding-facts.js`; a lost answer, a 5xx or a proxy's answer never counts), and fresh reads with
   `Consistency: Strong` show nothing of it, by its id in every layer (404 `0x80040217`) and by its name (one
   complete empty page). The refusal alone is not taken for proof: a create can be saved and then not finished.
-  A read that fails or finds a row keeps the attempt and its stop. **A build never removes a local draft**: where
+  A read that fails or finds a row keeps the attempt and its stop. A rule or flow that an older version left can be a record
+  that does not say which request was refused (`exact: false`, e.g. `{ possible: 5, notStarted: 1 }` over an unconfirmed create): its
+  first create could still arrive, so it is let go only while its create id is kept (the entry is still declared under its key) or
+  the entry is gone; a plain entry of its name, or one under another key, keeps the stop. This version does not count what follows
+  a refused create, so its records are exact. **A build never removes a local draft**: where
   one is left at the id and the entry is still declared (a view, a chart, a changed dashboard), the stop names
   that one file, says that nothing of it exists in the environment, and the same command goes on once the
   file is deleted. An unchanged dashboard goes on from its draft by itself (`dashboard-create-reopen.js`),
