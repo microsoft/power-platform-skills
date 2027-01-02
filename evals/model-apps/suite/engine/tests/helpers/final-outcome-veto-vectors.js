@@ -3,7 +3,7 @@
 // the invocation's registry, which publish scope it blocks (and in which words), which reads of the SDK it makes to find that scope, in
 // what order, and in how many promise turns the caller sees the answer. The module decides whether a write is ever sent again and
 // whether a table may be published, so every row of that decision is pinned here, from the code as it was before it moved into the
-// engine, and held byte for byte afterwards (scripts/tests/final-outcome-veto-decisions.test.js, on Node and in a hosted realm).
+// engine, and held byte for byte afterwards (scripts/tests/build/final-outcome-veto-decisions.test.js, on Node and in a hosted realm).
 //
 // Written to run in Node AND in a hosted realm (helpers/hosted-realm.js): the functions under test are handed in, it requires only the
 // helper loaded before it, and every answer is plain data, so the two realms' answers compare as JSON text.

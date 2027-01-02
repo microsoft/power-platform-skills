@@ -288,6 +288,7 @@ function planFor(spec, opts) {
     // declared - so it is countable from the spec. Then each field security profile, after its columns are secured and before any sample
     // data; the preview names who the profile will be given to, or says that no one is named.
     for (const e of spec.entities) if (Object.keys(declaredTableFlags(e)).length) items.push({ phase: 'data-model', label: `table flags ${e.schemaName}` });
+    for (const e of spec.entities) if (e.hasNotes === true) items.push({ phase: 'data-model', label: `notes ${e.schemaName}` }); // step 2e (features/tables/table-notes.js)
     for (const p of spec.fieldSecurityProfiles || []) items.push({ phase: 'data-model', label: fieldSecurityProfileLabel(p) });
     if (!has('security')) for (const p of profilesWithAssignments(spec)) items.push({ phase: 'data-model', label: deferredAssignmentsLabel(p) });
     // ONE item for every configuration declaration together, whatever their number: the step runs them as one unit, in dependency order.
@@ -295,7 +296,7 @@ function planFor(spec, opts) {
   }
   if (has('sample-data') && opts.sampleData) {
     if (!has('data-model') && seededSecuredTables(spec).size) items.push({ phase: 'sample-data', label: SEED_SECURITY_STEP });
-    for (const e of spec.entities) { const rows = sampleRecordsFor(spec, e); if (rows.length) items.push({ phase: 'sample-data', label: `${rows.length} sample record(s) -> ${e.schemaName}${sampleKeyNote(e, rows, spec)}` }); }
+    for (const e of spec.entities) { const rows = sampleRecordsFor(spec, e); if (rows.length) items.push({ phase: 'sample-data', label: `${rows.length} sample record(s) -> ${e.schemaName}${sampleKeyNote(e, rows, spec)}${require('../../features/tables/sample-row-ids.js').idTwiceNote(e, rows)}` }); }
   }
   if (has('web-resources')) for (const wr of spec.webResources || []) items.push({ phase: 'web-resources', label: `web resource ${wr.name} (${wr.type || 'js'})` });
   if (has('web-resources')) for (const e of spec.entities || []) if (e.icon || e.vectorIcon) items.push({ phase: 'web-resources', label: `table icon for ${e.schemaName.toLowerCase()}` });

@@ -194,7 +194,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // Declared date behaviours, table flags and field security (host/verify-spec.js asks only for what a spec declares). Each read
     // answers what it could not read as unknown rather than throwing.
     dateBehaviors: (logical) => readExistingDateBehaviors(sdk, logical),
-    tableFlags: (logical) => readTableFlags(sdk, logical),
+    tableFlags: (logical) => readTableFlags(sdk, logical), tableNotes: (logical) => require('../features/tables/table-notes.js').readTableNotes(sdk, logical),
     fieldSecurity: (spec) => verifyFieldSecurity(spec, { sdk, provision: sdk }),
     // rolePrivileges(roleId): what the deployed role actually GRANTS, as [{ privilegeId, depth }].
     // The `roleprivileges` intersect row carries `privilegedepthmask` - a BITMASK (1 Basic /

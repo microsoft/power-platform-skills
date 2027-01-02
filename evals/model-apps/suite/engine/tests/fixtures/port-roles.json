@@ -770,6 +770,7 @@
         "arg1.sitemapXml": "lent",
         "arg1.statusReasons": "lent",
         "arg1.tableFlags": "lent",
+        "arg1.tableNotes": "lent",
         "arg1.translationLabels": "lent",
         "arg1.webResource": "lent"
       }

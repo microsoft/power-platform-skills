@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { withProbeDispatcher } = require("./power-pages-telemetry-dispatchers");
 
 const SCRIPT = path.resolve(
   __dirname,
@@ -81,7 +82,7 @@ test("emits completion only from the explicit final workflow command", (t) => {
   );
   invocationState.markConfigured("add-localization", projectRoot);
 
-  const result = spawnSync(
+  const result = withProbeDispatcher(configDir, (ack) => spawnSync(
     process.execPath,
     [SCRIPT, "--projectRoot", projectRoot],
     {
@@ -93,13 +94,14 @@ test("emits completion only from the explicit final workflow command", (t) => {
         POWER_PLATFORM_SKILLS_IKEY_JSON: ikeyPath,
         POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
         POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT: "",
+        ...ack,
       },
       timeout: 30_000,
     }
-  );
+  ));
 
   assert.equal(result.status, 0);
-  assert.ok(waitForFile(probePath, 5_000), "completion dispatcher should write probe");
+  assert.ok(fs.existsSync(probePath), "completion dispatcher should write probe");
   const envelope = JSON.parse(JSON.parse(fs.readFileSync(probePath, "utf8")).body);
   const eventInfo = JSON.parse(envelope.data.eventInfo);
   assert.equal(envelope.data.eventName, "skill_completed");
@@ -144,7 +146,7 @@ test("emits an allowlisted failure when no manifest is available", (t) => {
   );
   invocationState.markConfigured("add-localization", projectRoot);
 
-  const result = spawnSync(
+  const result = withProbeDispatcher(configDir, (ack) => spawnSync(
     process.execPath,
     [
       SCRIPT,
@@ -162,13 +164,14 @@ test("emits an allowlisted failure when no manifest is available", (t) => {
         POWER_PLATFORM_SKILLS_IKEY_JSON: ikeyPath,
         POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
         POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT: "",
+        ...ack,
       },
       timeout: 30_000,
     }
-  );
+  ));
 
   assert.equal(result.status, 0);
-  assert.ok(waitForFile(probePath, 5_000), "failure dispatcher should write probe");
+  assert.ok(fs.existsSync(probePath), "failure dispatcher should write probe");
   const envelope = JSON.parse(JSON.parse(fs.readFileSync(probePath, "utf8")).body);
   const eventInfo = JSON.parse(envelope.data.eventInfo);
   assert.equal(envelope.data.sessionId, "failure-session");

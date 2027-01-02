@@ -319,6 +319,7 @@ function validateProvisionInput(input, opts = {}) {
           if (opts.sampleData === true && ent && typeof ent === 'object' && records.every(isRow)) {
             const { problem } = sampleRowKeyResolved(ent, records, input);
             if (refusesSampleRows(problem)) errors.push(sampleRowKeyFinding(entityKey, ent, problem, records));
+            errors.push(...require('../../contract/sample-row-values.js').sampleRowValueFindings(input, ent, records, entityKey));
           }
         }
       }
