@@ -234,9 +234,9 @@ const stops = async (build, spec, says, options) => {
 };
 // 'Leave it as it is', followed: another name of the kind the stop asks for, then what the next one says of the table.
 async function besideIt({ org, build, desk, app, error, unique }) {
-  assert.match(error, unique ? /give the app in the spec another app\.uniqueName, with the same prefix \(another app\.name alone changes nothing\)/ : /give the app in the spec another app\.name, one with other letters or digits/);
+  assert.match(error, unique ? /give the app in the spec another app\.uniqueName, with the same prefix, and another app\.name to tell the two apart \(another app\.name alone changes nothing\)/ : /give the app in the spec another app\.name, one with other letters or digits/);
   await stops(build, desk(unique ? 'Desk two' : 'Desk!'), /An earlier run began the app/); // what it says would not do
-  const other = unique ? ['Desk', { uniqueName: `${unique}2` }] : ['Desk two', {}];
+  const other = unique ? ['Desk two', { uniqueName: `${unique}2` }] : ['Desk two', {}];
   await stops(build, desk(...other), /The app does not hold 'contoso_Visit' yet.*Give 'contoso_Visit' another schemaName/);
   assert.equal((await build(desk(other[0], { ...other[1], table: 'contoso_Trip' }))).ok, true);
   assert.ok(org.rowsOf('appmodules').has(app.id));
@@ -255,7 +255,7 @@ test('an app an earlier run began that did not get its table: it is to be looked
         const world = await begun(cut, unique);
         const { org, build, desk, app, maps } = world;
         assert.equal(maps.length, count);
-        const error = await stops(build, desk('Desk'), new RegExp(`began the app \\(app id ${app.id}\\) and did not finish it\\..* First look at the app and its navigation in Power Apps\\. If anybody has worked on them, leave the app as it is .* Only if nobody has, delete the app, .*Delete\\)${count ? `, and its site map, .* 'Desk' \\(${maps[0].data.sitemapnameunique}\\) > Delete from this environment\\)` : ''}\\. Then build again, and follow what it says of 'contoso_Visit' next`));
+        const error = await stops(build, desk('Desk'), new RegExp(`began the app \\(app id ${app.id}\\) and did not finish it\\..* First look at the app and its navigation in Power Apps\\. If anybody has worked on them, leave the app as it is .* Only if nobody has, delete the app, .*Delete\\)${count ? `, and its site map, .* the one with the Name '${maps[0].data.sitemapnameunique}' > Delete from this environment\\)` : ''}\\. Then build again, and follow what it says of 'contoso_Visit' next`));
         if (!isDeleted) { await besideIt({ ...world, error, unique }); continue; }
         // Another table in the spec alone is no way: the build would finish that app with what it was begun with.
         const renamed = desk('Desk', { table: 'contoso_Trip' });
