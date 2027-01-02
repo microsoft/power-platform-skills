@@ -2,12 +2,12 @@
 // A build that would take rights out of a role that is not its app's (role-owner.js) stops before its first write. A persona's role is found by its name, and building it replaces its whole set of rights: under a name that another
 // app's role has, the people of that app would lose what they have. Another name for the persona is the way out; `--authorize replace:role:<role>@<business unit>/<role id>` is the other one, for the one role it names:
 //   replace:role:clerk@root/00000000-0000-4000-8000-000000000001
-// Approved, the build gives the role the app and the solution, so it is this app's from then on and the next build asks nothing.
+// Approved, the role has what this app's persona gets, so the next build takes nothing away and asks nothing. Where another app uses the role too, taking more away asks again.
 //
 // It costs a build nothing where no right would go: what the role holds is read for its grants already. Nine privileges come with every new role, from the service, and four of them stay whatever a replacement names: nobody gave them, so nobody
 // loses them. To tell them, their names are read, once a build, and handed to the last check before the write (writer/grant-boundary.js), which would have read them. Only what is left after that is asked about, and then
 // first whose the role is.
-const { declaredGrants, replaceKey, personaTarget } = require('../features/security/grant-approval.js');
+const { declaredGrants, describeAccesses, replaceKey, personaTarget } = require('../features/security/grant-approval.js');
 const { bareGuid, compileRolePrivileges, privilegesBeyond, SERVICE_ROLE_PRIVILEGES, NEW_ROLE_PRIVILEGES } = require('../features/security/role-privileges.js');
 const { APP_READ, query, rowsOf, readRolePrivileges } = require('./grant-standing.js');
 const { roleOwner } = require('./role-owner.js');
@@ -65,40 +65,71 @@ function takenBy(p, spec, facts, live) {
   return new Map([...live].filter(([id]) => gone.has(id)));
 }
 
+// Whether `unit` is the root business unit: admission read which one is for a persona that names no unit, and otherwise it is read here.
+async function isRoot(read, unit, rootBu) {
+  if (rootBu !== undefined) return unit === rootBu;
+  try {
+    const rows = rowsOf(await read(`businessunits${query([['$select', 'businessunitid'], ['$filter', '_parentbusinessunitid_value eq null'], ['$top', '1']])}`));
+    return Boolean(rows && rows[0]) && lower(rows[0].businessunitid) === unit;
+  } catch { return false; }
+}
+
 /**
- * The line of each persona's role this build would take rights out of though nothing shows that it is this app's, or none. `facts.serviceKept` is then what was read of the privileges the service keeps.
+ * Each persona's role this build would take rights out of though it is not this app's alone: `{ key, text, only }`, the approval, what is said, and what the approval means. `facts.serviceKept` is then what was read of the
+ * privileges the service keeps, and a persona's fact has `mayGo`: what the role was found to lose, which is what the last check before the write lets go (lossProblem); undefined where what it holds could not be read.
  * @param {object} facts grant-admission.js readGrantFacts' answer
  * @param {Set<string>} approved the keys the maker gave
  */
-async function takeoverLines(spec, facts, read, approved = new Set()) {
-  const lines = [], names = new Map();
+async function takeovers(spec, facts, read, approved = new Set()) {
+  const found = [], names = new Map();
   for (const p of personasOf(spec)) {
     const fact = facts.personas.find((f) => lower(f.name) === lower(p.persona));
-    if (!fact || fact.state !== 'reuse' || approved.has(replaceKey(personaTarget(p), fact.roleId))) continue;
+    if (!fact || fact.state !== 'reuse') continue;
     if (!facts.rolePrivileges.has(fact.roleId)) facts.rolePrivileges.set(fact.roleId, await readRolePrivileges(read, fact.roleId)); // all its grants are on tables that are not there yet
     const live = facts.rolePrivileges.get(fact.roleId);
     const gone = live && takenBy(p, spec, facts, live);
-    if (gone && (!gone.size || await onlyOfEveryRole(read, gone, names))) continue;
-    const owner = await roleOwner(read, fact.roleId, spec);
+    if (gone) fact.mayGo = [...gone];
+    const key = replaceKey(personaTarget(p), fact.roleId);
+    if (approved.has(key) || (gone && (!gone.size || await onlyOfEveryRole(read, gone, names)))) continue;
+    const owner = await roleOwner(read, fact.roleId, spec, () => isRoot(read, fact.businessUnitId, facts.rootBu));
     if (owner.ours) continue;
     const where = fact.businessUnitId === facts.rootBu ? 'in the root business unit' : `in business unit ${fact.businessUnitId}`;
-    const held = [...(owner.apps.length ? [`it is used by the app${owner.apps.length > 1 ? 's' : ''} ${owner.apps.join(', ')}`] : []), ...(owner.solutions.length ? [`${owner.apps.length ? '' : 'it '}is in the solution${owner.solutions.length > 1 ? 's' : ''} ${owner.solutions.join(', ')}`] : [])].join(' and ');
-    const whose = owner.ours === null ? 'and whether it is this app\'s could not be read' : held ? `and it is not this app's: ${held}` : 'and nothing here shows that it is this app\'s: no app uses it, and it is in no solution';
+    const users = `the app${owner.apps.length > 1 ? 's' : ''} ${owner.apps.join(', ')}`;
+    const held = [...(owner.apps.length ? [`it is used by ${users}`] : []), ...(owner.solutions.length ? [`${owner.apps.length ? '' : 'it '}is in the solution${owner.solutions.length > 1 ? 's' : ''} ${owner.solutions.join(', ')}`] : [])].join(' and ');
+    const whose = owner.shared ? `and it is not this app's alone: ${users} use${owner.apps.length > 1 ? '' : 's'} it too`
+      : owner.ours === null ? 'and whether it is this app\'s could not be read' : held ? `and it is not this app's: ${held}` : 'and nothing here shows that it is this app\'s: no app uses it, and it is in no solution';
     const lost = gone ? `whoever holds it would lose: ${await rightsWords(read, gone, names)}` : 'what it holds now could not be read, so what would be lost is not known';
-    lines.push(`Persona role '${p.persona.trim()}' ${where} is there already, ${whose}. This build would replace its rights, and ${lost}. ${owner.ours === null ? 'Run the same command again once it can be read. Or give' : 'Give'} this persona another name in the App Spec: it then gets a role of its own. Only if this role is to become this app's, run the same command again with: --authorize ${replaceKey(personaTarget(p), fact.roleId)}`);
+    found.push({ key, only: owner.shared ? 'Only if those rights may go' : 'Only if this role is to become this app\'s',
+      text: `Persona role '${p.persona.trim()}' ${where} is there already, ${whose}. This build would replace its rights, and ${lost}. ${owner.ours === null ? 'Run the same command again once it can be read. Or give' : 'Give'} this persona another name in the App Spec: it then gets a role of its own.` });
   }
   facts.serviceKept = new Map([...names].map(([id, name]) => [id, SERVICE_ROLE_PRIVILEGES.includes(name)]));
-  return lines;
+  return found;
 }
 
 /**
- * The decision over `facts` (grant-admission.js decideGrantAdmission, `decide`), with these lines ahead of the approvals it would ask for: another name for the persona changes those too. A refusal no approval helps, which
- * starts with `headline`, comes before them. The names read here are in `facts` before it decides, for the verdict to carry.
+ * The decision over `facts` (grant-admission.js decideGrantAdmission, `decide`), with these stops ahead of the approvals it would ask for, and every key the same command needs beside them: `missing`, the grants it found none
+ * for. A refusal no approval helps, which starts with `headline`, comes before them. What is read here is in `facts` before it decides, for the verdict to carry.
  */
 async function decideWithRoles(spec, facts, read, given, { decide, refuse, headline }) {
-  const lines = await takeoverLines(spec, facts, read, given.approved);
+  const found = await takeovers(spec, facts, read, given.approved);
   const decided = decide(spec, facts, given);
-  return lines.length && !(decided.refusal && decided.refusal.lines[0] === headline) ? { refusal: refuse(lines) } : decided;
+  if (!found.length || (decided.refusal && decided.refusal.lines[0] === headline)) return decided;
+  const missing = decided.missing || [];
+  const keys = [...found, ...missing].map(({ key }) => `--authorize ${key}`);
+  const lines = found.map(({ key, text, only }) => `${text} ${only}, ${keys.length > 1 ? 'approve it' : 'run the same command again'} with: --authorize ${key}`);
+  if (keys.length > 1) lines.push(`${missing.length ? `The same command needs an approval for these grants too: ${missing.map((g) => `${g.label}: ${describeAccesses(g)}`).join('; ')}. ` : ''}If every name stays, run it again with all of these: ${keys.join(' ')}. With another name for a persona, its keys are others: the next run prints them.`);
+  return { refusal: refuse(lines) };
 }
 
-module.exports = { decideWithRoles };
+/**
+ * Why the replacement `send` is not sent to a role that holds `live` now, or undefined: it would take more out of it than `mayGo`, what the role was found to lose when that was decided. `kept`: id -> true of what the service
+ * keeps anyway. The next run decides over what the role holds then.
+ */
+function lossProblem(mayGo, live, send, kept) {
+  if (!live) return 'what this role holds now could not be read completely, so what it would lose is not known. Run the same command again';
+  const allowed = new Map(mayGo), gone = privilegesBeyond(live, new Map(((send && send.Privileges) || []).map((e) => [bareGuid(String(e.PrivilegeId)), e.Depth])));
+  const more = new Map([...live].filter(([id, depth]) => gone.has(id) && kept.get(id) !== true && allowed.get(id) !== depth));
+  return privilegesBeyond(more, allowed).size ? 'this role holds more now than when this build checked it, and the build would take that away. Run the same command again' : undefined;
+}
+
+module.exports = { decideWithRoles, lossProblem };

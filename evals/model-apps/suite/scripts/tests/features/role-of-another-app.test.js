@@ -57,12 +57,20 @@ test('a second app whose persona has the name of another app\'s role stops befor
   assert.notDeepEqual(rights(), before);
 });
 
-test('once approved the role is this app\'s: its next build needs no approval, also with fewer rights', LIMIT, async () => {
-  const { maker, role } = world();
+test('once approved, the next build takes nothing away and asks nothing; taking more away asks again while the other app still uses the role, and names it', LIMIT, async () => {
+  const { maker, role, rights } = world();
   assert.equal((await maker()(spec())).ok, true);
   const second = maker();
   assert.equal((await second(spec(OTHER), { authorize: [key(role().roleid)] })).ok, true);
-  for (const s of [spec(OTHER), spec({ ...OTHER, access: ['read'] })]) { const r = await second(s); assert.equal(r.ok, true, r.message); }
+  const same = await second(spec(OTHER)), held = rights();
+  assert.equal(same.ok, true, same.message);
+  const fewer = await second(spec({ ...OTHER, access: ['read'] }));
+  assert.deepEqual([fewer.ok, fewer.writes, rights()], [false, [], held], fewer.message);
+  assert.ok(fewer.message.includes(`is there already, and it is not this app's alone: the app 'Logs' uses it too. This build would replace its rights, and whoever holds it would lose: write on contoso_visit (organization). Give this persona another name in the App Spec: it then gets a role of its own. Only if those rights may go, run the same command again with: --authorize ${key(role().roleid)}`), fewer.message);
+  // And so the first app's own next build: its rights went with the approval, and giving them back takes the other app's.
+  const first = await maker()(spec());
+  assert.deepEqual([first.ok, first.writes, rights()], [false, [], held], first.message);
+  assert.match(first.message, /the app 'Visits' uses it too/);
 });
 
 test('two apps in one solution: the role of the first is not the second\'s', LIMIT, async () => {
@@ -95,7 +103,7 @@ test('a rebuild that takes no right away asks nothing more: whose the role is, i
   assert.ok(same.sent.filter((line) => /^GET \/privileges\?/.test(line)).length <= 1, 'the names of what the service keeps in every role are asked for once');
 });
 
-test('what cannot be read does not count as this app\'s, and a role no app and no solution holds is said as that', LIMIT, async () => {
+test('what cannot be read does not count as this app\'s', LIMIT, async () => {
   const no = { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'no' } }) };
   const { maker, org, role } = world();
   const build = maker();
@@ -103,12 +111,71 @@ test('what cannot be read does not count as this app\'s, and a role no app and n
   const unread = await build(spec({ access: ['read'] }), { answer: (req) => (req.method === 'GET' && OWNER_READS.test(`GET ${pathOf(req)}`) ? no : null) });
   assert.deepEqual([unread.ok, unread.writes], [false, []]);
   assert.match(unread.message, /is there already, and whether it is this app's could not be read\. This build would replace its rights, and whoever holds it would lose: write on contoso_log \(organization\)\. Run the same command again once it can be read\./);
-  const { roleid } = role();
-  await org.request({ method: 'DELETE', url: `${org.origin}/api/data/v9.2/solutions(${org.find('solutions', (s) => s.uniquename === 'contoso')[0].solutionid})`, headers: {} });
-  const r = await maker()(spec({ ...OTHER }), { answer: (req) => (req.method === 'GET' && /appmoduleroles_association\/any/.test(pathOf(req)) ? { statusCode: 200, headers: { 'content-type': 'application/json' }, body: '{"value":[]}' } : null) });
+});
+
+// What a build leaves that stopped right after making its role: our description, this identity, no app, no solution.
+const MARKER = 'Authored by @maker-studio/cds-maker-sdk (persona/security role).';
+const BELOW = '22222222-0000-4000-8000-00000000000b', ROOT = '11111111-0000-4000-8000-000000000002';
+async function leftBehind(unit = ROOT) {
+  const w = world();
+  const call = (method, at, body) => w.org.request({ method, url: `${w.org.origin}/api/data/v9.2/${at}`, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const build = w.maker();
+  assert.equal((await build({ ...spec(), personas: [] })).ok, true);
+  if (unit === BELOW) assert.equal((await call('POST', 'businessunits', { businessunitid: BELOW, name: 'Field', 'parentbusinessunitid@odata.bind': `/businessunits(${ROOT})` })).statusCode, 204);
+  assert.equal((await call('POST', 'roles', { name: 'Clerk', description: MARKER, 'businessunitid@odata.bind': `/businessunits(${unit})` })).statusCode, 204);
+  const { roleid } = w.role();
+  // It got a right that this App Spec does not give.
+  w.org.seedRow('roleprivilegescollection', { roleid, privilegeid: w.org.metadata.tables.get('contoso_log').Privileges.find((p) => p.PrivilegeType === 'Share').PrivilegeId.toLowerCase(), privilegedepthmask: 8 });
+  return { ...w, build, roleid };
+}
+const grantKey = (unit, table = 'contoso_log') => `grant:role:clerk@${unit}/${table}/read=organization,write=organization`;
+test('a role of the root unit that no app uses and no solution holds is what an unfinished build left: it is finished without a question, and one below the root unit asks', LIMIT, async () => {
+  for (const more of [{}, { businessUnitId: ROOT }]) {
+    const { build, org, roleid } = await leftBehind();
+    const r = await build(spec({ more }), { authorize: [grantKey(more.businessUnitId || 'root')] });
+    assert.deepEqual([r.ok, org.find('roleprivilegescollection', (p) => p.roleid === roleid && p.privilegedepthmask === 8).length], [true, 7], r.message);
+  }
+  const { build, roleid } = await leftBehind(BELOW);
+  const r = await build(spec({ more: { businessUnitId: BELOW } }), { authorize: [grantKey(BELOW)] });
   assert.deepEqual([r.ok, r.writes], [false, []], r.message);
-  assert.match(r.message, /and nothing here shows that it is this app's: no app uses it, and it is in no solution\./);
-  assert.ok(r.message.includes(key(roleid)));
+  assert.match(r.message, /and nothing here shows that it is this app's: no app uses it, and it is in no solution\. This build would replace its rights, and whoever holds it would lose: share on contoso_log \(organization\)\./);
+  assert.ok(r.message.includes(`replace:role:clerk@${BELOW}/${roleid}`), r.message);
+});
+
+test('where grants need an approval as well, the stop names every key the same command needs, and that another name changes them; with all of them it goes through', LIMIT, async () => {
+  const { maker, role } = world();
+  assert.equal((await maker()(spec())).ok, true);
+  const second = maker();
+  assert.equal((await second({ ...spec(OTHER), personas: [] })).ok, true);
+  const keys = [key(role().roleid), grantKey('root', 'contoso_visit')];
+  const r = await second(spec(OTHER));
+  assert.deepEqual([r.ok, r.writes], [false, []]);
+  assert.ok(r.message.includes(`Only if this role is to become this app's, approve it with: --authorize ${keys[0]}`), r.message);
+  assert.match(r.message, /The same command needs an approval for these grants too: Persona role 'Clerk': contoso_visit . read at organization, write at organization\./);
+  assert.ok(r.message.includes(`If every name stays, run it again with all of these: ${keys.map((k) => `--authorize ${k}`).join(' ')}. With another name for a persona, its keys are others: the next run prints them.`), r.message);
+  const all = await second(spec(OTHER), { authorize: keys });
+  assert.equal(all.ok, true, all.message);
+});
+
+test('the last check before the write holds the role to what admission found: rights it got in between are not taken, and the same command then asks', LIMIT, async () => {
+  const added = (org, roleid) => org.seedRow('roleprivilegescollection', { roleid, privilegeid: org.metadata.tables.get('contoso_log').Privileges.find((p) => p.PrivilegeType === 'Share').PrivilegeId.toLowerCase(), privilegedepthmask: 8 });
+  for (const access of [['read', 'write', 'delete'], ['read']]) { // nothing would go, and one certain right
+    const { maker, org, role } = world();
+    const build = maker();
+    assert.equal((await build(spec())).ok, true);
+    const { roleid } = role();
+    let late = false;
+    // Once the build writes, admission has decided.
+    const answer = (req) => { if (!late && req.method !== 'GET') { late = true; added(org, roleid); } return null; };
+    const grant = `grant:role:clerk@root/contoso_log/${access.map((a) => `${a}=organization`).join(',')}`;
+    const r = await build(spec({ access }), { authorize: access.length > 1 ? [grant] : [], answer });
+    assert.equal(late, true);
+    assert.deepEqual([r.ok, r.writes.filter((at) => /ReplacePrivilegesRole/.test(at))], [false, []], r.message);
+    assert.match(r.message, /Persona role 'Clerk': this role holds more now than when this build checked it, and the build would take that away\. Run the same command again/);
+    // The role is this app's alone, so the next run takes it, as before.
+    const again = await build(spec({ access }), { authorize: access.length > 1 ? [grant] : [] });
+    assert.equal(again.ok, true, again.message);
+  }
 });
 
 test('the dry run says the same, and only the whole key of that role approves it', LIMIT, async () => {

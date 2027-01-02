@@ -7,7 +7,9 @@
 //   GET appmodules?$select=appmoduleid,uniquename,name&$filter=appmoduleroles_association/any(x:x/roleid eq <role>)          -> the apps that use it
 //   GET solutioncomponents?$select=objectid,_solutionid_value&$filter=componenttype eq 20 and objectid eq <role>             -> the solutions it is in (20 is a role: contract/solution-component-types.js)
 //   GET solutions?$select=solutionid,uniquename,friendlyname&$filter=solutionid eq <id> or ...
-// This app uses it: it is this app's, and nothing more is read. Else it is when it is in this app's solution and no other app uses it, since two apps can share one solution.
+// This app uses it and no other does: it is this app's, and nothing more is read. Where another app uses it too, it is not this app's alone, whatever else says so. Where no app uses it, it is this app's when it is in this app's
+// solution. In no solution that somebody made, it is what a build leaves that stopped right after making it: a role of the root unit is then let through, as it always was. Below the root unit no solution can hold a role, so
+// there that says nothing.
 const { query, rowsOf, PERSONA_ROW } = require('./grant-standing.js');
 const { classifyPersonaRow } = require('../features/security/role-privileges.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
@@ -21,21 +23,28 @@ const named = (shown, unique) => (shown && lower(shown) !== lower(unique) ? `'${
 
 /**
  * @param {(path: string) => Promise<{ status: number, data: any }>} read a GET of a Web API path
- * @returns {Promise<{ ours: boolean|null, apps: string[], solutions: string[] }>} `ours` null where it could not be read; the apps by their names, and the solutions that are not this app's, ready to be printed
+ * @param {() => Promise<boolean>} [inRoot] whether the role is of the root business unit, asked only where that decides
+ * @returns {Promise<{ ours: boolean|null, shared: boolean, unfinished: boolean, apps: string[], solutions: string[] }>} `ours` null where it could not be read; `shared` this app uses it, and others do; `unfinished` nobody's yet.
+ *   The OTHER apps by their names, and the solutions that are not this app's, ready to be printed
  */
-async function roleOwner(read, roleId, spec) {
+async function roleOwner(read, roleId, spec, inRoot = async () => false) {
   const rows = async (path) => { try { return rowsOf(await read(path)); } catch { return null; } };
-  const apps = await rows(`appmodules${query([['$select', 'appmoduleid,uniquename,name'], ['$filter', `appmoduleroles_association/any(x:x/roleid eq ${odataGuid(roleId)})`]])}`);
-  const appNames = (apps || []).map((app) => `'${app.name || app.uniquename}'`);
-  if (apps && apps.some((app) => lower(app.uniquename) === lower(appUniqueName(spec)))) return { ours: true, apps: appNames, solutions: [] };
+  const own = spec.solution && spec.solution.uniqueName, appName = lower(appUniqueName(spec));
+  const answer = (ours, more = {}) => ({ ours, shared: false, unfinished: false, apps: [], solutions: [], ...more });
+  const users = await rows(`appmodules${query([['$select', 'appmoduleid,uniquename,name'], ['$filter', `appmoduleroles_association/any(x:x/roleid eq ${odataGuid(roleId)})`]])}`);
+  const isOurs = (app) => lower(app.uniquename) === appName;
+  const apps = (users || []).filter((app) => !isOurs(app)).map((app) => `'${app.name || app.uniquename}'`);
+  if (users && users.some(isOurs)) return answer(!apps.length, { shared: apps.length > 0, apps });
   const placed = await rows(`solutioncomponents${query([['$select', 'objectid,_solutionid_value'], ['$filter', `componenttype eq 20 and objectid eq ${odataGuid(roleId)}`]])}`);
   const ids = [...new Set((placed || []).map((row) => lower(row._solutionid_value)))];
   const found = !placed || !ids.every((id) => GUID_RE.test(id)) ? null
     : !ids.length ? [] : await rows(`solutions${query([['$select', 'solutionid,uniquename,friendlyname'], ['$filter', ids.map((id) => `solutionid eq ${odataGuid(id)}`).join(' or ')]])}`);
-  const own = spec.solution && spec.solution.uniqueName;
   const isOwn = (solution) => Boolean(own) && lower(solution.uniquename) === lower(own);
   const solutions = (found || []).filter((s) => !isOwn(s) && !PLATFORM_SOLUTIONS.has(lower(s.uniquename))).map((s) => named(s.friendlyname, s.uniquename));
-  return { ours: apps && found ? !apps.length && found.some(isOwn) : null, apps: appNames, solutions };
+  if (!users || !found) return answer(null, { apps, solutions });
+  if (!apps.length && found.some(isOwn)) return answer(true);
+  if (!apps.length && !solutions.length && await inRoot()) return answer(true, { unfinished: true });
+  return answer(false, { apps, solutions });
 }
 
 /** The business unit of the role `row` is a copy of, where a build of this app may change that role: one this account's builds made, for this app. Null otherwise, and where it could not be read. */

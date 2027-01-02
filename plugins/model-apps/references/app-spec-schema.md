@@ -2524,9 +2524,10 @@ appearing for that persona), not just the injected privilege. `teardown --apply`
 builder-authored persona roles, scoped to the persona's business unit so a same-named role in another
 business unit is never touched. Because roles are keyed by (name, BU), two apps that declare a persona
 of the **same name in the same business unit** share one role, and each build sets its whole set of rights. So a build
-that would take rights out of a role another app's build made stops before it writes anything: it names that app and the
-rights, and asks for another persona name, or for `--authorize replace:role:…` if the role is to become this app's. To share
-one role on purpose, give the persona the rights of both apps in both App Specs. In
+that would take rights out of a role another app's build made, or that another app uses too, stops before it writes anything: it
+names that app and the rights, and asks for another persona name, or for `--authorize replace:role:…`. To share one role on
+purpose, give the persona the rights of both apps in both App Specs: then nothing is taken away and nothing is asked. One case
+can't be told apart: two apps in **one solution** where the first app's persona has `appAccess: false`. In
 `--changed-only` mode a persona change forces a **full build** (there is no partial security apply yet).
 
 **Verification.** `verify-model-app` proves the role **row** exists carrying the SDK ownership marker

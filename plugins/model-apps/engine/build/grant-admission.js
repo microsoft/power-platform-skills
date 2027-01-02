@@ -308,7 +308,7 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
     lines.push(...lackingLines(missing.filter((g) => !unread.includes(g.label)), facts));
     if (unread.length) lines.push(`What this holds now could not be read completely, so this build cannot tell whether the access is new: ${unread.join(', ')}.`);
     lines.push(`Once you approve every grant above, run the same command again with these flags added: ${missing.map((g) => `--authorize ${g.key}`).join(' ')}`);
-    return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, lines, brand) };
+    return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, lines, brand), missing };
   }
   const calls = callRecordOf(spec, facts, grants, { approved, conditional, held, personaRole, roleGrantTarget });
   if (calls.refusal) return guard(ROLE_GRANT_UNAUTHORIZED, calls.refusal);
@@ -325,7 +325,7 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
     firstBuild: readOnlyMap(firstBuild),
     // What each write must be bound to: the admitted reusable persona role, or a creation (whose id only this invocation's own
     // acknowledged create can supply), and each roleGrants target's resolved id.
-    personaRoles: readOnlyMap(new Map([...personaRole].map(([k, f]) => [k, Object.freeze({ kind: f.state, roleId: f.roleId, businessUnitId: f.businessUnitId })]))),
+    personaRoles: readOnlyMap(new Map([...personaRole].map(([k, f]) => [k, Object.freeze({ kind: f.state, roleId: f.roleId, businessUnitId: f.businessUnitId, ...(f.mayGo ? { mayGo: deepFreeze(f.mayGo) } : {}) })]))),
     roleGrantTargets: readOnlyMap(new Map([...roleGrantTarget].map(([i, f]) => [i, f.roleId]))),
     // A table's facts as admission read them, with the privilege -> tables mapping as frozen arrays (`[[id, [table, ...] | null], ...]`), so
     // nothing in the decision is a collection that can be added to.
