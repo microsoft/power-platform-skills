@@ -30,7 +30,8 @@ function createWebResourceContent(ports) {
   }
 
   // How the spec's web resource `wr` compares with the content an environment holds for it - `deployed`, the base64 text a read of
-  // `webresourceset` answers in `content` (the published layer, for a plain read):
+  // `webresourceset` answers in `content` (the published layer, for a plain read), or null, which is how Dataverse answers
+  // one that is empty (measured: web-resource-reconcile.js webResourceReads):
   //   { state: 'same' }               the bytes the build would write are the deployed bytes
   //   { state: 'differs' }            they are not
   //   { state: 'unknown', reason }    one side cannot be read: the spec's source (a contentPath that is not there), or an answer with no content
@@ -38,7 +39,7 @@ function createWebResourceContent(ports) {
   // to confirm it, so a web resource an earlier build wrote from the same spec compares the same. The ONE comparison behind the build's reuse line
   // and verify's web-resource check, so the two cannot disagree about whether an edit was deployed.
   function webResourceContentState(wr, appDir, deployed) {
-    if (typeof deployed !== 'string') return { state: 'unknown', reason: 'the environment answered no content' };
+    if (deployed !== null && typeof deployed !== 'string') return { state: 'unknown', reason: 'the environment answered no content' };
     let options;
     try {
       options = webResourceOpts(wr, appDir);
@@ -47,7 +48,7 @@ function createWebResourceContent(ports) {
       return { state: 'unknown', reason: `the spec's content could not be read (${source}${(err && err.message) || err})` };
     }
     const wanted = options.contentBase64 !== undefined ? decodeBase64(String(options.contentBase64)) : encodeUtf8(String(options.content));
-    return { state: bytesEqual(decodeBase64(deployed), wanted) ? 'same' : 'differs' };
+    return { state: bytesEqual(decodeBase64(deployed === null ? '' : deployed), wanted) ? 'same' : 'differs' };
   }
 
   return { webResourceOpts, webResourceContentState };

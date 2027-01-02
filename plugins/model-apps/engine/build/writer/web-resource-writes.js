@@ -4,8 +4,6 @@
 
 const { odataLit } = require('../../contract/odata.js');
 const { RETRY, retryPolicyFor, refusal, serviceFailure } = require('../../transport/retry-policy.js');
-const { causeChain } = require('../../transport/write-outcome.js');
-const { writeAnswerLost } = require('../../transport/answer-evidence.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
@@ -34,9 +32,9 @@ const contentOf = (options) => (options.contentBase64 !== undefined ? { contentB
 // (writeOwnedWebResource). The page manifest is first compared with its PUBLISHED copy, and written again only where that copy is not the content the run
 // would write (persistPageManifest, `comparesPublished`): live, a manifest created and never published - each of its publishes refused - was read back
 // with that content by the run that followed (the build's own retry), and kept, its record cleared. So its stop says so, and does not promise a write.
-function unconfirmedWebResource(error, { name, recorded, inSolution, comparesPublished = false }) {
+function unconfirmedWebResource(error, { name, recorded, inSolution, comparesPublished = false, ownUpdate = false }) {
   const solution = inSolution === true ? 'added it to the solution' : `could not add it to the solution (${(inSolution && inSolution.message) || inSolution}; a run again adds it)`;
-  const nextRun = comparesPublished
+  const nextRun = ownUpdate ? 'with --publish it writes the content again by that id, publishes it and reads it back, unless somebody changed the web resource meanwhile' : comparesPublished
     ? 'it reads the published copy and keeps it if it already holds the content that build would write; otherwise it writes the content again by that id, publishes it and reads it back (the call the message names is made for you)'
     : 'it writes the content again by that id, publishes it and reads it back (the call the message names is made for you)';
   const remedy = recorded
@@ -54,11 +52,11 @@ function unconfirmedWebResource(error, { name, recorded, inSolution, comparesPub
 // Records a row the SDK wrote and could not confirm, puts it in the solution, and answers the error to stop the step with (unconfirmedWebResource).
 // The record is written FIRST: it is local, and it is what the next run needs whatever happens to the add. `comparesPublished` is the page manifest's:
 // the next run compares it with its published copy before it writes it again (see unconfirmedWebResource).
-async function keepUnconfirmedWebResource(error, { name, unconfirmed, addToSolution, comparesPublished = false }) {
+async function keepUnconfirmedWebResource(error, { name, unconfirmed, addToSolution, comparesPublished = false, ownUpdate = false }) {
   const recorded = unconfirmed.note(name, error.id);
   let inSolution = true;
   try { await addToSolution(error.id); } catch (e) { inSolution = e; }
-  return unconfirmedWebResource(error, { name, recorded, inSolution, comparesPublished });
+  return unconfirmedWebResource(error, { name, recorded, inSolution, comparesPublished, ownUpdate });
 }
 
 // A receipt authorizes only its original id, never a different row that came to hold the same name after it. This check costs nothing
@@ -80,12 +78,14 @@ async function checkRecordedWebResourceName(provision, name, id) {
   throw Object.assign(refusal(`Web resource '${name}' was recorded as ${id}, but that id now reads as ${row && typeof row.name === 'string' ? `'${row.name}'` : 'a row with no verifiable name'}. Refusing to overwrite it; inspect the row and resolve the local recovery record before rebuilding.`), { code: 'WEB_RESOURCE_IDENTITY_CONFLICT' });
 }
 
+const joinSolution = (provision, sol) => (componentId) => provision.addSolutionComponent({ componentId, componentType: COMPONENT_TYPE.webResource, solutionUniqueName: sol.uniqueName });
+
 // Write a web resource the build OWNS by name - the spec's, or the generated app icon - and add it to the solution: create it, or, when an earlier run
 // of this build wrote it and could not confirm its publication (`recordedId`, from the record), write its content again by that id, which publishes and
 // verifies it again. The entry is cleared only once that write verified and the row is in the solution. A row that is gone by then (404) is created as on
 // a first build. Answers the row's id. A web resource of that name that the record does not hold is the caller's to reuse untouched, as before.
 async function writeOwnedWebResource(provision, unconfirmed, sol, options, recordedId) {
-  const addToSolution = (componentId) => provision.addSolutionComponent({ componentId, componentType: COMPONENT_TYPE.webResource, solutionUniqueName: sol.uniqueName });
+  const addToSolution = joinSolution(provision, sol);
   if (recordedId) {
     await checkRecordedWebResourceName(provision, options.name, recordedId);
     let gone = false;
@@ -119,20 +119,25 @@ async function writeOwnedWebResource(provision, unconfirmed, sol, options, recor
 
 // Gives a web resource a build of this app made (written-web-resources.js) the spec's content, by its id: the SDK saves it, publishes it and reads it back. Answers
 // null, or the error of a save that Dataverse refused: nothing was written then, and the build goes on with the web resource as it is, as it does with one it may
-// not write. A write whose publication, or whose answer, is not known is recorded as such, so that the next run writes it again by this id.
-async function updateOwnWebResource(provision, unconfirmed, sol, options, id) {
+// not write. What is sent is kept in that record before it is sent (`written`, `content`: what the web resource holds). A write whose publication, or whose answer,
+// is not known leaves it there, and no receipt in the record of unconfirmed web resources: that one has the next run write by the id alone, which is right for a
+// create nobody else has seen, while here somebody can have changed the web resource since. The next run judges it again (own-web-resource.js).
+async function updateOwnWebResource(provision, written, sol, options, { id, content, sent }) {
+  written.keep(options.name, id, content, sent);
   try {
     await provision.updateWebResource(id, contentOf(options));
+    written.keep(options.name, id, sent);
     return null;
   } catch (e) {
     if (isUnconfirmedWrite(e)) {
-      const addToSolution = (componentId) => provision.addSolutionComponent({ componentId, componentType: COMPONENT_TYPE.webResource, solutionUniqueName: sol.uniqueName });
-      throw await keepUnconfirmedWebResource(e, { name: options.name, unconfirmed, addToSolution });
+      throw await keepUnconfirmedWebResource(e, { name: options.name, unconfirmed: { note: () => true }, addToSolution: joinSolution(provision, sol), ownUpdate: true });
     }
     const status = Number(e && e.statusCode) || 0;
     // Not 401, 408 and 429: those are the run's (a sign-in that lapsed, a service that is busy), not this web resource's.
-    if (status >= 400 && status < 500 && ![401, 408, 429].includes(status)) return e;
-    if (status >= 500 || causeChain(e).some(writeAnswerLost)) unconfirmed.note(options.name, id);
+    if (status >= 400 && status < 500 && ![401, 408, 429].includes(status)) {
+      written.keep(options.name, id, content);
+      return e;
+    }
     throw e;
   }
 }

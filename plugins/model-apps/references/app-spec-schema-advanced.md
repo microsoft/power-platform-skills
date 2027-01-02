@@ -49,6 +49,8 @@ Reference from a column via `"globalChoice": "new_priority"` (built before the c
   - the workspace has no record that a build of this app made it (another maker's, one built from another
     workspace, or one built before this was recorded): `reconcile: "declared"` with its approval once, or
     `external: true` for a shared one. After one approved build, later edits are applied without either.
+  A build whose update was interrupted, or not confirmed as published, stops; the next one with `--publish` finishes
+  it, unless somebody changed the web resource meanwhile: then it is left as it is, as above.
   The build never deletes it, and do not delete it yourself to change it: Dataverse refuses that while a command
   or a form handler uses it. Only the content is written: a new `displayName`, `description` or `type` is not.
   Verify fails its `web-resource` check while the deployed content differs (an `external` entry is checked only

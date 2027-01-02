@@ -36,7 +36,7 @@ const spec = (webResources) => ({
 // The real bundle over the stateful fake of helpers/fake-app-build-org.js: a web resource has a saved and a published layer, and a plain read
 // of it answers the published one. Only the web-resources phase runs.
 function scenario() {
-  const org = createFakeBuildOrg({ entities: {} });
+  const org = createFakeBuildOrg({ entities: {}, emptyContentAsNull: true, savedContentRead: true });
   // What uses a web resource: a form, whose library it is. An approval to take it over names this.
   org.intercept((c) => c.path.startsWith('/RetrieveDependentComponents('), () => ({ status: 200, headers: {}, body: { value: [{ dependentcomponenttype: 60, dependentcomponentobjectid: '33333333-0000-4000-8000-000000000001' }] } }));
   const dir = tempDir();
@@ -58,7 +58,7 @@ function scenario() {
     at.version = org.resources.version = (org.resources.version || 9000) + 1;
     if (!saved) Object.assign(at, { publishedContent: at.content, publishedVersion: at.version });
   };
-  const verify = async (built) => verifySpec({ webResources: built.webResources }, { ...reader({}), webResource: async (name) => { const at = row(name); return at ? { id: at.webresourceid, content: at.publishedContent } : null; } }, { appDir: dir });
+  const verify = async (built) => verifySpec({ webResources: built.webResources }, { ...reader({}), webResource: async (name) => { const at = row(name); return at ? { id: at.webresourceid, content: at.publishedContent === '' ? null : at.publishedContent } : null; } }, { appDir: dir });
   return { org, dir, build, row, edit, verify };
 }
 
@@ -150,7 +150,7 @@ test('one this workspace has no record of is never written and costs no request;
   }
 });
 
-test('a refused write leaves it as it is and the build goes on; one whose publish is refused stops as it does for a new one, and the next build finishes it', async () => {
+test('a refused write leaves it as it is and the build goes on; one whose publish is refused stops, and the next build finishes it', async () => {
   const s = scenario();
   await s.build(script(OLD_CODE));
   let refuse = (c) => c.method === 'PATCH';
@@ -168,6 +168,86 @@ test('a refused write leaves it as it is and the build goes on; one whose publis
   assert.equal((await s.verify(script(NEW_CODE))).ok, true);
   const later = await s.build(script(OLD_CODE));
   assert.deepEqual([later.warnings, (await s.verify(script(OLD_CODE))).ok], [[], true]);
+});
+
+// An update that was interrupted, then the next build: it finishes what the interrupted one left, with --publish, and keeps whatever somebody did in between.
+const INTERRUPTED = {
+  'answered 502, not applied': (s, c) => (c.method === 'PATCH' ? { status: 502, headers: {}, body: null } : undefined),
+  'answered 502, applied': (s, c) => { if (c.method !== 'PATCH') return undefined; s.edit(SCRIPT, NEW_CODE, { saved: true }); return { status: 502, headers: {}, body: null }; },
+  'saved, its publish refused': (s, c) => (c.path === '/PublishXml' ? { status: 403, headers: {}, body: { error: { code: '0x80040220', message: 'missing prvPublishCustomization privilege' } } } : undefined),
+};
+for (const [how, answer] of Object.entries(INTERRUPTED)) {
+  for (const [who, then, left] of [
+    ['nobody changed it since', () => undefined, null],
+    ['a colleague published a change since', (s) => s.edit(SCRIPT, 'theirs();'), /somebody changed it since/],
+    ['a colleague saved a change since', (s) => s.edit(SCRIPT, 'draft();', { saved: true }), /it holds a saved change that is not published/],
+    ['a colleague gave it another name since, saved', (s) => { s.edit(SCRIPT, Buffer.from(s.row(SCRIPT).content, 'base64').toString(), { saved: true }); s.row(SCRIPT).displayname = 'Theirs'; }, /it holds a saved change that is not published/],
+  ]) {
+    test(`an update ${how}; ${who}: the next build ${left ? 'keeps that and names it' : 'finishes it'}, and writes nothing without --publish`, async () => {
+      const s = scenario();
+      await s.build(script(OLD_CODE));
+      let once = true;
+      let response;
+      s.org.intercept((c) => once && (response = answer(s, c)) !== undefined, () => { once = false; return response; });
+      await assert.rejects(s.build(script(NEW_CODE)));
+      then(s);
+      const before = { ...s.row(SCRIPT) };
+      // A later edit of the App Spec changes nothing of this, nor does an emptied file.
+      const quiet = await s.build(script(NEW_CODE), { publish: false });
+      const empty = await s.build(script(''));
+      assert.deepEqual([quiet.writes, empty.writes, s.row(SCRIPT)], [[], [], before]);
+      assert.equal(quiet.warnings.length + empty.warnings.length, 2);
+      const next = await s.build(script(`${NEW_CODE} // v3`));
+      if (left) {
+        assert.deepEqual([next.writes, s.row(SCRIPT)], [[], before]);
+        assert.equal(next.warnings.length, 1);
+        assert.match(next.warnings[0], left);
+        return;
+      }
+      assert.deepEqual([next.warnings, (await s.verify(script(`${NEW_CODE} // v3`))).ok], [[], true]);
+      await s.build(script(OLD_CODE));
+      assert.equal((await s.verify(script(OLD_CODE))).ok, true, 'and a later edit is applied as ever');
+    });
+  }
+}
+
+test('an update that was published although its answer was lost is that build\'s own content', async () => {
+  const s = scenario();
+  await s.build(script(OLD_CODE));
+  let once = true;
+  s.org.intercept((c) => once && c.method === 'PATCH', () => { once = false; s.edit(SCRIPT, NEW_CODE); return { status: 502, headers: {}, body: null }; });
+  await assert.rejects(s.build(script(NEW_CODE)));
+  const next = await s.build(script(`${NEW_CODE} // v3`));
+  assert.deepEqual([next.warnings, (await s.verify(script(`${NEW_CODE} // v3`))).ok], [[], true]);
+});
+
+test('the approval a warning names is the one the next build asks for, also where the workspace has a binding of the web resource', async () => {
+  for (const bound of [false, true]) {
+    const s = scenario();
+    const managed = { recordApplied: () => undefined, lookup: (kind, key) => (bound && kind === 'web-resource' && key === SCRIPT ? { id: s.row(SCRIPT).webresourceid, intentSha256: 'what a declared build last gave it', origin: 'adopted' } : null) };
+    await s.build(script(OLD_CODE));
+    s.edit(SCRIPT, 'theirs();');
+    const kept = await s.build(script(NEW_CODE), { managedArtifacts: managed });
+    const [, approval] = /--authorize (\w+):webresource:/.exec(kept.warnings[0]);
+    assert.equal(approval, bound ? 'overwrite' : 'adopt');
+    const named = { [approval === 'adopt' ? 'authorizedWebResourceAdoption' : 'authorizedWebResourceOverwrite']: new Set([SCRIPT]) };
+    await s.build(inSpec(script(NEW_CODE)), { ...named, managedArtifacts: managed });
+    assert.equal((await s.verify(script(NEW_CODE))).ok, true);
+  }
+});
+
+test('an emptied web resource, whose content Dataverse answers as null, is compared: verify passes, and a later edit is applied', async () => {
+  const s = scenario();
+  await s.build(script(OLD_CODE));
+  await s.build(inSpec(script('')), { ...approved, allowDestructive: true });
+  assert.equal(s.row(SCRIPT).publishedContent, '');
+  assert.equal((await s.verify(script(''))).ok, true);
+  const again = await s.build(script(''));
+  assert.deepEqual([again.writes, again.warnings, again.skips], [[], [], [`web resource ${SCRIPT} (exists — reuse)`]]);
+  const later = await s.build(script(NEW_CODE));
+  assert.deepEqual([later.warnings, (await s.verify(script(NEW_CODE))).ok], [[], true]);
+  const unread = await verifySpec({ webResources: script(NEW_CODE).webResources }, { ...reader({}), webResource: async () => ({ id: 'wr-1' }) });
+  assert.match(unread.unverified[0], /the environment answered no content/, 'an answer without the property says nothing');
 });
 
 test('a write whose answer was lost is written again by the next build, not taken for somebody\'s change', async () => {

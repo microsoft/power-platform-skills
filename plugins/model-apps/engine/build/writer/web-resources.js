@@ -7,7 +7,8 @@ const { isDeclaredWebResource, webResourceReads, readWebResourceDependents, plan
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { createWebResourceContent } = require('../../features/web-resources/web-resource-content.js');
-const { contentHashOf } = require('../../features/web-resources/web-resource-bytes.js');
+const { contentHashOf } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../features/web-resources/web-resource-bytes.js'));
+const { lookupBinding } = require('../../contract/declared-reconcile.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { keepRowOf, updateOwnWebResource, writeOwnedWebResource } = require('./web-resource-writes.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
@@ -104,19 +105,21 @@ async function webResourcesPhase(callInputs, attemptState) {
           const { judgeOwnWebResource, leftAsItIs } = require('../../features/web-resources/own-web-resource.js'); // only where there is a difference to judge
           const id = existing[0].webresourceid;
           const options = webResourceOpts(wr, opts.appDir);
-          const judged = await judgeOwnWebResource({ webResource: wr, options, id, held: written.of(wr.name), publish, reads: webResourceReads(requestClientOf(provision)) });
+          const held = written.of(wr.name);
+          const judged = await judgeOwnWebResource({ webResource: wr, options, id, live: existing[0].content, held, publish, reads: webResourceReads(requestClientOf(provision)) });
           let why = judged.why;
           if (judged.write) {
             await runner.run('web-resources', `web resource ${wr.name} (${wr.type || 'js'}) (content updated from the App Spec)`, async () => {
-              const refused = await updateOwnWebResource(provision, unconfirmedWebResources, sol, options, id);
-              if (!refused) { written.keep(wr.name, id, contentHashOf(options)); return undefined; }
+              const refused = await updateOwnWebResource(provision, written, sol, options, { id, content: judged.holds, sent: contentHashOf(options) });
+              if (!refused) return undefined;
               why = { code: 'write-refused', message: `Dataverse refused the new content (${refused.message})` };
               return 'refused, left as it is';
             });
           } else {
             runner.skip('web-resources', `web resource ${wr.name} (exists \u2014 reuse${why ? '; its deployed content differs from the App Spec\'s and is left as it is' : ''})`);
           }
-          if (why && typeof opts.warn === 'function') opts.warn(leftAsItIs(wr.name, why));
+          // One the spec declared before has a binding, and a change of somebody else's is then approved as an overwrite, not as taking it over.
+          if (why && typeof opts.warn === 'function') opts.warn(leftAsItIs(wr.name, why, await lookupBinding(featureCtx, 'web-resource', wr.name.toLowerCase()) ? 'overwrite' : 'adopt'));
         } else if (compared && compared.state === 'unknown') {
           runner.skip('web-resources', `web resource ${wr.name} (exists \u2014 reuse; its content was not compared: ${compared.reason})`);
         } else {

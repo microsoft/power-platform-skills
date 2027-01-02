@@ -5,13 +5,17 @@
 //
 // One small file per environment, solution and app: `<workspace>/written-web-resources/<sha256>.json`,
 //   { "version": 1, "environment": "<fingerprint>", "webResources": { "contoso_/scripts/form.js": { "id": "<row id>", "content": "<hash of the deployed bytes>" } } }
+// `sent`, beside `content`, only while an update of it is open: the hash of the content that was sent, kept before it is. A build whose write was interrupted leaves
+// it, and the next one can tell what that write left, saved or published, from somebody's own change.
 // A file that is missing, does not read back whole or is another environment's or app's names nothing, and one that cannot be written is not written: the web
 // resource is then left as it is, and the build says how to go on.
 const { sha256Of } = require('./hashing.js');
 const { createPageOwnershipRecords } = require('./page-ownership-records.js');
 
 const DIRECTORY = 'written-web-resources';
-const isWhole = (held) => held !== null && typeof held === 'object' && typeof held.id === 'string' && typeof held.content === 'string';
+const isWhole = (held) => held !== null && typeof held === 'object' && typeof held.id === 'string' && typeof held.content === 'string'
+  && (held.sent === undefined || typeof held.sent === 'string');
+const entryOf = ({ id, content, sent }) => ({ id, content, ...(sent === undefined ? {} : { sent }) });
 
 function openWrittenWebResources(ports, { workspaceDir, environment, solution, app }) {
   const { files } = ports;
@@ -36,16 +40,16 @@ function openWrittenWebResources(ports, { workspaceDir, environment, solution, a
       if (!stat || !stat.isFile() || stat.nlink !== 1) return known;
       const record = JSON.parse(files.readText(at.file));
       if (record.version !== 1 || record.environment !== at.fingerprint) return known;
-      for (const [name, held] of Object.entries(record.webResources)) if (isWhole(held)) known.set(keyOf(name), { id: held.id, content: held.content });
+      for (const [name, held] of Object.entries(record.webResources)) if (isWhole(held)) known.set(keyOf(name), entryOf(held));
     } catch { known = new Map(); }
     return known;
   };
   return {
-    /** What a build last gave the web resource of this name: { id, content }, or null. */
+    /** What a build last gave the web resource of this name: { id, content, sent? }, or null. */
     of: (name) => load().get(keyOf(name)) || null,
-    /** A build gave it this content. */
-    keep(name, id, content) {
-      load().set(keyOf(name), { id: String(id).toLowerCase(), content });
+    /** A build gave it this content, and is about to send it `sent`, when that is given. */
+    keep(name, id, content, sent) {
+      load().set(keyOf(name), entryOf({ id: String(id).toLowerCase(), content, sent }));
       try {
         const at = place(true);
         const webResources = Object.fromEntries([...known].sort(([a], [b]) => (a < b ? -1 : 1)));

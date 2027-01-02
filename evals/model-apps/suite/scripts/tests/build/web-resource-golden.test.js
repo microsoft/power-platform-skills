@@ -13,6 +13,7 @@ const SORTED_TESTS_DIR = require('node:path').resolve(__dirname, '..'); // scrip
 // Two answers were re-recorded on purpose when the lookup by name started refusing a row that names another web resource (it was
 // dropped, so an answer of only such rows read as "absent" and the plan created a second resource): 'by name' and 'by name another
 // case only' now answer `unreadable` and plan no create. Every other vector, and every request line, is the one recorded before.
+// The comparisons with a deployed content of null were re-recorded on purpose too: null is how Dataverse answers an emptied web resource, so it is compared as empty.
 
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const test = require('node:test');

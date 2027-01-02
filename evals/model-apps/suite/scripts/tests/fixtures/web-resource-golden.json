@@ -52,8 +52,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -102,8 +101,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "same"
      }
     },
     {
@@ -146,8 +144,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -190,8 +187,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -234,8 +230,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -279,8 +274,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "same"
      }
     },
     {
@@ -329,8 +323,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -373,8 +366,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -423,8 +415,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -461,8 +452,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -505,8 +495,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -549,8 +538,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -593,8 +581,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -637,8 +624,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -681,8 +667,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -731,8 +716,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "same"
      }
     },
     {
@@ -769,8 +753,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -817,7 +800,7 @@
      "deployed": null,
      "answer": {
       "state": "unknown",
-      "reason": "the environment answered no content"
+      "reason": "the spec's content could not be read (contentPath \"scripts/missing.js\": does not exist or is not a file)"
      }
     },
     {
@@ -857,7 +840,7 @@
      "deployed": null,
      "answer": {
       "state": "unknown",
-      "reason": "the environment answered no content"
+      "reason": "the spec's content could not be read (contentPath \"../outside.js\": must be an app-folder-confined relative path (no parent escape, rooted or drive path, or alternate stream))"
      }
     },
     {
@@ -897,7 +880,7 @@
      "deployed": null,
      "answer": {
       "state": "unknown",
-      "reason": "the environment answered no content"
+      "reason": "the spec's content could not be read (contentPath \"/etc/passwd\": must be an app-folder-confined relative path (no parent escape, rooted or drive path, or alternate stream))"
      }
     },
     {
@@ -937,7 +920,7 @@
      "deployed": null,
      "answer": {
       "state": "unknown",
-      "reason": "the environment answered no content"
+      "reason": "the spec's content could not be read (contentPath \"scripts\": does not exist or is not a file)"
      }
     },
     {
@@ -984,7 +967,7 @@
      "deployed": null,
      "answer": {
       "state": "unknown",
-      "reason": "the environment answered no content"
+      "reason": "the spec's content could not be read (contentPath \"scripts/gone.js\": ENOENT: the read of the source file failed)"
      }
     },
     {
@@ -1024,7 +1007,7 @@
      "deployed": null,
      "answer": {
       "state": "unknown",
-      "reason": "the environment answered no content"
+      "reason": "the spec's content could not be read (contentPath \"scripts/dir.js\": EISDIR: the read of the source file failed)"
      }
     },
     {
@@ -1064,7 +1047,7 @@
      "deployed": null,
      "answer": {
       "state": "unknown",
-      "reason": "the environment answered no content"
+      "reason": "the spec's content could not be read (contentPath \"scripts/locked.js\": EACCES: the read of the source file failed)"
      }
     },
     {
@@ -1104,7 +1087,7 @@
      "deployed": null,
      "answer": {
       "state": "unknown",
-      "reason": "the environment answered no content"
+      "reason": "the spec's content could not be read (contentPath \"scripts/missing.js\": does not exist or is not a file)"
      }
     },
     {
@@ -1249,8 +1232,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "same"
      }
     },
     {
@@ -1395,8 +1377,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -1541,8 +1522,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -1687,8 +1667,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -1833,8 +1812,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -1979,8 +1957,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -2125,8 +2102,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -2271,8 +2247,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -2417,8 +2392,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -2563,8 +2537,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -2709,8 +2682,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -2855,8 +2827,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -3001,8 +2972,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -3147,8 +3117,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -3293,8 +3262,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "same"
      }
     },
     {
@@ -3439,8 +3407,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -3585,8 +3552,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -3731,8 +3697,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "differs"
      }
     },
     {
@@ -3877,8 +3842,7 @@
     {
      "deployed": null,
      "answer": {
-      "state": "unknown",
-      "reason": "the environment answered no content"
+      "state": "same"
      }
     },
     {

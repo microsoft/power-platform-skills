@@ -45,7 +45,7 @@ const ID_FIELD = { savedqueries: 'savedqueryid', savedqueryvisualizations: 'save
 const entitiesOf = (body) => [...String(body.ParameterXml).matchAll(/<entity>([^<]+)<\/entity>/g)].map((m) => m[1]);
 const namesApp = (body) => /<appmodule>/.test(String(body.ParameterXml));
 
-function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview' }, heldTables = {}, publishBumpsVersion = true, contentReadsDisplace = false, emptyContentAsNull = false } = {}) {
+function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview' }, heldTables = {}, publishBumpsVersion = true, contentReadsDisplace = false, emptyContentAsNull = false, savedContentRead = false } = {}) {
   const fake = createFakeDataverse({ entities, solution, publishBumpsVersion, heldTables });
   const calls = [];
   const components = [];
@@ -97,6 +97,7 @@ function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview'
         const row = resources.get(id.toLowerCase());
         if (row) {
           row.publishedContent = row.content;
+          row.publishedDisplayname = row.displayname;
           row.version = nextResourceVersion();
           row.publishedVersion = row.version;
         }
@@ -132,7 +133,7 @@ function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview'
     // the resource's own publish the same one). A read without `content` never moves either.
     let m;
     const tag = (n) => `W/"${n}"`;
-    const publishedRow = ({ publishedContent, version, publishedVersion, ...row }) => ({ ...row, content: publishedContent });
+    const publishedRow = ({ publishedContent, publishedDisplayname, version, publishedVersion, ...row }) => ({ ...row, ...('displayname' in row ? { displayname: publishedDisplayname } : {}), content: publishedContent });
     if (method === 'POST' && /^\/webresourceset(\?|$)/.test(p)) {
       // A name is unique in an environment: a second create of one is refused, whatever layer the first is in (the SDK says so of its own create; the
       // platform's exact code for it is not measured).
@@ -162,7 +163,8 @@ function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview'
     //   GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype
     //   -> { "@odata.etag": "W/\"5003\"", "webresourceid": "<id>", "name": "…", "webresourcetype": 3 }
     // A row that is not there — or, for a plain read, has no published layer — is the documented 404 (0x80040217). The unpublished read of
-    // `content` answers the PUBLISHED bytes while a saved edit is pending (measured). `contentReadsDisplace`: a read that selects `content`
+    // `content` answers the PUBLISHED bytes while a saved edit is pending (measured); `savedContentRead`: it answers the saved ones, as it did in every later
+    // measurement, by id. `contentReadsDisplace`: a read that selects `content`
     // of a row holding a saved edit moves its version and replaces the edit with a stale copy, which the next publish makes live (measured
     // on the platform; off unless a test asks, as the read is not deterministic there).
     if (method === 'GET' && (m = /^\/webresourceset\(([0-9a-f-]{36})\)(\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\))?\?\$select=([a-z,]+)$/i.exec(p))) {
@@ -174,7 +176,7 @@ function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview'
         row.content = row.publishedContent;
         row.version = nextResourceVersion();
       }
-      const layer = saved ? { ...row, content: row.publishedContent } : publishedRow(row);
+      const layer = saved ? { ...row, content: savedContentRead ? row.content : row.publishedContent } : publishedRow(row);
       const token = tag(saved ? row.version : row.publishedVersion);
       const out = { '@odata.etag': token, webresourceid: row.webresourceid };
       for (const c of columns) if (c in layer) out[c] = c === 'content' ? nullable(layer.content) : layer[c];

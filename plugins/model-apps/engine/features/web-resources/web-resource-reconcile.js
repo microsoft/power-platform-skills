@@ -43,7 +43,7 @@
 
 const { decodeBase64 } = require('../../support/base64.js');
 const { bytesView, bytesEqual } = require('../../support/bytes.js');
-const { wantedBytes, bytesSha } = require('./web-resource-bytes.js');
+const { wantedBytes, bytesSha } = require('../../support/lazy-functions.js').lazyFunctions(() => require('./web-resource-bytes.js'));
 const { odataFilterLiteral, sameODataString } = require('../../contract/odata.js');
 const { collectionRows } = require('../../managed/app-components.js');
 const { runManagedCreate } = require('../../managed/create.js');
@@ -130,7 +130,20 @@ function webResourceReads(client) {
       if (typeof a.body.content !== 'string') return { state: 'unreadable' };
       return { state: 'present', content: a.body.content };
     },
-        plain: (id) => rowAt(id, `/webresourceset(${id})?$select=webresourceid,name,webresourcetype`),
+    // What a saved change can be in: the content and the two texts, of the saved layer and of the published one. Only for a row this build has to read its own interrupted
+    // write in, since a read of the content can replace a saved change (planWebResourceUpdate): { saved: [content, displayname, description], published: [...] }, or null.
+    async layers(id) {
+      const one = async (path) => {
+        const a = await answerOf(`${path}?$select=webresourceid,content,displayname,description`);
+        const b = a.state === 'ok' && normalizeGuid(a.body.webresourceid) === normalizeGuid(id) ? a.body : {};
+        const content = b.content === null ? '' : b.content;
+        return typeof content === 'string' ? [content, b.displayname, b.description] : null;
+      };
+      const saved = await one(`/webresourceset(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`);
+      const published = saved && await one(`/webresourceset(${id})`);
+      return published && { saved, published };
+    },
+    plain: (id) => rowAt(id, `/webresourceset(${id})?$select=webresourceid,name,webresourcetype`),
     async byName(name) {
       let rows;
       try {
