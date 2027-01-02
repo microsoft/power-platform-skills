@@ -84,11 +84,11 @@ const take = portsOnUse('createAuthorizationKeys', host, HOST);
 // A web resource's approvals are typed too and kept in Sets of their own (opts.authorizedWebResourceAdoption,
 // opts.authorizedWebResourceOverwrite): its name may hold '/', so `contoso_case/script` can be both a view's id and a web resource's
 // name, and no view, chart or untyped key ever approves a web resource.
-// and to the unpublished changes of ONE form, dashboard, view or chart going live with this build (engine/build/writer/unpublished-forms.js, others-work.js):
-//   publish:form:<form id>              kept with the adoptions under a family of its own, `unpublished`, so it adopts nothing; the spec need not name
-//   publish:dashboard:<dashboard id>    the row, and the id is the one the stop printed. A view or chart the spec does name takes
-//   publish:view:<view id>              adopt:view:<table>/<name> or adopt:chart:<table>/<name>, which lets the build change it too
-//   publish:chart:<chart id>
+// and to the unpublished changes of ONE form, dashboard, view or chart going live with this build (engine/build/writer/others-work.js):
+//   publish:form:<form id>@<version>            kept with the adoptions under a family of its own, `unpublished`, so it adopts nothing; the spec need not
+//   publish:dashboard:<dashboard id>@<version>  name the row. Id and version are the ones the stop printed: the approval is for the changes it
+//   publish:view:<view id>@<version>            showed, and a later save of the row is another version (`versionnumber`)
+//   publish:chart:<chart id>@<version>
 // and to the maker's acceptance of ONE managed publish whose answer was lost and that no fresh read can settle:
 //   publication-risk:table:<table>/<dispatch>    accepting that the lost publish <dispatch> of the table may still complete
 //   publication-risk:dashboard:<id>/<dispatch>  (managed-bindings.js acceptUncertainPublication); the same for a dashboard
@@ -210,8 +210,8 @@ function authorizationKeys(argv, spec) {
   for (const ch of (spec && Array.isArray(spec.charts) ? spec.charts : [])) {
     if (isDeclaredChart(ch)) { const { intent } = compileChartIntent(ch); if (intent) declared.chart.add(intent.key); }
   }
-  // A view or chart that is not declared takes one approval too: to change it, or publish its table, although it is another maker's or holds another maker's
-  // unpublished change (engine/build/writer/others-work.js). Only the typed form, and only adopt: `<table>/<name>`, as a declared one's key is.
+  // A view or chart that is not declared takes one approval too: to change it although it is another maker's (engine/build/writer/others-work.js). Only the typed form, and only adopt:
+  // `<table>/<name>`, as a declared one's key is.
   const plain = { view: new Set(), chart: new Set() };
   for (const [family, list] of [['view', spec && spec.views], ['chart', spec && spec.charts]]) {
     for (const item of (Array.isArray(list) ? list : [])) if (item && typeof item.entity === 'string' && typeof item.name === 'string') plain[family].add(`${lower(item.entity)}/${item.name}`);
@@ -267,13 +267,13 @@ function authorizationKeys(argv, spec) {
       else problems.push(`'${key}' is not publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch> (give the whole approval the stop printed: it names the lost publish it accepts)`);
       continue;
     }
-    // publish:form:<id> | publish:dashboard:<id> | publish:view:<id> | publish:chart:<id> - the unpublished changes of a row the spec need not name may go live with this build
-    // (engine/build/writer/unpublished-forms.js, others-work.js). By its id, as the stop printed it: a new name can be the very change.
+    // publish:form:<id>@<version> | publish:dashboard:... | publish:view:... | publish:chart:... - the unpublished changes of a row the spec need not name may go live with this build
+    // (engine/build/writer/others-work.js). By its id, as the stop printed it: a new name can be the very change. And by its version: the changes the stop showed, not a later save.
     const pending = /^publish:(form|dashboard|view|chart):(.*)$/.exec(String(key));
     if (pending) {
-      const id = lower(pending[2]).replace(/^\{|\}$/g, '');
-      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) adopt.add(approvalKey('unpublished', id));
-      else problems.push(`'${key}' is not publish:${pending[1]}:<${pending[1]} id> (give the whole approval the stop printed)`);
+      const row = /^\{?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\}?@(\d{1,20})$/.exec(lower(pending[2]));
+      if (row) adopt.add(approvalKey('unpublished', `${row[1]}@${row[2]}`));
+      else problems.push(`'${key}' is not publish:${pending[1]}:<${pending[1]} id>@<version> (give the whole approval the stop printed: it names the changes it was shown for)`);
       continue;
     }
     // adopt:webresource:new_/scripts/case.js | overwrite:webresource:new_casebanner - a declared web resource, by its whole name (any case).
@@ -387,7 +387,7 @@ function authorizationKeys(argv, spec) {
     }
     // dateTimeBehavior:new_ticket.new_due | isSecured:new_ticket.new_salary | tableFlags:new_ticket
     const m = /^(dateTimeBehavior|isSecured):([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)$|^(tableFlags):([A-Za-z0-9_]+)$/.exec(String(key));
-    if (!m) { problems.push(`'${key}' is not dateTimeBehavior:<table>.<column>, isSecured:<table>.<column> or tableFlags:<table> (nor adopt:view:<table>/<name>, overwrite:view:<table>/<name>, the same for chart:, adopt:form:<table>/<form type>/<name>, overwrite:form:<table>/<form type>/<name>, adopt:dashboard:<key>, overwrite:dashboard:<key>, overwrite:dashboard:<key>/<tile>, adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>, overwrite:quickfind:<table>, adopt:webresource:<name>, overwrite:webresource:<name>, publish:form:<form id>, publish:dashboard:<dashboard id>, publish:view:<view id>, publish:chart:<chart id>, publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch>)`); continue; }
+    if (!m) { problems.push(`'${key}' is not dateTimeBehavior:<table>.<column>, isSecured:<table>.<column> or tableFlags:<table> (nor adopt:view:<table>/<name>, overwrite:view:<table>/<name>, the same for chart:, adopt:form:<table>/<form type>/<name>, overwrite:form:<table>/<form type>/<name>, adopt:dashboard:<key>, overwrite:dashboard:<key>, overwrite:dashboard:<key>/<tile>, adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>, overwrite:quickfind:<table>, adopt:webresource:<name>, overwrite:webresource:<name>, publish:form:<form id>@<version>, publish:dashboard:<dashboard id>@<version>, publish:view:<view id>@<version>, publish:chart:<chart id>@<version>, publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch>)`); continue; }
     const kind = m[1] || m[4];
     const table = lower(m[2] || m[5]);
     const entity = ((spec && spec.entities) || []).find((e) => lower(e && e.schemaName) === table);

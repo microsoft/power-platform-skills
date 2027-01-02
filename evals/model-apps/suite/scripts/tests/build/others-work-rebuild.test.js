@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { measure } = require('../helpers/memory-budget.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
-const { writtenTables } = require('../../../../../../plugins/model-apps/engine/build/writer/others-work.js');
+
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const OTHER = '99999999-9999-4999-8999-999999999999';
@@ -34,10 +34,10 @@ const SETS = { view: 'savedqueries', chart: 'savedqueryvisualizations' };
  * `seed(edit)` changes the app before the colleague's build.
  * `drafts` also gets `edit.make(kind, name)`: a copy of the spec's row under another name, published. `answer(request, org, at)` answers for the service in the measured run.
  */
-async function rebuild(after, { first = specOf(), drafts = null, colleague = null, theirFlags = [], change = () => {}, more = [], seed = null, tableMade = '2019-06-01T00:00:00Z', by = OTHER, answer = () => undefined } = {}) {
-  const command = (spec, flags, workspace = 'workspace') => (run) => {
+async function rebuild(after, { first = specOf(), drafts = null, colleague = null, theirFlags = [], change = () => {}, more = [], seed = null, tableMade = '2019-06-01T00:00:00Z', by = OTHER, publish = true, translate = null, answer = () => undefined } = {}) {
+  const command = (spec, flags, workspace = 'workspace', publishes = true) => (run) => {
     fs.writeFileSync(path.join(run, 'app', 'app-spec.json'), JSON.stringify(spec));
-    return ['--env', ENV, '--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--workspace', path.join(run, workspace), '--apply', '--publish', ...flags];
+    return ['--env', ENV, '--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--workspace', path.join(run, workspace), '--apply', ...(publishes ? ['--publish'] : []), ...flags];
   };
   let stage = 'first';
   let seeded = false;
@@ -50,6 +50,8 @@ async function rebuild(after, { first = specOf(), drafts = null, colleague = nul
       const { row } = await rowOf(kind, kind === 'view' ? 'Open orders' : 'By city');
       await ask('POST', `/${SETS[kind]}`, kind === 'view' ? { name, returnedtypecode: row.returnedtypecode, querytype: 0, fetchxml: row.fetchxml, layoutxml: row.layoutxml } : { name, primaryentitytypecode: row.primaryentitytypecode, datadescription: row.datadescription, presentationdescription: row.presentationdescription });
     };
+    // What an approval names of a row as it is saved now.
+    edit.key = async (kind, id) => `publish:${kind}:${id}@${(await ask('GET', `/${kind === 'form' ? 'systemforms' : SETS[kind]}(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`)).versionnumber}`;
     edit.form = async (name, patch) => { const { formid } = (await ask('GET', '/systemforms')).value.find((row) => row.name === name); await ask('PATCH', `/systemforms(${formid})`, patch); };
     edit.publish = () => ask('POST', '/PublishXml', { ParameterXml: `<importexportxml><entities><entity>${TABLE}</entity></entities></importexportxml>` });
     return { ask, rowOf, edit };
@@ -60,13 +62,14 @@ async function rebuild(after, { first = specOf(), drafts = null, colleague = nul
   const built = { script: 'build-model-app.js', args: command(first, []) };
   const theirs = colleague && { script: 'build-model-app.js', stops: true, args: (run) => { stage = 'colleague'; return command(colleague, ['--allow-destructive', ...theirFlags], 'colleague')(run); }, setup: built };
   const result = await measure({
-    command: { name: 'others-work', script: 'build-model-app.js', setup: theirs || built, args: command(after, more) },
+    command: { name: 'others-work', script: 'build-model-app.js', setup: theirs || built, args: command(after, more, 'workspace', publish) },
     input: 'small', root: makeTempDir('others-work-'), traceGc: false, closeStdin: true, timeoutMs: 120000,
     prepare: async (run, { org }) => {
       const { ask, rowOf, edit } = editors(org);
       for (const kind of Object.keys(SETS)) for (const name of ['Open orders', 'By city']) { const at = (await ask('GET', `/${SETS[kind]}`)).value.find((row) => row.name === name); if (at) ids[kind] = at[kind === 'view' ? 'savedqueryid' : 'savedqueryvisualizationid']; }
       own = (await ask('GET', '/WhoAmI')).UserId;
       if (drafts) await drafts(edit, edit.publish);
+      if (translate) translate(org);
       stage = 'measured';
     },
     // The code of the stop, as the run's journal closes with it.
@@ -116,7 +119,7 @@ test('a rebuild of an app nobody else touched changes and publishes its view, an
   const healthy = await rebuild(WIDER);
   passes(healthy);
   assert.ok(healthy.views > 0 && healthy.published() > 0);
-  assert.deepEqual(healthy.asked, [`/savedqueries${LAYER}`, `/savedqueryvisualizations${LAYER}`, '/savedqueries(id)/Microsoft.Dynamics.CRM.RetrieveUnpublished()'], 'one read per kind, and one of the view it changes');
+  assert.deepEqual(healthy.asked, [`/savedqueries${LAYER}`, `/savedqueryvisualizations${LAYER}`, '/savedqueries(id)/Microsoft.Dynamics.CRM.RetrieveUnpublished()'], 'one list per kind, and one read of the view it changes');
 });
 
 test('an unchanged rebuild asks nothing about who made a row', async () => {
@@ -127,15 +130,17 @@ test('an unchanged rebuild asks nothing about who made a row', async () => {
 
 for (const [kind, name, patch] of [['view', 'Open orders', sorted], ['chart', 'By city', { description: 'Half a sentence' }]]) {
   test(`a change another account saved on a ${kind} and did not publish stops the rebuild before it is changed or its table published; the approval as printed lets it go on, and so does undoing the change`, async () => {
-    const stopped = await rebuild(WIDER, { drafts: (edit) => edit(kind, name, patch) });
+    const given = ['--authorize', null];
+    const drafts = async (edit) => { given[1] = await edit.key(kind, await edit(kind, name, patch)); };
+    const stopped = await rebuild(WIDER, { drafts });
     assert.equal(stopped.status, 1);
-    assert.match(stopped.said, new RegExp(`another account saved a change and did not publish it: on ${TABLE} ${kind} "${name}"\\. This build publishes ${TABLE}`));
+    assert.match(stopped.said, new RegExp(`another account saved a change and did not publish it: on ${TABLE} ${kind} "${name}"\\. This build would put it live, so it stopped before it wrote anything\\.`));
     assert.doesNotMatch(stopped.error, /another name/, 'the change would be published with its table under any name of the spec');
     assert.equal(stopped.code, 'others-unpublished-work');
     assert.deepEqual([stopped.views, stopped.charts, stopped.published()], [0, 0, 0]);
-    const flags = printedFlags(stopped.error);
-    assert.deepEqual(flags, ['--authorize', `adopt:${kind}:${TABLE}/${name}`]);
-    const approved = await rebuild(WIDER, { drafts: (edit) => edit(kind, name, patch), more: flags });
+    assert.deepEqual(printedFlags(stopped.error), given);
+    assert.deepEqual(stopped.sent.filter((r) => r.method !== 'GET'), []);
+    const approved = await rebuild(WIDER, { drafts, more: given });
     passes(approved);
     assert.ok(approved.published() > 0);
     const undone = await rebuild(WIDER, { drafts: async (edit) => {
@@ -161,32 +166,21 @@ test('what a colleague\'s build saved and did not publish, as the App Spec says 
 
 test('several in one table are one message, each name once, with one line that accepts them all as printed', async () => {
   const two = (more) => specOf({ columns: ['contoso_name', 'contoso_city'], more: { views: [{ entity: TABLE, name: 'Closed orders', columns: ['contoso_name'] }] }, ...more });
-  const drafts = async (edit) => { await edit('view', 'Open orders', sorted); await edit('view', 'Closed orders', sorted); await edit('chart', 'By city', { description: 'Half a sentence' }); };
+  const given = ['--authorize', null, '--authorize', null, '--authorize', null];
+  const drafts = async (edit) => { for (const [at, kind, name, patch] of [[1, 'view', 'Open orders', sorted], [3, 'view', 'Closed orders', sorted], [5, 'chart', 'By city', { description: 'Half a sentence' }]]) given[at] = await edit.key(kind, await edit(kind, name, patch)); };
   const stopped = await rebuild(two(), { first: two(), drafts });
   assert.equal(stopped.code, 'others-unpublished-work');
   const message = stopped.error.slice(stopped.error.indexOf('another account saved'));
   assert.match(message, /on contoso_order view "Closed orders", view "Open orders" and chart "By city"\./);
   for (const name of ['"Closed orders"', '"Open orders"', '"By city"']) assert.equal(message.slice(0, message.indexOf('--authorize')).split(name).length, 2, `${name} once`);
-  const flags = printedFlags(stopped.error);
-  assert.equal(flags.length, 6);
-  passes(await rebuild(two(), { first: two(), drafts, more: flags }));
+  assert.deepEqual(printedFlags(stopped.error).sort(), [...given].sort());
+  passes(await rebuild(two(), { first: two(), drafts, more: given }));
 });
 
-test('a deletion another account did not publish stops the rebuild and offers no approval', async () => {
-  const stopped = await rebuild(WIDER, { change: (row) => { if (row.name === 'Open orders' && 'componentstate' in row) Object.assign(row, { componentstate: 3, _modifiedby_value: OTHER }); } });
-  assert.equal(stopped.code, 'others-unpublished-work');
-  assert.match(stopped.said, /view "Open orders" \(deleted\).*the deletion can only be settled that way/);
-  assert.deepEqual(printedFlags(stopped.error), []);
-  assert.equal(stopped.published(), 0);
-});
-
-test('only a table the run writes or publishes is looked at: the data stage alone publishes none it did not change, and a run of the forms phase writes its forms\' tables', async () => {
+test('only what goes live with the run is looked at: the data stage alone publishes no table it did not change, and a run of the forms phase publishes its forms\' tables', async () => {
   const data = await rebuild(WIDER, { drafts: (edit) => edit('view', 'Open orders', sorted), more: ['--stage', 'data'] });
   passes(data);
   assert.deepEqual([data.published(), data.asked], [0, []]);
-  const spec = { ...specOf({ second: true }), forms: [{ entity: SECOND, name: 'Parcel card' }], charts: [{ entity: 'contoso_note', name: 'Notes', reconcile: 'declared' }, { entity: TABLE, name: 'By city' }] };
-  const tables = (...phases) => writtenTables({ spec, has: (phase) => phases.includes(phase) });
-  assert.deepEqual([tables('forms'), tables('charts'), tables('publish'), tables('views').sort()], [[SECOND], ['contoso_note'], [], [TABLE, SECOND]]);
 });
 
 test('a table whose definition the run changes is looked at before the data model publishes it, and the other tables it changed are published', async () => {
@@ -194,8 +188,12 @@ test('a table whose definition the run changes is looked at before the data mode
   const first = specOf({ second: true });
   const spec = specOf({ second: true, table: on });
   spec.entities[1] = { ...spec.entities[1], ...on };
-  const stopped = await rebuild(spec, { first, drafts: (edit) => edit('view', 'Open orders', sorted) });
+  const drafts = (edit) => edit('view', 'Open orders', sorted);
+  const whole = await rebuild(spec, { first, drafts });
+  assert.deepEqual([whole.code, whole.sent.filter((r) => r.method !== 'GET')], ['others-unpublished-work', []], 'a run that publishes the app knows it from the start');
+  const stopped = await rebuild(spec, { first, drafts, more: ['--stage', 'data'] });
   assert.equal(stopped.code, 'others-unpublished-work');
+  assert.match(stopped.said, /so it stopped before that: nothing of contoso_order was published by this run/);
   assert.deepEqual([stopped.published(), stopped.published(SECOND)], [0, 1]);
   const healthy = await rebuild(spec, { first });
   passes(healthy);
@@ -235,11 +233,6 @@ test('a chart another account made before the app keeps its description, and the
   assert.equal(other.charts, 0);
 });
 
-test('a read of whose work it is that fails stops nothing, and is said', async () => {
-  const failed = await rebuild(WIDER, { change: (row, set, at) => { if (at.includes('_modifiedby_value')) delete row.componentstate; } });
-  passes(failed);
-  assert.match(failed.said, /could not check whether another maker left unpublished changes on views and charts/);
-});
 
 // The environment has Bergen first and Oslo second; the App Spec lists them the other way round, so its own numbers name the other option.
 const city = (...options) => ({ columns: [{ schemaName: 'contoso_city', displayName: 'City', type: 'Choice', options }] });
@@ -266,7 +259,7 @@ test('a width another account gave a column that is published with another is th
   }
 });
 
-// What the spec does not name: the table's own views, and views and charts somebody made beside the app. The publish of the table ships them all.
+// What the spec does not name: the table's own views, and views and charts somebody made beside the app. The publish of the table ships them all, and so does the app's.
 const wider = (row) => ({ layoutxml: row.layoutxml.replace(/ width="\d+"/, ' width="444"') });
 const described = { description: 'Half a sentence' };
 const UNNAMED = [
@@ -278,11 +271,14 @@ for (const [what, kind, name, patch, make] of UNNAMED) {
   test(`another account's unpublished change of ${what} stops the rebuild before the table is published, with nobody there to answer too; the approval as printed, by id, lets it go on`, async () => {
     const given = ['--non-interactive', '--allow-destructive', '--authorize', 'none'];
     let id;
-    const drafts = async (edit, publish) => { if (make) { await make(edit); await publish(); } id = await edit(kind, name, patch); given[3] = `publish:${kind}:${id}`; };
+    const drafts = async (edit, publish) => { if (make) { await make(edit); await publish(); } id = await edit(kind, name, patch); given[3] = await edit.key(kind, id); };
     const stopped = await rebuild(specOf(), { drafts, more: ['--non-interactive', '--allow-destructive'] });
     assert.deepEqual([stopped.status, stopped.code, stopped.views, stopped.charts, stopped.published()], [1, 'others-unpublished-work', 0, 0, 0], stopped.said.slice(-1500));
-    assert.match(stopped.said, new RegExp(`another account saved a change and did not publish it: on ${TABLE} ${kind} "${name}"\\. This build publishes ${TABLE}`));
-    assert.deepEqual(printedFlags(stopped.error), ['--authorize', `publish:${kind}:${id}`]);
+    assert.match(stopped.said, new RegExp(`another account saved a change and did not publish it: on ${TABLE} ${kind} "${name}"\\. This build would put it live`));
+    assert.deepEqual(printedFlags(stopped.error), ['--authorize', given[3]]);
+    const quiet = await rebuild({ ...specOf({ table: { enrichDefaultViews: false } }), views: [], charts: [] }, { drafts, publish: false });
+    assert.match(quiet.said, /This build may put it live, so it stopped before it wrote anything\./);
+    assert.deepEqual([quiet.code, quiet.sent.filter((r) => r.method !== 'GET')], ['others-unpublished-work', []], 'without --publish the app goes live all the same');
     const approved = await rebuild(specOf(), { drafts, more: given });
     passes(approved, 'approved');
     assert.ok(approved.published() > 0);
@@ -328,7 +324,7 @@ test('a form, a named view, an unnamed view and an unnamed chart are one message
   const stopped = await rebuild(specOf(), { drafts });
   assert.equal(stopped.code, 'unpublished-form-changes', stopped.said.slice(-1500));
   assert.match(stopped.error, /form "Info" \(published as "Information"\) on contoso_order has unpublished changes[\s\S]*Also, another account saved changes and did not publish them: on contoso_order view "Open orders", view "Their new list" \(published as "Their list"\) and chart "Their chart"\./);
-  assert.deepEqual(printedFlags(stopped.error).filter((flag) => flag !== '--authorize').map((flag) => flag.replace(/[0-9a-f-]{36}$/, '<id>')), ['publish:form:<id>', `adopt:view:${TABLE}/Open orders`, 'publish:view:<id>', 'publish:chart:<id>']);
+  assert.deepEqual(printedFlags(stopped.error).filter((flag) => flag !== '--authorize').map((flag) => flag.replace(/[0-9a-f-]{36}@\d+$/, '<id>')), ['publish:form:<id>', 'publish:view:<id>', 'publish:view:<id>', 'publish:chart:<id>']);
   assert.deepEqual(stopped.sent.filter((r) => r.method !== 'GET'), [], 'before anything is written');
 });
 
@@ -337,21 +333,32 @@ test('an account that cannot read who saved a change is told once, and the build
   const unnamed = await rebuild(specOf(), { by: null, drafts });
   passes(unnamed, 'no account in the answer');
   assert.equal(unnamed.error.split('could not tell who saved').length, 2, 'once');
-  assert.match(unnamed.error, /could not tell who saved view "Active Orders" on contoso_order, view "Open orders" on contoso_order and chart "By city" on contoso_order and did not publish them; the build goes on, and a publish of their tables also publishes them\./);
-  const refused = await rebuild(specOf(), { drafts, answer: (request, org, at) => (/_modifiedby_value/.test(at) ? { statusCode: 403, headers: { 'content-type': 'application/json' }, body: { error: { code: '0x80040220', message: 'Not allowed.' } } } : undefined) });
-  passes(refused, 'refused');
-  assert.equal(refused.error.split('could not check whether another maker left unpublished changes on views and charts').length, 2, 'once');
+  assert.match(unnamed.error, /could not tell who saved view "Active Orders" on contoso_order, view "Open orders" on contoso_order and chart "By city" on contoso_order and did not publish them; the build goes on, and what it publishes includes those changes\./);
 });
 
-test('every table the run publishes is looked at in one read per kind, one only the navigation names too; a run that publishes nothing asks nothing', async () => {
+test('a change in another language than the signed-in account\'s, and a description where none is published, are another account\'s changes too', async () => {
+  const undone = async (edit) => { let before; await edit('view', 'Active Orders', (row) => { before = { layoutxml: row.layoutxml }; return wider(row); }); await edit('view', 'Active Orders', before); };
+  const view = (org) => [...org.rowsOf('savedqueries').values()].find((row) => row.data.name === 'Active Orders');
+  const translated = await rebuild(specOf(), { drafts: undone, translate: (org) => { view(org).translations = { data: { description: { 1041: 'Hankei' } }, published: {} }; } });
+  assert.equal(translated.code, 'others-unpublished-work', translated.said.slice(-1500));
+  // The service answers the saved description to a plain read where none is published.
+  const answersSaved = (row, set) => { if (set === 'savedqueries' && row.name === 'Active Orders' && 'description' in row) row.description = 'Half a sentence'; };
+  const described_ = await rebuild(specOf(), { drafts: (edit) => edit('view', 'Active Orders', described), change: answersSaved });
+  assert.equal(described_.code, 'others-unpublished-work', described_.said.slice(-1500));
+});
+
+test('every table of the app is looked at from the same lists: one only the navigation names, and, in an app that says nothing of its forms, views and charts, all that is on its tables', async () => {
   const two = { ...specOf({ second: true }) };
   two.views = two.views.filter((view) => view.entity !== SECOND);
-  const healthy = await rebuild(two, { first: two });
-  passes(healthy);
-  const reads = healthy.sent.filter((r) => /RetrieveUnpublishedMultiple\(\)\?\$select=[^&]*_modifiedby_value/.test(r.at)).map((r) => [/\/(savedquer\w+)/.exec(r.at)[1], r.at.includes(`'${TABLE}'`), r.at.includes(`'${SECOND}'`)]);
-  assert.deepEqual(reads, [['savedqueries', true, true], ['savedqueryvisualizations', true, true]]);
   const beside = await rebuild(two, { first: two, drafts: (edit) => edit('view', 'Active Parcels', wider) });
   assert.deepEqual([beside.code, beside.published(SECOND)], ['others-unpublished-work', 0], beside.said.slice(-1500));
+  const bare = { ...specOf(), views: [], charts: [] };
+  const silent = await rebuild(bare, { first: specOf(), publish: false, drafts: async (edit) => { await edit('view', 'Open orders', sorted); await edit('chart', 'By city', described); await edit.form('Information', { name: 'Info' }); } });
+  assert.deepEqual([silent.code, silent.sent.filter((r) => r.method !== 'GET')], ['unpublished-form-changes', []], silent.said.slice(-1500));
+  assert.equal(printedFlags(silent.error).length, 6, 'all three');
+  const drafts = async (edit, publish) => { await edit.make('view', 'Their list'); await publish(); await edit('view', 'Their list', sorted); };
+  const elsewhere = await rebuild(bare, { first: specOf(), drafts, translate: (org) => { [...org.rowsOf('savedqueries').values()].find((one) => one.data.name === 'Their list').data.returnedtypecode = 'account'; } });
+  passes(elsewhere, 'a table of another app');
   const data = await rebuild(specOf(), { more: ['--stage', 'data'], drafts: (edit) => edit('view', 'Active Orders', wider) });
   passes(data, 'the data stage');
   assert.deepEqual([data.asked, data.published()], [[], 0]);

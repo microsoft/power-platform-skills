@@ -49,7 +49,7 @@ const BUILD_STEPS = Object.freeze([
   step('sample-data', 'sample-data', sampleDataStep),
   step('web-resources', 'web-resources', webResourcesStep),
   step('form-order-spec', null, formOrderSpecStep),
-  step('others-work', null, othersWorkStep),
+  step('exact-main-forms', null, exactMainFormsStep),
   step('recover-undeclared', 'views', recoverUndeclaredStep),
   step('views', 'views', viewsStep),
   step('quick-find', 'views', quickFindStep),
@@ -103,13 +103,12 @@ async function driveBuildSteps(steps, callInputs, attemptState) {
 // The tables this BUILD created: the caller's set when it retries the whole build (build-model-app.js), so an attempt that finds a table an earlier one created still knows it is that build's; else this run's own.
 const createdByBuild = (opts) => (opts.createdTables instanceof Set ? opts.createdTables : new Set());
 
-// 0. Forms with unpublished changes on what this run will publish are looked for before anything is written (unpublished-forms.js), and what it writes on a form that exists is noted from
-// here on, so that a later run knows it again.
+// 0. What somebody saved and did not publish, and this run would put live, is looked for before anything is written (others-work.js), and what the run writes on a form that exists is noted from here on, so
+// that a later run knows it again.
 function unpublishedWorkStep(callInputs, attemptState) {
   const { opts, apply } = callInputs;
   if (!apply || typeof opts.whoAmI !== 'function') return undefined;
   attemptState.createdTables = createdByBuild(opts);
-  // Another maker's unpublished change on a declared view or chart is looked for before any table of this run is published, the data model's own publishes included (others-work.js).
   const look = attemptState.lookForOthers = require('./others-work.js').createOthersLook(callInputs, attemptState);
   const slots = [callInputs.sdk, callInputs.provision].map((session) => session && session[REFUSED_WRITES]).filter(Boolean);
   for (const slot of slots) slot.formNotes = look.notes;
@@ -229,13 +228,11 @@ function formOrderSpecStep(callInputs, attemptState) {
   return undefined;
 }
 
-// 3y. The same look at every table this run is certain to publish, in one read per kind, before any view or form is written.
-function othersWorkStep(callInputs, attemptState) {
+// 3y. A changed-only run of an app whose Main forms are the spec's exactly is told which app and which forms before it writes any.
+function exactMainFormsStep(callInputs, attemptState) {
   const { spec, opts, apply } = callInputs;
-  const { lookForOthers } = attemptState;
   const fast = apply && opts.changedOnly && opts.changedOnly.fastApply ? opts.changedOnly.resolvedAppId : null;
   if (fast && spec.app && spec.app.mainFormsOnUpdate === 'exact') attemptState.appPublication.expectExact(fast, { name: spec.app.name, mainFormsByTable: attemptState.resolvedMainForms });
-  return lookForOthers && lookForOthers.beforeViews();
 }
 
 // 3z. The recovery of undeclared views and charts a stable build changed, before any view or chart of this spec is planned.

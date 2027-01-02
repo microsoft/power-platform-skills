@@ -75,6 +75,7 @@
       "engine/build/writer/entry.js": 0,
       "engine/build/writer/field-security-steps.js": 0,
       "engine/build/writer/forms.js": 0,
+      "engine/build/writer/goes-live.js": 0,
       "engine/build/writer/grant-boundary.js": 0,
       "engine/build/writer/grant-flows.js": 0,
       "engine/build/writer/grant-outcomes.js": 0,

@@ -229,10 +229,7 @@ async function publishDefinitionTables({ tables, label, barrier, look, publish }
 // list (`not-a-list`) or whose next-page link is not one (`malformed-link`), the field a row got wrong (`malformed-field`, `componentstate`), a
 // row that cannot be placed (`unplaceable`), else `unexpected`. A caller that must not print the platform's text (a build with commandStates)
 // says the failure from them alone (describeSavedNotPublished, `checked`). Without it the answer is exactly what it always was.
-//
-// `kinds` reads only those of the three; `modifier: true` also answers each record's `id` and its `modifiedBy`, the account that last changed it (`_modifiedby_value`), when the answer names one.
-// `perRead`: how many tables one request names.
-async function readSavedNotPublished(client, tables, { facts = false, kinds = null, modifier = false, perRead = TABLES_PER_READ } = {}) {
+async function readSavedNotPublished(client, tables, { facts = false } = {}) {
   const wanted = [...new Set((Array.isArray(tables) ? tables : []).map((t) => String(t).toLowerCase()))];
   if (!wanted.length) return { ok: true, byTable: new Map() };
   if (!client || typeof client.get !== 'function') return { ok: false, reason: 'no client to read with', ...(facts ? { facts: { problem: 'unexpected' } } : {}) };
@@ -265,13 +262,13 @@ async function readSavedNotPublished(client, tables, { facts = false, kinds = nu
     if (typeof client.apiUrl === 'function') reader.apiUrl = client.apiUrl.bind(client);
   }
   try {
-    for (const layer of kinds ? LAYERED.filter(({ kind }) => kinds.includes(kind)) : LAYERED) {
+    for (const layer of LAYERED) {
       reading = layer.label;
-      for (let start = 0; start < wanted.length; start += perRead) {
-        const filter = wanted.slice(start, start + perRead).map((table) => `${layer.tableField} eq ${odataFilterLiteral(table, { preserveSpelling: true })}`).join(' or ');
+      for (let start = 0; start < wanted.length; start += TABLES_PER_READ) {
+        const filter = wanted.slice(start, start + TABLES_PER_READ).map((table) => `${layer.tableField} eq ${odataFilterLiteral(table, { preserveSpelling: true })}`).join(' or ');
         failure = null;
         const rows = await collectionRows(reader,
-          `/${layer.collection}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${layer.idField},name,${layer.tableField},componentstate${modifier ? ',_modifiedby_value' : ''}&$filter=${filter}`,
+          `/${layer.collection}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${layer.idField},name,${layer.tableField},componentstate&$filter=${filter}`,
           layer.label);
         for (const row of rows) {
           const state = row && row.componentstate;
@@ -289,7 +286,7 @@ async function readSavedNotPublished(client, tables, { facts = false, kinds = nu
           if (!found.has(table) || (code !== UNPUBLISHED && code !== DELETED_UNPUBLISHED)) continue;
           const id = idValue.trim().toLowerCase();
           const name = typeof row.name === 'string' && row.name ? row.name : id;
-          found.get(table).set(`${layer.kind}:${id}`, { kind: layer.kind, name, ...(modifier ? { id } : {}), ...(code === DELETED_UNPUBLISHED ? { deleted: true } : {}), ...(modifier && typeof row._modifiedby_value === 'string' ? { modifiedBy: row._modifiedby_value } : {}) });
+          found.get(table).set(`${layer.kind}:${id}`, { kind: layer.kind, name, ...(code === DELETED_UNPUBLISHED ? { deleted: true } : {}) });
         }
       }
     }
@@ -341,17 +338,6 @@ async function readAppFormChartTables(sdk, appId) {
   } catch (e) {
     return none(clipReason((e && e.message) || e));
   }
-}
-
-// readAppFormChartTables for one run, made once for each app, whoever asks first: the look for unpublished changes before anything of the run is published (build/writer/others-work.js), or the publish
-// before the app (build/writer/run-publish-app.js). No step in between writes the app. An answer that failed is asked again.
-function appHoldingsOnce(sdk) {
-  const read = new Map();
-  return (appId) => {
-    const id = String(appId).toLowerCase();
-    if (!read.has(id)) read.set(id, readAppFormChartTables(sdk, appId).then((answer) => { if (!answer.ok) read.delete(id); return answer; }));
-    return read.get(id);
-  };
 }
 
 // How much of a list a message carries: six records to a table, ten tables, twenty table names.
@@ -452,5 +438,5 @@ function describeUnreadAppComponents({ reason, added } = {}) {
 
 module.exports = { publishDefinitionTables, clipReason,
   specTables, appWriteTables, appPushTables, preAppTables, tableList, publishTablesXml, tablesPublishXml, readSavedNotPublished, describeSavedNotPublished,
-  readAppFormChartTables, appHoldingsOnce, describePreAppRefusal, describeUnreadAppComponents,
+  readAppFormChartTables, describePreAppRefusal, describeUnreadAppComponents,
 };

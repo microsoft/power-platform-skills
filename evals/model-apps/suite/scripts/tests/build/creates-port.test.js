@@ -443,7 +443,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 817 with scripts/host/private-account-folder.js, the private folder that account shares with the one of first builds: a lazy edge - no stable-identity module.
 // 818 with engine/build/writer/unpublished-forms.js, the forms somebody saved and did not publish: a lazy edge - no stable-identity module.
 // 819 with engine/state/form-writes.js, what a build noted of its own writes of forms: a lazy edge - no stable-identity module.
-const TODAYS_ROUTE = { modules: 819, sha256: '618f40aa0c50d3337e68c07e3715c582026c81c4718c4d147603be700b927df3' };
+// 820 with engine/build/writer/goes-live.js, what is saved and not published and goes live with a run: a lazy edge - no stable-identity module.
+const TODAYS_ROUTE = { modules: 820, sha256: '37dfb22901dd32907bff3d40f9e977c5111b37fe1dcada9218d1c8649b9a9e48' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

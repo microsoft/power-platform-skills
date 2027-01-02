@@ -55,7 +55,7 @@ test('the command asks before it updates an app only the workspace calls this us
   const forget = (home) => fs.rmSync(path.join(home, ...ACCOUNT), { recursive: true });
   const asked = await takenUp(forget);
   assert.notEqual(asked.status, 0, 'the app was taken over on the word of the workspace');
-  assert.match(asked.said, /this user's own record on this machine does not know it.*--allow-destructive/s);
+  assert.match(asked.said, /\(begun by a build this user has no record of on this machine, and not finished\).*--allow-destructive/s);
   assert.deepEqual(asked.writes, []);
   const approved = await takenUp(forget, ['--allow-destructive']);
   assert.equal(approved.status, 0, approved.said.slice(-1800));

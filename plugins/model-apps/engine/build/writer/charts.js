@@ -14,6 +14,7 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 const { causeChain } = require('../../transport/write-outcome.js');
 
+
 // A chart by its name, as the SDK's `findArtifact` finds it, and its PUBLISHED description from the same request: a plain filtered list answers
 // the published row (measured live, see the read of the saved one below), so the one column asked for besides the id is the text the
 // app's users are served.
@@ -159,7 +160,7 @@ async function chartsPhase(callInputs, attemptState) {
               noteDescribed(def.entityLogicalName, def.name);
             }
           } catch (err) {
-            if (err && err.code === 'others-unpublished-work') throw err;
+            if (err && require('../../support/publication-withheld-text.js').UNPUBLISHED_WORK_STOPS.includes(err.code)) throw err;
             // Best-effort - a description is an inspection aid and must not fail a build. But it must
             // not be SILENT either: the skip line below says "chart edits aren't applied on rebuild",
             // so an operator whose write was rejected would read that as expected and never look.

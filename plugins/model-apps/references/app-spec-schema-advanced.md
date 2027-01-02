@@ -844,22 +844,20 @@ the `overwrite:` key the refusal prints (`--authorize overwrite:view:<table>/<na
 `overwrite:chart:<table>/<name>`, or `overwrite:quickfind:<table>` for a table's Quick Find). **Publishing.** A table is published only when every declared change on it succeeded: when one
 fails, the build reports the table as withheld, publishes the other tables, and exits non-zero.
 
-**Unpublished changes of a view or chart.** Publishing a table also publishes what other people saved on its
-views and charts and did not publish, those the spec does not name included. A build that would publish such a
-change stops before that (`others-unpublished-work`) and names each one. That maker publishes or undoes it, or
-you accept it with the key the build prints: `--authorize adopt:view:<table>/<name>` (or `adopt:chart:`) for
-one the spec names, `publish:view:<view id>` or `publish:chart:<chart id>` for any other. Your own unpublished
-changes are never asked about.
-
-**Unpublished changes of a form.** Publishing a table also publishes what anyone saved on its forms and did
-not publish, forms the spec does not name included. A build that would publish such a change stops before it
-writes anything and names the form (`unpublished-form-changes`). Publishing one dashboard publishes the saved
-changes of every dashboard in the environment: a build that makes or changes a dashboard stops the same way at
-a changed dashboard of the spec, and names the others in a warning before it publishes. Power Apps does not say who saved it, so it may be your own, or what an
-earlier build left when it stopped. Publish or undo it in Power Apps, or accept it with the key the build
-prints, `--authorize publish:form:<form id>` or `publish:dashboard:<dashboard id>`. A change that was undone,
-and a form this workspace's own stopped build wrote, are not asked about. A declared form that this workspace
-manages keeps the rules of its own section below. A build without prompts stops the same way.
+**Somebody's unpublished changes.** A build publishes the app, with and without `--publish`, and that puts live
+everything saved on it: every form, view and chart of every table in the app and every dashboard of the app,
+whoever saved it, and whether or not the spec names it. So before it writes anything, a build looks for changes
+that were saved and not published. If one would go live, the build stops and names it: a view, chart or default
+view that another account saved (`others-unpublished-work`), or a form or dashboard, of which Dataverse does not
+say who saved it, so it may be your own (`unpublished-form-changes`). Publish or undo the change in Power Apps,
+or accept it with the key the build prints, `--authorize publish:<form|dashboard|view|chart>:<id>@<version>`.
+The key is for the change the build showed: if somebody saves again, the build asks again, with a new key. Not
+asked about are your own views and charts, a change that was undone, and what a build of this same App Spec left when it
+stopped (of a form or dashboard: a build from this workspace). If the spec lays out a form with `tabs`, the build also puts the
+spec's labels and arrangement back, whatever you accept. A declared form that this workspace manages keeps the
+rules of its own section below. A build without prompts stops the same way. If the environment does not answer
+what is saved, the build stops too (`unpublished-changes-unread`). **Limit:** the app's own name, description and
+navigation are not looked at.
 
 Declared upkeep of web resources is described with `webResources[]` above, of form layouts with
 `forms[].reconcile` below, of dashboards with `dashboards[].reconcile` below, and of business rules with

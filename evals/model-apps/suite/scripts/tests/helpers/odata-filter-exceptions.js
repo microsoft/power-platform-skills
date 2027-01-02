@@ -16,6 +16,9 @@ module.exports = {
     ["SDK","filter:","businessRuleFilter(rule.name,entityLogical)"],
     ["SDK","filter:","businessRuleFilter(rule.name,entityLogical)"],
   ] },
+  "engine/build/writer/goes-live.js": { why: "Each table name of the OR clause is escaped by odataFilterLiteral before joining.", sites: [
+    ["URL","","clause"],
+  ] },
   "engine/build/writer/grant-flows.js": { why: "The complete process-flow filter comes from bpfFilter.", sites: [
     ["SDK","filter:","require(../../features/process-flows/bpf-def.js).bpfFilter(flow,entity)"],
   ] },

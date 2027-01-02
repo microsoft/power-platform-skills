@@ -82,7 +82,7 @@ test('an unfinished app this user\'s own account does not know is an app that ex
   assert.ok(fs.readdirSync(account).length > 0, 'the build noted the app before it sent it');
   fs.rmSync(account, { recursive: true });
   const asked = await w.run(undefined, UNATTENDED);
-  assert.match(JSON.stringify(asked.result || (asked.halt && asked.halt.message) || asked), /this user's own record on this machine does not know it.*--allow-destructive/);
+  assert.match(JSON.stringify(asked.result || (asked.halt && asked.halt.message) || asked), /\(begun by a build this user has no record of on this machine, and not finished\).*--allow-destructive/);
   assert.deepEqual(w.apps(), [[id, false]], 'nothing of it was written or published');
   finished(await w.run(undefined, { ...UNATTENDED, allowDestructive: true }), w, id);
 });

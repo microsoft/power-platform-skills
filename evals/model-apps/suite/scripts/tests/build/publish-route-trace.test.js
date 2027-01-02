@@ -13,7 +13,7 @@
 // faulted route). The baseline stores each part's digest (fixtures/publish-route-trace.base.json). On a rebuild,
 // the leased push guard's pre-read runs one extra SDK cache-age check, with no extra network request or file write. The plan asks Windows who
 // its user is while it loads, and the wait for that answer has a limit: one timer, its only wait (host/windows-folder-acl.js ASKED EARLY).
-// A rebuild reads once per kind whether another account left an unpublished change on a declared view or chart (engine/build/writer/others-work.js). Every apply first asks, in one read, for the forms that are saved and not published (engine/build/writer/unpublished-forms.js).
+// Every apply that publishes first asks, in one list for each kind, for the forms and dashboards, views and charts that are saved and not published (engine/build/writer/goes-live.js).
 // A build that creates the app notes it in this user's private folder before it is sent (host/made-here-account.js), in a file that a thread has made ready beside the build on Windows (host/private-account-folder.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');

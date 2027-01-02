@@ -88,4 +88,7 @@ function unfinished(pending) {
   return { owners: pending.map((o) => `managed ${o.family} '${o.key}'`).join(', '), has: single ? 'has an unfinished change' : 'have unfinished changes', that: single ? 'that change' : 'those changes' };
 }
 
-module.exports = { OTHERS_CHANGE, UNPUBLISHED_CHANGE, RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED, notConfirmed, lookAt, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };
+// The stops that say what somebody saved and did not publish (build/writer/others-work.js). What they leave saved is somebody's, so the clean-up after one does not advise to publish it.
+const UNPUBLISHED_WORK_STOPS = Object.freeze(['unpublished-form-changes', 'others-unpublished-work', 'unpublished-changes-unread']);
+
+module.exports = { OTHERS_CHANGE, UNPUBLISHED_CHANGE, UNPUBLISHED_WORK_STOPS, RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED, notConfirmed, lookAt, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };

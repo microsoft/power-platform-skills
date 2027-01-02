@@ -189,6 +189,14 @@ const APP_JUDGED = Symbol('appJudged');
 const noteAppJudged = (createdTables, judged) => { Object.defineProperty(invocationClaims(createdTables), APP_JUDGED, { value: judged, enumerable: false, configurable: true }); };
 const appJudged = (createdTables) => invocationClaims(createdTables)[APP_JUDGED] || null;
 const appCreated = (createdTables) => invocationClaims(createdTables)[APP_CREATED] || null;
+// The ids of the rows whose unpublished changes the maker's approval lets this run put live (build/writer/others-work.js), one set for every attempt: the run's own writes move a row's version, and the approval
+// names the version it was given for.
+const CHANGES_APPROVED = Symbol('changesApproved');
+const changesApproved = (createdTables) => {
+  const claims = invocationClaims(createdTables);
+  if (!claims[CHANGES_APPROVED]) Object.defineProperty(claims, CHANGES_APPROVED, { value: new Set(), enumerable: false });
+  return claims[CHANGES_APPROVED];
+};
 // The ledger of one invocation, kept on its claims but apart from them: every id it took for something it made or found, both ways, lower-case id ->
 // intent and intent -> id, whoever stated it - the answer of a create (insert-outcome.js acknowledgedCreate), a global choice made or reused, or a read
 // after an uncertain, refused or unconfirmed create (lost-table-read-back.js). No id is two things and nothing has two ids, across the attempts of the
@@ -338,5 +346,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, notedForm, noteAppCreated, appCreated, noteAppJudged, appJudged, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, notedForm, noteAppCreated, appCreated, noteAppJudged, appJudged, changesApproved, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };

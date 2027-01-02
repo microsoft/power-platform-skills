@@ -568,7 +568,7 @@ for (const kind of ['form', 'view']) {
       assert.deepEqual([asked.exit, asked.writes], [1, []]);
       assert.match(asked.stderr, /form "Renamed" \(published as "Project main"\) on contoso_project has unpublished changes|form "Renamed" on contoso_project has unpublished changes/);
     }
-    ok(await a.build(appSpec(), kind === 'form' ? ['--authorize', `publish:form:${id}`] : []));
+    ok(await a.build(appSpec(), kind === 'form' ? ['--authorize', `publish:form:${id}@${row.version}`] : []));
     assert.deepEqual(a.rowsOf(kind).map((r) => r.data.name).sort(), ['Renamed', KINDS[kind].name].sort());
     assert.deepEqual([row.data[KINDS[kind].id], row.data.name], [id, 'Renamed']);
   });

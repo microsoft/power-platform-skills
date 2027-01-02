@@ -4183,7 +4183,7 @@ Refusal codes and remedies (`remedyFor`; the build adds the CLI flag that gives 
 
 | Remedy | Codes |
 | --- | --- |
-| Adoption approval: `--authorize adopt:view:<table>/<name>` or `adopt:chart:<table>/<name>`; a web resource's is `adopt:webresource:<name>`; a declared form's is `adopt:form:<table>/<formtype>/<name>`; a declared dashboard's is `adopt:dashboard:<key>`; a declared business rule's is `adopt:rule:<table>/<name>`, also for its drift (a rule is re-adopted whole, never overwritten); a declared process flow's is `adopt:bpf:<table>/<name>`, likewise. A view or chart that is not declared takes `adopt:view:` / `adopt:chart:` too ("Another maker's view or chart", below), and the unpublished changes of a form, a dashboard or a view or chart the spec does not name `publish:form:<id>`, `publish:dashboard:<id>`, `publish:view:<id>`, `publish:chart:<id>` (below) | `view-adoption-not-authorized`, `chart-adoption-not-authorized`, `web-resource-adoption-not-authorized`, `form-layout-adoption-not-authorized`, `dashboard-adoption-not-authorized`, `managed-adoption-required` (form, dashboard, rule, process flow), `create-ownership-required` (rule, process flow), `rule-drift`, `bpf-drift`, `others-unpublished-work`, `row-made-by-another-account` |
+| Adoption approval: `--authorize adopt:view:<table>/<name>` or `adopt:chart:<table>/<name>`; a web resource's is `adopt:webresource:<name>`; a declared form's is `adopt:form:<table>/<formtype>/<name>`; a declared dashboard's is `adopt:dashboard:<key>`; a declared business rule's is `adopt:rule:<table>/<name>`, also for its drift (a rule is re-adopted whole, never overwritten); a declared process flow's is `adopt:bpf:<table>/<name>`, likewise. A view or chart that is not declared takes `adopt:view:` / `adopt:chart:` too ("Another maker's view or chart", below), and somebody's unpublished changes of a form, dashboard, view or chart `publish:<kind>:<id>@<version>` ("Somebody's unpublished changes", below) | `view-adoption-not-authorized`, `chart-adoption-not-authorized`, `web-resource-adoption-not-authorized`, `form-layout-adoption-not-authorized`, `dashboard-adoption-not-authorized`, `managed-adoption-required` (form, dashboard, rule, process flow), `create-ownership-required` (rule, process flow), `rule-drift`, `bpf-drift`, `others-unpublished-work`, `row-made-by-another-account` |
 | Overwrite approval: `--authorize overwrite:view:<table>/<name>` or `overwrite:chart:<table>/<name>`; a web resource's is `overwrite:webresource:<name>`; a declared form's is `overwrite:form:<table>/<formtype>/<name>`; a declared dashboard's is `overwrite:dashboard:<key>`, one tile's `overwrite:dashboard:<key>/<tile>` | `view-drift`, `chart-drift`, `command-drift`, `web-resource-drift`, `form-layout-drift`, `dashboard-drift`, `dashboard-tile-drift` |
 | Risk approval: `--authorize publication-risk:table:<table>/<dispatch>` or `publication-risk:dashboard:<id>/<dispatch>`, only as printed: the key names the scope AND the one lost publish it was printed for (`publicationRiskApproval(scope, dispatchToken)`; a scope-only key is refused by `authorizationKeys`), so a key copied from an earlier stop never accepts a later dispatch of the same scope. Recorded with `acceptUncertainPublication` only right after the store opens, before any phase or write, for the `dispatching`/`unconfirmed` groups of the exact scope and dispatch the key names (`acceptPublicationRiskAtStart`, from the store's own data, whatever stop printed it: the forms phase, the app write the quarantine withheld, a removed declaration, a run without that family's phase or with `--publish`); the store compares the dispatch again under its lease. That run stops (`publication-risk-accepted`, no service write, no final cleanup). A key that matches no unconfirmed dispatch at the start is reported unused and grants nothing later in the run: a halt only prints the approval of the dispatch it names (`dispatchToken`, `approval`, `remedy`), for the next run. A store refusal before the write (`refusedBeforeWrite`: the dispatch settled or was replaced, the store busy or full) records nothing and the run goes on as it would have; a replacement whose answer or read-back failed may be durable, so the run halts `publication-risk-record-unconfirmed` (RETRY.NEVER, `stopsServiceWrites`) before any phase, and the next run reads the store afresh. After the acceptance the publish is owed: the next build pays it after the usual checks (a form's table also when its declaration was removed); a dashboard whose declaration was removed stays withheld (`publication-withheld`, "publish is owed") until the declaration is restored | `managed-publication-unconfirmed` when no fresh read can settle a lost publish; `publication-risk-accepted` for the run that records it; `publication-risk-record-unconfirmed` when that record's outcome is not known |
 | Destructive approval: `--allow-destructive` | `view-columns-removal-not-authorized`, `quick-find-empty-not-authorized`, `web-resource-clear-not-authorized`, `dashboard-description-clear-not-authorized` |
@@ -4197,61 +4197,51 @@ SDK reads some joined-table columns back without their join; a declared column c
 refused (`view-related-column-unrepresentable`). A chart title can be written only to a chart that
 already has one.
 
+### Somebody's unpublished changes
+
+A publish ships everything saved on what it names, whoever saved it. So a build asks before it puts somebody's unfinished change live: once, before its first write, about everything that goes live with the
+run. Three modules: `build/writer/goes-live.js` says what is saved and what of it goes live, `unpublished-forms.js` and `others-pending.js` whether a row is a change at all, `others-work.js` asks and stops.
+
+- **What goes live with a run** (measured in an environment, with changes of layout, filter and chart): a table's publish ships everything saved on it; an app's publish the forms, views, charts and dashboards the app holds, default
+  views too, without the captions of a form, which it leaves behind for good; a dashboard's publish that one alone. What the spec does not name as well. Every build with the app's steps publishes the app: with and without
+  `--publish`, an unchanged one, and an app that declares no form or view. So a build asks about everything on every table it publishes and on every table in the app, and about every dashboard of the app. A row the app does not hold, in a build
+  without `--publish`, is said to be one it "may" put live. An earlier note said that an app's publish ships neither forms nor dashboards: it had measured captions. Keep this statement in `goes-live.js` and nowhere else.
+- **Requests.** Three lists, one each for forms with dashboards, views, and charts: `RetrieveUnpublishedMultiple` with `componentstate eq 1`, no table in the filter, every page followed. So
+  a healthy run costs three, whatever the app holds. Only when a list names a row that is not on a table the run publishes anyway is the app read: its layer, its components, and the listed rows' tables (60 to a
+  request); a listed dashboard the app does not hold costs one read of the dashboards' published names when the spec has dashboards. 500 rows of other apps are 7 or 8 requests in all and no question. A row that counts is compared: 6 reads.
+  A list that cannot be read stops the build before its first write (`unpublished-changes-unread`): anything may be on it.
+- **When.** `look.first()` is the first step of an apply (`unpublished-work`). A run that is certain of nothing (`--stage data`, a changed-only page upload) asks nothing there; it asks before the publish it comes to after all,
+  from the same lists: `look(tables)` before a publish of tables (`managed/table-publish.js publishDefinitionTables`, every member of `createTablePublication`), `look.beforeApp(id)` before the app's (`publishTablesBeforeApp`).
+  A table this run made is never asked about.
+- **What is a change.** Both layers of a row are read, whole, and compared. Name and description are compared in every language (`RetrieveLocLabels`): a plain read answers the caller's language alone, and the SAVED description
+  where none is published. Equal - undone by hand - is nothing. What cannot be read or compared is a change; so is a form with captions in a language its published read does not carry. Look at the lists first: a published
+  read can for a moment answer the content from before a publish.
+- **Whose.** A view or chart names who saved it last: the signed-in account's own are never asked about. A form or dashboard names nobody, so the text says "unpublished changes": they may be the maker's own. A view or chart whose
+  answer names no account is said once and stops nothing. The signed-in account comes from the sign-in check.
+- **A build's own work is no stop.** Of a view or chart: what this build would write into the published row, a co-maker's build that stopped before its publish. `others-pending.js` describes no edit itself: it runs the
+  steps' own functions (`viewReconcileEdits`, `planViewReconcile`, `planChartReconcile`, `chartDescriptionEdit`, and for the table's own views `planQuickFind` and the SDK's `enrichDefaultViews`) on an SDK in memory over
+  the published row, lays their one unsent write over it and compares every member with the saved row. When you change what those steps write to an existing row, call the same functions here. Of a form: what this
+  workspace's builds sent for it. `state/form-writes.js` keeps what each create and change of a form said, before it leaves, in `form-writes.<hash>.jsonl`; every write passes `transport/write-outcome.js notedForm`, so a new
+  way of writing a form needs nothing of its own. Only the CONTENT proves a form ours: a version read back after the write can be somebody else's save. The notes go with a clean publish.
+- **Declared forms** are left to their own settlement only where that judges the very change before any publish of the table: the form is bound in the managed store, the run settles forms, and its tables are
+  published after them (not the data model's own publish, and not a run that publishes step by step). A deactivation, which no settlement compares, and a form that is not bound yet are asked about like
+  any other. **A form whose create a stopped build never saw answered** is left, under the same conditions, to the step that takes that create up again (`run-form-reconcile.js` `takeInterruptedCreate`); only the form
+  that step finds, by pinned id or by a name that is the same in both layers; not with `--changed-only`. When in doubt the build asks once more rather than publish unasked.
+- **Ways on.** Publish or undo the change, or the one printed line of `--authorize publish:<kind>:<id>@<version>`, one key for each row, those the spec names as well. By id, because a new name can be the very change, and by the saved
+  row's `versionnumber`, because the approval is for what was shown: a later save prints a new key and says "changed again since". Nothing is kept on disk, and a row without a version gets no key. A row
+  approved in a run stays approved in it (`transport/write-outcome.js changesApproved`): that run's own writes move the version. Another name in the spec is no way on.
+  Of a form the spec lays out (`tabs`) the stop also says that its labels and arrangement are put back whatever is accepted. After such a stop the build does not list what is still unpublished with the advice to publish it
+  (`UNPUBLISHED_WORK_STOPS`).
+- **Stated limits.** The app's own name, description and navigation, saved and not published, go live with its publish and are not asked about. A save made after the lists were read, and one between the SDK's version check and its
+  write, are not seen: the service takes no condition on a saved form.
+
 ### Another maker's view or chart
 
-A view or chart is found by table and name, whoever made it, and a table's publish ships everything saved on the table. `build/writer/others-work.js` asks two questions, for declared entries and plain ones (a form: the next section):
-
-- **Is there an unpublished change another account made?** (`createOthersLook`) Of EVERY view and chart on the table, whether or not the spec names it, as for forms: the publish ships them all. Asked
-  of a table once, before this run writes its views or forms or publishes it, whoever publishes: the data model's own publish of a changed definition (`managed/table-publish.js
-  publishDefinitionTables`), every member of `createTablePublication`, or, before any view is written (`beforeViews`), all tables the run is certain to publish in one read of the saved layer per kind
-  and 60 tables: those whose views, declared charts or forms it writes (`writtenTables`) and, with `--publish`, those of the navigation it writes (`certainTables`) and those the app holds a form or chart
-  of (`attemptState.appHoldings`, the read the publish before the app needs anyway, made once). A table the run does not publish is not looked at, nor one it created; `--stage data` asks nothing unless it
-  publishes a changed definition. Only a row last changed by another account counts: the maker's own drafts are never asked about.
-  A change is compared (`others-pending.js`, two reads of that row, only when something was found): one that was undone, or is exactly what this build would write into the published row - a
-  co-maker's build that stopped before its publish - is no stop, and this build publishes it. The comparison describes no edit itself: it runs the steps' own functions (`viewReconcileEdits`,
-  `planViewReconcile`, `planChartReconcile`, `chartDescriptionEdit`, and for the table's own views `planQuickFind` and the SDK's `enrichDefaultViews`) on an SDK in memory over the published row, lays
-  their one unsent write over it and compares every member with the saved row. So a plain view's filters and sort, a published column's width and a plain chart's query may not differ, and a declared
-  view's option labels are read from the environment (not known: a stop). No build writes another view or chart the spec does not name, so a change in one is always a stop.
-  Whatever does not come out the same and a deletion stay a stop. When you change what those steps write to an existing row, call the same functions here. It holds the table for the
-  run and stops the build (`others-unpublished-work`) with one message for everything found.
-- **Is the plain view this build is about to change somebody else's?** Asked only when it adds a column or changes the description. Not ours only when ALL hold: made by an account that is neither the
-  signed-in one nor the app's maker; before the app was made, or there is no app; not managed; more than five minutes apart from its table (the platform's own views come with the table). The build stops
-  before the change (`row-made-by-another-account`). A chart's description is left alone instead, with a warning. A view another maker made after the app exists is changed as before, with a warning: nothing on
-  the server tells it from a co-maker's build. Solution membership is no evidence (`managed/membership.js`).
-
-The ways on are in the message, and differ. Of an unpublished change: that maker publishes or undoes it, or the one printed line of `--authorize adopt:view:<table>/<name>` / `adopt:chart:<table>/<name>`
-(not for a deletion), or, for one the spec does not name, `--authorize publish:view:<id>` / `publish:chart:<id>`. Another name in the spec is no way on there: the change goes live with its table. Of a view somebody else made: another name, or that approval. The signed-in account comes
-from the sign-in check, so it costs no request; without it nothing is asked, and a read that fails, or a row whose answer names no account, is said once and stops nothing.
-
-### A form with unpublished changes
-
-A form saved and not published goes live with its table's publish, whoever saved it and whether or not the spec names it. The platform names no account for a saved form, so
-`build/writer/unpublished-forms.js` asks another question than the one above and the text says "unpublished changes": they may be the maker's own.
-
-What puts what live was measured in an environment: the publish of a table its forms; a publish that names only the app neither its forms nor its dashboards; a publish that names ONE dashboard the
-saved changes of EVERY dashboard, of the app or not. Add no stop for what only an app publish would touch.
-
-- **When.** The first step of an apply (`unpublished-work`), before anything is written: ONE request lists the forms saved and not published (`componentstate eq 1`, no table filter: a name the
-  environment does not hold yet makes the service refuse the whole read). With none on what the run publishes, nothing more is read. What it publishes: the tables whose views or forms it reconciles,
-  those of the navigation it writes, and, only when a listed form is on another table and the app exists, those the app holds (`attemptState.appHoldings`). A table that turns out to be published later
-  (a changed definition) is judged then, from the same list. A run that is certain to publish nothing (`--stage data`) asks for the list only then.
-- **What counts.** Both layers of each such form are read and compared in form XML, name, description and activation state. Equal - undone by hand - is nothing. Look at the list first: a published read can
-  for a moment answer the content from before a publish.
-- **Declared forms** are left to their own settlement only where that judges the very change before any publish of the table: the form is bound in the managed store, the run settles forms, and its tables are
-  published after them (not the data model's own publish, and not a run that publishes step by step). A deactivation, which no settlement compares, and a form that is not bound yet are looked at like
-  any other. When in doubt the build asks once more rather than publish unasked.
-- **A form whose create a stopped build never saw answered** is left, under the same conditions, to the step that takes that create up again (`run-form-reconcile.js` `takeInterruptedCreate`): it checks the form against what
-  was sent before it writes or publishes anything, and its stop says what to copy and delete. Only the form that step finds, by pinned id or by a name that is the same in both layers; not with `--changed-only`.
-- **Dashboards** are looked at only by a build that publishes one: `beforeDashboard(id)`, right before that publish, or at the start when the spec has a dashboard that is not there. A changed dashboard of the spec
-  stops it, wherever it stands in the spec: which ones are the spec's is known from the start, by the ids it pins or a managed group is bound to and by name, never by what the step has come to so far. The list
-  holds the saved name alone, so for one it does not explain the published names are read, once; where that read fails, a change left unexplained stops the build too. The others are named in one warning, ten at most (one request at most; the list cannot tell a change from one that
-  was undone).
-- **Our own work.** `state/form-writes.js` keeps what each create and change of a form said, before it leaves, in `form-writes.<hash>.jsonl` in the workspace; every write passes `transport/write-outcome.js
-  notedForm`, so a new way of writing a form needs nothing of its own. Only the CONTENT proves a form ours: a version read back after the write can be somebody else's save. It is compared as the SDK lays
-  a form out, attributes in any order, since the service rewrites form XML. The notes go with a clean publish.
-- **Ways on.** Publish or undo the changes, or the one printed line of `--authorize publish:form:<id>` / `publish:dashboard:<id>`, by id because a new name can be the very change. Found together with a
-  view's or chart's change, it is one message and one line. A workspace a version before these notes left half done asks once about its own form.
-- **Not covered.** A save made after the list was read, and one between the SDK's version check and its write: the service takes no condition on a saved form.
+A view or chart is found by table and name, whoever made it. Before a plain build adds a column to a view or changes its description, `build/writer/others-work.js` `createOthersRows` asks whether it is somebody else's. Not ours only
+when ALL hold: made by an account that is neither the signed-in one nor the app's maker; before the app was made, or there is no app; not managed; more than five minutes apart from its table (the platform's own views come with the
+table). The build stops before the change (`row-made-by-another-account`). A chart's description is left alone instead, with a warning. A view another maker made after the app exists is changed as before, with a warning: nothing on
+the server tells it from a co-maker's build. Solution membership is no evidence (`managed/membership.js`). The ways on: another name in the spec, or `--authorize adopt:view:<table>/<name>` / `adopt:chart:<table>/<name>`. A read that fails is
+said once and stops nothing.
 
 An exact Main-form list (`app.mainFormsOnUpdate: "exact"`) is also checked before the app publish of a pages-only `--changed-only` run (`app-publication-policy.js` `expectExact`), which pushes no app. Still open:
 a change between that check and the publish (Dataverse takes no version on a publish), and an app created in the same run (its create adds every active Main form, which the list does not take out).

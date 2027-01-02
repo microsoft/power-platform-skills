@@ -49,8 +49,8 @@ async function checkCollisions(spec, provision, env = null) {
   const ours = own && !own.foreign && !own.shared.length ? own : null;
   // The workspace says a build created this app; a workspace can come from anybody. Only an app this user's own account knows (state/page-ownership-records.js) is
   // finished unasked; any other is an app that exists. A host that keeps no account, and a caller that names no environment, asks nothing here.
-  if (ours && env && typeof host.appMadeHere === 'function' && !host.appMadeHere(appUnique, ours.id, env)) ours.changes = [...ours.changes, 'this user\'s own record on this machine does not know it'];
-  const changed = ours && ours.changes.length ? ours : null;
+  if (ours && env && typeof host.appMadeHere === 'function' && !host.appMadeHere(appUnique, ours.id, env)) ours.notMadeHere = true;
+  const changed = ours && (ours.changes.length || ours.notMadeHere) ? ours : null;
   const unfinished = live && ours && !changed ? ours : null;
   return {
     appExists: (!!live && !unfinished) || !!changed, appId: String(live || (own && own.id) || '').toLowerCase() || null,
