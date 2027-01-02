@@ -1985,6 +1985,10 @@ test('--authorize takes the key a stop prints for a view that has a key of its o
     assert.match(r.error, /approves an artifact the spec does not declare/, key);
     assert.strictEqual(r.adopt.size + r.overwrite.size, 0, key);
   }
+  // Another view's own key that only reads like the table and name of the one that was approved is not that one.
+  const like = { ...spec, views: [{ ...spec.views[0], key: 'new_ticket/Open' }] };
+  for (const key of ['adopt:view:New_Ticket/Open', 'adopt:New_Ticket/Open']) assert.match(authorizationKeys(['--authorize', key], like).error, /approves an artifact the spec does not declare/, key);
+  for (const key of ['adopt:view:new_ticket/Open', 'adopt:new_ticket/Open']) assert.deepStrictEqual([...authorizationKeys(['--authorize', key], like).adopt], ['view:new_ticket/Open'], key);
 });
 
 test('--authorize: an untyped key that could name a view and a chart, or two names differing in case, is refused with the typed keys', () => {

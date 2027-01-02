@@ -254,6 +254,36 @@ for (const kind of ['view', 'form']) {
   });
 }
 
+for (const kind of ['view', 'chart', 'form']) {
+  for (const how of ['its proof could not be read', 'the run was killed there']) {
+    test(`an approved take-over of a ${kind} that sent nothing counts once: ${how}, and what a colleague changed since is shown and asked`, async (t) => {
+      const w = await world(t, kind, 'its answer lost');
+      await w.edit({ name: 'Renamed' });
+      await w.publish();
+      stopsBeforeWriting(await w.build(), [/the name, now "Renamed"/]);
+      const attempt = () => JSON.parse(fs.readFileSync(w.storeFile(), 'utf8')).attempts.find((a) => a.family === kind);
+      const create = attempt().token;
+      let left = null; // the store as a run killed at that read leaves it
+      w.read = (url) => {
+        const now = url.startsWith(`/${w.K.set}(${w.id})`) && attempt();
+        if (!now || !now.replaced || now.phase !== 'sending') return null;
+        left = left || fs.readFileSync(w.storeFile(), 'utf8');
+        return refused(403, '0x80040220');
+      };
+      const failed = await w.build({ approve: true });
+      assert.deepEqual([failed.ok, failed.writes.filter((x) => x.includes(w.id)), left !== null], [false, [], true], failed.said.slice(0, 1500));
+      w.read = null;
+      if (how !== 'its proof could not be read') fs.writeFileSync(w.storeFile(), left);
+      assert.equal(attempt().sendWindow.possible, 0);
+      await w.edit({ name: 'Renamed again' });
+      stopsBeforeWriting(await w.build({ approve: true }), [/the name, now "Renamed again"/, new RegExp(`--authorize "?adopt:${kind}:`)]);
+      assert.equal(attempt().token, create, 'the create is back in its place');
+      await w.publish();
+      assert.deepEqual(ended(await w.build({ approve: true })), { ...DONE, made: 'adopted' });
+    });
+  }
+}
+
 for (const kind of ['view', 'chart']) {
   test(`a ${kind} that is there, whose local draft was changed: the one file is named and never thrown away, and deleting it is all that is asked`, async (t) => {
     const w = await world(t, kind, 'refused');

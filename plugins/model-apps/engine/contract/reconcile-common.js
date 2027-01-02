@@ -199,8 +199,9 @@ function authorizationKeys(argv, spec) {
   // Why `verb` cannot approve the declared workflow `id` of `family`, or null when it can: only adopt binds one.
   const workflowVerbProblem = (key, verb, family, id) => (verb === 'adopt' ? null
     : `'${key}' is not an approval a declared ${workflowNoun[family]} takes: it is adopted whole, never overwritten by an approval (use adopt:${approvalKey(family, id)} with a declaration that names its whole current body)`);
+  const ownViewKeys = new Set(); // the declared views that have a `key` of their own
   for (const v of (spec && Array.isArray(spec.views) ? spec.views : [])) {
-    if (isDeclaredView(v)) { const { intent } = compileViewIntent(v); if (intent) declared.view.add(intent.key); }
+    if (isDeclaredView(v)) { const { intent } = compileViewIntent(v); if (intent) { declared.view.add(intent.key); if (v.key) ownViewKeys.add(intent.key); } }
   }
   for (const ch of (spec && Array.isArray(spec.charts) ? spec.charts : [])) {
     if (isDeclaredChart(ch)) { const { intent } = compileChartIntent(ch); if (intent) declared.chart.add(intent.key); }
@@ -225,8 +226,8 @@ function authorizationKeys(argv, spec) {
   // loop first, into Sets of their own).
   // <table>/<name>: the name may hold spaces, ':' and '/', so only the first '/' splits.
   const tableAndName = (text) => { const m = /^([A-Za-z0-9_]+)\/(.+)$/.exec(text); return m ? `${lower(m[1])}/${m[2]}` : null; };
-  // A view with a `key` of its own is named by that key, in any form it has and exactly as written: adopt:view:open-orders. A chart has none.
-  const viewId = (text) => (declared.view.has(text) ? text : tableAndName(text));
+  // A view with a `key` of its own is named by that key, in any form it has and only exactly as written: adopt:view:open-orders. A chart has none.
+  const viewId = (text) => { const id = tableAndName(text); return declared.view.has(text) ? text : ownViewKeys.has(id) ? null : id; };
   const families = {
     view: { verbs: ['adopt', 'overwrite'], id: viewId, needs: 'a view with reconcile: "declared"' },
     chart: { verbs: ['adopt', 'overwrite'], id: tableAndName, needs: 'a chart with reconcile: "declared"' },
@@ -341,7 +342,7 @@ function authorizationKeys(argv, spec) {
         problems.push(`'${key}' names the tile ${candidates[0].id} of a declared dashboard, which takes only overwrite:dashboard:${candidates[0].id} (adopt:dashboard:<key> binds the whole dashboard)`);
       } else if (candidates.length === 1 && workflows[candidates[0].family] && workflowVerbProblem(key, verb, candidates[0].family, candidates[0].id)) {
         problems.push(workflowVerbProblem(key, verb, candidates[0].family, candidates[0].id));
-      } else if (candidates.length === 1 && (candidates[0].family === 'form' || candidates[0].family === 'dashboard' || workflows[candidates[0].family] || candidates[0].id === wanted)) {
+      } else if (candidates.length === 1 && (candidates[0].family === 'form' || candidates[0].family === 'dashboard' || workflows[candidates[0].family] || (candidates[0].id === wanted && (candidates[0].family !== 'view' || viewId(`${untyped[2]}/${untyped[3]}`) === wanted)))) {
         approve(verb, candidates[0].family, candidates[0].id);
       } else if (quickFindToo && candidates.length === 0 && untyped[3] === 'quickFind') {
         approve(verb, 'quickfind', table);

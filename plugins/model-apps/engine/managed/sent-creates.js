@@ -28,11 +28,15 @@ function storeOperations({ mutate, requireAttempt, attempts, moved, ended, held 
     if (!same) throw moved(`the managed ${a.family} "${a.key}" attempt changed since its row was read; it stays as it is`);
     apply(a, env);
   });
-  const neverSent = (a) => a.phase === 'prepared' && Boolean(a.replaced);
+  // A take-over that sent nothing: it was prepared only, or its send window, open from before anything could leave, counts no request that may have been carried out.
+  const neverSent = (a) => Boolean(a.replaced) && (a.phase === 'prepared' || (Boolean(a.sendWindow) && a.sendWindow.possible === 0));
   return {
-    /** Whether there is anything to look at: an open create, or one under a take-over that was prepared and never sent. */
+    /** Whether there is anything to look at: an open create, or one under a take-over that sent nothing. */
     waiting: () => attempts().some((a) => neverSent(a) || isOpenCreate(a)),
-    /** Put back every create whose take-over was prepared by a run that ended before it sent anything: it is shown and asked for again. */
+    /**
+     * Put back every create whose take-over ended without a request of its own, whatever ended it (a proof that could not be read, a killed run): what it was approved
+     * for may have changed since, and recovering it would compare nothing with what was shown. So it is looked at, and asked for again where it changed.
+     */
     putBack() {
       for (const a of attempts().filter(neverSent)) {
         mutate((env, disk) => { const now = requireAttempt(env, disk, a.token); if (neverSent(now)) env.attempts = [...env.attempts.filter((x) => x !== now), now.replaced]; });

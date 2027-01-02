@@ -3594,7 +3594,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   plugin version refuses a store file that holds one while the attempt is pending.
   Where the row **differs**, the build stops before it writes anything, says in what, and asks once with `adopt:<kind>:<key>`. The approval
   counts only for the row that was shown, by its id and its content (`shownRow`, its hash in the store; asked again right before anything is prepared), and the row is then taken over as it is, as one the
-  spec did not make. The create keeps its place (`replaced` on the attempt that takes the row over) until that is committed. An entry that names another row by then (`viewId`, `formId`) stops the build: an approval of one row never reaches another. Where it **cannot be read**, or the local draft was changed, the build stops with everything kept and says the one
+  spec did not make. The create keeps its place (`replaced` on the attempt that takes the row over) until that is committed, and gets it back at the next build when the take-over ended without sending anything. An entry that names another row by then (`viewId`, `formId`) stops the build: an approval of one row never reaches another. Where it **cannot be read**, or the local draft was changed, the build stops with everything kept and says the one
   thing to do. An entry the spec no longer has asks nothing.
   Tests: `build/sent-creates.test.js`, `engine/tests/sent-create.test.js`.
 - **A publish whose answer, or the read after it, was lost** is looked at once at the start of the next run
