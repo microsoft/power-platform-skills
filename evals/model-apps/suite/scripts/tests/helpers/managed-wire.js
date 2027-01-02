@@ -70,7 +70,7 @@
 //   iframeCaptionsInBaseLanguageOnly  with secondLanguage, as that organization was measured: a write stores an IFRAME tile's
 //                           cell with its base-language caption only, as a reader of it is answered, and the saved
 //                           read adds none to it; every other cell keeps what was sent;
-//   captionsFor: () => ({ base, saved, published })  the language each layer's read answers an IFRAME tile's, a tab's and a section's caption in (helpers/platform-labels.js
+//   captionsFor: (formid) => ({ base, saved, published })  the language each layer's read answers an IFRAME tile's, a tab's and a section's caption in (helpers/platform-labels.js
 //                           asAnswered), for an account that reads another than the base one; null: the base one. Every caption sent is kept, and a save merges them;
 //   rewritingReads: <n>     the first n published-layer reads of a row after a PublishXml that names it answer its cell captions
 //                           as still being rewritten (empty); the read after them is the published row;
@@ -134,7 +134,7 @@ function createManagedWire({ platform = {} } = {}) {
   const savedRead = (r) => (captionsFor ? { ...r, formxml: asAnswered(r.formxml, captionsFor().saved, captionsFor().base) } : lcid ? { ...r, formxml: withSecondLanguageCaptions(r.formxml, lcid, { iframeBaseOnly }) } : r);
   const stored = (body) => (iframeBaseOnly && body && typeof body.formxml === 'string' ? { ...body, formxml: withIframeCaptionsInBaseLanguageOnly(body.formxml) } : body);
   const publishedRead = (id, r) => {
-    let out = captionsFor ? { ...r, formxml: asAnswered(r.formxml, captionsFor().published, captionsFor().base, { published: true }) } : lcid ? { ...r, formxml: withoutLanguage(r.formxml, lcid) } : r;
+    let out = captionsFor ? { ...r, formxml: asAnswered(r.formxml, captionsFor(r.formid).published, captionsFor(r.formid).base, { published: true }) } : lcid ? { ...r, formxml: withoutLanguage(r.formxml, lcid) } : r;
     const left = rewriting.get(id) || 0;
     if (left > 0) { rewriting.set(id, left - 1); out = { ...out, formxml: withRewritingCellCaptions(out.formxml) }; }
     return out;

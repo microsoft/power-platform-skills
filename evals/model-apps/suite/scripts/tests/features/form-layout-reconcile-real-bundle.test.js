@@ -1159,7 +1159,8 @@ test('a tab\'s caption somebody saved in the language the account is answered ho
 // earlier release left it, which records nothing of what is live of a form that owes nothing, or with `recorded` what that answers.
 async function siblingsInEnglish({ cells = true, third = false } = {}) {
   const reads = { base: 1031, saved: 1033, published: 1033 };
-  const wire = createManagedWire({ platform: { captionsFor: () => reads } });
+  let compared = null; // the form whose published read answers English whatever `reads` says
+  const wire = createManagedWire({ platform: { captionsFor: (id) => (compared && id === compared ? { ...reads, published: 1033 } : reads) } });
   const [main, other] = [guid(4100), guid(4200)];
   const forms = { main, other, ...(third ? { third: guid(4300) } : {}) };
   await onWire(wire, main, 'Main', 0);
@@ -1198,7 +1199,7 @@ async function siblingsInEnglish({ cells = true, third = false } = {}) {
     fs.writeFileSync(file, JSON.stringify(stored));
     Object.assign(ctx, openRun(ctx.dir));
   };
-  return { reads, run, colleague, liveText, forget, duringWait: (fn) => { inWait = fn; }, publishInMaker: () => wire.published.set(other, { ...wire.saved.get(other) }) };
+  return { reads, run, colleague, liveText, forget, duringWait: (fn) => { inWait = fn; }, comparable: (name) => { compared = name && forms[name]; }, publishInMaker: () => wire.published.set(other, { ...wire.saved.get(other) }) };
 }
 
 for (const settleOther of [true, false]) test(`a caption a colleague saved on a sibling form, in the language this account is answered, is not published with the table while the published read answers another (${settleOther ? 'the sibling settled in the same run' : 'the sibling not settled'})`, async () => {
@@ -1240,7 +1241,7 @@ test('a caption a colleague saved on a sibling form stays unpublished though the
 
 // What an earlier release left of a form that owes nothing (`forget`) says nothing while the published read answers another language than the saved one: neither that the
 // row is live nor that somebody changed it.
-const ASKS = /^this account is not shown what is published on (.*), and this folder has no record that says it \(an earlier release of this plugin bound (?:it|them)\)\. Nobody is said to have changed anything, .* Look at (?:this form|these forms) in the maker first\. .*--authorize "?(publication-unseen:table:new_ticket\/[0-9a-f]{16})"?: /;
+const ASKS = /^this account is not shown what is published on (.*), and this folder has no record that says it \(an earlier release of this plugin bound (?:it|them)\)\. Nobody is said to have changed anything, .* Look at (?:this form|these forms) in the maker first\. .*--authorize "?(publication-unseen:table:new_ticket\/[0-9a-f]{16}(?:\.[0-9a-f]{16})*)"?: /;
 const OTHER = 'managed form "new_ticket/main/other"';
 const asks = (run, which) => { const m = ASKS.exec(String(run.ended.error && run.ended.error.message)); assert.ok(m, `${which}: ${run.ended.error && run.ended.error.message}`); assert.equal(run.sent, 0, which); return { forms: m[1], approval: m[2] }; };
 const AS_COMPARED = async (client, id) => systemFormLayerSha256((await readSystemFormPublication(client, id)).savedCompared);
@@ -1307,6 +1308,30 @@ test('a sibling somebody changes while the publish waits for a read that can com
   assert.ok(held.waits > 0);
   assert.match(String(held.ended.error && held.ended.error.message), /managed form "new_ticket\/main\/third" has a saved change this build did not make/);
   assert.deepEqual([held.sent, f.liveText('third')], [0, 'Overview']);
+});
+
+test('an approval is judged form by form: it holds where fewer forms are asked about, or one more, and only what it does not cover is asked', async () => {
+  // Fewer: on the retry one of the two can be compared, and nobody saved anything.
+  const f = await siblingsInEnglish({ third: true });
+  for (const name of ['other', 'third']) await f.forget(null, name);
+  f.reads.published = null;
+  const both = asks(await f.run({ more: ['new_extra'] }), 'both').approval;
+  f.comparable('third');
+  const fewer = await f.run({ more: ['new_extra'], approve: [both] });
+  assert.deepEqual([fewer.ended.code, fewer.sent], [undefined, 1], String(fewer.ended.error && fewer.ended.error.message));
+  // One more: the approval of the first is taken and kept, and the second alone is asked about.
+  const g = await siblingsInEnglish({ third: true });
+  for (const name of ['other', 'third']) await g.forget(null, name);
+  g.reads.published = null;
+  g.comparable('third');
+  const first = asks(await g.run({ more: ['new_extra'], settleOther: false }), 'one of them');
+  assert.equal(first.forms, OTHER);
+  await g.forget(null, 'third');
+  g.comparable(null);
+  const more = asks(await g.run({ more: ['new_extra'], settleOther: false, approve: [first.approval] }), 'the other one');
+  assert.equal(more.forms, 'managed form "new_ticket/main/third"');
+  const done = await g.run({ more: ['new_extra'], settleOther: false, approve: [more.approval] });
+  assert.deepEqual([done.ended.code, done.sent], [undefined, 1], String(done.ended.error && done.ended.error.message));
 });
 
 test('every such form of the table is named in one stop, and one approval is for all of them', async () => {

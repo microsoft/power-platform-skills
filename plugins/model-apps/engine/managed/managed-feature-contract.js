@@ -1210,7 +1210,7 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
   const names = (list) => list.map((g) => `managed ${g.family} "${g.key}"`).join(', ');
   const isDebt = (o) => owed.some((d) => d.family === o.family && d.key === o.key);
 
-  const cover = coverageOf(store, scope);
+  let cover = coverageOf(store, scope);
   if (cover.corrupt.length) {
     gate.blockScope(scope, `${names(cover.corrupt)} (its stored group is not usable)`);
     throw codedError(CODES.groupInvalid, `${names(cover.corrupt)} shares the publish of this scope and its stored group is not usable; nothing was published`);
@@ -1261,18 +1261,24 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
   };
 
   let before;
-  try {
-    before = await readAll(cover.groups);
-    // The published read answers one language or another from read to read: one that is unsafe only for that is read again before it stops the publish.
-    const unsettled = (o) => !o.safe && o.unseen && o.group.publication.state !== 'owed';
-    for (let attempt = 0; attempt < waits.length && before.some(unsettled); attempt += 1) {
-      await pause(waits[attempt]);
-      before = await readAll(cover.groups); // every group: what was safe before the wait may have been changed in it
-    }
-  } catch (e) {
+  const unreadable = (e) => {
     // Nothing is sent, but what is saved on the scope is not shown safe: no sibling may publish it either.
     gate.blockScope(scope, `${names(cover.groups)} (its layers could not be read before the publish)`);
-    throw e;
+    return e;
+  };
+  try {
+    before = await readAll(cover.groups);
+    // The published read answers one language or another from read to read: one that is unsafe only for that is read again before it stops the publish, and every
+    // other with it, as what was safe before the wait may have been changed in it.
+    for (let attempt = 0; attempt < waits.length && before.some((o) => !o.safe && o.unseen && o.group.publication.state !== 'owed'); attempt += 1) {
+      await pause(waits[attempt]);
+      before = await readAll(cover.groups);
+    }
+  } catch (e) { throw unreadable(e); }
+  const sends = () => carry === true || before.some((o) => isDebt(o) && !o.paid);
+  while (sends() && before.some((o) => o.unrecorded || o.liveSha256 !== undefined) && require('./unseen-publication.js').settleUnseen({ store, gate, scope, want, covered: before, approvals, names, stop: (message) => codedError(CODES.completion, message) })) {
+    cover = coverageOf(store, scope); // an approval was recorded: nothing is written between the last reading and the publish
+    try { before = await readAll(cover.groups); } catch (e) { throw unreadable(e); }
   }
   const debt = before.filter(isDebt);
   const already = debt.filter((o) => o.paid);
@@ -1280,7 +1286,6 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
   const confirmedSoFar = () => [...readConfirmed, ...already.map(({ family, key }) => ({ family, key }))];
   const due = debt.filter((o) => !o.paid);
   if (!due.length && carry !== true) return { sent: false, withheld: false, confirmed: confirmedSoFar() };
-  if (before.some((o) => o.unrecorded || o.liveSha256 !== undefined)) require('./unseen-publication.js').settleUnseen({ store, gate, scope, want, covered: before, approvals, names, stop: (message) => codedError(CODES.completion, message) });
   const drifted = before.filter((o) => !o.safe);
   if (drifted.length) {
     // A saved layer on the scope is not one the store proved: publishing would put someone else's change live.

@@ -856,7 +856,8 @@ below. A command bar with
 another language than the saved ones. For a form bound by 2.32.0 or earlier the build then cannot tell whether what is saved is also
 published, and a publish puts every saved form of the table live. So it stops, names all such forms of the table, and prints one key:
 `--authorize publication-unseen:table:<table>/<digits>`. Look at the forms in Power Apps first. The key publishes them as they are saved
-now and records it, so later builds do not ask again; if one of them is saved in between, the build asks again. Without the key the build
+now and records it, so later builds do not ask again. It counts for each of the forms by itself: one that is saved in between, or a new one,
+is asked about alone. Without the key the build
 goes on by itself once Dataverse answers both in one language.
 
 **An unconfirmed publish.** A table (or dashboard) publish whose answer was lost may still have run. The
