@@ -68,6 +68,10 @@ function authorizeFlag(approval) {
   return `--authorize <approval> \u2014 <approval> is exactly the JSON string ${JSON.stringify(text)} (decode its escapes); its characters are quoted differently by each shell, so pass that exact key as ONE --authorize argument, for example by asking the agent to run the build with it`;
 }
 
+// An approval flag inside a sentence, with a word behind it: a maker copies the key up to the next white space, and a full stop or a bracket of the sentence copied with it makes the build refuse the key. A flag that ends
+// with the words of a placeholder (above, and commandArgOrPlaceholder) has no key to copy and stays as it is.
+const flagWithin = (flag, word = 'added') => (/ \u2014 /.test(flag) ? flag : `${flag} ${word}`);
+
 // commandArg's spelling of `value`, or - when it has none - `placeholder` (`<file>`), with the sentence a message adds to name the value as data, never as part of
 // a command.
 function commandArgOrPlaceholder(value, placeholder) {
@@ -83,4 +87,5 @@ module.exports = {
   commandArg,
   commandArgOrPlaceholder,
   authorizeFlag,
+  flagWithin,
 };

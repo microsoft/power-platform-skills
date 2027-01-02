@@ -190,7 +190,7 @@ test('the view adoption halt prints the flag that grants it; a missing or wrong 
       // A grant for something the spec does not declare is refused as the command line is read; no grant at all asks for this one.
       if (grant === 'no grant') {
         assert.match(asks.stderr, /managed-adoption-required/, `${what} → ${grant}`);
-        assert.ok(asks.stderr.includes(`(${flag})`), `${what} → ${grant}: it prints the flag to pass: ${asks.stderr.slice(-900)}`);
+        assert.ok(asks.stderr.includes(`(${flag} added)`), `${what} → ${grant}: it prints the flag to pass: ${asks.stderr.slice(-900)}`);
       } else assert.match(asks.stderr, /--authorize: '.*' approves an artifact the spec does not declare/, `${what} → ${grant}`);
       assert.deepStrictEqual([createsOn(fam, asks.wire).length, members(asks.wire)], [0, 0], `${what} → ${grant}: nothing created, nothing joins the solution`);
       assert.deepStrictEqual(owed(folder), [['view', 'sending']], `${what} → ${grant}: the create is still owed`);

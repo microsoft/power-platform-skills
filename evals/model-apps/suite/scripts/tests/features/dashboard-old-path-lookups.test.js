@@ -21,7 +21,7 @@ const ID = '11111111-2222-3333-4444-555555555555';
 const RECORDED = {
   rateLimited: { words: 'review probe', refused: true },
   acknowledged: { words: `Dataverse acknowledged the create of dashboard 'board' at ${ID}, but the build did not finish this step. Keep the workspace copy and run the build again to check that ID.` },
-  approval: { words: `The build could not confirm the create of dashboard 'board'. It may exist at ${ID}. The build stopped rather than sending another create to find out. Keep the workspace copy and check that ID. If it is the dashboard you want to adopt, run the build again with --probe-approval adopt:dashboard:board.` },
+  approval: { words: `The build could not confirm the create of dashboard 'board'. It may exist at ${ID}. The build stopped rather than sending another create to find out. Keep the workspace copy and check that ID. If it is the dashboard you want to adopt, run the build again with --probe-approval adopt:dashboard:board added.` },
 };
 
 test('the library recovery workspace looks up the approval flag, the rate-limit words and the receipt fact on their modules at each call', () => {

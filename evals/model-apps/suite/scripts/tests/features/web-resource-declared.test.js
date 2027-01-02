@@ -503,7 +503,7 @@ test('real SDK: emptying a declared web resource halts naming --allow-destructiv
   const adopt = approvals(cleared, 'adopt:webresource:contoso_case/script');
   const refused = await build(cleared, adopt);
   assert.equal(refused.err && refused.err.code, 'web-resource-clear-not-authorized', 'the adoption approval is not consent to empty it');
-  assert.ok(refused.err.message.includes('(approve with --allow-destructive)'), refused.err.message);
+  assert.ok(refused.err.message.includes('(approve with --allow-destructive added)'), refused.err.message);
   assert.equal(refused.wrPatches.length, 0);
   const approved = await build(cleared, { ...adopt, allowDestructive: true });
   assert.equal(approved.err, undefined, approved.err && approved.err.message);
