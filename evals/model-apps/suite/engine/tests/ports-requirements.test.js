@@ -13,7 +13,7 @@ const {
 const { capabilitiesOf } = require('../../../../../plugins/model-apps/engine/ports/capabilities.js');
 const { createMemoryHost } = require('./helpers/memory-host.js');
 
-const OPS = ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.build', 'app.verify', 'app.read', 'app.teardown.plan', 'app.teardown', 'data.plan', 'data.add'];
+const OPS = ['spec.validate', 'spec.lint', 'spec.render', 'app.plan', 'app.build', 'app.verify', 'app.read', 'app.teardown.plan', 'app.teardown', 'data.plan', 'app.list', 'data.add'];
 const MUTATES = new Set(['app.build', 'app.teardown', 'data.add']);
 const SHA = 'a'.repeat(64);
 
@@ -74,6 +74,7 @@ function expectedAtAdmission(op, f) {
       if (local) out.push(records({ app: 'lock', record: 'replace', snapshot: 'upsert' }));
       break;
     case 'data.plan':
+    case 'app.list':
       out.push(storage('scratch'));
       break;
     case 'data.add':
@@ -234,7 +235,7 @@ test('records are qualified: persistence, coordination domain, families and each
     'app.verify': ['not persistent', 'one process only', 'no coordination'],
     'app.teardown.plan': ['not persistent', 'one process only', 'no coordination'],
     'app.teardown': ['not persistent', 'one process only', 'no coordination', 'no snapshot family', 'no app lock', 'snapshot replaces only', 'snapshot writes nothing'],
-    'app.read': [], 'data.plan': [], 'data.add': [],
+    'app.read': [], 'data.plan': [], 'app.list': [], 'data.add': [],
   };
   for (const [op, refused] of Object.entries(refuses)) {
     for (const [name, offer] of Object.entries(degraded)) {

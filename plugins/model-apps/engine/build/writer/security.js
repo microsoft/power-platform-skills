@@ -24,15 +24,13 @@ const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's me
 // A grant step the boundary withheld ends as `withheld` (shown "\u2298 ... (withheld)", journalled so), not as done.
 const WITHHELD_STEP = Object.freeze({ withheldIf: (out) => out === 'withheld' });
 
-// True when an error from an app<->role `$ref` associate/dissociate means the desired end state already
-// holds (associate: the link exists; dissociate: it's already gone), so a re-run is idempotent. Matches
-// the vendored SDK's REAL error shapes (verified against the retired v1 SDK bundle), NOT a guessed
-// one: a ConnectionError carries `.statusCode` (not `.status`) and the raw Dataverse body on `.cause`
-// (its `error.code` is the concrete Dataverse code, e.g. 0x80060891 "duplicate"/0x80040217 "not found");
-// a 412 becomes an `SdkError` with code/message `VERSION_CONFLICT`. A bare 400/404 is NOT swallowed
-// unless the body/message specifically says duplicate/exists (associate) or not-found (dissociate) - so a
-// genuine failure still surfaces. `mode` is 'associate' or 'dissociate'.
-function isBenignAssociationError(err, mode) {
+// Whether a refusal of an app<->role `$ref` request may mean that the desired end state already holds: of a link (associate), that it may
+// be there - which the build then looks up, below; of an unlink (dissociate), that it is gone. Matches the vendored SDK's REAL error
+// shapes (verified against the retired v1 SDK bundle), NOT a guessed one: a ConnectionError carries `.statusCode` (not `.status`) and the
+// raw Dataverse body on `.cause` (its `error.code` is the concrete Dataverse code, e.g. 0x80060891 "duplicate"/0x80040217 "not found"); a
+// 412 becomes an `SdkError` with code/message `VERSION_CONFLICT`. A bare 400/404 is NOT one of them unless the body/message specifically
+// says duplicate/exists (associate) or not-found (dissociate) - so a genuine failure still surfaces. `mode` is 'associate' or 'dissociate'.
+function mayAlreadyHold(err, mode) {
   if (!err) return false;
   const status = err.statusCode != null ? err.statusCode : err.status;
   const code = String(err.code || ''); // SdkError code, e.g. 'VERSION_CONFLICT'
@@ -40,8 +38,6 @@ function isBenignAssociationError(err, mode) {
   const dvCode = String((body && body.error && body.error.code) || '').toLowerCase();
   const msg = String(err.message || '').toLowerCase();
   if (mode === 'associate') {
-    // 412 (precondition) / VERSION_CONFLICT is the "already exists" path; a 400 duplicate carries the
-    // duplicate code in the body or an "already exists"/"duplicate" message.
     if (status === 412 || status === 409 || /version_conflict/i.test(code) || /version conflict/.test(msg)) return true;
     return /duplicate|already exists?/.test(msg) || /0x80060891|0x80040237/.test(dvCode) || /duplicate/.test(dvCode);
   }
@@ -58,15 +54,29 @@ function isBenignAssociationError(err, mode) {
 // (the model-designer "Manage roles" relation). WHY this is required IN ADDITION to the appmodule
 // read privilege: prvReadAppModule lets the role read app definitions, but a model-driven app only
 // APPEARS for a non-admin when a security role is associated to it (appmoduleroles). Without this the
-// persona gets data access but the app never shows in their app list. Idempotent: a re-run re-POSTs the
-// same $ref, which Dataverse rejects as a duplicate - swallowed (the link already exists) via the
-// SDK-accurate isBenignAssociationError; any other error re-throws. See appmodule N:N `appmoduleroles`:
+// persona gets data access but the app never shows in their app list. Idempotent: a re-run POSTs the
+// same $ref again, which Dataverse answers with HTTP 204 as it did the first time (live-verified: on a published
+// app and on a draft, and for the same link sent several times at once). So a refusal is no proof that the
+// link is there. One that reads as if it could be (a conflict, a duplicate key) is taken as success only when
+// the link is found (../../features/app/app-roles.js appHasRole); not found or
+// not readable, the step fails, or the build would say it is done for people who cannot see the app. Any
+// other error is thrown on as it is. See appmodule N:N `appmoduleroles`:
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appmodule
-async function ensureAppAvailableToRole(sdk, appId, roleId) {
+async function ensureAppAvailableToRole(sdk, appId, roleId, roleName) {
   try {
     await sdk.associateRecords('appmodule', appId, { relationshipName: 'appmoduleroles_association', targetEntity: 'role', targetId: roleId });
   } catch (err) {
-    if (!isBenignAssociationError(err, 'associate')) throw err;
+    if (!mayAlreadyHold(err, 'associate')) throw err;
+    const said = (why) => `whether the role '${roleName}' has the app could not be confirmed: ${why}. People with this role may not see the app. Run the build again; it links the role again.`;
+    const refused = `the service refused the link (${err && err.message ? err.message : err})`;
+    let linked;
+    try {
+      linked = await require('../../features/app/app-roles.js').appHasRole(sdk, appId, roleId);
+    } catch (unread) {
+      throw new BuildHalt(said(`${refused}, and the link could not be looked for (${unread && unread.message ? unread.message : unread})`), { phase: 'security', code: 'app-role-link-unproved', recoverable: true, cause: unread, retry: retryPolicyFor(unread) });
+    }
+    // The list can be short without a word (appHasRole), so an app that is not in it is not one that has no link.
+    if (!linked) throw new BuildHalt(said(`${refused}, and the link was not found`), { phase: 'security', code: 'app-role-link-unproved', recoverable: true, cause: err, retry: RETRY.NEVER });
   }
 }
 
@@ -80,7 +90,7 @@ async function ensureAppNotAvailableToRole(sdk, appId, roleId) {
   try {
     await sdk.disassociateRecords('appmodule', appId, 'appmoduleroles_association', roleId);
   } catch (err) {
-    if (!isBenignAssociationError(err, 'dissociate')) throw err;
+    if (!mayAlreadyHold(err, 'dissociate')) throw err;
   }
 }
 
@@ -232,7 +242,7 @@ async function securitySteps(callInputs, attemptState, boundary) {
         // Over the boundary, the app access reconciled is the admitted persona's (grant-boundary.js personaCall), not the spec object's.
         const appAccess = call ? call.appAccess : persona.appAccess !== false;
         if (appId) {
-          if (appAccess) await ensureAppAvailableToRole(provision, appId, rr.roleId);
+          if (appAccess) await ensureAppAvailableToRole(provision, appId, rr.roleId, roleName);
           else await ensureAppNotAvailableToRole(provision, appId, rr.roleId);
         }
         const priv = (rr.appliedPrivileges || []).length;

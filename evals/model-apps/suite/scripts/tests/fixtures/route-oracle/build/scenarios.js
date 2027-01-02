@@ -662,7 +662,7 @@ const scenarios = {
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(webResourceSpec(SCRIPT_V1)),
     answer: org.answerWith({}),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 2, bodyIncludes: ['"name":"contoso_project.js"'] }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 3, bodyIncludes: ['"name":"contoso_project.js"'] }],
   },
   'web-resource-rerun': {
     summary: 'a rebuild of the same spec after the script web resource was created: its content unchanged',
@@ -692,7 +692,7 @@ const scenarios = {
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(webResourceSpec(SCRIPT_V2), { prior: { spec: webResourceSpec(SCRIPT_V1), argv: APPLY, cut: { op: /^POST \/PublishXml$/, body: /<webresource>/, unapplied: true, answer: PUBLISH_REFUSAL }, fails: true } }),
     answer: org.answerWith({}),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 1, bodyIncludes: ['"name":"contoso_oraclebuild_icon"'] }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d2)`, count: 1 }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 2, bodyIncludes: ['"name":"contoso_oraclebuild_icon"'] }, { kind: 'sends', op: `PATCH ${org.ENVIRONMENT}/api/data/v9.0/webresourceset(f0e00000-0000-4000-8000-0000000008d2)`, count: 1 }],
   },
   'web-resource-declared-new': {
     summary: 'a cold apply of a spec that declares a script web resource whose content the spec reconciles',
@@ -701,7 +701,7 @@ const scenarios = {
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(declaredSpec(SCRIPT_V1)),
     answer: org.answerWith({}),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 2, bodyIncludes: ['"name":"contoso_project.js"'] }],
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/webresourceset`, count: 3, bodyIncludes: ['"name":"contoso_project.js"'] }],
   },
   'web-resource-declared-rerun': {
     summary: 'a rebuild of the same reconciled web resource, its content unchanged',

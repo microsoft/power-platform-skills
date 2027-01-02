@@ -85,7 +85,9 @@ function inMemoryHttps(answer, { holdConnection = null } = {}) {
       if (reply && reply.idleTimeout === true) { const client = clients.get(req.socket); if (client) client.emit('timeout'); return; }
       if (reply && typeof reply.raw === 'string') { req.socket.write(reply.raw); return; }
       const text = reply.body === undefined || reply.body === null ? '' : reply.body;
-      res.writeHead(reply.statusCode, { ...(reply.headers || {}), 'Content-Length': Buffer.byteLength(text) });
+      // The answer's Date is this process's own clock, which a recorded run keeps still: Node's server would read the machine's past it, and
+      // a build keeps the Date of the answer that made a part (the creation record's `answeredAt`), so two runs would write other bytes.
+      res.writeHead(reply.statusCode, { Date: new Date().toUTCString(), ...(reply.headers || {}), 'Content-Length': Buffer.byteLength(text) });
       res.end(text);
     });
   });

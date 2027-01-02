@@ -82,10 +82,11 @@ function pageOperationPorts(op, { env, input, onWarning }, hands = nodeHands()) 
   const warnings = [];
   // Every throttle and lease warning is kept, in order, for the result. The upload's are also told as they happen, as genpage-upload.js
   // prints them on stderr; genpage.js prints its lease's beside its result, so a command's are told when it has answered (runPageLine).
-  const tell = typeof onWarning === 'function' ? onWarning : (message) => h.stderr(`WARNING: ${message}\n`);
-  const warn = (message) => {
+  const tell = typeof onWarning === 'function' ? onWarning : (message, options) => (options?.flush
+    ? require('./output-redaction.js').writeWarning(message, options) : h.stderr(`WARNING: ${message}\n`));
+  const warn = (message, options) => {
     warnings.push(message);
-    if (upload) tell(message);
+    if (upload) return options === undefined ? tell(message) : tell(message, options);
   };
   let genpage = null;
   let stock = null;

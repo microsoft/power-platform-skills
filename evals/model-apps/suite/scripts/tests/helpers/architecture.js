@@ -769,6 +769,7 @@ const ENGINE_GRAPH_RULES = Object.freeze({
   },
   // Root files: the facade. No folder requires one (a require into the root is upward).
   'index.js': { root: true, requires: '*', why: 'the composition root (admission, the envelope, the safe projection): it may require every folder and root file' },
+  'hosted-operations.js': { root: true, requires: ['operations', 'support', 'contract', 'build', 'read', 'teardown'], why: 'the generated list of the operations a hosted engine runs from a file of their own: each one\'s descriptor and what its run needs, named by the facade alone' },
   'render-catalog.js': { root: true, requires: ['index.js'], why: 'renders the operation catalog from the facade and requires nothing else' },
   'create-with-profile.js': {
     root: true,
@@ -788,6 +789,7 @@ const ENGINE_GRAPH_RULES = Object.freeze({
   'sdk-safe-codes.json': { root: true, requires: [], why: 'the pinned SDK error codes the safe answer may name: data, a leaf of the facade' },
   'redaction.js': { root: true, requires: ['errors.js', 'contract', 'support'], why: 'the reading of what a run hands an embedding host: the engine error types, the closed list of the codes a failure keeps (support/refusal.js), and the contract rule that reads a text for a token in each spelling it names and for a credential known by its shape, so that every answer is read by it whatever the host hands' },
   'capability-object.js': { root: true, requires: ['create-with-profile.js', 'policy.js', 'profiles', 'support'], why: 'takes the capability object a host hands, each member once: shared by the public entry and by the command line host, which makes its engine through the internal factory' },
+  'package.json': { root: true, requires: [], why: 'says that the modules below are CommonJS, whatever lies above the install; nothing requires it' },
   'errors.js': { root: true, requires: [], why: 'the engine error types: a leaf of the facade' },
   'input-shape.js': { root: true, requires: [], why: 'the shape checks of an operation input: a leaf of the facade' },
   'tokens.js': { root: true, requires: [], why: 'the token shapes the redaction recognizes: a leaf of the facade' },
@@ -1521,11 +1523,12 @@ function measureEngineCrossings(root) {
 
 // The files engine/operations/registry.js loads as operations - `require('./spec-lint.js')` - or null when there is no registry
 // (a planted tree in the checker's own tests), in which case a file that names `run` at all is taken for an operation. The registry
-// takes its list from the generated index.js (helpers/operations-catalog.js) when there is one.
+// takes its list from the generated index.js (helpers/operations-catalog.js) when there is one, and a hosted engine's own from hosted-operations.js above it.
 function registeredOperations(dir) {
   const file = path.join(dir, fs.existsSync(path.join(dir, 'index.js')) ? 'index.js' : 'registry.js');
   if (!fs.existsSync(file)) return null;
-  return new Set(scanSource(fs.readFileSync(file, 'utf8')).requires.map((r) => r.spec).filter((s) => s.startsWith('./')).map((s) => s.slice(2)));
+  const named = (list, prefix) => (fs.existsSync(list) ? scanSource(fs.readFileSync(list, 'utf8')).requires.map((r) => r.spec).filter((s) => s.startsWith(prefix)).map((s) => s.slice(prefix.length)) : []);
+  return new Set([...named(file, './'), ...named(path.join(dir, '..', 'hosted-operations.js'), './operations/')]);
 }
 
 // Names that reach the run context without naming it: `arguments` (and a direct `eval('arguments')`) is the context itself, `this`

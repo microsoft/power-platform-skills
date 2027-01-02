@@ -5,6 +5,23 @@ All notable changes to the **model-apps** plugin.
 Entries are deliberately short: what changed and why it matters to you. The reasoning,
 evidence and trade-offs behind a change live in its PR, in `docs/`, or in the linked issue.
 
+## [Unreleased]
+
+- **New generative pages warn if their recovery record cannot be saved,** naming the page to look for before you rerun an interrupted upload.
+
+## [2.32.0]
+
+- **Sample rows without a key are added once,** even when an answer is lost, or two makers build at the same time, both with 2.32.0 or later: run it again. If other rows are there, yours are left out with a warning.
+- **Child sample rows are added,** in most cases and only in standard tables, below parent rows that an interrupted build of the same App Spec left. Where it cannot tell whose the parents are, a build stops as before.
+- **Business rules no longer stop records from saving:** values take their column's type. Rules that cannot be written right yet are left out and named. Run `verify` once to find older harmful ones.
+- **Sample values Dataverse would refuse stop the build first:** text in most number columns, or a value written straight into a lookup or customer column. The message says where, and what to write instead.
+- **Plans show the sample-row problems builds find in the App Spec,** and builds report these before asking you to approve role access.
+- **Uploading a page again after a failed publish** stops with nothing written when someone changed what it would write or publish, and says how to keep or replace that. Settings your new edit leaves out stay theirs. A change saved meanwhile can be missed.
+- **Alternate keys that failed:** `verify` now fails when Dataverse could not finish an alternate key, because repeated values are then not refused. A build with `--verify` only warns.
+- **A refused build keeps your last build's record,** so the next `--changed-only` run no longer builds everything.
+- **App Spec without `app` or `solution`:** a plan, build or configuration recovery says what is missing.
+- **`add-page-to-solution.js`** lists what it already added when it stops part way.
+
 ## [2.31.1]
 
 - **Rebuild without loading sample rows:** Lint, spec validation, and plans or builds that skip sample data now warn about newer sample-row findings instead of stopping.

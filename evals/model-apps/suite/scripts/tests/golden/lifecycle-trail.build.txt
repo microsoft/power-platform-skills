@@ -1,4 +1,4 @@
-# 407 requests, 12 publishes
+# 411 requests, 12 publishes
 ## up to publish 1: importexportxml(webresources(webresource=#id))
   2x GET /EntityDefinitions(<id>)/Attributes?$select=MetadataId,LogicalName -> 200
   3x GET /EntityDefinitions(<id>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute -> 200
@@ -21,6 +21,7 @@
   1x GET /EntityDefinitions?$select=LogicalName,Privileges -> 200
   1x GET /GlobalOptionSetDefinitions(Name='contoso_stage')?$select=MetadataId -> 404
   1x GET /WhoAmI -> 200
+  1x GET /WhoAmI() -> 200
   1x GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
   1x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
   1x GET /contoso_projects?$select=contoso_name,contoso_projectid&$filter=contoso_name eq 'Apollo' -> 200
@@ -57,8 +58,8 @@
   1x POST /PublishXml #1b71745d -> 204
   1x POST /RelationshipDefinitions #2770187f -> 204
   2x POST /RelationshipDefinitions #6f73d760 -> 204
-  1x POST /contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple #e95a897a -> 200
-  1x POST /contoso_tasks/Microsoft.Dynamics.CRM.CreateMultiple #e75eb5e5 -> 200
+  1x POST /contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple #19c78ecb -> 200
+  1x POST /contoso_tasks/Microsoft.Dynamics.CRM.CreateMultiple #f2db5478 -> 200
   1x POST /publishers #4c52dd4a -> 204
   1x POST /solutions #1a52c2ed -> 204
   1x POST /webresourceset #7d3c3d0e -> 204
@@ -282,7 +283,7 @@
   1x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) -> 200
   2x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute -> 200
-  1x GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes -> 200
+  1x GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges -> 200
@@ -298,6 +299,7 @@
   1x GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId -> 404
   1x GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity -> 200
   1x GET /WhoAmI -> 200
+  1x GET /WhoAmI() -> 200
   1x GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 -> 200
   1x GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 1 -> 200
   1x GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62&$top=1 -> 200
@@ -328,9 +330,11 @@
   1x GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2&$top=250 -> 200
   1x GET /systemforms?$select=formid,name&$filter=type eq 0 and name eq 'Kitchen Overview' -> 200
   1x GET /uxagentprojects?$select=uxagentprojectid,name -> 200
+  1x GET /webresourceset(<id>)?$select=webresourceid,name,webresourcetype,content,ismanaged -> 404
   1x GET /webresourceset?$select=content&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 -> 200
+  1x POST /webresourceset #c04eead3 -> 204
 # shapes
 #0207ffd9 {@odata.type:string,AttributeType:string,AttributeTypeName:{Value:string},DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},Format:string,MaxValue:number,MinValue:number,RequiredLevel:{CanBeChanged:boolean,ManagedPropertyLogicalName:string,Value:string},SchemaName:string}
 #02a1c789 {ContextEntity@odata.bind:string,appactionid:string,buttonlabeltext:string,context:number,contextvalue:string,location:number,name:string,sequence:number,type:number,uniquename:string}
@@ -338,6 +342,7 @@
 #0bad973f {AttributeLogicalName:string,EntityLogicalName:string,Label:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},StateCode:number,Value:number}
 #0bca3f5e {name:string,uxagentprojectid:string}
 #17143fc8 {@odata.type:string,AttributeType:string,AttributeTypeName:{Value:string},DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},FormatName:{Value:string},MaxLength:number,RequiredLevel:{CanBeChanged:boolean,ManagedPropertyLogicalName:string,Value:string},SchemaName:string}
+#19c78ecb {Targets:[1x{@odata.type:string,contoso_billable:boolean,contoso_headcount:number,contoso_name:string,contoso_priority:number,contoso_projectid:string,contoso_stage:number,statecode:number,statuscode:number}]}
 #1a52c2ed {description:string,friendlyname:string,publisherid@odata.bind:string,uniquename:string,version:string}
 #1b412e8a {@odata.type:string,Attributes:[1x{@odata.type:string,AttributeType:string,AttributeTypeName:{Value:string},DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},FormatName:{Value:string},IsPrimaryName:boolean,MaxLength:number,RequiredLevel:{CanBeChanged:boolean,ManagedPropertyLogicalName:string,Value:string},SchemaName:string}],Description:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},DisplayCollectionName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},HasActivities:boolean,HasNotes:boolean,IsActivity:boolean,OwnershipType:string,SchemaName:string}
 #1b71745d {ParameterXml:string}
@@ -377,6 +382,7 @@
 #a48e6542 {sitemapname:string,sitemapxml:string}
 #b3f86741 {appmoduleid:string,clienttype:number,description:string,formfactor:number,name:string,navigationtype:number,uniquename:string,webresourceid:string}
 #bb920f89 {description:string,formxml:string,name:string,objecttypecode:string,type:number}
+#c04eead3 {content:string,description:string,displayname:string,name:string,webresourceid:string,webresourcetype:number}
 #c1ba6652 {AddRequiredComponents:boolean,ComponentId:string,ComponentType:number,SolutionUniqueName:string}
 #c4c362c9 {sitemapid:string,sitemapname:string,sitemapnameunique:string,sitemapxml:string}
 #d13e24c0 {businessunitid@odata.bind:string,description:string,name:string}
@@ -386,10 +392,9 @@
 #e32dd0e5 {Lookup:{@odata.type:string,DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},RequiredLevel:{CanBeChanged:boolean,ManagedPropertyLogicalName:string,Value:string},SchemaName:string,Targets:[2xstring]},OneToManyRelationships:[2x{@odata.type:string,ReferencedEntity:string,ReferencingEntity:string,SchemaName:string}]}
 #e34f0019 {ContextEntity@odata.bind:string,ParentAppActionId@odata.bind:string,appactionid:string,context:number,contextvalue:string,grouptitle:string,isgrouptitlehidden:boolean,location:number,name:string,type:number,uniquename:string}
 #e39def73 {formxml:string}
-#e75eb5e5 {Targets:[1x{@odata.type:string,contoso_ProjectId@odata.bind:string,contoso_hours:number,contoso_title:string}]}
 #e84db148 {@odata.type:string,DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},KeyAttributes:[1xstring],SchemaName:string}
-#e95a897a {Targets:[1x{@odata.type:string,contoso_billable:boolean,contoso_headcount:number,contoso_name:string,contoso_priority:number,contoso_stage:number,statecode:number,statuscode:number}]}
 #eaa4807c {ContextEntity@odata.bind:string,OnClickEventJavaScriptWebResourceId@odata.bind:string,ParentAppActionId@odata.bind:string,appactionid:string,buttonlabeltext:string,context:number,contextvalue:string,location:number,name:string,onclickeventjavascriptfunctionname:string,onclickeventjavascriptparameters:string,onclickeventtype:number,sequence:number,type:number,uniquename:string}
 #f07e5c5f {@odata.id:string}
+#f2db5478 {Targets:[1x{@odata.type:string,contoso_ProjectId@odata.bind:string,contoso_hours:number,contoso_taskid:string,contoso_title:string}]}
 #f3dc5825 {filename:string,filetype:number,uxagentprojectfileid:string,uxagentprojectid@odata.bind:string}
 #fab2e725 {@odata.type:string,AttributeType:string,AttributeTypeName:{Value:string},DisplayName:{@odata.type:string,LocalizedLabels:[1x{@odata.type:string,Label:string,LanguageCode:number}]},IsPrimaryImage:boolean,MaxSizeInKB:number,RequiredLevel:{CanBeChanged:boolean,ManagedPropertyLogicalName:string,Value:string},SchemaName:string}

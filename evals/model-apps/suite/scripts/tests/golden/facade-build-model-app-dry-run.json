@@ -380,8 +380,8 @@
       "--no-live-plan"
     ],
     "exit": 1,
-    "stdout": "",
-    "stderr": "Cannot read properties of undefined (reading 'publisherPrefix')\n",
+    "stdout": "{\"ok\":false,\"errors\":[\"solution.uniqueName is required\",\"solution.publisherPrefix is required\",\"app.name is required\",\"at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)\"]}\n",
+    "stderr": "Operation completed with 4 error(s); see stdout JSON\n",
     "files": {}
   },
   "invalid/bad-column-type": {
@@ -406,8 +406,8 @@
       "--no-live-plan"
     ],
     "exit": 1,
-    "stdout": "",
-    "stderr": "Cannot read properties of undefined (reading 'publisherPrefix')\n",
+    "stdout": "{\"ok\":false,\"errors\":[\"solution.uniqueName is required\",\"solution.publisherPrefix is required\",\"app.name is required\",\"at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)\"]}\n",
+    "stderr": "Operation completed with 4 error(s); see stdout JSON\n",
     "files": {}
   },
   "invalid/entities-null-entry": {
@@ -458,8 +458,8 @@
       "--no-live-plan"
     ],
     "exit": 1,
-    "stdout": "",
-    "stderr": "Cannot read properties of undefined (reading 'name')\n",
+    "stdout": "{\"ok\":false,\"errors\":[\"app.name is required\"]}\n",
+    "stderr": "Operation completed with 1 error(s); see stdout JSON\n",
     "files": {}
   },
   "invalid/not-json": {

@@ -206,13 +206,14 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
   // This is a REPLAY harness: it re-composes the apply's admission and build in the order the command runs them, for tests that read the
   // build's own result and recordings. It is not the product entry — the controls that the command itself refuses before any write,
   // whatever this composition does, run through runApplyCommand (grant-apply-entry.test.js).
-  async function build(spec, { authorize = [], apply = true, publish = true, sampleData = true, verify = true, appFolder = appDir, workspace = workspaceDir, sdkWorkspace = workspace, languageCode = 1033, gated = true, sendObserver, configurationBindings, connections, baselineSpec, publicationSettle, workflowGate = false, nonInteractive = false, allowDestructive = false, sleep = async () => {} } = {}) {
+  async function build(spec, { phases = PHASES, authorize = [], authorizedOverwrite, apply = true, publish = true, sampleData = true, verify = true, appFolder = appDir, workspace = workspaceDir, sdkWorkspace = workspace, languageCode = 1033, gated = true, sendObserver, configurationBindings, connections, baselineSpec, publicationSettle, workflowGate = false, nonInteractive = false, allowDestructive = false, sleep = async () => {} } = {}) {
     if (sendObserver && !gated) throw new Error('lifecycle-harness: a send observer sits inside the publication barrier; pass gated: true with it');
     const buildOpts = {
-      apply, publish, sampleData, verify, phases: PHASES, profile: apply ? 'deploy' : 'plan', nonInteractive, ...(allowDestructive ? { allowDestructive } : {}),
+      apply, publish, sampleData, verify, phases, profile: apply ? 'deploy' : 'plan', nonInteractive, ...(allowDestructive ? { allowDestructive } : {}),
       appDir: appFolder, env: org.origin, workspaceDir: workspace, preResolvedLanguageCode: apply ? languageCode : undefined,
       ...(configurationBindings ? { configurationBindings } : {}),
       ...(baselineSpec ? { baselineSpec } : {}),
+      ...(authorizedOverwrite ? { authorizedOverwrite: new Set(authorizedOverwrite) } : {}),
     };
     const admitted = await admitForTest(spec, buildOpts, client, org.origin, authorize);
     if (admitted.refusal) return { result: { ok: false, code: admitted.refusal.code, error: admitted.refusal.message }, warnings: [], log: [] };
@@ -275,12 +276,13 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
   }
 
   // verify-model-app.js: a throwaway SDK workspace, the page backend's own; the app folder is only read, for the build's baseline.
-  async function verify(spec, { workspace = workspaceDir } = {}) {
+  // `options`: what else the verify pass is handed, as a build hands it what it sent.
+  async function verify(spec, { workspace = workspaceDir, options = {} } = {}) {
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(throwaway('verify-')), instanceUrl: org.origin, httpClient: client });
     await sdk.initWorkspace();
     const genpage = makeGenpageSdk(org.origin, { httpClient: client });
     try {
-      return await verifySpec(spec, readerFor(sdk, appUniqueName(spec), { genpage, workspaceDir: workspace }), { languageCode: 1033 });
+      return await verifySpec(spec, readerFor(sdk, appUniqueName(spec), { genpage, workspaceDir: workspace }), { languageCode: 1033, ...options });
     } finally {
       await genpage.dispose();
     }

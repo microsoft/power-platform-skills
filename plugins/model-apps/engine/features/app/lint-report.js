@@ -14,6 +14,7 @@
 
 const { migrateAppSpec, validateAppSpec, VALIDATION_PROFILES } = require('../../contract/app-spec.js');
 const { lintAppSpec } = require('../../contract/spec-lint.js');
+const { joinedFindings } = require('../../contract/spec-shape.js');
 
 // `profile` selects how strict `validateAppSpec` is. It matters more than it looks: the DEPLOY profile requires every generative
 // page to be implemented (`source.kind: 'tsx'` with a codeFile), which is deliberately not true while pages are still intents.
@@ -49,21 +50,15 @@ function lintReport(rawSpec, opts, { facts, appSourceFileErrors } = {}) {
   // masking the real, already-known schema errors. The crash is REPORTED, not swallowed, so a genuine lint defect still surfaces.
   let lint = { ok: true, errors: [], warnings: [] };
   try {
-    lint = lintAppSpec(spec) || lint;
+    lint = lintAppSpec(spec, facts) || lint;
   } catch (err) {
     lint = { ok: false, errors: [`lint could not run on this spec: ${err.message}`], warnings: [] };
   }
 
   const fileErrors = opts && opts.appDir ? appSourceFileErrors(spec, opts.appDir) : [];
-  const errors = [
-    ...validationErrors.map((e) => `schema: ${e}`),
-    ...fileErrors.map((e) => `schema: ${e}`),
-    ...((lint.errors || []).map((e) => `lint: ${e}`)),
-  ];
-  const warnings = [
-    ...validationWarnings.map((w) => `schema: ${w}`),
-    ...((lint.warnings || []).map((w) => `lint: ${w}`)),
-  ];
+  const [schemaLine, lintLine] = ['schema', 'lint'].map((gate) => (text) => `${gate}: ${text}`);
+  const errors = joinedFindings(facts, [[validationErrors, schemaLine], [fileErrors, schemaLine], [lint.errors || [], lintLine]]);
+  const warnings = joinedFindings(facts, [[validationWarnings, schemaLine], [lint.warnings || [], lintLine]]);
 
   return { ok: errors.length === 0, profile, errors, warnings, schemaVersion: spec && spec.schemaVersion };
 }

@@ -6,6 +6,8 @@
 //   load <file>    a plugin file's first load finished, by its path below the plugin with '/' separators (`engine/native-views.js`)
 //   connect        a connection to the service was opened
 //   open refused   (only with SIGN_IN_ORDER_REFUSE_OPEN) the SDK was asked to open its workspace, and refused
+//   load refused   (only with SIGN_IN_ORDER_REFUSE_LOAD, a file's name) that plugin file was asked for, and failed to load
+//   probe refused  (only with SIGN_IN_ORDER_REFUSE_PROBE) the question to Windows who the user is was asked early, and threw
 // The helper process is started with no Node flags of its own, so it is not recorded.
 const { PLUGIN_ROOT } = require('./plugin-root.js');
 const childProcess = require('node:child_process');
@@ -29,12 +31,19 @@ for (const via of ['spawn', 'spawnSync']) {
 const seen = new Set();
 const realLoad = Module._load;
 Module._load = function loadNoted(request, parent, isMain) {
+  if (process.env.SIGN_IN_ORDER_REFUSE_LOAD && path.basename(String(request)) === process.env.SIGN_IN_ORDER_REFUSE_LOAD) {
+    note('load refused');
+    throw new Error(`${process.env.SIGN_IN_ORDER_REFUSE_LOAD} is damaged`);
+  }
   const exports = realLoad.apply(this, arguments);
   let file = null;
   try { file = Module._resolveFilename(request, parent, isMain); } catch { /* the real load has answered; nothing to name */ }
   if (file !== null && file.startsWith(root) && !seen.has(file)) {
     seen.add(file);
     note(`load ${file.slice(root.length).split(path.sep).join('/')}`);
+  }
+  if (process.env.SIGN_IN_ORDER_REFUSE_PROBE && file !== null && path.basename(file) === 'temp-workspace.js') {
+    return { ...exports, askUserEarly: () => { note('probe refused'); throw new Error('the probe failed'); } };
   }
   if (process.env.SIGN_IN_ORDER_REFUSE_OPEN && file !== null && path.basename(file) === 'maker-sdk.js') {
     return { ...exports, createMakerSdk: (...given) => {

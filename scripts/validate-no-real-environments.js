@@ -44,7 +44,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 
 const SCAN_PATHS = ['plugins/model-apps',
   'plugins/pcf', 'evals/model-apps',
-  'evals/pcf'];
+  'evals/pcf', '.github/hosting-package'];
 
 // Subdomain roots that are unambiguously fictional. Microsoft documentation uses
 // Contoso/Fabrikam as its standard sample organizations, so they read as obviously
@@ -106,6 +106,13 @@ const HOST_RE = /\b([a-z0-9][a-z0-9-]*)\.crm[a-z0-9]*\.dynamics\.com\b/gi;
 const TENANT_RE = /\b([a-z0-9][a-z0-9-]*)\.onmicrosoft\.com\b/gi;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g;
 
+// The license texts of vendored packages (plugins/model-apps/scripts/_vendor-build/notices.js). A license asks for its copyright line with
+// every copy, and that line may give the author's own published address:
+//   Copyright (c) Some Author <author@some-mail.invalid> (some-site.invalid)
+// Only such a line of such a file is passed over, and only by the e-mail rule.
+const NOTICES_FILE = /(?:^|\/)cds-maker-sdk\.notices\.txt$/;
+const COPYRIGHT_LINE = /^\s*Copyright\b/;
+
 // `contosotest1.onmicrosoft.com` -> `contosotest1`; `contoso.com` -> `contoso`.
 function isPlaceholderEmailDomain(domain) {
   const value = String(domain).toLowerCase();
@@ -139,7 +146,7 @@ function listTrackedFiles() {
   return out.split('\0').filter(Boolean);
 }
 
-function scanText(content) {
+function scanText(content, file = '') {
   const violations = [];
   const lines = content.split(/\r?\n/);
   lines.forEach((line, index) => {
@@ -160,7 +167,8 @@ function scanText(content) {
       }
     }
 
-    for (const [, domain] of line.matchAll(EMAIL_RE)) {
+    const authors = NOTICES_FILE.test(file) && COPYRIGHT_LINE.test(line);
+    for (const [, domain] of authors ? [] : line.matchAll(EMAIL_RE)) {
       if (!isPlaceholderEmailDomain(domain)) {
         violations.push({ line: lineNo, detail: `real-looking e-mail domain "${domain}"` });
       }
@@ -193,7 +201,7 @@ function main() {
       continue;
     }
 
-    for (const v of scanText(content)) {
+    for (const v of scanText(content, relPath)) {
       violations.push({ file: relPath, ...v });
     }
   }

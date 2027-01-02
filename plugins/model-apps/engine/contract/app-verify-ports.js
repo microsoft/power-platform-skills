@@ -13,7 +13,8 @@
 //   openPageBackend(env, { httpClient })    the page backend the reader reads pages through; it may answer dispose({ waitMs })
 //   environmentOrigin(env)                  the environment's origin, the key of the workspace's records
 //   readBaseline(workspaceDir, { environment, appUniqueName })  the build's baseline spec for that key, or a falsy answer
-//   readVerifyManifest({ workspaceDir, environment, appUniqueName, solutionUniqueName })  the managed bindings recorded for that key
+//   readVerifyManifest({ workspaceDir, environment, appUniqueName, solutionUniqueName })  the managed bindings recorded for that key, and
+//                                           `unavailableRules`, when a build recorded business rules the environment cannot host, each as unavailable-rules.js ruleIdentity names it
 //   specFolder(specPath)                    the folder a spec's relative content paths resolve against
 //   isolatedReader(env, { httpClient })     the reader factory for one throwaway read (a dashboard, the theme)
 //   readerHost()                            the reader's own hand-ins (READER_HOST_MEMBERS): raw functions the reader calls bare

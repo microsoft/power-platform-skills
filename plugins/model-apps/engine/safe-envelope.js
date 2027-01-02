@@ -7,6 +7,8 @@
 //           profile's name and its reasons, a pinned SDK message); `retry` as a strict Boolean; a validated `outcome`; and only the
 //           details the code's schema below declares, each typed and bounded. No caller value goes anywhere: a refusal or a notice
 //           names what it is about by position only (a section from the closed list, an index, a count).
+//   refusals, notices  each one rebuilt from its code and typed details. A hosted answer has them whole: one that can not be rebuilt fails the
+//           answer, and more than MAX_PLACES of one kind in one section are one entry with their number (`grouped`).
 //   findings  an invalid input, an invalid spec and a refused plan carry at most MAX_FINDINGS structured findings { code, path }:
 //           a finding code from a closed list, and a path of engine-owned tokens (a section, an input or option name, an index); any
 //           other token - a caller's own key - is '*'. Never the validator's text, never a nested Error.
@@ -29,7 +31,7 @@ const {
 } = require('./contract/request-policy.js');
 const { SPEC_FEATURES, TOP_LEVEL_KEYS } = require('./contract/spec-features.js');
 const { IDENTITY_CHANGED_MESSAGE } = require('./tokens.js');
-const { assemble } = require('./contract/result-schema.js');
+const { assemble, MAX_PLACES } = require('./contract/result-schema.js');
 
 const MAX_FINDINGS = 20;
 const MAX_TEXT = 128;
@@ -87,6 +89,24 @@ function size(v, unread) {
   }
 }
 
+// Rebuilt refusals or notices in their order, where more than MAX_PLACES of one kind (the same words) in one section are ONE entry in the place of the
+// first: `count`, and of their details those that are the same in all of them. So one without a `count` is one thing, with its place.
+function grouped(entries) {
+  const kindOf = (entry) => JSON.stringify([entry.code, entry.message, entry.details.section]);
+  const kinds = new Map();
+  for (const entry of entries) {
+    if (!kinds.has(kindOf(entry))) kinds.set(kindOf(entry), []);
+    kinds.get(kindOf(entry)).push(entry);
+  }
+  return entries.flatMap((entry) => {
+    const same = kinds.get(kindOf(entry));
+    if (same.length <= MAX_PLACES) return [entry];
+    if (entry !== same[0]) return [];
+    const shared = Object.entries(entry.details).filter(([name, value]) => same.every(({ details }) => details[name] === value));
+    return [{ ...entry, details: Object.fromEntries(shared), count: same.length }];
+  });
+}
+
 /**
  * `operations` is what the profile can call: a list of descriptors, or - what an engine hands, so that making a projector loads no
  * operation's file - `{ ids, find(id) }`, the ids in catalogue order and the descriptor of one of them, loaded when it is asked for.
@@ -96,30 +116,46 @@ function size(v, unread) {
  *   operations: ReadonlyArray<{ id: string, input: object }> | { ids: readonly string[], find: (id: string) => { id: string, input: object } },
  *   planOptions?: readonly string[] }} context
  */
-function createSafeProjector({ profile, capabilities, services, operations, tokens: generated }) {
+function createSafeProjector({ profile, capabilities, services, operations, tokens: generated, findings = null }) {
   // The mark of the projection running now (`marking`): an embedding run's `unread` while its error or result is projected, else
   // none. A projection runs to its end without awaiting, so one is never interleaved with another; one nested in it (host code a
   // trap runs) puts the outer mark back as it ends.
+  // `told`: what a hosted run's gates said of their findings while they made them (contract/finding-trace.js), held in the same way.
   let unread;
-  const marking = (given, body) => {
+  let told = null;
+  const marking = (given, body, trace = null) => {
     const before = unread;
+    const toldBefore = told;
     unread = typeof given === 'function' ? given : undefined;
+    told = findings ? trace : null;
     try {
       return body();
     } finally {
       unread = before;
+      told = toldBefore;
     }
   };
   const data = (value, key) => ownData(value, key, unread);
   const items = (value, max) => list(value, max, unread);
   const sized = (value) => size(value, unread);
+  const hosted = profile.name !== 'local';
+  // Every entry of a list a host acts on, each rebuilt by `make`: [] is never said of a list with entries, nor a shorter list of a longer one. The
+  // command line's profile keeps what it always had: at most 10000, without those `make` does not know.
+  const rebuiltAll = (raw, make) => {
+    if (!hosted) return items(raw).map(make).filter(Boolean);
+    const all = items(raw, sized(raw)).map(make);
+    if (!all.every(Boolean)) throw new Error('a refusal or a notice has no words');
+    return grouped(all);
+  };
   const listed = Array.isArray(operations);
   const opIds = listed ? operations.map((o) => o.id) : operations.ids;
   const descriptorOf = listed ? (id) => operations.find((o) => o.id === id) : (id) => (opIds.includes(id) ? operations.find(id) : undefined);
   // A LIST of descriptors is held as it was handed: each one's input names and result schema as they stand now, when the projector
   // is made - read in the order a list always was: every input's names, every admission's, then every result schema. Only the
   // lookup an engine hands is read later (and it hands the schema a run was admitted with, and the names).
-  const listedNames = listed && !generated ? [...operations.flatMap((o) => Object.keys(o.input.properties)), ...operations.flatMap((o) => (o.admitTokens || []))] : null;
+  // A name only a hosted engine takes (`hostedInputs`) is, on the command line, any unknown one, so it is no token there.
+  const inputNames = (o) => Object.keys(o.input.properties).filter((name) => profile.name !== 'local' || !(o.hostedInputs || []).includes(name));
+  const listedNames = listed && !generated ? [...operations.flatMap(inputNames), ...operations.flatMap((o) => (o.admitTokens || []))] : null;
   const resultOf = listed ? new Map(operations.map((o) => [o.id, o.result])) : null;
   // Path tokens a finding may name: what the engine itself calls the parts of a request and of a spec. The input names of EVERY
   // callable operation are among them: the generated list when the engine hands it, else the names a list of descriptors held when
@@ -131,7 +167,7 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
       const all = generated || listedNames ? [] : opIds.map(descriptorOf);
       tokens = new Set([
         'spec', 'input', 'op', 'enabledKinds', ...TOP_LEVEL_KEYS,
-        ...(generated || listedNames || [...all.flatMap((o) => Object.keys(o.input.properties)), ...all.flatMap((o) => (o.admitTokens || []))]),
+        ...(generated || listedNames || [...all.flatMap(inputNames), ...all.flatMap((o) => (o.admitTokens || []))]),
         'uniqueName', 'schemaName', 'columns', 'alternateKeys', 'primaryAttribute', 'name',
       ]);
     }
@@ -144,9 +180,10 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
   const finding = (raw) => ({ code: FINDING_CODES.has(data(raw, 'code')) ? data(raw, 'code') : 'invalid', path: path(data(raw, 'path')) });
   // At most MAX_FINDINGS findings of an array of raw ones, each made by `make`, and the real number of raw ones: read once from the
   // array's own length, never by walking it, so a count is never capped below the truth however long the list is.
+  // `make` is handed each one's place in the list as well, by which what is known of it is found.
   const bounded = (raw, make) => {
     const total = sized(raw);
-    return { findings: items(raw, MAX_FINDINGS).map(make), count: total, truncated: total > MAX_FINDINGS };
+    return { findings: items(raw, MAX_FINDINGS).map((r, i) => make(r, i)), count: total, truncated: total > MAX_FINDINGS };
   };
   const describeFindings = (shown) => shown.map((f) => `${f.code} at ${f.path.length ? f.path.join('/') : 'the top'}`).join('; ');
 
@@ -158,19 +195,33 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
     if (!match || !TOP_LEVEL_KEYS.includes(match[1])) return [];
     return match[2] === undefined ? [match[1]] : [match[1], Number(match[2])];
   }
-  const specFinding = (raw) => ({ code: 'SPEC_ERROR', path: specPath(raw) });
+  // On a hosted engine a finding also says, in fixed words, what is wrong and what to do (contract/finding-rules.js): { code, rule?, path, related?, message }.
+  // All of it is what the gate that made the text put BESIDE it, at its index in the list (contract/finding-trace.js). The text itself is not read, not even for
+  // a place: one from outside the gates could name any ("entities[867530]: ..."). So a list no gate of this run made has no places.
+  const besides = (raw) => (told ? told.of(raw) : null) || [];
+  function worded(code, severity, known) {
+    const { rule, path: at, related, message } = findings().explain(known || null, severity);
+    return { code, ...(rule ? { rule } : {}), path: at, ...(related ? { related } : {}), message };
+  }
+  const specFindings = (raw) => {
+    const known = besides(raw);
+    return bounded(raw, (r, i) => (findings ? worded('SPEC_ERROR', 'ERROR', known[i]) : { code: 'SPEC_ERROR', path: specPath(r) }));
+  };
   // A lint report's lines say which gate found them: "schema: entities[0] ..." (the validator) or "lint: ..." (the guardrails).
   const SOURCE = /^(schema|lint): /;
-  function textFinding(raw, severity) {
+  function textFinding(raw, severity, known) {
     const match = typeof raw === 'string' ? SOURCE.exec(raw) : null;
     const source = match && match[1] === 'lint' ? 'LINT' : 'SPEC';
+    if (findings) return worded(`${source}_${severity}`, severity, known);
     return { code: `${source}_${severity}`, path: specPath(match ? raw.slice(match[0].length) : raw) };
   }
   // A schema's findings field (result-schema.js): the validator's or the lint report's lines by the gate that found them, or a
   // verification's errors, each { code, path } - bounded, and counted from the array's own length.
-  const findingsOf = (raw, source, severity) => (source === 'VERIFY'
-    ? bounded(raw, () => ({ code: 'VERIFY_ERROR', path: [] }))
-    : bounded(raw, (r) => textFinding(r, severity)));
+  const findingsOf = (raw, source, severity) => {
+    if (source === 'VERIFY') return bounded(raw, () => ({ code: 'VERIFY_ERROR', path: [] }));
+    const known = besides(raw);
+    return bounded(raw, (r, i) => textFinding(r, severity, known[i]));
+  };
 
   const reasonFor = (id) => text(data(profile.reasons, id)) && profile.reasons[id];
   const cellFor = (section, id) => oneOf(data(profile[section], id), ['off', 'later']);
@@ -190,15 +241,15 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
       return { message: `invalid input${where}${details.count ? `: ${describeFindings(details.findings)}${details.truncated ? '; \u2026' : ''}` : ''}`, details };
     },
     [CODES.SPEC_INVALID]: (error, opId) => {
-      const details = bounded(data(data(error, 'details'), 'errors'), specFinding);
+      const details = specFindings(data(data(error, 'details'), 'errors'));
       return { message: `the App Spec is not valid for '${opId}' (${details.count} finding${details.count === 1 ? '' : 's'})`, details };
     },
     [CODES.PLAN_REFUSED]: (error) => {
-      const details = bounded(data(data(error, 'details'), 'errors'), specFinding);
+      const details = specFindings(data(data(error, 'details'), 'errors'));
       return { message: `the build refused to plan this App Spec (${details.count} finding${details.count === 1 ? '' : 's'})`, details };
     },
     [CODES.POLICY_REFUSED]: (error, opId) => {
-      const refusals = items(data(data(error, 'details'), 'refusals')).map((r) => rebuildRefusal(r, opId)).filter(Boolean);
+      const refusals = rebuiltAll(data(data(error, 'details'), 'refusals'), (r) => rebuildRefusal(r, opId));
       if (!refusals.length) return null;
       return { message: refusals.map((r) => r.message).join(' '), details: { operation: opId, profile: profile.name, refusals } };
     },
@@ -295,8 +346,8 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
    * A new error for `error`, which the engine returned for a run of `opId` (a registered id, or null), with the outcome the run decided
    * (`decided`, create-with-profile.js conclude) when it gives one. Never throws. `mark`, an embedding run's, is told a read of `raw` that threw.
    */
-  function error(raw, opId, decided, mark) {
-    return marking(mark, () => rebuildError(raw, opId, decided));
+  function error(raw, opId, decided, mark, trace) {
+    return marking(mark, () => rebuildError(raw, opId, decided), trace);
   }
   function rebuildError(raw, opId, decided) {
     let code = data(raw, 'code');
@@ -319,14 +370,14 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
     return out;
   }
 
-  /** The policy's notices, rebuilt: a fixed message per code, the table's position and the row count as typed details. */
+  /** The policy's notices, rebuilt: a fixed message per code, the table's position and the row count as typed details. Throws for a hosted run's notice that has no words. */
   function notices(raw) {
-    return items(raw).map((n) => {
+    return rebuiltAll(raw, (n) => {
       const code = data(n, 'code');
       if (typeof code !== 'string' || !Object.prototype.hasOwnProperty.call(NOTICE_MESSAGES, code)) return null;
       const d = data(n, 'details');
       return { code, message: NOTICE_MESSAGES[code], details: defined([['section', oneOf(data(d, 'section'), POSITIONED)], ['index', count(data(d, 'index'))], ['rows', count(data(d, 'rows'))]]) };
-    }).filter(Boolean);
+    });
   }
 
   /**
@@ -335,14 +386,14 @@ function createSafeProjector({ profile, capabilities, services, operations, toke
    * `options.schema` is the schema the run was admitted with (it wins over any lookup); `options.unread`, an embedding run's mark, is
    * told an observation of `value` that threw (result-schema.js, ownData).
    */
-  function result(opId, value, { schema: admitted, unread: mark } = {}) {
+  function result(opId, value, { schema: admitted, unread: mark, trace } = {}) {
     // The engine hands the schema the run was admitted with, and the run's mark, by name; a caller that hands no schema gets the one
     // the projector holds for that operation (a list's, taken when the projector was made) or, over a lookup, the descriptor's own.
     // That lookup is outside the mark: a descriptor that fails to load is the engine's defect, not an unread observation of `value`.
     const op = admitted === undefined && !listed ? descriptorOf(opId) : null;
     const schema = admitted !== undefined ? admitted : listed ? resultOf.get(opId) : (op ? op.result : undefined);
     if (!schema) throw new Error(`operation '${opId}' declares no result schema`);
-    const assembled = marking(mark, () => assemble(schema, value, { findings: findingsOf, unread: mark }));
+    const assembled = marking(mark, () => assemble(schema, value, { findings: findingsOf, unread: mark }), trace);
     return assembled === undefined ? null : assembled;
   }
 
@@ -382,4 +433,7 @@ function fallbackWithPublication(opId, published) {
   return envelope;
 }
 
-module.exports = { createSafeProjector, fallbackEnvelope, fallbackWithPublication, ownData, MAX_FINDINGS, MAX_TEXT, DROPPED_WARNINGS, WITHHELD_WARNINGS };
+// The closed lists an answer draws from, for the schema a host reads (.github/hosting-package/engine-schema.js): read there, never used here.
+const WIRE_LISTS = Object.freeze({ findingCodes: Object.freeze([...FINDING_CODES]), outcomes: OUTCOMES, positioned: POSITIONED });
+
+module.exports = { createSafeProjector, fallbackEnvelope, fallbackWithPublication, ownData, MAX_FINDINGS, MAX_TEXT, MAX_PATH, DROPPED_WARNINGS, WITHHELD_WARNINGS, WIRE_LISTS };

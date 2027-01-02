@@ -25,7 +25,7 @@ const { boundRunner } = require('../../managed/bound-runner.js');
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { resolveExistingFormId } = require('../../features/forms/form-lookup.js');
-const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations } = require('./common.js');
+const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations, formWritesOf } = require('./common.js');
 const { subgridLabel, subgridViewId } = require('./view-defs.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
@@ -39,6 +39,7 @@ async function formsPhase(callInputs, attemptState) {
   //    A form with `events[]` then gets its JS handlers wired: fetch the pushed form (to
   //    retain its formxml), inject onload/onsave/onchange handlers, push + publish.
   {
+    const formWrites = formWritesOf(provision);
     const allDefs = await Promise.all((spec.forms || []).map(async (f) => {
       const def = compileFormIntent(spec, f, { notesClassId: NOTES_CLASS_ID });
       const subs = [];
@@ -63,7 +64,7 @@ async function formsPhase(callInputs, attemptState) {
         // Every sub-grid needs a concrete view id (the SDK embeds it in the control XML). If the
         // child entity has neither an explicit nor a built view AND no default public view can be
         // found, skip the sub-grid rather than crash the whole forms phase.
-        if (!viewId) { runner.skip('forms', `sub-grid ${sg.label || sg.childEntity} on ${f.entity} (no resolvable view \u2014 skipped)`); continue; }
+        if (!viewId) { runner.skip('forms', `sub-grid ${sg.label || sg.childEntity} on ${f.entity} (no resolvable view \u2014 skipped)`); if (formWrites) formWrites.leftOut(def, 'grid', relationshipName, 'its table has no view to show', true); continue; }
         // #5: title the sub-grid with the child's display name, not its logical name. Shared pure
         // helper (subgridLabel) so the eval harness grades the same title the engine writes.
         const gridLabel = subgridLabel(spec, sg);
@@ -320,6 +321,7 @@ async function formsPhase(callInputs, attemptState) {
     allDefs.forEach((d) => {
       result.created.formIds[formIdentityKey(d.f)] = formIdOfDef(d);
     });
+    if (formWrites) allDefs.forEach((d, index) => { if (!isDeclaredFormOn(d.f)) formWrites.bind(index, d.def, formIdOfDef(d)); });
     // Quick-view placement: embed a built QuickView form onto a host form via a lookup column,
     // added as a canonical quick-view control cell (semantic identity = the lookup field, so a
     // rebuild doesn't duplicate it). Runs after ALL forms are built so a host can reference a
@@ -346,7 +348,7 @@ async function formsPhase(callInputs, attemptState) {
           const lookup = String(qv.lookup).toLowerCase();
           if (hasQuickView(await familiesOf(provision).session.getArtifact('form', hostId) || {}, lookup)) continue; // idempotent
           const rowsPtr = firstFieldSectionRowsPointer(await familiesOf(provision).session.getArtifact('form', hostId) || {});
-          if (!rowsPtr) continue;
+          if (!rowsPtr) { if (formWrites) formWrites.leftOut(defs[i].def, 'quickView', lookup, 'the form has no section to put it in', false); continue; }
           await provision.addElement('form', hostId, rowsPtr, { cells: [quickViewCellIntent({ quickViewClassId: QUICK_VIEW_CLASS_ID, lookupFieldName: lookup, targetEntity: String(qv.targetEntity).toLowerCase(), quickViewFormId: qvFormId, label: qv.label })] });
           changed = true;
         }

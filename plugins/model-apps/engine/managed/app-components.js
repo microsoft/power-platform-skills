@@ -857,14 +857,14 @@ function setAppThemeFloor(spec, priorFloor) {
 
 // Resolve only the SPEC's wanted names, so a foreign/deleted component cannot make verification
 // unbounded or turn an unrelated opaque id into a whole-answer failure. A 404 is absence, not unreadable.
-async function appEntityComponentsFor(sdk, appUnique, wanted, query) {
+async function appEntityComponentsFor(sdk, appUnique, wanted, query, readTable = (read) => read('MetadataId')) {
   try {
     const layer = await publishedAppLayer(sdk, { appUnique, query });
     if (!layer.ok) return layer;
     const rows = await appComponentRows(sdk, layer.appModuleIdUnique, 1, { query });
     const ids = new Set(rows.map((row) => guidKey(row.objectid)).filter(Boolean));
     const metadataId = async (logical) => {
-      const row = await tableMetadata(requestClientOf(sdk), logical, 'MetadataId', { allowMissing: true });
+      const row = await readTable((select) => tableMetadata(requestClientOf(sdk), logical, select, { allowMissing: true }), logical);
       if (!row) return null;
       if (!row.MetadataId) throw componentError('APP_TABLE_UNRESOLVED', `could not resolve table '${logical}' (no MetadataId)`);
       return guidKey(row.MetadataId);

@@ -3,12 +3,12 @@
 // the app-builder's LLM proposal and the deterministic builder.
 
 const { isAppSourcePath, normalizePosix } = require('./app-source-path.js');
-const { normalizeSpecShape } = require('./spec-shape.js');
+const { normalizeSpecShape, tag, each, eachOf, during, findingList, addFindings, traced } = require('./spec-shape.js');
 const { isMainForm, selectDefaultForm, ordersByHand } = require('./form-order.js');
 const { AUTO_TAB_NAME, AUTO_SECTION_NAME, placementOf, resolvePlacement } = require('./form-subgrid-placement.js');
 const { PAGE_BINDINGS, pageBindingsProblem, statedPageBindings, statableBinding, bindingProblemText } = require('./page-bindings.js');
 const { nearestName } = require('./nearest-name.js');
-const { navigationHolds } = require('./app-navigation.js');
+const { navigationHolds, NO_TABLE_FINDING } = require('./app-navigation.js');
 
 // URL scheme allowlist for spec-supplied URLs that the built app will RENDER (iframe dashboard tiles,
 // sitemap URL subareas). Only http(s) is allowed - a `javascript:`, `data:`, `vbscript:`, or `file:`
@@ -63,11 +63,11 @@ const { validateManagedCommands } = require('./command-reconcile.js');
 const { validateQuickFindSpec } = require('./quick-find.js');
 const { declaredFeatureOn } = require('./declared-features.js');
 const { isDeclaredDashboard, dashboardKey, validateDeclaredDashboard } = require('./dashboard-reconcile.js');
-const { isDeclaredForm, formLayoutKey } = require('./form-layout-reconcile.js');
+const { isDeclaredForm, formLayoutKey, fileColumnsLeftOut } = require('./form-layout-reconcile.js');
 const { validateConfiguration } = require('./configuration-artifacts.js');
 const { validateAppTheme } = require('./app-theme.js');
 const { validateCommandStates } = require('./command-state-contract.js');
-const { validateDeclaredRule, ruleKey } = require('./rule-settlement.js');
+const { validateDeclaredRule, ruleKey, ruleValueNotes } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
 const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, reportSampleRowKey, sampleRowKeyFinding, sentKeyValue, textKeyColumns, sampleKeyAsk } = require('./sample-row-key.js');
@@ -115,11 +115,11 @@ const FLUENT_TOKENISH = /^(?=\S+$)(?:[A-Z].*|.*[a-z0-9][A-Z].*|.*(?:Regular|Fill
 function validateIconDescription(value, label, errors) {
   if (value === undefined) return;
   if (typeof value !== 'string' || !value.trim()) {
-    errors.push(`${label}: iconDescription must be a non-empty string describing what the glyph depicts (e.g. "a briefcase")`);
+    errors.push(tag(errors, 'icon-description.text', ['iconDescription'], `${label}: iconDescription must be a non-empty string describing what the glyph depicts (e.g. "a briefcase")`));
     return;
   }
   if (FLUENT_TOKENISH.test(value.trim())) {
-    errors.push(`${label}: iconDescription '${value}' looks like a Fluent icon token, not a description. The SVG is drawn fresh, so describe what the glyph will DEPICT (e.g. "an outlined clipboard with a checkmark") \u2014 a token name the user has not seen tells them nothing.`);
+    errors.push(tag(errors, 'icon-description.token', ['iconDescription'], `${label}: iconDescription '${value}' looks like a Fluent icon token, not a description. The SVG is drawn fresh, so describe what the glyph will DEPICT (e.g. "an outlined clipboard with a checkmark") \u2014 a token name the user has not seen tells them nothing.`));
   }
 }
 
@@ -688,18 +688,10 @@ const BUSINESS_RULE_BOOLEAN_ACTIONS = new Set(['SetVisibility', 'LockUnlock', 'S
 // in the App Spec because `valueType` in the SDK means something else (Value vs Field vs Lookup),
 // and only `Value` is supported - so exposing that name would invite a distinction authors cannot use.
 //
-// This list has NO counterpart in the bundle any more, and nothing pins it. It used to mirror the
-// XAML compiler's literal-type map, which this SDK uptake deleted along with the compiler.
-//
-// MEASURED against the replacement JSON path: `dataType` is IGNORED. Across all ten tokens below -
-// and a made-up one - on both the condition path and the SetFieldValue action path, the serializer
-// emits WorkflowAttributeType String ("14") every time:
-//   let r = valueType==='Lookup' ? ... : valueType==='Clear' ? (valueWorkflowType ?? String)
-//                                    : WorkflowAttributeType.String
-// So this is a curated closed set kept for two reasons only: it catches a typo at the spec gate, and
-// it keeps the surface forward-compatible if the SDK starts honouring the field. Do NOT add a token
-// on the assumption a test will validate it against the SDK - no such test can exist while there is
-// nothing to validate against. `business-rules.test.js` instead pins the measured no-op.
+// A curated closed set, so a typo is caught here. It is needed only for a column the spec lists without
+// its type: where the spec declares the type, the value takes it (rule-settlement.js ruleValues) and a `dataType`
+// that says something else is a warning. The SDK honours the type on a condition and types every action
+// value as String; `business-rules.test.js` pins both.
 const BUSINESS_RULE_DATA_TYPES = ['String', 'Memo', 'Picklist', 'State', 'Status', 'Boolean', 'Integer', 'Double', 'Decimal', 'Money'];
 // Only entity scope is supported. A form-scoped rule needs `processtriggerscope 1` plus a form id,
 // which cannot be resolved before the forms phase has run.
@@ -1136,7 +1128,7 @@ function reportUnknownAppShellKeys(node, level, where, errors) {
   }
   for (const k of keys) {
     if (APP_SHELL_KEYS[level].has(k)) continue;
-    errors.push(`${where}: unknown key '${k}'${APP_SHELL_KEY_HINTS[level][k] || ''} (allowed: ${[...APP_SHELL_KEYS[level]].join(', ')})`);
+    errors.push(tag(errors, 'app-shell.key-unknown', [node, k], `${where}: unknown key '${k}'${APP_SHELL_KEY_HINTS[level][k] || ''} (allowed: ${[...APP_SHELL_KEYS[level]].join(', ')})`));
   }
 }
 
@@ -1466,12 +1458,12 @@ function validateChoiceOptionLabels(options, label, errors, opts = {}) {
     if (c.hidden) {
       // At least one side is localized, so the collision is INVISIBLE on the page: the author reads
       // two different Spanish labels and cannot see that one matches the other option's English.
-      errors.push(`${msg} It is not visible on the line because at least one of them is a localized label. Rename one.`);
+      errors.push(tag(errors, 'choice-label.repeated', [options, c.second], `${msg} It is not visible on the line because at least one of them is a localized label. Rename one.`, [[options, c.first]]));
     } else if (Array.isArray(opts.warnings)) {
       // Both sides are plain strings, so the duplicate is visible on the line - and Dataverse allows
       // it, so specs written before this rule existed provisioned fine. Failing them would break
       // working input to restate something the author can already see; warn instead.
-      opts.warnings.push(`${msg} Rename one if they were meant to be different.`);
+      opts.warnings.push(tag(opts.warnings, 'choice-label.repeated', [options, c.second], `${msg} Rename one if they were meant to be different.`, [[options, c.first]]));
     }
   }
 }
@@ -1494,11 +1486,11 @@ function validateLabel(value, label, errors, opts = {}) {
     // `validateDescription`'s `allowEmpty`. A blank entry INSIDE a localized map is a different
     // matter and is still rejected below: a non-empty map is truthy, so the `||` fallback never
     // fires and the blank per-language label reaches the platform.
-    if (required && !value.trim()) errors.push(`${label} is required`);
+    if (required && !value.trim()) errors.push(tag(errors, 'label.missing', null, `${label} is required`));
     return;
   }
   if (!isLocalizedLabelMap(value)) {
-    errors.push(`${label} must be a string, or a localized label keyed by LCID like { "1033": "Baseline", "3082": "L\u00ednea base" } (got ${typeof value})`);
+    errors.push(tag(errors, 'label.form', null, `${label} must be a string, or a localized label keyed by LCID like { "1033": "Baseline", "3082": "L\u00ednea base" } (got ${typeof value})`));
     return;
   }
   let keys;
@@ -1522,18 +1514,18 @@ function validateLabel(value, label, errors, opts = {}) {
       continue;
     }
     if (Number(k) > MAX_LCID) {
-      errors.push(`${label}: LCID ${k} is out of range (max ${MAX_LCID})`);
+      errors.push(tag(errors, 'label.language-code', [value, k], `${label}: LCID ${k} is out of range (max ${MAX_LCID})`));
       continue;
     }
     if (typeof value[k] !== 'string' || !value[k].trim()) {
-      errors.push(`${label}: the label for LCID ${k} must be a non-empty string`);
+      errors.push(tag(errors, 'label.empty', [value, k], `${label}: the label for LCID ${k} must be a non-empty string`));
     }
   }
   // Advisory, not an error. Dataverse serves the base-language label to every user whose UI language
   // has none, so a localized label that omits it leaves those users reading a schema name.
   const base = normalizeLanguageCode(baseLanguageCode);
   if (warnings && base && keys.length && !keys.includes(String(base))) {
-    warnings.push(`${label}: no label for the spec's languageCode ${base} \u2014 that is the label users without a matching UI language will see. Add "${base}" alongside ${keys.filter((k) => /^[1-9]\d*$/.test(k)).join(', ')}.`);
+    warnings.push(tag(warnings, 'label.base-language-missing', [value], `${label}: no label for the spec's languageCode ${base} \u2014 that is the label users without a matching UI language will see. Add "${base}" alongside ${keys.filter((k) => /^[1-9]\d*$/.test(k)).join(', ')}.`));
   }
 }
 // Describe a rejected value for an error message WITHOUT being able to throw doing it.
@@ -1618,7 +1610,7 @@ const DESCRIPTION_MAX = 2000;
 function validateDescription(value, label, errors, opts = {}) {
   if (value === undefined || value === null) return;
   if (typeof value !== 'string') {
-    errors.push(`${label}: description must be a string`);
+    errors.push(tag(errors, 'description.text', label === 'solution' || label === 'app' ? ['/', label, 'description'] : ['description'], `${label}: description must be a string`));
     return;
   }
   // `app.description` predates this contract and countless existing specs (and every spec emitted by
@@ -2166,7 +2158,7 @@ function usesDeclaredReconcile(spec) {
 const DECLARED_DASHBOARD_KEY_RE = /^[A-Za-z0-9_.-]{1,64}$/;
 function validateDeclaredDashboards(spec, errors, findings) {
   const first = new Map();
-  (Array.isArray(spec.dashboards) ? spec.dashboards : []).forEach((d, i) => {
+  eachOf(errors, Array.isArray(spec.dashboards) ? spec.dashboards : [], (d, i) => {
     if (!d || typeof d !== 'object' || d.reconcile === undefined) return;
     const label = `dashboards[${i}] '${d.name || '(unnamed)'}'`;
     if (!isDeclaredDashboard(d)) { errors.push(`${label}: reconcile must be "declared" (or left out)`); return; }
@@ -2175,10 +2167,10 @@ function validateDeclaredDashboards(spec, errors, findings) {
       return;
     }
     if (d.key === undefined && typeof d.name === 'string' && d.name.includes('/')) {
-      errors.push(`${label}: a declared dashboard whose name holds '/' needs a key (letters, digits, '_', '.' or '-'), because its approvals are spelled dashboard:<key>/<tile>`);
+      errors.push(tag(errors, 'dashboard.key-needed', [d, 'key'], `${label}: a declared dashboard whose name holds '/' needs a key (letters, digits, '_', '.' or '-'), because its approvals are spelled dashboard:<key>/<tile>`));
       return;
     }
-    for (const message of validateDeclaredDashboard(d)) errors.push(`${label}: ${message}`);
+    for (const message of validateDeclaredDashboard(d)) errors.push(tag(errors, null, [d], `${label}: ${message}`));
     const key = dashboardKey(d);
     const folded = key.toLowerCase();
     if (first.has(folded)) findings.push(`${first.get(folded)} and ${label} are declared dashboards with the same key (dashboard:${key}): one --authorize adopt:dashboard:${key} or overwrite:dashboard:${key} would approve both, so give each its own key`);
@@ -2201,7 +2193,7 @@ function validateDeclaredForms(spec, errors, findings) {
   const forms = Array.isArray(spec.forms) ? spec.forms : [];
   const lc = (v) => String(v == null ? '' : v).toLowerCase();
   const first = new Map();
-  forms.forEach((f, i) => {
+  eachOf(errors, forms, (f, i) => {
     if (!f || typeof f !== 'object' || f.reconcile === undefined) return;
     const label = `forms[${i}] '${f.name || f.entity || '(unnamed)'}'`;
     if (!isDeclaredForm(f)) { errors.push(`${label}: reconcile must be "declared" (or left out)`); return; }
@@ -2258,7 +2250,7 @@ function validateAppMembership(spec, errors) {
   validateAppMembershipUpdate(app, errors);
   if (app.tables !== undefined) {
     if (!Array.isArray(app.tables) || app.tables.some((name) => typeof name !== 'string' || !name.trim())) {
-      errors.push('app.tables must be an array of non-empty table logical names');
+      errors.push(tag(errors, 'app-tables.value', ['/', 'app', 'tables'], 'app.tables must be an array of non-empty table logical names'));
     } else {
       const seen = new Set();
       for (const table of app.tables) {
@@ -2281,10 +2273,10 @@ function validateAppMembership(spec, errors) {
     if (seenTables.has(key)) errors.push(`${label}: table is listed more than once (logical names compare case-insensitively)`);
     seenTables.add(key);
     if (!navigated.has(key)) {
-      errors.push(`${label}: '${table}' is not a sitemap Entity table (sitemap tables: ${[...navigated].join(', ') || 'none'})`);
+      errors.push(tag(errors, 'main-forms.table-unknown', ['/', 'app', 'mainForms', table], `${label}: '${table}' is not a sitemap Entity table (sitemap tables: ${[...navigated].join(', ') || 'none'})`));
     }
     if (!Array.isArray(names) || !names.length || names.some((name) => typeof name !== 'string' || !name.trim())) {
-      errors.push(`${label}: must be a non-empty array of Main form names; an app with no Main form offers every form of the table`);
+      errors.push(tag(errors, 'main-forms.value', ['/', 'app', 'mainForms', table], `${label}: must be a non-empty array of Main form names; an app with no Main form offers every form of the table`));
       continue;
     }
     const seenNames = new Set();
@@ -2302,33 +2294,32 @@ function validateAppMembership(spec, errors) {
   }
 }
 
-function appMembershipWarnings(spec) {
-  const warnings = [];
+function appMembershipWarnings(spec, warnings = []) {
   const app = spec.app || {};
   const floor = spec.minimumPluginVersion;
   if ((app.mainFormsOnUpdate !== undefined || app.pinDeclaredArtifacts !== undefined)
     && (!isPluginVersion(floor) || compareVersions(floor, APP_MEMBERSHIP_UPDATE_MIN_VERSION) < 0)) {
-    warnings.push(`set minimumPluginVersion to '${APP_MEMBERSHIP_UPDATE_MIN_VERSION}' or newer when using app.mainFormsOnUpdate or app.pinDeclaredArtifacts \u2014 older plugins ignore these fields`);
+    warnings.push(tag(warnings, 'plugin-version.app-membership-update', ['/', 'minimumPluginVersion'], `set minimumPluginVersion to '${APP_MEMBERSHIP_UPDATE_MIN_VERSION}' or newer when using app.mainFormsOnUpdate or app.pinDeclaredArtifacts \u2014 older plugins ignore these fields`));
   }
   if (app.theme !== undefined && (!isPluginVersion(floor) || compareVersions(floor, APP_THEME_MIN_VERSION) < 0)) {
-    warnings.push(`set minimumPluginVersion to '${APP_THEME_MIN_VERSION}' or newer when using app.theme \u2014 older plugins ignore it`);
+    warnings.push(tag(warnings, 'plugin-version.app-theme', ['/', 'minimumPluginVersion'], `set minimumPluginVersion to '${APP_THEME_MIN_VERSION}' or newer when using app.theme \u2014 older plugins ignore it`));
   }
   if (Object.prototype.hasOwnProperty.call(spec, 'createIdentity')
     && (!isPluginVersion(floor) || compareVersions(floor, CREATE_IDENTITY_MIN_VERSION) < 0)) {
-    warnings.push(`set minimumPluginVersion to '${CREATE_IDENTITY_MIN_VERSION}' or newer when using createIdentity \u2014 older plugins ignore it and create with fresh ids`);
+    warnings.push(tag(warnings, 'plugin-version.create-identity', ['/', 'minimumPluginVersion'], `set minimumPluginVersion to '${CREATE_IDENTITY_MIN_VERSION}' or newer when using createIdentity \u2014 older plugins ignore it and create with fresh ids`));
   }
   if (Object.prototype.hasOwnProperty.call(spec, 'configurationIdentity')
     && (!isPluginVersion(floor) || compareVersions(floor, CONFIGURATION_IDENTITY_MIN_VERSION) < 0)) {
-    warnings.push(`set minimumPluginVersion to '${CONFIGURATION_IDENTITY_MIN_VERSION}' or newer when using configurationIdentity \u2014 older plugins ignore it, keep no binding store for configuration and find it by name`);
+    warnings.push(tag(warnings, 'plugin-version.configuration-identity', ['/', 'minimumPluginVersion'], `set minimumPluginVersion to '${CONFIGURATION_IDENTITY_MIN_VERSION}' or newer when using configurationIdentity \u2014 older plugins ignore it, keep no binding store for configuration and find it by name`));
   }
   if (app.tables === undefined && app.mainForms === undefined) return warnings;
   if (!isPluginVersion(floor) || compareVersions(floor, APP_MEMBERSHIP_MIN_VERSION) < 0) {
-    warnings.push(`set minimumPluginVersion to '${APP_MEMBERSHIP_MIN_VERSION}' or newer when using app.tables or app.mainForms \u2014 older plugins ignore these fields`);
+    warnings.push(tag(warnings, 'plugin-version.app-membership', ['/', 'minimumPluginVersion'], `set minimumPluginVersion to '${APP_MEMBERSHIP_MIN_VERSION}' or newer when using app.tables or app.mainForms \u2014 older plugins ignore these fields`));
   }
   const navigated = new Set(sitemapEntityTables(spec));
   for (const table of Array.isArray(app.tables) ? app.tables : []) {
     if (typeof table === 'string' && navigated.has(table.toLowerCase())) {
-      warnings.push(`app.tables: '${table.toLowerCase()}' is already in the navigation; listing it again is redundant`);
+      warnings.push(tag(warnings, null, ['/', 'app', 'tables'], `app.tables: '${table.toLowerCase()}' is already in the navigation; listing it again is redundant`));
     }
   }
   if (!app.mainForms || typeof app.mainForms !== 'object' || Array.isArray(app.mainForms)) return warnings;
@@ -2342,7 +2333,7 @@ function appMembershipWarnings(spec) {
     const defaults = new Set([flagged && flagged.name, ordered].filter(Boolean));
     for (const name of defaults) {
       if (!allowed.has(dashboardNameKey(name))) {
-        warnings.push(`app.mainForms['${table}'] excludes '${name}', the explicit default or first mainFormOrder form \u2014 the app cannot offer that form`);
+        warnings.push(tag(warnings, null, ['/', 'app', 'mainForms', table], `app.mainForms['${table}'] excludes '${name}', the explicit default or first mainFormOrder form \u2014 the app cannot offer that form`));
       }
     }
   }
@@ -2395,13 +2386,13 @@ function validateFormLayoutKeys(f, errors) {
   // `layout: 'explicit'` with no `tabs` key at all is already rejected elsewhere, so only the
   // present-but-empty shapes are handled here.
   if (f.tabs.length === 0) {
-    errors.push(`${label}: uses an explicit layout but declares no tabs \u2014 add at least one tab with a section, or use layout:'auto'`);
+    errors.push(tag(errors, 'form.no-tabs', [f, 'tabs'], `${label}: uses an explicit layout but declares no tabs \u2014 add at least one tab with a section, or use layout:'auto'`));
   }
   const unknown = (where, obj, allowed) => {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
     for (const k of Object.keys(obj)) {
       if (allowed.has(k)) continue;
-      errors.push(`${label}: unknown key '${k}' on ${where}${FORM_LAYOUT_KEY_HINTS[k] || ''} (allowed: ${[...allowed].join(', ')})`);
+      errors.push(tag(errors, 'form.key-unknown', [obj, k], `${label}: unknown key '${k}' on ${where}${FORM_LAYOUT_KEY_HINTS[k] || ''} (allowed: ${[...allowed].join(', ')})`));
     }
   };
   const checkSpan = (where, entry) => {
@@ -2453,7 +2444,7 @@ function validateFormLayoutKeys(f, errors) {
       const origin = (!authored || !prev.authored)
         ? ` \u2014 an unnamed ${kind} is given the generated name '${effective}', so this collides with it`
         : '';
-      errors.push(`${label}: ${where} reuses the ${kind} name '${effective}', already used by ${prev.where}${origin} \u2014 a ${kind} name is its identity on a rebuild, so duplicates make both declarations target the same deployed ${kind}. Give one of them a different \`name\`.`);
+      errors.push(tag(errors, 'form.part-name-repeated', [f], `${label}: ${where} reuses the ${kind} name '${effective}', already used by ${prev.where}${origin} \u2014 a ${kind} name is its identity on a rebuild, so duplicates make both declarations target the same deployed ${kind}. Give one of them a different \`name\`.`));
       return;
     }
     seen.set(key, { where, authored: !!authored });
@@ -2534,7 +2525,7 @@ function validateFormLayoutKeys(f, errors) {
     // multi-column shape counts too - looking at `t.sections` alone would report every multi-column
     // tab as empty, which is the same silent disagreement in the other direction.
     if (sections.length === 0) {
-      errors.push(`${label}: ${where} has no sections \u2014 add at least one section with fields, or drop the tab.`);
+      errors.push(tag(errors, 'form.tab-empty', [t], `${label}: ${where} has no sections \u2014 add at least one section with fields, or drop the tab.`));
     }
     sections.forEach((s, si) => {      const swhere = `${where} section ${s && s.label ? `'${s.label}'` : `#${si + 1}`}`;
       if (!mustBeObject(swhere, s)) return;
@@ -2597,7 +2588,7 @@ function validateFormFieldOptions(f, entityByLower, errors, warnings, unknownKey
         // check and then throw a raw TypeError at compile time instead of producing a finding. A
         // non-iterable value (`{}`, `3`) would throw right here. Note `spec-shape.js` does not model
         // `fields`, so `normalizeSpecShape` does not coerce it - this check is load-bearing.
-        errors.push(`${label}: a section's fields must be an array of column logical names`);
+        errors.push(tag(errors, 'form.section-fields', [s, 'fields'], `${label}: a section's fields must be an array of column logical names`));
         continue;
       }
       for (const entry of ((s && s.fields) || [])) {
@@ -2634,7 +2625,7 @@ function validateFormFieldOptions(f, entityByLower, errors, warnings, unknownKey
         // a name.
         for (const k of Object.keys(v)) {
           if (FIELD_OPTION_KEYS.includes(k)) continue;
-          unknownKeyFindings.push(`${label}${f.name && f.entity ? ` (table ${f.entity})` : ''}: unknown key '${k}' on fieldOptions['${key}']${fieldOptionKeyHint(k)} (allowed: ${FIELD_OPTION_KEYS.join(', ')})`);
+          unknownKeyFindings.push(tag(unknownKeyFindings, 'form.field-option-unknown', [v, k], `${label}${f.name && f.entity ? ` (table ${f.entity})` : ''}: unknown key '${k}' on fieldOptions['${key}']${fieldOptionKeyHint(k)} (allowed: ${FIELD_OPTION_KEYS.join(', ')})`));
         }
         seen.push({ name: String(key).toLowerCase(), opt: v, where: `fieldOptions['${key}']`, inline: false });
       }
@@ -2668,9 +2659,9 @@ function validateFormFieldOptions(f, entityByLower, errors, warnings, unknownKey
     for (const flag of ['readOnly', 'hidden']) {
       if (opt[flag] === undefined) continue;
       if (typeof opt[flag] !== 'boolean') {
-        errors.push(`${label}: ${where} ${flag} must be a boolean`);
+        errors.push(tag(errors, 'form.field-flag', [opt, flag], `${label}: ${where} ${flag} must be a boolean`));
       } else if (opt[flag] === false && !declaredFalseApplies) {
-        errors.push(`${label}: ${where} sets ${flag}: false, which the build cannot apply \u2014 it only ever writes the ENABLED state, so a maker's existing setting is never silently cleared. Omit the flag, or clear it in the form designer.`);
+        errors.push(tag(errors, 'form.field-flag-false', [opt, flag], `${label}: ${where} sets ${flag}: false, which the build cannot apply \u2014 it only ever writes the ENABLED state, so a maker's existing setting is never silently cleared. Omit the flag, or clear it in the form designer.`));
       }
     }
     if (opt.after !== undefined) {
@@ -2721,7 +2712,7 @@ function validateFormFieldOptions(f, entityByLower, errors, warnings, unknownKey
     let cur = anchorOf.get(start);
     while (cur !== undefined) {
       if (seenInWalk.has(cur)) {
-        if (cur === start) errors.push(`${label}: the 'after' anchors form a cycle through '${start}' \u2014 there is no order that satisfies them all.`);
+        if (cur === start) errors.push(tag(errors, 'form.anchor-cycle', [f], `${label}: the 'after' anchors form a cycle through '${start}' \u2014 there is no order that satisfies them all.`));
         break;
       }
       seenInWalk.add(cur);
@@ -2731,12 +2722,13 @@ function validateFormFieldOptions(f, entityByLower, errors, warnings, unknownKey
 
   if (f.prune !== undefined) {
     if (typeof f.prune !== 'boolean') {
-      errors.push(`${label}: prune must be a boolean`);
+      errors.push(tag(errors, 'form.prune', [f, 'prune'], `${label}: prune must be a boolean`));
     } else if (f.prune === false && !explicit) {
-      warnings.push(`${label}: prune: false has no effect on an auto layout \u2014 an auto layout is already additive and never removes a field`);
+      warnings.push(tag(warnings, 'form.prune-auto', [f, 'prune'], `${label}: prune: false has no effect on an auto layout \u2014 an auto layout is already additive and never removes a field`));
     }
   }
 
+  const files = fileColumnsLeftOut(f, entity); if (files.length) warnings.push(tag(warnings, 'form.file-column-left-out', [f], `${label}: Dataverse does not take a File column on a Quick Create form, so the generated layout leaves out ${files.join(', ')}. Users add the file on the Main form, once the row is saved.`));
   // An explicit layout that names a BigInt column produces a broken control on a live record. It is a
   // warning, not an error: the author asked for it by name and may be pairing it with a custom control.
   if (explicit) {
@@ -2750,7 +2742,7 @@ function validateFormFieldOptions(f, entityByLower, errors, warnings, unknownKey
           const nm = String((entry && typeof entry === 'object' ? entry.name : entry) || '').toLowerCase();
           if (nm && columnType(nm) === 'BigInt') {
             warnings.push(`${label}: field '${nm}' is a BigInt column \u2014 Big Integer has no Unified Interface form control, so it will render "Error loading control" on every record. Keep it off the form (it stays readable through the API).`);
-          }
+          } else if (nm && f.formType === 'QuickCreate' && columnType(nm) === 'File') warnings.push(tag(warnings, 'form.file-column', [entry && typeof entry === 'object' ? entry : s.fields], `${label}: field '${nm}' is a File column, which Dataverse does not take on a Quick Create form, so the build stops when it saves this form, after the tables. Leave it out: users add the file on the Main form, once the row is saved.`));
         }
       }
     }
@@ -2774,8 +2766,8 @@ function validateSampleDataRows(entityKey, records, errors) {
   if (!Array.isArray(records)) return errors;
   records.forEach((rec, i) => {
     if (rec === null || typeof rec !== 'object' || Array.isArray(rec)) {
-      errors.push(`sampleData['${entityKey}'][${i}] must be an object mapping column names to values, got `
-        + `${rec === null ? 'null' : Array.isArray(rec) ? 'an array' : typeof rec}`);
+      errors.push(tag(errors, 'sample.row-form', [records, i], `sampleData['${entityKey}'][${i}] must be an object mapping column names to values, got `
+        + `${rec === null ? 'null' : Array.isArray(rec) ? 'an array' : typeof rec}`));
     }
   });
   return errors;
@@ -2783,7 +2775,7 @@ function validateSampleDataRows(entityKey, records, errors) {
 
 // `facts` are what the contract cannot know by itself, passed by its host: { pluginVersion, parseUrl } (see pluginVersionFact and
 // isSafeHttpUrl). The contract keeps nothing between calls, so each call states its own.
-function validateAppSpec(spec, opts = {}, facts = {}) { return validateSpecWith(spec, opts, facts, false); }
+function validateAppSpec(spec, opts = {}, facts = {}) { return traced(facts, spec, () => validateSpecWith(spec, opts, facts, false)); }
 // Only for app.plan's own copy on the shipped stock build CLI route. Assumes no foreign delegate can reach that graph through validation.
 // For arbitrary input use validateAppSpec.
 function validateStockBuildCliPlanCopyInternal(spec, opts = {}, facts = {}) { return validateSpecWith(spec, opts, facts, true); }
@@ -2795,10 +2787,10 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // the tables and components it names, and a spec an earlier release accepted and built (an AutoNumber column made as text, a `required: "true"`
   // made not required) must still be torn down. The same arrangement as the relationship-name collisions checked at the end of this function.
   const checksColumnValues = profile !== 'structural';
-  const errors = [];
+  const errors = findingList(facts);
   // Non-blocking advisories (e.g. a PRE-EXISTING duplicate page name the current run did not create).
   // Additive to the return shape - callers that only read { ok, errors } are unaffected.
-  const warnings = [];
+  const warnings = findingList(facts);
   // Where the two column rules' findings go: errors, or - for read-only verification, which passes `columnValues: 'warn'` - warnings. Verification creates
   // and updates nothing and only reads whether each column exists, so rules that keep a BUILD from misreading a column's declaration have nothing to
   // protect there, and the spec of an app an earlier release built from a value they refuse must still reach its deployment. The same arrangement as
@@ -2823,7 +2815,8 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // Where a sample-data key problem goes (sampleRowKey; the sampleData gate below; no key at all is always a warning), by the same arrangement: every profile that builds or plans a build keeps it an error, while a release before the
   // check accepted and built such a spec - so the structural profile and read-only verification (`sampleDataKeys: 'warn'`) take it as a
   // warning in the same words. Those two refuse a repeated value only where 2.30.0 did (sample-row-key.js repeatsOlderKey): what it accepted may be deployed.
-  const sampleDataKeyFindings = profile === 'structural' || opts.sampleDataKeys === 'warn' ? warnings : errors;
+  // A plan made with the structural profile that adds the rows says so (`sampleDataLoaded`), and is held to them as the build is.
+  const sampleDataKeyFindings = (profile === 'structural' && opts.sampleDataLoaded !== true) || opts.sampleDataKeys === 'warn' ? warnings : errors;
   // Where a granted table that is no table logical name goes, by the same arrangement: a build refuses it, but 2.30.0 accepted it and stopped only at its security
   // phase, after it had made the tables and the app - so the structural profile and read-only verification (`grantTables: 'warn'`) take it as a warning.
   const grantTableFindings = profile === 'structural' || opts.grantTables === 'warn' ? warnings : errors;
@@ -2831,13 +2824,14 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     return { ok: false, errors: [`unknown validation profile '${profile}' (valid: ${VALIDATION_PROFILES.join(', ')})`], warnings };
   }
   if (!spec || typeof spec !== 'object') {
-    return { ok: false, errors: ['spec is not an object'], warnings };
+    errors.push(tag(errors, 'document.form', ['/'], 'spec is not an object'));
+    return { ok: false, errors, warnings };
   }
   // Structural normalization (shared with lintAppSpec) so a half-typed collection produces findings
   // rather than a raw TypeError. Covers NESTED collections too - `entity.columns: {}` and
   // `appShell.areas: {}` are realistic mid-edit states that reach `for...of` and throw.
-  const shape = normalizeSpecShape(spec);
-  errors.push(...shape.errors);
+  const shape = normalizeSpecShape(spec, facts);
+  addFindings(errors, shape.errors);
   spec = shape.spec;
   // CAPABILITY GATE (#584 item 5). A spec may declare the minimum plugin version that can build it;
   // an older plugin refuses rather than mis-compiling it.
@@ -2858,13 +2852,13 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   if (Object.prototype.hasOwnProperty.call(spec, 'createIdentity') && spec.createIdentity !== CREATE_IDENTITY_STABLE) {
     // Checked here rather than through creates-identity.js readCreateIdentityMode, which says the same: a default build must not load
     // the stable-identity modules, and creates-identity.js requires this module. A test pins the two to one value.
-    errors.push(`create-identity-invalid: createIdentity must be "${CREATE_IDENTITY_STABLE}" or absent; got ${JSON.stringify(spec.createIdentity)}`);
+    errors.push(tag(errors, 'identity.value', ['/', 'createIdentity'], `create-identity-invalid: createIdentity must be "${CREATE_IDENTITY_STABLE}" or absent; got ${JSON.stringify(spec.createIdentity)}`));
   }
   // configurationIdentity: absent, or exactly "stable-v1" (exact ids and a binding store for the declared environment variables,
   // connection references, Custom APIs and duplicate detection rules). Like createIdentity, any other value is refused and never
   // read as absent: a typo must not fall back to name lookups on the build that was meant to keep exact ids.
   if (Object.prototype.hasOwnProperty.call(spec, 'configurationIdentity') && spec.configurationIdentity !== CREATE_IDENTITY_STABLE) {
-    errors.push(`create-identity-invalid: configurationIdentity must be "${CREATE_IDENTITY_STABLE}" or absent; got ${JSON.stringify(spec.configurationIdentity)}`);
+    errors.push(tag(errors, 'identity.value', ['/', 'configurationIdentity'], `create-identity-invalid: configurationIdentity must be "${CREATE_IDENTITY_STABLE}" or absent; got ${JSON.stringify(spec.configurationIdentity)}`));
   }
   if (spec.minimumPluginVersion !== undefined) {
     const want = spec.minimumPluginVersion;
@@ -2873,7 +2867,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     // 2.0.9 - a different floor than the author wrote, with no error. The optional `-pre`/`+build`
     // suffix is permitted because compareVersions deliberately compares the release CORE.
     if (!isPluginVersion(want)) {
-      errors.push(`minimumPluginVersion must be a dotted version string like '2.9.0', got ${JSON.stringify(want)}`);
+      errors.push(tag(errors, 'plugin-version.form', ['/', 'minimumPluginVersion'], `minimumPluginVersion must be a dotted version string like '2.9.0', got ${JSON.stringify(want)}`));
     } else {
       const have = pluginVersionFact(facts);
       if (!have) {
@@ -2881,27 +2875,27 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         // version" must not become "requirement satisfied" - that would let an incompatible install
         // reach the write path with no check and no override. A spec that declares NO minimum is
         // unaffected, so this cannot break any existing spec.
-        errors.push(`this spec requires model-apps ${want} or newer, but this plugin's own manifest version could not be read, `
-          + 'so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.');
+        errors.push(tag(errors, 'plugin-version.unreadable', ['/', 'minimumPluginVersion'], `this spec requires model-apps ${want} or newer, but this plugin's own manifest version could not be read, `
+          + 'so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.'));
       } else if (compareVersions(have, want) < 0) {
-        errors.push(`this spec requires model-apps ${want} or newer, but the running plugin is ${have}. `
-          + 'It declares capabilities this version would not build correctly \u2014 upgrade the plugin rather than removing this line.');
+        errors.push(tag(errors, 'plugin-version.too-old', ['/', 'minimumPluginVersion'], `this spec requires model-apps ${want} or newer, but the running plugin is ${have}. `
+          + 'It declares capabilities this version would not build correctly \u2014 upgrade the plugin rather than removing this line.'));
       }
     }
   }
   if (!spec.solution || !spec.solution.uniqueName) {
-    errors.push('solution.uniqueName is required');
+    errors.push(tag(errors, 'solution.name-missing', ['/', 'solution', 'uniqueName'], 'solution.uniqueName is required'));
   }
   if (!spec.solution || !spec.solution.publisherPrefix) {
-    errors.push('solution.publisherPrefix is required');
+    errors.push(tag(errors, 'solution.prefix-missing', ['/', 'solution', 'publisherPrefix'], 'solution.publisherPrefix is required'));
   }
   if (!spec.app || !spec.app.name) {
-    errors.push('app.name is required');
+    errors.push(tag(errors, 'app.name-missing', ['/', 'app', 'name'], 'app.name is required'));
   }
-  validateDescription(spec.solution && spec.solution.description, 'solution', errors);
+  during(errors, null, ['/', 'solution', 'description'], null, () => validateDescription(spec.solution && spec.solution.description, 'solution', errors));
   // allowEmpty: `app.description: ""` is the established shape (download-model-app emits it).
-  validateDescription(spec.app && spec.app.description, 'app', errors, { allowEmpty: true });
-  for (const gc of spec.globalChoices || []) {
+  during(errors, null, ['/', 'app', 'description'], null, () => validateDescription(spec.app && spec.app.description, 'app', errors, { allowEmpty: true }));
+  for (const gc of each(errors, spec.globalChoices || [])) {
     validateDescription(gc && gc.description, `globalChoice '${(gc && gc.name) || '(unnamed)'}'`, errors);
     // Choice labels may be localized (AB#6686428). The SDK serializes an LCID map into a multi-entry
     // LocalizedLabels array on BOTH the option-set display name and each option's label.
@@ -2912,35 +2906,35 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   }
   // 2.21.0 schema fields: explicit option values, dateTimeBehavior, isSecured, the table flags and fieldSecurityProfiles.
   {
-    const features = validateSchemaFeatures(spec);
-    errors.push(...features.errors);
-    warnings.push(...features.warnings);
+    const features = validateSchemaFeatures(spec, { newList: () => findingList(facts) });
+    addFindings(errors, features.errors);
+    addFindings(warnings, features.warnings);
   }
   // 2.21.0 configuration kinds: environmentVariables, connectionReferences, customApis, duplicateDetectionRules and solution.version
   // (host/configuration-artifacts.js). The App Spec is the portable file, so a secret default is refused outright. The structural profile
   // (teardown, preview) reads a spec only for what it names, so there its findings are warnings, as for the column rules above.
   {
-    const configuration = validateConfiguration(spec, { profile: 'portable' });
-    (profile === 'structural' ? warnings : errors).push(...configuration.errors);
-    warnings.push(...configuration.warnings);
+    const configuration = validateConfiguration(spec, { profile: 'portable', newList: () => findingList(facts) });
+    addFindings(profile === 'structural' ? warnings : errors, configuration.errors);
+    addFindings(warnings, configuration.warnings);
   }
   // The modern ("new look") shell is an opt-in per-app SETTING, not an appmodule column -
   // `navigationtype` only selects Single/Multi session and is unrelated. Boolean-only: a string
   // "false" is truthy in JS and would silently turn the new look ON for an author who meant to
   // disable it.
   if (spec.app && spec.app.newLook !== undefined && typeof spec.app.newLook !== 'boolean') {
-    errors.push('app.newLook must be a boolean');
+    errors.push(tag(errors, 'app.flag', ['/', 'app', 'newLook'], 'app.newLook must be a boolean'));
   }
   // The Wave 2 header/navigation refresh is a SEPARATE public-preview setting from the new look;
   // enabling one does not enable the other. Boolean-only for the same reason as newLook - a string
   // "false" is truthy and would silently turn the feature ON for an author who meant to disable it.
   if (spec.app && spec.app.headerNavigationRefresh !== undefined && typeof spec.app.headerNavigationRefresh !== 'boolean') {
-    errors.push('app.headerNavigationRefresh must be a boolean');
+    errors.push(tag(errors, 'app.flag', ['/', 'app', 'headerNavigationRefresh'], 'app.headerNavigationRefresh must be a boolean'));
   }
   // app.theme (Preview): validated by app-theme.js. The build's own plan refuses an invalid theme too, before it reads or writes anything.
-  if (spec.app && spec.app.theme !== undefined) errors.push(...validateAppTheme(spec.app.theme).errors);
-  validateAiDescription(spec.app && spec.app.aiDescription, errors);
-  if (profile !== 'structural') validateAppMembership(spec, errors);
+  if (spec.app && spec.app.theme !== undefined) during(errors, null, ['/', 'app', 'theme'], null, () => errors.push(...validateAppTheme(spec.app.theme).errors));
+  during(errors, null, ['/', 'app', 'aiDescription'], null, () => validateAiDescription(spec.app && spec.app.aiDescription, errors));
+  if (profile !== 'structural') during(errors, null, ['/', 'app'], null, () => validateAppMembership(spec, errors));
   if (spec.languageCode !== undefined && normalizeLanguageCode(spec.languageCode) === null) {
     // Keep the leading clause stable - the CLI flag and two test suites match on it. The appended
     // guidance exists because the bare message named the mistake without naming the fix, and a
@@ -2951,7 +2945,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     // wrong guess would not fail - it would build every label in the wrong language, which is the
     // same silent-corruption class this validator exists to prevent. Naming the LCID is safe;
     // inferring one is not.
-    errors.push(invalidLanguageCodeMessage(spec.languageCode));
+    errors.push(tag(errors, null, ['/', 'languageCode'], invalidLanguageCodeMessage(spec.languageCode)));
   }
   const entityNames = new Set();
   const entityByLower = new Map(); // logical (lowercased schemaName) -> entity
@@ -2966,10 +2960,10 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // Returns true when it reported a problem, so callers can `continue`.
   const badEntityRef = (value, where) => {
     if (typeof value === 'string' && value.trim()) return false;
-    errors.push(`${where}: entity must be a table name (a string), got ${describeValue(value)}`);
+    errors.push(tag(errors, 'reference.table-form', null, `${where}: entity must be a table name (a string), got ${describeValue(value)}`));
     return true;
   };
-  for (const e of spec.entities || []) {
+  for (const e of each(errors, spec.entities || [])) {
     // Reject unknown keys (#537). A key with no reader is otherwise accepted and dropped, so an
     // explicit authoring instruction disappears into a successful build.
     //
@@ -2999,7 +2993,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       }
       for (const k of keys || []) {
         if (ENTITY_KEYS.has(k)) continue;
-        errors.push(`${label}: unknown key '${k}'${ENTITY_KEY_HINTS[k] || ''} (allowed: ${[...ENTITY_KEYS].join(', ')})`);
+        errors.push(tag(errors, 'entity.key-unknown', [e, k], `${label}: unknown key '${k}'${ENTITY_KEY_HINTS[k] || ''} (allowed: ${[...ENTITY_KEYS].join(', ')})`));
       }
     }
     // `schemaName` must be a non-empty STRING, and the check says so rather than only testing
@@ -3024,25 +3018,25 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       // "is required" is the right thing to say about an absent value. A present-but-wrong value
       // gets its own message, quoting what was found, because "required" would be actively
       // misleading to someone who did supply one.
-      errors.push(schemaNameValue === undefined || schemaNameValue === null || schemaNameValue === ''
+      errors.push(tag(errors, 'entity.name', ['schemaName'], schemaNameValue === undefined || schemaNameValue === null || schemaNameValue === ''
         ? 'entity.schemaName is required'
-        : `entity.schemaName must be a non-empty string (got ${describeSpecValue(schemaNameValue)})`);
+        : `entity.schemaName must be a non-empty string (got ${describeSpecValue(schemaNameValue)})`));
     } else {
       entityNames.add(schemaNameValue);
       entityByLower.set(schemaNameValue.toLowerCase(), e);
     }
     if (!e.primaryAttribute || !e.primaryAttribute.schemaName) {
-      errors.push(`entity ${e.schemaName}: primaryAttribute.schemaName required`);
+      errors.push(tag(errors, 'entity.primary-name', ['primaryAttribute', 'schemaName'], `entity ${e.schemaName}: primaryAttribute.schemaName required`));
     }
     primaryAttributeKeyFindings.push(...primaryAttributeKeyProblems(e.primaryAttribute, `entity ${e.schemaName}`));
     // The length of the table's name column, asked for when the table is created (an existing table's column is left as it
     // is).
     if (e.primaryAttribute && typeof e.primaryAttribute === 'object') {
       const lengthProblem = primaryNameLengthProblem(e.primaryAttribute.maxLength);
-      if (lengthProblem) errors.push(`entity ${e.schemaName}: ${lengthProblem}`);
+      if (lengthProblem) errors.push(tag(errors, 'entity.primary-name-length', ['primaryAttribute', 'maxLength'], `entity ${e.schemaName}: ${lengthProblem}`));
       if (checksColumnValues) {
         const requiredProblem = requiredValueProblem(e.primaryAttribute.required);
-        if (requiredProblem) columnValueFindings.push(`entity ${e.schemaName}: primaryAttribute.required ${requiredProblem}`);
+        if (requiredProblem) columnValueFindings.push(tag(columnValueFindings, 'column.required-value', ['primaryAttribute', 'required'], `entity ${e.schemaName}: primaryAttribute.required ${requiredProblem}`));
       }
     }
     if (e.quickCreate !== undefined && typeof e.quickCreate !== 'boolean') {
@@ -3058,12 +3052,12 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     // `labelIsMissing` rather than `=== undefined`: `null`, `""` and `"   "` are the same statement
     // and all three used to slip through into that English derivation.
     if (isLocalizedLabelMap(e.displayName) && labelIsMissing(e.pluralName)) {
-      errors.push(`entity ${e.schemaName}: pluralName is required when displayName is a localized label \u2014 the plural cannot be derived by appending "s" in every language`);
+      errors.push(tag(errors, 'entity.plural-missing', ['pluralName'], `entity ${e.schemaName}: pluralName is required when displayName is a localized label \u2014 the plural cannot be derived by appending "s" in every language`));
     }
     validateDescription(e.description, `entity ${e.schemaName}`, errors);
-    for (const c of e.columns || []) {
+    for (const c of each(errors, e.columns || [])) {
       if (!c.schemaName) {
-        errors.push(`entity ${e.schemaName}: a column is missing schemaName`);
+        errors.push(tag(errors, 'column.name-missing', ['schemaName'], `entity ${e.schemaName}: a column is missing schemaName`));
       }
       validateDescription(c.description, `entity ${e.schemaName}: column ${c.schemaName}`, errors);
       validateLabel(c.displayName, `entity ${e.schemaName}: column ${c.schemaName} displayName`, errors, { warnings, baseLanguageCode: spec.languageCode });
@@ -3079,14 +3073,14 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       // An own key of TYPE_MAP: `constructor`, `toString` and the other members of Object.prototype are no column type, and a plain
       // `TYPE_MAP[c.type]` read answered them with the inherited member, so a column of such a type passed this check.
       if (c.type && !Object.hasOwn(TYPE_MAP, c.type)) {
-        errors.push(`entity ${e.schemaName}: column ${c.schemaName} has unknown type '${c.type}'`);
+        errors.push(tag(errors, 'column.type-unknown', ['type'], `entity ${e.schemaName}: column ${c.schemaName} has unknown type '${c.type}'`));
       }
       // An AutoNumber column needs a format, and `required` is true, false or "recommended" (see checksColumnValues).
       if (checksColumnValues) {
         const formatProblem = autoNumberFormatProblem(c);
-        if (formatProblem) columnValueFindings.push(`entity ${e.schemaName}: column ${c.schemaName} ${formatProblem}`);
+        if (formatProblem) columnValueFindings.push(tag(columnValueFindings, 'column.auto-number-format', ['autoNumberFormat'], `entity ${e.schemaName}: column ${c.schemaName} ${formatProblem}`));
         const requiredProblem = requiredValueProblem(c.required);
-        if (requiredProblem) columnValueFindings.push(`entity ${e.schemaName}: column ${c.schemaName} required ${requiredProblem}`);
+        if (requiredProblem) columnValueFindings.push(tag(columnValueFindings, 'column.required-value', ['required'], `entity ${e.schemaName}: column ${c.schemaName} required ${requiredProblem}`));
       }
       if ((c.type === 'Choice' || c.type === 'MultiChoice') && !(Array.isArray(c.options) && c.options.length) && !c.globalChoice) {
         errors.push(`column ${c.schemaName}: ${c.type} needs options[] or a globalChoice reference`);
@@ -3152,7 +3146,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // from a navigation of pages only by creating the pages first (app-navigation.js) - so a download of it must give a spec the
   // build takes. Without a table AND without a navigation entry there is nothing to build an app from.
   if (!entityNames.size && !navigationHolds(spec).entries) {
-    errors.push('at least one entity is required \u2014 or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)');
+    errors.push(tag(errors, 'entities.none', ['/', 'entities'], NO_TABLE_FINDING));
   }
   // Web resources (optional - JS/HTML/CSS shipped for form logic).
   const WEB_RESOURCE_KINDS = new Set(['js', 'html', 'css', 'xml', 'png', 'jpg', 'gif', 'xsl', 'ico', 'svg', 'resx']);
@@ -3162,7 +3156,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   const imageWebResourceNames = new Set();
   const svgWebResourceNames = new Set();      // SVG only - valid for a table's vector icon
   const rasterWebResourceNames = new Set();   // png/jpg/gif/ico - valid for a table's raster icon
-  for (const wr of spec.webResources || []) {
+  for (const wr of each(errors, spec.webResources || [])) {
     if (!wr || typeof wr.name !== 'string' || !wr.name) { errors.push(wr && wr.name ? 'a webResource name must be text' : 'a webResource is missing a name'); continue; }
     validateDescription(wr.description, `webResource '${wr.name}'`, errors);
     if (wr.reconcile !== undefined && wr.reconcile !== 'declared') errors.push(`webResource ${wr.name}: reconcile must be "declared" when it is given`);
@@ -3184,7 +3178,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     // unconfined path can still be torn down; build and verify refuse it until the path is fixed.
     const readsContentPath = wr.contentBase64 === undefined && wr.content === undefined && wr.contentPath !== undefined;
     if (readsContentPath && profile !== 'structural' && !isAppSourcePath(wr.contentPath)) {
-      errors.push(`webResource ${wr.name}: contentPath must be an app-folder-confined relative path (no parent escape, rooted or drive path, or alternate stream)`);
+      errors.push(tag(errors, 'web-resource.content-path', ['contentPath'], `webResource ${wr.name}: contentPath must be an app-folder-confined relative path (no parent escape, rooted or drive path, or alternate stream)`));
     }
   }
   // Dataverse matches web resource names without regard to letter case, so entries whose names differ only in case are one
@@ -3193,7 +3187,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // that key as ambiguous). Refuse it here, before anything is created. Undeclared duplicates keep the acceptance earlier
   // releases gave them.
   const webResourcesByFoldedName = new Map();
-  for (const wr of spec.webResources || []) {
+  for (const wr of each(errors, spec.webResources || [])) {
     if (!wr || typeof wr.name !== 'string' || !wr.name) continue;
     const folded = wr.name.toLowerCase();
     if (!webResourcesByFoldedName.has(folded)) webResourcesByFoldedName.set(folded, []);
@@ -3201,7 +3195,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   }
   for (const group of webResourcesByFoldedName.values()) {
     if (group.length < 2 || !group.some((wr) => wr.reconcile === 'declared')) continue;
-    errors.push(`webResources: ${group.map((wr) => `'${wr.name}'`).join(' and ')} name one web resource (Dataverse matches web resource names without regard to letter case), so a declared web resource (reconcile: "declared") needs a name no other entry shares`);
+    errors.push(tag(errors, null, [group[1], 'name'], `webResources: ${group.map((wr) => `'${wr.name}'`).join(' and ')} name one web resource (Dataverse matches web resource names without regard to letter case), so a declared web resource (reconcile: "declared") needs a name no other entry shares`));
   }
   // AB#6686426: `isDefault` picks which Main form a table opens with. Explicit beats the fallback
   // (first Main form in spec order), and both are order-independent - which is the property the old
@@ -3236,12 +3230,12 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // was measured. Every name must address exactly one Main form of the table in forms[], because the
   // build writes the order onto the forms it resolves, and a name it cannot resolve would silently
   // leave a different form first.
-  for (const e of spec.entities || []) {
+  for (const e of each(errors, spec.entities || [])) {
     if (!e || typeof e !== 'object' || e.mainFormOrder === undefined) continue;
     const label = `entity '${e.schemaName}'`;
     const list = e.mainFormOrder;
     if (!Array.isArray(list) || !list.length || list.some((n) => typeof n !== 'string' || !n.trim())) {
-      errors.push(`${label}: mainFormOrder must be a non-empty array of Main form names from forms[] (got ${describeSpecValue(list)})`);
+      errors.push(tag(errors, 'form-order.value', ['mainFormOrder'], `${label}: mainFormOrder must be a non-empty array of Main form names from forms[] (got ${describeSpecValue(list)})`));
       continue;
     }
     const key = String(e.schemaName || '').toLowerCase();
@@ -3285,7 +3279,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // the build leaves it alone - which means the default form opens first only when ITS order is the
   // lowest. Warned, not rejected: the combination is legal and can be exactly what the author meant.
   const orderedByHandSeen = new Set();
-  for (const f of spec.forms || []) {
+  for (const f of each(errors, spec.forms || [])) {
     if (!isMainForm(f)) continue;
     const key = String(f.entity || '').toLowerCase();
     if (orderedByHandSeen.has(key)) continue;
@@ -3311,7 +3305,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // then immediately deactivated - almost certainly not what the author meant.
   const mainFormsByEntity = Object.create(null);
   const flaggedByEntity = Object.create(null);
-  for (const f of spec.forms || []) {
+  for (const f of each(errors, spec.forms || [])) {
     if (!f || (f.formType !== undefined && f.formType !== 'Main')) continue;
     const key = String(f.entity || '').toLowerCase();
     mainFormsByEntity[key] = (mainFormsByEntity[key] || 0) + 1;
@@ -3324,13 +3318,13 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       errors.push(`entity '${ent}': a Main form sets deactivateOtherMainForms but the entity declares ${mainFormsByEntity[ent]} Main forms \u2014 a flagged form must be the ONLY Main form for its entity (a concurrent build would nondeterministically deactivate the sibling and could leave the default form inactive)`);
     }
   }
-  for (const f of spec.forms || []) {
+  for (const f of each(errors, spec.forms || [])) {
     validateDescription(f.description, `form '${f.name || f.entity}'`, errors);
     if (!entityNames.has(f.entity)) {
-      errors.push(`form references unknown entity '${f.entity}'`);
+      errors.push(tag(errors, 'form.table-unknown', ['entity'], `form references unknown entity '${f.entity}'`));
     }
     if (f.layout !== undefined && f.layout !== 'auto' && f.layout !== 'explicit') {
-      errors.push(`form ${f.entity}: layout must be 'auto' or 'explicit'`);
+      errors.push(tag(errors, 'form.layout', ['layout'], `form ${f.entity}: layout must be 'auto' or 'explicit'`));
     }
     const formType = f.formType === undefined ? 'Main' : f.formType;
     if (!['Main', 'QuickCreate', 'QuickView'].includes(formType)) {
@@ -3341,15 +3335,15 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     // here because the build interpolates it UNQUOTED into an Edm.Guid OData filter (a non-GUID would both
     // break the query and be an injection seam).
     if (f.formId !== undefined && !FORM_GUID_RE.test(String(f.formId))) {
-      errors.push(`form ${f.entity}: formId '${f.formId}' is not a valid GUID`);
+      errors.push(tag(errors, 'form.id', ['formId'], `form ${f.entity}: formId '${f.formId}' is not a valid GUID`));
     }
     if (formType !== 'Main' && Array.isArray(f.subgrids) && f.subgrids.length) {
-      errors.push(`form ${f.entity}: ${formType} forms can't host sub-grids (Main forms only)`);
+      errors.push(tag(errors, 'form.subgrids-place', ['subgrids'], `form ${f.entity}: ${formType} forms can't host sub-grids (Main forms only)`));
     }
     if (formType === 'QuickView' && Array.isArray(f.events) && f.events.length) {
       errors.push(`form ${f.entity}: QuickView forms are read-only and can't have event handlers`);
     }
-    for (const ev of f.events || []) {
+    for (const ev of each(errors, f.events || [])) {
       if (!ev || !FORM_EVENTS.has(ev.event)) { errors.push(`form ${f.entity}: event must be one of ${[...FORM_EVENTS].join('|')}`); continue; }
       if (!ev.library) errors.push(`form ${f.entity}: ${ev.event} handler is missing a library (web-resource name)`);
       else if (!webResourceNames.has(String(ev.library).toLowerCase())) errors.push(`form ${f.entity}: ${ev.event} handler references undeclared web resource '${ev.library}'`);
@@ -3368,7 +3362,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         errors.push(`form ${f.entity}: ${ev.event} handler parameters must be a string (a comma-separated argument list)`);
       }
     }
-    for (const qv of f.quickViews || []) {
+    for (const qv of each(errors, f.quickViews || [])) {
       if (!qv || !qv.lookup) { errors.push(`form ${f.entity}: a quickView is missing lookup (the lookup column logical name on this form)`); continue; }
       if (!qv.targetEntity || !entityByLower.has(String(qv.targetEntity).toLowerCase())) errors.push(`form ${f.entity}: quickView references unknown targetEntity '${qv.targetEntity}'`);
       if (!qv.form) { errors.push(`form ${f.entity}: quickView is missing form (the name of a QuickView form in forms[])`); continue; }
@@ -3384,26 +3378,26 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       if (!Array.isArray(f.subgrids)) {
         errors.push(`form ${f.entity}: subgrids must be an array`);
       } else {
-        for (const sg of f.subgrids) {
+        for (const sg of each(errors, f.subgrids)) {
           if (!sg || !sg.childEntity) {
             errors.push(`form ${f.entity}: a subgrid is missing childEntity`);
             continue;
           }
-          for (const message of subgridUnknownKeys(sg)) warnings.push(`form ${f.entity}: ${message}`);
+          for (const message of subgridUnknownKeys(sg)) warnings.push(tag(warnings, null, [sg], `form ${f.entity}: ${message}`));
           if (badEntityRef(sg.childEntity, `form ${f.entity}: subgrid childEntity`)) continue;
           if (!entityByLower.has(String(sg.childEntity).toLowerCase())) {
-            errors.push(`form ${f.entity}: subgrid references unknown childEntity '${sg.childEntity}'`);
+            errors.push(tag(errors, 'subgrid.table-unknown', [sg, 'childEntity'], `form ${f.entity}: subgrid references unknown childEntity '${sg.childEntity}'`));
             continue;
           }
           if (!relationshipFor(spec, f.entity, sg.childEntity) && !manyToManyFor(spec, f.entity, sg.childEntity)) {
             errors.push(
-              `form ${f.entity}: no OneToMany or ManyToMany relationship between '${f.entity}' and subgrid childEntity '${sg.childEntity}'`
+              tag(errors, 'subgrid.no-relationship', [sg, 'childEntity'], `form ${f.entity}: no OneToMany or ManyToMany relationship between '${f.entity}' and subgrid childEntity '${sg.childEntity}'`)
             );
           }
           // Where the grid goes (tab / column / after / before). A non-Main form already fails for hosting a
           // grid at all, so its placement is not judged on top of that.
           if (formType === 'Main') {
-            for (const message of subgridPlacementProblems(f, sg)) errors.push(`form ${f.entity}: ${message}`);
+            for (const message of subgridPlacementProblems(f, sg)) errors.push(tag(errors, null, [sg], `form ${f.entity}: ${message}`));
           }
         }
         // ...and a relationship listed more than once (an error when an entry places the grid, else a warning).
@@ -3437,7 +3431,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     if (qvIdentity.has(key)) errors.push(`form ${f.entity}: duplicate QuickView form '${f.name}' \u2014 two QuickView forms on one table can't share a name (a quick-view reference resolves a QuickView by name)`);
     qvIdentity.add(key);
   }
-  for (const ch of spec.charts || []) {
+  for (const ch of each(errors, spec.charts || [])) {
     validateDescription(ch && ch.description, `chart '${(ch && (ch.name || ch.entity)) || '(unnamed)'}'`, errors);
     if (ch && ch.reconcile !== undefined && ch.reconcile !== 'declared') errors.push(`chart '${ch.name || ch.entity}': reconcile must be "declared" (or left out)`);
     if (ch && ch.title !== undefined) {
@@ -3449,14 +3443,14 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     if (isDeclaredChart(ch)) for (const m of compileChartIntent(ch).errors) if (/^measure /.test(m)) errors.push(`chart '${ch.name || ch.entity}': ${m}`);
     if (!ch || badEntityRef(ch.entity, `chart '${(ch && (ch.name || ch.entity)) || '(unnamed)'}'`)) continue;
     if (!ch.entity || !entityByLower.has(String(ch.entity).toLowerCase())) {
-      errors.push(`chart references unknown entity '${ch && ch.entity}'`);
+      errors.push(tag(errors, 'chart.table-unknown', ['entity'], `chart references unknown entity '${ch && ch.entity}'`));
       continue;
     }
     if (!ch.name) {
-      errors.push(`chart on '${ch.entity}': name is required`);
+      errors.push(tag(errors, 'chart.name-missing', ['name'], `chart on '${ch.entity}': name is required`));
     }
     if (!CHART_TYPES.includes(ch.chartType)) {
-      errors.push(`chart '${ch.name || ch.entity}': chartType must be one of ${CHART_TYPES.join('|')}`);
+      errors.push(tag(errors, 'chart.type', ['chartType'], `chart '${ch.name || ch.entity}': chartType must be one of ${CHART_TYPES.join('|')}`));
     }
     const entity = entityByLower.get(String(ch.entity).toLowerCase());
     const choiceCol =
@@ -3465,14 +3459,14 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         (c) => c.type === 'Choice' && c.schemaName.toLowerCase() === String(ch.groupBy || '').toLowerCase()
       );
     if (!choiceCol) {
-      errors.push(`chart '${ch.name || ch.entity}': groupBy '${ch.groupBy}' is not a Choice column on '${ch.entity}'`);
+      errors.push(tag(errors, 'chart.group-by', ['groupBy'], `chart '${ch.name || ch.entity}': groupBy '${ch.groupBy}' is not a Choice column on '${ch.entity}'`));
     }
   }
-  for (const v of spec.views || []) {
+  for (const v of each(errors, spec.views || [])) {
     const vlabel = `view '${specText((v && (v.name || v.entity)) || '(unnamed)')}'`;
     validateDescription(v && v.description, vlabel, errors);
     if (!entityNames.has(v.entity)) {
-      errors.push(`view references unknown entity '${specText(v.entity)}'`);
+      errors.push(tag(errors, 'view.table-unknown', ['entity'], `view references unknown entity '${specText(v.entity)}'`));
     }
     // A column/attribute reference is STRINGIFIED downstream, never type-checked: `viewDef` maps
     // every one of them with `String(x).toLowerCase()`. So a non-string is not rejected - it is
@@ -3490,7 +3484,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     // fields, so an author moving between the two surfaces writes it naturally.
     const attrRef = (value, where) => {
       if (typeof value !== 'string' || !value.trim()) {
-        errors.push(`${vlabel}: ${where} must be a non-empty column name (a string), got ${describeValue(value)}`);
+        errors.push(tag(errors, 'view.column-form', [v, ...where.split(/[.[\]]+/).filter(Boolean)], `${vlabel}: ${where} must be a non-empty column name (a string), got ${describeValue(value)}`));
       }
     };
     if (v && v.columns !== undefined) {
@@ -3542,7 +3536,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       if (!reserved) return;
       const label = `${family}s[${i}] '${item.name}'`;
       const key = approvalKey(family, reserved);
-      if (first.has(reserved)) sameKeyFindings.push(`${first.get(reserved)} and ${label} are declared ${family}s with the same key (${key}): one --authorize adopt:${key} or overwrite:${key} would approve both, so give each its own name on the table`);
+      if (first.has(reserved)) sameKeyFindings.push(tag(sameKeyFindings, 'component.key-repeated', [item], `${first.get(reserved)} and ${label} are declared ${family}s with the same key (${key}): one --authorize adopt:${key} or overwrite:${key} would approve both, so give each its own name on the table`));
       else first.set(reserved, label);
     });
   };
@@ -3555,11 +3549,11 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // A leaf button (top-level or a flyout child) needs a JS library + function; the library must be
   // a declared web resource (the on-click binds to it).
   const checkCmdAction = (where, library, fn) => {
-    if (!library) errors.push(`${where}: library (web-resource name) is required`);
-    else if (!webResourceNames.has(String(library).toLowerCase())) errors.push(`${where}: library '${library}' is not a declared webResources[] name`);
-    if (!fn) errors.push(`${where}: function (JS function name) is required`);
+    if (!library) errors.push(tag(errors, 'command.library-missing', ['library'], `${where}: library (web-resource name) is required`));
+    else if (!webResourceNames.has(String(library).toLowerCase())) errors.push(tag(errors, 'command.library-unknown', ['library'], `${where}: library '${library}' is not a declared webResources[] name`));
+    if (!fn) errors.push(tag(errors, 'command.function-missing', ['function'], `${where}: function (JS function name) is required`));
   };
-  for (const c of spec.commands || []) {
+  for (const c of each(errors, spec.commands || [])) {
     if (!c || !c.entity || !entityNames.has(c.entity)) { errors.push(`command references unknown entity '${c && c.entity}'`); continue; }
     // The SDK's command surface drops `description` (the artifact it returns carries only
     // commandBars/entityLogicalName/id), so one authored here never reaches Dataverse. Warn rather
@@ -3574,7 +3568,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     if (type === 'FlyoutAnchor' || type === 'SplitButton') {
       // A flyout/split container holds child buttons; it has no on-click of its own.
       if (!Array.isArray(c.children) || !c.children.length) errors.push(`command '${c.label}' on ${c.entity}: a ${type} needs children[] (its menu buttons)`);
-      for (const ch of c.children || []) {
+      for (const ch of each(errors, c.children || [])) {
         if (!ch || !ch.label) { errors.push(`command '${c.label}' on ${c.entity}: a child button is missing a label`); continue; }
         checkCmdAction(`command '${c.label}' child '${ch.label}' on ${c.entity}`, ch.library, ch.function);
       }
@@ -3622,7 +3616,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     if (formsDeclarable) validateDeclaredForms(spec, errors, sameKeyFindings);
     if (dashboardsDeclarable) validateDeclaredDashboards(spec, errors, sameKeyFindings);
     if (usesDeclaredReconcile(spec) && compareVersions(spec.minimumPluginVersion, DECLARED_RECONCILE_MIN_VERSION) < 0) {
-      warnings.push(`set minimumPluginVersion to '${DECLARED_RECONCILE_MIN_VERSION}' or newer when using reconcile: "declared", a view's viewId or linkEntities, a chart title, command keys or rowId, or quickFind \u2014 older plugins ignore or reject these fields`);
+      warnings.push(tag(warnings, 'plugin-version.managed', ['/', 'minimumPluginVersion'], `set minimumPluginVersion to '${DECLARED_RECONCILE_MIN_VERSION}' or newer when using reconcile: "declared", a view's viewId or linkEntities, a chart title, command keys or rowId, or quickFind \u2014 older plugins ignore or reject these fields`));
     }
   }
   // Business rules. Every reference is checked against the spec's own columns, because a rule that
@@ -3639,12 +3633,12 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   const rulesDeclared = declaredFeatureOn('rules');
   const declaredRuleKeys = new Map();
   const ruleApprovalIds = new Map();
-  for (const r of spec.businessRules || []) {
+  for (const r of each(errors, spec.businessRules || [])) {
     const label = `business rule '${(r && r.name) || '(unnamed)'}'`;
     if (!r || typeof r !== 'object' || Array.isArray(r)) { errors.push('businessRules[] entries must be objects'); continue; }
     validateDescription(r.description, label, errors);
-    if (!r.name) errors.push(`${label}: name is required`);
-    if (!r.entity || !entityNames.has(r.entity)) { errors.push(`${label}: references unknown entity '${r.entity}'`); continue; }
+    if (!r.name) errors.push(tag(errors, 'rule.name', ['name'], `${label}: name is required`));
+    if (!r.entity || !entityNames.has(r.entity)) { errors.push(tag(errors, 'rule.table-unknown', ['entity'], `${label}: references unknown entity '${r.entity}'`)); continue; }
     const declaredRule = rulesDeclared && r.reconcile === 'declared';
     if (rulesDeclared && r.reconcile !== undefined && !declaredRule) errors.push(`${label}: reconcile must be "declared" (or left out)`);
     if (!declaredRule && r.scope !== undefined && !BUSINESS_RULE_SCOPES.includes(r.scope)) {
@@ -3664,9 +3658,9 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     };
 
     if (!Array.isArray(r.conditions) || !r.conditions.length) {
-      errors.push(`${label}: conditions[] is required (a rule with no condition would apply unconditionally, which the SDK serializes as an empty rule that silently never fires)`);
+      errors.push(tag(errors, 'rule.conditions-missing', ['conditions'], `${label}: conditions[] is required (a rule with no condition would apply unconditionally, which the SDK serializes as an empty rule that silently never fires)`));
     }
-    for (const c of r.conditions || []) {
+    for (const c of each(errors, r.conditions || [])) {
       if (!c || typeof c !== 'object') { errors.push(`${label}: each condition must be an object`); continue; }
       checkField(c.field, 'condition');
       if (!BUSINESS_RULE_OPERATORS.includes(c.operator)) {
@@ -3701,10 +3695,12 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       }
     }
 
+    for (const note of ruleValueNotes(spec, r)) warnings.push(tag(warnings, 'rule.value', [], `${label}: ${note}`));
+
     if (!Array.isArray(r.actions) || !r.actions.length) {
-      errors.push(`${label}: actions[] is required (a rule that does nothing is not worth deploying)`);
+      errors.push(tag(errors, 'rule.actions-missing', ['actions'], `${label}: actions[] is required (a rule that does nothing is not worth deploying)`));
     }
-    for (const a of r.actions || []) {
+    for (const a of each(errors, r.actions || [])) {
       if (!a || typeof a !== 'object') { errors.push(`${label}: each action must be an object`); continue; }
       if (declaredRule && DECLARED_RULE_ONLY_ACTION_TYPES.includes(a.type)) {
         // Its payload is checked by validateDeclaredRule, below.
@@ -3756,16 +3752,16 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // name check below), so one approval never names two flows.
   const bpfDeclared = declaredFeatureOn('bpf');
   const bpfUniques = new Map();
-  for (const p of spec.businessProcessFlows || []) {
+  for (const p of each(errors, spec.businessProcessFlows || [])) {
     const label = `business process flow '${(p && p.name) || '(unnamed)'}'`;
     if (!p || typeof p !== 'object' || Array.isArray(p)) { errors.push('businessProcessFlows[] entries must be objects'); continue; }
     const declaredFlow = bpfDeclared && p.reconcile === 'declared';
-    if (bpfDeclared && p.reconcile !== undefined && !declaredFlow) errors.push(`${label}: reconcile must be "declared" (or left out)`);
-    if (!p.name) errors.push(`${label}: name is required`);
+    if (bpfDeclared && p.reconcile !== undefined && !declaredFlow) errors.push(tag(errors, 'flow.reconcile', ['reconcile'], `${label}: reconcile must be "declared" (or left out)`));
+    if (!p.name) errors.push(tag(errors, 'flow.name', ['name'], `${label}: name is required`));
     else if (typeof p.name !== 'string' || !p.name.trim()) {
       // The SDK derives the server unique name by lower-casing this value, so a non-string reaches
       // `.toLowerCase()` and dies with a TypeError inside the bundle rather than a spec error here.
-      errors.push(`${label}: name must be a non-empty string`);
+      errors.push(tag(errors, 'flow.name', ['name'], `${label}: name must be a non-empty string`));
     } else {
       // Keyed on the DERIVED unique name, not on (entity, name). The build identifies a flow by
       // (entity, name) for reuse, but the SERVER identity the SDK derives ignores the entity and
@@ -3793,10 +3789,10 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       // are still in the org, so the backing table clashes just the same.
       const tableClash = entityByLower.get(unique);
       if (tableClash) {
-        errors.push(`${label}: derives the Dataverse unique name '${unique}', which is already the logical name of the table '${tableClash.schemaName}' in this spec. Activating a flow creates a backing table with that name (the derivation lower-cases the name, strips punctuation, and always uses the 'new_' prefix regardless of your publisher prefix), so the flow cannot deploy. Rename the flow, e.g. "${p.name} Process".`);
+        errors.push(tag(errors, 'flow.name-is-table', ['name'], `${label}: derives the Dataverse unique name '${unique}', which is already the logical name of the table '${tableClash.schemaName}' in this spec. Activating a flow creates a backing table with that name (the derivation lower-cases the name, strips punctuation, and always uses the 'new_' prefix regardless of your publisher prefix), so the flow cannot deploy. Rename the flow, e.g. "${p.name} Process".`, [[tableClash]]));
       }
     }
-    if (!p.entity || !entityNames.has(p.entity)) { errors.push(`${label}: references unknown entity '${p.entity}'`); continue; }
+    if (!p.entity || !entityNames.has(p.entity)) { errors.push(tag(errors, 'flow.table-unknown', ['entity'], `${label}: references unknown entity '${p.entity}'`)); continue; }
     if (p.status !== undefined && !BPF_STATUSES.includes(p.status)) {
       errors.push(`${label}: status must be ${BPF_STATUSES.join('|')}`);
     }
@@ -3809,21 +3805,21 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     const BPF_FLOW_KEYS = new Set(['name', 'entity', ...(bpfDeclared ? ['reconcile'] : []), 'description', 'status', 'order', 'stages', 'securityRoles']);
     for (const k of Object.keys(p)) {
       if (!BPF_FLOW_KEYS.has(k)) {
-        errors.push(`${label}: unsupported key '${k}' (allowed: ${[...BPF_FLOW_KEYS].join(', ')}). Branching and process actions are modelled by the SDK but cannot be verified by this build, so they are rejected rather than silently dropped \u2014 configure them in Maker after the flow deploys.`);
+        errors.push(tag(errors, 'flow.key-unknown', [p, k], `${label}: unsupported key '${k}' (allowed: ${[...BPF_FLOW_KEYS].join(', ')}). Branching and process actions are modelled by the SDK but cannot be verified by this build, so they are rejected rather than silently dropped \u2014 configure them in Maker after the flow deploys.`));
       }
     }
     validateBpfSecurityRoles(p, spec, label, errors);
     const cols = declaredColumnLogicals(spec, p.entity);
     validateDescription(p.description, label, errors);
     if (declaredFlow) {
-      for (const e of validateDeclaredBpf(p)) errors.push(`${label}: ${e}`);
+      for (const e of validateDeclaredBpf(p)) errors.push(tag(errors, null, null, `${label}: ${e}`));
       if (p.stages === undefined) continue;
     }
     // A declared flow's stages and steps also take their `key`; checked by validateDeclaredBpf above.
     const stageKeys = declaredFlow ? new Set([...BPF_STAGE_KEYS, 'key']) : BPF_STAGE_KEYS;
     const stepKeys = declaredFlow ? new Set([...BPF_STEP_KEYS, 'key']) : BPF_STEP_KEYS;
     if (!Array.isArray(p.stages) || !p.stages.length) {
-      errors.push(`${label}: stages[] is required (a flow with no stage is not a process)`);
+      errors.push(tag(errors, 'flow.stages-missing', ['stages'], `${label}: stages[] is required (a flow with no stage is not a process)`));
       continue;
     }
     // The SDK enforces a hard ceiling of 30 stages per flow and 30 steps per stage. Without these
@@ -3834,7 +3830,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       errors.push(`${label}: ${p.stages.length} stages \u2014 the platform allows at most ${BPF_MAX_STAGES}`);
     }
     const stageNames = new Set();
-    for (const st of p.stages) {
+    for (const st of each(errors, p.stages)) {
       if (!st || typeof st !== 'object' || Array.isArray(st)) { errors.push(`${label}: each stage must be an object`); continue; }
       if (!st.name) { errors.push(`${label}: every stage needs a name`); continue; }
       if (stageNames.has(st.name)) errors.push(`${label}: duplicate stage name '${st.name}'`);
@@ -3845,7 +3841,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       // would vanish silently.
       for (const k of Object.keys(st)) {
         if (!stageKeys.has(k)) {
-          errors.push(`${label}: stage '${st.name}' has unsupported key '${k}' (allowed: ${[...stageKeys].join(', ')}). Branching, stage actions and cross-entity flow are modelled by the SDK but cannot be verified by this build, so they are rejected rather than silently dropped \u2014 configure them in Maker.`);
+          errors.push(tag(errors, 'stage.key-unknown', [st, k], `${label}: stage '${st.name}' has unsupported key '${k}' (allowed: ${[...stageKeys].join(', ')}). Branching, stage actions and cross-entity flow are modelled by the SDK but cannot be verified by this build, so they are rejected rather than silently dropped \u2014 configure them in Maker.`));
         }
       }
       // v1 is single-entity: a stage on another table is a cross-entity flow, which changes what the
@@ -3868,7 +3864,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         errors.push(`${label}: stage '${st.name}' has ${st.steps.length} steps \u2014 the platform allows at most ${BPF_MAX_STEPS} per stage`);
       }
       const stepNames = new Set();
-      for (const step of st.steps || []) {
+      for (const step of each(errors, st.steps || [])) {
         if (!step || typeof step !== 'object' || Array.isArray(step)) { errors.push(`${label}: stage '${st.name}': each step must be an object`); continue; }
         if (!step.name) { errors.push(`${label}: stage '${st.name}': every step needs a name`); continue; }
         if (stepNames.has(step.name)) errors.push(`${label}: stage '${st.name}': duplicate step name '${step.name}'`);
@@ -3878,7 +3874,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         // the step normalizer and deploys bound to nothing.
         for (const k of Object.keys(step)) {
           if (!stepKeys.has(k)) {
-            errors.push(`${label}: stage '${st.name}' step '${step.name}' has unsupported key '${k}' (allowed: ${[...stepKeys].join(', ')}${k === 'fieldLogicalName' ? " \u2014 the column key is 'field'" : ''})`);
+            errors.push(tag(errors, 'step.key-unknown', [step, k], `${label}: stage '${st.name}' step '${step.name}' has unsupported key '${k}' (allowed: ${[...stepKeys].join(', ')}${k === 'fieldLogicalName' ? " \u2014 the column key is 'field'" : ''})`));
           }
         }
         // `field` is REQUIRED on every step. This was originally modelled as optional - a step with
@@ -3899,9 +3895,9 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         // the value - instead of saying what was actually wrong.
         const fieldGiven = step.field !== undefined && step.field !== null && String(step.field).trim() !== '';
         if (!fieldGiven) {
-          errors.push(`${label}: stage '${st.name}' step '${step.name}' binds no field \u2014 every step must set 'field' (the platform rejects a step with no column: "datafieldname of ControlStep cannot be null or empty"). For a manual check-off, bind a Boolean column such as a "Confirmed" flag.`);
+          errors.push(tag(errors, 'step.field-missing', ['field'], `${label}: stage '${st.name}' step '${step.name}' binds no field \u2014 every step must set 'field' (the platform rejects a step with no column: "datafieldname of ControlStep cannot be null or empty"). For a manual check-off, bind a Boolean column such as a "Confirmed" flag.`));
         } else if (cols.size && !cols.has(String(step.field).toLowerCase())) {
-          errors.push(`${label}: stage '${st.name}' step '${step.name}' references '${step.field}', which is not a column on ${p.entity}`);
+          errors.push(tag(errors, 'step.field-unknown', ['field'], `${label}: stage '${st.name}' step '${step.name}' references '${step.field}', which is not a column on ${p.entity}`));
         }
         if (step.required !== undefined && typeof step.required !== 'boolean') {
           errors.push(`${label}: stage '${st.name}' step '${step.name}': required must be a boolean`);
@@ -3949,7 +3945,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     }
     return [...tables][0];
   };
-  for (const d of spec.dashboards || []) {
+  for (const d of each(errors, spec.dashboards || [])) {
     if (!d || !d.name) { errors.push('a dashboard is missing a name'); continue; }
     // A DOWNLOADED dashboard carries its deployed id (edit-snapshot only, like pages[].pageId), which a
     // rebuild binds to before trying the name. Two entries pinning one id would bind two nav targets
@@ -3960,7 +3956,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       const raw = typeof d.dashboardId === 'string' ? d.dashboardId.trim() : '';
       const pin = (/^\{.*\}$/.test(raw) ? raw.slice(1, -1) : raw).toLowerCase();
       if (!FORM_GUID_RE.test(pin)) {
-        errors.push(`dashboard '${d.name}': dashboardId must be a GUID (got ${JSON.stringify(d.dashboardId)}) \u2014 it is the deployed dashboard's id, which a download writes; leave it out of an authored spec`);
+        errors.push(tag(errors, 'dashboard.id', ['dashboardId'], `dashboard '${d.name}': dashboardId must be a GUID (got ${JSON.stringify(d.dashboardId)}) \u2014 it is the deployed dashboard's id, which a download writes; leave it out of an authored spec`));
       } else if (seenDashboardIds.has(pin)) {
         errors.push(`dashboard '${d.name}': has the same dashboardId as dashboard '${seenDashboardIds.get(pin)}' \u2014 each entry must pin a different dashboard`);
       } else {
@@ -3979,8 +3975,8 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     }
     // A declared dashboard's "" is the explicit clear of its live description (approved with --allow-destructive, host/dashboard-reconcile.js).
     validateDescription(d.description, `dashboard '${d.name}'`, errors, { allowEmpty: declaredFeatureOn('dashboards') && d.reconcile === 'declared' });
-    if (!Array.isArray(d.tiles) || !d.tiles.length) { errors.push(`dashboard '${d.name}': needs tiles[]`); continue; }
-    for (const t of d.tiles) {
+    if (!Array.isArray(d.tiles) || !d.tiles.length) { errors.push(tag(errors, 'dashboard.tiles-missing', ['tiles'], `dashboard '${d.name}': needs tiles[]`)); continue; }
+    for (const t of each(errors, d.tiles)) {
       if (!t || !DASH_TILE_TYPES.has(t.type)) { errors.push(`dashboard '${d.name}': tile type must be chart|list|iframe|webresource`); continue; }
       // ID-passthrough tiles (from a round-tripped/downloaded app) carry the deployed view/chart ids
       // + entity directly instead of names - they bind to existing artifacts, so skip the name checks.
@@ -3993,12 +3989,12 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
           // spec-lint exactly - the two gates disagreeing meant a spec could validate clean and then
           // fail its own structural lint.
           if (!t.viewId) errors.push(`dashboard '${d.name}': chart tile with visualizationId also needs viewId`);
-          if (!t.visualizationId) errors.push(`dashboard '${d.name}': id-based chart tile with viewId also needs visualizationId`);
-          if (!t.entity) errors.push(`dashboard '${d.name}': id-based chart tile needs entity`);
+          if (!t.visualizationId) errors.push(tag(errors, 'tile.visualization-missing', ['visualizationId'], `dashboard '${d.name}': id-based chart tile with viewId also needs visualizationId`));
+          if (!t.entity) errors.push(tag(errors, 'tile.table-missing', ['entity'], `dashboard '${d.name}': id-based chart tile needs entity`));
           else badEntityRef(t.entity, `dashboard '${d.name}': chart tile`);
         } else {
-          if (!t.chart || !chartNamesSet.has(t.chart)) errors.push(`dashboard '${d.name}': chart tile references unknown chart '${t.chart}'`);
-          if (!t.view || !viewNamesSet.has(t.view)) errors.push(`dashboard '${d.name}': chart tile needs a declared view for its data \u2014 '${t.view}' not found`);
+          if (!t.chart || !chartNamesSet.has(t.chart)) errors.push(tag(errors, 'tile.chart-unknown', ['chart'], `dashboard '${d.name}': chart tile references unknown chart '${t.chart}'`));
+          if (!t.view || !viewNamesSet.has(t.view)) errors.push(tag(errors, 'tile.view-unknown', ['view'], `dashboard '${d.name}': chart tile needs a declared view for its data \u2014 '${t.view}' not found`));
           else {
             const table = tileTable(d, t);
             const chartOn = chartTables.get(t.chart);
@@ -4009,17 +4005,17 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         }
       } else if (t.type === 'list') {
         if (byId) {
-          if (!t.entity) errors.push(`dashboard '${d.name}': id-based list tile needs entity`);
+          if (!t.entity) errors.push(tag(errors, 'tile.table-missing', ['entity'], `dashboard '${d.name}': id-based list tile needs entity`));
           else badEntityRef(t.entity, `dashboard '${d.name}': list tile`);
         } else if (!t.view || !viewNamesSet.has(t.view)) {
-          errors.push(`dashboard '${d.name}': list tile references unknown view '${t.view}'`);
+          errors.push(tag(errors, 'tile.view-unknown', ['view'], `dashboard '${d.name}': list tile references unknown view '${t.view}'`));
         } else {
           tileTable(d, t);
         }
       } else if (t.type === 'iframe') {
-        if (!t.url) errors.push(`dashboard '${d.name}': iframe tile needs a url`);
-        else if (!isSafeHttpUrl(t.url, parseUrl)) errors.push(`dashboard '${d.name}': iframe tile url must be an http(s) URL (got '${t.url}')`);
-        if (!t.name) errors.push(`dashboard '${d.name}': iframe tile needs a name`);
+        if (!t.url) errors.push(tag(errors, 'tile.url-missing', ['url'], `dashboard '${d.name}': iframe tile needs a url`));
+        else if (!isSafeHttpUrl(t.url, parseUrl)) errors.push(tag(errors, 'tile.url-form', ['url'], `dashboard '${d.name}': iframe tile url must be an http(s) URL (got '${t.url}')`));
+        if (!t.name) errors.push(tag(errors, 'tile.name-missing', ['name'], `dashboard '${d.name}': iframe tile needs a name`));
       } else if (t.type === 'webresource') {
         if (!t.webResource || !webResourceNames.has(String(t.webResource).toLowerCase())) errors.push(`dashboard '${d.name}': webresource tile references undeclared web resource '${t.webResource}'`);
         if (!t.name) errors.push(`dashboard '${d.name}': webresource tile needs a name`);
@@ -4049,7 +4045,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // (e.g. a cross-env GUID that happens to match an unrelated page).
   const PAGE_ID_GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
   const pageCodeFilesNorm = new Set(); // implemented-page normalized codeFile uniqueness
-  for (const p of spec.pages || []) {
+  for (const p of each(errors, spec.pages || [])) {
     if (!p || !p.name) { errors.push('a page is missing a name'); continue; }
     pageNamesSet.add(p.name);
     // NOTE: case-insensitive page-name uniqueness is enforced in a dedicated pass AFTER this loop
@@ -4059,12 +4055,12 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     // reconcilePageIds authority logic consumes it as the HIGHEST identity source,
     // so silently accepting a malformed / empty value would cause reconcile to bind the wrong page.
     if (p.pageId !== undefined && !PAGE_ID_GUID.test(String(p.pageId))) {
-      errors.push(`page '${p.key || p.name}': pageId must be a 36-char GUID`);
+      errors.push(tag(errors, 'page.id', ['pageId'], `page '${p.key || p.name}': pageId must be a 36-char GUID`));
     }
     // The id of the model that generated the page - what the page's config.json records as `model`, and
     // what a download writes back. A short token (e.g. `gpt-4.1`).
     if (p.model !== undefined && (typeof p.model !== 'string' || !PAGE_MODEL_RE.test(p.model))) {
-      errors.push(`page '${p.key || p.name}': model must be a model id such as 'gpt-4.1' (letters, digits and . _ : / @ + -, at most 100 characters)`);
+      errors.push(tag(errors, 'page.model', ['model'], `page '${p.key || p.name}': model must be a model id such as 'gpt-4.1' (letters, digits and . _ : / @ + -, at most 100 characters)`));
     }
     // The page's connector and Custom API bindings. That each is a list, and that none of its entries is missing, is reported above by normalizeSpecShape; an entry that is there and is no object (a string, a number) is
     // reported here, by the rule a download holds a page's bindings to (pageBindingsProblem), so a download never writes a spec this refuses.
@@ -4075,13 +4071,13 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     for (const [kind, identity] of Object.entries(PAGE_BINDINGS)) {
       if (!Array.isArray(p[kind])) continue;
       const problem = pageBindingsProblem(kind, p[kind]);
-      if (problem) errors.push(`page '${p.key || p.name}': ${problem}`);
+      if (problem) errors.push(tag(errors, null, [p, kind], `page '${p.key || p.name}': ${problem}`));
       p[kind].forEach((entry, i) => {
         if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
         const unstated = new Set(statableBinding(kind, entry, parseUrl).leftOut.map((found) => `page '${p.key || p.name}': ${bindingProblemText(kind, i, found)}`));
-        for (const text of unstated) errors.push(text);
+        for (const text of unstated) errors.push(tag(errors, null, [p, kind], text));
         if (typeof entry[identity] !== 'string' || !entry[identity].trim()) {
-          warnings.push(`page '${p.key || p.name}': ${kind}[${i}] has no ${identity} \u2014 the page's code finds a binding by it, so this one can never be used`);
+          warnings.push(tag(warnings, 'page.binding-unnamed', [p, kind, i, identity], `page '${p.key || p.name}': ${kind}[${i}] has no ${identity} \u2014 the page's code finds a binding by it, so this one can never be used`));
         }
       });
     }
@@ -4104,7 +4100,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       } else if (profile !== 'structural' && src === null) {
         // design/plan still require SOME declared source (intent or tsx) - a page with neither is a
         // spec error, not a valid design.
-        errors.push(`page '${p.key || p.name}': needs a source ({ kind: 'intent' } or { kind: 'tsx', codeFile })`);
+        errors.push(tag(errors, 'page.source-missing', ['source'], `page '${p.key || p.name}': needs a source ({ kind: 'intent' } or { kind: 'tsx', codeFile })`));
       }
     }
     // codeFile confinement + path-uniqueness. Only checked for implemented tsx pages
@@ -4114,7 +4110,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     // lowercasing for cross-platform-safe comparison in the set.
     if (src && src.kind === 'tsx' && typeof src.codeFile === 'string' && src.codeFile) {
       if (!isAppSourcePath(src.codeFile)) {
-        errors.push(`page '${p.key || p.name}': codeFile '${src.codeFile}' must be a workspace-confined relative path (no parent escape, rooted or drive path, or alternate stream)`);
+        errors.push(tag(errors, 'page.code-file', p.source && typeof p.source === 'object' ? ['source', 'codeFile'] : ['codeFile'], `page '${p.key || p.name}': codeFile '${src.codeFile}' must be a workspace-confined relative path (no parent escape, rooted or drive path, or alternate stream)`));
       }
       const cfNorm = normalizePosix(src.codeFile.replace(/\\/g, '/')).toLowerCase();
       if (pageCodeFilesNorm.has(cfNorm)) errors.push(`page '${p.key || p.name}': duplicate codeFile '${src.codeFile}' (another page already uses this path)`);
@@ -4124,9 +4120,9 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     // identity that survives renames. The key is also what navigatesTo.targetKey and appShell page
     // subareas use (key-based refs replace name-based refs for v2 specs).
     if (isV2) {
-      if (!p.key || typeof p.key !== 'string') errors.push(`page '${p.name}': needs a stable key (schemaVersion 2)`);
-      else if (!PAGE_KEY_GRAMMAR.test(p.key)) errors.push(`page '${p.name}': key '${p.key}' has an invalid key grammar (lowercase slug: ^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$)`);
-      else if (pageKeysSet.has(p.key)) errors.push(`duplicate page key '${p.key}'`);
+      if (!p.key || typeof p.key !== 'string') errors.push(tag(errors, 'page.key-missing', ['key'], `page '${p.name}': needs a stable key (schemaVersion 2)`));
+      else if (!PAGE_KEY_GRAMMAR.test(p.key)) errors.push(tag(errors, 'page.key-form', ['key'], `page '${p.name}': key '${p.key}' has an invalid key grammar (lowercase slug: ^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$)`));
+      else if (pageKeysSet.has(p.key)) errors.push(tag(errors, 'page.key-repeated', ['key'], `duplicate page key '${p.key}'`));
       else pageKeysSet.add(p.key);
     }
   }
@@ -4141,7 +4137,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   //   - collision involving a NEW page  -> ERROR  (prevent authoring/adding a duplicate)
   //   - collision purely among PRE-EXISTING pages -> WARNING (tolerate; rename one in Maker to fix nav)
   const nameGroups = new Map(); // nameLower -> { display, count, anyNew }
-  for (const p of spec.pages || []) {
+  for (const p of each(errors, spec.pages || [])) {
     if (!p || !p.name) continue;
     const nl = String(p.name).toLowerCase();
     const g = nameGroups.get(nl) || { display: p.name, count: 0, anyNew: false };
@@ -4158,8 +4154,8 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // every navigatesTo.targetKey must resolve to a known page key. pageInput shape is validated
   // here too (object, not array/null).
   if (isV2) {
-    for (const p of spec.pages || []) {
-      for (const nav of p.navigatesTo || []) {
+    for (const p of each(errors, spec.pages || [])) {
+      for (const nav of each(errors, p.navigatesTo || [])) {
         if (!nav || typeof nav.targetKey !== 'string') { errors.push(`page '${p.key || p.name}': navigatesTo entry needs a targetKey`); continue; }
         if (!pageKeysSet.has(nav.targetKey)) errors.push(`page '${p.key || p.name}': navigatesTo target '${nav.targetKey}' is not a known page key`);
         if (nav.data !== undefined && (typeof nav.data !== 'object' || nav.data === null || Array.isArray(nav.data))) errors.push(`page '${p.key || p.name}': navigatesTo.data must be an object`);
@@ -4183,7 +4179,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     // render against `undefined` context. Rather than weaken the membership invariant (which would
     // reintroduce duplicate pages on every rebuild), require the author to say what direct entry
     // does. `directEntry` is that answer, and page-plan feeds it to the generator.
-    for (const p of spec.pages || []) {
+    for (const p of each(errors, spec.pages || [])) {
       const key = p.key || p.name;
       const inputKeys = Object.keys((p.pageInput && p.pageInput.data) || {});
       if (!inputKeys.length) continue;
@@ -4248,7 +4244,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     if (!wrName || !pubPrefix) return;
     const lc = wrName.toLowerCase();
     if (lc.startsWith(pubPrefix + '_') && !webResourceNames.has(lc)) {
-      warnings.push(`${label}: icon reference '${val}' points at a custom web resource ('${wrName}') that is NOT declared in webResources[] \u2014 it will render only on an environment that already has it (a rebuild into a fresh env shows a broken icon). Declare that web resource so the build recreates it; a downloaded spec does this automatically.`);
+      warnings.push(tag(warnings, 'icon.web-resource-undeclared', null, `${label}: icon reference '${val}' points at a custom web resource ('${wrName}') that is NOT declared in webResources[] \u2014 it will render only on an environment that already has it (a rebuild into a fresh env shows a broken icon). Declare that web resource so the build recreates it; a downloaded spec does this automatically.`));
     }
   };
   (spec.appShell && spec.appShell.areas || []).forEach((a, ai) => {
@@ -4265,14 +4261,14 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       });
     });
   });
-  for (const a of (spec.appShell && spec.appShell.areas) || []) {
+  for (const a of each(errors, (spec.appShell && spec.appShell.areas) || [])) {
     checkIcon(a.icon, `sitemap area "${a.label || ''}"`);
     checkPortableIconRef(a.icon, `sitemap area "${a.label || ''}"`);
     checkPortableIconRef(a.vectorIcon, `sitemap area "${a.label || ''}"`);
     validateIconDescription(a.iconDescription, `sitemap area "${a.label || ''}"`, errors);
-    for (const g of a.groups || []) {
+    for (const g of each(errors, a.groups || [])) {
       validateIconDescription(g && g.iconDescription, `sitemap group "${(g && g.label) || ''}"`, errors);
-      for (const sa of g.subAreas || []) {
+      for (const sa of each(errors, g.subAreas || [])) {
         const targets = ['entity', 'dashboard', 'url', 'page'].filter((k) => sa[k]);
         if (targets.length === 0) errors.push(`sitemap subArea "${sa.title || ''}" needs an entity, dashboard, url, or page`);
         else if (targets.length > 1) errors.push(`sitemap subArea "${sa.title || ''}" sets multiple targets (${targets.join(', ')}) \u2014 pick one`);
@@ -4280,8 +4276,8 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         // (`Account`), and a sitemap subarea's `entity` comes from the deployed sitemap XML as a
         // LOGICAL name. A downloaded spec therefore legitimately pairs `schemaName: "Account"` with
         // `entity: "account"`. Matches the chart check above, which already uses `entityByLower`.
-        if (sa.entity && !badEntityRef(sa.entity, 'sitemap subArea') && !entityByLower.has(String(sa.entity).toLowerCase())) errors.push(`sitemap subArea references unknown entity '${sa.entity}'`);
-        if (sa.dashboard && !dashNamesSet.has(sa.dashboard)) errors.push(`sitemap subArea references unknown dashboard '${sa.dashboard}' (declare it in dashboards[])`);
+        if (sa.entity && !badEntityRef(sa.entity, 'sitemap subArea') && !entityByLower.has(String(sa.entity).toLowerCase())) errors.push(tag(errors, 'subarea.table-unknown', ['entity'], `sitemap subArea references unknown entity '${sa.entity}'`));
+        if (sa.dashboard && !dashNamesSet.has(sa.dashboard)) errors.push(tag(errors, 'subarea.dashboard-unknown', ['dashboard'], `sitemap subArea references unknown dashboard '${sa.dashboard}' (declare it in dashboards[])`));
         // A sitemap URL subarea is EITHER a real link OR a web-resource reference -
         // `$webresource:<name>` (what the Site Map Designer writes for a "custom page backed by an
         // HTML web resource") or the equivalent `/WebResources/<name>` path.
@@ -4299,11 +4295,11 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         // (`javascript:`, `file:`) becoming a nav entry in a shipped app. A web-resource reference
         // is not arbitrary: it names a resource inside Dataverse, not a script or a local file.
         if (sa.url && !webResourceNameFromRef(sa.url) && !isSafeHttpUrl(sa.url, parseUrl)) {
-          errors.push(`sitemap subArea "${sa.title || ''}" url must be an http(s) URL or a $webresource:<name> reference (got '${sa.url}')`);
+          errors.push(tag(errors, 'subarea.url-form', ['url'], `sitemap subArea "${sa.title || ''}" url must be an http(s) URL or a $webresource:<name> reference (got '${sa.url}')`));
         }
         // schemaVersion 2 references pages by stable KEY; legacy specs still reference by name.
         const pageRefSet = isV2 ? pageKeysSet : pageNamesSet;
-        if (sa.page && !pageRefSet.has(sa.page)) errors.push(`sitemap subArea references unknown page '${sa.page}' (declare it in pages[])`);
+        if (sa.page && !pageRefSet.has(sa.page)) errors.push(tag(errors, 'subarea.page-unknown', ['page'], `sitemap subArea references unknown page '${sa.page}' (declare it in pages[])`));
         checkIcon(sa.icon, `sitemap subArea "${sa.title || ''}"`);
         checkPortableIconRef(sa.icon, `sitemap subArea "${sa.title || ''}"`);
         checkPortableIconRef(sa.vectorIcon, `sitemap subArea "${sa.title || ''}"`);
@@ -4342,13 +4338,13 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     for (const a of (spec.appShell && spec.appShell.areas) || [])
       for (const g of a.groups || [])
         for (const sa of g.subAreas || []) if (sa && sa.page) sitemappedPageKeys.add(sa.page);
-    for (const p of spec.pages || []) {
+    for (const p of each(errors, spec.pages || [])) {
       // A page declared `placement: "form"` is shown inside a form (forms[].genPages), not in the navigation: its membership is the
       // form that embeds it, which validateFormPageEmbeds below requires - a form-only page that no form embeds is still an error, there.
       if (p && p.placement === 'form') continue;
       const key = p.key || p.name;
       if (!sitemappedPageKeys.has(key)) {
-        errors.push(`page '${key}' is not placed in the sitemap \u2014 every page must be an appShell subarea (a page reached only by navigation is not owned by the app; add a subarea for it)`);
+        errors.push(tag(errors, 'page.not-in-navigation', null, `page '${key}' is not placed in the sitemap \u2014 every page must be an appShell subarea (a page reached only by navigation is not owned by the app; add a subarea for it)`));
       }
     }
   }
@@ -4366,7 +4362,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // (Dataverse IconVectorName), `icon` a raster PNG/JPG/GIF/ICO web resource (IconMediumName). An
   // unresolvable value is exactly what leaves the designer's property pane stuck on a glimmer, so
   // this is a hard error, not a lint warning.
-  for (const e of spec.entities || []) {
+  for (const e of each(errors, spec.entities || [])) {
     const label = `entity ${e.schemaName || ''}`;
     if (e.vectorIcon) {
       const v = String(e.vectorIcon).toLowerCase();
@@ -4384,20 +4380,20 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // self-contained on export/import; when omitted, the build generates a default icon in-solution.
   if (spec.app && spec.app.icon) {
     const ai = String(spec.app.icon).toLowerCase();
-    if (!webResourceNames.has(ai)) errors.push(`app.icon '${spec.app.icon}' is not a declared web resource`);
-    else if (!imageWebResourceNames.has(ai)) errors.push(`app.icon '${spec.app.icon}' must be an image web resource (png/jpg/gif/svg/ico)`);
+    if (!webResourceNames.has(ai)) errors.push(tag(errors, null, ['/', 'app', 'icon'], `app.icon '${spec.app.icon}' is not a declared web resource`));
+    else if (!imageWebResourceNames.has(ai)) errors.push(tag(errors, null, ['/', 'app', 'icon'], `app.icon '${spec.app.icon}' must be an image web resource (png/jpg/gif/svg/ico)`));
   }
   if (spec.sampleData !== undefined) {
     if (typeof spec.sampleData !== 'object' || spec.sampleData === null || Array.isArray(spec.sampleData)) {
-      errors.push('sampleData must be an object keyed by entity schemaName');
+      errors.push(tag(errors, null, ['/', 'sampleData'], 'sampleData must be an object keyed by entity schemaName'));
     } else {
       const lower = new Set([...entityNames].map((n) => n.toLowerCase()));
-      for (const [k, v] of Object.entries(spec.sampleData)) {
+      for (const [k, v] of each(errors, Object.entries(spec.sampleData), ([, held]) => held)) {
         if (!lower.has(k.toLowerCase())) {
-          errors.push(`sampleData references unknown entity '${k}'`);
+          errors.push(tag(errors, 'sample.table-unknown', ['/', 'sampleData', k], `sampleData references unknown entity '${k}'`));
         }
         if (!Array.isArray(v)) {
-          errors.push(`sampleData['${k}'] must be an array of records`);
+          errors.push(tag(errors, 'sample.rows-form', ['/', 'sampleData', k], `sampleData['${k}'] must be an array of records`));
           continue;
         }
         // Every row must be a real record object - rejected here, before anything deploys (validateSampleDataRows says why).
@@ -4421,12 +4417,16 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         const isRow = (r) => r && typeof r === 'object' && !Array.isArray(r);
         if (ent && !opts.deferSampleRowKeys && v.every(isRow)) {
           const { problem } = (stockCopy ? sampleRowKeyResolvedOnce : sampleRowKeyResolved)(ent, v, spec);
-          if (problem) reportSampleRowKey({ entity: ent, table: k, rows: v, problem, errors, warnings, keyFindings: sampleDataKeyFindings, notLoaded: opts.sampleDataNotLoaded === true, resolved: () => sampleRowsResolved(ent, v, spec) });
+          if (problem) during(errors, `sample.key-${problem.kind}`, [v, problem.row], [[ent]], () => reportSampleRowKey({ entity: ent, table: k, rows: v, problem, errors, warnings, keyFindings: sampleDataKeyFindings, notLoaded: opts.sampleDataNotLoaded === true, resolved: () => sampleRowsResolved(ent, v, spec) }));
+        }
+        // A value no column of its type takes: like the keys, not asked of a run that has not yet decided whether it adds the rows.
+        if (ent && v.length && !opts.deferSampleRowKeys) {
+          during(errors, 'sample.value', null, [[ent]], () => require('./sample-row-values.js').reportSampleRowValues({ spec, entity: ent, table: k, rows: v, errors, warnings, refuse: sampleDataKeyFindings === errors, notLoaded: opts.sampleDataNotLoaded === true }));
         }
         const tokensOf = stockCopy ? choiceTokenChecker(spec, ent) : null;
-        for (const rec of v) {
+        for (const rec of each(errors, v)) {
           for (const { field, token } of tokensOf ? tokensOf(rec) : invalidChoiceSampleTokens(spec, ent, rec)) {
-            errors.push(`sampleData['${k}']: value '${token}' for choice column '${field}' is not a declared option label`);
+            errors.push(tag(errors, 'sample.choice-unknown', [rec, field], `sampleData['${k}']: value '${token}' for choice column '${field}' is not a declared option label`, ent && [[ent]]));
           }
           if (!rec || typeof rec !== 'object') {
             continue;
@@ -4437,7 +4437,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
           // an author writing one is asking for dedupe/identity behavior that does not exist - the
           // real mechanism is a single-column alternate key, which `matchOn` resolves.
           if (Object.prototype.hasOwnProperty.call(rec, '_seedKey')) {
-            errors.push(`sampleData['${k}']: '_seedKey' is not a supported sample-record key \u2014 it is sent to Dataverse as an unknown attribute. Declare a single-column alternate key on the table for identity/dedupe instead.`);
+            errors.push(tag(errors, 'sample.seed-key', [rec, '_seedKey'], `sampleData['${k}']: '_seedKey' is not a supported sample-record key \u2014 it is sent to Dataverse as an unknown attribute. Declare a single-column alternate key on the table for identity/dedupe instead.`));
           }
           // #1: validate the parent bind(s) - one `$parent` (singular) and/or many `$parents` (a
           // junction row binding multiple sides). Each must name a known parent entity, carry a
@@ -4449,7 +4449,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
             // A non-array $parents is silently ignored by the array-guarded map below but IS processed
             // by the seeder ([].concat(..., nonArray) keeps it as one element), so validation must
             // reject it rather than diverge from runtime.
-            errors.push(`sampleData['${k}']: $parents must be an array of { entity, match } binds`);
+            errors.push(tag(errors, 'sample.parents-form', [rec, '$parents'], `sampleData['${k}']: $parents must be an array of { entity, match } binds`));
           }
           const parentBinds = [].concat(
             rec.$parent !== undefined ? [{ p: rec.$parent, key: '$parent' }] : [],
@@ -4457,15 +4457,15 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
           );
           for (const { p, key } of parentBinds) {
             if (!p || typeof p !== 'object' || Array.isArray(p) || !p.entity || !lower.has(String(p.entity).toLowerCase())) {
-              errors.push(`sampleData['${k}']: ${key}.entity '${p && p.entity}' is unknown`);
+              errors.push(tag(errors, 'sample.parent-table-unknown', p && typeof p === 'object' ? [p, 'entity'] : [rec, key], `sampleData['${k}']: ${key}.entity '${p && p.entity}' is unknown`));
               continue;
             }
             if (!p.match || typeof p.match !== 'object' || Array.isArray(p.match) || !Object.keys(p.match).length) {
-              errors.push(`sampleData['${k}']: ${key}.match must be a non-empty object`);
+              errors.push(tag(errors, 'sample.parent-match-form', [p, 'match'], `sampleData['${k}']: ${key}.match must be a non-empty object`));
               continue;
             }
             if (!relationshipFor(spec, p.entity, k)) {
-              errors.push(`sampleData['${k}']: no OneToMany relationship from ${key} '${p.entity}' to '${k}'`);
+              errors.push(tag(errors, 'sample.parent-no-relationship', [p, 'entity'], `sampleData['${k}']: no OneToMany relationship from ${key} '${p.entity}' to '${k}'`, ent && [[ent]]));
               continue;
             }
             // Which relationship - an ambiguous pair, or a `lookup` naming none, is a build failure
@@ -4483,9 +4483,9 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
               return rk !== undefined && pr[rk] === mv;
             })).length;
             if (matchCount === 0) {
-              errors.push(`sampleData['${k}']: ${key}.match ${JSON.stringify(p.match)} matched no '${String(p.entity).toLowerCase()}' sample record \u2014 the lookup would be left unset`);
+              errors.push(tag(errors, 'sample.parent-row-unknown', [p, 'match'], `sampleData['${k}']: ${key}.match ${JSON.stringify(p.match)} matched no '${String(p.entity).toLowerCase()}' sample record \u2014 the lookup would be left unset`));
             } else if (matchCount > 1) {
-              errors.push(`sampleData['${k}']: ${key}.match ${JSON.stringify(p.match)} is ambiguous \u2014 it matches ${matchCount} '${String(p.entity).toLowerCase()}' sample records; tighten the match to select exactly one`);
+              errors.push(tag(errors, 'sample.parent-row-several', [p, 'match'], `sampleData['${k}']: ${key}.match ${JSON.stringify(p.match)} is ambiguous \u2014 it matches ${matchCount} '${String(p.entity).toLowerCase()}' sample records; tighten the match to select exactly one`));
             }
           }
         }
@@ -4515,7 +4515,12 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
             remaining = remaining.filter((i) => !readySet.has(i));
           }
           if (remaining.length) {
-            errors.push(`sampleData['${k}']: $parent cycle among its own rows (record index ${remaining.join(', ')}) \u2014 a row cannot be created before its parent. Break the cycle, or set the lookup after the build.`);
+            // `remaining` holds the rows below a circle as well: followed from parent to unsettled parent, a row comes back to one that is in it.
+            const above = (i) => selfIdx[i].find((p) => !settled[p]);
+            const met = new Set();
+            let inCircle = remaining[0];
+            while (!met.has(inCircle)) { met.add(inCircle); inCircle = above(inCircle); }
+            errors.push(tag(errors, 'sample.parent-cycle', [v, inCircle], `sampleData['${k}']: $parent cycle among its own rows (record index ${remaining.join(', ')}) \u2014 a row cannot be created before its parent. Break the cycle, or set the lookup after the build.`, [[v, above(inCircle)]]));
           }
         }
       }
@@ -4529,10 +4534,10 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       const AI_FEATURE_KEYS_LIST = [...AI_FEATURE_KEYS].join(', ');
       if (spec.ai.appFeatures !== undefined) {
         if (!spec.ai.appFeatures || typeof spec.ai.appFeatures !== 'object' || Array.isArray(spec.ai.appFeatures)) {
-          errors.push('ai.appFeatures must be an object');
+          errors.push(tag(errors, null, ['/', 'ai', 'appFeatures'], 'ai.appFeatures must be an object'));
         } else {
           for (const [k, v] of Object.entries(spec.ai.appFeatures)) {
-            if (!AI_FEATURE_KEYS.has(k)) errors.push(`ai.appFeatures: unknown key '${k}' (allowed: ${AI_FEATURE_KEYS_LIST})`);
+            if (!AI_FEATURE_KEYS.has(k)) errors.push(tag(errors, null, ['/', 'ai', 'appFeatures', k], `ai.appFeatures: unknown key '${k}' (allowed: ${AI_FEATURE_KEYS_LIST})`));
             // These map to NUMERIC Dataverse app settings, not booleans: `true`/`false` are the
             // ergonomic spellings of each setting's On/Off value (see AI_SETTING_CODEC), but every one
             // of them is a tri-state, and a boolean-only contract made the third state - notably `0`,
@@ -4549,23 +4554,23 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
               // The example names THIS setting's platform default: it is 0 for most, but 1 (Auto) for
               // nlChart, where 0 means Off.
               const platformDefault = AI_SETTING_CODEC[k] ? AI_SETTING_CODEC[k].platformDefault : '0';
-              errors.push(`ai.appFeatures.${k}: must be a boolean or an integer between 0 and ${AI_FEATURE_MAX_VALUE} (e.g. true, false, or ${platformDefault} to leave it to the platform default)`);
+              errors.push(tag(errors, 'ai.feature-value', ['/', 'ai', 'appFeatures', k], `ai.appFeatures.${k}: must be a boolean or an integer between 0 and ${AI_FEATURE_MAX_VALUE} (e.g. true, false, or ${platformDefault} to leave it to the platform default)`));
             }
           }
         }
       }
       if (spec.ai.summaries !== undefined) {
         if (!spec.ai.summaries || typeof spec.ai.summaries !== 'object' || Array.isArray(spec.ai.summaries)) {
-          errors.push('ai.summaries must be an object');
+          errors.push(tag(errors, null, ['/', 'ai', 'summaries'], 'ai.summaries must be an object'));
         } else {
           if (spec.ai.summaries.default !== undefined && !['auto', 'off'].includes(spec.ai.summaries.default)) {
-            errors.push(`ai.summaries.default must be 'auto' or 'off'`);
+            errors.push(tag(errors, null, ['/', 'ai', 'summaries', 'default'], `ai.summaries.default must be 'auto' or 'off'`));
           }
           if (spec.ai.summaries.tables !== undefined) {
             if (!spec.ai.summaries.tables || typeof spec.ai.summaries.tables !== 'object' || Array.isArray(spec.ai.summaries.tables)) {
-              errors.push('ai.summaries.tables must be an object');
+              errors.push(tag(errors, null, ['/', 'ai', 'summaries', 'tables'], 'ai.summaries.tables must be an object'));
             } else {
-              for (const [k, v] of Object.entries(spec.ai.summaries.tables)) {
+              for (const [k, v] of each(errors, Object.entries(spec.ai.summaries.tables), ([, held]) => held)) {
                 const ent = entityByLower.get(k.toLowerCase());
                 if (!ent) {
                   errors.push(`ai.summaries.tables: unknown table '${k}'`);
@@ -4585,11 +4590,11 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
                       ...(ent.columns || []).map((c) => c.schemaName.toLowerCase()),
                       ...(ent.primaryAttribute && ent.primaryAttribute.schemaName ? [ent.primaryAttribute.schemaName.toLowerCase()] : []),
                     ]);
-                    for (const c of v.columns) {
+                    for (const c of each(errors, v.columns)) {
                       if (typeof c !== 'string') {
-                        errors.push(`ai.summaries.tables['${k}'].columns: each entry must be a string`);
+                        errors.push(tag(errors, 'ai.summary-column-form', null, `ai.summaries.tables['${k}'].columns: each entry must be a string`));
                       } else if (!entCols.has(c.toLowerCase())) {
-                        errors.push(`ai.summaries.tables['${k}'].columns: unknown column '${c}'`);
+                        errors.push(tag(errors, 'ai.summary-column-unknown', null, `ai.summaries.tables['${k}'].columns: unknown column '${c}'`));
                       }
                     }
                   }
@@ -4606,13 +4611,13 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // Gated on isV2 so a hand-authored legacy spec is not rejected for a v2-only field.
   if (isV2 && spec.design !== undefined) {
     if (typeof spec.design !== 'object' || spec.design === null || Array.isArray(spec.design)) {
-      errors.push('design must be an object');
+      errors.push(tag(errors, null, ['/', 'design'], 'design must be an object'));
     } else {
       const allowed = new Set(['accentColor', 'density', 'cornerRadius', 'darkMode', 'layout', 'style']);
-      for (const k of Object.keys(spec.design)) if (!allowed.has(k)) errors.push(`design: unknown key '${k}' (allowed: ${[...allowed].join(', ')})`);
+      for (const k of Object.keys(spec.design)) if (!allowed.has(k)) errors.push(tag(errors, 'design.key-unknown', ['/', 'design', k], `design: unknown key '${k}' (allowed: ${[...allowed].join(', ')})`));
       // `style` is the maker's own look in words (a screenshot read into colors and fonts, a website to match, a description), which the page plan
       // carries as a `Maker-requested:` styling line that wins over the default look (features/pages/page-plan.js designPreferences). Text, or it says nothing.
-      if (spec.design.style !== undefined && (typeof spec.design.style !== 'string' || !spec.design.style.trim())) errors.push('design.style must be a non-empty string: the look the maker asked for, in words');
+      if (spec.design.style !== undefined && (typeof spec.design.style !== 'string' || !spec.design.style.trim())) errors.push(tag(errors, 'design.style', ['/', 'design', 'style'], 'design.style must be a non-empty string: the look the maker asked for, in words'));
     }
   }
   // Security personas (optional; additive - validated on v1 and v2 specs). Each persona authors ONE
@@ -4664,7 +4669,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
           if (pr.scope !== undefined && !PRIVILEGE_SCOPES.has(pr.scope)) errors.push(`${ctx}: unknown scope '${pr.scope}' on '${pr.entity}' (valid: ${[...PRIVILEGE_SCOPES].join(', ')})`);
         }
       };
-      for (const p of spec.personas) {
+      for (const p of each(errors, spec.personas)) {
         if (!p || typeof p !== 'object' || Array.isArray(p)) { errors.push('personas[]: each persona must be an object'); continue; }
         rejectUnknown(p, PERSONA_KEYS, 'persona');
         // The SDK TRIMS the role name before its (name, business-unit) lookup, so validate + dedup on the
@@ -4690,11 +4695,11 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
           if (!Array.isArray(p.excludes)) errors.push(`persona "${label}": excludes must be an array of strings`);
           else for (const x of p.excludes) if (typeof x !== 'string' || !x.trim()) errors.push(`persona "${label}": each excludes[] entry must be a non-empty string`);
         }
-        if (p.businessUnitId !== undefined && (typeof p.businessUnitId !== 'string' || !FORM_GUID_RE.test(p.businessUnitId))) errors.push(`persona "${label}": businessUnitId must be a GUID`);
+        if (p.businessUnitId !== undefined && (typeof p.businessUnitId !== 'string' || !FORM_GUID_RE.test(p.businessUnitId))) errors.push(tag(errors, 'persona.business-unit', ['businessUnitId'], `persona "${label}": businessUnitId must be a GUID`));
         if (!Array.isArray(p.jobs) || !p.jobs.length) {
-          errors.push(`persona "${label}": at least one job (jobs[]) is required`);
+          errors.push(tag(errors, 'persona.jobs-missing', ['jobs'], `persona "${label}": at least one job (jobs[]) is required`));
         } else {
-          for (const j of p.jobs) {
+          for (const j of each(errors, p.jobs)) {
             if (!j || typeof j !== 'object' || Array.isArray(j)) { errors.push(`persona "${label}": each job must be an object`); continue; }
             rejectUnknown(j, JOB_KEYS, `persona "${label}" job`);
             if (!j.name || typeof j.name !== 'string') errors.push(`persona "${label}": a job is missing name`);
@@ -4730,7 +4735,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // Lookup + alternate-key labels may be localized too (AB#6686428). Validated in one pass here
   // rather than inside the entities loop, because relationships[] is a top-level block and an
   // entity's alternateKeys[] have no other label check.
-  (spec.relationships || []).forEach((r, i) => {
+  eachOf(errors, spec.relationships || [], (r, i) => {
     if (r && r.lookup) validateLabel(r.lookup.displayName, `relationships[${i}] (${r.lookup.schemaName || '?'}): lookup.displayName`, errors, { warnings, baseLanguageCode: spec.languageCode });
   });
   // Structural is teardown: an already-built colliding spec must still tear down. Read-only verify
@@ -4741,12 +4746,12 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
     const prefix = spec.solution && spec.solution.publisherPrefix;
     for (const hit of relationshipNameCollisions(spec.relationships, prefix)) {
       const msg = relationshipCollisionMessage(spec.relationships, hit);
-      if (opts.relationshipCollisions === 'warn') warnings.push(msg);
-      else errors.push(msg);
+      if (opts.relationshipCollisions === 'warn') warnings.push(tag(warnings, null, ['/', 'relationships', hit.second], msg));
+      else errors.push(tag(errors, null, ['/', 'relationships', hit.second], msg));
     }
   }
   for (const e of spec.entities || []) {
-    (e && Array.isArray(e.alternateKeys) ? e.alternateKeys : []).forEach((k, i) => {
+    eachOf(errors, e && Array.isArray(e.alternateKeys) ? e.alternateKeys : [], (k, i) => {
       if (k) validateLabel(k.displayName, `entity ${e.schemaName}: alternateKeys[${i}] displayName`, errors, { warnings, baseLanguageCode: spec.languageCode });
     });
   }
@@ -4834,7 +4839,7 @@ function validateRoleGrants(spec, errors, grantTableFindings) {
   const grants = spec && spec.roleGrants;
   if (grants === undefined) return;
   if (!Array.isArray(grants)) {
-    errors.push('roleGrants must be an array of { role | roleId, privileges[] } entries');
+    errors.push(tag(errors, null, ['/', 'roleGrants'], 'roleGrants must be an array of { role | roleId, privileges[] } entries'));
     return;
   }
   // A role's identity is (trimmed+folded NAME, business unit) - the same key the SDK uses. Two roles
@@ -4855,7 +4860,7 @@ function validateRoleGrants(spec, errors, grantTableFindings) {
       .map((p) => personaKey(canonicalPersonaName(p), p.businessUnitId)),
   );
   const seenTargets = new Set();
-  grants.forEach((g, i) => {
+  eachOf(errors, grants, (g, i) => {
     if (!g || typeof g !== 'object' || Array.isArray(g)) { errors.push(`roleGrants[${i}]: each entry must be an object`); return; }
     for (const k of Object.keys(g)) {
       if (!ROLE_GRANT_KEYS.has(k)) errors.push(`roleGrants[${i}]: unknown key '${k}' (allowed: ${[...ROLE_GRANT_KEYS].join(', ')})`);
@@ -4895,7 +4900,7 @@ function validateRoleGrants(spec, errors, grantTableFindings) {
       // A `roleId` keys on itself. A name and an id can still ALIAS the same role, which no static
       // check can see - the apply path catches that on the resolved id.
       const key = g.roleId ? `id:${String(g.roleId).trim().toLowerCase()}` : `name:${personaKey(roleName, g.businessUnitId)}`;
-      if (seenTargets.has(key)) errors.push(`${label}: duplicate roleGrant for the same role \u2014 merge the privileges into one entry (two entries can request conflicting depths for one shared Dataverse privilege, and the later write would silently win)`);
+      if (seenTargets.has(key)) errors.push(tag(errors, 'role-grant.repeated', [g], `${label}: duplicate roleGrant for the same role \u2014 merge the privileges into one entry (two entries can request conflicting depths for one shared Dataverse privilege, and the later write would silently win)`));
       seenTargets.add(key);
     }
     // Privilege shape: identical to a persona's, and validated the same way - enum-only here, because

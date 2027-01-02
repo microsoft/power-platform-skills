@@ -632,7 +632,7 @@
     "contract/without-input": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "fake/401": {"exit":1,"events":[[0,"tmp"],[6,"tmp"],[6,"err"],[6,"end"]]},
     "fake/404": {"exit":1,"events":[[0,"tmp"],[1,"tmp"],[1,"err"],[1,"end"]]},
-    "fake/exit0-provisioned": {"exit":0,"events":[[0,"tmp"],[32,"tmp"],[32,"out"],[32,"end"]]}
+    "fake/exit0-provisioned": {"exit":0,"events":[[0,"tmp"],[33,"tmp"],[33,"out"],[33,"end"]]}
   },
   "provision-solution.js": {
     "contract/bad-env": {"exit":1,"events":[[0,"tmp"],[0,"err"],[0,"end"]]},
@@ -729,8 +729,8 @@
     "contract/unparseable-spec": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/without-spec": {"exit":1,"events":[[0,"err"],[0,"end"]]},
     "contract/workspace-without-value": {"exit":1,"events":[[0,"err"],[0,"end"]]},
-    "fake/401": {"exit":1,"events":[[0,"tmp"],[12,"tmp"],[12,"err"],[12,"end"]]},
-    "fake/404": {"exit":1,"events":[[0,"tmp"],[2,"tmp"],[2,"err"],[2,"end"]]},
+    "fake/401": {"exit":1,"events":[[0,"tmp"],[18,"tmp"],[18,"err"],[18,"end"]]},
+    "fake/404": {"exit":1,"events":[[0,"tmp"],[3,"tmp"],[3,"err"],[3,"end"]]},
     "fake/exit0-pass": {"exit":0,"events":[[0,"tmp"],[4,"tmp"],[4,"err"],[4,"out"],[4,"end"]]}
   },
   "write-app-spec-doc.js": {

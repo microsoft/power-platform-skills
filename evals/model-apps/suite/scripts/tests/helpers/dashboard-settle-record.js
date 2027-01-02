@@ -22,6 +22,7 @@ const L = require('./dashboard-lost-create.js');
 const { appFolder } = require('./build-command-harness.js');
 const org = require('./route-oracle-org.js');
 const { makeOrg } = org;
+const { withoutCreationRecord } = require('./creation-record-requests.js');
 
 const ROUTE = 'today';
 const isCreate = (req) => req.method === 'POST' && /\/systemforms(\?|$)/.test(req.url);
@@ -40,7 +41,7 @@ function normalizer() {
 }
 
 function shot(run, folder, norm, atSend) {
-  const wire = run.wire.map((w) => norm(`${w.method} ${w.url}${w.body ? ` ${w.body}` : ''}`));
+  const wire = withoutCreationRecord(run.wire).map((w) => norm(`${w.method} ${w.url}${w.body ? ` ${w.body}` : ''}`));
   const stops = run.stderr.split(/\r?\n/).filter((l) => / — /.test(l)).map(norm);
   let store = null;
   try { store = JSON.parse(norm(JSON.stringify(L.bindingStore(folder)))); } catch { store = null; }

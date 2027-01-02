@@ -18,6 +18,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const org = require('./route-oracle-org.js');
 const { runFolderNormaliser } = require('./run-folder.js');
+const { withoutCreationRecord } = require('./creation-record-requests.js');
 
 const FIXTURE = path.join(__dirname, '..', 'fixtures', 'request-seam-commands.json');
 const RECORD = process.env.MODEL_APPS_RECORD_SEAM_COMMANDS === '1';
@@ -43,8 +44,8 @@ function wire(answer, shared) {
     const op = `${r.method} ${url}`;
     const call = (calls.get(op) || 0) + 1;
     calls.set(op, call);
-    sent.push(op);
     const text = r.body === undefined || r.body === null ? '' : Buffer.isBuffer(r.body) ? r.body.toString('utf8') : String(r.body);
+    sent.push({ op, url, body: text });
     const at = url.indexOf('/api/data/');
     const rest = at < 0 ? url : url.slice(url.indexOf('/', at + '/api/data/'.length));
     let decoded;
@@ -55,7 +56,8 @@ function wire(answer, shared) {
     if (got.lost) return { error: got.message, code: got.lost };
     return { statusCode: got.status, headers: got.headers, body: got.body };
   };
-  return { request, sent };
+  // The seam's recordings are older than the solution's creation record, which has tests of its own.
+  return { request, sent: () => withoutCreationRecord(sent).map((r) => r.op) };
 }
 
 function summary(sent, ending, dir) {
@@ -88,7 +90,7 @@ async function buildRun(dir, spec, { inject = [], files = {}, shared = {} } = {}
   } finally {
     process.chdir(cwd);
   }
-  return { sent, exit: result.exitCode === null && !result.thrown ? 0 : result.exitCode, result };
+  return { sent: sent(), exit: result.exitCode === null && !result.thrown ? 0 : result.exitCode, result };
 }
 
 // The create `apps.js create` runs (its exported createApp, the command line's own call), over the real HTTP client of the plugin.
@@ -99,7 +101,7 @@ async function createRun(args, { inject = [], shared = {} } = {}) {
   const client = createAzHttpClient(org.ENVIRONMENT, { getToken: () => 'test-token', request, sleep: async () => {} });
   let n = 0;
   const result = await createApp(args, client, { randomHex: () => '1a2b3c4d', newId: () => `00000000-0000-4000-8000-${String((n += 1)).padStart(12, '0')}` });
-  return { sent, exit: result.ok ? 0 : 1, result };
+  return { sent: sent(), exit: result.ok ? 0 : 1, result };
 }
 
 // The recorded summary of `name`, or (recording) `got` written in its place, the fixture's other cases kept. Record one test file at a

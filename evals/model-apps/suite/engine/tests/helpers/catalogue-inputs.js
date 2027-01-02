@@ -56,4 +56,7 @@ const INPUTS = {
   'configuration.recover': [{ command: 'inspect', appDir: 'app' }],
 };
 
-module.exports = { ENV, PAGE, APP, SPEC, INPUTS };
+// The inputs of an operation whose hosted form takes others (operations/catalog `hostedModule`).
+const HOSTED_INPUTS = { ...INPUTS, 'app.list': [{ app: 'contoso_tasks' }] };
+
+module.exports = { ENV, PAGE, APP, SPEC, INPUTS, HOSTED_INPUTS };

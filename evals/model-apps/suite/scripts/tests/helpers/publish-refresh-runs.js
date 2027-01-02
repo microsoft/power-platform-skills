@@ -44,6 +44,7 @@ if (typeof hooks.armPreflight === 'function') {
 }
 const { environment, publishesSince, scopes, build, ORDER } = require('./publish-once-env.js');
 const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS } = require('./lifecycle-harness.js');
+const { withoutCreationRecord } = require('./creation-record-requests.js');
 const { createApp } = require('../../../../../../plugins/model-apps/scripts/apps.js');
 
 // A 401 in each form its body may take: an OData error, nothing, plain text, a JSON string, JSON null.
@@ -102,20 +103,38 @@ const elide = (text) => String(text).replace(GUID, 'G');
 // The lookup of a chart by its name also asks for the chart's published description, which the builds the recordings were made on did not
 // (engine/build/writer/charts.js findDescribedChart): the same one request, so it is compared as they sent it.
 const CHART_LOOKUP = '/savedqueryvisualizations?$select=savedqueryvisualizationid';
-const asRecorded = (where) => String(where).replace(`${CHART_LOOKUP},description&`, () => `${CHART_LOOKUP}&`);
+// So does the SDK's own read of a table whose sample rows it adds, for whether the table takes them under ids of their names (engine/features/tables/keyed-sample-rows.js).
+const asRecorded = (where) => String(where).replace(`${CHART_LOOKUP},description&`, () => `${CHART_LOOKUP}&`).replace(',TableType,IsActivity', '');
 // A build that gives roles access to tables reads those tables' ids once when the grants end (engine/build/writer/grant-recreated.js), which the
 // builds the recordings were made on did not: that one read is left out, and a second would be compared.
 const TABLE_IDS = /^\/EntityDefinitions\?\$select=LogicalName,MetadataId&\$filter=/;
 const isTableIdsLine = (line) => { const m = /^\w+ GET (.*)$/.exec(line); return !!m && TABLE_IDS.test(m[1]); }; // the same read in a trace: `wire GET <where>`
-function sinceRecorded(sent) {
-  const at = sent.findIndex((r) => r.method === 'GET' && TABLE_IDS.test(r.where));
-  return at < 0 ? sent : sent.filter((_, i) => i !== at);
+// The ids of sample rows are made of the organization too. The build command has it from its sign-in check; the harness's build has no such check, so it asks right before its first rows. That one read is left out as well, and no other: a
+// teardown and a rebuild that adds no rows ask who they are for reasons of their own.
+const IDENTITY = /^\/WhoAmI\(\)$/;
+const ROWS = /\/Microsoft\.Dynamics\.CRM\.CreateMultiple$/;
+// A build that made something ends with the requests of the solution's creation record, which has tests of its own: they are left out by their address.
+function sinceRecorded(wire, bodies) {
+  const sent = withoutCreationRecord(wire, (r) => ({ url: r.where, body: bodies.get(r) }));
+  const added = [sent.findIndex((r) => r.method === 'GET' && TABLE_IDS.test(r.where))];
+  const rows = sent.findIndex((r) => r.method === 'POST' && ROWS.test(r.where));
+  if (rows >= 0) added.push(sent.slice(0, rows).findLastIndex((r) => r.method === 'GET' && IDENTITY.test(r.where)));
+  return sent.filter((_, i) => !added.includes(i));
+}
+// A build that ends well with its sign-in lapsed has no credential for the creation record's first request either: that one is asked for last, nothing is sent, and
+// one line says so. The line and its credential are left out, and nothing else.
+const RECORD_LINE = /^The app builder's list of what it created in solution /;
+function isUnsentRecord(state, text) {
+  if (!RECORD_LINE.test(text)) return false;
+  if (state.unsentRecord || state.calls.at(-1) !== 'plain') throw new Error(`the creation record's line is not a build's last word on its credential: ${text}`);
+  state.unsentRecord = state.calls.length;
+  return true;
 }
 function observed(env, mark, state) {
   return {
-    requests: sinceRecorded(env.wire.slice(mark)).map((r) => elide(`${r.method} ${asRecorded(r.where)}`)).sort(),
+    requests: sinceRecorded(env.wire.slice(mark), env.bodies).map((r) => elide(`${r.method} ${asRecorded(r.where)}`)).sort(),
     published: publishesSince(env, mark).map((r) => `${r.faulted ? '!' : ''}${scopes(r.xml)}`),
-    credential: state.calls.join(' '),
+    credential: state.calls.filter((_, i) => i + 1 !== state.unsentRecord).join(' '),
     clientWaits: state.waits,
   };
 }
@@ -162,7 +181,7 @@ function formsApart({ siblingInside = false } = {}) {
 // A kitchen-sink build whose publish at `which` is answered `answer` at every send of its body (by default refused 401 with `body`).
 async function refusedBuild(which, body, signIn, { createMakerSdk, answer = refusal(body) } = {}) {
   const { state, clientDeps } = clientOf(signIn);
-  const env = environment({ ...(createMakerSdk ? { createMakerSdk } : {}), observer: { clientDeps, transport: formsApart().transport } });
+  const env = environment({ ...(createMakerSdk ? { createMakerSdk } : {}), observer: { clientDeps, transport: formsApart().transport, line: (kind, text) => { isUnsentRecord(state, text); } } });
   const mark = env.arm({ at: ORDER[which], every: true, answer });
   const run = await build(env);
   return {
@@ -368,7 +387,7 @@ function tracedEnv(signIn, { sdk = 'stock', transport, armed = true } = {}) {
   const forms = formsApart({ siblingInside: SDKS[sdk] === createOrderedRejectingSdk });
   formOrder = forms.session;
   const observer = {
-    clientDeps, line: (kind, text) => { if (kind === 'warn' || kind === 'stderr') warnings.push(elide(text)); },
+    clientDeps, line: (kind, text) => { if ((kind === 'warn' || kind === 'stderr') && !isUnsentRecord(state, text)) warnings.push(elide(text)); },
     transport: (forward) => forms.transport(transport ? transport(forward) : forward),
   };
   const env = environment({ ...(SDKS[sdk] ? { createMakerSdk: SDKS[sdk] } : {}), observer });
@@ -426,7 +445,7 @@ function losing() {
 // every warning and progress line. Nothing is sorted. Each event is stamped with how many requests had reached the socket when it
 // happened, so the two records are merged exactly by that count. Ids are renamed by what they are - a view, a form - and any other id by
 // its first appearance (`#1`, `#2`), so two different targets never read alike.
-const watch = { events: null, env: null };
+const watch = { events: null, env: null, rejections: false };
 const stamp = (event) => { if (watch.events) watch.events.push({ w: watch.env.wire.length, ...event }); };
 const resourceOf = (url) => decodeURIComponent(String(url).replace(/^https?:\/\/[^/]+/, '')).replace(/^\/api\/data\/v9\.\d/, '');
 // A ParameterXml without its envelope, its ids kept (ordered() renames them): `<savedqueries><savedquery>{view contoso_project:Open Projects}</savedquery></savedqueries>`.
@@ -460,7 +479,15 @@ const recordingSession = (session) => {
     Object.defineProperty(answered, member, { configurable: true, value: (...args) => {
       const targets = member === 'publishArtifacts' ? [].concat(args[0] || []).map((t) => `${t.type} ${t.id}`) : [`${args[0]} ${args[1]}`];
       stamp({ kind: 'sdk', text: `${member} [${targets.join(', ')}]`, targets });
-      return publish.apply(session, args);
+      const out = publish.apply(session, args);
+      if (watch.rejections && member === 'publishArtifact') {
+        // Observe the rejection before the caller's await, without replacing its promise.
+        const events = watch.events;
+        out.then(undefined, (error) => {
+          if (watch.events === events) stamp({ kind: 'reject', text: `[${targets[0]}] ${error?.message ?? String(error)}` });
+        });
+      }
+      return out;
     } });
   }
   own.set(answered, session);
@@ -539,7 +566,7 @@ async function reconciledRebuild(body, signIn, { answer = refusal(body) } = {}) 
   const mark = env.arm(answer ? { at: REBUILD_PLAIN, every: true, answer } : null);
   const before = namesOf(env);
   const events = [];
-  Object.assign(watch, { events, env });
+  Object.assign(watch, { events, env, rejections: signIn === 'its sign-in lapsed' });
   const buildWaits = [];
   let halt = null;
   let out = null;
@@ -548,7 +575,7 @@ async function reconciledRebuild(body, signIn, { answer = refusal(body) } = {}) 
   } catch (error) {
     halt = error;
   } finally {
-    Object.assign(watch, { events: null, env: null });
+    Object.assign(watch, { events: null, env: null, rejections: false });
   }
   const trace = ordered(env, mark, events, before);
   return {
@@ -592,14 +619,13 @@ const PROJECT_FIRST = '<entities><entity>contoso_project</entity><entity>contoso
 const TASK_FIRST = '<entities><entity>contoso_task</entity><entity>contoso_project</entity></entities>';
 const RECONCILED_SDK = 'sdk publishArtifacts [view {view contoso_task}, view {view contoso_project}]';
 const RECONCILED_SDK_REVERSED = 'sdk publishArtifacts [view {view contoso_project}, view {view contoso_task}]';
-// On a lapsed sign-in both SDK view lookups fail before a send. The build reports whichever failure
-// the SDK surfaces from the batch; the comparison still pins both attempted reads and each table's warning.
-const LAPSED_VIEW_LOG = /^(log\s+\[\d+\/\d+\] ✗ app "Kitchen Sink" — Transport failure reaching https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/savedqueries\(\{view contoso_)project(\}\): Failed to get Azure CLI token for https:\/\/contoso\.crm\.dynamics\.com\. Run 'az login' first\.)$/;
+// The lapsed rebuild's ordered check ties this halt to the first failed single publish.
+const FIRST_VIEW_LOG = /(^log .* app "Kitchen Sink" — Transport failure reaching \S+\/savedqueries\(\{view )(contoso_project|contoso_task)(\}\): Failed to get Azure CLI token )/;
 const reconciledLine = (line) => {
   if (line === RECONCILED_SDK_REVERSED) return RECONCILED_SDK;
   if (line === `try POST /PublishXml ${PROJECT_FIRST}`) return `try POST /PublishXml ${TASK_FIRST}`;
   if (line === `wire POST /PublishXml ${PROJECT_FIRST}`) return `wire POST /PublishXml ${TASK_FIRST}`;
-  return line.replace(LAPSED_VIEW_LOG, '$1task$2');
+  return line;
 };
 function reconciledView(run) {
   const refused = run.trace.findIndex((line) => line.startsWith('wire !'));
@@ -615,6 +641,74 @@ function reconciledView(run) {
     ended: run.ended,
   };
 }
+
+const FALLBACK_TABLES = ['contoso_project', 'contoso_task'];
+const VIEW_READ_ATTEMPT = /^try GET \/savedqueries\(\{view contoso_(?:project|task)\}\)\?\$select=savedqueryid$/;
+const FALLBACK_WARNING = /^warn the build stopped before its publish phase; publish .* FAILED: .*\/savedqueries\(\{view (contoso_(?:project|task))\}\):/;
+// A single publish's preflight, not the batch's: the named view must be the
+// one the SDK was asked to publish and whose request failed to get a token.
+const VIEW_REJECTION = /^reject \[view (\{view (contoso_(?:project|task))(?::[^}]+)?\})\] (Transport failure reaching \S+\/savedqueries\(\1\): Failed to get Azure CLI token .+)$/;
+
+const lapsedSummary = (view) => ({ ...view, afterRefusal: view.afterRefusal
+  .filter((line) => !VIEW_READ_ATTEMPT.test(line) && !VIEW_REJECTION.test(line)).map((line) => line.replace(FIRST_VIEW_LOG, '$1<either>$3')) });
+
+// The SDK batch preflights views in the supplied order and fails before its
+// second read when the credential is missing. Each table then has one single
+// fallback of its own. Keep the real batch head in each wave (the two heads need
+// not be the same), but count the batch read separately from the two siblings.
+function lapsedFallbackOrder(trace) {
+  const start = trace.findIndex((line) => line.startsWith('wire !'));
+  const raw = trace.slice(Math.max(start, 0));
+  const lines = raw.map(byTable);
+  const first = lines.findIndex((line) => line === RECONCILED_SDK || line === RECONCILED_SDK_REVERSED);
+  const halted = lines.findIndex((line) => FIRST_VIEW_LOG.test(line));
+  const verify = lines.findIndex((line) => line.startsWith('try GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()'));
+  const prefix = lines.slice(0, first);
+  const wave = (events, serial = false) => {
+    const [batch, read, credential, ...rest] = events.map(byTable);
+    const head = batch === RECONCILED_SDK ? 'contoso_task' : batch === RECONCILED_SDK_REVERSED ? 'contoso_project' : null;
+    const readOf = (table) => `try GET /savedqueries({view ${table}})?$select=savedqueryid`;
+    const chains = Object.fromEntries(FALLBACK_TABLES.map((table) => [table, []]));
+    const launches = [];
+    const failures = [];
+    const unexpected = [];
+    for (let i = 0; i < rest.length; i += 1) {
+      const line = rest[i];
+      const offered = FALLBACK_TABLES.find((table) => line === `sdk publishArtifact [view {view ${table}}]`);
+      const asked = FALLBACK_TABLES.find((table) => line === readOf(table));
+      const failed = VIEW_REJECTION.exec(events[i + 3]);
+      const warning = FALLBACK_WARNING.exec(line);
+      if (offered) {
+        if (serial && launches.length && !chains[launches.at(-1)].includes('warning')) unexpected.push(line);
+        launches.push(offered);
+        chains[offered].push('single publish');
+      } else if (asked) {
+        // mapLimit starts both workers synchronously; the SDK gets to the read
+        // only after acquiring that view's lock asynchronously. Cleanup has one worker.
+        if (!serial && launches.length !== FALLBACK_TABLES.length) unexpected.push(line);
+        chains[asked].push('view read', rest[++i]);
+      } else if (failed) {
+        failures.push(failed[3]);
+        chains[failed[2]].push('credential rejection');
+      } else if (warning) chains[warning[1]].push('warning');
+      else unexpected.push(line);
+    }
+    return { failures, readsHead: head !== null && read === readOf(head),
+      launchesHeadFirst: head !== null && launches[0] === head, credential, chains, unexpected };
+  };
+  const { failures, ...publish } = wave(raw.slice(first, halted));
+  const { failures: cleanupFailures, ...cleanup } = wave(raw.slice(halted + 1, verify), true);
+  return {
+    prefix,
+    publish,
+    // The unsent batch is superseded by the concurrent singles. Both take the
+    // same rejection path, so mapLimit reports the first after both drain.
+    haltNamesFirstSingleFailure: failures.length === 2 && raw[halted]?.endsWith(` — ${failures[0]}`),
+    cleanup: { ...cleanup, bothRejected: cleanupFailures.length === 2 },
+    verification: lines.slice(verify),
+  };
+}
+
 // A teardown's reset and everything after it, in the order it happened: from its read of the first table's default views (`querytype eq
 // 0`) to the end. What came before - the reads that find the app, its pages, forms and views to delete - is not the reset's.
 const resetOrder = (trace) => { const from = trace.findIndex((line) => / querytype eq 0\b/.test(line)); return from < 0 ? null : trace.slice(from); };
@@ -622,5 +716,5 @@ const resetOrder = (trace) => { const from = trace.findIndex((line) => / queryty
 module.exports = {
   BODIES, SIGN_IN, TRACED_SIGN_IN, refusal, clientOf, elide, refusedBuild, refusedCreate, refusedTeardown, PAGE, createRejectingSdk, rejected,
   createEnvelopeRejectingSdk, createPairedRejectingSdk, tracedBuild, tracedCreate, tracedTeardown, accounts, arms, losing,
-  createObservedSdk, reconciledRebuild, REBUILD_PLAIN, orderedTeardown, reconciledView, resetOrder,
+  createObservedSdk, reconciledRebuild, REBUILD_PLAIN, orderedTeardown, reconciledView, lapsedSummary, lapsedFallbackOrder, resetOrder,
 };

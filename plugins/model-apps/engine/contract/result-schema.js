@@ -29,22 +29,35 @@
 //   { type: 'any', text: 'diagnostic', project: 'code', code }          the code in place of a value that is there
 //   { type: 'any', text: 'diagnostic', project: 'presence' }            true in place of a value that is there
 //   { type: 'list', text: 'diagnostic', project: 'count' }              the array's length in place of the array
-//   { type: 'list', text: 'diagnostic', project: 'findings', source }   { findings, count, truncated }; source 'SPEC' or 'VERIFY'
+//   { type: 'list', text: 'diagnostic', project: 'findings', source }   { findings, count, truncated }; source 'SPEC' or 'VERIFY' (safe-envelope.js worded: what each says)
 //   { type: 'json', text: 'requested' }                                  a copy of the plain JSON value, bounded
-//   { type: 'list', items: <descriptor>, max? }                         each entry by `items`, at most `max` (default MAX_LIST)
-//   { type: 'object', fields: { name: <descriptor> } }
+//   { type: 'guid' | 'text' | 'record', text: 'requested' }              the same where the value's form is known: an id without braces; a text that
+//                                                                       is not empty; an object of texts, numbers, booleans and nulls
+//   { type: 'list', items: <descriptor>, max? }                         each entry by `items`. A list is WHOLE: over `max` (default MAX_LIST), or with
+//                                                                       an entry that can not be stated, there is no answer. Somebody may decide by it,
+//                                                                       and a shorter list looks like a whole one
+//   { type: 'object', fields: { name: <descriptor> }, always?, only? }
+//     always: [names]                   fields that every such object has
+//     only: { by, of: { value: [names] } }   fields it has exactly when its engine field `by` is one of those values
+//   A field left out is NOT KNOWN to whoever reads the answer. Where the operation always knows it, `always` or `only` says so, and an answer
+//   without it, or with one its `by` does not go with, is a broken contract, as an unknown engine value is.
 // A leaf may also carry `withheld: { when: <sibling field>, in: [...], code }`: authored unless the sibling's value is in the list,
 // then the code (a verify check's name, when its kind is one whose name the environment supplied).
 
 const TEXT_CLASSES = Object.freeze(['authored', 'engine', 'diagnostic', 'requested']);
 const PROJECTIONS = Object.freeze(['code', 'presence', 'count', 'findings']);
 const MAX_LIST = 10000;
+// How many things of one kind a list names one by one. More are one entry with their number, so a list a person acts on is whole and can still be read
+// (unsupported-items.js; the refusals and notices of safe-envelope.js).
+const MAX_PLACES = 100;
 // The bounds of a requested value's copy: deeper than any Web API answer nests (an expanded record of expanded records is a handful of
 // levels), and more values than a page of records holds (5000 rows of a few fields each), so no real answer meets them, while a value
 // built to exhaust the copy's stack or the host's memory stops at them.
 const MAX_REQUESTED_DEPTH = 64;
 const MAX_REQUESTED_NODES = 200000;
 const CODE_RE = /^[A-Z][A-Z0-9_]{2,63}$/;
+const REQUESTED = Object.freeze(['json', 'guid', 'text', 'record']);
+const GUID_RE = /^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/;
 
 // A schema that breaks its own rules is the engine's defect: said where the registry checks its operation's descriptor (at the first
 // ask for the operation, and for every operation by the catalogue's check), rather than discovered by a run.
@@ -54,6 +67,13 @@ function checkSchema(schema, where = 'result') {
   if (schema.type === 'object') {
     if (!schema.fields || typeof schema.fields !== 'object') fail('an object declares its fields');
     for (const [name, field] of Object.entries(schema.fields)) checkSchema(field, `${where}.${name}`);
+    const declared = (names) => Array.isArray(names) && names.every((name) => Object.hasOwn(schema.fields, name));
+    if (schema.always !== undefined && !declared(schema.always)) fail('`always` names fields it declares');
+    if (schema.only !== undefined) {
+      const by = Object.hasOwn(schema.fields, schema.only.by) ? schema.fields[schema.only.by] : {};
+      if (!by.registry || !(schema.always || []).includes(schema.only.by)) fail('`only` goes by an engine field with a registry that is always there');
+      if (!Object.entries(schema.only.of).every(([value, names]) => by.registry.includes(value) && declared(names))) fail('`only` names values of that field, and fields it declares');
+    }
     return;
   }
   if (schema.type === 'list' && schema.items) {
@@ -62,7 +82,7 @@ function checkSchema(schema, where = 'result') {
   }
   if (!TEXT_CLASSES.includes(schema.text)) fail(`text must be one of ${TEXT_CLASSES.join(', ')}`);
   if (schema.text === 'requested') {
-    if (schema.type !== 'json') fail('a requested field is json');
+    if (!REQUESTED.includes(schema.type)) fail(`a requested field is ${REQUESTED.join(', ')}`);
     return;
   }
   if (schema.text === 'diagnostic') {
@@ -176,6 +196,24 @@ function requestedCopy(value, where, unread) {
   return walk(value, where, 0);
 }
 
+// A requested value whose form is known, held to it: another one is a broken contract, since a person approves by these.
+function requestedAs(type, value, where) {
+  const plainRow = () => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.values(value).every((v) => v === null || typeof v !== 'object');
+  if (type === 'json' || (type === 'record' ? plainRow() : typeof value === 'string' && (type === 'guid' ? GUID_RE.test(value) : value !== ''))) return value;
+  throw violation(where);
+}
+
+// `always` and `only` of an object (the header), over what was assembled of it.
+function checkPresence(schema, out, where) {
+  const missing = (schema.always || []).find((name) => !Object.hasOwn(out, name));
+  if (missing !== undefined) throw violation(`${where}.${missing}`);
+  if (schema.only === undefined) return;
+  const { by, of } = schema.only;
+  const own = Object.hasOwn(of, out[by]) ? of[out[by]] : [];
+  const wrong = [...new Set(Object.values(of).flat())].find((name) => Object.hasOwn(out, name) !== own.includes(name));
+  if (wrong !== undefined) throw violation(`${where}.${wrong}`);
+}
+
 /**
  * The safe answer for `value` under `schema`: a new value of only the declared fields, or undefined when there is none.
  * `findings(raw, source, severity)` builds a bounded findings record (safe-envelope.js); `unread`, an embedding run's mark of an
@@ -194,22 +232,25 @@ function assemble(schema, value, ctx, where = '', parent) {
       const projected = assemble(descriptor, read.value, ctx, at, value);
       if (projected !== undefined) out[name] = projected;
     }
+    checkPresence(schema, out, where);
     return out;
   }
   if (schema.type === 'list' && schema.items) {
     if (value === undefined || shapeOf(value, where, unread) !== 'array') return undefined;
-    const shown = Math.min(lengthOf(value, where, unread), schema.max || MAX_LIST);
+    const length = lengthOf(value, where, unread);
+    if (length > (schema.max || MAX_LIST)) throw violation(where);
     const out = [];
-    for (let i = 0; i < shown; i += 1) {
+    for (let i = 0; i < length; i += 1) {
       const at = `${where}[${i}]`;
       const read = field(value, i, at, unread);
       const projected = read.present ? assemble(schema.items, read.value, ctx, at, value) : undefined;
-      if (projected !== undefined) out.push(projected);
+      if (projected === undefined) throw violation(at);
+      out.push(projected);
     }
     return out;
   }
   if (value === undefined) return undefined;
-  if (schema.text === 'requested') return requestedCopy(value, where, unread);
+  if (schema.text === 'requested') return requestedAs(schema.type, requestedCopy(value, where, unread), where);
   if (schema.text === 'diagnostic') {
     if (schema.project === 'count' || schema.project === 'findings') {
       if (shapeOf(value, where, unread) !== 'array') return undefined;
@@ -273,8 +314,11 @@ const R = Object.freeze({
   counted: Object.freeze({ type: 'list', text: 'diagnostic', project: 'count' }),
   findings: (source, severity = 'ERROR') => ({ type: 'list', text: 'diagnostic', project: 'findings', source, severity }),
   requested: Object.freeze({ type: 'json', text: 'requested' }),
+  guid: Object.freeze({ type: 'guid', text: 'requested' }),
+  text: Object.freeze({ type: 'text', text: 'requested' }),
+  record: Object.freeze({ type: 'record', text: 'requested' }),
   list: (items, max) => ({ type: 'list', items, ...(max ? { max } : {}) }),
-  object: (fields) => ({ type: 'object', fields }),
+  object: (fields, { always, only } = {}) => ({ type: 'object', fields, ...(always ? { always } : {}), ...(only ? { only } : {}) }),
 });
 
-module.exports = { checkSchema, assemble, undeclared, leaves, R, TEXT_CLASSES, MAX_LIST, MAX_REQUESTED_DEPTH, MAX_REQUESTED_NODES };
+module.exports = { checkSchema, assemble, undeclared, leaves, R, TEXT_CLASSES, MAX_LIST, MAX_PLACES, MAX_REQUESTED_DEPTH, MAX_REQUESTED_NODES };

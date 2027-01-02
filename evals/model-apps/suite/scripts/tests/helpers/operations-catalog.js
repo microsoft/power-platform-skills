@@ -11,6 +11,8 @@
 //               for a host's own writer and the engine refuses a call to it as not callable). `policyOnly` says the same, on purpose
 //               twice: registering an operation is a deliberate change of both. A registered operation may be policy only in some
 //               profiles: `policyOnly` then lists them, and under each the engine refuses a call to it as if it had no module;
+//   hostedModule  optional: the file that runs the operation on a hosted engine, in place of `module`, where the two do different work under
+//               one name (data.plan). It has a descriptor of its own under the same id; the command line never loads or describes it;
 //   variants    the variants of the operation a profile decides on its own (contract/request-policy.js OPERATION_VARIANTS);
 //   local, hosting   each profile's cell for the operation and each variant ('on' | 'off' | 'later' | …);
 //   reasons     per profile, why a cell is what it is (engine/policy.js says which cells need one).
@@ -21,6 +23,8 @@
 //                                          makes inside a function, which load on its first run (implementationRequires, below).
 //                                          The ids are the table's keys, so a lookup by id, the list of what is registered and a
 //                                          refusal of an unknown name load no operation's file;
+//   engine/hosted-operations.js            per operation with a `hostedModule`: the same two requires, for that file. The engine's public entry
+//                                          alone names it, so the command line cannot reach a hosted file;
 //   engine/contract/request-operations.js  REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS and POLICY_ONLY_IN_PROFILE (request-policy.js
 //                                          re-exports them);
 //   engine/profiles/<profile>.json         its `operations` rows and the operations' and variants' `reasons`; every other part of
@@ -71,15 +75,18 @@ const HEADER = (what) => [
 // operation that arrives on) fails to load until this list says so. engine/tests/hosted-scope.test.js pins every hosting cell, the
 // 'off' ones included.
 //
-// Only the three authoring operations are on: they are pure, so a hosted call sends nothing. Every write a hosted engine could
-// reach (solution.provision, solution.addPage, the general Web API request, the policy-only build) is closed, and plan, verify
-// and the reads are 'later' until each runs natively in a bare runtime with its own proof; engine/tests/hosted-scope.test.js
-// pins one row per hosting cell, and engine/tests/hosted-boundary.test.js proves that nothing admitted hosted sends a write.
+// The three authoring operations are on: they are pure, so a hosted call sends nothing. The sample-data plan is on: its hosted form
+// (operations/data-plan-live.js) runs natively, reads only, and is proved in a bare runtime (scripts/tests/build/data-plan-live.test.js). The search for one app, the hosted
+// form of app.list (operations/app-list-hosted.js, engine/tests/app-list-hosted.test.js), is proved the same way and stays 'later' until the contract with the hosts has it.
+// Every write a hosted engine could reach (solution.provision, solution.addPage, the general Web API request, the policy-only build)
+// is closed, and the app's plan, verify and the other reads are 'later' until each runs natively in a bare runtime with its own proof;
+// engine/tests/hosted-scope.test.js pins one row per hosting cell, and engine/tests/hosted-boundary.test.js proves that nothing
+// admitted hosted sends a write.
 const HOSTING_NOT_OFF = Object.freeze({
-  'spec.validate': 'on', 'spec.lint': 'on', 'spec.render': 'on',
+  'spec.validate': 'on', 'spec.lint': 'on', 'spec.render': 'on', 'data.plan': 'on',
   'app.plan': 'later', 'app.plan.changedOnly': 'later', 'app.build': 'later', 'app.build.changedOnly': 'later', 'app.verify': 'later',
   // Reads, 'later' until each is proved through a host's own native ports.
-  'app.read': 'later', 'solution.inspect': 'later', 'app.list': 'later', 'table.list': 'later', 'language.list': 'later',
+  'app.read': 'later', 'app.list': 'later', 'solution.inspect': 'later', 'table.list': 'later', 'language.list': 'later',
   'ai.preflight': 'later', 'table.lookupMetadata': 'later', 'app.commandStates': 'later',
   // The read-only Web API request (GET only), 'later' with the reads.
   'dataverse.read': 'later',
@@ -117,6 +124,9 @@ function readCatalog(root = PLUGIN_ROOT) {
     for (const id of [entry.id, ...(entry.variants || [])]) if (typeof id !== 'string' || !ID_SHAPE.test(id)) throw new Error(`engine/operations/catalog/${f}: ${JSON.stringify(id)} is not an operation id (dotted words)`);
     if (entry.module !== null && (!isSourceName(entry.module) || !listed.has(entry.module))) {
       throw new Error(`engine/operations/catalog/${f}: descriptor ${JSON.stringify(entry.module)} must match a file listed directly in engine/operations — ${FILE_NAME_RULE}`);
+    }
+    if (entry.hostedModule !== undefined && (entry.module === null || entry.hostedModule === entry.module || !isSourceName(entry.hostedModule) || !listed.has(entry.hostedModule))) {
+      throw new Error(`engine/operations/catalog/${f}: hostedModule ${JSON.stringify(entry.hostedModule)} must match a file listed directly in engine/operations, other than its module — ${FILE_NAME_RULE}`);
     }
     for (const profile of PROFILES) {
       for (const id of [entry.id, ...(entry.variants || [])]) {
@@ -259,6 +269,10 @@ function implementationRequires(root = PLUGIN_ROOT, catalog) {
   return implementationLists(root, catalog === undefined ? readCatalog(root) : catalog, requiresOf);
 }
 
+// An operation's hosted file is listed under '<id> (hosted)', a name no operation can have, and read as every other file is.
+const hostedKey = (id) => `${id} (hosted)`;
+const withHosted = (catalog) => catalog.filter((c) => c.module).flatMap((c) => [c, ...(c.hostedModule ? [{ id: hostedKey(c.id), module: c.hostedModule }] : [])]);
+
 function implementationLists(root, catalog, requiresOf) {
   // The relative requires a file makes inside a function (requireCalls: the one reading of a call), in source order, each once,
   // as specifiers from engine/operations/.
@@ -276,7 +290,7 @@ function implementationLists(root, catalog, requiresOf) {
     }
     return specs;
   };
-  const operations = catalog.filter((c) => c.module);
+  const operations = withHosted(catalog);
   const own = Object.fromEntries(operations.map((e) => [e.id, lazyRequiresOf(e.module)]));
   const requiresFile = (file, other) => requiresOf(file).includes(requiresOf.listed(other));
   // What two operations share is in engine/operations/shared/, never in an operation's file (operationRequires, below, is the
@@ -305,7 +319,8 @@ function implementationLists(root, catalog, requiresOf) {
 }
 
 // The names a refusal may quote in a finding's path, by profile: for every operation the profile can call (registered, and not
-// policy only under it), its input's property names and the names its own admission quotes. Read off the loaded descriptors, so the
+// policy only under it), its input's property names - less, for the command line, those only a hosted engine takes (`hostedInputs`): there
+// such a name is any unknown one, and is not quoted - and the names its own admission quotes. Read off the loaded descriptors, so the
 // generated list cannot name what no descriptor declares; `--check` regenerates it, so a descriptor that gains an input name makes
 // the index stale. An operation file that exports no input (a planted one in the generator's own tests) contributes none.
 //   { local: ['acknowledgeQuarantined', …], hosting: […] }
@@ -314,8 +329,8 @@ function pathTokens(root = PLUGIN_ROOT, catalog = readCatalog(root)) {
   for (const profile of PROFILES) {
     const names = new Set();
     for (const e of catalog.filter((c) => c.module && !(Array.isArray(c.policyOnly) && c.policyOnly.includes(profile)))) {
-      const op = require(rel(root, 'operations', e.module)) || {};
-      for (const name of Object.keys((op.input && op.input.properties) || {})) names.add(name);
+      const op = require(rel(root, 'operations', (profile !== 'local' && e.hostedModule) || e.module)) || {};
+      for (const name of Object.keys((op.input && op.input.properties) || {})) if (profile !== 'local' || !(op.hostedInputs || []).includes(name)) names.add(name);
       for (const name of op.admitTokens || []) names.add(name);
     }
     for (const name of names) if (!/^[\w.$-]+$/.test(name)) throw new Error(`engine/operations: an input name ${JSON.stringify(name)} cannot be written into the generated index`);
@@ -344,11 +359,32 @@ function declarable(root = PLUGIN_ROOT) {
   return { services: names('services.js', 'SERVICES'), uses: names('bindings.js', 'USES') };
 }
 
+const requestIn = (file) => (spec, id) => {
+  if (!requestParts(spec)) throw new Error(`engine/${file}: cannot emit require ${JSON.stringify(spec)} for ${id} — ${FILE_NAME_RULE}`);
+  return `require('${spec}')`;
+};
+
+// The hosted files, in a file of their own that only the engine's public entry names (engine/index.js EMBEDDING): in the index, which every
+// command loads, they would be within the command line's reach.
+function renderHosted(catalog, implementations = {}) {
+  const request = requestIn('hosted-operations.js');
+  const fromRoot = (spec) => (spec.startsWith('../') ? spec.slice(1) : `./operations/${spec.slice(2)}`); // it is beside operations/, not in it
+  return [
+    ...HEADER('the operations a hosted engine runs from a file of their own, under the same id.'),
+    '// Each: that file\'s descriptor, and what its run needs (operations/registry.js findChecked, loadImplementation).',
+    'module.exports = Object.freeze({',
+    ...catalog.filter((e) => e.hostedModule).map((e) => [
+      `  '${e.id}': Object.freeze({`,
+      `    descriptor: () => ${request(fromRoot(`./${e.hostedModule}`), e.id)},`,
+      '    implementation: () => {', ...(implementations[hostedKey(e.id)] || []).map((s) => `      ${request(fromRoot(s), e.id)};`), '    },', '  }),',
+    ].join('\n')),
+    '});',
+    '',
+  ].join('\n');
+}
+
 function renderIndex(catalog, implementations = {}, tokens = {}, declared = { services: [], uses: [] }) {
-  const request = (spec, id) => {
-    if (!requestParts(spec)) throw new Error(`engine/operations/index.js: cannot emit require ${JSON.stringify(spec)} for ${id} — ${FILE_NAME_RULE}`);
-    return `require('${spec}')`;
-  };
+  const request = requestIn('operations/index.js');
   return [
     ...HEADER('the operations the engine runs, in catalogue order.'),
     // One `module.exports = { … }`: the only export form the engine-crossings scan allows a file in engine/operations.
@@ -436,8 +472,12 @@ function generate(root) {
   const catalog = readCatalog(root);
   // Validate requests in all reachable sources before executing any descriptor for pathTokens.
   const between = siblingRequires(catalog, requiresOf);
+  const implementations = implementationLists(root, catalog, requiresOf);
+  const hosted = rel(root, 'hosted-operations.js');
   const files = [
-    { file: rel(root, 'operations', 'index.js'), text: renderIndex(catalog, implementationLists(root, catalog, requiresOf), pathTokens(root, catalog), declarable(root)) },
+    { file: rel(root, 'operations', 'index.js'), text: renderIndex(catalog, implementations, pathTokens(root, catalog), declarable(root)) },
+    // Kept, and emptied, when the last hosted file goes: the public entry names it.
+    ...(catalog.some((e) => e.hostedModule) || fs.existsSync(hosted) ? [{ file: hosted, text: renderHosted(catalog, implementations) }] : []),
     { file: rel(root, 'contract', 'request-operations.js'), text: renderRequestOperations(catalog) },
     ...PROFILES.map((p) => {
       const file = rel(root, 'profiles', `${p}.json`);
@@ -486,7 +526,7 @@ function operationRequires(root = PLUGIN_ROOT, catalog) {
 }
 
 function siblingRequires(catalog, requiresOf) {
-  const operations = catalog.filter((c) => c.module);
+  const operations = withHosted(catalog);
   // The registered operations' files, each under the path its folder lists it by (the catalogue's name for it, in a current tree).
   const registered = new Map(operations.map((e) => [requiresOf.listed(e.module), e.module]));
   const followed = (name) => name !== 'index.js' && !name.startsWith('../../') && name.endsWith('.js');
@@ -512,12 +552,16 @@ function siblingRequires(catalog, requiresOf) {
  * Loads every registered operation's descriptor and runs the engine's own checks of each: the registry's (its result schema, its
  * ports and views, what it declares against the policy's lists) and the engine's (the services it names, what its run is handed).
  * Throws the first defect.
- * @returns {number} how many descriptors were checked
+ * An operation with a hosted file has that one's descriptor checked too.
+ * @returns {number} how many operations were checked
  */
 function checkDescriptors(root = PLUGIN_ROOT) {
   const { OPERATION_IDS } = require(rel(root, 'operations', 'registry.js'));
   const { checkedOperation } = require(rel(root, 'create-with-profile.js'));
-  return OPERATION_IDS.map(checkedOperation).length;
+  const file = rel(root, 'hosted-operations.js');
+  const hosted = fs.existsSync(file) ? require(file) : {};
+  for (const id of Object.keys(hosted)) if (!checkedOperation(id, hosted)) throw new Error(`engine/hosted-operations.js: '${id}' is not a registered operation`);
+  return OPERATION_IDS.map((id) => checkedOperation(id)).length;
 }
 
 /**

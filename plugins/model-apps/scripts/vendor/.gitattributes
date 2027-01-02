@@ -21,3 +21,6 @@ cds-maker-sdk.node.cjs -text
 
 # The vendored SDK's type declarations are generated too (see _vendor-build/dts-hygiene.js).
 cds-maker-sdk.d.ts -text
+
+# The notices of the third-party packages in those files, generated with them (_vendor-build/notices.js).
+cds-maker-sdk.notices.txt -text

@@ -263,7 +263,9 @@ picked by its row id. Nothing else about the button changes, and a row is never 
   after it finds no new definition of that rule (the platform can also save a rule and then fail
   with the same answer). Otherwise — a new definition, a rule created earlier in the build, or any
   other code or status — the build halts as before. `--verify` will report those
-  rules as not applicable on this environment, which is the truth.
+  rules as not applicable on this environment, which is the truth. The build also records them in its workspace, so
+  a verify run from there on its own later lists them as not available here and passes too. It only reads, so without that record
+  (another maker's workspace, another folder, an environment built by an earlier release) a missing rule counts as missing, and the line says why.
 - **Same-name definitions are not automatically disposable.** Rebuild reuses the oldest matching
   definition and keeps additional pre-existing ids with a warning. After a create, the SDK's returned
   definition is kept. Every other same-name id is reported as not attributable to this run, including
@@ -286,13 +288,35 @@ picked by its row id. Nothing else about the button changes, and a row is never 
 - **`conditions[]` are ANDed**, and there may be **more than one** — they are folded with the
   platform's `LogicalAnd`. (An earlier single-condition limit came from a client-side XAML compiler
   that has since been deleted upstream; it was never a platform limit.) `OR` is not exposed.
-- **`dataType`** (optional) — accepted values are `String` · `Memo` · `Picklist` · `State` ·
-  `Status` · `Boolean` · `Integer` · `Double` · `Decimal` · `Money`.
-  **It currently has no effect.** Measured across every accepted value, on both the condition and the
-  action path, the SDK types every literal as `String` and never consults this field. It is still
-  validated as a closed set so a typo is caught and so the surface stays forward-compatible, but do
-  not expect it to change the deployed rule. For a Choice column, give the option's **integer
-  value**, not its label — that part matters regardless.
+- **A `value` takes the type of its column**, as the environment has it: leave `dataType` out. The platform
+  runs an active rule on every create and update of its table, and a value of another type makes it
+  refuse the record, also one the rule does not match. Write a whole number as `42`, a decimal,
+  floating point or currency amount as `1234.5`, yes/no as `true` or `false`, a choice by its number or
+  its label, and a date as `2026-03-15` or `2026-03-15T10:30:00Z`. A label is looked up in the
+  environment; for one that two options share, write the number.
+- **`On` and `NotOn` compare the day: write only the day**, `2026-03-15`, also for a column that holds a
+  time. With a time of day in its value, `On` never matches a record, so the rule never acts. The spec check
+  and the build of a new rule warn and name the value to write; the value is sent as you wrote it. Midnight
+  counts as the day, and a date-only column ignores the time, so the day alone is sent there. On a user-local column the day is that of the
+  user who works with the record. For a moment, use `Equals`, `IsGreaterThan` and the like, which take the time.
+- **A new rule that cannot be written right is left out, and the build goes on.** That is a rule with a
+  value that is none of its column's, a label nobody can place, a text on a lookup, a choice compared
+  with anything but `Equals`, `DoesNotEqual`, `ContainsData` or `DoesNotContainData`, a text operator
+  such as `Contains` on a column that holds no text, an action with an empty value, a declared
+  recommendation without `acceptanceText`, or a value for a column whose type the build could not read
+  (run the build again). The spec check warns, and the build names it at its end and
+  in `verify`, with what to do. A rule that is there already is never touched for this.
+- **Some actions cannot be written yet.** `SetFieldValue` on a decimal, floating point, date or yes/no
+  column, and `SetDefaultValue` on a decimal, floating point or date column, would stop records from
+  being saved, so a build leaves such a rule out too. On a currency or choice column (and a yes/no
+  default) the rule is created and sets nothing. Text, whole numbers and lookups work, and so does
+  every condition.
+- **A lookup's `value` names a record:** `{ "table": "account", "id": "<the id of the record>" }`,
+  with an optional `label`, for `Equals`, `DoesNotEqual` and the actions that set a value.
+  `ContainsData` and `DoesNotContainData` work on a lookup without a value.
+- **`dataType`** (optional) — `String` · `Memo` · `Picklist` · `State` · `Status` · `Boolean` ·
+  `Integer` · `Double` · `Decimal` · `Money`. It counts only on a `State`, `Status` or `BigInt`
+  column. Where it says something else than the column, the column decides, with a warning.
 - Every `field` must be a column on the rule's own `entity` (its own columns, its primary name, or a
   lookup a relationship creates). A rule naming a column that does not exist is accepted by the
   platform and then simply **never fires**, so this is validated up front.
@@ -1250,7 +1274,7 @@ Requires `minimumPluginVersion: "2.21.0"`. A rule without `reconcile` builds exa
   declared rule beside an undeclared one with the same table and name.
 - **What a declared rule can say**, beyond `businessRules[]` above: `conditionLogic` `OR`; the actions
   `SetDefaultValue` (`value`), `ShowErrorMessage` (`errorMessage`) and `Recommendation`
-  (`recommendationTitle`, `messageText`, optional `acceptanceText`, and a non-empty `applyActions[]` of
+  (`recommendationTitle`, `messageText`, `acceptanceText` — the words of the button that accepts it —, and a non-empty `applyActions[]` of
   `{ key, field, value, dataType }`; a `label`, when given, must equal the title); and the `AllForms` scope.
   An action or condition takes only its own fields: anything else is refused.
 - **Creating.** A new rule is created **Draft** under an id that stays the same for the spec, read back,

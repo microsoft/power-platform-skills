@@ -107,6 +107,15 @@ const WRITER_OPTIONAL_PORTS = Object.freeze({
   // open({ workspaceDir, environment, solution, app, solutionId?, create?, end? }) -> { note(table, { id, rows }), end(), read() }, or undefined where the workspace
   // keeps none and neither `create` nor `end` asks for one: the tables this app's first build made (engine/state/first-build-tables.js). A host without it asks.
   firstBuildTables: Object.freeze(['open']),
+  // open({ workspaceDir, environment, solution, app, clear? }) -> { clear(), keep(rules), read() }, or undefined where `clear` finds no record to empty: the business rules this environment cannot host, for a later verify
+  // (engine/state/unavailable-rules.js). A host without it keeps none.
+  unavailableRules: Object.freeze(['open']),
+  // any(workspaceDir) -> whether a save the service refused is written down there, thrown when that cannot be told; open({ workspaceDir, environment, approved, warn, flags }) -> { guard, takeCopy, settleDisplaced, waiting }
+  // (engine/features/app/save-conflict.js). A host without it leaves the workspace copy of a refused save as it is, and the next run stops at it.
+  saveConflicts: Object.freeze(['any', 'open']),
+  // open({ workspaceDir, environment, solution, app, create? }) -> { read(), write(held), drop() }, or undefined where there is none and `create` does not ask for one: what
+  // this workspace's builds of the app owe the solution's creation record (engine/state/creation-record-file.js). A host without it keeps none.
+  creationRecordFile: Object.freeze(['open']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the

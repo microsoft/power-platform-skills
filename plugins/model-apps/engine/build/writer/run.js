@@ -4,7 +4,7 @@
 
 const { PHASES, grantsInBuild } = require('../../support/stages.js');
 const { bindingReads } = require('../../features/pages/page-binding-targets.js');
-const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages } = require('../../features/tables/entity-provision.js');
+const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages, findExistingTable } = require('../../features/tables/entity-provision.js');
 const { requirePagesPhaseForEmbeds } = require('../../features/app/form-page-embeds.js');
 const {
   AI_APP_SETTING,
@@ -30,7 +30,7 @@ const { readSystemFormRootPresence } = require('../../managed/systemform-publish
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
-const { BuildHalt, isDeclaredDashboardOn } = require('./common.js');
+const { BuildHalt, hasReasonOrParent, isDeclaredDashboardOn } = require('./common.js');
 const { preflightViewLabels } = require('./view-defs.js');
 const {
   checkEmbedsPhaseInPlan,
@@ -41,7 +41,7 @@ const {
 } = require('./page-checks.js');
 const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('./command-states.js');
 const { annotateLivePlan, planFor, previewItemsForPlan } = require('./plan.js');
-const { BUILD_STEPS, driveBuildSteps } = require('./steps.js');
+const { BUILD_STEPS, driveBuildSteps, sendCreationRecord } = require('./steps.js');
 const { createCallInputs, attemptOver } = require('./call-inputs.js');
 // Grant admission is loaded only for a build that grants (engine/support/stages.js grantsInBuild), so one that grants nothing loads exactly
 // the modules it always did.
@@ -52,6 +52,7 @@ const { setupFeatureState } = require('./run-feature-state.js');
 const { setupFormRetirement } = require('./run-form-retirement.js');
 const { setupPublishAndApp, finishPinHalt } = require('./run-publish-app.js');
 const { setupNotes } = require('./run-notes.js');
+const { setupSaveConflicts } = require('./run-save-conflicts.js');
 const { setupFormGrids } = require('./run-form-grids.js');
 const { setupFormFields } = require('./run-form-fields.js');
 const { setupFormTopology } = require('./run-form-topology.js');
@@ -92,25 +93,39 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   // Capture the attempt's checkpoint before best-effort preflight reads can swallow a refused throttle wait as unchecked metadata. The same runner then stops before any mutation, without counting refusals from earlier attempts.
   const runner = makeRunner({ emit, total: plan.length, throttle: opts.throttle });
   run.runner = runner;
-  // A navigation Dataverse will refuse stops the build here, before anything is written, rather than at the app step
-  // after the solution, tables, columns, views and forms have been (app-navigation.js). Only a run that has the app step.
-  // A spec that embeds pages on forms, run with the forms phase but not the pages phase, would save every form and end without one embed it asks for
-  // (the embed step runs in the pages phase): refused here, before anything is written (form-page-embeds.js requirePagesPhaseForEmbeds).
-  requirePagesPhaseForEmbeds(spec, phases);
-  if (has('app-shell')) await checkNavigationBeforeWriting(spec, { provision, phases, changedOnly: opts.changedOnly, warn: opts.warn });
-  // A binding whose connection reference is another connector's stops the build here too, before anything is written, for the same reason (checkPageBindingsBeforeWriting). What it reads is kept for
-  // the attempt (bindingReads): the pages phase judges a navigation target it finds it has to make by the same reads, and reads only a name this check did not.
-  const bindingReadsOfAttempt = bindingReads();
-  run.bindingReadsOfAttempt = bindingReadsOfAttempt;
-  await checkPageBindingsBeforeWriting(spec, { provision, phases, changedOnly: opts.changedOnly, warn: opts.warn, seen: bindingReadsOfAttempt });
-  // A localized label in a language the organization has not provisioned stops the build here too, before the solution phase can create
-  // the publisher and the solution, rather than at the data-model phase after them. Same check, halt and fail-soft policy as there
-  // (entity-provision.js checkLocalizedLabelLanguages); the data-model phase is told it ran (localizedLabelsChecked), so the list is read once.
-  // Only a run with the data-model phase: the labels are its to write.
-  const checkLabelLanguagesEarly = has('data-model');
-  run.checkLabelLanguagesEarly = checkLabelLanguagesEarly;
-  if (checkLabelLanguagesEarly) await checkLocalizedLabelLanguages(spec, opts.provisionedLanguages);
-  run.unkeyedSampleRows = await require('./sample-data.js').checkUnkeyedSampleRows(callInputs); // sample rows with no key: which tables take them, asked of the tables' own rows before anything is written
+  // A halt of these checks comes before anything is written, so it leaves nothing to publish (apply-body.js says what a stopped build left unpublished).
+  try {
+    // A navigation Dataverse will refuse stops the build here, before anything is written, rather than at the app step
+    // after the solution, tables, columns, views and forms have been (app-navigation.js). Only a run that has the app step.
+    // A spec that embeds pages on forms, run with the forms phase but not the pages phase, would save every form and end without one embed it asks for
+    // (the embed step runs in the pages phase): refused here, before anything is written (form-page-embeds.js requirePagesPhaseForEmbeds).
+    requirePagesPhaseForEmbeds(spec, phases);
+    if (has('app-shell')) await checkNavigationBeforeWriting(spec, { provision, phases, changedOnly: opts.changedOnly, warn: opts.warn });
+    // A binding whose connection reference is another connector's stops the build here too, before anything is written, for the same reason (checkPageBindingsBeforeWriting). What it reads is kept for
+    // the attempt (bindingReads): the pages phase judges a navigation target it finds it has to make by the same reads, and reads only a name this check did not.
+    const bindingReadsOfAttempt = bindingReads();
+    run.bindingReadsOfAttempt = bindingReadsOfAttempt;
+    await checkPageBindingsBeforeWriting(spec, { provision, phases, changedOnly: opts.changedOnly, warn: opts.warn, seen: bindingReadsOfAttempt });
+    // A localized label in a language the organization has not provisioned stops the build here too, before the solution phase can create
+    // the publisher and the solution, rather than at the data-model phase after them. Same check, halt and fail-soft policy as there
+    // (entity-provision.js checkLocalizedLabelLanguages); the data-model phase is told it ran (localizedLabelsChecked), so the list is read once.
+    // Only a run with the data-model phase: the labels are its to write.
+    const checkLabelLanguagesEarly = has('data-model');
+    run.checkLabelLanguagesEarly = checkLabelLanguagesEarly;
+    if (checkLabelLanguagesEarly) await checkLocalizedLabelLanguages(spec, opts.provisionedLanguages);
+    const { asksForInactiveRows, checkInactiveSampleRows, checkUnkeyedSampleRows } = require('./sample-data.js');
+    if (asksForInactiveRows(callInputs)) run.settledInactiveRows = await checkInactiveSampleRows(callInputs);
+    run.unkeyedSampleRows = await checkUnkeyedSampleRows(callInputs); // sample rows with no key: which tables take them, asked of the tables' own rows before anything is written
+    // Rows the sample-data phase is certain to stop at stop the build here too (sample-rows-before-writing.js). A table this finds is not asked about again (attemptState.tablesThere).
+    run.tablesThere = new Map();
+    if (has('sample-data') && sampleData && has('data-model') && hasReasonOrParent(spec)) await require('../../features/tables/sample-rows-before-writing.js').checkRowsBeforeWriting({
+      spec, decided: run.unkeyedSampleRows,
+      notThere: (tables) => require('../../features/tables/marked-tables.js').notThere(tables.filter((e) => !(opts.createdTables instanceof Set && opts.createdTables.has(e.schemaName.toLowerCase()))), { find: (name, how) => findExistingTable(provision, name, how), sleep: run.ports.lag.sleep, there: run.tablesThere }),
+    });
+  } catch (err) {
+    if (err !== null && typeof err === 'object' && Object.isExtensible(err)) err.beforeWriting = true;
+    throw err;
+  }
   runner.stopIfRefused('preflight');
   setupFeatureState(run);
   const { result, featureIncomplete, settledPublishes, settleFeatureResult, bindingGroups, managedStop, unconfirmedRetirements } = run;
@@ -294,6 +309,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   run.sayViewLabel = sayViewLabel;
   run.preflightResolved = undefined;
   if (has('solution') || has('data-model')) run.preflightResolved = await preflightViewLabels(spec, provision, sayViewLabel);
+  setupSaveConflicts(run);
   setupPublishAndApp(run);
   const { appPublication } = run;
   setupNotes(run);
@@ -503,6 +519,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     await commandStateRun.assertComplete();
     result.commandStates = commandStateRun.result();
   }
+  const sending = sendCreationRecord(callInputs, attemptState); // last: nothing below can stop the build
+  if (sending) await sending;
   return result;
 }
 module.exports = { runSdkBuildPhases };

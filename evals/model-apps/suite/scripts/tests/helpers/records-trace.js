@@ -1,6 +1,6 @@
 'use strict';
 // What a write to a workspace folder does to it, for the tests that compare the Node records adapter (scripts/host/node/records.js)
-// with today's modules (scripts/tests/host-node-records-parity.test.js, and the process helpers/records-child.js runs): the steps
+// with today's modules (scripts/tests/hosts/host-node-records-parity.test.js, and the process helpers/records-child.js runs): the steps
 // that CHANGE the folder, in order, and the folder as it is — each with the parts that differ by origin alone (a pid, a time, a
 // host, a random part) replaced and NOTHING else, so two runs of one write compare equal exactly when they did the same thing.
 //

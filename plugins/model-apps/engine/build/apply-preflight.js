@@ -40,8 +40,14 @@ async function destructivePreflight(spec, opts, deps, held, found) {
       // On an apply this is the only discovery, in an attempt lease: the command holds no provision SDK there (host/engine-build-deps.js).
       state = deps.discoverOpDiffState
         ? await deps.discoverOpDiffState(spec, deps.provisionSdk)
-        : await discoverOpDiffState(spec, deps.provisionSdk);
+        : await discoverOpDiffState(spec, deps.provisionSdk, { workspaceDir: opts.workspaceDir, environment: opts.env });
     } catch (err) { discoveryError = err; }
+    // An edit that could not be saved waits in the workspace and cannot be settled: it says itself what to do, and no flag goes past it.
+    if (discoveryError && discoveryError.code === 'save-conflict-unreadable') {
+      log(`\n\u2717 ${discoveryError.message}`);
+      if (journal) journal.close({ status: 'halt', phase: 'preflight', label: discoveryError.code, detail: '', ...counts });
+      return { ok: false, errors: [discoveryError.message] };
+    }
     // Fail-closed: a discovery failure means we CANNOT verify the apply is non-destructive (a transient
     // 429/timeout/auth error mid-read leaves `state` unknown). Refuse to write - UNLESS the user already
     // authorized destruction with --allow-destructive, in which case the gate below would not block
@@ -49,16 +55,14 @@ async function destructivePreflight(spec, opts, deps, held, found) {
     // the environment is unhealthy, letting an unattended-collision overwrite or a form/sitemap removal
     // slip through (design section 11 - "can't verify safety => refuse", not "=> proceed"). Re-running usually
     // clears a transient read failure; --allow-destructive is the explicit escape hatch.
-    if (discoveryError && priorApproval.exists) {
-      const msg = `preflight safety check could not run (discovery failed: ${(discoveryError && discoveryError.message) || discoveryError}) \u2014 live removals cannot be compared with the approved list in ${DESTRUCTIVE_APPROVAL_FILE}. Re-run to retry before writing.`;
+    if (discoveryError && (priorApproval.exists || !allowDestructive)) {
+      const missing = require('../state/workspace-binding.js').missingBaselineHeader(discoveryError, 'app');
+      const detail = (discoveryError && discoveryError.message) || discoveryError;
+      const reason = priorApproval.exists ? `live removals cannot be compared with the approved list in ${DESTRUCTIVE_APPROVAL_FILE}.` : 'refusing to write without verifying the apply is non-destructive.';
+      const retry = priorApproval.exists ? 'Re-run to retry before writing.' : 'Re-run to retry, or pass --allow-destructive to proceed without the check.';
+      const msg = `preflight safety check could not run (discovery failed: ${missing ? missing.detail : detail}) \u2014 ${reason} ${missing ? missing.advice : retry}`;
       log(`\n\u2717 ${msg}`);
-      if (journal) journal.close({ status: 'halt', phase: 'preflight', label: 'destructive-approval-compare-failed', detail: String((discoveryError && discoveryError.message) || discoveryError), ...counts });
-      return { ok: false, errors: [msg] };
-    }
-    if (discoveryError && !allowDestructive) {
-      const msg = `preflight safety check could not run (discovery failed: ${(discoveryError && discoveryError.message) || discoveryError}) \u2014 refusing to write without verifying the apply is non-destructive. Re-run to retry, or pass --allow-destructive to proceed without the check.`;
-      log(`\n\u2717 ${msg}`);
-      if (journal) journal.close({ status: 'halt', phase: 'preflight', label: 'discovery-error', detail: String((discoveryError && discoveryError.message) || discoveryError), ...counts });
+      if (journal) journal.close({ status: 'halt', phase: 'preflight', label: priorApproval.exists ? 'destructive-approval-compare-failed' : 'discovery-error', detail: String(missing ? missing.detail : detail), ...counts });
       return { ok: false, errors: [msg] };
     }
     if (state) {
@@ -67,6 +71,13 @@ async function destructivePreflight(spec, opts, deps, held, found) {
       // (1) Collision gate. Unattended, an existing app is a HARD stop unless authorized - there is no
       //     human to see a warning and Ctrl-C (design section 11). Interactively we preserve today's behavior:
       //     warn + proceed to UPDATE the existing app.
+      // An app of this build that is live in part is none of these: nobody can tell what its publish left out, so no approval to overwrite covers it.
+      if (col.changed && col.changed.absent.length) {
+        const msg = require('../features/app/unfinished-app.js').incomplete(col.appUnique, col.changed);
+        log(`\n\u2717 ${msg}`);
+        if (journal) journal.close({ status: 'halt', phase: 'preflight', label: `app '${col.appUnique}'`, detail: 'app live in part', ...counts });
+        return { ok: false, errors: [msg] };
+      }
       if (col.appExists || col.solutionExists) {
         const which = [col.appExists ? `app '${col.appUnique}'${col.changed ? ` (created by this build and not finished; since then ${col.changed.changes.join(', ')})` : ''}` : null, col.solutionExists ? `solution '${col.solutionName}'` : null].filter(Boolean).join(' and ');
         if (col.appExists && nonInteractive && !allowDestructive) {

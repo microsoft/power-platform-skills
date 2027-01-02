@@ -17,7 +17,7 @@ const {
 } = require('../../managed/table-publish.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../managed/membership.js');
 const { RETRY, causeChain } = require('../../transport/retry-policy.js');
-const { noteAppCreated } = require('../../transport/write-outcome.js');
+const { noteAppCreated, appMade, noteCreation } = require('../../transport/write-outcome.js');
 const { describeWithheldApp } = require('../../support/publication-withheld-text.js'); const HOLD_APP_RECORD = Symbol.for('power-platform-skills.model-apps.hold-app-record'); // transport/sensitive-configuration.js
 const { serviceAnswerText } = require('../../contract/command-state-contract.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
@@ -405,12 +405,13 @@ function setupPublishAndApp(run) {
         noteAppCreated(opts.createdTables, 'live');
         return pushed;
       } catch (error) {
-        const { nameTakenHalt, withoutRemovalAdvice } = require('../../features/app/unfinished-app.js');
+        const { nameTakenHalt, withoutRemovalAdvice, keptInDoubt } = require('../../features/app/unfinished-app.js');
+        if (require('../../transport/governed-answer.js').lostDeadlock(error)) { noteCreation(opts.createdTables, 'app', art.id, def.uniqueName); throw keptInDoubt(error); } // its create was answered before: this run made the app, and it stays (creation-record.js)
         throw causeChain(error).some((e) => e && e.statusCode === 400) ? await nameTakenHalt(provision, def.uniqueName, withoutRemovalAdvice(error)) : withoutRemovalAdvice(error);
       }
     },
-    // The app of the spec's unique name that an earlier run created and did not finish: finished here, by that run's own create, and its id answered; null when there is none. The
-    // workspace says whether to look: it holds the app of a create that was not confirmed. This run may then do to it what it may do to an app it creates: one changed since comes this
+    // The app of the spec's unique name that an earlier run created and did not finish: finished here, by that run's own create, and answered as `{ id, asCreated }`; null when there is none. `asCreated`: this same invocation
+    // created it, from this spec, and it is live as it was sent, so nothing of it is left to write. The workspace says whether to look: it holds the app of a create that was not confirmed. This run may then do to it what it may do to an app it creates: one changed since comes this
     // far only once the guard let it be updated. `liveId`: the live app of that name, taken only when that record is of it; an update the guard let through has replaced it.
     async finishUnfinished(def, liveId, judged) {
       const unsent = judged && judged.sent ? new Set([judged.id]) : await require('../../support/unsynced-edits.js').unconfirmedApps(provision, liveId);
@@ -419,15 +420,14 @@ function setupPublishAndApp(run) {
       unfinished = await require('../../features/app/unfinished-app.js').finishUnfinishedApp(provision, def.uniqueName, unsent, {
         // The first is set by the guard for an app it met as one that exists (build/apply-preflight.js); the flag alone stands where the guard could not read it.
         judged, spec, approved: opts.authorizedSitemapRemovals instanceof Set || opts.allowDestructive === true,
-        push: async (view, appId) => {
-          await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()) });
-          requireSuccessfulPush(await pushNew(view, appId, def.name), `app ${def.name}`, opts.warn);
-        },
+        tablesFirst: () => publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()) }),
+        push: async (view, appId) => requireSuccessfulPush(await pushNew(view, appId, def.name), `app ${def.name}`, opts.warn),
+        publish: (appId) => tablePublication.app(`app ${def.name}`, (tap) => provision.publishArtifact('app', appId, undefined, tap)),
       });
       if (!unfinished) return null;
       noteAppCreated(opts.createdTables, 'live');
       appsCreatedByThisRun.add(unfinished.id);
-      return unfinished.id;
+      return { id: unfinished.id, asCreated: unfinished.whole && unfinished.id === appMade(opts.createdTables) };
     },
     // A push of an existing app: the SDK adds the Main forms of the tables of the navigation it sends on every one, whatever it changes. The app step's and the finalizer's write the spec's
     // navigation into the workspace copy before they push it. The push that only carries the routing description writes none (`resendsCopy`): it re-sends the workspace copy's, which is the
@@ -454,10 +454,10 @@ function setupPublishAndApp(run) {
       });
       const declared = spec.app && spec.app.pinDeclaredArtifacts === true ? declaredAppPins(result.created) : undefined;
       let intent;
+      const taken = unfinished; unfinished = null; const finishing = !!taken && taken.id === String(appId).toLowerCase();
       const send = () => pushAppHeader(provision, appId, name, headerChanged, mainFormsByTable, opts.warn,
-        { mainFormsOnUpdate, declared, onIntent: (recorded) => { intent = recorded; } });
-      const taken = unfinished; unfinished = null;
-      const pushed = await (taken && taken.id === String(appId).toLowerCase() ? taken.guarded(send) : send());
+        { mainFormsOnUpdate, declared, onIntent: (recorded) => { intent = recorded; }, conflict: run.saveConflicts.app(appId, name, finishing) });
+      const pushed = await (finishing ? taken.guarded(send) : send());
       // The saved exact list is owed a publication until one is accepted (the caller's publishApp, or the final flush once
       // more when that one was withheld); recordExact pays it at once when the push itself published the proven layer.
       if (mainFormsOnUpdate === 'exact' && pushed && pushed.saved !== false) {

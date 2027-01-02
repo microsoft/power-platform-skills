@@ -10,6 +10,9 @@ module.exports = {
   "engine/build/writer/business-process-flows.js": { why: "The process-flow builder quotes both names and supplies a complete SDK filter.", sites: [
     ["SDK","filter:","bpfFilter(flow.name,entityLogical)"],
   ] },
+  "engine/build/writer/business-rule-values.js": { why: "The business-rule builder quotes both names for SDK encoding.", sites: [
+    ["SDK","filter:","businessRuleFilter(rule.name,lower(rule.entity))"],
+  ] },
   "engine/build/writer/business-rules.js": { why: "The business-rule builder quotes both names for SDK encoding.", sites: [
     ["SDK","filter:","businessRuleFilter(name,entityLogical)"],
     ["SDK","filter:","businessRuleFilter(rule.name,entityLogical)"],
@@ -28,6 +31,9 @@ module.exports = {
   "engine/build/writer/view-defs.js": { why: "The optional form-type clause uses the numeric FORM_TYPE_CODE table.", sites: [
     ["SDK","'","t!=null? and type eq t:"],
     ["SDK"," and type eq ","t"],
+  ] },
+  "engine/build/writer/workflow-row-gone.js": { why: "The business-rule builder quotes both names, and the whole filter is encoded.", sites: [
+    ["URL","","encodeURIComponent(businessRuleFilter(rule.name,String(rule.entity).toLowerCase()))"],
   ] },
   "engine/data/fix-runner.js": { why: "A reviewed data-fix selector is an entire filter, not a single interpolated literal.", sites: [
     ["SDK","filter:","request.filter"],
@@ -106,8 +112,15 @@ module.exports = {
   "engine/features/tables/lookup-labels.js": { why: "The complete filter uses odataFilterLiteral for each requested column.", sites: [
     ["URL","","filter"],
   ] },
-  "engine/features/tables/unkeyed-sample-rows.js": { why: "Complete OR filters: the rows' own encodes each sample key term using odataLit; the key columns' uses odataFilterLiteral for each name.", sites: [
+  "engine/features/tables/keyed-sample-rows.js": { why: "A complete OR filter, which uses odataGuid for each id; and a pattern that recognises the SDK's own lookup by its key column, which constructs no request.", sites: [
+    ["URL","","encodeURIComponent(ids.slice(from,from+IDS_TO_A_READ).map((id)=>own.id eq odataGuid(id)).join( or ))"],
+      ["URL","","lower(group.matchOn)"],
+  ] },
+  "engine/features/tables/sample-row-reads.js": { why: "A complete OR filter, which encodes each sample key term using odataLit.", sites: [
     ["URL","","filter"],
+  ] },
+  "engine/features/tables/unkeyed-sample-rows.js": { why: "Complete OR filters: the key columns' uses odataFilterLiteral for each name; the sample rows' uses odataGuid for each id.", sites: [
+    ["URL","","ids.slice(from,from+size).map((id)=>column eq odataGuid(id)).join( or )"],
     ["URL","","columns.map((c)=>LogicalName eq odataFilterLiteral(c,{preserveSpelling:true})).join( or )"],
   ] },
   "engine/gates/theme-read.js": { why: "Parsed filter metadata: this property does not construct a request.", sites: [
@@ -146,6 +159,16 @@ module.exports = {
   ] },
   "engine/teardown/guarded.js": { why: "The ID column comes from the fixed teardown route.", sites: [
     ["URL","","idField"],
+  ] },
+  "engine/transport/app-find-reads.js": { why: "A display name is sent as it is spelled: quotes doubled and all of it encoded, without the trim of odataFilterLiteral.", sites: [
+    ["URL","uniquename eq ","spelled(reference)"],
+    ["URL","name eq ","spelled(reference)"],
+  ] },
+  "engine/transport/teardown-inventory-reads.js": { why: "One table of fixed lists makes every filter: a name goes quoted with its quotes doubled, an id through odataGuid, and the whole filter is encoded.", sites: [
+    ["SDK","componenttype eq ","TYPE.sitemap"],
+    ["SDK"," eq ","literal(value,ids)"],
+    ["URL","","encodeURIComponent(filterOf(list,values,one))"],
+    ["URL","","encodeURIComponent(ROLE_USEodataGuid(id)))"],
   ] },
   "engine/verify/dashboard-checks.js": { why: "The ID column is selected from the fixed dashboard records map.", sites: [
     ["SDK","","idColumn"],

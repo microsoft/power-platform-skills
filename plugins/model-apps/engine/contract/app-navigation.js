@@ -186,4 +186,8 @@ function navigationVerdict(spec, { appExists, existingAppIsWritten = true, whyUn
   };
 }
 
-module.exports = { NAVIGATION_REFUSAL_CODE, navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict };
+// The validator's finding for a spec with no table and nothing in its navigation (app-spec.js validateAppSpec): named, so that a read of an app
+// that is only a shell can tell it from any other finding without a second copy of its words (read/saved-app.js isEmptyShell).
+const NO_TABLE_FINDING = 'at least one entity is required \u2014 or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)';
+
+module.exports = { NO_TABLE_FINDING, NAVIGATION_REFUSAL_CODE, navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict };

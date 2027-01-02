@@ -27,6 +27,19 @@ const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// This fixture's parent can reserve fd 3 as a lifetime pipe. Pass it to the
+// detached dispatcher too, so the parent's close event follows its last write.
+if (process.env.PAGE_RERUN_JOIN_DISPATCHER === '1') {
+  const cp = require('node:child_process');
+  const spawn = cp.spawn;
+  cp.spawn = function (command, args, options) {
+    if (options?.detached && args?.some((arg) => path.basename(arg) === 'emit-dispatcher.js')) {
+      options = { ...options, stdio: [...options.stdio, 3] };
+    }
+    return spawn.call(this, command, args, options);
+  };
+}
+
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const LOG = process.argv[3];
 const ATTEMPTS = `${LOG}.attempts`;
@@ -53,12 +66,14 @@ const readRecords = () => {
 const requests = [];
 let writes = 0;
 let recordsAtFirstBatch = null;
+let warningAtFirstBatch = null;
 function writeLog() {
   fs.writeFileSync(LOG, JSON.stringify({
     requests,
     pages: [...world.server.state.projects.values()].map((p) => ({ id: p.id, name: p.name })),
     app: world.app ? { xml: world.app.state.xml, publishedXml: world.app.state.publishedXml, publishAttempts: world.app.state.publishAttempts } : null,
     recordsAtFirstBatch,
+    warningAtFirstBatch,
   }));
 }
 process.on('exit', writeLog);
@@ -75,7 +90,10 @@ for (const [name, fn] of Object.entries(world.http)) {
     // The caller's own headers, as handed over (a conditional If-Match, a Prefer, a boundary-bearing Content-Type).
     const options = rest[optionsAt];
     const headers = options && typeof options === 'object' && options.headers && typeof options.headers === 'object' ? { ...options.headers } : {};
-    if (recordsAtFirstBatch === null && method === 'POST' && /\/\$batch$/.test(new URL(url).pathname)) recordsAtFirstBatch = readRecords();
+    if (recordsAtFirstBatch === null && method === 'POST' && /\/\$batch$/.test(new URL(url).pathname)) {
+      recordsAtFirstBatch = readRecords();
+      if (fs.existsSync(`${LOG}.warning-flushed`)) warningAtFirstBatch = fs.readFileSync(`${LOG}.warning-flushed`, 'utf8');
+    }
     fs.appendFileSync(ATTEMPTS, `${JSON.stringify({ method, url: String(url), headers, body: Buffer.isBuffer(body) ? { base64: body.toString('base64') } : body === undefined ? null : body })}\n`);
     requests.push(`${method} ${new URL(url).pathname.replace(/^\/api\/data\/v[0-9.]+/, '')}`);
     if (write) writes = write;

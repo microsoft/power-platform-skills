@@ -17,9 +17,8 @@
 //     lockDownFolder - ONCE per invocation (openStore); every file made in it is then checked against that folder (verifyFile) before its
 //     first byte. On Windows that is one `cacls` read per file; the folder's own lock-down runs `whoami`, `icacls` and `cacls` once.
 //   * After a read that proved absence, a store that cannot be set up (the folder cannot be made or locked down, the file cannot be opened or
-//     checked: a read-only home, a full disk, an access list that cannot be made private) leaves the create UNRECORDED: it goes on exactly as it
-//     did before these records existed, and says nothing. That fallback is for a FRESH record only: a record that is there, contention, and
-//     any later update that fails stop instead.
+//     checked: a read-only home, a full disk, an access list that cannot be made private) reports that nothing was recorded. The caller decides
+//     whether it can send: a placed page create warns with the ID it is about to send and continues.
 //   * A file is opened with `wx` (exclusive), so a record another run made between the read and the open (EEXIST) is found, not replaced.
 //   * Every byte is written (private-file-parts.js writeWhole), the size read back, and the file flushed before it is closed. A record that
 //     was opened and could not be written in full is removed, so no half-written file is ever read as a record; when even that removal fails,
@@ -150,7 +149,7 @@ function privateFolder(dir, deps = {}) {
 
 /**
  * The store of the record at `file`, its folder locked down once for this invocation: `{ store }`, or `{ unavailable: reason }` when the
- * folder cannot be made or made private. The caller decides what unavailable means (a fresh create goes on unrecorded; a recovery stops).
+ * folder cannot be made or made private. The caller decides what unavailable means.
  * @param {string} file
  * @param {object} [deps] test seams handed to host/private-folder.js (platform, run, helper)
  */

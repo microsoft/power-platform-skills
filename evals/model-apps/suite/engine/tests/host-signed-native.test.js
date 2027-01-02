@@ -139,18 +139,18 @@ test('composeHost carries a host-signing port\'s own issuance to its view, and o
 // These hosted routes stay closed until the conditions below hold:
 //   - a hosted plan, until a plan's read identity is bound to the issuance: app.plan / app.build have no native run and no read policy;
 //   - operation tables beyond app.read and app.teardown.plan, and dataverse.read's path authority: no read policy is made for them;
-//   - selection-less operations, and teardown's hosted binding from its validated spec: every native row binds by 'invocation',
-//     a teardown preview handed no app is refused at admission, and a run with no selection is never opened;
+//   - teardown's hosted binding from its validated spec: a teardown preview handed no app is refused at admission. The one row that binds to no
+//     app is app.list's (engine/tests/app-list-hosted.test.js), and a run of any other row is never opened without one;
 //   - a host-signed WRITE: no write transport is made over a signing port.
 test('the routes left for later units stay closed under host signing', () => {
   const host = createMemoryHost({ credentials: 'host', sources: { form: 'files', files: {} }, staging: {} });
   const signing = signingPort();
-  for (const id of ['app.plan', 'app.build', 'app.list', 'dataverse.read', 'app.teardown', 'constructor', '__proto__', 'toString']) {
+  for (const id of ['app.plan', 'app.build', 'dataverse.read', 'app.teardown', 'constructor', '__proto__', 'toString']) {
     assert.throws(() => admitNative({ id }, invocationOver(host, signing.port), 'hosting'), /no native run for operation/, id);
     assert.throws(() => createReadPolicy({ origin: TARGET, operation: id, makeError: Error, signing: { mode: 'host', issuanceId: 'issuance-0001' } }), TypeError, id);
   }
   const rows = ['app.read', 'app.teardown.plan'].map((id) => admitNative({ id }, invocationOver(host, signing.port), 'hosting'));
-  for (const admitted of rows) assert.notEqual(admitted.native.selection, null, 'every native row binds by the invocation\'s app');
+  for (const admitted of rows) assert.notEqual(admitted.native.selection, null, 'both bind by the invocation\'s app');
   const withApp = (app) => { const invocation = invocationOver(host, signing.port); if (app === undefined) delete invocation.app; else invocation.app = app; return invocation; };
   for (const app of [undefined, null, {}, { uniqueName: '' }]) {
     assert.deepEqual(admitNative(teardownPlan, withApp(app), 'hosting'), { refusal: { capability: 'selection', why: 'which this host did not supply' } }, String(JSON.stringify(app)));

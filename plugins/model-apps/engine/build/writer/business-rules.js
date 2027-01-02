@@ -3,6 +3,7 @@
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
+const { asAuthored, literalProps } = require('../../contract/rule-settlement.js');
 const { requireSuccessfulPush, errorCodeChain } = require('../../features/tables/entity-provision.js');
 const { mayHaveWritten } = require('../../support/push-facts.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
@@ -95,46 +96,17 @@ function isBusinessRuleMemberUrl(url, parse) {
 //   conditions[] -> rootCondition.clauses[]   (ANDed; `logic: 'AND'`)
 //   actions[]    -> rootCondition.trueBranch[]
 //
-// `valueType` is always `'Value'`: the SDK's other axes (`Field`, `Lookup`, `Expression`, `Clear`)
+// `valueType` is `'Value'`, or `'Lookup'` for a record: the SDK's other axes (`Field`, `Expression`, `Clear`)
 // need shapes the App Spec does not model, so exposing the name would offer authors a choice they
 // cannot use. The App Spec calls the type hint `dataType` rather than the SDK's `valueWorkflowType`,
 // because `valueType` already means that other thing here. See BUSINESS_RULE_DATA_TYPES in
 // app-spec.js.
 //
-// `dataType` is NO LONGER decorative on the CONDITION path, and that changed under us in the SDK
-// uptake. The previous bundle consulted `valueWorkflowType` only for `valueType: 'Clear'` and
-// hard-typed every ordinary literal as `WorkflowAttributeType.String`; the current bundle uses the
-// field for ALL value types, VERBATIM, with no name -> enum mapping of its own
-// (`... : e.valueWorkflowType ?? WorkflowAttributeType.String`).
-//
-// `WorkflowAttributeType` is a NUMERIC-STRING enum - `{ Boolean:'0' ... Money:'7', Picklist:'10',
-// String:'14' ... }` - so passing the App Spec's human token would put an out-of-domain value on the
-// wire. MEASURED against the vendored bundle before this mapping existed, the condition literal
-// carried `"String"`, `"Money"`, and even `"NotAWorkflowType"` straight through, while the SDK's own
-// fallback for the same field is `'14'`. Note this hit EVERY rule, not only ones that authored a
-// `dataType`, because the default below is the token `'String'` rather than the enum value.
-//
-// LIVE-MEASURED that this fails SILENTLY rather than loudly: a build carrying the raw tokens
-// deployed all four probe rules with 0 failures and activated them. The platform does not reject the
-// value, so nothing upstream of a user noticing the rule never fires would surface it - and
-// `--verify` cannot, because it checks existence, duplicate count and statecode, never the rule's
-// WFOM.
-//
-// The ACTION path still types every literal as String on the SDK side, so it is unaffected - the
-// asymmetry is deliberate and pinned in business-rules.test.js.
-const WORKFLOW_ATTRIBUTE_TYPE = {
-  boolean: '0', customer: '1', datetime: '2', decimal: '3', float: '4', double: '4', integer: '5',
-  lookup: '6', money: '7', owner: '8', partylist: '9', picklist: '10', key: '11', state: '12',
-  status: '13', string: '14', memo: '14', uniqueidentifier: '15', entitynamereference: '16',
-  entity: '17', entitycollection: '18', multiselectpicklist: '23',
-};
-// Unknown tokens fall back to String rather than being forwarded. The spec gate already restricts
-// `dataType` to BUSINESS_RULE_DATA_TYPES, so this is unreachable from a valid spec; forwarding an
-// unmapped token would reopen exactly the out-of-domain write this mapping exists to close.
-function workflowAttributeType(dataType) {
-  return WORKFLOW_ATTRIBUTE_TYPE[String(dataType || 'String').toLowerCase()] || '14';
-}
-function businessRuleDef(rule) {
+// Each literal's type is its COLUMN's (contract/rule-settlement.js ruleValues, which
+// `literalOf` is): a condition is written with exactly the code given here, and a code that is not the
+// column's makes every save of the table fail while the rule is on. The ACTION path of the SDK still
+// types every literal as String whatever it is given; the asymmetry is pinned in business-rules.test.js.
+function businessRuleDef(rule, literalOf = asAuthored) {
   const ids = (prefix) => { let n = 0; return () => `${prefix}${++n}`; };
   const clauseId = ids('c');
   const actionId = ids('a');
@@ -156,15 +128,14 @@ function businessRuleDef(rule) {
         id: clauseId(),
         field: String(c.field).toLowerCase(),
         operator: c.operator,
-        valueType: 'Value',
-        ...(valueless(c.operator) ? {} : { value: String(c.value), valueWorkflowType: workflowAttributeType(c.dataType) }),
+        ...(valueless(c.operator) ? { valueType: 'Value' } : literalProps(literalOf(c))),
       })),
       trueBranch: (rule.actions || []).map((a) => {
         const node = { id: actionId(), type: a.type, displayName: a.label || `${a.type} ${a.field}`, field: String(a.field).toLowerCase() };
         if (a.type === 'SetVisibility') node.visible = a.visible;
         else if (a.type === 'LockUnlock') node.lock = a.lock;
         else if (a.type === 'SetBusinessRequired') node.required = a.required;
-        else if (a.type === 'SetFieldValue') { node.value = String(a.value); node.valueType = 'Value'; node.valueWorkflowType = workflowAttributeType(a.dataType); }
+        else if (a.type === 'SetFieldValue') Object.assign(node, literalProps(literalOf(a)));
         return node;
       }),
       falseBranch: [],
@@ -174,7 +145,7 @@ function businessRuleDef(rule) {
 
 // The business-rules phase.
 async function businessRulesPhase(callInputs, attemptState) {
-  const { spec, opts, provision, bound, ports: { url: { parse: parseUrl } }, defaults: { workflowSettlement: { settleDeclaredRule } } } = callInputs;
+  const { spec, opts, provision, bound, ports, ports: { url: { parse: parseUrl } }, defaults: { workflowSettlement: { settleDeclaredRule } } } = callInputs;
   const { workflow, sol, createdTables, retryFreshRead, owed, runner, result, featureCtx, bindingGroups, ensureInSolution, declaredWorkflowStop, readFresh, holdRemovedWorkflowAttempts } = attemptState;
 
   // 6b. Commands (modern command-bar buttons). One command artifact per entity; a button with a
@@ -208,8 +179,12 @@ async function businessRulesPhase(callInputs, attemptState) {
     // answer to the first create. After a rule was created the environment plainly hosts them, and the same answer is a failure to halt on.
     // A rule that already existed is not a create - it proves nothing about what the member does now. Nor is a declared rule this run
     // adopted, or one an earlier run created that this run only proved: only a create this invocation sent and saw answered counts.
-    let businessRulesCreated = 0;
-    let businessRulesSwitchedOff = false;
+    let businessRulesCreated = 0, businessRulesSwitchedOff = false;
+    const leftOut = !(spec.businessRules || []).length && !(ports.unavailableRules && ports.unavailableRules.open({ workspaceDir: ports.leases.workspaceOf(opts), clear: true })) ? null : require('../../state/unavailable-rules.js').keepLeftOut(ports, { spec, opts, sol, skipped: result.skipped.businessRules }); // also kept for a later verify, which cannot ask
+    // A rule's values, typed by their columns, and the rules whose values this version cannot write right (business-rule-values.js).
+    // Made for the first rule: a build without rules loads nothing for them.
+    let made = null;
+    const values = () => made || (made = require('./business-rule-values.js').createRuleValueSteps({ spec, provision, warn: opts.warn, result, runner, readFresh, createdTables }));
     // A rule is skipped only for this ONE reason; anything else still halts. Matching is on the
     // SDK's documented `code`, never on `err.name` - the bundle is minified, so the class name is a
     // rebuild-unstable string (`Xe`, which is really the base SdkError), and matching it would
@@ -301,12 +276,14 @@ async function businessRulesPhase(callInputs, attemptState) {
           });
           return;
         }
-        result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
+        leftOut(rule);
         runner.skip('business-rules', `${label} (unsupported in this environment)`);
         return;
       }
+      if (bindingGroups && bindingGroups.store && await values().leaveOutDeclared(rule, bindingGroups.store.readGroup('rule', key))) return;
       let unavailable = null;
-      await runner.run('business-rules', label, async () => {
+      let [keptOff, leftWhy] = [null, ''];
+      await runner.run('business-rules', label, async function settleOnce() {
         const store = bindingGroups && bindingGroups.store;
         // Every write of the rule is screened by the gate of THIS store (its effect record is what makes the write send-once); on the engine route the workflow port binds it, to the store the owner latched.
         // A build whose client has no gate bound to it - no store (a dry run, no app), or a caller that wired none - stops
@@ -330,7 +307,9 @@ async function businessRulesPhase(callInputs, attemptState) {
         const before = store.readGroup('rule', key);
         try {
           out = await settleDeclaredRule({
+            literalsOf: () => values().valuesOf(rule),
             rule,
+            keepOff: (root) => values().keepOff(rule, root),
             sdk: provision,
             store,
             catalog: ruleCatalog,
@@ -352,6 +331,11 @@ async function businessRulesPhase(callInputs, attemptState) {
             freshTable: createdTables.has(String(rule.entity).toLowerCase()) ? String(rule.entity).toLowerCase() : null,
             retryFreshRead,
           }, bound ? boundRunner(bound, 'provision') : undefined);
+          // Its recorded create is not one this version would send, and nothing of it left: planned anew under the same id, or left out.
+          if (out && out.skipped === 'recorded-otherwise') {
+            leftWhy = await values().planAnew(rule, before.pending, store);
+            if (!leftWhy) return settleOnce();
+          }
         } catch (err) {
           // Every stop of a declared rule is final for this run - a refusal (workflow-edit-refused, rule-drift, ...) or a held
           // attempt is never retried by the runner and never read as a match - save the identity read that met the metadata-cache
@@ -359,6 +343,7 @@ async function businessRulesPhase(callInputs, attemptState) {
           if (err instanceof BuildHalt) throw err;
           throw halt('business-rules', label, (err && typeof err.code === 'string' && err.code) || 'managed-not-settled', { cause: err });
         }
+        if (out && (out.skipped === 'kept-off' || leftWhy)) { keptOff = refusal(leftWhy || out.why); throw keptOff; }
         if (out && out.skipped === 'unavailable') {
           // The documented "this environment cannot host rules" answer to a create that wrote nothing. It means that only for the
           // first create of this build: once a rule was created here, the environment plainly hosts them and the answer is a failure.
@@ -375,11 +360,13 @@ async function businessRulesPhase(callInputs, attemptState) {
         // is not a proof of an earlier run's attempt (`recovered` without `resumed` or `continued`, which re-send under its token).
         if (out && out.committed && !out.noop && createdThisRun(store, key, before, out)) businessRulesCreated += 1;
         if (out && out.id) result.created.businessRules[`${entityLogical}|${rule.name}`] = out.id;
+        if (out && out.id && (rule.status || 'Active') === 'Active') await values().checkStored(rule, out.id, { running: true, root: out.root });
       }, {
         skipIf: (err) => {
+          if (keptOff && err === keptOff) return `${leftWhy ? 'left out' : 'switched off, and stays off'} \u2014 ${keptOff.message}`;
           if (!unavailable || err !== unavailable) return false;
           businessRulesSwitchedOff = true;
-          result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
+          leftOut(rule);
           if (!businessRuleApiWarned && typeof opts.warn === 'function') {
             businessRuleApiWarned = true;
             opts.warn(`business rules were NOT created: this environment refused the first rule's create with the answer that means business-rule creation is not available on it, and a fresh read showed nothing was created. Everything else in the app was built normally. Use an environment where business-rule creation is available, or drop businessRules[] from the spec. Detail: ${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);
@@ -440,7 +427,10 @@ async function businessRulesPhase(callInputs, attemptState) {
         // rebuild. So reconcile the one thing that is cheap and safe to converge - its state.
         const wantActive = (rule.status || 'Active') === 'Active';
         const isActive = existing[0].statecode === 1;
-        if (wantActive !== isActive) {
+        const off = wantActive ? await values().checkStored(rule, existingId, { running: isActive }) : '';
+        if (off) {
+          runner.skip('business-rules', `business rule "${rule.name}" on ${rule.entity} (exists, switched off \u2014 stays off: ${off})`);
+        } else if (wantActive !== isActive) {
           // Converge in BOTH directions. Activating a Draft rule was handled from the start; the
           // reverse was not, so a spec changed to `status: "Draft"` left the deployed rule ACTIVE and
           // still firing - a rebuild that silently ignores the one property it claims to reconcile.
@@ -488,15 +478,17 @@ async function businessRulesPhase(callInputs, attemptState) {
       }
       if (businessRulesSwitchedOff) {
         // The first create showed this environment does not host rules: the rest are not sent (each would be refused the same way).
-        result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
+        leftOut(rule);
         runner.skip('business-rules', `business rule "${rule.name}" on ${rule.entity} (unsupported in this environment)`);
         continue;
       }
+      const literalOf = await values().valuesOf(rule);
+      if (values().leaveOut(rule, literalOf)) continue;
       // Set by the create step when the switched-off answer was checked against a fresh read of this rule's definitions and nothing
       // was created (refusedCreateWroteNothing); read by the step's skipIf, which is synchronous and cannot read the service itself.
       let refusedRuleWroteNothing = false;
       await runner.run('business-rules', `business rule "${rule.name}" on ${rule.entity}`, async () => {
-        const def = businessRuleDef(rule);
+        const def = businessRuleDef(rule, literalOf);
         const art = await provision.createArtifact('businessRule', def);
         // The condition tree is a nested object, so it goes on through the generic element surface
         // rather than the create payload - mirroring how the SDK's own workflow test authors one.
@@ -585,7 +577,7 @@ async function businessRulesPhase(callInputs, attemptState) {
             remedy = 'Use an environment where business-rule creation is available, or drop businessRules[] from the spec.';
           }
           if (!reason) return false;
-          result.skipped.businessRules.push(`${entityLogical}|${rule.name}`);
+          leftOut(rule);
           if (!businessRuleApiWarned && typeof opts.warn === 'function') {
             businessRuleApiWarned = true;
             opts.warn(`business rules were NOT created: ${notCreated} Everything else in the app was built normally. ${remedy} Detail: ${diagnosticText((err && err.message) || err).replace(/\s+/g, ' ').slice(0, 300)}`);

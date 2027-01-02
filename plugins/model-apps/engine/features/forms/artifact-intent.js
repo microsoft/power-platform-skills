@@ -173,6 +173,27 @@ function formEventsRegionIntent(events) {
   };
 }
 
+// What a handler is known by: its event, its function and its library, and for an onchange the column it runs for too (the `attribute` of its <event>
+// node), so the same function on two columns is two handlers. onload and onsave carry no column. The names of columns and libraries have no case, as the App
+// Spec's validation compares them; a function name has. A library is the web resource's name, also where it is written as a reference to it ("$webresource:new_/app.js").
+const handlerKeyOf = (event, attribute, fn, library) => `${event}|${event === 'onchange' ? String(attribute ?? '').toLowerCase() : ''}|${fn}|${String(library ?? '').replace(/^\$webresource:/i, '').toLowerCase()}`;
+const eventHandlerKey = (ev) => handlerKeyOf(ev.event, ev.attribute, ev.function, ev.library);
+// Every handler on a form, as { key, node }. They live in the root bag's <events> region: an <event name=".."> for each event (and column), in it
+// <Handlers> with as many <Handler functionName=".." libraryName=".."> as a maker put there, e.g. (as the SDK holds it)
+//   { n: 'events', c: [ { n: 'event', a: [['name','onload'], ...], c: [ { n: 'Handlers', c: [
+//     { n: 'Handler', a: [['functionName','app.onLoad'], ['libraryName','new_/app.js'], ...] }, { n: 'Handler', ... } ] } ] } ] }
+function eventHandlersOf(form) {
+  const out = [];
+  const attrOf = (node, name) => (((node && node.a) || []).find((a) => a[0] === name) || [])[1];
+  for (const entry of ((form && form.bag && form.bag.c) || [])) {
+    if (!entry || !entry.node || entry.node.n !== 'events') continue;
+    for (const evNode of entry.node.c || []) for (const handlers of (evNode && evNode.c) || []) for (const node of (handlers && handlers.c) || []) {
+      out.push({ key: handlerKeyOf(attrOf(evNode, 'name'), attrOf(evNode, 'attribute'), attrOf(node, 'functionName'), attrOf(node, 'libraryName')), node });
+    }
+  }
+  return out;
+}
+
 // Normalize App Spec view columns to the format expected by updateElement('view', id, '/columns', ...).
 // Pure normalization - no merge; the engine unions with existing saved-query columns.
 function viewColumnsIntent(cols) {
@@ -435,6 +456,8 @@ module.exports = {
   subgridSectionIntent,
   quickViewCellIntent,
   formEventsRegionIntent,
+  eventHandlerKey,
+  eventHandlersOf,
   viewColumnsIntent,
   formFieldLogicals,
   firstSectionRowsPointer,

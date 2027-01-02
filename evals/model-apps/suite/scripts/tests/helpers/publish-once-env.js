@@ -41,6 +41,7 @@ function environment({ createMakerSdk, observer } = {}) {
   const org = createLifecycleOrg({ siteMapKeepsToken: true, newAppDefaults: true }); // as the service does: what a build does after a lost publish answer turns on it
   const forward = org.request;
   const wire = [];
+  const bodies = new WeakMap(); // an entry of `wire` -> its body as it was sent
   let armed = false;
   let publishes = 0;
   let fault = null;
@@ -55,6 +56,7 @@ function environment({ createMakerSdk, observer } = {}) {
     try { body = typeof req.body === 'string' && req.body ? JSON.parse(req.body) : {}; } catch { /* not JSON */ }
     const sent = { method: req.method, where, ...(PUBLISH.test(url.pathname) ? { xml: body.ParameterXml } : {}) };
     wire.push(sent);
+    bodies.set(sent, req.body);
     if (armed && sent.xml !== undefined) {
       const place = publishes++;
       if (fault && (place === fault.at || (fault.every && met !== null && sent.xml === met))) {
@@ -77,6 +79,7 @@ function environment({ createMakerSdk, observer } = {}) {
   return {
     org,
     wire,
+    bodies,
     arm(next = null, reads = null, options = {}) { armed = true; fault = next; read = reads; write = options.write || null; shape = options.shape || null; publishes = 0; met = null; return wire.length; },
     harness: createLifecycleHarness(org, makeTempDir('publish-once-'), { ...(createMakerSdk ? { createMakerSdk } : {}), ...(observer ? { observer } : {}) }),
   };

@@ -1,4 +1,4 @@
-/* The vendor build's SDK half (build.js): one SDK commit becomes three committed files.
+/* The vendor build's SDK half (build.js): one SDK commit becomes three committed files and their third-party notices.
  *
  *   ../vendor/cds-maker-sdk.core.cjs   the HOSTED core: exactly the graph the SDK's own `npm run hosting` evaluates
  *                                         (its hosted bundle entry - the root entry's values and the `./dataverse` exports
@@ -10,6 +10,7 @@
  *                                         subclasses) is `require`d from the core file, so there is one runtime identity and
  *                                         `instanceof` holds across the two files; no core module is copied into it.
  *   ../vendor/cds-maker-sdk.d.ts          one self-contained, comment-free declaration file for both (build-dts.js).
+ *   ../vendor/cds-maker-sdk.notices.txt   the license text of every third-party package bundled into them (notices.js).
  * and, OUTSIDE the installed plugin (CODES_TABLE), the SDK's error-code table at the same commit, read from its source
  * (sdk-codes.js): what the engine's pinned safe codes and the bundle's own table and `toSafeError` are tested against. Nothing
  * the plugin runs reads it, so it is kept out of the folder every marketplace install copies.
@@ -30,6 +31,7 @@ const VENDOR = path.resolve(__dirname, '../vendor');
 // it changes only when a re-vendor rebuilds the adapters, and the rebuild must name it the same for --check to reproduce them.
 const CORE_FILE = 'cds-maker-sdk.core.cjs';
 const NODE_FILE = 'cds-maker-sdk.node.cjs';
+const NOTICES_FILE = 'cds-maker-sdk.notices.txt';
 // The repository's model-apps evaluation tree, beside the plugin rather than in it: a test input, not something an install needs.
 const CODES_TABLE = path.resolve(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'sdk', 'cds-maker-sdk.codes.json');
 const DTS_NAME = path.basename(require('./build-dts.js').DTS_FILE);
@@ -37,11 +39,12 @@ const { enumerateSdkCodes, pinnedProjection, pinDifferences, codeTableDifference
 const hosting = require('./hosting-steps.js');
 const { scanCore, resolveRoles } = require('./production-scan.js');
 const { holdErrorNames, measureErrorNames, errorNameDifferences, recordOf } = require('./error-names.js');
+const { bundledPackages, noticesText, noticesRecord } = require('./notices.js');
 const { recordingEsbuild, compilerEvidence, evidenceDifferences, vendoredTypescript, identityAliasesFrom } = require('./compiler-evidence.js');
-// The PCF plugin's byte copies of the core and its provenance (scripts/validate-plugin-copies.js holds them to these): written by the
+// The PCF plugin's byte copies of the core, its notices and its provenance (scripts/validate-plugin-copies.js holds them to these): written by the
 // same build, so one command refreshes every copy, and a check names a copy that is not the build's.
 const PCF_VENDOR = path.resolve(__dirname, '..', '..', '..', 'pcf', 'scripts', 'vendor');
-const PCF_COPIES = [CORE_FILE, 'cds-maker-sdk.provenance.json'];
+const PCF_COPIES = [CORE_FILE, NOTICES_FILE, 'cds-maker-sdk.provenance.json'];
 // The engine's pin of the SDK's safe codes (sdk-codes.js pinnedProjection of the code table), refreshed by the same build.
 const PIN_FILE = path.resolve(__dirname, '..', '..', 'engine', 'sdk-safe-codes.json');
 
@@ -198,7 +201,7 @@ const digestOf = (entries) => sha256(entries.map(([name, text]) => `${name}\t${s
  * The core's source map is made for these checks and held in memory; it is never written.
  * @param {{ errorNames: object }} options errorNames: the newest shipped build's error-constructor record ({ digest -> { spelling,
  *   instanceName, instanceConstructorName } }, shipped-builds.js), which this build's measured names must equal
- * @returns {{ coreFile, nodeFile, coreMeta, nodeMeta, coreMap, hostingSteps: object, errorNames: object, evidence: object }}
+ * @returns {{ coreFile, nodeFile, noticesFile, bundledPackages: object, coreMeta, nodeMeta, coreMap, hostingSteps: object, errorNames: object, evidence: object }}
  */
 async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspaceSourcePlugin, nostub, sdkPackage, adapterPrivateCopies = [], outDir = VENDOR, errorNames }) {
   if (!fromSrc) throw new Error('the hosting steps apply to a from-source build (--from-src): they answer the SDK\'s built files with its sources');
@@ -299,9 +302,11 @@ async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, worksp
   if (duplicated.length) {
     throw new Error(`the Node adapters would carry their own copy of core module(s): ${duplicated.join(', ')} - the adapters may privately copy only explicitly allowed modules; shared runtime identities come from the core. Serve them from the core (SHARED_WITH_CORE), or, for a stateless module with no exported identity, name it by its file name with --adapter-private-copy <name>`);
   }
+  const packages = bundledPackages([core.metafile, node.metafile], process.cwd());
   const { version: typescriptVersion, sha256: typescriptSha256 } = vendoredTypescript(VENDOR);
   fs.writeFileSync(path.join(outDir, CORE_FILE), held.code);
   fs.writeFileSync(path.join(outDir, NODE_FILE), output(node, NODE_FILE));
+  fs.writeFileSync(path.join(outDir, NOTICES_FILE), noticesText(packages));
   // The evidence is the raw bytes of the files exactly as written (read back, so nothing between the write and the hash can differ).
   const evidence = compilerEvidence({
     core: fs.readFileSync(path.join(outDir, CORE_FILE)), node: fs.readFileSync(path.join(outDir, NODE_FILE)), typescriptSha256, typescriptVersion,
@@ -309,6 +314,8 @@ async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, worksp
   return {
     coreFile: path.join(outDir, CORE_FILE),
     nodeFile: path.join(outDir, NODE_FILE),
+    noticesFile: path.join(outDir, NOTICES_FILE),
+    bundledPackages: noticesRecord(packages),
     coreMeta: core.metafile,
     nodeMeta: node.metafile,
     coreMap,
@@ -325,7 +332,7 @@ async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, worksp
 
 // The committed files the build hashes as TEXT, with CRLF folded to LF: only the git-text JSON it writes, which a Windows checkout
 // (core.autocrlf) rewrites to CRLF, so the same commit must record the same value on every platform. Every other file it records or
-// compares - the three vendored SDK files, which vendor/.gitattributes marks `-text` (git stores and checks them out verbatim), and
+// compares - the vendored SDK files, which vendor/.gitattributes marks `-text` (git stores and checks them out verbatim), and
 // the PCF plugin's copy of the core - is hashed by its RAW bytes: a CRLF conversion, a byte-order mark or a lost final newline is a
 // different file, and a check that folded line endings would accept it. The default is raw, so a file added later is byte-exact
 // unless it is named here.
@@ -453,7 +460,7 @@ const bodiesOf = (dir, names) => Object.fromEntries(names.filter((n) => fs.exist
   .map((n) => [n, bodyRecord(fs.readFileSync(path.join(dir, n)))]));
 
 /**
- * Builds the three files, their cds-maker-sdk.provenance.json and the code table. By default into vendor/ and CODES_TABLE, and with
+ * Builds the three files, their notices, their cds-maker-sdk.provenance.json and the code table. By default into vendor/ and CODES_TABLE, and with
  * them every copy the build owns: the PCF plugin's copies (PCF_COPIES) and the engine's pin of the safe codes (PIN_FILE), so a
  * re-vendor is one command and its git diff is the review. With `outDir`, all of them into that folder instead (`codesFile` beside
  * them), and nothing in the repository changes. With `check`, the result is then compared with the committed files, copies and pin
@@ -483,6 +490,7 @@ async function run(options) {
     [CORE_FILE]: fileRecord(built.coreFile),
     [NODE_FILE]: fileRecord(built.nodeFile),
     [path.basename(dtsFile)]: fileRecord(dtsFile),
+    [NOTICES_FILE]: fileRecord(built.noticesFile),
   };
   // This build's identity as a new turn will store it: the plugin's own code (scripts/host/genpage-compiler-identity.js) over the files
   // just built and the vendored TypeScript compiler, so an alias equal to it field for field is this build and is not listed.
@@ -498,6 +506,7 @@ async function run(options) {
   const identityAliases = identityAliasesFrom(priors, current);
   const provenance = {
     ...prov,
+    bundledPackages: built.bundledPackages,
     allowUnreproducible: allowUnreproducible || undefined,
     typescriptVersion: pkgVersion('typescript'),
     rollupVersion: pkgVersion('rollup'),
@@ -559,5 +568,5 @@ function codeListText(commit, codes) {
   return `${JSON.stringify({ sdkCommit: commit, codes }, null, 2)}\n`;
 }
 
-module.exports = { run, pinText, buildSdk, resolvePrivateCopies, moduleLoads, isBuiltin, checkDifferences, committedState, bodyRecord, fileRecord, LF_TEXT, CORE_FILE, NODE_FILE, CODES_TABLE, codeListText,
+module.exports = { run, pinText, buildSdk, resolvePrivateCopies, moduleLoads, isBuiltin, checkDifferences, committedState, bodyRecord, fileRecord, LF_TEXT, CORE_FILE, NODE_FILE, NOTICES_FILE, CODES_TABLE, codeListText,
   VENDOR, PCF_VENDOR, PCF_COPIES, PIN_FILE };
