@@ -73,11 +73,19 @@ async function resolvePageCandidates(sdk, target, readers) {
   // The names each pending create sent under its id. A page found under such an id is deleted only when its stored name is one of them - the corroboration a receipt gets, for the
   // same reason: the id is one this app's build minted and told nobody, and the name is what it gave the page. The record alone authorizes nothing, and a page named otherwise
   // is kept. An id the record names that is NOT in the environment is not reported as gone and its record is not consumed (see runTeardown): the request may still land.
+  // A record this user's own account does not know proves nothing by itself (state/page-ownership-records.js, THE SECOND PROOF): the workspace may be somebody else's work.
+  // It counts when the app's own manifest, which is in the environment, lists the same page under the same key. A pending create is never in the manifest.
+  const listed = new Set(((manifest && manifest.pages) || []).filter((p) => p && typeof p.pageId === 'string').map((p) => JSON.stringify([p.key, p.pageId.toLowerCase()])));
+  const counts = (r) => r.unvouched !== true || listed.has(JSON.stringify([r.key, r.pageId]));
   const sentNames = new Map();
   const pendingOnly = new Map();
+  const doubted = new Set([...ownership.created, ...ownership.teardown].filter((r) => !counts(r)).map((r) => r.pageId));
+  // The pages something other than such a record names. Only these does the app's navigation prove: it also shows pages of other apps, and no page is looked at for being in it.
+  const known = new Set([...[...listed].map((entry) => JSON.parse(entry)[1]), ...[...ownership.created, ...ownership.teardown].filter(counts).map((r) => r.pageId)]);
   for (const [key, entries] of pendingCreations) {
     for (const entry of entries) {
-      sentNames.set(entry.pageId, new Set(entry.sent.map((s) => s.name)));
+      sentNames.set(entry.pageId, new Set(entry.unvouched ? [] : entry.sent.map((s) => s.name)));
+      if (entry.unvouched) doubted.add(entry.pageId); else known.add(entry.pageId);
       if (!candidateMap.has(entry.pageId)) pendingOnly.set(entry.pageId, { id: entry.pageId, key, name: entry.sent[0].name, pending: true });
     }
   }
@@ -129,7 +137,7 @@ async function resolvePageCandidates(sdk, target, readers) {
   const sitemapUnread = sitemapReadable ? '' : `app sitemap unreadable (${membership.neverPublished ? 'the app was never published, so its navigation is the one it saved, and that could not be read: ' : ''}${membership.reason}${membership.detail ? `: ${membership.detail}` : ''})`;
   const placed = new Set(membership.ok ? membership.ids : []);
   const specNames = new Map((target.pageEntries || []).map((p) => [p.key, p.name]));
-  const pending = new Set(ownership.teardown.map((p) => p.pageId));
+  const pending = new Set(ownership.teardown.filter(counts).map((p) => p.pageId));
   const items = [];
   const kept = [];
   const errors = [];
@@ -137,7 +145,7 @@ async function resolvePageCandidates(sdk, target, readers) {
     const row = byId.get(p.id.toLowerCase());
     const nameReadable = typeof row.name === 'string' && row.name.length > 0;
     const item = { id: p.id, key: p.key, name: nameReadable ? unescapePacName(row.name) : '[stored name unreadable]' };
-    const receipt = ownership.created.find((r) => r.key === p.key && r.pageId === p.id.toLowerCase());
+    const receipt = ownership.created.find((r) => r.key === p.key && r.pageId === p.id.toLowerCase() && counts(r));
     // The names a receipted page may hold: what the spec calls it now (a build that updated it after a rename brought the page there) and what the receipt recorded when the build made, or adopted,
     // it. A page the build adopted but did not use - its key is bound to another page, so no update ever renamed it - keeps the name the earlier create sent, which is the receipt's: the build proved
     // it by that name and its source, told the user "teardown deletes it", and wrote this receipt for it. Comparing with the spec's current name alone kept it as "not proven" when the spec had been
@@ -148,10 +156,12 @@ async function resolvePageCandidates(sdk, target, readers) {
     } else if (!nameReadable) {
       kept.push({ ...item, reason: 'stored page name is unreadable' });
       errors.push(`page ${p.id}: stored page name is unreadable`);
-    } else if (placed.has(p.id.toLowerCase()) || pending.has(p.id.toLowerCase()) || (receipt && receiptNames.has(item.name)) || (sentNames.has(p.id.toLowerCase()) && sentNames.get(p.id.toLowerCase()).has(item.name))) {
+    } else if ((placed.has(p.id.toLowerCase()) && known.has(p.id.toLowerCase())) || pending.has(p.id.toLowerCase()) || (receipt && receiptNames.has(item.name)) || (sentNames.has(p.id.toLowerCase()) && sentNames.get(p.id.toLowerCase()).has(item.name))) {
       items.push(item);
     } else {
-      kept.push({ ...item, reason: p.pending
+      kept.push({ ...item, reason: doubted.has(p.id.toLowerCase()) && !known.has(p.id.toLowerCase())
+        ? `not proven to belong to this app: the workspace names it, but neither this user's own record on this machine nor the app's page manifest confirms that (the workspace may come from another machine, another person or an older version)${unreadDraft}; open the page in Power Apps, delete it there if it is this app's, and run the teardown again`
+        : p.pending
         ? `a create this app started under this id was never acknowledged, but the page is named ${JSON.stringify(item.name)}, not what that create sent (${[...sentNames.get(p.id.toLowerCase())].map((n) => JSON.stringify(n)).join(', ')}) \u2014 it is not proven to be the page that create was sending; inspect this id and remove it manually only if it is yours`
         : `not proven to belong to this app: no navigation membership or corroborated local creation receipt${unreadDraft}; inspect this id and remove it manually only if it is yours` });
       // Unproven only because the saved navigation could not be read: it may be this app's page, and

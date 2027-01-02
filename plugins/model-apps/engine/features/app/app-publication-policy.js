@@ -160,6 +160,7 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
   async function withheldByDrift(appId) {
     const entry = exact.get(guidKey(appId));
     if (!entry || !entry.released) return null;
+    if (typeof entry.mainFormsByTable === 'function') entry.mainFormsByTable = await entry.mainFormsByTable();
     const why = await savedDrift(appId, entry.mainFormsByTable);
     if (!why) return null;
     port.queue({ kind: 'app', id: appId, reason: 'exact Main forms' });
@@ -230,6 +231,11 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
       exact.set(guidKey(appId), { ...outcome, name, mainFormsByTable: options.mainFormsByTable, released: outcome.done === true });
       if (outcome.done) owed.delete(`app:${guidKey(appId)}`);
       return outcome;
+    },
+    // For a run that publishes an app whose exact list an EARLIER build set, without pushing the app itself (a pages-only changed-only run): the list still holds, so each
+    // publish is checked first and proven after, as one after this run's own push. `mainFormsByTable` is a function, asked at the first publish: a run that makes none reads nothing.
+    expectExact(appId, { name, mainFormsByTable }) {
+      if (!exact.has(guidKey(appId))) exact.set(guidKey(appId), { done: true, name, mainFormsByTable, released: true });
     },
     // The raw PublishXml of an app (publishPinned) skips the SDK's exact-membership guard, so it is refused for an app
     // that holds an exact obligation; the caller publishes through publishApp instead.

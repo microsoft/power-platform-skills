@@ -58,9 +58,10 @@ function environmentFingerprint(origin) {
 // The command line's record check, field for field (scripts/host/page-ownership-records.js validRecord): schema 2, the exact members,
 // a lower-case app, a lower-case page GUID, a name, a key (null only for a teardown record) and, pending, the source hash.
 function validRecord(r) {
+  const extra = r && r.unvouched === true ? 1 : 0; // the host's word, never a build's (teardown/page-readers.js)
   return !!r && typeof r === 'object' && !Array.isArray(r) && r.schemaVersion === 2 && typeof r.environmentFingerprint === 'string' && SHA256.test(r.environmentFingerprint)
     && ['created', 'teardown', 'pending'].includes(r.kind)
-    && Object.keys(r).length === (r.kind === 'pending' ? 8 : 7)
+    && Object.keys(r).length === (r.kind === 'pending' ? 8 : 7) + extra
     && (r.kind !== 'pending' || (typeof r.sourceSha256 === 'string' && SHA256.test(r.sourceSha256)))
     && nonempty(r.appUniqueName) && r.appUniqueName === r.appUniqueName.toLowerCase()
     && nonempty(r.pageId) && GUID.test(r.pageId) && nonempty(r.name)
@@ -276,7 +277,7 @@ async function readPendingCreations(view, binding) {
     if (!pending.has(r.key)) pending.set(r.key, []);
     const entries = pending.get(r.key);
     let entry = entries.find((e) => e.pageId === r.pageId);
-    if (!entry) { entry = { pageId: r.pageId, sent: [] }; entries.push(entry); }
+    if (!entry) { entry = { pageId: r.pageId, sent: [], ...(r.unvouched === true ? { unvouched: true } : {}) }; entries.push(entry); }
     entry.sent.push({ name: r.name, sourceSha256: r.sourceSha256 });
   }
   const byText = (x, y) => (x < y ? -1 : x > y ? 1 : 0);

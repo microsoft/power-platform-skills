@@ -32,10 +32,11 @@
 //                - the plain read's token moves only when a publish takes a pending saved edit live (a table publish, or an app's
 //                  publish of an app that holds the form): both reads then answer one NEW token and the earlier one is stale. The
 //                  first table publish after the create, a publish with nothing pending, and saved edits leave it (live-verified);
-//                - an app's PublishXml (`<appmodules>`) publishes NO content of a form the app holds: with a saved edit pending it
-//                  moves the token to one NEW value on both layers (`componentstate` 0) and `publishedon` on both, the plain read
-//                  still answering the OLD content; with none pending it changes nothing (modelled as for a dashboard). So equal
-//                  tokens do not prove a form's content is published. `formCreateUnpublished: true` keeps the older model, in
+//                - an app's PublishXml (`<appmodules>`) publishes the saved edit of a form the app holds EXCEPT its caption text: it
+//                  moves the token to one NEW value on both layers (`componentstate` 0) and `publishedon` on both, and the plain read
+//                  still answers the OLD captions (a cell's setting went live, a tab's label did not); with none pending it changes
+//                  nothing. A view or a chart the app holds goes live whole; a row of the same table the app does not hold stays as it
+//                  is. So equal tokens do not prove a form's captions are published. `formCreateUnpublished: true` keeps the older model, in
 //                  which a create published nothing and an app's publish left a form alone.
 //              Standard dashboards (systemforms type 0) follow their own rules, each live-verified
 //              on the reads by id and on the collection reads (9.2.26115.1: a plain read by id or by name answers the
@@ -207,7 +208,7 @@ const PAGE_PATH = /^\/(uxagentprojects|uxagentprojectfiles|agentconversationmess
 // would match.
 // `privilegeobjecttypecodeses` is declared UNSERVED: it is answered 404, as a live environment answers it (see `dispatch`).
 const ROUTES = declareRoutes({
-  served: ['WhoAmI', 'RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages', 'PublishXml', 'PublishAllXml', 'AddSolutionComponent', 'AddAppComponents',
+  served: ['WhoAmI', 'RetrieveLocLabels', 'RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages', 'PublishXml', 'PublishAllXml', 'AddSolutionComponent', 'AddAppComponents',
     'RemoveAppComponents', 'InsertStatusValue', 'InsertOptionValue', 'SaveSettingValue', 'RetrieveSetting', '$batch',
     'CreateCustomerRelationships', 'EntityDefinitions', 'RelationshipDefinitions', 'GlobalOptionSetDefinitions',
     ...[SYSTEM_TABLES, FIELD_SECURITY_TABLES, CONFIGURATION_TABLES].flatMap((tables) => Object.values(tables).map((t) => t.set)), 'fileattachments', 'imagedescriptors'],
@@ -228,10 +229,10 @@ const RECORD_SCHEMA = {
   solution: { fields: ['solutionid', 'uniquename', 'friendlyname', 'version', 'ismanaged', 'isvisible', '_publisherid_value', ...AUDIT], nullable: ['description'], lookups: { publisherid: 'publishers' }, expands: { publisherid: 'publishers' } },
   publisher: { fields: ['publisherid', 'uniquename', 'friendlyname', 'customizationprefix', 'customizationoptionvalueprefix', ...AUDIT], nullable: ['description'] },
   solutioncomponent: { fields: ['solutioncomponentid', '_solutionid_value', 'objectid', 'componenttype', ...AUDIT], nullable: ['rootcomponentbehavior'], lookups: { solutionid: 'solutions' } },
-  savedquery: { fields: ['savedqueryid', 'name', 'returnedtypecode', 'querytype', 'isdefault', 'isquickfindquery', 'isprivate', 'fetchxml', 'layoutxml', 'statecode', 'statuscode', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description'] },
-  systemform: { fields: ['formid', 'formidunique', 'name', 'objecttypecode', 'type', 'formxml', 'isdefault', 'formactivationstate', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description', 'formpresentation', 'istabletenabled', 'uniquename', 'publishedon'] },
-  savedqueryvisualization: { fields: ['savedqueryvisualizationid', 'name', 'primaryentitytypecode', 'datadescription', 'presentationdescription', 'isdefault', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['description', 'charttype', 'type'] },
-  appmodule: { fields: ['appmoduleid', 'appmoduleidunique', 'name', 'uniquename', 'clienttype', 'ismanaged', 'statecode', 'statuscode', 'componentstate', ...AUDIT], nullable: ['description', 'aiappdescription', 'webresourceid', 'formfactor', 'navigationtype'], navigations: { appmoduleroles_association: 'roles' } },
+  savedquery: { fields: ['savedqueryid', 'name', 'returnedtypecode', 'querytype', 'isdefault', 'isquickfindquery', 'isprivate', 'fetchxml', 'layoutxml', 'statecode', 'statuscode', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['_createdby_value', '_modifiedby_value', 'description'] },
+  systemform: { fields: ['formid', 'formidunique', 'name', 'objecttypecode', 'type', 'formxml', 'isdefault', 'formactivationstate', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['_createdby_value', '_modifiedby_value', 'description', 'formpresentation', 'istabletenabled', 'uniquename', 'publishedon'] },
+  savedqueryvisualization: { fields: ['savedqueryvisualizationid', 'name', 'primaryentitytypecode', 'datadescription', 'presentationdescription', 'isdefault', 'ismanaged', 'iscustomizable', 'canbedeleted', 'componentstate', ...AUDIT], nullable: ['_createdby_value', '_modifiedby_value', 'description', 'charttype', 'type'] },
+  appmodule: { fields: ['appmoduleid', 'appmoduleidunique', 'name', 'uniquename', 'clienttype', 'ismanaged', 'statecode', 'statuscode', 'componentstate', ...AUDIT], nullable: ['_createdby_value', '_modifiedby_value', 'description', 'aiappdescription', 'webresourceid', 'formfactor', 'navigationtype'], navigations: { appmoduleroles_association: 'roles' } },
   appmodulecomponent: { fields: ['appmodulecomponentid', '_appmoduleidunique_value', 'objectid', 'componenttype', 'rootcomponentbehavior', ...AUDIT], nullable: [] },
   sitemap: { fields: ['sitemapid', 'sitemapidunique', 'sitemapname', 'sitemapnameunique', 'sitemapxml', 'ismanaged', 'componentstate', ...AUDIT], nullable: [] },
   webresource: { fields: ['webresourceid', 'name', 'displayname', 'webresourcetype', 'content', 'ismanaged', 'iscustomizable', 'canbedeleted', ...AUDIT], nullable: ['description'] },
@@ -533,6 +534,10 @@ function createLifecycleOrg(options = {}) {
         // the plain read and RetrieveUnpublished answer the same one, and `componentstate` reads 0, while their captions still differ.
         // Of the PublishXml forms compared live, only a `<dashboards>` publish that names it copies its saved layer (PublishAllXml,
         // not measured, publishes every row: publishAll below).
+        // A view or a chart the app holds goes live whole with a saved edit (live-verified).
+        const beside = { 26: 'savedqueries', 59: 'savedqueryvisualizations' }[c.data.componenttype];
+        const other = beside && rowsOf(beside).get(bare(c.data.objectid));
+        if (other && other.published && other.publishedVersion !== other.version) publishRow(other);
         if (c.data.componenttype === 60) {
           const form = rowsOf('systemforms').get(bare(c.data.objectid));
           if (form && Number(form.data.type) === 0 && form.published && form.publishedVersion !== form.version) {
@@ -542,16 +547,14 @@ function createLifecycleOrg(options = {}) {
             form.data.publishedon = publishedStamp();
             form.published = { ...form.published, formxml: withLabelTextOf(form.data.formxml, form.published.formxml), publishedon: form.data.publishedon };
           }
-          // A form of a table the app holds is not published by it either (live-verified for a Main form): over a saved edit the
-          // token moves to one new value on both layers and `publishedon` with it, and the published content stays OLD — the
-          // edit measured was a caption, so whether a non-label change would go live, as a dashboard's does, is not known
-          // (modelled: nothing does, the stricter reading for a reader that trusts equal tokens).
+          // A form of a table the app holds likewise (live-verified for a Main form): over a saved edit the token moves to one new value on
+          // both layers and `publishedon` with it; a cell's setting goes live and a tab's label stays OLD.
           if (form && isTableForm(form) && !legacyForms && form.published && form.publishedVersion !== form.version) {
             form.version = nextVersion();
             form.data.versionnumber = form.version;
             form.publishedVersion = form.version;
             form.data.publishedon = publishedStamp();
-            form.published = { ...form.published, publishedon: form.data.publishedon };
+            form.published = { ...clone(form.data), formxml: withLabelTextOf(form.data.formxml, form.published.formxml) };
           }
         }
       }
@@ -838,6 +841,10 @@ function createLifecycleOrg(options = {}) {
       delete own[name];
     }
     const data = { ...(CREATE_DEFAULTS[set] ? CREATE_DEFAULTS[set]() : {}), ...coerce(bindLookups(set, own)) };
+    // A Main form created through the Web API returns ClassicForm (0) when
+    // presentation is omitted; the platform-generated Information form is AirForm (1).
+    // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/systemform#BKMK_FormPresentation
+    if (set === 'systemforms' && data.type === 2 && data.formpresentation === undefined) data.formpresentation = 0;
     // A dashboard is a form of no table: the platform stores `objecttypecode` "none" for it.
     if (set === 'systemforms' && Number(data.type) === 0 && !data.objecttypecode) data.objecttypecode = 'none';
     const id = bare(data[info.id] || randomUUID());
@@ -1229,6 +1236,19 @@ function createLifecycleOrg(options = {}) {
         else insertRow('roleprivilegescollection', { roleid: role.id, privilegeid: bare(grant.PrivilegeId), privilegedepthmask: depth });
       }
       return noContent();
+    }
+    //   GET /RetrieveLocLabels(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=false)?@e={'@odata.id':'savedqueries(<id>)'}&@a='description'
+    // The base language's text is the column itself; a text of another language is the one a test gave the row (`translate`).
+    const labels = method === 'GET' && /^\/RetrieveLocLabels\(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=(true|false)\)$/.exec(p);
+    if (labels) {
+      const [, set, id] = /^\{'@odata\.id':'(savedqueries|systemforms|savedqueryvisualizations)\(([0-9a-f-]+)\)'\}$/.exec(query['@e']) || [];
+      const row = id && rowsOf(set).get(id);
+      const column = (/^'(name|description)'$/.exec(query['@a']) || [])[1];
+      if (!row || !column) throw new Unmodelled(`RetrieveLocLabels of ${query['@e']}`);
+      const layer = labels[1] === 'true' ? 'data' : 'published';
+      const text = (row[layer] || {})[column];
+      const others = Object.entries(((row.translations || {})[layer] || {})[column] || {});
+      return json(200, { Label: { LocalizedLabels: [...(text ? [[baseLanguage, text]] : []), ...others].map(([language, label]) => ({ Label: label, LanguageCode: Number(language) })), UserLocalizedLabel: null } });
     }
     const unpublished = /^\/([A-Za-z_]\w*)\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)$/.exec(p);
     if (method === 'GET' && unpublished) {

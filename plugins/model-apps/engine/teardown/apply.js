@@ -423,10 +423,11 @@ function createTeardownApply(ports) {
   const { files, url, redact } = takePorts('createTeardownApply', state, {
     files: ['resolve', 'safeDir', 'join', 'readText', 'appSource', 'lstat', 'readdir', 'unlink', 'writeAtomic'], url: ['parse'], redact: ['text'],
   });
+  // `account`, optional: this user's own account of what their builds made (engine/state/page-ownership-records.js, THE SECOND PROOF).
   // The optional SHA-256 port, read once too; the records call its function unbound, as engine/state/hashing.js always has.
   const hashPort = state.hash;
   const sha256Hex = hashPort ? hashPort.sha256Hex : undefined;
-  const records = Object.freeze({ files, url, redact, ...(typeof sha256Hex === 'function' ? { hash: Object.freeze({ sha256Hex }) } : {}) });
+  const records = Object.freeze({ files, url, redact, ...(typeof sha256Hex === 'function' ? { hash: Object.freeze({ sha256Hex }) } : {}), ...('account' in state ? { get account() { return state.account; } } : {}) });
   const { readPageOwnership, readPendingCreations, recordPageTeardown, completePageDeletions, completePendingCreations } = createPageOwnershipRecords(records);
 
   // Per-kind resolve (id lookup via sdk.resolveArtifact) + delete handlers via SDK methods.

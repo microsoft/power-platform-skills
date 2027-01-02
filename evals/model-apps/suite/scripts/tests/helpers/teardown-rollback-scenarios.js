@@ -21,11 +21,19 @@ const empty = () => ({ status: 204 });
 function setup({ runDir, environment }) {
   // Required here, not at the top: the child loads this module before the plugin's own modules, and the record writer loads the
   // snapshot store, which takes its liveness check at load (host/apply-snapshot-store.js). preload must be first to it.
-  const { recordPageCreation, recordPagePending } = require('../../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
+  const { recordPageCreation, recordPagePending, useAccount } = require('../../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
   base().setup({ runDir, environment });
   const ws = path.join(runDir, 'app', '.maker-workspace');
-  recordPageCreation(ws, APP, 'overview', PAGE, PAGE_NAME, environment);
-  recordPagePending(ws, APP, 'overview', PAGE, PAGE_NAME, environment, 'a'.repeat(64));
+  // Made by this user's own build: noted in the home the run is given (teardown-socket-run.js), without which a teardown keeps the page (engine/state/page-ownership-records.js, THE SECOND PROOF).
+  const before = process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR;
+  process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = path.join(runDir, 'home', '.power-platform-skills');
+  useAccount(() => require('../../../../../../plugins/model-apps/scripts/host/made-here-account.js'));
+  try {
+    recordPageCreation(ws, APP, 'overview', PAGE, PAGE_NAME, environment);
+    recordPagePending(ws, APP, 'overview', PAGE, PAGE_NAME, environment, 'a'.repeat(64));
+  } finally {
+    if (before === undefined) delete process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR; else process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = before;
+  }
   fs.writeFileSync(paths(runDir), JSON.stringify({ gone: [], patched: {} }));
 }
 

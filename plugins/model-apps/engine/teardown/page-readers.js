@@ -7,6 +7,8 @@
 //                     (the apply); the preview's read session has its own records view over the same checks (native-views.js).
 //   pageNamesOf       the spec's name for each page key, as the preview reads it (teardown/plan.js pageEntries).
 //   createPageReaders the two readers, bound to one app in one environment.
+// A host that keeps an account of what this user's builds made (state/page-ownership-records.js, THE SECOND PROOF) hands the records out with `unvouched: true` in each
+// one that is not in it (scripts/host/teardown-records.js); features/pages/ownership-records.js reads that member. In a workspace's own file it can only take trust away.
 
 const { recordChecks } = require('../gates/record-checks.js');
 const { readPageOwnership, readPendingCreations } = require('../features/pages/ownership-records.js');

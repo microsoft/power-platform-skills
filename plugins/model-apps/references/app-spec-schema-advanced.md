@@ -844,6 +844,21 @@ the `overwrite:` key the refusal prints (`--authorize overwrite:view:<table>/<na
 `overwrite:chart:<table>/<name>`, or `overwrite:quickfind:<table>` for a table's Quick Find). **Publishing.** A table is published only when every declared change on it succeeded: when one
 fails, the build reports the table as withheld, publishes the other tables, and exits non-zero.
 
+**Somebody's unpublished changes.** A build publishes the app, with and without `--publish`, and that puts live
+everything saved on it: every form, view and chart of every table in the app and every dashboard of the app,
+whoever saved it, and whether or not the spec names it. So before it writes anything, a build looks for changes
+that were saved and not published. If one would go live, the build stops and names it: a view, chart or default
+view that another account saved (`others-unpublished-work`), or a form or dashboard, of which Dataverse does not
+say who saved it, so it may be your own (`unpublished-form-changes`). Publish or undo the change in Power Apps,
+or accept it with the key the build prints, `--authorize publish:<form|dashboard|view|chart>:<id>@<version>`.
+The key is for the change the build showed: if somebody saves again, the build asks again, with a new key. Not
+asked about are your own views and charts, a change that was undone, and what a build of this same App Spec left when it
+stopped (of a form or dashboard: a build from this workspace). If the spec lays out a form with `tabs`, the build also puts the
+spec's labels and arrangement back, whatever you accept. A declared form that this workspace manages keeps the
+rules of its own section below. A build without prompts stops the same way. If the environment does not answer
+what is saved, the build stops too (`unpublished-changes-unread`). **Limit:** the app's own name, description and
+navigation are not looked at.
+
 Declared upkeep of web resources is described with `webResources[]` above, of form layouts with
 `forms[].reconcile` below, of dashboards with `dashboards[].reconcile` below, and of business rules with
 `businessRules[].reconcile` below, and of business process flows with `businessProcessFlows[].reconcile`

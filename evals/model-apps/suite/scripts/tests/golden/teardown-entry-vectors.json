@@ -1895,7 +1895,12 @@
       ],
       "workspace": {},
       "temp": {},
-      "home": {},
+      "home": {
+        ".power-platform-skills/": "(folder)",
+        ".power-platform-skills/model-apps/": "(folder)",
+        ".power-platform-skills/model-apps/first-build/": "(folder)",
+        ".power-platform-skills/model-apps/first-build/made-here.1.jsonl": "c7206b0a3aa7cea1"
+      },
       "refused": []
     },
     "the same run again, in the same folder": {
@@ -2014,7 +2019,12 @@
       ],
       "workspace": {},
       "temp": {},
-      "home": {},
+      "home": {
+        ".power-platform-skills/": "(folder)",
+        ".power-platform-skills/model-apps/": "(folder)",
+        ".power-platform-skills/model-apps/first-build/": "(folder)",
+        ".power-platform-skills/model-apps/first-build/made-here.1.jsonl": "c7206b0a3aa7cea1"
+      },
       "refused": []
     },
     "interrupted between two table deletes": {
@@ -2242,7 +2252,12 @@
         "<temp-workspaces>/teardown-<pid>-<random>/views/0a7c1e00-0000-4000-8000-000000000023.json": "69243d05c7af015a",
         "<temp-workspaces>/teardown-<pid>-<random>/views/0a7c1e00-0000-4000-8000-000000000024.json": "a364f0559a8a6476"
       },
-      "home": {},
+      "home": {
+        ".power-platform-skills/": "(folder)",
+        ".power-platform-skills/model-apps/": "(folder)",
+        ".power-platform-skills/model-apps/first-build/": "(folder)",
+        ".power-platform-skills/model-apps/first-build/made-here.1.jsonl": "c7206b0a3aa7cea1"
+      },
       "refused": []
     },
     "resumed": {
@@ -2370,7 +2385,12 @@
       ],
       "workspace": {},
       "temp": {},
-      "home": {},
+      "home": {
+        ".power-platform-skills/": "(folder)",
+        ".power-platform-skills/model-apps/": "(folder)",
+        ".power-platform-skills/model-apps/first-build/": "(folder)",
+        ".power-platform-skills/model-apps/first-build/made-here.1.jsonl": "c7206b0a3aa7cea1"
+      },
       "refused": []
     }
   }

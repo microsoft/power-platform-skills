@@ -55,6 +55,7 @@ const {
   canonicalJson,
   pushIfChanged,
   pushRefusalText,
+  PRE_WRITE_CODES,
   commitPublication,
   normalizeGuid,
   rulesOf,
@@ -435,6 +436,8 @@ async function applyViewPlan(plan, sdk, ctx) {
     result.pendingPublish.push({ key: plan.key, scope: { type: 'view', id, table: plan.intent.entity } });
     result.managedBindings.push(record());
   } else if (pushed.outcome === 'refused') {
+    // As a chart's (chart-reconcile.js): what the service refused to write over is somebody's saved change. Recorded (withheld).
+    if (!PRE_WRITE_CODES.has(pushed.code)) result.pendingPublish.push({ key: plan.key, scope: { type: 'view', id, table: plan.intent.entity } });
     result.refused.push({ ...refusal(plan.key, 'view-rejected', pushRefusalText(pushed, 'the view edit')), rules: pushed.rules || [] });
   } else {
     // The write may have been stored: recorded (withheld) for the publication barrier.

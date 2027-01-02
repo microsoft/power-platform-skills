@@ -189,6 +189,14 @@ const APP_JUDGED = Symbol('appJudged');
 const noteAppJudged = (createdTables, judged) => { Object.defineProperty(invocationClaims(createdTables), APP_JUDGED, { value: judged, enumerable: false, configurable: true }); };
 const appJudged = (createdTables) => invocationClaims(createdTables)[APP_JUDGED] || null;
 const appCreated = (createdTables) => invocationClaims(createdTables)[APP_CREATED] || null;
+// The ids of the rows whose unpublished changes the maker's approval lets this run put live (build/writer/others-work.js), one set for every attempt: the run's own writes move a row's version, and the approval
+// names the version it was given for.
+const CHANGES_APPROVED = Symbol('changesApproved');
+const changesApproved = (createdTables) => {
+  const claims = invocationClaims(createdTables);
+  if (!claims[CHANGES_APPROVED]) Object.defineProperty(claims, CHANGES_APPROVED, { value: new Set(), enumerable: false });
+  return claims[CHANGES_APPROVED];
+};
 // The ledger of one invocation, kept on its claims but apart from them: every id it took for something it made or found, both ways, lower-case id ->
 // intent and intent -> id, whoever stated it - the answer of a create (insert-outcome.js acknowledgedCreate), a global choice made or reused, or a read
 // after an uncertain, refused or unconfirmed create (lost-table-read-back.js). No id is two things and nothing has two ids, across the attempts of the
@@ -239,6 +247,43 @@ function refusedWrite(refusals, sent, verb, args, send) {
   if (!retry || (verb !== 'post' && verb !== 'patch') || scopeOf(args[2])) return sent;
   if (!ONE_WRITE.test(String(args[0])) || (/\/systemforms(?:\?|$)/.test(args[0]) && String(args[1]?.type) === '0') || !retry.hasNewMetadata()) return sent;
   return Promise.resolve(sent).then((answer) => (refusals.retry === retry && answer && answer.status === 400 && !(NOT_READY in Object(answer.body)) ? retry.later(answer, verb, args, send, refusals.copyOf) : answer));
+}
+// A write of a form or dashboard, told to what the build gave the session for them (`refusals.formNotes`: state/form-writes.js). It is noted before it leaves, so that a build killed at any
+// point of it is known by it, and the note is taken back when the service refused the write. A create whose body names no id is noted once its answer does. A request handed on by one view of a
+// session to another is heard twice and noted once.
+const ONE_FORM = /\/systemforms(?:\(([0-9a-f-]{36})\))?(?:\?.*)?$/i;
+const succeeded = (answer) => Boolean(answer) && answer.status >= 200 && answer.status < 300;
+const bareId = (value) => String(value || '').replace(/[{}]/g, '').toLowerCase();
+// The id of a row just made, from the answer: its key where a representation was asked for, else the header `OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(<id>)`.
+function madeForm(answer) {
+  const headers = Object(answer.headers);
+  return bareId(Object(answer.body).formid || (/\(([0-9a-f-]{36})\)$/i.exec(String(headers['odata-entityid'] || headers['OData-EntityId'])) || [])[1]);
+}
+function notedForm(refusals, verb, args, send) {
+  const notes = refusals.formNotes;
+  const named = notes && (verb === 'patch' || verb === 'post') ? ONE_FORM.exec(String(args[0])) : null;
+  if (!named || Boolean(named[1]) !== (verb === 'patch')) return send();
+  let body = args[1];
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { return send(); } }
+  const id = bareId(named[1] || Object(body).formid);
+  if (!id) {
+    const made = send();
+    Promise.resolve(made).then((answer) => { if (succeeded(answer)) notes.sending(madeForm(answer), body); }, () => {});
+    return made;
+  }
+  const before = notes.lastOf(id);
+  const text = JSON.stringify(body);
+  if (before && !before.answered && before.text === text) return send();
+  const note = notes.sending(id, body);
+  if (!note) return send();
+  note.text = text;
+  const sent = send();
+  Promise.resolve(sent).then((answer) => {
+    note.answered = true;
+    // What a 408, a 429 or a 5xx leaves open may have been applied: the note stays, and the next build looks whether the form says it.
+    if (answer && answer.status >= 400 && answer.status < 500 && answer.status !== 408 && answer.status !== 429) notes.refused(note);
+  }, () => { note.answered = true; });
+  return sent;
 }
 const runStopped = (held) => {
   const claims = held instanceof Set ? held[CLAIMS] : held;
@@ -301,5 +346,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, noteAppCreated, appCreated, noteAppJudged, appJudged, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, notedForm, noteAppCreated, appCreated, noteAppJudged, appJudged, changesApproved, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };

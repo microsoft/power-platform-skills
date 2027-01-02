@@ -8,7 +8,7 @@ const FINGERPRINT = /^[0-9a-f]{64}$/;
 const nonempty = (s) => typeof s === 'string' && s.trim().length > 0;
 
 // The records' logic over the workspace's files (`files`), the host's URL parser (`url`), its token scrub (`redact.text`: every text is scrubbed
-// before ANY store sees it, so every store keeps the same bytes) and its SHA-256 (`hash`, optional: hashing.js); scripts/host/page-ownership-records.js binds it to Node.
+// before ANY store sees it, so every store keeps the same bytes), its SHA-256 (`hash`, optional: hashing.js) and this user's own account (`account`, optional, below); scripts/host/page-ownership-records.js binds it to Node.
 function createPageOwnershipRecords(ports) {
   const { files, url: urls, redact } = ports;
   const sha256 = sha256Of(ports);
@@ -26,6 +26,28 @@ function createPageOwnershipRecords(ports) {
     // See https://url.spec.whatwg.org/#dom-url-origin
     return sha256(url.origin.toLowerCase());
   }
+
+  // THE SECOND PROOF. A workspace is shared, copied and restored, so a record in it says nothing about who wrote it, and a record can make a teardown delete a page or a
+  // build finish an app unasked. So what a build of THIS user makes on this machine is also noted in the user's private account, outside the workspace
+  // (`ports.account`: `keep(identity)`, `read(identity)`, and `expect()`, which makes ready for the first `keep` while the build goes on; scripts/host/made-here-account.js), and a record that is not there is answered with `unvouched: true`.
+  // What that means is the reader's to decide (engine/teardown/page-preview.js). A host with no account marks nothing. An account that cannot be written or read
+  // vouches for nothing and stops nothing.
+  // Read at each use: a host may hand its account in after these are made.
+  const identityOf = (fingerprint, app, id) => ({ environment: fingerprint, app: String(app || '').toLowerCase(), id: String(id || '').toLowerCase() });
+  function vouch(fingerprint, app, id) {
+    if (!ports.account) return;
+    const identity = identityOf(fingerprint, app, id);
+    try { ports.account.keep(identity); } catch { /* unvouched: a later teardown then asks for the other proof */ }
+  }
+  function vouched(fingerprint, app, id) {
+    try { return ports.account.read(identityOf(fingerprint, app, id)) !== null; } catch { return false; }
+  }
+  const marked = (r) => (ports.account && !vouched(r.environmentFingerprint, r.appUniqueName, r.pageId) ? { ...r, unvouched: true } : r);
+  // The app a build of this user is about to create, and whether one was (engine/build/apply-discovery.js).
+  const noteAppMade = (app, id, environment) => { try { vouch(environmentFingerprint(environment), app, id); } catch { /* no https origin: nothing to note it under */ } };
+  // A build that will make an app or a page says so as soon as it knows, so that the note before its create waits for nothing. It is no promise: without it the note makes its own way.
+  const expectNotes = () => { try { if (ports.account && ports.account.expect) ports.account.expect(); } catch { /* the note makes its own way */ } };
+  const appMadeHere = (app, id, environment) => !ports.account || vouched(environmentFingerprint(environment), app, id);
 
   function workspaceRoot(workspaceDir, create = false) {
     if (!workspaceDir) {
@@ -129,17 +151,18 @@ function createPageOwnershipRecords(ports) {
     for (const r of readAllRecords(workspaceDir)) {
       // A pending creation is intent, not ownership: it is not part of what a receipt proves, so it is not part of this state (readPendingCreations).
       if (r.kind === 'pending') continue;
-      if (r.environmentFingerprint === fingerprint && r.appUniqueName === app) state[r.kind].push(r);
+      if (r.environmentFingerprint === fingerprint && r.appUniqueName === app) state[r.kind].push(marked(r));
     }
     return state;
   }
 
-  function saveRecord(workspaceDir, kind, appUniqueName, key, pageId, name, environment, sourceSha256) {
+  function saveRecord(workspaceDir, kind, appUniqueName, key, pageId, name, environment, sourceSha256, ownWork = true) {
     if (!workspaceDir) throw new Error('a build workspace is required to persist local page ownership');
     const r = { schemaVersion: 2, kind, appUniqueName: String(appUniqueName || '').toLowerCase(), key: key || null, pageId: String(pageId || '').toLowerCase(), name, environmentFingerprint: environmentFingerprint(environment), ...(kind === 'pending' ? { sourceSha256 } : {}) };
     if (!validRecord(r)) throw new Error(kind === 'pending' ? 'a pending page creation needs an app unique name, page key, page GUID, the name sent and the SHA-256 of the source sent' : 'local page ownership record needs an app unique name, page key, page GUID and stored name');
     const root = workspaceRoot(workspaceDir, true);
     const file = recordName(r);
+    if (ownWork) vouch(r.environmentFingerprint, r.appUniqueName, r.pageId);
     let existing;
     try { existing = readRecord(root, file); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     if (existing) {
@@ -152,8 +175,9 @@ function createPageOwnershipRecords(ports) {
     return r;
   }
 
-  function recordPageCreation(workspaceDir, appUniqueName, key, pageId, name, environment) {
-    return saveRecord(workspaceDir, 'created', appUniqueName, key, pageId, name, environment);
+  // `ownWork: false`: a page adopted on the word of a record this user's account does not know, which adopting it does not change.
+  function recordPageCreation(workspaceDir, appUniqueName, key, pageId, name, environment, { ownWork = true } = {}) {
+    return saveRecord(workspaceDir, 'created', appUniqueName, key, pageId, name, environment, undefined, ownWork);
   }
 
   // Written BEFORE a page create is sent, durably, under the id the create will use, with the name and the source hash it sends. A create whose answer never arrives - and
@@ -191,7 +215,7 @@ function createPageOwnershipRecords(ports) {
       if (!pending.has(r.key)) pending.set(r.key, []);
       const entries = pending.get(r.key);
       let entry = entries.find((e) => e.pageId === r.pageId);
-      if (!entry) { entry = { pageId: r.pageId, sent: [] }; entries.push(entry); }
+      if (!entry) { entry = { pageId: r.pageId, sent: [], ...(marked(r).unvouched ? { unvouched: true } : {}) }; entries.push(entry); }
       entry.sent.push({ name: r.name, sourceSha256: r.sourceSha256, ...(r.final === true ? { final: true } : {}) });
     }
     // The files come back in the order of their hashed names: sorted, so what a message says does not depend on it.
@@ -267,7 +291,7 @@ function createPageOwnershipRecords(ports) {
     return { ok: false, reason: `unconsumed local page ownership records remain: ${remaining}. Preserve the workspace; resume teardown in the original app and environment. Teardown consumes a record when it deletes the page or confirms its absence. A record whose page you have confirmed gone may be deleted by hand, then re-run --clear-workspace. Do not relabel records to another environment.${pending}` };
   }
 
-  return { environmentFingerprint, workspaceRoot, readPageOwnership, recordPageCreation, recordPagePending, recordPageVerdict, readPendingCreations, completePendingCreations, recordPageTeardown, creationIds, completePageDeletions, checkPageOwnershipClearable };
+  return { noteAppMade, expectNotes, appMadeHere, environmentFingerprint, workspaceRoot, readPageOwnership, recordPageCreation, recordPagePending, recordPageVerdict, readPendingCreations, completePendingCreations, recordPageTeardown, creationIds, completePageDeletions, checkPageOwnershipClearable };
 }
 
 module.exports = { createPageOwnershipRecords, PREFIX };

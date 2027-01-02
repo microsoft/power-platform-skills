@@ -82,6 +82,23 @@ function wroteNothing(facts) {
   return outcome === 'adopted' || outcome === 'unchanged';
 }
 
+/**
+ * Whether a gate refused this push before anything of it was sent: its own mark on the error, or on one beneath it, says its scope had handed no write on
+ * (`sentBefore: 0`, engine/gates/refusal-count.js; an unknown count is null), and the facts name no write that committed and nothing the workspace failed to record.
+ */
+const GATE_REFUSAL = Symbol.for('power-platform-skills.gate-refusal');
+function refusedUnsent(value) {
+  const facts = pushFactsOf(value) || pushFactsOf(own(value, 'error'));
+  if (committedEffects(facts).length || notRecorded(facts)) return false;
+  for (const start of [value, own(value, 'error'), own(facts, 'error')]) {
+    for (const link of chain(start)) {
+      const mark = own(link, GATE_REFUSAL);
+      if (mark) return own(mark, 'sentBefore') === 0;
+    }
+  }
+  return false;
+}
+
 /** The mutations the facts say committed (a partial's `effects`, or what an unknown's `knownEffects` saw), as plain records. */
 function committedEffects(facts) {
   const list = own(facts, 'effects') || own(facts, 'knownEffects');
@@ -209,4 +226,4 @@ function noteFinalOutcome(root, { type, id, code, scope }) {
   list.push(Object.freeze({ type, id, code, scope: scope ? Object.freeze({ ...scope }) : null }));
 }
 
-module.exports = { pushFactsOf, neverResend, notRecorded, createdEvidence, wroteNothing, committedEffects, committedEffectWords, mayHaveWritten, writeReceiptOf, writeReceiptWords, reconciliationRequiredOf, unsettledEnrichmentOf, answerBeneath, finalOutcomesOf, noteFinalOutcome };
+module.exports = { refusedUnsent, pushFactsOf, neverResend, notRecorded, createdEvidence, wroteNothing, committedEffects, committedEffectWords, mayHaveWritten, writeReceiptOf, writeReceiptWords, reconciliationRequiredOf, unsettledEnrichmentOf, answerBeneath, finalOutcomesOf, noteFinalOutcome };

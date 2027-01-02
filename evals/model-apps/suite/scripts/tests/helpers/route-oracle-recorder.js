@@ -175,6 +175,11 @@ const callerOf = (fn) => (framesOf(fn, 1)[0] || { file: '' }).file;
 // does both, with no call of these.
 const PLATFORM_CODE = deepFreeze([
   { file: 'scripts/host/windows-folder-acl.js' },
+  // The private folder of this user (the account of what their builds made, host/made-here-account.js): a mode elsewhere, an access list on Windows, and there by
+  // whatever its parent hands down. What it leaves is in `home-left`.
+  { file: 'scripts/host/private-folder.js' },
+  // Made by a thread on Windows, and here elsewhere: what is written into it is recorded (host/made-here-account.js).
+  { file: 'scripts/host/private-account-folder.js' },
   { file: 'scripts/host/temp-workspace.js', functions: ['holdParent', 'releaseHold', 'protectNewParent', 'removeUnprotectedParent'] },
 ]);
 const PLATFORM_DEPTH = 12;
@@ -1680,19 +1685,20 @@ function childEnv(dirs, fakeAz, extra) {
   return env;
 }
 
-function spawnChild(args, { cwd, env, dirs }) {
+function spawnChild(args, { cwd, env, dirs, timeoutMs = RUN_LIMIT_MS }) {
   const { spawn } = require('node:child_process');
   const outFd = fs.openSync(dirs.stdout, 'w');
   const errFd = fs.openSync(dirs.stderr, 'w');
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', outFd, errFd], windowsHide: true });
-    const timer = setTimeout(() => child.kill('SIGKILL'), RUN_LIMIT_MS);
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = child.kill('SIGKILL'); }, timeoutMs);
     child.on('error', (error) => { clearTimeout(timer); reject(error); });
     child.on('close', (status, signal) => {
       clearTimeout(timer);
       fs.closeSync(outFd);
       fs.closeSync(errFd);
-      resolve({ status, signal });
+      resolve({ status, signal, timedOut });
     });
   });
 }
@@ -1785,7 +1791,7 @@ async function seedInputs({ scenarioModule, scenario, workDir, seed, pluginDir =
  * the build command line's child is given (buildRoutePreloads). `firstPreloads` are `--require`d BEFORE the recorder: an observer that must be
  * in place before the recorder itself loads a module of the plugin (helpers/publish-trace-preload.js).
  */
-async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], firstPreloads = [], deny = [], pluginDir = PLUGIN_DIR, evidence = false, supply = null, buildRoute, credentials = null }) {
+async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], firstPreloads = [], deny = [], pluginDir = PLUGIN_DIR, evidence = false, supply = null, buildRoute, credentials = null, timeoutMs = RUN_LIMIT_MS }) {
   const routePreloads = buildRoutePreloads(header.source.entry, buildRoute);
   const dirs = runFolders(workDir);
   writeInputs(dirs, header.inputs.files);
@@ -1823,19 +1829,26 @@ async function runEntry({ header, mode, workDir, scenarioModule, preloads = [], 
   fs.writeFileSync(dirs.config, JSON.stringify(config));
   const env = childEnv(dirs, fakeAz, { [CHILD_ENV]: dirs.config });
   const cwd = path.join(dirs.run, ...header.inputs.cwd.replace(/^<run>\/?/, '').split('/').filter(Boolean));
-  // The route preload is the last, outermost loader hook, so a passive witness among `preloads` still observes the selector itself.
-  const args = [...firstPreloads.flatMap((p) => ['--require', p]), '--require', recorder, ...[...preloads, ...routePreloads].flatMap((p) => ['--require', p]), entryFile(pluginDir, header.source.entry), ...header.inputs.argv];
-  const exit = await spawnChild(args, { cwd, env, dirs });
+  // The route preload is the last, outermost loader hook, so a passive witness among `preloads` still observes the selector itself. They are loaded by one file, in the run's main thread alone: a
+  // `--require` of Node goes to every thread of the process as well, where there is no recorder and a preload of it throws - which ends the thread before it began, and a build that starts one
+  // (host/private-account-folder.js) then waits for what never comes.
+  const loader = path.join(dirs.work, 'preloads.js');
+  const later = [...preloads, ...routePreloads].map((p) => path.resolve(p));
+  if (later.length) fs.writeFileSync(loader, `if (require('node:worker_threads').isMainThread) for (const file of ${JSON.stringify(later)}) require(file);\n`);
+  const args = [...firstPreloads.flatMap((p) => ['--require', p]), '--require', recorder, ...(later.length ? ['--require', loader] : []), entryFile(pluginDir, header.source.entry), ...header.inputs.argv];
+  const exit = await spawnChild(args, { cwd, env, dirs, timeoutMs });
   // The recorder opens the events file as the child starts, so a child with none died before that (a module that failed to load, or
   // a process Windows could not start): say how it ended and what it printed, not only that the file is missing.
   if (!fs.existsSync(dirs.events)) {
     const stderr = fs.existsSync(dirs.stderr) ? fs.readFileSync(dirs.stderr, 'utf8').slice(-2000) : '';
-    throw new Error(`the child wrote no events (status ${exit.status}, signal ${exit.signal}); its stderr: ${stderr || '(empty)'}`);
+    const ended = exit.timedOut ? `deadline ${timeoutMs} ms expired` : `status ${exit.status}, signal ${exit.signal}`;
+    throw new Error(`${header.scenario}: the child wrote no events (${ended}); its stderr: ${stderr || '(empty)'}`);
   }
   const events = fs.readFileSync(dirs.events, 'utf8').split('\n').filter(Boolean).flatMap((line) => {
     try { return [JSON.parse(line)]; } catch { return []; } // a line cut short by a kill is not an event
   });
   await waitForSpawned(events.filter((e) => e.ev === 'spawned').map((e) => e.pid));
+  if (exit.timedOut) throw new Error(`${header.scenario}: recorder deadline ${timeoutMs} ms expired after ${events.filter((e) => e.ev === 'send').length} sends`);
   // A sidecar line a kill cut short is no evidence; the comparison then finds that evidence missing.
   const sidecar = !evidence ? null : (fs.existsSync(config.evidence) ? fs.readFileSync(config.evidence, 'utf8') : '').split('\n').filter(Boolean).flatMap((line) => {
     try { return [JSON.parse(line)]; } catch { return []; }
@@ -2048,9 +2061,20 @@ function oracleLines(header, run, { ordinals = null, markPreimages = null } = {}
     lines.push({ ev: 'file', path: p, ...digestOf(bodyOf(fs.readFileSync(entry.abs)), { keep: 16384, normalize: n.text }) });
   }
   lines.push({ ev: 'temp-left', entries: listTree(run.dirs.temp).map((e) => n.path(e.abs)) });
-  lines.push({ ev: 'home-left', entries: listTree(run.dirs.home).map((e) => n.path(e.abs)) });
+  lines.push({ ev: 'home-left', entries: withoutPreparation(listTree(run.dirs.home)).map((e) => n.path(e.abs)) });
   const head = { ...header, completions };
   return `${JSON.stringify(head)}\n${lines.map((l) => JSON.stringify(l)).join('\n')}\n`;
+}
+
+// What a build makes ready on Windows alone, beside its requests, for notes it may never come to write: this user's private folder and an empty journal in it (host/private-account-folder.js). A run that was
+// stopped leaves it there; elsewhere nothing is made ready.
+function withoutPreparation(entries) {
+  const at = (e) => e.abs.split(path.sep).join('/');
+  const notes = (e) => /\/\.power-platform-skills(?:\/model-apps(?:\/|$)|$)/.test(at(e));
+  const left = entries.filter((e) => e.dir || !notes(e) || !/\/made-here\.\d+\.jsonl$/.test(at(e)) || fs.statSync(e.abs).size > 0);
+  // The Windows PowerShell that reads the folder's access list makes its own profile folders, now and then, under the home it is given: <home>/AppData and <home>/AppData/Roaming, both empty.
+  const profile = (e) => /\/AppData(?:\/Roaming)?$/.test(at(e));
+  return left.filter((e) => !e.dir || !(notes(e) || profile(e)) || left.some((f) => !f.dir && at(f).startsWith(`${at(e)}/`)));
 }
 
 // A readable line diff (longest common subsequence), `-` expected and `+` actual, with a line of context around each change.

@@ -90,7 +90,7 @@ const WRITER_PORTS = Object.freeze({
   makerSdk: Object.freeze(['load']),
   scratch: Object.freeze(['make', 'remove']),
   // Each store with the methods the writer calls on it (not every method its factory makes): a host's store may make more.
-  'stores.pageOwnership': Object.freeze(['readPageOwnership', 'recordPageCreation', 'recordPagePending', 'recordPageVerdict', 'readPendingCreations', 'completePendingCreations', 'creationIds']),
+  'stores.pageOwnership': Object.freeze(['readPageOwnership', 'recordPageCreation', 'recordPagePending', 'recordPageVerdict', 'readPendingCreations', 'completePendingCreations', 'creationIds', 'noteAppMade', 'expectNotes']),
   'stores.pagePublish': Object.freeze(['readPublishedPages', 'writePublishedPages', 'sameFileVersions']),
   'stores.webResources': Object.freeze(['openUnconfirmedWebResources']),
   'stores.dashboardCreations': Object.freeze(['openDashboardCreations']),
@@ -107,6 +107,9 @@ const WRITER_OPTIONAL_PORTS = Object.freeze({
   // open({ workspaceDir, environment, solution, app, solutionId?, create?, end? }) -> { note(table, { id, rows }), end(), read() }, or undefined where the workspace
   // keeps none and neither `create` nor `end` asks for one: the tables this app's first build made (engine/state/first-build-tables.js). A host without it asks.
   firstBuildTables: Object.freeze(['open']),
+  // open({ workspaceDir, environment, app }) -> what a build noted of its writes of forms that exist, until it published them (engine/state/form-writes.js). A host without it
+  // asks about a form its own stopped build left unpublished (engine/build/writer/unpublished-forms.js).
+  formWrites: Object.freeze(['open']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the

@@ -26,9 +26,26 @@ function folderName(root) {
  */
 function teardownRecords({ workspaceDir, clock }) {
   const root = path.resolve(workspaceDir);
-  const records = createNodeRecordReader({ root, clock, limits: recordStoreLimits(LOCAL_RECORD_LIMITS) }).port;
+  const records = vouching(createNodeRecordReader({ root, clock, limits: recordStoreLimits(LOCAL_RECORD_LIMITS) }).port);
   return { records, recordLimits: LOCAL_RECORD_LIMITS, recordFolder: folderName(root) };
 }
+
+// The port with each record this user's own account does not know handed on as `unvouched` (engine/state/page-ownership-records.js, THE SECOND PROOF). A record that is
+// no JSON object, or that already says so, is handed on as it is: the engine's reader judges it.
+function vouching(port) {
+  const read = async (name) => {
+    const answer = await port.read(name);
+    if (!answer || !answer.bytes) return answer;
+    let record;
+    try { record = JSON.parse(Buffer.from(answer.bytes).toString('utf8')); } catch { return answer; }
+    if (!record || typeof record !== 'object' || Array.isArray(record) || madeHere(record)) return answer;
+    return { ...answer, bytes: new Uint8Array(Buffer.from(JSON.stringify({ ...record, unvouched: true }))) };
+  };
+  return Object.freeze({ ...port, read });
+}
+const madeHere = ({ environmentFingerprint: environment, appUniqueName: app, pageId: id }) => {
+  try { return require('./made-here-account.js').read({ environment, app, id }) !== null; } catch { return false; }
+};
 
 /**
  * The page-ownership readers the engine's teardown apply hands the command line's runner (scripts/host/sdk-teardown.js

@@ -52,6 +52,7 @@ const {
   bindsUnchanged,
   pushIfChanged,
   pushRefusalText,
+  PRE_WRITE_CODES,
   pushChecked,
   commitPublication,
   normalizeGuid,
@@ -385,6 +386,8 @@ async function applyChartPlan(plan, sdk, ctx) {
     result.pendingPublish.push({ key: plan.key, scope: { type: 'chart', id, table: plan.intent.entity } });
     result.managedBindings.push(record());
   } else if (pushed.outcome === 'refused') {
+    // Refused by the service, as when somebody else changed the chart meanwhile (a 412): their change is saved, and a publish of the table would put it live. Recorded (withheld).
+    if (!PRE_WRITE_CODES.has(pushed.code)) result.pendingPublish.push({ key: plan.key, scope: { type: 'chart', id, table: plan.intent.entity } });
     result.refused.push(rejected(pushRefusalText(pushed, 'the chart edit'), pushed.rules || []));
   } else {
     // The write may have been stored: recorded (withheld) for the publication barrier.

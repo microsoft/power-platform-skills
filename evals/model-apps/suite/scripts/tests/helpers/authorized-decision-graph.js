@@ -10,7 +10,7 @@
 // the decision are the plugin's own code, loaded afresh. Nothing in the plugin can reach this: it adds no export, option, environment
 // variable or seam, and it changes only this process's module cache, only while a body runs, and puts back exactly what was there.
 // A test of the stock routes, of the unauthorized outcome, or of the architecture loads the plugin as it is and never comes here
-// (pinned by scripts/tests/write-authority-graph.test.js).
+// (pinned by scripts/tests/architecture/write-authority-graph.test.js).
 const path = require('node:path');
 const { PLUGIN_ROOT, TESTS_ROOT } = require('./plugin-root.js');
 

@@ -12,7 +12,7 @@ const { hasConfigurationDefinitions } = require('../../contract/configuration-ar
 const { provisionFieldSecurityProfiles } = require('./field-security-steps.js');
 const { settleHaltDebts } = require('./halt-debts.js');
 const { takePorts } = require('../../support/required-ports.js');
-const { columnsMade } = require('../../transport/write-outcome.js');
+const { appJudged, columnsMade } = require('../../transport/write-outcome.js');
 const { securityPhase } = require('./security.js');
 // A session's own place for what a build does with a write of it that was refused (transport/sdk-session.js REFUSED_WRITES; registered, so nothing is loaded for it).
 const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes');
@@ -38,6 +38,7 @@ const { configurationPhase, dataModelPhase } = require('./data-model.js');
 // does asynchronous work returns its promise. `phase` is the phase whose work the step is (null for a statement between phases).
 const step = (id, phase, run) => Object.freeze({ id, phase, run });
 const BUILD_STEPS = Object.freeze([
+  step('unpublished-work', null, unpublishedWorkStep),
   step('solution', 'solution', solutionStep),
   step('solution-version', 'solution', solutionVersionStep),
   step('fresh-table-reads', null, freshTableReadsStep),
@@ -48,6 +49,7 @@ const BUILD_STEPS = Object.freeze([
   step('sample-data', 'sample-data', sampleDataStep),
   step('web-resources', 'web-resources', webResourcesStep),
   step('form-order-spec', null, formOrderSpecStep),
+  step('exact-main-forms', null, exactMainFormsStep),
   step('recover-undeclared', 'views', recoverUndeclaredStep),
   step('views', 'views', viewsStep),
   step('quick-find', 'views', quickFindStep),
@@ -94,13 +96,33 @@ async function driveBuildSteps(steps, callInputs, attemptState) {
   } finally {
     // A write the session sends once the steps are over is not judged by what this build made.
     if (attemptState.endRefusals) attemptState.endRefusals();
+    if (attemptState.endFormNotes) attemptState.endFormNotes();
   }
+}
+
+// The tables this BUILD created: the caller's set when it retries the whole build (build-model-app.js), so an attempt that finds a table an earlier one created still knows it is that build's; else this run's own.
+const createdByBuild = (opts) => (opts.createdTables instanceof Set ? opts.createdTables : new Set());
+
+// 0. What somebody saved and did not publish, and this run would put live, is looked for before anything is written (others-work.js), and what the run writes on a form that exists is noted from here on, so
+// that a later run knows it again.
+function unpublishedWorkStep(callInputs, attemptState) {
+  const { opts, apply } = callInputs;
+  if (!apply || typeof opts.whoAmI !== 'function') return undefined;
+  attemptState.createdTables = createdByBuild(opts);
+  const look = attemptState.lookForOthers = require('./others-work.js').createOthersLook(callInputs, attemptState);
+  const slots = [callInputs.sdk, callInputs.provision].map((session) => session && session[REFUSED_WRITES]).filter(Boolean);
+  for (const slot of slots) slot.formNotes = look.notes;
+  attemptState.endFormNotes = () => { for (const slot of slots) if (slot.formNotes === look.notes) slot.formNotes = null; };
+  return look.first();
 }
 
 // 1. Solution (idempotent; header-less provisioning client).
 function solutionStep(callInputs, attemptState) {
-  const { sdk, provision, has } = callInputs;
+  const { sdk, provision, has, apply, opts } = callInputs;
   const { sol, runner } = attemptState;
+  // The app this run will make - the guard read that there is none - is noted for this user before its create is sent (state/page-ownership-records.js). That is made ready from here on, beside the requests.
+  const judged = apply && opts.env && has('app-shell') ? appJudged(opts.createdTables) : null;
+  if (judged && !judged.id) callInputs.ports.stores.pageOwnership.expectNotes();
   // The provisioner is the host's (engine/ports/writer.js WRITER_DEFAULTS provisioning), read only when the step does work.
   // Taken by name: `provisioning` is a defaults group, not an SDK handle, and the SDK surface scan (sdk-surface-contract.test.js)
   // reads any `*provision*.method(` receiver as one. The supplier is a bare function, so no receiver is lost.
@@ -128,8 +150,7 @@ function solutionVersionStep(callInputs, attemptState) {
 // steps and before the data model, where they always were.
 function freshTableReadsStep(callInputs, attemptState) {
   const { opts } = callInputs;
-  // The tables this BUILD created: the caller's set when it retries the whole build (build-model-app.js), so an attempt that finds a table an earlier one created still knows it is that build's; else this run's own.
-  attemptState.createdTables = opts.createdTables instanceof Set ? opts.createdTables : new Set();
+  attemptState.createdTables = attemptState.createdTables || createdByBuild(opts);
   // #796: a READ of a table this invocation created can meet the table's metadata-cache lag for a while after the create, e.g.
   //   HTTP 400 {"error":{"code":"0x80041102","message":"The entity with a name = 'contoso_task' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 9495075 and timestamp 9495075"}}
   // Such a read's failure is marked with its table (markFreshTable) and the read is made again WHERE IT FAILED, through the caller's
@@ -205,6 +226,13 @@ function formOrderSpecStep(callInputs, attemptState) {
   const { spec } = callInputs;
   attemptState.orderSpec = formOrderSpecOf(spec);
   return undefined;
+}
+
+// 3y. A changed-only run of an app whose Main forms are the spec's exactly is told which app and which forms before it writes any.
+function exactMainFormsStep(callInputs, attemptState) {
+  const { spec, opts, apply } = callInputs;
+  const fast = apply && opts.changedOnly && opts.changedOnly.fastApply ? opts.changedOnly.resolvedAppId : null;
+  if (fast && spec.app && spec.app.mainFormsOnUpdate === 'exact') attemptState.appPublication.expectExact(fast, { name: spec.app.name, mainFormsByTable: attemptState.resolvedMainForms });
 }
 
 // 3z. The recovery of undeclared views and charts a stable build changed, before any view or chart of this spec is planned.

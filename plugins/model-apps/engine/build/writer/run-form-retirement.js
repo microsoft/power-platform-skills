@@ -200,7 +200,8 @@ function setupFormRetirement(run) {
   // Every table publication of the build below goes through this (createTablePublication), so the commandStates observer hears of each.
   // `createdTables`, read when a publish stops the build owed (publication.js owedPublishHalt): the invocation's set, which the data model steps put on
   // the attempt's state after this (steps.js freshTableReadsStep).
-  const tablePublication = createTablePublication({ observer: owed.commandStateObserver, provision, runner, concurrency, managedTables, warn: opts.warn, createdTables: () => (run.attemptState && run.attemptState.createdTables) || opts.createdTables });
+  const tablePublication = createTablePublication({ observer: owed.commandStateObserver, provision, runner, concurrency, managedTables, warn: opts.warn, createdTables: () => (run.attemptState && run.attemptState.createdTables) || opts.createdTables,
+    look: (tables) => { const { lookForOthers } = run.attemptState || {}; return lookForOthers && lookForOthers(tables, 'publish'); } });
   run.tablePublication = tablePublication;
 }
 

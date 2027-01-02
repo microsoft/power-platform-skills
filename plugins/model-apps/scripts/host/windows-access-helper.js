@@ -32,8 +32,11 @@
 //             request, while the helper starts, while a request is blocked - and wait for the program to go). Neither the thread nor its port keeps the process from ending.
 // Where Windows PowerShell cannot be started, is blocked, or restricts its language, no request has an answer: that is the stated limit of host/private-folder.js.
 const path = require('node:path');
+// The bounds below are counted on the process's own clock, which only runs forward: this thread sleeps while it waits, and the computer's clock can be set back meanwhile.
+const { performance } = require('node:perf_hooks');
 
 const START_TIMEOUT_MS = 30 * 1000;
+const BEGIN_TIMEOUT_MS = 3 * 1000;
 const REQUEST_TIMEOUT_MS = 20 * 1000;
 // How long a wait stays unsaid. A caller waits with the whole thread, so nothing else can say that the command is still at work.
 const NOTICE_MS = 5 * 1000;
@@ -81,7 +84,7 @@ function decoded(value) {
 }
 
 // The bounds and the program, as one object - so that the tests of the bounds can have a start that never comes and an answer that is none.
-const limits = { startMs: START_TIMEOUT_MS, requestMs: REQUEST_TIMEOUT_MS, lineBytes: LINE_BYTES, queued: QUEUED_MESSAGES, endMs: END_WAIT_MS, noticeMs: NOTICE_MS, script: SCRIPT };
+const limits = { beginMs: BEGIN_TIMEOUT_MS, startMs: START_TIMEOUT_MS, requestMs: REQUEST_TIMEOUT_MS, lineBytes: LINE_BYTES, queued: QUEUED_MESSAGES, endMs: END_WAIT_MS, noticeMs: NOTICE_MS, script: SCRIPT };
 
 let helper = null;
 let requests = 0;
@@ -106,7 +109,7 @@ let noticed = false;
 // count of them), and the last message of a helper - that its program has ended - is remembered.
 function next(started, ms) {
   const { receiveMessageOnPort } = require('node:worker_threads');
-  const until = Date.now() + ms;
+  const until = performance.now() + ms;
   for (;;) {
     const got = receiveMessageOnPort(started.port);
     if (got) {
@@ -114,7 +117,7 @@ function next(started, ms) {
       if (got.message && got.message.ended !== undefined) started.over = true;
       return got.message;
     }
-    const now = Date.now();
+    const now = performance.now();
     const left = until - now;
     if (left <= 0) return null;
     if (!noticed && now >= noticeAt) {
@@ -139,8 +142,8 @@ function end(started = helper) {
     } catch {
       // The port has gone, and the thread with it.
     }
-    const until = Date.now() + limits.endMs;
-    while (!started.over && Date.now() < until) next(started, until - Date.now());
+    const until = performance.now() + limits.endMs;
+    while (!started.over && performance.now() < until) next(started, until - performance.now());
   }
   started.port.close();
   started.worker.terminate().catch(() => {});
@@ -160,12 +163,24 @@ function endWithoutAnswer(started) {
   return null;
 }
 
+// A thread of this process ended before it began (`doubted`; host/private-account-folder.js saw it): the next one here is given BEGIN_TIMEOUT_MS to begin, which costs it milliseconds. One that begins
+// ends the doubt. One that does not is the proof for this module (`threadless`): no other is started, and a request is answered as where none can be had.
+let doubted = false;
+let threadless = false;
+function threadEnded() { doubted = true; }
+function begins(started) {
+  const until = performance.now() + limits.beginMs;
+  for (let left = limits.beginMs; Atomics.load(started.signal, 3) !== 1 && left > 0; left = until - performance.now()) Atomics.wait(started.signal, 3, 0, left);
+  return Atomics.load(started.signal, 3) === 1;
+}
+
 function start(env) {
   const { Worker, MessageChannel } = require('node:worker_threads');
   const { port1, port2 } = new MessageChannel();
-  const shared = new SharedArrayBuffer(12);
+  const shared = new SharedArrayBuffer(16);
   let worker;
   try {
+    if (threadless) throw new Error('no thread');
     worker = new Worker(path.join(__dirname, 'windows-access-helper-worker.js'), { workerData: { port: port2, signal: shared, env: { ...env }, script: limits.script, lineBytes: limits.lineBytes, queued: limits.queued }, transferList: [port2] });
   } catch {
     // No thread can be had: there is no helper, which the caller takes as it takes a program that cannot be started.
@@ -178,11 +193,22 @@ function start(env) {
   worker.unref();
   worker.on('error', () => {});
   const started = { worker, port: port1, signal: new Int32Array(shared), pid: null, over: false, ended: false };
+  if (doubted) {
+    threadless = !begins(started);
+    doubted = false;
+    if (threadless) {
+      failure = 'unavailable';
+      phase = 'startup';
+      started.worker.terminate().catch(() => {});
+      port1.close();
+      return null;
+    }
+  }
   // One bound for the whole start: the program started, and its `ready`.
-  const until = Date.now() + limits.startMs;
+  const until = performance.now() + limits.startMs;
   const first = next(started, limits.startMs);
   started.pid = first && Number.isInteger(first.pid) ? first.pid : null;
-  const ready = started.pid === null ? null : next(started, Math.max(0, until - Date.now()));
+  const ready = started.pid === null ? null : next(started, Math.max(0, until - performance.now()));
   if (overflowed(started)) throw overflow(started);
   if (!ready || ready.line !== 'ready') {
     // No message at all within the bound is a time-out; a first message with no process number is a program that could not be started, which ends the thread's messages (`{ ended }`).
@@ -201,7 +227,7 @@ function start(env) {
 function ask(verb, values, count, env = process.env) {
   failure = null;
   phase = null;
-  noticeAt = Date.now() + limits.noticeMs;
+  noticeAt = performance.now() + limits.noticeMs;
   // What the helper said that no request asked for - that its program has exited - is the end of that helper: the request is made of a new one.
   if (helper && overflowed(helper)) throw overflow(helper);
   if (helper && next(helper, 0) !== null) endWithoutAnswer(helper);
@@ -255,4 +281,4 @@ function spell(list, env) {
 
 // `pid` (a number to look for, never one to signal), `queued` (the messages waiting to be taken), `end` and `limits` are for the tests of the bounds; `failure` is why the last request had no
 // answer and `phase` where it ended (`startup` or `request`): fixed words only, never what the program printed.
-module.exports = { read, replace, spell, end, failure: () => failure, phase: () => phase, pid: () => (helper ? helper.pid : null), queued: () => (helper ? Atomics.load(helper.signal, 1) : 0), limits };
+module.exports = { read, replace, spell, end, threadEnded, failure: () => failure, phase: () => phase, pid: () => (helper ? helper.pid : null), queued: () => (helper ? Atomics.load(helper.signal, 1) : 0), limits };

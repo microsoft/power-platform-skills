@@ -22,13 +22,10 @@ const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(v
 const { canonicalJson, normalizeGuid } = require('../../contract/canonical.js');
 const { sha256 } = require('../../support/hash.js');
 const { readOnlyHttpClient } = require('../../support/readonly-operations.js');
-const { createMemoryStorage } = require('../../support/memory-storage.js');
-const { disposeSdk } = require('../../transport/sdk-lifetime.js');
+const { withMemorySdk } = require('../../transport/memory-sdk.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
-// Far above one view's artifact and metadata, far below what a process would notice.
-const LIMITS = Object.freeze({ maxBytes: 8 * 1024 * 1024, maxEntries: 4096 });
 const ELIGIBLE = 'PREVIEW_CREATE_ADOPTION_ELIGIBLE';
 
 // The preview proves a create's id taken by reading it by key from the collection:
@@ -71,19 +68,16 @@ async function proveViewCreate(args) {
   if (!client || typeof client.get !== 'function') return 'the build has no client to read that ID with';
   const { createMakerSdk } = ports.makerSdk.load();
   const ro = readOnlyHttpClient(savedLayerProbe(client, id));
-  let sdk = null;
   try {
-    sdk = createMakerSdk({ workspaceStorage: createMemoryStorage(LIMITS), instanceUrl: env, httpClient: ro.client, createRecovery: 'adoptExact', ...(language ? { languageCode: language } : {}) });
-    await sdk.initWorkspace();
-    const made = await sdk.createArtifact('view', { ...def, id });
-    if (!made || normalizeGuid(made.id) !== id || sha256(canonicalJson(made)) !== draftSha256) return 'the view definition no longer drafts the view that run sent';
-    const why = judged(await familiesOf(sdk).session.previewPush('view', id), id);
-    if (!why && ro.stats.refusedWrites) return 'a check attempted a write';
-    return why;
+    return await withMemorySdk(createMakerSdk, { instanceUrl: env, httpClient: ro.client, createRecovery: 'adoptExact', language }, async (sdk) => {
+      const made = await sdk.createArtifact('view', { ...def, id });
+      if (!made || normalizeGuid(made.id) !== id || sha256(canonicalJson(made)) !== draftSha256) return 'the view definition no longer drafts the view that run sent';
+      const why = judged(await familiesOf(sdk).session.previewPush('view', id), id);
+      if (!why && ro.stats.refusedWrites) return 'a check attempted a write';
+      return why;
+    });
   } catch (error) {
     return `the read of that ID failed (${(error && error.message) || error})`;
-  } finally {
-    if (sdk) disposeSdk(sdk);
   }
 }
 

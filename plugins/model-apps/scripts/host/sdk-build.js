@@ -90,6 +90,7 @@ const appOperationLease = require('./app-operation-lease.js');
 // Loaded with the facade, as the parts that read them used to load them: a plan makes the writer ports, and a store first loaded there would be
 // one more module the operation runs (op-closure.test.js).
 const pageOwnershipRecords = require('./page-ownership-records.js');
+pageOwnershipRecords.useAccount(() => require('./made-here-account.js'));
 const pagePublishRecords = require('./page-publish-records.js');
 const webResourceRecords = require('./web-resource-records.js');
 const dashboardCreationRecords = require('./dashboard-creation-records.js');
@@ -221,6 +222,7 @@ function nodeWriterPorts() {
       }
       return require('../../engine/state/first-build-tables.js').openFirstBuildTables({ ...node, account: require('./first-build-account.js') }, opts);
     } }),
+    formWrites: Object.freeze({ open: (opts) => require('../../engine/state/form-writes.js').openFormWrites(node, opts) }),
     // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),

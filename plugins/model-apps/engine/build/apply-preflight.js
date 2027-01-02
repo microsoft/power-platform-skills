@@ -39,8 +39,8 @@ async function destructivePreflight(spec, opts, deps, held, found) {
     try {
       // On an apply this is the only discovery, in an attempt lease: the command holds no provision SDK there (host/engine-build-deps.js).
       state = deps.discoverOpDiffState
-        ? await deps.discoverOpDiffState(spec, deps.provisionSdk)
-        : await discoverOpDiffState(spec, deps.provisionSdk);
+        ? await deps.discoverOpDiffState(spec, deps.provisionSdk, opts.env)
+        : await discoverOpDiffState(spec, deps.provisionSdk, opts.env);
     } catch (err) { discoveryError = err; }
     // Fail-closed: a discovery failure means we CANNOT verify the apply is non-destructive (a transient
     // 429/timeout/auth error mid-read leaves `state` unknown). Refuse to write - UNLESS the user already
@@ -68,7 +68,7 @@ async function destructivePreflight(spec, opts, deps, held, found) {
       //     human to see a warning and Ctrl-C (design section 11). Interactively we preserve today's behavior:
       //     warn + proceed to UPDATE the existing app.
       if (col.appExists || col.solutionExists) {
-        const which = [col.appExists ? `app '${col.appUnique}'${col.changed ? ` (created by this build and not finished; since then ${col.changed.changes.join(', ')})` : ''}` : null, col.solutionExists ? `solution '${col.solutionName}'` : null].filter(Boolean).join(' and ');
+        const which = [col.appExists ? `app '${col.appUnique}'${col.changed ? ` (${col.changed.notMadeHere ? 'begun by a build this user has no record of on this machine,' : 'created by this build'} and not finished${col.changed.changes.length ? `; since then ${col.changed.changes.join(', ')}` : ''})` : ''}` : null, col.solutionExists ? `solution '${col.solutionName}'` : null].filter(Boolean).join(' and ');
         if (col.appExists && nonInteractive && !allowDestructive) {
           const msg = `${which} already exist(s) and this is a non-interactive run \u2014 refusing to overwrite an existing app. Re-run with --allow-destructive to authorize updating it, which also makes its unpublished edits live, or give the spec another unused app.uniqueName, which leaves this app where it is.`;
           log(`\n\u2717 ${msg}`);

@@ -10,6 +10,7 @@
     "GET /api/data/v9.2/EntityDefinitions?$select=LogicalName%2CPrivileges",
     "GET /api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20%27ContosoKitchen%27&$top=1",
     "GET /api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20%27contoso_memoryreview%27&$top=1",
+    "GET /api/data/v9.0/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,type,objecttypecode&$filter=componentstate%20eq%201",
     "GET /api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20%27ContosoKitchen%27&$top=1",
     "GET /api/data/v9.0/publishers?$select=publisherid&$filter=customizationprefix%20eq%20%27contoso%27&$top=1",
     "POST /api/data/v9.0/publishers",

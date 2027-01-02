@@ -303,4 +303,10 @@ function chartDef(spec, ch) {  const entityLogical = ch.entity.toLowerCase();
     categories: [{ attribute: String(ch.groupBy).toLowerCase() }], presentation: { showLegend: true, title: ch.name } };
 }
 
-module.exports = { artifactIdentityQuery, chartDef, appliedFormDescription, defaultViewStop, existingViewLabelNote, formDescriptionChange, preflightViewLabels, resolveViewLabelsOrHalt, subgridLabel, subgridViewId, viewLabelReaders, viewReconcileEdits };
+// The one edit the build makes to a plain chart that is there (charts.js): the spec's description, where it has one and the chart another. Else nothing.
+function chartDescriptionEdit(current, def) {
+  const wanted = typeof def.description === 'string' ? def.description.trim() : '';
+  return wanted && String((current || {}).description || '') !== wanted ? { description: wanted } : null;
+}
+
+module.exports = { artifactIdentityQuery, chartDef, chartDescriptionEdit, appliedFormDescription, defaultViewStop, existingViewLabelNote, formDescriptionChange, preflightViewLabels, resolveViewLabelsOrHalt, subgridLabel, subgridViewId, viewLabelReaders, viewReconcileEdits };

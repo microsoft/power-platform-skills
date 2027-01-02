@@ -4,18 +4,11 @@
 // kept outside it, in the user's private folder where the records of a create that did not finish are (create-intent-store.js: its place, its
 // lock-down and its exclusive writes). Each record is made once and never changed or removed.
 const fs = require('node:fs');
-const path = require('node:path');
-const { configRoot } = require('./config-root.js');
+const privateAccounts = require('./private-account-folder.js'); // the folder, made and locked down once for this process; every file made in it is checked against it
 // Loaded for a build that has something to record or look up: the last step of every other build asks only `any`.
 const store = () => require('./create-intent-store.js');
 
 const KIND = 'first-build';
-// The folder is locked down once for each config root of this process; every file made in it is checked against it.
-const folders = new Map();
-function folderOf(dir) {
-  if (!folders.has(dir)) folders.set(dir, store().privateFolder(dir));
-  return folders.get(dir).folder;
-}
 
 /** The record of `identity`, or null when there is none. Throws when that is not known. */
 function read(identity) {
@@ -29,12 +22,14 @@ function read(identity) {
 function keep(identity, record) {
   if (read(identity)) return;
   const file = store().recordPath(KIND, identity);
-  const folder = folderOf(path.dirname(file));
+  const folder = privateAccounts.folder().folder;
   const made = folder ? store().storeIn(folder, file).store.create(record).state : 'unrecorded';
   if (made !== 'created' && !read(identity)) throw new Error('the record could not be made');
 }
 
-/** Whether this user has any such record here: a build that ends none of them makes no folder. */
-const any = () => fs.existsSync(path.join(configRoot(), 'model-apps', KIND));
+/** Whether this user has any such record here (the folder holds the journals of made-here-account.js too): a build that ends none of them makes none. */
+function any() {
+  try { return fs.readdirSync(privateAccounts.folderPath()).some((name) => name.endsWith('.json')); } catch { return false; }
+}
 
 module.exports = { read, keep, any };
