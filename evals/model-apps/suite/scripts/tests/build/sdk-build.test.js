@@ -2161,6 +2161,45 @@ test('with --publish, a reconciled table the envelope refuses but its own publis
   assertReconciledPublishedBeforeApp(calls);
 });
 
+test('without --publish, a table whose own publish is refused is sent again before the app; refused again it stops the build there, and a run that writes no app ends unfinished on it', async () => {
+  const run = async (refusals, phases) => {
+    let n = 0;
+    const { sdk, calls } = publishingSdk({ outcome: (type, id) => (type === 'form' && (n += 1) <= refusals ? refusedPublish(type, id) : null) });
+    const halt = await runSdkBuild(makeSpec(), { sdk, apply: true, publish: false, phases, genpageCli: noPages, warn: () => {} }).then(() => null, (e) => e);
+    return { code: halt && halt.code, message: halt && halt.message, app: firstAppWrite(calls) !== -1, sent: publishesIn(calls).filter((p) => p === 'form form-existing').length };
+  };
+  const { sent } = await run(0, RECONCILE_PHASES);
+  const noApp = RECONCILE_PHASES.filter((p) => p !== 'app-shell' && p !== 'pages');
+  for (const phases of [RECONCILE_PHASES, noApp]) {
+    const once = await run(sent, phases);
+    assert.deepEqual([once.code, once.sent, once.app], [null, sent + 1, phases !== noApp], once.message);
+  }
+  const stopped = await run(Infinity, RECONCILE_PHASES);
+  assert.deepEqual([stopped.code, stopped.sent, stopped.app], ['reconciled-publish-failed', sent + 1, false], stopped.message);
+  const unfinished = await run(Infinity, noApp);
+  assert.deepEqual([unfinished.code, unfinished.sent], ['TABLE_PUBLISH_REFUSED', sent + 1], unfinished.message);
+  assert.match(unfinished.message, /its publish was refused \(.*HTTP 400.*\), so these changes are saved and not published: form Customer\. Once the cause is cleared, run the same command again\./);
+});
+
+test('without --publish, a publish sent before a refused one was owed does not pay it: two reconciles of one table run beside each other', async () => {
+  const { sdk, calls } = publishingSdk({});
+  const spec = makeSpec();
+  spec.views.push({ ...spec.views[0], name: 'Second view of the table' });
+  const publish = sdk.publishArtifact;
+  let refused;
+  const secondRefused = new Promise((resolve) => { refused = resolve; });
+  let views = 0;
+  sdk.publishArtifact = async (type, id) => {
+    if (type !== 'view' || (views += 1) > 2) return publish(type, id);
+    calls.push({ name: 'publishArtifact', args: [type, id] });
+    if (views === 2) { setImmediate(() => setImmediate(refused)); return refusedPublish(type, id); }
+    await secondRefused; // accepted, and answered only after the other one was refused
+    return { type, id, shipped: true, publish: { kind: 'verified' } };
+  };
+  await runSdkBuild(spec, { sdk, apply: true, publish: false, phases: ['views', 'app-shell'], concurrency: 4, warn: () => {} });
+  assert.deepEqual(publishesIn(calls.slice(0, firstAppWrite(calls))), ['view view-existing', 'view view-existing', 'view view-existing'], 'sent again before the app');
+});
+
 // The runner wraps the halt once more, and the CLI's retry check reads a status only on the halt it is given and on that
 // halt's cause: the refusal's status must reach it, or a publish rolled back as a deadlock victim is never re-run. A publish answered
 // 503, or a 429 with no proof that nothing was sent before it, may have run: the build stops with it owed and is never run again,

@@ -228,6 +228,64 @@ test('a refused publish whose changes a later publish made live ends the build a
   }
 });
 
+// --- a build without --publish ----------------------------------------------------------------------------------------------------
+// It has no publish phase: each view and form publishes its table as it is saved, and the app is published after them. Measured live: an app published after a form was saved and before the
+// form's table was leaves the form's new labels at the old text for good, whatever is published later. So a table refused here stops the build before the app, as it does with --publish.
+const PLAIN = { publish: false };
+const withoutIcon = () => { const spec = kitchenSinkSpec(); delete spec.entities[0].vectorIcon; delete spec.forms[0].securityRoles; return spec; }; // the icon's own publish stops by itself, and the roles of a form are saved after the last publish
+const renamed = () => { const spec = withoutIcon(); spec.forms[0].description = 'The project record, renamed.'; return spec; };
+const WRITES_APP = /^(PATCH|POST) \/(appmodules|sitemaps|AddAppComponents)/;
+const formsNotLive = (org) => org.unpublished().filter((row) => row.startsWith('systemforms '));
+const publishesApp = (r) => r.published.some((names) => !names.length);
+const ofTable = (r, table) => r.published.filter((names) => names.includes(table)).length;
+const NO = json(400, { error: { code: '0x80040220', message: 'The publish was refused (test)' } });
+// `refuse(n)`: whether the n-th publish that names the project table, counted from 1 in each build, is refused.
+async function refusing() {
+  const state = { refuse: () => false, n: 0 };
+  const made = await world((req) => (req.method === 'POST' && pathOf(req) === '/PublishXml' && entitiesOf(req).includes('contoso_project') && state.refuse(state.n += 1) ? NO : null));
+  return { org: made.org, build: (spec, refuse = () => false) => { Object.assign(state, { refuse, n: 0 }); return made.build(spec, PLAIN); } };
+}
+
+test('without --publish: a table whose publish is refused stops the build before the app is written, it says so, and the same command then makes the change live', LIMIT, async () => {
+  const { org, build } = await refusing();
+  assert.equal((await build(withoutIcon())).result.ok, true);
+  const healthy = await build(withoutIcon());
+  const stopped = await build(renamed(), () => true);
+  assert.deepEqual([stopped.result.ok, stopped.result.code], [false, 'reconciled-publish-failed'], stopped.message);
+  assert.match(stopped.message, /publish .*form Project\b.* FAILED before the app was written: .*The changes are saved\. Once the cause is cleared, run the same command again: it publishes these tables first, and then the app\./);
+  assert.deepEqual([publishesApp(stopped), stopped.sent.filter((line) => WRITES_APP.test(line))], [false, []]);
+  assert.ok(formsNotLive(org).includes('systemforms Project'));
+  const again = await build(renamed());
+  assert.equal(again.result.ok, true, again.message);
+  assert.ok(again.published.findLastIndex((names) => names.includes('contoso_project')) < again.published.findIndex((names) => !names.length), 'the table, then the app');
+  assert.deepEqual(formsNotLive(org), []);
+  assert.equal(ofTable(again, 'contoso_project'), ofTable(healthy, 'contoso_project'), 'and it sends what a healthy build sends');
+});
+
+test('without --publish: the first build stops so too, before it creates the app, and the same command finishes it', LIMIT, async () => {
+  const { org, build } = await refusing();
+  const stopped = await build(withoutIcon(), () => true);
+  assert.equal(stopped.result.code, 'reconciled-publish-failed', stopped.message);
+  assert.deepEqual(stopped.sent.filter((line) => WRITES_APP.test(line)), []);
+  const again = await build(withoutIcon());
+  assert.equal(again.result.ok, true, again.message);
+  assert.deepEqual(formsNotLive(org), []);
+});
+
+test('without --publish: a table refused once is paid by its next publish, and sent again before the app only when none came', LIMIT, async () => {
+  const { org, build } = await refusing();
+  await build(withoutIcon());
+  const count = ofTable(await build(withoutIcon()), 'contoso_project');
+  assert.ok(count > 1);
+  for (const [refused, sent] of [[1, count], [count, count + 1]]) {
+    const r = await build(renamed(), (n) => n === refused);
+    assert.equal(r.result.ok, true, r.message);
+    assert.equal(ofTable(r, 'contoso_project'), sent, `refused at ${refused} of ${count}`);
+    assert.ok(publishesApp(r));
+    assert.deepEqual(formsNotLive(org), []);
+  }
+});
+
 // --- a write whose answer never came ---------------------------------------------------------------------------------------------
 const lost = () => { throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); };
 test('a row counts as written from the moment its write is handed over, and is taken out only when Dataverse clearly refused it and no other write of the run put it there', async () => {

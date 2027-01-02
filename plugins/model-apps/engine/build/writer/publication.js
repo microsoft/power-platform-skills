@@ -457,7 +457,7 @@ function reconciledPublishHalt(failed, { checked = false } = {}) {
   const final = errors.some((error) => retryPolicyFor(error) === RETRY.NEVER);
   const status = errors.map((error) => error && (error.statusCode || error.status)).find(isTransientStatus);
   const words = errors.map((error) => (error && typeof error === 'object' ? judgeFailure(error).text : '')).filter(Boolean).join('; ');
-  return new BuildHalt(`publish ${names} FAILED before the app was written: ${detail} \u2014 the build stopped there, because the app's publish would leave the labels saved on these tables unpublished for good. The changes are saved; re-run the build once the cause is cleared.`, {
+  return new BuildHalt(`publish ${names} FAILED before the app was written: ${detail} \u2014 the build stopped there, because the app's publish would leave the labels saved on these tables unpublished for good. The changes are saved. ${require('../../support/publication-withheld-text.js').RUN_AGAIN}: it publishes these tables first, and then the app.`, {
     phase: 'app-shell', code: 'reconciled-publish-failed', recoverable: true, cause: errors[0], retry: final ? RETRY.NEVER : RETRY.SERVICE, retryText: words, ...(status ? { statusCode: status } : {}),
   });
 }

@@ -731,9 +731,9 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   exposes no created-model id to this caller, so same-name AI models are reported and kept.
   Emits `[n/total]` events the orchestrator narrates + a `BuildHalt` it gates on. Dry-run by
   default; `--apply` writes, `--sample-data` / `--publish` opt-in (`--publish` gates the final *bulk*
-  publish; without it the edit/finalize paths — reconciling an existing form/view, form events,
-  quick-views, existing-app sitemap, page finalize — still publish their one artifact so the change
-  takes effect, and with or without it the lookup-label repair publishes the tables whose columns it
+  publish; without it the default-view enrichment and the edit/finalize paths — reconciling an existing form/view,
+  form events, quick-views, existing-app sitemap, page finalize — still publish their one artifact so the change
+  takes effect, and the create of a new app publishes it, so such a build is no draft, and with or without it the lookup-label repair publishes the tables whose columns it
   relabelled). The bulk publish is ONE `PublishXml` envelope (`publishArtifacts`) for every table and
   the app, and with `--publish` the default-view enrichment, the reconcile of an existing view or form,
   form-event wiring and quick-view placement all defer their own publish to it: an entity publish ships
@@ -845,6 +845,13 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   early publish the SDK refuses stops the build before the app is written
   (`reconciled-publish-failed`), since the app's publish would strand its labels; the halt carries what
   is owed, so the CLI's retry, or its settle once no retry follows, publishes the table without the app.
+  Without `--publish` the same rule holds: each reconcile and the default-view enrichment publish their table
+  themselves (`publishReconciled`), a refused one is kept (`refusedTables`, in `build/writer/run-publish-app.js`) until a later
+  publish of the table, sent after it was refused, is accepted, and a table still refused is sent once more before
+  the next write of the app, which stops with the same halt when it is refused again. A run that writes no app
+  after it ends unfinished (`TABLE_PUBLISH_REFUSED`). The halt carries no owed publish there: the same command
+  publishes the table again, also for a view or form it finds unchanged. A build whose publishes are accepted
+  sends what it always sent (`publish-table-unknown.test.js`, `sdk-build.test.js`).
   A deferred publish is recorded as owed, and a build that halts before the publish phase hands what is
   still owed to the CLI, which keeps each attempt's debt across transient retries until a publish phase
   pays it, and settles the rest per target once no retry follows (`settleOwedPublishes`) — so a halted

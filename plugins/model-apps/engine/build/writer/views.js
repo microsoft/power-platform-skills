@@ -97,7 +97,7 @@ async function quickFindPhase(callInputs, attemptState) {
 // The views phase: the default views' enrichment.
 async function defaultViewEnrichmentPhase(callInputs, attemptState) {
   const { spec, provision } = callInputs;
-  const { createdTables, owed, runner, result, tablePublication, isRouted, deferDefaultViewPublish, recordOwed } = attemptState;
+  const { createdTables, owed, runner, result, tablePublication, publishReconciled, isRouted, deferDefaultViewPublish, recordOwed } = attemptState;
   {
     const authorViewIds = createdViewIds(result.created);
     for (const e of spec.entities || []) {
@@ -113,7 +113,7 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
       const marked = (err) => { const stopped = defaultViewStop(err, logical); return createdHere ? markFreshTable(stopped, logical) : stopped; };
       // The SDK call, how its answer is read and who publishes it: engine/features/views/default-view-enrich-step.js (typed SDK: always deferred and inspected).
       await runner.run('views', `enrich default views for ${logical}`, () => enrichTableDefaultViews(provision, logical, cols, {
-        authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, requireSuccessfulPush, typed: typedOutcomesOf(provision), holds: typedOutcomesOf(provision) ? callInputs.ports.stores.defaultViewHolds.defaultViewHolds({ workspaceDir: callInputs.ports.leases.workspaceOf(callInputs.opts), environment: callInputs.opts.env, apply: callInputs.apply }) : null, publishOne: (type, id, label) => tablePublication.one(type, id, logical, label, { observed: 'sdk-views-phase' }),
+        authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, requireSuccessfulPush, typed: typedOutcomesOf(provision), holds: typedOutcomesOf(provision) ? callInputs.ports.stores.defaultViewHolds.defaultViewHolds({ workspaceDir: callInputs.ports.leases.workspaceOf(callInputs.opts), environment: callInputs.opts.env, apply: callInputs.apply }) : null, publishOne: (type, id, label) => publishReconciled(type, id, logical, label, { observed: 'sdk-views-phase' }),
         managed: isRouted(logical) ? () => tablePublication.managed([logical], { phase: 'views', path: `default views of ${logical}`, observed: 'managed-views-phase' }) : null,
       }));
     }
