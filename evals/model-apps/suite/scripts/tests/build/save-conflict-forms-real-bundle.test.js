@@ -293,6 +293,20 @@ test('a field another maker put into another section is said as moved, and the a
   assert.equal(at.xml().includes('description="Extra"'), !/this build would take it out$/.test(line), line);
 });
 
+test('where the organization has several languages, the stop that lists a label does not promise that the app will show it', async () => {
+  const SAID = /there Dataverse can go on showing the label a part had before, although this build saves and publishes the one that is listed\. Look at it in the app afterwards\.\n {2}- /;
+  const renamed = ({ formxml }) => ({ formxml: formxml.replace('description="General"', 'description="Theirs"') });
+  for (const [languages, change, told] of [[[1033, 1036], renamed, true], [[1033], renamed, false], [[1033, 1036], turned, false]]) {
+    const at = await desk();
+    at.org.pageServer.languages.provisioned.splice(0, Infinity, ...languages);
+    at.meet(FORM, at.theirs.form(change));
+    refused(await at.build(spec(WIDER)));
+    const stop = await at.build(spec(WIDER));
+    asks(at, stop);
+    assert.equal(SAID.test(stop.message), told, stop.message);
+  }
+});
+
 test('fields this build takes off a form nobody has touched are not laid to anybody', async () => {
   const at = await desk(spec(WIDER));
   const stop = await at.build(spec());

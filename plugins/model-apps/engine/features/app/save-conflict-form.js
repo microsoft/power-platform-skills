@@ -1,9 +1,10 @@
 'use strict';
 // What a stop of a form lists (save-conflict.js): every difference between the states it was decided on, in words. Nothing is decided here. Pure.
-const { differences, has, named, withoutRepeatedLabels } = require('../../support/form-differences.js');
+const { differences, has, named, labelText, withoutRepeatedLabels } = require('../../support/form-differences.js');
 const { canonical } = require('./save-conflict-facts.js');
 
 const say = (value) => (value === undefined ? 'nothing' : JSON.stringify(value));
+const textOf = (one) => (labelText(one) === undefined ? '' : ` (${say(labelText(one))})`);
 const isIn = (path, head) => path.length >= head.length && head.every((step, i) => step === path[i]);
 const pathOf = (place) => JSON.parse(place);
 const inside = (one, other) => one !== other && isIn(pathOf(one), pathOf(other));
@@ -67,7 +68,7 @@ function wayOf({ gone, come, from, to, name }) {
   const changes = withoutRepeatedLabels(differences(cellOf(from), cellOf(to), name)).filter((one) => !/: its (bag\.)?(id|uniqueid)$/i.test(one.what)).map((one) => ({ ...one, what: one.what.startsWith(`${name}: `) ? one.what.slice(name.length + 2) : one.what }));
   return { way, changes, changed: changes.length ? ` and changed (${listed(changes)})` : '' };
 }
-const listed = (changes) => changes.map((one) => `${one.what} ${one.kind === 'value' ? `from ${say(one.from)} to ${say(one.to)}` : one.kind}`).join(', ');
+const listed = (changes) => changes.map((one) => `${one.what} ${one.kind === 'value' ? `from ${say(one.from)} to ${say(one.to)}` : `${one.kind}${textOf(one)}`}`).join(', ');
 // What a thing that was moved there, and that this build moves again, has after the save: the settings the build writes itself (`again`: from the form there to the copy that is saved), and of those
 // somebody changed as they moved it (`there`: null where it was not moved but put in) each that stays, or does not.
 function settingsAfter(again, there) {
@@ -75,7 +76,7 @@ function settingsAfter(again, there) {
   const theirs = there ? there.changes : [];
   const isWritten = (one) => changes.some((other) => other.place === one.place || inside(other.place, one.place) || inside(one.place, other.place));
   const [gone, kept] = [theirs.filter(isWritten), theirs.filter((one) => !isWritten(one))];
-  const keeps = kept.length ? ` and keep ${kept.map((one) => `${one.what} ${one.kind === 'value' ? say(one.to) : 'as it is there'}`).join(', ')}` : '';
+  const keeps = kept.length ? ` and keep ${kept.map((one) => `${one.what} ${one.kind === 'value' ? say(one.to) : one.kind === 'added' && textOf(one) ? say(labelText(one)) : 'as it is there'}`).join(', ')}` : '';
   if (lastStep(again.gone.place) === lastStep(again.come.place)) return `${changes.length ? ` and change it (${listed(changes)})` : ''}${keeps}`;
   return changes.length ? ` and put it in anew, with the settings of the spec${gone.length ? `, so what was changed of it there is not kept (${gone.map((one) => one.what).join(', ')})` : ''}${keeps}` : keeps;
 }
@@ -116,7 +117,7 @@ function changedThere(base, local, server, wanted) {
   return withMoves(withoutRepeatedLabels(differences(base, server))).map((one) => {
     const { what, kind, from, to } = one;
     const { way, changed } = one.gone ? wayOf(one) : {};
-    const now = { value: `changed there from ${say(from)} to ${say(to)}`, added: 'added there', removed: 'taken out there', moved: `moved there ${way}${changed}`, order: `changed there from ${[from].flat().join(', ')} to ${[to].flat().join(', ')}` }[kind];
+    const now = { value: `changed there from ${say(from)} to ${say(to)}`, added: `added there${textOf(one)}`, removed: `taken out there${textOf(one)}`, moved: `moved there ${way}${changed}`, order: `changed there from ${[from].flat().join(', ')} to ${[to].flat().join(', ')}` }[kind];
     const own = edited.some((edit) => edit.kind === kind && (edit.text === one.text || edit.place === one.place) && (kind === 'removed' || has(to, edit.to)));
     const then = outcome(one, touched, after);
     return { line: `${what}: ${now}${own ? ', as the earlier edit that was not confirmed has it' : ''}, ${then}`, own, kept: then === KEPT };

@@ -61,9 +61,9 @@ function saveConflictStore(workspaceDir) {
 }
 
 /** The conflicts of a workspace, for the writer (engine/ports/writer.js `saveConflicts`) and the build's preflight. */
-function openSaveConflicts({ workspaceDir, environment, approved, warn, flags }) {
+function openSaveConflicts({ workspaceDir, environment, approved, warn, flags, languages }) {
   return require('../../engine/features/app/save-conflict.js').createSaveConflicts(saveConflictStore(workspaceDir), {
-    environment: new URL(environment).origin, approved, warn, flags, sha256Hex: (text) => createHash('sha256').update(text).digest('hex'),
+    environment: new URL(environment).origin, approved, warn, flags, languages, sha256Hex: (text) => createHash('sha256').update(text).digest('hex'),
   });
 }
 

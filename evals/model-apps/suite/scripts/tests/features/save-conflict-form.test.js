@@ -85,11 +85,21 @@ test('a field that is in another section now is said as moved, with both ends, a
   assert.deepEqual(said(before, there, two([row(name)], [row(field('3', 'phone'))], [])), [`${moved}this build would take it out`]);
   assert.deepEqual(said(before, two([row(name)], [row(field('3', 'phone')), row(field('2', 'budget', { label: 'Theirs' }))], []), before), ['the field budget: moved there from the section "Main" to the section "More" and changed (its label from "budget" to "Theirs"), this build would move it back and change it (its label from "Theirs" to "budget")']);
   // What became of their other settings is said of each, the label once: it is in the copy twice.
-  const labelled = (label, more = {}) => ({ ...field('2', 'budget', { label, ...more }), bag: { a: [['id', '2']], c: [{ i: 0, node: { n: 'labels', a: [], c: [{ n: 'label', a: [['description', label], ['languagecode', '1033']], c: [] }] } }] } });
+  const labelled = (label, more = {}, ...others) => ({ ...field('2', 'budget', { label, ...more }), bag: { a: [['id', '2']], c: [{ i: 0, node: { n: 'labels', a: [], c: [[label, '1033'], ...others].map(([text, language]) => ({ n: 'label', a: [['description', text], ['languagecode', language]], c: [] })) } }] } });
   const placed = (cell, back) => two([row(name), ...(back ? [row(cell)] : [])], [row(field('3', 'phone')), ...(back ? [] : [row(cell)])], []);
   const relabelled = (...wanted) => said(placed(labelled('budget'), true), placed(labelled('Theirs', { isReadOnly: true }), false), placed(labelled(...wanted), true));
   const change = 'the field budget: moved there from the section "Main" to the section "More" and changed (its label from "budget" to "Theirs", its control.isReadOnly from nothing to true), this build would move it back';
   assert.deepEqual(relabelled('Theirs', { isReadOnly: true }), [`${change} and keep its label "Theirs", its control.isReadOnly true`]);
+  // A label in another language that came with it, is another text or went, in words and with its text.
+  const in1036 = (was, is, kept) => said(placed(labelled('budget', {}, ...was), true), placed(labelled('budget', {}, ...is), false), placed(labelled('budget', {}, ...kept), true))[0].split(' to the section "More" and ')[1];
+  const [LES, LEURS] = [['Le budget', '1036'], ['Leur budget', '1036']];
+  assert.deepEqual([in1036([], [LEURS], [LEURS]), in1036([], [LEURS], []), in1036([LES], [LEURS], [LES]), in1036([LES], [], [])], [
+    'changed (its label in the language 1036 added ("Leur budget")), this build would move it back and keep its label in the language 1036 "Leur budget"',
+    'changed (its label in the language 1036 added ("Leur budget")), this build would move it back and change it (its label in the language 1036 removed ("Leur budget"))',
+    'changed (its label in the language 1036 from "Le budget" to "Leur budget"), this build would move it back and change it (its label in the language 1036 from "Leur budget" to "Le budget")',
+    'changed (its label in the language 1036 removed ("Le budget")), this build would move it back and keep its label in the language 1036 as it is there']);
+  const two1036 = main(row(labelled('budget', {}, LEURS)));
+  assert.deepEqual(said(main(row(labelled('budget'))), two1036, two1036), ['the field budget in the section "Main": its label in the language 1036: added there ("Leur budget"), this build keeps it so']);
   assert.deepEqual(relabelled('Theirs'), [`${change} and change it (its control.isReadOnly from true to nothing) and keep its label "Theirs"`]);
   // The build puts one of its own there, under an id drawn anew.
   assert.match(said(before, two([row(name)], [row(field('3', 'phone')), row(field('2', 'budget', { label: 'Theirs' }))], []), two([row(name), row(added('budget'))], [row(field('3', 'phone'))], []))[0], /, this build would move it back and put it in anew, with the settings of the spec, so what was changed of it there is not kept \(its label\)$/);

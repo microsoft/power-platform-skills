@@ -44,8 +44,9 @@ const folderUnreadable = (folder, error) => new BuildHalt(`Free the folder ${fol
  *   of such files; fileOf(name) -> the file as a message names it
  * @param {{ environment: string, approved?: Set<string>, sha256Hex: (text: string) => string, warn?: Function, flags?: string }} context
  *   `flags`: what else the run that meets a stop was given and needs again, as it is typed ('--allow-destructive ')
+ *   `languages`: answers the languages of the organization (or null), asked only for a stop of a form that lists a label
  */
-function createSaveConflicts(store, { environment, approved = new Set(), sha256Hex, warn, flags = '' }) {
+function createSaveConflicts(store, { environment, approved = new Set(), sha256Hex, warn, flags = '', languages }) {
   const read = (what) => { try { return what(); } catch (error) { throw folderUnreadable(store.folder, error); } };
   const unusable = (names, why) => new BuildHalt(`${[names].flat().map(store.fileOf).join(' and ')} holds a change that could not be saved, and ${why}. Put what you want of it into the spec, then delete that file and run the same command again.`, { phase: 'push', code: 'save-conflict-unreadable', recoverable: true, retry: RETRY.NEVER });
 
@@ -129,7 +130,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
       const rest = (now) => once(records.flatMap(({ base, local }) => leftOfEdit(base, local, server, now)));
       if (await isExact(sdk, id, records, server, header)) return { ...verdict, lost: [], rest };
       const there = records.flatMap(({ base, local }) => changedThere(base, local, server, wanted));
-      return { ...verdict, lost: once([...there.map(({ line: one }) => one), ...rest(wanted)]), others: there.some(({ own }) => !own), changes: there.some(({ kept }) => !kept), approval: seal(...whole) };
+      return { ...verdict, lost: once([...there.map(({ line: one }) => one), ...rest(wanted)]), others: there.some(({ own }) => !own), changes: there.some(({ kept }) => !kept), labels: there.some(({ line: one }) => /\bits label\b/.test(one)), approval: seal(...whole) };
     }
     const lost = [];
     for (const { base, local } of records) for (const one of lostChanges(type, { base, local, server, wanted })) if (!lost.some((other) => canonical(other.full) === canonical(one.full) && other.side === one.side)) lost.push(one);
@@ -176,7 +177,11 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     return new BuildHalt(`${keep}; to save the spec as it is, run it with ${flags}--authorize "overwrite:${approval}". ${label} was not saved: an earlier save met a change made by someone else or by another build, and this one would undo a part of it, or of what could not be saved then.${lost.map((one) => `\n  - ${line(one)}`).join('')}`,
       { phase: 'push', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
   }
-  const formHalt = (label, { lost, approval, others, changes }) => new BuildHalt(`To go on from the form as it is there now, run the same command with ${flags}--authorize "overwrite:${approval}": this build then saves the spec into it and PUBLISHES it${others ? `, with what someone else saved there and may not have published yet${changes ? ', but for what the list says it changes' : ''}` : '. No change of anybody else is seen there, but it is not known for certain what the earlier save sent'}. ${changes ? 'To keep something this build would change, put it into the spec first, run the same command again and approve what it shows then. ' : ''}${label} was not saved: an earlier save of it was refused or never answered, and the form there is not the one that save had read, nor for certain the one it sent.${lost.map((one) => `\n  - ${one}`).join('')}`,
+  // Measured live in an organization with German as its base language, and English and Japanese: the saved form had the new German label, the form was published, and the published form kept the old
+  // one, also after another publish and after the form was saved and published again. In one with a single language it did not happen. So there the stop does not promise what the app will show.
+  const severalLanguages = async () => { try { const found = typeof languages === 'function' ? await languages() : languages; return Array.isArray(found) && found.length > 1; } catch { return false; } };
+  const MAY_STAY = ' This organization has several languages: there Dataverse can go on showing the label a part had before, although this build saves and publishes the one that is listed. Look at it in the app afterwards.';
+  const formHalt = (label, { lost, approval, others, changes }, several) => new BuildHalt(`To go on from the form as it is there now, run the same command with ${flags}--authorize "overwrite:${approval}": this build then saves the spec into it and PUBLISHES it${others ? `, with what someone else saved there and may not have published yet${changes ? ', but for what the list says it changes' : ''}` : '. No change of anybody else is seen there, but it is not known for certain what the earlier save sent'}. ${changes ? 'To keep something this build would change, put it into the spec first, run the same command again and approve what it shows then. ' : ''}${label} was not saved: an earlier save of it was refused or never answered, and the form there is not the one that save had read, nor for certain the one it sent.${several ? MAY_STAY : ''}${lost.map((one) => `\n  - ${one}`).join('')}`,
     { phase: 'push', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
 
   /**
@@ -205,7 +210,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
         if (verdict.rest && verdict.rest(verdict.wanted).length) rests.push(verdict.rest);
         if (verdict.lost.length && !approved.has(verdict.approval)) {
           if (definition !== undefined) await withdraw(sdk, type, id, verdict.wanted);
-          throw type === 'form' ? formHalt(label(name), verdict) : lossHalt(label(name), verdict, keep);
+          throw type === 'form' ? formHalt(label(name), verdict, verdict.labels && await severalLanguages()) : lossHalt(label(name), verdict, keep);
         }
         if (type === 'form') for (const one of verdict.names) passed.add(one);
       },

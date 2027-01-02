@@ -19,7 +19,7 @@ function setupSaveConflicts(run) {
   const port = opts.apply ? run.ports.saveConflicts : undefined;
   const workspaceDir = port ? run.ports.leases.workspaceOf(opts) : undefined;
   let opened = null;
-  const conflicts = () => opened || (opened = port.open({ workspaceDir, environment: opts.env, approved: opts.authorizedOverwrite, warn: opts.warn, flags: opts.allowDestructive === true ? '--allow-destructive ' : '' }));
+  const conflicts = () => opened || (opened = port.open({ workspaceDir, environment: opts.env, approved: opts.authorizedOverwrite, warn: opts.warn, flags: opts.allowDestructive === true ? '--allow-destructive ' : '', languages: opts.provisionedLanguages }));
   const possible = !!(port && workspaceDir && opts.env);
   // Looked at again at each use while there is none: the build of another app in this workspace may write down a conflict of a view both use at any
   // moment. One look is one stat of the folder, and nothing is read or loaded for it.
