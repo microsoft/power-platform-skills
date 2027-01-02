@@ -1,6 +1,6 @@
 'use strict';
-// The write root of the combined-seven proof (scripts/tests/combined-seven.test.js, and its managed create half
-// scripts/tests/combined-seven-managed.test.js): the root and the request scope module bundled by the engine's own bundler into
+// The write root of the combined-seven proof (scripts/tests/gates/combined-seven.test.js, and its managed create half
+// scripts/tests/gates/combined-seven-managed.test.js): the root and the request scope module bundled by the engine's own bundler into
 // ONE bundle, scanned with no finding allowed and evaluated in a strict realm of mode 'throw' (strict-realm.js) whose only
 // reach to the host is the bridge (realm-bridge.js), and one write operation over the memory host made by the bundle's
 // createWriteRoot. Each test file is a process of its own, so each builds its bundle once.

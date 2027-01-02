@@ -16,7 +16,7 @@ The diff touches `scripts/**/*.js`, `hooks/**/*.js`, or `engine/**`. (The plugin
 3. `plugins/model-apps/docs/architecture/guardrails.md` (what the ratchets already enforce).
 4. The diff, then for every changed module: the modules it requires and the modules that require it
    (search `plugins/model-apps/scripts` for `require('./<name>')`).
-5. For a change under `engine/`: `evals/model-apps/suite/scripts/tests/architecture-engine-layers.test.js`.
+5. For a change under `engine/`: `evals/model-apps/suite/scripts/tests/architecture/architecture-engine-layers.test.js`.
 
 ## Questions to answer
 
@@ -34,7 +34,7 @@ The diff touches `scripts/**/*.js`, `hooks/**/*.js`, or `engine/**`. (The plugin
 6. **Vendored SDK boundary.** Does a new module require the vendored bundle
    (`scripts/vendor/cds-maker-sdk.core.cjs` or its Node adapters) directly, instead of through
    `scripts/host/sdk-bundle.js`? A script makes its SDK through `scripts/host/maker-sdk.js`;
-   `evals/model-apps/suite/scripts/tests/maker-sdk.test.js` lists the modules that may load the bundle.
+   `evals/model-apps/suite/scripts/tests/hosts/maker-sdk.test.js` lists the modules that may load the bundle.
 7. **Engine rules** (when `engine/` changes). Can the module run with no Node globals? Does a test load it
    through `evals/model-apps/suite/scripts/tests/helpers/bare-context.js`?
 8. **Baselines.** If a number in `evals/model-apps/suite/scripts/tests/architecture-baselines/` went **up**, does the PR say

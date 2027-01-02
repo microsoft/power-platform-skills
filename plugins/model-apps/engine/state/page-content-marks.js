@@ -24,11 +24,13 @@ function contentMarks(fields, hash = sha256Hex) {
   return marks;
 }
 
-// The fields in which a page (`now`) differs from what was `sent`, as a message names them.
-const marksDiffering = (sent, now) => Object.keys(FIELDS).filter((key) => sent[key] !== now[key] && !(key === 'runtime' && sent.runtime === null)).map((key) => FIELDS[key]);
+// The fields, of `among`, in which a page (`now`) differs from what was `sent`; `namesOf` gives them as a message names them.
+const keysDiffering = (sent, now, among = Object.keys(FIELDS)) => among.filter((key) => sent[key] !== now[key] && !(key === 'runtime' && sent.runtime === null));
+const namesOf = (keys) => keys.map((key) => FIELDS[key]);
+const marksDiffering = (sent, now) => namesOf(keysDiffering(sent, now));
 
 // Whether `value`, read from a file, is a full set of marks.
 const areMarks = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === Object.keys(FIELDS).length
   && Object.keys(FIELDS).every((key) => Object.prototype.hasOwnProperty.call(value, key) && (value[key] === null || (typeof value[key] === 'string' && SHA256.test(value[key]))));
 
-module.exports = { contentMarks, marksDiffering, areMarks };
+module.exports = { contentMarks, keysDiffering, namesOf, marksDiffering, areMarks };

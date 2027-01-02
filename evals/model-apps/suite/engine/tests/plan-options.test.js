@@ -68,6 +68,40 @@ test('the plan takes every validation profile the build validates with, structur
   assert.deepEqual([...verdicts].sort(), [false, true], 'the spec tells the profiles apart');
 });
 
+// No build takes the structural profile, so what a plan made with it accepts of the rows is what a build of another profile then meets.
+test('a plan made with the structural profile that adds sample rows refuses those the build refuses; one that does not add them says so', async () => {
+  const { validateAppSpec } = require('../../../../../plugins/model-apps/engine/contract/app-spec.js');
+  const planned = async (rows, options) => {
+    const s = spec();
+    const [table] = s.entities;
+    table.columns = [...(table.columns || []), { schemaName: 'contoso_effort', displayName: 'Effort', type: 'Integer' }, { schemaName: 'contoso_code', displayName: 'Code', type: 'Text', maxLength: 20 }];
+    table.alternateKeys = [{ schemaName: 'contoso_pairkey', displayName: 'Pair', columns: ['contoso_code', 'contoso_effort'] }];
+    s.sampleData = { [table.schemaName]: rows(table.primaryAttribute.schemaName.toLowerCase()) };
+    const handed = [];
+    const ports = { files: planFiles({ build: (command) => { handed.push(command); return { ok: true, planned: true }; } }), environment: {} };
+    const envelope = await createEngine(ports, { profile: 'local', capabilities: [...CAPABILITIES], services: SERVICES, diagnostics: 'full' }).run({ op: 'app.plan', input: { spec: s, env: ENV, workspaceDir: 'w', options: { livePlan: false, profile: 'structural', ...options } } });
+    assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
+    return { payload: envelope.result.payload, built: handed.length, build: validateAppSpec(s, { profile: 'deploy' }).errors.filter((e) => e.startsWith('sampleData')) };
+  };
+  for (const [what, rows] of [
+    ['names that are one to Dataverse', (name) => [{ [name]: 'One' }, { [name]: 'ONE' }]],
+    ['a repeated key of two columns', (name) => [{ [name]: 'One', contoso_code: 'a', contoso_effort: 1 }, { [name]: 'Two', contoso_code: 'a', contoso_effort: 1 }]],
+    ['text in a number column', (name) => [{ [name]: 'One', contoso_effort: 'lots' }]],
+  ]) {
+    for (const phases of [{}, { phases: ['sample-data'] }]) {
+      const adding = await planned(rows, { sampleData: true, ...phases });
+      assert.equal(adding.build.length, 1, what);
+      assert.deepEqual([adding.payload.ok, adding.payload.errors, adding.built], [false, adding.build, 0], what);
+    }
+    for (const options of [{}, { sampleData: true, phases: ['views'] }]) {
+      const reading = await planned(rows, options);
+      assert.deepEqual([reading.payload.ok, reading.built], [true, 1], `${what}: the rows are not added`);
+    }
+  }
+  // Rows a build adds are planned as they were.
+  assert.deepEqual((({ payload, built }) => [payload.ok, built])(await planned((name) => [{ [name]: 'One' }, { [name]: 'Two' }], { sampleData: true })), [true, 1]);
+});
+
 test('plan options are a closed allow-list with types: an unknown key or a wrong type is invalid input', async () => {
   const refused = [
     { applyNow: true },
