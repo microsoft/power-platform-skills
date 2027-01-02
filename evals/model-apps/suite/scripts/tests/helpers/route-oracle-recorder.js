@@ -1220,6 +1220,15 @@ function installChild(configFile) {
       quiet = joinPending.size === 0 ? quiet + 1 : 0;
     }
   };
+  // Nothing of the run is under way: every request it sent is answered, and the join after the last answer brought no new one. A back-off
+  // ends here (route-parity-clock.js), never at a moment of the machine's clock.
+  const runSettled = async () => {
+    for (let last = null; last !== settledChain;) {
+      last = settledChain;
+      await last;
+      await fsSettled();
+    }
+  };
   // What a cancel port's isCancelled() answered, or how it failed: the one fact of it a send depends on.
   const cancelAnswer = (cancelPort) => {
     try { return cancelPort.isCancelled(); } catch (error) { return { threw: (error && error.name) || 'error' }; }
@@ -1355,7 +1364,7 @@ function installChild(configFile) {
     // child freezes Date.now (fixRun), and the engine's node clock re-arms until now() passes a backoff's end, so a retry's wait
     // would never elapse. Only the HTTP client's backoffs are made logical; no file is written (no workDir), so the run's own
     // marks are all it records.
-    if (config.productRoute) require('./route-parity-clock.js').installRouteClock({ Module, pluginDir: config.pluginDir, logical: true, epoch: FIXED.time });
+    if (config.productRoute) require('./route-parity-clock.js').installRouteClock({ Module, pluginDir: config.pluginDir, logical: true, epoch: FIXED.time, settle: config.answerTurn === 'settled' ? runSettled : null });
     const { createNodeRequest } = require('./route-parity-node-request.js');
     require('node:https').request = createNodeRequest({
       origin: config.environment,

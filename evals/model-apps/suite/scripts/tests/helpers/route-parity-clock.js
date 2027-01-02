@@ -24,6 +24,12 @@
 // the same argument checks (delegated), `{ kind: 'elapsed' | 'cancelled' }`, a cancel that ends it at once without advancing the
 // clock — and the waits share one timeline that starts at the fixture's epoch: each elapses at its due time, earliest first, a
 // turn of the event loop apart, so two waits that overlap take the longer one's time, not the sum.
+//
+// A CLIENT WITH ITS OWN TIMER. The command line's client (host/sdk-http-client.js) waits on a plain setTimeout, not on that clock. Its
+// back-off of a second then ran against the other requests of the run: where the disk was slow enough, the retry left before an answer it
+// is recorded after. With `settle` (a function that answers once the run has nothing else under way: route-oracle-recorder.js) the timer
+// the client's host.sleep sets is a wait of the same timeline, and a wait elapses only when the run is settled: a back-off is longer than
+// anything a run does beside it, however slow the machine is. The client's own sleep is still what runs; only its timer is taken.
 const fs = require('node:fs');
 const path = require('node:path');
 const { AsyncLocalStorage } = require('node:async_hooks');
@@ -38,7 +44,7 @@ const BUILD = 'scripts/build-model-app.js';
 const BUILD_DRAWS = Object.freeze(['backoffMs', 'lockWaitMs']);
 const UINT32 = 0x100000000;
 
-function timeline(epoch) {
+function timeline(epoch, settle = null) {
   let logical = epoch;
   let seq = 0;
   let pumping = false;
@@ -52,7 +58,7 @@ function timeline(epoch) {
     next.finish('elapsed');
     if (pending.length) schedule();
   };
-  const schedule = () => { if (!pumping) { pumping = true; setImmediate(pump); } };
+  const schedule = () => { if (!pumping) { pumping = true; if (settle) settle().then(pump); else setImmediate(pump); } };
   return {
     now: () => logical,
     wait(ms, cancel) {
@@ -73,6 +79,14 @@ function timeline(epoch) {
       });
     },
   };
+}
+
+// Runs `call` with the timers it sets itself taken by `time`: what a plain `new Promise((resolve) => setTimeout(resolve, ms))` sets.
+const NEVER = Object.freeze({ isCancelled: () => false, subscribe: () => () => {} });
+function onTimeline(time, call) {
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...args) => { time.wait(ms, NEVER).then(() => fn(...args)); return { ref() { return this; }, unref() { return this; } }; };
+  try { return call(); } finally { globalThis.setTimeout = real; }
 }
 
 const requestOf = (opts) => {
@@ -107,7 +121,7 @@ const bytesOf = (u32) => Uint8Array.of((u32 >>> 24) & 255, (u32 >>> 16) & 255, (
  * writer) every draw and wait is also written to the sidecar as it happens, so a run a signal cut still has them. `supply` (the draws
  * another run wrote, as its sidecar has them) makes each draw of this run with the same key the supplied one, at its source.
  */
-function installRouteClock({ Module, pluginDir, workDir, logical = false, epoch, globals = null, evidence = null, supply = null }) {
+function installRouteClock({ Module, pluginDir, workDir, logical = false, epoch, settle = null, globals = null, evidence = null, supply = null }) {
   const fold = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
   const httpClient = fold(path.join(pluginDir, ...HTTP_CLIENT.split('/')));
   const nodeClock = fold(path.join(pluginDir, ...NODE_CLOCK.split('/')));
@@ -117,7 +131,7 @@ function installRouteClock({ Module, pluginDir, workDir, logical = false, epoch,
   const buildFile = fold(path.join(pluginDir, ...BUILD.split('/')));
   const sleeps = [];
   const draws = [];
-  const time = logical ? timeline(epoch) : null;
+  const time = logical ? timeline(epoch, settle) : null;
   const emit = (line) => { if (evidence) evidence(line); };
   const supplied = supply ? new Map(supply.filter((d) => d && d.ev === 'draw').map((d) => [keyOfDraw(d), d])) : null;
   let flagged = false;
@@ -161,7 +175,8 @@ function installRouteClock({ Module, pluginDir, workDir, logical = false, epoch,
             record({ ev: 'sleep', ...key, ms });
             flagged = Boolean(time);
             let waited;
-            try { waited = Reflect.apply(deps.sleep, this, [ms, ...more]); } finally { flagged = false; }
+            const wait = () => Reflect.apply(deps.sleep, this, [ms, ...more]);
+            try { waited = time && settle ? onTimeline(time, wait) : wait(); } finally { flagged = false; }
             // Observed beside the client's own await, never in its way: the client continues on the promise it was handed.
             if (waited && typeof waited.then === 'function') waited.then((v) => emit({ ev: 'slept', ...key, kind: (v && v.kind) || null }), () => emit({ ev: 'slept', ...key, kind: 'threw' }));
             return waited;

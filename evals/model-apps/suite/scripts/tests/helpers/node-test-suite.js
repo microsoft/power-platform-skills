@@ -82,6 +82,8 @@ function noteResults(stream, file) {
 }
 
 function runFiles(files, { only, testNamePatterns } = {}, resultsFile = '') {
+  // Before node:test is loaded and starts a file.
+  const watch = require('./stall-watch.js').watchForStall(files, { seconds: require('./test-durations.json').seconds });
   const { run } = require('node:test');
   const { spec } = require('node:test/reporters');
   let success;
@@ -101,7 +103,10 @@ function runFiles(files, { only, testNamePatterns } = {}, resultsFile = '') {
       unexpectedFailure ||= unset(todo) && unset(skip);
     })
     .once('end', () => {
-      if (!(success ?? !unexpectedFailure)) process.exitCode = 1;
+      const stopped = watch.stopped();
+      if (!(success ?? !unexpectedFailure) || stopped.length) process.exitCode = 1;
+      // Again below the summary, where a reader of a long log looks first.
+      if (stopped.length) process.once('exit', () => process.stderr.write(`\nStopped because no test file ended any more:\n${stopped.map((words) => `  ${words}\n`).join('')}`));
     })
     // Always use spec, even on a pipe where older Node CLIs default to TAP: suite readers parse its summary.
     .compose(new spec())
