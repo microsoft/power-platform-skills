@@ -134,7 +134,7 @@ release's copy of it — matches.
 node "${PLUGIN_ROOT}/scripts/genpage-base.js" record --app-id '<app-id>' --page-id '<page-id>' --file '<working-dir>/<page-id>/page.tsx'
 ```
 
-The marker is `<working-dir>/<page-id>/.page.tsx.genpage-base.json`. It stores hashes and ids only — never the environment URL — so it may be committed with the page. Do not re-run `record` after `genpage-upload.js`; the upload records the hash of the file it uploaded. When the readback matches (a BOM or a final CRLF is not a difference), the marker source is `upload`. When the readback differs, or cannot be read, the source is `upload-unverified` and still records that uploaded hash — not the bytes the service returned — and the result warns. Log the marker path, its `source`, and its `deployedSha256` in `workflow-log.md`.
+The marker is `<working-dir>/<page-id>/.page.tsx.genpage-base.json`. It stores hashes and ids only — never the environment URL — so it may be committed with the page. `record` also takes the page's tables, model and bindings from the `config.json` of the same download, which must stay beside `page.tsx`, so that a later upload can tell whether someone changed them. Do not re-run `record` after `genpage-upload.js`; the upload records the hash of the file it uploaded. When the readback matches (a BOM or a final CRLF is not a difference), the marker source is `upload`. When the readback differs, or cannot be read, the source is `upload-unverified` and still records that uploaded hash — not the bytes the service returned — and the result warns. Log the marker path, its `source`, and its `deployedSha256` in `workflow-log.md`.
 
 ### Starting from a local copy
 
@@ -715,11 +715,9 @@ node "${PLUGIN_ROOT}/scripts/genpage-upload.js" `
   --app-id '<app-id>' `
   --page-id '<page-id>' `
   --code-file '<working-dir>/<page-id>/page.tsx' `
-  --data-sources 'entity1,entity2' `
   --connectors '<working-dir>/connectors.json' `
   --actions '<working-dir>/actions.json' `
   --prompt-file '<working-dir>/prompt.txt' `
-  --model '<current-model-id>' `
   --agent-message-file '<working-dir>/agent-message.txt'
 ```
 
@@ -727,9 +725,11 @@ The prompt file holds the user's edit request — **only the changes, not the fu
 
 Use `--page-id` for updates. Omit `--add-to-sitemap` (the page is already in
 the sitemap; the wrapper refuses the combination anyway).
-Omit `--data-sources` when `config.json.dataSources` was empty.
 Omit `--connectors` when connector bindings are unchanged.
 Omit `--actions` when the page's `actionBindings` are unchanged (Custom API and built-in rows alike).
+Give `--model` and `--data-sources` on an update only when it changes them: `--model` when the user asks for another model on the page, `--data-sources` (the whole
+list) when the edit changes the tables. The page keeps what is left out. A value given out of habit is written over what someone else set or the maker chose to keep
+(`genpage-base.js check --keep`), or stops the upload (`deployed-changed`).
 Do not pass `--turn-id` for an edit: it is only for a host that retries one complete edit after losing its answer, with an id
 kept before the first send (SKILL.md, "Drafts, the pages lease, and a compiler refresh").
 
@@ -742,10 +742,10 @@ upload. A name is stored exactly as written — a straight double quote (`"`) or
 Before the upload, the script reads the deployed page and compares it with the base marker next to the code file. A refusal is a stop, not a warning:
 
 - `no-base` — no marker, or the marker is for a different page or app. The file was not recorded after a download or a previous upload of this page.
-- `deployed-changed` — the deployed page no longer matches the marker. The result includes `lines` (`added` / `removed`) and `deployedCopy`, a copy of the deployed page written next to the code file.
+- `deployed-changed` — the deployed page no longer matches the marker. The result includes `lines` (`added` / `removed`) and `deployedCopy`, a copy of the deployed page written next to the code file. An update also stops so when a setting it would write (the model, the tables, the name, the bindings) is not as this file's last upload or download left it, and one run again after its publish failed when the page's compiled output was changed. That result has no `lines` or `deployedCopy`, and `genpage-base.js check` shows no difference for it, because the source is the same; `error` names what changed and gives the command for each choice.
 - `deployed-unreadable` — the deployed page could not be read. The upload does not guess that it is unchanged.
 
-**Attended:** show the summary and ask exactly: "Overwrite the deployed changes" or "Stop so I can merge". Only an explicit "Overwrite the deployed changes" may be re-run with `--overwrite-deployed`. Record the answer as its own line in `workflow-log.md`, before the upload command, exactly `Choice: Overwrite the deployed changes` or `Choice: Stop so I can merge`. **Unattended:** STOP and report the code, the summary, and `deployedCopy` when present. Never pass `--overwrite-deployed` — suppressing a prompt never authorizes an overwrite.
+**Attended:** show the summary and ask exactly: "Overwrite the deployed changes" or "Stop so I can merge". For a result with no `lines` whose `error` gives a command that leaves a flag out ("run this same command again without `--model`"), offer "Keep the changed setting" first: when chosen, record `Choice: Keep the changed setting` and run exactly that command, which saves the rest of the edit. From then on leave that flag out of every upload of the page until the user asks for another value. Only an explicit "Overwrite the deployed changes" may be re-run with `--overwrite-deployed`. Record the answer as its own line in `workflow-log.md`, before the upload command, exactly `Choice: Overwrite the deployed changes` or `Choice: Stop so I can merge`. **Unattended:** STOP and report the code, the summary, and `deployedCopy` when present. Never pass `--overwrite-deployed` — suppressing a prompt never authorizes an overwrite.
 
 Log the marker, the check result (`code`, `lines`, `deployedCopy`) and that `Choice:` line in `workflow-log.md`. A seconds-long gap between this check and the upload is not covered: a save that lands in that gap can still be overwritten. Say so when you report an overwrite.
 

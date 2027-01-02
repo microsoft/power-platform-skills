@@ -1,5 +1,5 @@
 'use strict';
-// A process for the process-level tests of the Node records adapter (scripts/tests/host-node-records-parity.test.js): what a write
+// A process for the process-level tests of the Node records adapter (scripts/tests/hosts/host-node-records-parity.test.js): what a write
 // leaves when its process is killed in the middle of it (SIGKILL; TerminateProcess on Windows: no clean-up runs), and a lease held
 // by a process other than the test's.
 //
