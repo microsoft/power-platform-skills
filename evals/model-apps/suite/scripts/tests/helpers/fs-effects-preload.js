@@ -7,7 +7,7 @@
 // `node:fs` entry that creates, changes or removes an entry or its bytes — the sync, callback and promise forms of: appendFile, chmod,
 // chown, copyFile, cp, link, lchmod, lchown, lutimes, mkdir, mkdtemp, rename, rm, rmdir, symlink, truncate, unlink, utimes, writeFile;
 // an `open` whose flags are not read-only, and createWriteStream; the descriptor writes (write, writev, ftruncate, fsync,
-// fdatasync, fchmod, fchown, futimes) on a descriptor this process opened writable; and every mutator of a handle `fs.promises.open`
+// fdatasync, fchmod, fchown, futimes) on a descriptor this process opened; and every mutator of a handle `fs.promises.open`
 // answered (appendFile, chmod, chown, createWriteStream, datasync, sync, truncate, utimes, write, writeFile, writev), whatever it
 // was opened for. Descriptors 0–2 are the process's streams, which
 // the record keeps whole apart, so they are not logged here.
@@ -36,7 +36,9 @@ const ignored = new Set([log, process.env.SOCKET_SPY_LOG].filter(Boolean));
 const writeLog = fs.writeFileSync;
 const lines = [];
 const temps = [];
-const writableFds = new Map();
+// A descriptor by the path it was opened with, a read-only open included: a folder is opened so and then given its permissions, and the system hands a closed descriptor's number out again - a
+// name kept from a file before it would be another file's, and which one depends on what was open at that moment.
+const openedFds = new Map();
 
 const text = (p) => {
   // A handle handed to a path entry (`fs.promises.writeFile(handle, …)`) is named by the path it was opened with.
@@ -69,7 +71,7 @@ function pathLine(op, args) {
 }
 function fdLine(op, fd) {
   if (typeof fd === 'number' && fd <= 2) return null;
-  return `${op} fd:${writableFds.has(fd) ? writableFds.get(fd) : '<not opened writable here>'}`;
+  return `${op} fd:${openedFds.has(fd) ? openedFds.get(fd) : '<not opened here>'}`;
 }
 // A call Node's own fs implementation makes is part of the public call already logged, so it is not logged again. Node 20 and 22
 // implement rm (and cp) in JavaScript over the public entries (lib/internal/fs/rimraf.js), loaded on its first use — after this
@@ -209,7 +211,7 @@ fs.mkdtemp = function spiedMkdtemp(prefix, ...rest) {
 };
 // open: only a writable one is a mutation; its descriptor is then known by its path.
 wrap(fs, 'openSync', (args) => (isWritable(args[1]) ? `open ${text(args[0])} ${args[1]}` : null), (args, fd) => {
-  if (isWritable(args[1])) writableFds.set(fd, text(args[0]));
+  openedFds.set(fd, text(args[0]));
   return fd;
 }, 'open');
 const open = fs.open;
@@ -217,7 +219,7 @@ fs.open = function spiedOpen(file, ...rest) {
   const flags = typeof rest[0] === 'function' ? undefined : rest[0];
   const entry = isWritable(flags) ? record(`open ${text(file)} ${flags}`, detail ? infoOf('open', [file, ...rest]) : null) : null;
   const callback = rest.pop();
-  return open.call(this, file, ...rest, (error, fd) => { settle(entry, error); if (!error && isWritable(flags)) writableFds.set(fd, text(file)); callback(error, fd); });
+  return open.call(this, file, ...rest, (error, fd) => { settle(entry, error); if (!error) openedFds.set(fd, text(file)); callback(error, fd); });
 };
 // The handle `fs.promises.open` answers has mutators of its own, which reach the file through its descriptor and none of the
 // entries above. Each is logged whatever the handle was opened for: a chmod with the mode the file already has, on a handle opened

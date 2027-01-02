@@ -119,6 +119,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnResultSync, envValue } = require('./process-runner.js');
+const { configRoot } = require('./config-root.js');
 
 // How long a tool may take. `whoami`, `cacls` and `icacls` answer in milliseconds; this is the bound of a machine that is not answering, not an expected wait. (The helper has its own bounds.)
 const TOOL_TIMEOUT_MS = 20 * 1000;
@@ -176,6 +177,7 @@ function windowsTools(deps) {
   // What was learnt about the machine is remembered per runner: the process runner for a process, a stand-in for a test.
   tools.runner = run;
   const own = deps.run ? NO_HELPER : require('./windows-access-helper.js');
+  if (own.tempIn) own.tempIn(() => path.join(configRoot(), 'model-apps', 'powershell-temp'));
   const given = deps.helper || own;
   // A helper that printed more than its bounds is not a helper without an answer: that request FAILS (host/windows-access-helper.js), and the lock-down ends with it - a folder is not taken
   // for "not the user's alone" on the strength of it, so nothing is replaced and no file is made.

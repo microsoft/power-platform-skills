@@ -101,11 +101,23 @@ test('where no thread can be had, or the thread ends before it begins, the run d
   }
 });
 
-test('where a thread ended before it began, none is started and waited for to ask Windows PowerShell either', { skip: !WINDOWS }, () => {
-  const config = makeTempDir('notes-');
-  const script = `const threads = require('node:worker_threads'); let made = 0; threads.Worker = class extends threads.Worker { constructor() { made += 1; super('throw new Error(1);', { eval: true, stderr: true }); } };
+// A thread of the process ended before it began: `ends` of them do, and the rest begin. What the access helper then does, and how long it takes.
+function afterADeadThread(ends, body) {
+  const script = `const threads = require('node:worker_threads'); let made = 0; const Real = threads.Worker;
+    threads.Worker = class extends Real { constructor(file, options) { made += 1; if (made <= ${ends}) super('throw new Error(1);', { eval: true, stderr: true }); else super(file, options); } };
     const account = require(${JSON.stringify(path.join(HOST, 'made-here-account.js'))}); const helper = require(${JSON.stringify(path.join(HOST, 'windows-access-helper.js'))});
-    account.expect(); setTimeout(() => { account.keep(${JSON.stringify(note('a'))}); const before = performance.now(); const answer = helper.spell('D:'); process.stdout.write(JSON.stringify([made, answer, helper.failure(), performance.now() - before < 1000])); }, 1500);`;
-  const done = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_CONFIG_DIR: config } });
-  assert.deepEqual(JSON.parse(done.stdout), [1, null, 'unavailable', true], done.stderr);
+    account.expect(); setTimeout(() => { account.keep(${JSON.stringify(note('a'))}); const before = performance.now(); const spelled = () => { const answer = helper.spell('D:PAI(A;OICI;FA;;;SY)'); return [answer, helper.failure()]; };
+      const answer = (() => { ${body} })(); helper.end(); process.stdout.write(JSON.stringify({ answer, made, ms: performance.now() - before })); }, 1500);`;
+  const done = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_CONFIG_DIR: makeTempDir('notes-') } });
+  assert.equal(done.status, 0, done.stderr);
+  return JSON.parse(done.stdout);
+}
+test('where every thread ends before it begins, the access helper finds that out once, in seconds, and starts no other', { skip: !WINDOWS }, () => {
+  const { answer, made, ms } = afterADeadThread(99, 'return [spelled(), spelled(), spelled()];');
+  assert.deepEqual([answer, made], [Array(3).fill([null, 'unavailable']), 2]);
+  assert.ok(ms < 10000, `${ms} ms`);
+});
+test('where one thread ended before it began and the next begins, the access helper works as ever', { skip: !WINDOWS }, () => {
+  const { answer, made } = afterADeadThread(1, 'return [spelled(), spelled()];');
+  assert.deepEqual([answer, made], [Array(2).fill(['D:PAI(A;OICI;FA;;;SY)', null]), 2]);
 });

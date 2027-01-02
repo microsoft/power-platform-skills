@@ -106,8 +106,8 @@ function takeFolder(state, ms = THREAD_MS) {
   if (answer && answer.unavailable) state.folder = { unavailable: answer.unavailable };
   else if (answer && answer.proof) state.folder = { folder: require('./private-folder.js').reopenPrivateFolder(answer.dir, answer.proof) };
   else {
-    // Where a thread ends before it begins, so does the one that asks Windows PowerShell, each time it is started: it is not waited for either, a minute and more.
-    if (state.thread.gone && Atomics.load(state.thread.signal, 1) !== 1) require('./windows-access-helper.js').withoutThread();
+    // What ended this thread before it began can end the one that asks Windows PowerShell too, each time it is started: that one is waited for shortly then, not a minute and more.
+    if (state.thread.gone && Atomics.load(state.thread.signal, 1) !== 1) require('./windows-access-helper.js').threadEnded();
     dropThread(state);
   }
 }

@@ -25,7 +25,7 @@
     ["made-here-notes",["apply-cold","apply-write-429","apply-write-503","apply-write-deadlock"],"files","added","home/.power-platform-skills/model-apps/first-build/made-here.<n>.jsonl",1,null,"created file 600 e3ab154ba57bb90f"],
     ["made-here-notes",["apply-pages","apply-write-429","apply-write-503","apply-write-deadlock"],"fileOps","added","mkdir <RUN>/home/.power-platform-skills/model-apps mode 0o700 flags recursive -> ok",1],
     ["made-here-notes",["apply-pages","apply-write-429","apply-write-503","apply-write-deadlock"],"fileOps","added","mkdir <RUN>/home/.power-platform-skills/model-apps/first-build -> ok",1],
-    ["made-here-notes",["apply-pages","apply-write-429","apply-write-503","apply-write-deadlock"],"fileOps","added","fchmod fd:<RUN>/workspace/.build-status.json.<pid>.<drawn>.tmp mode 0o700 -> ok",1],
+    ["made-here-notes",["apply-pages","apply-write-429","apply-write-503","apply-write-deadlock"],"fileOps","added","fchmod fd:<RUN>/home/.power-platform-skills/model-apps/first-build mode 0o700 -> ok",1],
     ["made-here-notes",["apply-pages","apply-write-429","apply-write-503","apply-write-deadlock"],"files","changed","home/.power-platform-skills",1,"created dir 755","created dir 700"],
     ["made-here-notes",["apply-pages","apply-write-429","apply-write-503","apply-write-deadlock"],"files","added","home/.power-platform-skills/model-apps",1,null,"created dir 700"],
     ["made-here-notes",["apply-pages","apply-write-429","apply-write-503","apply-write-deadlock"],"files","added","home/.power-platform-skills/model-apps/first-build",1,null,"created dir 700"],

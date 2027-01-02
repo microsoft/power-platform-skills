@@ -8,11 +8,12 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { makeTempDir, ownConfigDir } = require('../helpers/temp-dirs.js');
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const { untilPidGone } = require('../helpers/pid-gone.js');
 const { PARENT_KINDS } = require('../helpers/windows-parent-kinds.js');
 
+const CONFIG = ownConfigDir(); // the program's temporary folder is made under it, when the lock-down uses the helper
 const HELPER = path.join(PLUGIN_ROOT, 'scripts', 'host', 'windows-access-helper.js');
 const helper = require(HELPER);
 const NOT_WINDOWS = process.platform !== 'win32' && 'Windows PowerShell is a Windows program';
@@ -73,6 +74,24 @@ const warnings = [];
 process.on('warning', (warning) => warnings.push(warning.name));
 test.after(() => assert.deepStrictEqual(warnings.filter((name) => name === 'MaxListenersExceededWarning'), []));
 test.afterEach(() => { Object.assign(helper.limits, real); helper.end(); });
+
+// Windows PowerShell writes two files into its temporary folder as it starts and removes them milliseconds later. Ended in between, as our process ends, it leaves them - in the user's temporary folder,
+// before it was given one of ours.
+test('the program\'s temporary folder is the plugin\'s own, and a start removes there only what an earlier start left', { skip: NOT_WINDOWS }, () => {
+  const temp = path.join(CONFIG, 'model-apps', 'powershell-temp');
+  require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'private-folder.js')).makePrivateFolder(path.join(CONFIG, 'private')); // it says where
+  fs.mkdirSync(temp, { recursive: true });
+  const old = new Date(Date.now() - 60 * 60 * 1000);
+  const file = (name, when) => { fs.writeFileSync(path.join(temp, name), '1'); if (when) fs.utimesSync(path.join(temp, name), when, when); };
+  file('__PSScriptPolicyTest_3gooxfhb.cvu.ps1', old);
+  file('__PSScriptPolicyTest_gnbvcywm.aha.psm1', old);
+  file('__PSScriptPolicyTest_q5owdnht.diz.ps1'); // of a start that is under way
+  file('notes.ps1', old);
+  // The program answers with its temporary folder, as .NET gives it.
+  Object.assign(helper.limits, { script: "[Console]::Out.WriteLine('ready');while(($l=[Console]::In.ReadLine()) -ne $null){[Console]::Out.WriteLine($l.Split(' ')[0]+' ok '+[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes([IO.Path]::GetTempPath()+$env:TMP)))}" });
+  assert.strictEqual(helper.spell('D:').toLowerCase(), `${temp}\\${temp}`.toLowerCase());
+  assert.deepStrictEqual(fs.readdirSync(temp).sort(), ['__PSScriptPolicyTest_q5owdnht.diz.ps1', 'notes.ps1']);
+});
 
 test('the helper reads a path\'s access section by its literal name, replaces a folder\'s list in one write, and says how the machine writes an account — one program for all of it, and nothing kept about a path', { skip: NOT_WINDOWS }, () => {
   // Under each kind of parent: one whose list is auto-inherited, and one whose list is not (helpers/windows-parent-kinds.js).

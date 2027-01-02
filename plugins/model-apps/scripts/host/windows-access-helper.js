@@ -36,6 +36,7 @@ const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 
 const START_TIMEOUT_MS = 30 * 1000;
+const BEGIN_TIMEOUT_MS = 3 * 1000;
 const REQUEST_TIMEOUT_MS = 20 * 1000;
 // How long a wait stays unsaid. A caller waits with the whole thread, so nothing else can say that the command is still at work.
 const NOTICE_MS = 5 * 1000;
@@ -83,7 +84,7 @@ function decoded(value) {
 }
 
 // The bounds and the program, as one object - so that the tests of the bounds can have a start that never comes and an answer that is none.
-const limits = { startMs: START_TIMEOUT_MS, requestMs: REQUEST_TIMEOUT_MS, lineBytes: LINE_BYTES, queued: QUEUED_MESSAGES, endMs: END_WAIT_MS, noticeMs: NOTICE_MS, script: SCRIPT };
+const limits = { beginMs: BEGIN_TIMEOUT_MS, startMs: START_TIMEOUT_MS, requestMs: REQUEST_TIMEOUT_MS, lineBytes: LINE_BYTES, queued: QUEUED_MESSAGES, endMs: END_WAIT_MS, noticeMs: NOTICE_MS, script: SCRIPT };
 
 let helper = null;
 let requests = 0;
@@ -162,18 +163,29 @@ function endWithoutAnswer(started) {
   return null;
 }
 
+// A thread of this process ended before it began (`doubted`; host/private-account-folder.js saw it): the next one here is given BEGIN_TIMEOUT_MS to begin, which costs it milliseconds. One that begins
+// ends the doubt. One that does not is the proof for this module (`threadless`): no other is started, and a request is answered as where none can be had.
+let doubted = false;
 let threadless = false;
-/** No thread of this process can begin (host/private-account-folder.js saw one end before it did): a request is answered as where none can be had, at once. */
-function withoutThread() { threadless = true; }
+function threadEnded() { doubted = true; }
+function begins(started) {
+  const until = performance.now() + limits.beginMs;
+  for (let left = limits.beginMs; Atomics.load(started.signal, 3) !== 1 && left > 0; left = until - performance.now()) Atomics.wait(started.signal, 3, 0, left);
+  return Atomics.load(started.signal, 3) === 1;
+}
+
+// Where the program's temporary folder is made (windows-access-helper-worker.js says why it has one of its own), from whoever uses the helper; asked at each start, as the configuration folder is.
+let tempFolder = () => null;
+function tempIn(folder) { tempFolder = folder; }
 
 function start(env) {
   const { Worker, MessageChannel } = require('node:worker_threads');
   const { port1, port2 } = new MessageChannel();
-  const shared = new SharedArrayBuffer(12);
+  const shared = new SharedArrayBuffer(16);
   let worker;
   try {
     if (threadless) throw new Error('no thread');
-    worker = new Worker(path.join(__dirname, 'windows-access-helper-worker.js'), { workerData: { port: port2, signal: shared, env: { ...env }, script: limits.script, lineBytes: limits.lineBytes, queued: limits.queued }, transferList: [port2] });
+    worker = new Worker(path.join(__dirname, 'windows-access-helper-worker.js'), { workerData: { port: port2, signal: shared, env: { ...env }, script: limits.script, lineBytes: limits.lineBytes, queued: limits.queued, temp: tempFolder() }, transferList: [port2] });
   } catch {
     // No thread can be had: there is no helper, which the caller takes as it takes a program that cannot be started.
     port1.close();
@@ -185,6 +197,17 @@ function start(env) {
   worker.unref();
   worker.on('error', () => {});
   const started = { worker, port: port1, signal: new Int32Array(shared), pid: null, over: false, ended: false };
+  if (doubted) {
+    threadless = !begins(started);
+    doubted = false;
+    if (threadless) {
+      failure = 'unavailable';
+      phase = 'startup';
+      started.worker.terminate().catch(() => {});
+      port1.close();
+      return null;
+    }
+  }
   // One bound for the whole start: the program started, and its `ready`.
   const until = performance.now() + limits.startMs;
   const first = next(started, limits.startMs);
@@ -262,4 +285,4 @@ function spell(list, env) {
 
 // `pid` (a number to look for, never one to signal), `queued` (the messages waiting to be taken), `end` and `limits` are for the tests of the bounds; `failure` is why the last request had no
 // answer and `phase` where it ended (`startup` or `request`): fixed words only, never what the program printed.
-module.exports = { read, replace, spell, end, withoutThread, failure: () => failure, phase: () => phase, pid: () => (helper ? helper.pid : null), queued: () => (helper ? Atomics.load(helper.signal, 1) : 0), limits };
+module.exports = { read, replace, spell, end, threadEnded, tempIn, failure: () => failure, phase: () => phase, pid: () => (helper ? helper.pid : null), queued: () => (helper ? Atomics.load(helper.signal, 1) : 0), limits };

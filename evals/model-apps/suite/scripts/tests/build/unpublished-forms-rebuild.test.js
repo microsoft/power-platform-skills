@@ -187,6 +187,18 @@ for (const newFirst of [true, false]) {
   });
 }
 
+test('where the names of the dashboards cannot be read, a changed one that nothing else explains stops the build before a dashboard is published', async () => {
+  const first = specOf({ dashboard: true });
+  const refusedNames = async (request, org, at) => (at === '/systemforms?$select=formid,name&$filter=type eq 0' ? { statusCode: 403, headers: { 'content-type': 'application/json' }, body: { error: { code: '0x80040220', message: 'Not allowed.' } } } : undefined);
+  let id;
+  const run = () => rebuild(withNew(first, null, true), { first, between: async (edit) => { id = await edit('Operations', (row) => ({ name: 'Operations now', ...reshaped(row) })); }, answer: refusedNames });
+  const stopped = await run();
+  assert.deepEqual([stopped.status, stopped.code], [1, 'unpublished-form-changes'], stopped.said.slice(-1800));
+  assert.match(stopped.error, /dashboard "Operations now" .*has unpublished changes.*Whether this dashboard is of the App Spec is not known, because the names of the dashboards could not be read \(.*HTTP 403.*\)\. If it is not, running the same command again is enough\./);
+  assert.deepEqual(printedFlags(stopped.error), ['--authorize', `publish:dashboard:${id}`]);
+  assert.equal(stopped.sent.filter((r) => /PublishXml/.test(r.at) && /<dashboard>/.test(r.body)).length, 0, 'no dashboard was published');
+});
+
 test('other dashboards with unpublished changes are named once before a dashboard is published, ten at most, and stop nothing', async () => {
   const spec = specOf({ dashboard: true });
   const others = Array.from({ length: 12 }, (_, at) => `Board ${String(at + 1).padStart(2, '0')}`);

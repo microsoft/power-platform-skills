@@ -127,8 +127,8 @@ function createFormsLook(callInputs, attemptState) {
   }));
   // `published`: the published names by id, where they were read; the list has only the saved one.
   const isSpecDashboard = (row, published = new Map()) => specDashboards().some(({ name, ids }) => ids.includes(row.id) || name === dashboardNameKey(row.name) || name === published.get(row.id));
-  let names = null; // the read of every dashboard's published name, asked for once
-  const publishedNames = () => (names = names || collectionRows(client(), '/systemforms?$select=formid,name&$filter=type eq 0', 'the dashboards').then((rows) => new Map(rows.map((row) => [lower(row.formid), dashboardNameKey(String(row.name))]))));
+  let names = null; // the read of every dashboard's published name, asked for once; one that failed is asked again
+  const publishedNames = () => (names = names || collectionRows(client(), '/systemforms?$select=formid,name&$filter=type eq 0', 'the dashboards').then((rows) => new Map(rows.map((row) => [lower(row.formid), dashboardNameKey(String(row.name))])), (error) => { names = null; throw error; }));
   const made = () => (opts.createdTables instanceof Set ? opts.createdTables : new Set());
   const isDashboard = (row) => row.kind === 'dashboard' && row.table === 'none';
   let list = null; // the read of the list, asked for once
@@ -214,11 +214,14 @@ function createFormsLook(callInputs, attemptState) {
       await load();
       const others = open.filter((row) => isDashboard(row) && row.id !== lower(id));
       const known = new Set(Object.values(result.created.dashboards || {}).map(lower));
-      // A new name that is not published hides one the spec finds by its published name; not known, it is named below.
-      const published = others.every((row) => known.has(row.id) || isSpecDashboard(row)) ? undefined : await publishedNames().catch(() => undefined);
+      // A new name that is not published hides one the spec finds by its published name.
+      let unread = null;
+      const published = others.every((row) => known.has(row.id) || isSpecDashboard(row)) ? undefined : await publishedNames().catch((error) => { unread = clipReason(errMsg(error)); });
       const mine = others.filter((row) => known.has(row.id) || isSpecDashboard(row, published));
       const found = await judge(mine, 'dashboards');
       if (found.length) return found;
+      // Not read is no proof that the others are none of the spec's: a change left in one stops as one of the spec's does.
+      if (unread !== null) return (await judge(others.filter((row) => !mine.includes(row)), 'dashboards')).map((row) => ({ ...row, unread }));
       const unasked = others.filter((row) => !mine.includes(row)).map((row) => `"${row.name}"`);
       if (unasked.length && typeof opts.warn === 'function') opts.warn(`Dataverse publishes every dashboard of the environment when one is published, so publishing this build's dashboard also publishes what is saved and not published in ${unasked.slice(0, NAMED).join(', ')}${unasked.length > NAMED ? ` and ${unasked.length - NAMED} more` : ''}.`);
       open = open.filter((row) => !others.includes(row)); // said once
@@ -240,8 +243,10 @@ function formsWords(found, { before = false } = {}) {
   const called = (f) => `${f.kind} "${f.name}"${f.was ? ` (published as "${f.was}")` : ''}`;
   const where = [...tables.map((table) => `${listed(found.filter((f) => f.table === table).map(called))} on ${table}`), ...found.filter((f) => f.table === 'none').map(called)];
   const published = [...tables, ...(found.some((f) => f.table === 'none') ? ['a dashboard'] : [])];
+  const unread = found.find((f) => f.unread);
   return `${where.join('; ')} ${found.length === 1 ? 'has' : 'have'} unpublished changes: saved, and not published. This build publishes ${listed(published)}, which would put them live, so it stopped before ${before ? 'it wrote anything' : 'that'}. ${published.includes('a dashboard') ? 'Dataverse publishes every dashboard when one is published. ' : ''}`
-    + 'They may be your own, or what a build that stopped left: Power Apps does not say who saved a form.';
+    + 'They may be your own, or what a build that stopped left: Power Apps does not say who saved a form.'
+    + (unread ? ` Whether ${found.length === 1 ? 'this dashboard is' : 'these dashboards are'} of the App Spec is not known, because the names of the dashboards could not be read (${unread.unread}). If ${found.length === 1 ? 'it is' : 'they are'} not, running the same command again is enough.` : '');
 }
 const formFlag = ({ kind, id }) => authorizeFlag(`publish:${kind}:${id}`);
 
