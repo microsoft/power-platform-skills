@@ -9,6 +9,7 @@ const { world, finished } = require('../helpers/new-lag-world.js');
 const ENGINE = '../../../../../../plugins/model-apps/engine';
 const { switchLater } = require(`${ENGINE}/features/process-flows/busy-switch.js`);
 const { makeThrottleBudget } = require(`${ENGINE}/transport/throttle-budget.js`);
+const { createNodeClock } = require('../../../../../../plugins/model-apps/scripts/host/node/clock.js');
 const { createCancelController } = require(`${ENGINE}/ports/cancel.js`);
 
 const LOCKED = () => answer(429, '0x80071151', 'Cannot start another [WorkflowSetState] because there is a previous [WorkflowSetState] running at this moment.');
@@ -127,7 +128,7 @@ test('the look is answered busy too: it is waited for in the same budget, and th
   assert.ok(waited > 4 * 60000 && waited <= 5 * 60000, String(waited));
 });
 
-test('the run is cancelled during the wait: the wait ends at once, and the closed session refuses what would follow', async () => {
+test('the run is cancelled during the wait: the wait ends at once with its timer, and the closed session refuses what would follow', async () => {
   const id = '11111111-2222-4333-8444-555555555555';
   const cancel = createCancelController();
   const throttle = makeThrottleBudget({});
@@ -136,9 +137,13 @@ test('the run is cancelled during the wait: the wait ends at once, and the close
   const session = { dataverse: { get: async (path) => { looks.push(path); return { status: 200, body: { workflowid: id, statecode: 0, statuscode: 1, '@odata.etag': 'W/"7"' } }; } } };
   const args = [`https://contoso.crm.dynamics.com/api/data/v9.0/workflows(${id})`, { statecode: 1, statuscode: 2 }, {}];
   const closed = Object.assign(new Error('This session was closed; nothing was sent.'), { code: 'SESSION_CLOSED' });
-  const ended = switchLater({ status: 429, headers: {}, body: {} }, args, async () => { throw closed; }, { session, throttle, lag: { now: () => 0, random: () => 0, sleep: () => new Promise(() => {}) } });
-  setImmediate(() => cancel.cancel());
+  const ended = switchLater({ status: 429, headers: {}, body: {} }, args, async () => { throw closed; }, { session, throttle, clock: createNodeClock(), lag: { now: () => 0, random: () => 0, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } });
+  const timers = () => process.getActiveResourcesInfo().filter((name) => name === 'Timeout').length;
+  await new Promise(setImmediate);
+  const waiting = timers();
+  cancel.cancel();
   await assert.rejects(ended, closed);
+  assert.equal(timers(), waiting - 1, 'a timer that is left keeps the process alive for the rest of the wait');
   assert.deepEqual([looks.length, args[2].headers['If-Match']], [1, 'W/"7"']);
 });
 

@@ -146,7 +146,7 @@ function freshTableReadsStep(callInputs, attemptState) {
     const slots = [callInputs.sdk, callInputs.provision].map((session) => session && session[REFUSED_WRITES]).filter(Boolean);
     const retry = { later, hasNewMetadata: () => createdTables.size > 0 || columnsMade(createdTables).size > 0 };
     // A rule or a flow that could not be switched on because Dataverse was busy: waited out within the budget of the run.
-    const busy = (answer, args, send) => (opts.throttle ? require('../../features/process-flows/busy-switch.js').switchLater(answer, args, send, { session: callInputs.provision, slots, throttle: opts.throttle, warn: opts.warn, lag: takePorts('freshTableReadsStep', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag }) : answer);
+    const busy = (answer, args, send) => (opts.throttle ? require('../../features/process-flows/busy-switch.js').switchLater(answer, args, send, { session: callInputs.provision, slots, throttle: opts.throttle, warn: opts.warn, ...takePorts('freshTableReadsStep', callInputs.ports, { clock: ['sleep'], lag: ['now', 'random'] }) }) : answer);
     for (const slot of slots) Object.assign(slot, { retry, busy, draftAt: null });
     attemptState.endRefusals = () => { for (const slot of slots) if (slot.retry === retry) Object.assign(slot, { retry: null, busy: null, draftAt: null }); };
   }

@@ -27,10 +27,10 @@ const isBusy = (answer) => Boolean(answer) && (answer.status === 429 || (answer.
  * @param {{ status: number, headers?: object, body?: unknown }} answer the answer to the request, a 429 or a 503
  * @param {Array} args the request as the session was handed it: its url, its body and its options. `send` sends these
  * @param {() => Promise<object>} send
- * @param {{ session: object, slots?: Array<object>, throttle: object, warn?: (line: string) => void, lag: { now: Function, sleep: Function, random: Function } }} run the session to look through, what the sessions ask before a write (sdk-session.js REFUSED_WRITES), the budget and the clock of the run
+ * @param {{ session: object, slots?: Array<object>, throttle: object, warn?: (line: string) => void, clock: { sleep: Function }, lag: { now: Function, random: Function } }} run the session to look through, what the sessions ask before a write (sdk-session.js REFUSED_WRITES), the budget and the clock of the run
  * @returns {Promise<object>} the answer the request ends with; the busy one where the budget is used up, or nothing can be proved
  */
-async function switchLater(answer, args, send, { session, slots = [], throttle, warn, lag }) {
+async function switchLater(answer, args, send, { session, slots = [], throttle, warn, clock, lag }) {
   const [url, body, options] = args;
   const id = ID.exec(String(url))?.[1];
   if (!id || !isState(body) || !isBusy(answer)) return answer;
@@ -54,7 +54,7 @@ async function switchLater(answer, args, send, { session, slots = [], throttle, 
     }
     const added = throttle.spend(wait, at);
     throttle.announce(`Dataverse was busy when a business rule or a process flow was to be switched ${body.statecode === 1 ? 'on' : 'off'} (HTTP ${busy.status}); waiting ${Math.ceil(wait / 1000)} s before doing it again (${throttle.note()})`, added);
-    return (await throttle.wait(lag.sleep, wait)) ? 'cancelled' : 'over';
+    return (await throttle.wait(clock, wait)) ? 'cancelled' : 'over';
   };
   if (version === undefined) {
     // Asked once: a version read after a wait could be that of somebody's new draft.

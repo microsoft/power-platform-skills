@@ -30,6 +30,9 @@ const seconds = (ms) => `${Math.ceil(ms / 1000)} s`;
 // `300000` is "5 minutes", `60000` "1 minute", and a budget that is not whole minutes is said in seconds.
 const sizeOf = (ms) => (ms % 60000 === 0 ? `${ms / 60000} minute${ms === 60000 ? '' : 's'}` : `${Math.ceil(ms / 1000)} seconds`);
 
+// The cancel signal (engine/ports/cancel.js) of a budget no run has given one.
+const NEVER = Object.freeze({ isCancelled: () => false, subscribe: () => () => {} });
+
 // `warn(message)` is the caller's line seam (optional); `totalMs` is for a caller that wants another size.
 function makeThrottleBudget({ totalMs = THROTTLE_BUDGET_MS, warn } = {}) {
   let spent = 0;
@@ -40,7 +43,7 @@ function makeThrottleBudget({ totalMs = THROTTLE_BUDGET_MS, warn } = {}) {
   let declinedAskMs = 0;
   let declinedWaitMs = 0;
   let saidWaitMs = 0;
-  let cancel = null;
+  let cancel = NEVER;
   // What a wait of `ms` adds to what the run has waited. A wait that is placed (`at` is a moment) adds only what runs past the end of the waits placed before it - it may overlap them, and what is waited together is waited once; one that is not
   // placed is added whole.
   const addedBy = (ms, at) => (Number.isFinite(at) ? Math.max(0, at + ms - Math.max(placedUntil, at)) : ms);
@@ -73,14 +76,14 @@ function makeThrottleBudget({ totalMs = THROTTLE_BUDGET_MS, warn } = {}) {
     },
     // How many waits did not fit, and the longest the service asked and the longest wait among them: what the build reads to say that the budget stopped a request.
     declined: () => ({ count: declines, askedMs: declinedAskMs, waitMs: declinedWaitMs }),
-    // A layer above the HTTP client that waits for a throttle (features/process-flows/busy-switch.js) has the budget and a plain sleep, and no signal. The run's own
+    // A layer above the HTTP client that waits for a throttle (features/process-flows/busy-switch.js) has the budget and a clock, and no signal. The run's own
     // cancel, given here by the run's transport, ends its wait as it ends the client's; a budget of no run has none, and a wait runs to its end.
     endWith(signal) { cancel = signal; },
-    // Waits `ms` with `sleep`, or until the run is cancelled; answers whether it was.
-    async wait(sleep, ms) {
-      if (cancel === null) await sleep(ms);
-      else if (!cancel.isCancelled()) await backoffUntilClosed(sleep, ms, cancel);
-      return cancel !== null && cancel.isCancelled();
+    // Waits `ms` on `clock` (engine/ports/clock.js), or until the run is cancelled, which clears the timer too: left armed it would keep the process alive for the
+    // rest of the wait. Answers whether the run was cancelled.
+    async wait(clock, ms) {
+      await clock.sleep(ms, { cancel });
+      return cancel.isCancelled();
     },
     // How much of the budget is gone, in the words of the line that announces a wait.
     note: () => spentNote(budget),
@@ -109,21 +112,4 @@ function refusedWait(budget, { askedMs = 0, waitMs }) {
   return `${lead} in what is left of the ${sizeOf(budget.totalMs)} a run allows itself for waiting out a throttled service (${seconds(budget.spentMs())} are spent), so it was not sent again.`;
 }
 
-// A caller's backoff wait, ended early by `signal`: it resolves once the wait does or the signal is cancelled, whichever is first.
-function backoffUntilClosed(sleep, ms, signal) {
-  return new Promise((resolve, reject) => {
-    let unsubscribe = null;
-    let done = false;
-    const end = (settle) => (value) => {
-      if (done) return;
-      done = true;
-      if (unsubscribe) unsubscribe();
-      settle(value);
-    };
-    unsubscribe = signal.subscribe(end(resolve));
-    if (done) { unsubscribe(); return; }
-    Promise.resolve().then(() => sleep(ms)).then(end(resolve), end(reject));
-  });
-}
-
-module.exports = { THROTTLE_BUDGET_MS, QUIET_WAIT_MS, makeThrottleBudget, waitDoesNotFit, refusedWait, spentNote, backoffUntilClosed };
+module.exports = { THROTTLE_BUDGET_MS, QUIET_WAIT_MS, makeThrottleBudget, waitDoesNotFit, refusedWait, spentNote };
