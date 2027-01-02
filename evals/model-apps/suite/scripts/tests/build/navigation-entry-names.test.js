@@ -4,6 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const { baselineForBuild } = require('../../../../../../plugins/model-apps/engine/state/deployed-baseline.js');
 const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec } = require('../helpers/lifecycle-harness.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
@@ -37,7 +38,7 @@ function environment() {
   let applied;
   const build = async (spec) => {
     sent = [];
-    const { result, warnings } = await harness.build(spec, { verify: true, baselineSpec: applied });
+    const { result, warnings } = await harness.build(spec, { verify: true, baselineSpec: applied && baselineForBuild(applied) });
     assert.equal(result.ok, true, result.error || JSON.stringify(result.errors));
     applied = structuredClone(spec);
     return { said: warnings.filter((w) => /nav entry|subArea|New Subarea/i.test(w)), sent };
@@ -115,7 +116,10 @@ test('what an entry is called, and where the check of the spec asks for a title'
   const name = (entry) => navigationName(spec, entry, { labelText, derivedPluralName });
   assert.deepEqual([{ entity: 'contoso_box' }, { entity: 'contoso_crate' }, { entity: 'contoso_axe' }, { entity: 'opportunity' }, { entity: 'contact' }, { page: 'overview' }, { dashboard: 'Operations' }, { url: 'https://contoso.example' }].map(name),
     ['Boxes', 'Crates', 'Haches', 'Opportunity', undefined, 'Overview', 'Operations', undefined]);
-  const asked = (subAreas) => validateAppSpec({ ...kitchenSinkSpec(), pages: [], appShell: { areas: [{ label: 'Main', groups: [{ label: 'Records', subAreas }] }] } }).warnings.filter((w) => /New Subarea/.test(w));
+  const asked = (subAreas, opts = {}) => validateAppSpec({ ...kitchenSinkSpec(), pages: [], appShell: { areas: [{ label: 'Main', groups: [{ label: 'Records', subAreas }] }] } }, opts).warnings.filter((w) => /New Subarea/.test(w));
   assert.deepEqual(asked([{ entity: 'contoso_project' }, { url: 'https://contoso.example', title: 'Help' }]), []);
+  // A table the spec does not list is an error of its own, and an app that is read or removed is not built from this.
+  assert.deepEqual(asked([{ entity: 'contoso_unknown' }]), []);
+  for (const opts of [{ profile: 'structural' }, { profile: 'plan', reconstructed: true }]) assert.deepEqual(asked([{ url: 'https://contoso.example' }], opts), []);
   assert.deepEqual(asked([{ url: 'https://contoso.example' }, { entity: 'contoso_project' }]), ['sitemap subArea to \'https://contoso.example\' has no title, and the spec has no name for what it opens, so a new app shows it as "New Subarea" \u2014 give it a title']);
 });

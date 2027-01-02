@@ -256,6 +256,10 @@ test('the build holds only what it reads of a baseline: each reader answers as i
     assert.deepStrictEqual(Object.keys(held).sort(), ['__deployedIds', 'appShell', 'forms', 'pages', 'schemaText']);
     assert.deepStrictEqual(held.schemaText, { new_project: { description: 'Track work', columns: { new_name: 'Name', new_code: { 1033: 'Code', 1036: 'Code FR' } } } });
     assert.deepStrictEqual(JSON.parse(JSON.stringify(held.forms)), [{ entity: 'new_project', name: 'Project', description: 'The record.' }], 'what names a form and its text, never its layout');
+    // Of the tables, only what names one whose entry has no title: a build called the entry so.
+    const two = [{ ...whole.entities[0], displayName: 'Project', pluralName: 'Running work' }, { schemaName: 'new_Task', pluralName: 'Tasks', columns: [{ schemaName: 'new_Long' }] }];
+    const bare = { ...whole, languageCode: 1033, entities: two, appShell: { areas: [{ groups: [{ subAreas: [{ entity: 'new_project', title: ' ' }, { entity: 'new_task', title: 'To do' }, { page: 'home' }] }] }] } };
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(baselineForBuild(bare).entities)), [{ schemaName: 'new_Project', displayName: 'Project', pluralName: 'Running work' }]);
     assert.strictEqual(held.pages, whole.pages, 'the same objects, not copies');
     assert.deepStrictEqual([...chromeByTargetKey(held, {})], [...chromeByTargetKey(whole, {})]);
     assert.ok(chromeByTargetKey(held, {}).size > 0, 'the chrome is found through the recorded page id');

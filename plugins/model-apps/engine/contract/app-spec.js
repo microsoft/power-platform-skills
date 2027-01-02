@@ -4260,7 +4260,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       });
     });
   });
-  warnings.push(...unnamedEntryWarnings(spec, { labelText, derivedPluralName }));
+  if (profile !== 'structural' && !opts.reconstructed) warnings.push(...unnamedEntryWarnings(spec, { labelText, derivedPluralName })); // an app that is read or removed is not built from this
   for (const a of (spec.appShell && spec.appShell.areas) || []) {
     checkIcon(a.icon, `sitemap area "${a.label || ''}"`);
     checkPortableIconRef(a.icon, `sitemap area "${a.label || ''}"`);

@@ -1155,9 +1155,11 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   edit is applied. **An entry without a title is called after what it opens** (`navigationName`, `engine/contract/app-navigation.js`:
   a table's plural, a page's or dashboard's name), because Power Apps shows "New Subarea" for one the SDK wrote without a title
   (live-verified: the text of its `ResourceId`). `appDef` marks such a title (`NAMED_BY_TARGET`), so a rebuild writes it only over nothing, over the
-  name an earlier build gave, or over the title the spec took out; it says so once where the entry read "New Subarea". An entry with another
+  name an earlier build gave, or over the title the spec took out; it says so once where the entry read "New Subarea". The name an earlier build gave is worked out from the baseline, which a build
+  holds cut down to what it reads (`baselineForBuild`): of `entities`, only what names a table whose entry has no title. An entry with another
   `ResourceId`, with none, or with titles in other languages only is the platform's to name and is left. Where the spec has no name (a link, an
-  `existing: true` table without one) validation warns and asks for a title: a guess would be wrong, and an error would refuse a spec that was always built. An area or group has no target to find a baseline by, so its title is always kept —
+  `existing: true` table without one) validation warns and asks for a title: a guess would be wrong, and an error would refuse a spec that was always built. It does not warn for a table the spec does not
+  list (an error of its own), nor for an app that is read or removed (`reconstructed`, the `structural` profile). An area or group has no target to find a baseline by, so its title is always kept —
   state one to change it. Because the SDK
   only patches an existing `<Titles>` on a node with a bag, and reads an empty title as "no edit", a
   title added to an entry that had none, or removed from one, is reconciled in the adopted bag at the

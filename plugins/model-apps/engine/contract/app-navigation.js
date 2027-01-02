@@ -202,10 +202,12 @@ function navigationName(spec, entry, { labelText, derivedPluralName, languageCod
   if (!table) return undefined;
   return spoken(labelText(table.pluralName, languageCode)) || spoken(table.existing === true ? labelText(table.displayName, languageCode) : derivedPluralName(table, languageCode)) || undefined;
 }
-// What the check of the spec says of the entries that stay without a name. They are no error: a spec that leaves the title out has always been built.
+// What the check of the spec says of the entries that stay without a name. They are no error: a spec that leaves the title out has always been built. A table the spec does
+// not list at all is one, and that is all there is to say of it.
 function unnamedEntryWarnings(spec, labels) {
+  const listed = (entry) => (Array.isArray(spec.entities) ? spec.entities : []).some((e) => e && spoken(e.schemaName).toLowerCase() === spoken(entry.entity).toLowerCase());
   const entries = (((spec && spec.appShell) || {}).areas || []).flatMap((a) => (a && a.groups) || []).flatMap((g) => (g && g.subAreas) || []);
-  return entries.filter((s) => s && typeof s === 'object' && !spoken(s.title) && (s.entity || s.url) && navigationName(spec, s, labels) === undefined)
+  return entries.filter((s) => s && typeof s === 'object' && !spoken(s.title) && (s.entity ? listed(s) : s.url) && navigationName(spec, s, labels) === undefined)
     .map((s) => `sitemap subArea to '${s.entity || s.url}' has no title, and the spec has no name for what it opens, so a new app shows it as "New Subarea" \u2014 give it a title`);
 }
 

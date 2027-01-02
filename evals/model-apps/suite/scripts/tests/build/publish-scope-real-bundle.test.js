@@ -1289,7 +1289,7 @@ test('a new app the app step creates is published ahead of by one request, its c
   }
   assert.ok(/^\s*return createApp\(def, true\);\s*\}\s*,\s*$/.test(rest), 'then the create, and nothing else, told its request carries the step\u2019s ask: ' + JSON.stringify(rest.slice(0, 160)));
   // Only that create carries it: the one made after its pages (the pages phase) follows the step's own request, and is not told so.
-  assert.deepEqual(code.match(/\bcreateApp\([^)]*?(?:\)|, true\))/g), ['createApp(appDef(spec, result.created, { iconWebResourceId, mainFormsByTable })', 'createApp(def, true)'], 'the create after its pages carries no ask of the step');
+  assert.deepEqual(code.match(/\bcreateApp\([^)]*?(?:\)|, true\))/g), ['createApp(appDef(spec, result.created, { iconWebResourceId, mainFormsByTable, languageOf })', 'createApp(def, true)'], 'the create after its pages carries no ask of the step');
   // The create's first await is the writer, and the writer's first await is the request, with the tables its write adds; then the app's create.
   const createApp = /const createApp = async \(createDef, carriesStepAsk\) => \{\s*([^;]*);/.exec(code);
   // Its first statement calls the writer inside the two that read its answer, and nothing else: so the writer runs first.

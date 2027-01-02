@@ -100,6 +100,9 @@ const rawAttr = (node, key) => {
   return pair ? pair[1] : undefined;
 };
 
+// What an entry named after its target opens, as a maker knows it: a page and a dashboard by their name, which is the entry's, never by the id.
+const openedBy = (sub) => ({ GenPage: `the page '${text(sub.title)}'`, DashBoard: `the dashboard '${text(sub.title)}'` }[sub.type] || `the table ${text(sub.entity)}`);
+
 // Whether an entry reads "New Subarea" in the app: it has that resource and no title in any language. One with another resource, or with none, is shown by the
 // platform under a name of its own.
 const readsNewSubarea = (sub) => text(sub.title) === '' && rawAttr(sub.bag, 'ResourceId') === NEW_ENTRY_RESOURCE
@@ -407,7 +410,7 @@ function adoptLiveSitemap(desired, live, opts = {}) {
             if (f === 'title' && sub[NAMED_BY_TARGET]) {
               const title = text(liveSub.title);
               if (title === '') {
-                if (readsNewSubarea(liveSub)) notes.push({ kind: 'named', node: 'subArea', target: `nav entry to ${pick.key.replace(':', ' ')}`, spec: text(sub.title) });
+                if (readsNewSubarea(liveSub)) notes.push({ kind: 'named', node: 'subArea', target: `nav entry to ${openedBy(sub)}`, spec: text(sub.title) });
                 else nextSub.title = '';
               } else if (title !== text(sub.title) && !(base && title === (text(base.title) || base.name))) {
                 nextSub.title = '';
