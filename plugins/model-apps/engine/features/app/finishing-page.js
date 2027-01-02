@@ -174,7 +174,7 @@ function removalPublishFailure(published, saved, { appId, pageId }) {
   const owed = mayHaveApplied(published);
   return genpageError(owed
     ? `page ${pageId} was ${saved}, but ${published.code ? 'the publish' : `publishing the app failed (${published.detail}), and that publish`} may still take effect, so it is not known whether the page still shows in the app that runs. It was not sent again; check the published app before publishing it again.`
-    : `page ${pageId} was ${saved}, but publishing the app failed (${published.detail}) \u2014 it still shows in the app that runs until the app is published`,
+    : `page ${pageId} was ${saved}, but publishing the app failed (${published.detail}) \u2014 ${require('../../transport/governed-answer.js').deadlocked(published.cause) ? 'it may still show in the app that runs until the app is published' : 'it still shows in the app that runs until the app is published'}`,
   { code: owed ? 'publish-owed' : 'GENPAGE_APP_PUBLISH_FAILED', ...(owed ? { cause: published.cause } : {}), saved: true, appId, pageId });
 }
 

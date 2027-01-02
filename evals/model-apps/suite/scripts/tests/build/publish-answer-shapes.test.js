@@ -174,30 +174,28 @@ for (const [which, answers] of inTurn(LOCK_VARIANTS, 2)) {
   }
 }
 
-// THE DEADLOCK VICTIM. A raw publish answered with the parsed deadlock error is sent once more after 1 s and the build goes on, whatever
-// its headers or envelope casing; at every send it is sent within the client's bound - four sends, 1 s, 2 s and 4 s apart - and the
-// build then takes the path a rolled-back publish always took. The SDK reports its own without a re-send (an envelope then publishes each
-// of its targets on its own: publish-once-build.test.js).
-const VICTIM_SENDS = { plainTables: [2, [1000]], pinnedApp: [2, [1000]], sdkApp: [1, []], envelope: [1, []] };
+// THE DEADLOCK VICTIM. A publish answered with the parsed deadlock error - the plugin's own or the SDK's - is sent once more after 3 s and the
+// build goes on, whatever its headers or envelope casing; at every send it is sent within the client's bound - four sends, 3 s, 6 s and 12 s
+// apart - and the build then takes the path a refused publish always took (an envelope then publishes each of its targets on its own:
+// publish-once-build.test.js).
 for (const [which, answers] of inTurn(DEADLOCK_VARIANTS, 1)) {
-  const [sends, waits] = VICTIM_SENDS[which];
   for (const [label, fault] of answers) {
-    test(`deadlock victim with ${label}: the ${which} publish is sent ${sends === 2 ? 'again once, after 1 s,' : 'once'} and the build goes on`, async () => {
+    test(`deadlock victim with ${label}: the ${which} publish is sent again once, after 3 s, and the build goes on`, async () => {
       const t = await faulted(which, fault);
       assert.match(scopes(t.sent[ORDER[which]].xml), SHAPES[which]);
-      assert.equal(sendsInARow(t.sent, ORDER[which]), sends, listed(t.sent));
-      assert.deepEqual(t.clientWaits, waits);
+      assert.equal(sendsInARow(t.sent, ORDER[which]), 2, listed(t.sent));
+      assert.deepEqual(t.clientWaits, [3000]);
       assert.equal(t.run.halt, null, t.run.halt && t.run.halt.message);
       assert.equal(t.run.out.result.ok, true);
     });
   }
 }
-for (const which of ['plainTables', 'pinnedApp']) {
-  test(`deadlock victim at every send: the ${which} publish is sent four times, 1 s, 2 s and 4 s apart, and no more`, async () => {
+for (const which of ['plainTables', 'pinnedApp', 'sdkApp']) {
+  test(`deadlock victim at every send: the ${which} publish is sent four times, 3 s, 6 s and 12 s apart, and no more`, async () => {
     const t = await faulted(which, DEADLOCK_VARIANTS['a capitalised envelope'], true);
     assert.match(scopes(t.sent[ORDER[which]].xml), SHAPES[which]);
     assert.equal(sendsInARow(t.sent, ORDER[which]), 4, listed(t.sent));
-    assert.deepEqual(t.clientWaits, [1000, 2000, 4000]);
+    assert.deepEqual(t.clientWaits, [3000, 6000, 12000]);
   });
 }
 for (const [which, answers] of inTurn(NOT_DEADLOCK, 2)) {

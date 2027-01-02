@@ -446,7 +446,8 @@ async function deploy(context) {
     const ways = uploadWays({ flags, pageId, solution: joins, draft, creating, finishing, recorded: !!recorded, turn: !!turnContext, placing: placementWanted, reads });
     const { writtenAs } = ways;
     if (publishFailed) {
-      const doubt = written.publish.code === 'publish-owed' || require('../../transport/retry-policy.js').maybeApplied(written.publish.cause);
+      const doubt = written.publish.code === 'publish-owed' || require('../../transport/retry-policy.js').maybeApplied(written.publish.cause)
+        || require('../../transport/governed-answer.js').deadlocked(written.publish.cause);
       return done(false, failed(ways.pagePublishFailed(written.publish.detail, doubt)));
     }
     let placement = null;

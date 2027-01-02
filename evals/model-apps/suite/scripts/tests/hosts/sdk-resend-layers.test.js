@@ -7,14 +7,15 @@
 // and the real bundle over a fake transport, with the requests counted.
 //
 // What the client re-sends: any request answered 429/5xx that is neither a record delete, a $batch nor a publish (six attempts); a
-// record delete, a conditional-delete $batch or a publish that lost a deadlock (three re-sends, 1 s / 2 s / 4 s); and a record delete or
+// record delete or a conditional-delete $batch that lost a deadlock (three re-sends, 1 s / 2 s / 4 s), an app delete or a publish that
+// did (three, 3 s / 6 s / 12 s); and a record delete or
 // a conditional-delete $batch the platform throttled. What the SDK still re-sends: an app DELETE that raced the platform's search-index
 // insert (SQL 547 on the AppModule_DVTableSearch_M365AppModuleId constraint) — an answer the client never re-sends, so they add.
 // Both layers judge a deadlock by the LAST SQL number an answer gives, so a SQL text that quotes 1205 is not one to either.
 //
 // A bundle that answers typed outcomes changes the client's half for its WRITES (engine/transport/typed-write-once.js): the SDK reports
-// what a write did, so the client sends each once, a deadlock included, and only the documented service-protection 429 is re-sent.
-// Those cases are pinned per bundle below (`TYPED`); reads and the SDK's own search-index re-send are the same on both.
+// what a write did, so the client sends each once, a deadlock included, and only the documented service-protection 429 is re-sent - but
+// for an app delete and a publish, whose deadlock it re-sends on both. The other cases are pinned per bundle below (`TYPED`).
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert');
@@ -73,9 +74,11 @@ function changeSet(parts) {
 }
 const SEARCH_INDEX_RACE = { code: '0x80048d21', message: 'The DELETE statement conflicted with the REFERENCE constraint "AppModule_DVTableSearch_M365AppModuleId". The conflict occurred in database "org", table "dbo.DVTableSearchBase", column \'M365AppModuleId\'. Sql Number: 547' };
 const DEADLOCK = { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' };
-const raced = () => ({ statusCode: 400, headers: {}, body: changeSet([{ id: 1, status: 400, error: SEARCH_INDEX_RACE }]) });
-const deadlocked = () => ({ statusCode: 500, headers: {}, body: changeSet([{ id: 1, status: 500, error: DEADLOCK }]) });
-const deleted = () => ({ statusCode: 200, headers: {}, body: changeSet([{ id: 1, status: 204 }, { id: 2, status: 204 }]) });
+// As Dataverse answers it: the Content-Type declares the boundary, without which the answer proves nothing (transport/grouped-answer.js).
+const MULTIPART = { 'content-type': 'multipart/mixed; boundary=batchresponse_x' };
+const raced = () => ({ statusCode: 400, headers: MULTIPART, body: changeSet([{ id: 1, status: 400, error: SEARCH_INDEX_RACE }]) });
+const deadlocked = () => ({ statusCode: 500, headers: MULTIPART, body: changeSet([{ id: 1, status: 500, error: DEADLOCK }]) });
+const deleted = () => ({ statusCode: 200, headers: MULTIPART, body: changeSet([{ id: 1, status: 204 }, { id: 2, status: 204 }]) });
 
 const json = (statusCode, body, headers = {}) => ({ statusCode, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
 
@@ -173,11 +176,10 @@ test('a deadlock on the same change set is the client\u2019s to re-send: the SDK
   const org = appOrg([deadlocked, deleted]);
   const sdk = await sdkOver(org.request, sleeps);
   const outcome = await outcomeOf(t, sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID));
-  if (TYPED) return sentOnce(outcome, org.batchPosts(), sleeps, (v) => v.success);
   const result = outcome.value;
   assert.ok(result && result.success, outcome.error && outcome.error.stack);
   assert.strictEqual(org.batchPosts(), 2);
-  assert.deepStrictEqual(sleeps, [1000], 'the client\u2019s own first back-off, and no SDK wait on top of it');
+  assert.deepStrictEqual(sleeps, [3000], 'the client\u2019s own first wait, and no SDK wait on top of it');
 });
 
 test('a persistent deadlock costs four change sets: the client\u2019s three re-sends, and the SDK adds none', async (t) => {
@@ -186,8 +188,8 @@ test('a persistent deadlock costs four change sets: the client\u2019s three re-s
   const org = appOrg([deadlocked]);
   const sdk = await sdkOver(org.request, sleeps);
   await assert.rejects(settle(t, sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID)));
-  assert.strictEqual(org.batchPosts(), TYPED ? 1 : 4);
-  assert.deepStrictEqual(sleeps, TYPED ? [] : [1000, 2000, 4000]);
+  assert.strictEqual(org.batchPosts(), 4);
+  assert.deepStrictEqual(sleeps, [3000, 6000, 12000]);
 });
 
 test('the two triggers add: a race, then a deadlock, then success is three change sets', async (t) => {
@@ -195,9 +197,7 @@ test('the two triggers add: a race, then a deadlock, then success is three chang
   const org = appOrg([raced, deadlocked, deleted]);
   const sdk = await sdkOver(org.request);
   const outcome = await outcomeOf(t, sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID));
-  // On a typed bundle the SDK's race re-send still happens; the deadlock that follows it is the client's to send once.
-  assert.strictEqual(org.batchPosts(), TYPED ? 2 : 3);
-  if (TYPED) return assert.ok(outcome.error || !outcome.value.success);
+  assert.strictEqual(org.batchPosts(), 3);
   assert.ok(outcome.value && outcome.value.success);
 });
 
@@ -338,7 +338,7 @@ test('a view create that deadlocks every time is sent six times — the client\u
 // --- a publish ----------------------------------------------------------------------------------------------------
 //
 // A publish is sent ONCE by the client (host/sdk-http-client.js, `publishOnce`) for every failure but a deadlock victim, which the client
-// re-sends 1 s, 2 s and 4 s apart — and no layer above it does: not the SDK's publishXml (its deadlock re-send is off) for a publish the
+// re-sends 3 s, 6 s and 12 s apart — and no layer above it does: not the SDK's publishXml (its deadlock re-send is off) for a publish the
 // SDK makes, nor engine/codec/publish-xml.js (postPublishXml) for one the plugin sends itself. So a deadlock that clears costs one re-send, and one
 // that never clears four sends. A publish the customization lock refuses is sent once by every layer.
 const WEB_RESOURCE_ID = '88888888-8888-4888-8888-888888888888';
@@ -377,11 +377,10 @@ test('a publish the SDK makes that loses one deadlock is re-sent by the client a
   const org = publishOrg(['deadlock', 'ok']);
   const sdk = await sdkOver(org.request, sleeps);
   const outcome = await outcomeOf(t, sdk.createWebResource(webResource));
-  if (TYPED) return sentOnce(outcome, org.publishes(), sleeps, () => true);
   const created = outcome.value;
   assert.strictEqual(created && created.id, WEB_RESOURCE_ID);
   assert.strictEqual(org.publishes(), 2, 'the first send and the client\u2019s one re-send');
-  assert.deepStrictEqual(sleeps, [1000], 'the client\u2019s first back-off');
+  assert.deepStrictEqual(sleeps, [3000], 'the client\u2019s first wait');
 });
 
 test('a publish the SDK makes that deadlocks every time is sent four times — the client\u2019s bound — and the SDK adds none', async (t) => {
@@ -391,8 +390,8 @@ test('a publish the SDK makes that deadlocks every time is sent four times — t
   const sdk = await sdkOver(org.request, sleeps);
   const error = await settle(t, sdk.createWebResource(webResource)).then(() => assert.fail('the publish never landed'), (e) => e);
   assert.strictEqual(error.code, 'WEB_RESOURCE_UNVERIFIED', 'the row exists and its publication is unconfirmed');
-  assert.strictEqual(org.publishes(), TYPED ? 1 : 4);
-  assert.deepStrictEqual(sleeps, TYPED ? [] : [1000, 2000, 4000]);
+  assert.strictEqual(org.publishes(), 4);
+  assert.deepStrictEqual(sleeps, [3000, 6000, 12000]);
 });
 
 test('a publish the lock refuses is sent ONCE by the SDK and the client alike, and its refusal is the cause of what the SDK throws', async (t) => {
@@ -408,13 +407,13 @@ test('a publish the lock refuses is sent ONCE by the SDK and the client alike, a
   assert.deepStrictEqual(sleeps, []);
 });
 
-test('a publish the plugin sends itself (publishTablesXml, publishAppComponents) is re-sent for a deadlock by the client alone — 1 s, 2 s, 4 s, four sends at most — and sent once when the lock refuses it', async (t) => {
+test('a publish the plugin sends itself (publishTablesXml, publishAppComponents) is re-sent for a deadlock by the client alone — 3 s, 6 s, 12 s, four sends at most — and sent once when the lock refuses it', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { publishTablesXml } = require('../../../../../../plugins/model-apps/engine/managed/table-publish.js');
   const { publishAppComponents } = require('../../../../../../plugins/model-apps/engine/managed/app-components.js');
   for (const [what, answers, sends, waits, ok] of [
-    ['one deadlock', ['deadlock', 'ok'], 2, [1000], true],
-    ['a deadlock that never clears', ['deadlock'], 4, [1000, 2000, 4000], false],
+    ['one deadlock', ['deadlock', 'ok'], 2, [3000], true],
+    ['a deadlock that never clears', ['deadlock'], 4, [3000, 6000, 12000], false],
     ['the lock', ['lock', 'ok'], 1, [], false],
   ]) {
     const clientSleeps = [];

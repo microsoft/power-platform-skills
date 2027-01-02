@@ -789,7 +789,7 @@ const APP_DELETE = batchRequest(
 );
 const postBatch = (http, body = APP_DELETE) => http.postRaw('https://org.crm.dynamics.com/api/data/v9.0/$batch', body, { headers: { 'Content-Type': 'multipart/mixed;boundary=batch_b' } });
 
-test('postRaw DOES re-send a $batch whose change set lost a SQL deadlock, at most three times, 1 s / 2 s / 4 s', async () => {
+test('postRaw DOES re-send an app delete\u2019s $batch whose change set lost a SQL deadlock, at most three times, 3 s / 6 s / 12 s', async () => {
   const slept = [];
   const { request, calls } = fakeTransport(() => (calls.length <= 1 ? BATCH_DEADLOCK_500 : { statusCode: 200, headers: {}, body: BATCH_RESPONSE }));
   const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken: () => 'TOK', request, sleep: async (ms) => { slept.push(ms); } });
@@ -798,7 +798,7 @@ test('postRaw DOES re-send a $batch whose change set lost a SQL deadlock, at mos
   assert.strictEqual(res.body, BATCH_RESPONSE, 'the SDK reads the re-sent batch\u2019s own answer, raw');
   assert.strictEqual(calls.length, 2);
   assert.strictEqual(calls[1].body, calls[0].body, 'the same change set, byte for byte');
-  assert.deepStrictEqual(slept, [1000]);
+  assert.deepStrictEqual(slept, [3000]);
 
   const { request: always, calls: calls2 } = fakeTransport(BATCH_DEADLOCK_500);
   const slept2 = [];
@@ -807,7 +807,14 @@ test('postRaw DOES re-send a $batch whose change set lost a SQL deadlock, at mos
   assert.strictEqual(gaveUp.status, 500, 'after the last re-send the deadlock surfaces unchanged');
   assert.strictEqual(gaveUp.body, BATCH_DEADLOCK_500.body);
   assert.strictEqual(calls2.length, 4, 'four attempts in all');
-  assert.deepStrictEqual(slept2, [1000, 2000, 4000]);
+  assert.deepStrictEqual(slept2, [3000, 6000, 12000]);
+
+  // Another row's conditional deletes keep the schedule they had: only an app's were measured.
+  const { request: other, calls: calls3 } = fakeTransport(() => (calls3.length <= 1 ? BATCH_DEADLOCK_500 : { statusCode: 200, headers: {}, body: BATCH_RESPONSE }));
+  const slept3 = [];
+  const http3 = createAzHttpClient('https://org.crm.dynamics.com', { getToken: () => 'TOK', request: other, sleep: async (ms) => { slept3.push(ms); } });
+  await postBatch(http3, APP_DELETE.replace(/appmodules\(/g, 'savedqueries('));
+  assert.deepStrictEqual(slept3, [1000]);
 });
 
 test('postRaw DOES re-send a $batch whose change set lost a SQL deadlock after a name that quotes another SQL number — the last number is the service\'s own', async () => {
@@ -818,7 +825,7 @@ test('postRaw DOES re-send a $batch whose change set lost a SQL deadlock after a
   const res = await postBatch(http);
   assert.strictEqual(res.status, 200);
   assert.strictEqual(calls.length, 2);
-  assert.deepStrictEqual(slept, [1000]);
+  assert.deepStrictEqual(slept, [3000]);
 });
 
 test('postRaw re-sends a $batch ONLY when its answer proves every operation was rolled back as a deadlock victim', async () => {
@@ -1689,12 +1696,12 @@ test('budgeted: what is not throttling keeps its own schedule and is never drawn
   assert.deepStrictEqual(reset.slept, [1000, 2000]);
   assert.strictEqual(reset.throttle.spentMs(), 300000);
   // A record delete and a change set of conditional deletes that lost a SQL deadlock are sent again on the deadlock's own schedule.
-  for (const [what, send, lost] of [['a record delete', (http) => http.delete(`${ORG}/api/data/v9.0/workflows(1)`), DEADLOCK_500], ['conditional deletes', (http) => postBatch(http, APP_DELETE), BATCH_DEADLOCK_500]]) {
+  for (const [what, send, lost, waits] of [['a record delete', (http) => http.delete(`${ORG}/api/data/v9.0/workflows(1)`), DEADLOCK_500, [1000, 2000, 4000]], ['an app\u2019s deletes', (http) => postBatch(http, APP_DELETE), BATCH_DEADLOCK_500, [3000, 6000, 12000]]]) {
     const run = spentAll();
     const t4 = fakeTransport(() => (t4.calls.length <= 3 ? lost : { statusCode: 204, headers: {}, body: '' }));
     await send(clientOf(t4, run));
     assert.strictEqual(t4.calls.length, 4, what);
-    assert.deepStrictEqual(run.slept, [1000, 2000, 4000], `${what}: 1 s, 2 s and 4 s`);
+    assert.deepStrictEqual(run.slept, waits, what);
     assert.deepStrictEqual([run.throttle.spentMs(), run.throttle.declined().count], [300000, 0], `${what}: none of it drawn`);
   }
 });
@@ -1889,9 +1896,9 @@ test('publish once: a PublishXml answered 429 by the lock or a 5xx — a lock co
   }
 });
 
-test('a PublishXml that lost a SQL deadlock is re-sent by this client — the one layer that does — 1 s, 2 s, 4 s apart, four sends at most', async () => {
+test('a PublishXml that lost a SQL deadlock is re-sent by this client — the one layer that does — 3 s, 6 s, 12 s apart, four sends at most', async () => {
   const victim = () => ({ statusCode: 500, headers: {}, body: JSON.stringify({ error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }) });
-  for (const [what, clearsAfter, sends, waits, status] of [['one deadlock', 1, 2, [1000], 204], ['a deadlock that never clears', Infinity, 4, [1000, 2000, 4000], 500]]) {
+  for (const [what, clearsAfter, sends, waits, status] of [['one deadlock', 1, 2, [3000], 204], ['a deadlock that never clears', Infinity, 4, [3000, 6000, 12000], 500]]) {
     const slept = [];
     const { request, calls } = fakeTransport(() => (calls.length <= clearsAfter ? victim() : { statusCode: 204, headers: {}, body: '' }));
     const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async (ms) => { slept.push(ms); } });
@@ -1912,7 +1919,7 @@ const governedOptions = () => ({
 });
 const GOVERNED_AFTER_DOUBT = [
   ['a service protection refusal with a positive delay', () => ({ statusCode: 429, headers: { 'retry-after': '5' }, body: '{"error":{"code":"0x80072326","message":"Number of concurrent requests exceeded the limit of 100."}}' }), 2, [5000]],
-  ['a deadlock victim', () => ({ statusCode: 500, headers: {}, body: JSON.stringify({ Error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }) }), 2, [1000]],
+  ['a deadlock victim', () => ({ statusCode: 500, headers: {}, body: JSON.stringify({ Error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }) }), 2, [3000]],
   ['a 401', () => ({ statusCode: 401, headers: {}, body: '' }), 2, []],
 ];
 test('a governed publish after an earlier send to it was left in doubt is sent once, whatever its answer proves; with no such send it is sent again', async () => {

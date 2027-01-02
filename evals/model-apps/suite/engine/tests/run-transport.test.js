@@ -588,6 +588,24 @@ test('a cancelled run ends a wait at once, and the next send is refused before t
   host.assertDone();
 });
 
+test('a run that ends while it waits to send a deadlocked publish again sends it no more, and does not say that it was never sent', async () => {
+  const { rawUnstarted } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
+  const host = createMemoryHost({ credentials: 'engine' });
+  const PUBLISH = '/api/data/v9.2/PublishXml';
+  host.http.expect({ method: 'POST', path: PUBLISH, body: { ParameterXml: '<importexportxml/>' }, reply: { status: 500, body: { error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } } } });
+  const { run } = transportOver(host);
+  const session = run.openSession({ admitSend: () => {}, report: stray });
+  const pending = session.client.post(`${ORIGIN}${PUBLISH}`, { ParameterXml: '<importexportxml/>' });
+  await until(() => sleeps(host).length === 1);
+  host.cancel();
+  const error = await pending.then(() => null, (e) => e);
+  assert.equal(error && error.code, SESSION_CLOSED);
+  assert.equal(rawUnstarted(error), false);
+  assert.equal(host.events.filter((e) => e.port === 'http' && e.op === 'outcome').length, 1);
+  session.close();
+  host.assertDone();
+});
+
 test('a wait the build itself takes out of the run\'s budget ends with the run too; without a run it lasts as long as it was asked to', async () => {
   const host = createMemoryHost({ credentials: 'engine' });
   const throttle = makeThrottleBudget({});

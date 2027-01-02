@@ -20,9 +20,11 @@
 //   class        answer                                                      sends / waits         the build then
 //   lock         429 + a customization lock code (send-hooks.js               1 / 0, whatever its   stops owed (publish-owed), with
 //                CUSTOMIZATION_LOCK_CODES)                                     Retry-After says      LOCK_ADVICE
-//   victim       500 + 0x80044150 + a message ENDING in the SQL deadlock      raw: up to 3 more,    takes the path a rolled-back
-//                victim's diagnostic (VICTIM_TRAILER), no earlier send in      1 s, 2 s, 4 s;        publish always took (its targets
-//                doubt                                                         typed SDK: 1 / 0      published again on their own)
+//   victim       500 + 0x80044150 + a message ENDING in the SQL deadlock      up to 3 more,         takes the path a refused
+//                victim's diagnostic (VICTIM_TRAILER), no earlier send in      3 s, 6 s, 12 s        publish always took (its targets
+//                doubt                                                         (http-client.js)      published again on their own), and
+//                                                                                                    never says that nothing was
+//                                                                                                    published (deadlocked, below)
 //   protection   429 + a service protection code + a valid positive delay     the client's own      the client's throttle handling;
 //                (whole seconds > 0, or an HTTP date still ahead) + no         bounded throttle      a wait the run's budget declines
 //                earlier send in doubt                                         resend                takes the caller's refused path
@@ -200,7 +202,7 @@ function answerIn(failure) {
     if (whole) { ended = true; if (whole.status) answered = whole; }
     if (item[Symbol.for('power-platform-skills.model-apps.sdk-unknown-publish')] === true) return { classed: 'unknown', answered, history };
     const account = item[HTTP_SEND_HISTORY];
-    if (isObject(account) && typeof account[CLASSED] === 'string') return { classed: account[CLASSED], answered, history };
+    if (isObject(account) && typeof account[CLASSED] === 'string') return { classed: account[CLASSED], answered, history, account };
     if (isObject(account) && history === null) history = account;
     // The session's own account of the one send that failed this publish (sdk-session.js `settled`), whatever its body was.
     const told = Object.getOwnPropertyDescriptor(item, GOVERNED_EVIDENCE);
@@ -218,8 +220,18 @@ const leftOpen = (failure, owner) => !notDispatchedFor(owner, failure) && ['lock
 const lockHeld = (failure, owner) => classOf(failure, owner) === 'lock';
 
 /**
- * Whether the failure of a publish the session did NOT govern (a page's: features/app/genpage-backend.js) proves that nothing was applied, so the
- * publish may be made again. Beside what classOf proves of it: a send the transport never dispatched, or a lease refused (write-outcome.js
+ * Whether SQL chose a send of the publish that failed with `failure` as a deadlock victim. Such a publish may be made again (provedUnapplied, leftOpen), but it
+ * is no proof that nothing was published: of 19 tables whose publish was answered so, one form read back published (http-client.js, MEASURED). So a line about the
+ * published copy never says that the old one is still served (retry-policy.js publishedCopy).
+ */
+function deadlocked(failure) {
+  const { classed, history, account = history } = answerIn(failure);
+  return classed === 'victim' || (account !== null && account.deadlocked === true);
+}
+
+/**
+ * Whether the failure of a publish the session did NOT govern (a page's: features/app/genpage-backend.js) proves that nothing was applied - or, for a deadlock
+ * victim, that it is safe to send again (deadlocked, above) - so the publish may be made again. Beside what classOf proves of it: a send the transport never dispatched, or a lease refused (write-outcome.js
  * rawUnstarted); and, by the client's own account of its sends - on the answer's body, with no class where nothing governed them - a deadlock
  * victim and a service protection refusal, whatever delay it named, neither after a send in doubt. A 401 needs no account: the client sends a
  * publish again after nothing but a refusal, so the send before a 401 was refused too. Everything else - no answer, a cut one, a 408, any other
@@ -235,4 +247,4 @@ function provedUnapplied(failure) {
   return (envelope !== null && PROTECTION_CODES.has(envelope.code)) || classify(answered.status, answered.body, answered.res, history, () => NaN) === 'victim';
 }
 
-module.exports = { rule, classOf, answeredStatusOf, leftOpen, lockHeld, provedUnapplied, envelopeOf, LOCK_ADVICE, PUBLISH_RESPONSE, VICTIM_TRAILER };
+module.exports = { rule, classOf, answeredStatusOf, leftOpen, lockHeld, provedUnapplied, deadlocked, envelopeOf, LOCK_ADVICE, PUBLISH_RESPONSE, VICTIM_TRAILER };

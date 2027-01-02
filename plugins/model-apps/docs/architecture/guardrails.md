@@ -1209,8 +1209,9 @@ that final error as a thrown one does (`engine/features/app/app-pin-recovery.js`
 On an SDK that answers typed outcomes, the transport sends each write once, decided before its first dispatch: the
 SDK facade marks every write that SDK sends (`engine/transport/push-result.js` `sendsWritesOnce`, on the options object
 itself so a gate's ticket and the request scope stay on it), and the client sends a marked write once but for a service
-protection refusal that asked for a wait (`Retry-After`), a 401 and a send proved never to have left
-(`engine/transport/answer-evidence.js` `writesOnce`, `refusedUnstarted`). A 5xx, a deadlock victim, the customization
+protection refusal that asked for a wait (`Retry-After`), a 401, a send proved never to have left and a publish or an app
+delete that SQL chose as a deadlock victim (`engine/transport/answer-evidence.js` `writesOnce`, `refusedUnstarted`;
+`engine/transport/http-client.js` `DEADLOCK_WAITS_MS`). Any other 5xx, another write's deadlock victim, the customization
 lock's 429, a 408 and a lost answer are handed back as they came. Today's bundle marks nothing, so today's transport
 re-sends as it always did. Two readers follow the same rule. A create's HTTP 429, which that SDK types unknown, keeps the build's own
 words for it on every route (`engine/support/push-facts.js` `answerBeneath` hands `rateLimitedCreate` the client's

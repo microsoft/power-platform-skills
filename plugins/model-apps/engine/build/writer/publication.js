@@ -177,8 +177,8 @@ async function publishTargets(provision, runner, concurrency, entityTargets, ask
     } catch (e) {
       if (!keepGoing) throw e;
       const why = checked ? serviceAnswerText(publishFailureFacts(e)) : (e && e.message) || e;
-      // Thrown on by publishWitnessed, so this failure is one the witness showed was not applied: the old copy is served.
-      if (typeof warn === 'function') warn(`publish ${label} FAILED: ${why} \u2014 the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared`);
+      // Thrown on by publishWitnessed, so this failure is one the witness showed was not applied: the old copy is served, but for a deadlock victim (publishedCopy).
+      if (typeof warn === 'function') warn(`publish ${label} FAILED: ${why} \u2014 the change is SAVED ${publishedCopy(e, true)}; the build is idempotent, so re-run it once the cause is cleared`);
       return undefined;
     }
     return value === OWED ? undefined : report(value, label);

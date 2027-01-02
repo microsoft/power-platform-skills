@@ -366,11 +366,10 @@ test('REAL BUNDLE + REAL TRANSPORT: the plugin HttpClient satisfies the SDK atom
 
 // Measured live: a teardown's app delete — this change set — lost a SQL deadlock, and the whole teardown
 // stopped with nothing removed. The answer below is the captured one: HTTP 500 for the batch, and only the
-// failing operation answered inside it. The SDK that answers typed push outcomes sends each of its writes
-// ONCE, and the transport honours that (engine/transport/answer-evidence.js writesOnce): only a service
-// protection 429 that asks for a wait is sent again. A deadlock victim's 500 is handed back as it came, so the
-// delete fails after one send and the maker re-runs the teardown, which was clean on a re-run when measured.
-test('REAL BUNDLE + REAL TRANSPORT: an app delete whose change set lost a SQL deadlock is sent once and reported as failed', async () => {
+// failing operation answered inside it. After 35 such answers the app was whole each time and the same delete, sent again, removed it
+// (engine/transport/http-client.js, MEASURED): so the client sends it again, up to three times, although the typed SDK marks each of its
+// writes to be sent once (engine/transport/answer-evidence.js writesOnce). One that never clears is reported as it came.
+for (const [deadlocks, waits] of [[1, [3000]], [3, [3000, 6000, 12000]], [Infinity, [3000, 6000, 12000]]]) test(`REAL BUNDLE + REAL TRANSPORT: an app delete whose change set loses ${deadlocks === Infinity ? 'every' : deadlocks} SQL deadlock(s) is sent again, four times at most`, async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appdel-'));
   tempDirs.push(dir);
@@ -390,7 +389,7 @@ test('REAL BUNDLE + REAL TRANSPORT: an app delete whose change set lost a SQL de
     if (linked !== undefined) return { statusCode: 200, headers: {}, body: JSON.stringify({ value: linked }) };
     if (/\/\$batch$/.test(url)) {
       batches.push(body);
-      return batches.length === 1 ? { statusCode: 500, headers: {}, body: deadlocked } : { statusCode: 200, headers: {}, body: batchResponseFor(body) };
+      return batches.length <= deadlocks ? { statusCode: 500, headers: { 'content-type': 'multipart/mixed; boundary=batchresponse_x' }, body: deadlocked } : { statusCode: 200, headers: {}, body: batchResponseFor(body) };
     }
     if (/\/appmodules\([^)]+\)/.test(url)) return { statusCode: 200, headers: {}, body: JSON.stringify(appRow()) };
     if (SITEMAP_BY_ID.test(url)) return { statusCode: 200, headers: { etag: SITEMAP_ROW_ETAG }, body: JSON.stringify({ sitemapid: SITEMAP_ID }) };
@@ -402,12 +401,15 @@ test('REAL BUNDLE + REAL TRANSPORT: an app delete whose change set lost a SQL de
   await sdk.initWorkspace();
 
   let error = null;
-  try { await sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID); } catch (e) { error = e; }
-  assert.ok(error, 'the deadlock is reported, not swallowed');
-  assert.strictEqual(error.statusCode, 500);
-  assert.match(String(error.message), /Sql Number: 1205/);
-  assert.strictEqual(batches.length, 1, 'the deadlocked change set is not sent again');
-  assert.deepStrictEqual(slept, []);
+  const r = await sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID).catch((e) => { error = e; });
+  if (deadlocks === Infinity) {
+    assert.ok(error, 'the deadlock is reported, not swallowed');
+    assert.strictEqual(error.statusCode, 500);
+    assert.match(String(error.message), /Sql Number: 1205/);
+  } else assert.ok(r && r.success, error && error.stack);
+  assert.strictEqual(batches.length, waits.length + 1);
+  assert.strictEqual(new Set(batches).size, 1, 'the same change set, byte for byte');
+  assert.deepStrictEqual(slept, waits);
 });
 
 // Two 429 shapes. The whole batch refused by the service protection limits with a `Retry-After` is the one
