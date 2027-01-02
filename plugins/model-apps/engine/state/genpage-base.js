@@ -188,10 +188,11 @@ function compareWithMarker(marker, { pageId, appId, deployedText, localText } = 
  * Keeps what someone changed on a page (genpage-base.js check --keep): a setting that is not as this maker last gave it, or, while an update still owes the page's publish, anything that update did
  * not send. The next upload is then held to the page as it is now (`page`, as the backend reads it), so what is changed after this is still caught; an owed publish stays owed. Only the marker is
  * written. An upload that gives one of these settings again writes it, so both answers say which flag to leave out.
- * @returns {null | { code?: string, error: string }} why nothing was kept: nothing was changed, or the page's source is none this maker's uploads sent - that change would be lost with the
- *   next upload of the file, which does not have it
+ * `localSha256`: the hash of the code file, whose own source is never someone's change to lose.
+ * @returns {null | { code?: string, error: string }} why nothing was kept: nothing was changed, or the page's source is neither the file's nor one this maker's uploads sent - that change would be
+ *   lost with the next upload of the file, which does not have it
  */
-function keepPage({ codeFile, pageId, appId, page }, ports) {
+function keepPage({ codeFile, pageId, appId, page, localSha256 }, ports) {
   const marker = readMarker(codeFile, ports);
   const { marker: here } = compareWithMarker(marker, { pageId, appId }, ports);
   const now = settingsMarks(page, SETTINGS, sha256Of(ports));
@@ -199,13 +200,14 @@ function keepPage({ codeFile, pageId, appId, page }, ports) {
   // By what was last given or by what was sent: a run that left someone's setting alone, and whose publish failed too, has theirs on record as sent.
   const before = [rest.unfinished ? {} : rest.settings || {}, rest.publishOwed ? rest.sent : {}];
   const changed = SETTINGS.filter((key) => before.some((marks) => key in marks && marks[key] !== now[key]));
-  if (!rest.publishOwed && !changed.length) return { error: 'there is nothing to keep: the base marker beside the file records no publish of this page that is owed, and no setting that was changed since. Nothing was recorded.' };
   const source = pageHash(page.source, ports);
-  if (source !== rest.deployedSha256 && !later.some((state) => state.source === source)) {
+  const inFile = source === localSha256; // a write of this file whose answer was lost, or the same code saved by someone else: nothing of it is lost with the next upload
+  if (!rest.publishOwed && !changed.length && !(here === 'present' && source !== rest.deployedSha256)) return { error: 'there is nothing to keep: the base marker beside the file records no publish of this page that is owed, and no setting that was changed since. Nothing was recorded.' };
+  if (source !== rest.deployedSha256 && !inFile && !later.some((state) => state.source === source)) {
     const without = leftOut(changed);
     return { code: 'deployed-changed', error: `the page's source was changed too, and your file does not have that change: take it into the file, and then upload it with --overwrite-deployed${without ? ` added and ${without}, or it writes over what you want to keep` : ''}. Nothing was recorded.` };
   }
-  try { writeMarker(codeFile, { ...rest, deployedSha256: source, settings: now, ...(rest.publishOwed ? { sent: contentMarks(page, sha256Of(ports)) } : {}) }, ports); } catch (e) { return { error: `the base marker could not be written (${(e && e.message) || e}), so nothing was kept` }; }
+  try { writeMarker(codeFile, { ...rest, deployedSha256: source, ...(inFile ? { localSha256: source } : {}), settings: now, ...(rest.publishOwed ? { sent: contentMarks(page, sha256Of(ports)) } : {}) }, ports); } catch (e) { return { error: `the base marker could not be written (${(e && e.message) || e}), so nothing was kept` }; }
   return null;
 }
 

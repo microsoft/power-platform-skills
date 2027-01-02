@@ -1209,20 +1209,20 @@ function createGenpageBackend(host) {
         // `newTurn.id` is documented as the SDK's to mint ("do not author it"); what the SDK checks, in the vendored GenPageAdapter's
         // `validate` and `normalize`, is only that it is a GUID - it keeps one it is given, and derives the message ids from its digits.
         const turn = { ...turnOf({ prompt: args.prompt, agentMessage: args.agentMessage }, fields.name || baseline.name), id: turnReq ? turnReq.turnId : String(newTurnId()).toLowerCase() };
-        if (known && !(turnReq && turnReq.held && turnHeldIn(baseline.conversation, turn))) finishingPage().heldToKnown(known, planEdits(fields, baseline), baseline, id, sha256Of, { ordinary: true, turnOpen: Boolean(turnReq && turnReq.held) });
+        // The lists a caller gives as an App Spec's (see planEdits) are read against the page's entries; every other caller's replace them.
+        const specBindings = args.specBindings === true, planFor = (page) => planEdits(fields, page, { specBindings });
+        let edits = planFor(baseline);
+        const retried = Boolean(turnReq && turnReq.held), applied = retried && turnHeldIn(baseline.conversation, turn) && (!edits.length || await finishingPage().turnOnRecord(sdk, id, turn)); // by its words alone while there is nothing to write: no answer changes then
+        if (known && !applied) finishingPage().heldToKnown(known, planEdits(fields, baseline), baseline, id, sha256Of, { ordinary: true, turnOpen: retried });
         // A caller's turn id is bound here - before the shortcuts below, so a retry of the same request that finds the page already holding its content answers with the same turn.
         const turnOut = turnReq ? { turn: (await turnReq.bind(id, turn)).turn } : {};
         const warnings = [];
-        // The lists a caller gives as an App Spec's (see planEdits) are read against the page's entries; every other caller's replace them.
-        const specBindings = args.specBindings === true;
-        const planFor = (page) => planEdits(fields, page, { specBindings });
         const fingerprint = fingerprintOf(fields);
-        let edits = planFor(baseline);
-        const held = finishing && finishingPage().heldBy(finishing, fields, Boolean(turnReq && turnReq.held) && !turnHeldIn(baseline.conversation, turn), sha256Of);
+        const held = finishing && finishingPage().heldBy(finishing, fields, retried && !applied, sha256Of);
         // A draft with nothing to write neither writes nor publishes what someone changed.
         if (held && !held.replace && (!held.owed || (!edits.length && !draft))) finishingPage().changedSinceSent(held, baseline, id, sha256Of);
         // This very turn was applied (the page's conversation holds it): a field that differs is someone's change since, not this update's to write again.
-        if (edits.length && turnReq && turnReq.held && turnHeldIn(baseline.conversation, turn)) {
+        if (edits.length && applied) {
           finishingPage().changedSinceSent({ sent: finishingPage().contentMarks({ ...projectionOf(baseline), ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of), applied: true }, baseline, id, sha256Of);
         }
         const recompile = held ? finishingPage().remakes(held, baseline, sha256Of) : false;

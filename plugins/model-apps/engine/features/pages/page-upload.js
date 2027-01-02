@@ -327,9 +327,9 @@ async function deploy(context) {
           code: 'deployed-changed',
           pageId: flags['page-id'],
           appId: flags['app-id'],
-          deployedCopy,
-          lines,
-          error: changedSource({ flags, lines, same: base.pageHash(checkedText) === base.pageHash(probe.deployedText), deployedCopy, copyError, held: turnHeld }),
+          deployedCopy, lines,
+          error: changedSource({ flags, lines, same: base.pageHash(checkedText) === base.pageHash(probe.deployedText), deployedCopy, copyError, held: turnHeld,
+            differing: Object.entries(settingsMarks(contentFieldsOf({ source: checkedText, name: pageName.value || undefined, dataSources: clearDataSources ? [] : flags['data-sources'] || undefined, model: flags.model || undefined, ...bindings }))).filter(([key, mark]) => mark !== settingsMarks(deployed, [key])[key]).map(([key]) => key) }),
         });
       }
     }

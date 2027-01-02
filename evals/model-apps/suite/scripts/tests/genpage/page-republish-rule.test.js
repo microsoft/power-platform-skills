@@ -766,11 +766,11 @@ test('two sends in a row, for each field and whatever came of the second: a page
   const text = (n) => SOURCE.replace('Stock', `Stock, the ${n === 2 ? 'second' : 'third'}`);
   const given = (n) => ({ source: text(n), name: `Overview ${n}`, dataSources: n === 2 ? [] : ['account'], model: `model-${n}`, connectorBindings: [{ name: `connectors_${n}` }], actionBindings: [{ name: `actions_${n}` }] });
   // Whether `command` has something to write to `page`, and writes over nothing that is not of `state` - the compiled output included, when it compiles the page again. The source is
-  // held to the marker whatever the command gives.
+  // held to the marker whatever the command gives. A compiled output beside tables that are not of `state` was made of them and of this source, and is made again.
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const agrees = (page, state, command) => {
     const writes = Object.keys(command).filter((key) => !same(page[key], command[key]));
-    return writes.length > 0 && ['source', ...writes, ...(writes.some((key) => ['source', 'dataSources'].includes(key)) ? ['runtime'] : [])].every((key) => same(page[key], state[key]));
+    return writes.length > 0 && ['source', ...writes, ...(writes.some((key) => ['source', 'dataSources'].includes(key)) && same(page.dataSources, state.dataSources) ? ['runtime'] : [])].every((key) => same(page[key], state[key]));
   };
   let two;
   for (const [outcome, fault, own] of [
@@ -1680,4 +1680,133 @@ test('check --keep over a changed source names a setting that a run in between, 
   ok(await env.again('--data-sources', 'account', '--overwrite-deployed'));
   assert.strictEqual(liveConfig(env).model, 'their-model');
   assert.match(layersOf(env, env.page())[1]['src/pages/page.tsx'], /Theirs and mine/);
+});
+
+// A turn is known by the ids of its two messages, not by what they say: a prompt and a reply are often those of an earlier edit ("p" and "m" here, as the create's).
+const messageReads = (env) => env.reads.filter((read) => /agentconversationmessages\?\$select=agentconversationmessageid&/.test(read)).length;
+for (const [what, fault] of Object.entries({ 'was refused': { at: '/$batch', refused: true }, 'was lost and did not arrive': { at: '/$batch', strand: true } })) {
+  // Off (the turn looked up by its words): it reads as applied, and the same command stops for good though nobody changed the page.
+  test(`an edit whose send ${what}, with the words of an earlier edit, goes on under its turn`, async () => {
+    for (const theirs of [false, true]) {
+      const env = world();
+      ok(await env.upload(...PLACED, ...TABLE));
+      const run = () => env.edit().upload('--page-id', env.page(), ...TABLE, '--turn-id', TURN);
+      env.fault = fault;
+      failed(await run());
+      if (theirs) {
+        THEIR_MODEL.make(env, env.page());
+        const out = failed(await run());
+        assert.deepStrictEqual([out.code, configOf(env, env.page()).model], ['deployed-changed', 'their-model']);
+        await goOnWithTurn(env, out.error);
+      }
+      env.reads = [];
+      ok(await run());
+      assert.strictEqual(messageReads(env), 1);
+      assert.match(sourceOf(env), /Stock, edited/);
+      assert.deepStrictEqual(layersOf(env, env.page())[0], layersOf(env, env.page())[1]);
+      assert.strictEqual(configOf(env, env.page()).model, 'our-model');
+      env.reads = [];
+      assert.strictEqual(ok(await run()).unchanged, true, 'and once more it is done');
+      assert.strictEqual(messageReads(env), 0, 'a run with nothing to write asks nothing more');
+    }
+  });
+}
+test('a turn that was applied, with the words of an earlier edit, still stops over what someone changed since; so does one nobody can look up', async () => {
+  for (const unread of [false, true]) {
+    const env = world();
+    ok(await env.upload(...PLACED, ...TABLE));
+    const run = () => env.edit().upload('--page-id', env.page(), ...TABLE, '--turn-id', TURN);
+    if (unread) { env.fault = { at: '/$batch', refused: true }; failed(await run()); env.unread = (route, plain, url) => /agentconversationmessages\?\$select=agentconversationmessageid&/.test(url); } else ok(await run());
+    THEIR_MODEL.make(env, env.page());
+    env.sent = [];
+    const out = failed(await run());
+    assert.deepStrictEqual([out.code, env.sent, configOf(env, env.page()).model], ['deployed-changed', [], 'their-model'], JSON.stringify(out));
+    assert.match(out.error, unread ? /it does not hold the source, model that run sent/ : /it does not hold the model that run sent/);
+  }
+});
+
+// The answer to an update was lost, the write had arrived, and then someone changed a setting: the page holds the file's own source. Each way, to its end.
+for (const turn of [[], ['--turn-id', TURN]]) for (const [key, field] of Object.entries(FIELDS)) {
+  // Off: "replace" says nothing of the setting it writes over, and check --keep asks for a change the file has.
+  test(`a lost answer whose write arrived, and then ${key} changed${turn.length ? ', under a turn' : ''}: the stop names what replacing writes over, and keeping and replacing both end`, async () => {
+    for (const way of ['keep', 'leave out', 'replace']) {
+      const env = world();
+      ok(await env.upload(...PLACED, ...(field.first || [])));
+      const page = env.page();
+      const given = typeof field.args === 'function' ? field.args(env) : field.args;
+      env.prompt = 'the edit';
+      const run = (args, ...more) => uploadMain(['--env', INSTANCE, '--app-id', APP_ID, '--app-dir', env.dir, '--code-file', env.file, '--prompt', env.prompt, '--agent-message', 'm', '--page-id', page, ...args, ...more], env.deps);
+      env.edit();
+      env.fault = { at: '/$batch', applied: true, then: (e) => { e.unread = (route, plain) => !plain && /^\/uxagentprojects\(/.test(route); } };
+      failed(await run(given, ...turn));
+      env.unread = null;
+      field.theirs(env);
+      const valueOf = field.of || (() => configOf(env, page)[key]);
+      const theirs = valueOf(env);
+      const marker = readMarker(env.file);
+      env.sent = [];
+      const out = failed(await run(given, ...turn));
+      assert.deepStrictEqual([out.code, env.sent], ['deployed-changed', []], JSON.stringify(out));
+      const words = { name: 'name', model: 'model', dataSources: 'data sources', connectorBindings: 'connector bindings', actionBindings: 'Custom API bindings' }[key];
+      assert.ok(out.error.includes(`That also writes the ${words} this command gives over the ${words} the page has now; with ${field.flag} left out it keeps ${['name', 'model'].includes(key) ? 'it' : 'them'}.`), out.error);
+      if (way === 'keep') {
+        env.server.otherWorkspacePublishes(page);
+        await runKeep(env, out.error);
+        assert.ok(out.error.includes(`make that one with ${field.flag} left out, or it writes over what you kept`), out.error);
+        assert.notDeepStrictEqual(readMarker(env.file), marker);
+      } else ok(await run(way === 'replace' ? given : [], '--overwrite-deployed'));
+      assert.strictEqual(isDeepStrictEqual(valueOf(env), theirs), way !== 'replace', way);
+      assert.deepStrictEqual(layersOf(env, page)[0]['src/pages/page.tsx'], layersOf(env, page)[1]['src/pages/page.tsx']);
+      env.edit('Stock, next');
+      env.prompt = 'the next edit';
+      ok(await run(way === 'replace' ? given : []));
+      assert.strictEqual(isDeepStrictEqual(valueOf(env), theirs), way !== 'replace', way);
+      assert.deepStrictEqual(layersOf(env, page)[0], layersOf(env, page)[1]);
+    }
+  });
+}
+test('check --keep over a page that holds the file\'s own source and nothing that was changed records that source, and no one else\'s code', async () => {
+  const env = world();
+  ok(await env.upload(...PLACED, ...TABLE));
+  env.edit();
+  const keep = () => baseMain(['check', '--keep', '--env', INSTANCE, '--app-id', APP_ID, '--page-id', env.page(), '--file', env.file], env.deps);
+  const before = readMarker(env.file);
+  assert.match(failed(await keep()).error, /there is nothing to keep/);
+  env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', fs.readFileSync(env.file, 'utf8'));
+  assert.strictEqual(ok(await keep()).kept, true);
+  assert.notStrictEqual(readMarker(env.file).deployedSha256, before.deployedSha256);
+  env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', SOURCE.replace('Stock', 'Theirs'));
+  assert.match(failed(await keep()).error, /your file does not have that change/);
+});
+
+// Changing the tables compiles the page again, so its compiled output differs too. It is made of the source the earlier run sent and their tables, and a run with an edit makes it again of both.
+for (const turn of [[], ['--turn-id', TURN]]) {
+  test(`tables someone changed after a publish that failed${turn.length ? ', under a turn' : ''}: the same command without --data-sources keeps them and saves the edit`, async () => {
+    const env = await owedUpdate();
+    const recompiled = (e) => { TABLES.make(e, e.page()); CHANGES['the compiled output alone'].make(e, e.page()); };
+    recompiled(env);
+    env.prompt = 'the next edit';
+    env.edit('Stock, next');
+    const out = failed(await env.again(...TABLE, ...turn));
+    const said = stopsOver(env, out, 'data sources');
+    assert.match(said, new RegExp(` run this same command again without --data-sources${turn.length ? ' and --turn-id' : ''}: the page is then published with the data sources it has now\\.`));
+    ok(await env.again('--model', 'our-model'));
+    assert.deepStrictEqual([liveConfig(env).dataSources, liveConfig(env).model], [[], 'our-model']);
+    assert.match(layersOf(env, env.page())[1]['src/pages/page.tsx'], /Stock, next/);
+    assert.match(layersOf(env, env.page())[1]['src/pages/page.compiled'], /Stock, next/);
+  });
+}
+test('a compiled output someone replaced is still a change of its own: without changed tables, and beside changed code', async () => {
+  const env = await owedUpdate();
+  CHANGES['the compiled output alone'].make(env, env.page());
+  env.edit('Stock, next');
+  const said = stopsOver(env, failed(await env.again(...TABLE)), 'compiled output');
+  assert.doesNotMatch(said, /run this same command again without/);
+  // And a run that has nothing to write is held to all of it: tables and compiled output.
+  const again = await owedUpdate();
+  TABLES.make(again, again.page());
+  CHANGES['the compiled output alone'].make(again, again.page());
+  stopsOver(again, failed(await again.again()), 'data sources, compiled output');
+  // Giving the tables is something to write, so their tables are the one change; left out, nothing is left to write, and that way is not offered.
+  assert.doesNotMatch(stopsOver(again, failed(await again.again(...TABLE)), 'data sources'), /run this same command again without/);
 });

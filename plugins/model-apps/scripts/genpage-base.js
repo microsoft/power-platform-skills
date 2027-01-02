@@ -5,7 +5,7 @@
 //   node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>]
 //        [--deployed-sha256 <hash>]
 //   node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]
-// `check --keep` keeps what someone changed on the page since this maker's last upload or download: the next upload is held to the page as it is now (engine/state/genpage-base.js keepPage).
+// `check --keep` keeps what someone changed on the page since this maker's last upload or download: the next upload is held to the page as it is now (engine/state/genpage-base.js keepPage). Code that the file does not have is never kept so: it would be lost with the next upload.
 //
 // `record` without `--deployed-sha256` is the post-download case: the file IS the deployed page,
 // so both hashes are the file's. `--deployed-sha256` binds a chosen local file to the hash `check`
@@ -132,7 +132,7 @@ async function check(flags, emit, deps) {
   }
   const { comparison, deployedSha256, localSha256, contentSame, lines, deployedText, deployedCopyPath, downloadError } = answer.result;
   const keep = (flags.keep === true || flags.keep === 'true') && page; // read as the upload reads its switches
-  const refused = keep ? keepPage({ codeFile: flags.file, pageId: flags['page-id'], appId: flags['app-id'], page }) : null;
+  const refused = keep ? keepPage({ codeFile: flags.file, pageId: flags['page-id'], appId: flags['app-id'], page, localSha256 }) : null;
   let deployedCopy, copyError;
   if (deployedText !== undefined && (!keep || refused)) {
     try {
