@@ -195,12 +195,11 @@ file replace app/.maker-workspace/manifest.json #30c1b4521832
 file replace app/.maker-workspace/views/4022a791-dd56-442c-b108-bbbb40496416.json #f0300e4e7fd0
 file replace app/.maker-workspace/manifest.json #30c1b4521832
 file replace app/.maker-workspace/views/f7feffe8-eee3-4d98-b2dd-6cb79bed48f6.json #b1271c047714
-warn view 'My Open Tasks' already exists — its columns and description were updated, but authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.
 file replace app/.maker-workspace/manifest.json #30c1b4521832
+warn view 'My Open Tasks' already exists — its columns and description were updated, but authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.
 s62 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #-
   <- s62 200 #bd46ad399b8f
 s63 GET /solutioncomponents?$select=objectid,componenttype,rootcomponentbehavior&$filter=_solutionid_value eq <new3> and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 61 or componenttype eq 62 or componenttype eq 80 or componenttype eq 20 or componenttype eq 29 or componenttype eq 1) #-
-warn view 'Open Projects' already exists — its columns and description were updated, but authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.
   <- s63 200 #86a765105cd2
 s64 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId,EntitySetName #-
   <- s64 200 #79e146e85eb6
@@ -214,6 +213,7 @@ s66 PATCH /savedqueries(f7feffe8-eee3-4d98-b2dd-6cb79bed48f6)?$select=savedquery
   <- s66 200 #202cd16502b0
 file replace app/.maker-workspace/.metadata/views/f7feffe8-eee3-4d98-b2dd-6cb79bed48f6.baseline.json #b1271c047714
 file replace app/.maker-workspace/.metadata/views/f7feffe8-eee3-4d98-b2dd-6cb79bed48f6.meta.json #e2c3edc81750
+warn view 'Open Projects' already exists — its columns and description were updated, but authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.
 s67 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId,EntitySetName #-
   <- s67 200 #775798ba3e18
 log   [37/61] ✓ view "Open Projects"

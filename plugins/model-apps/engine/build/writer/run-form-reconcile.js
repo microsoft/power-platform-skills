@@ -302,13 +302,6 @@ function setupFormReconcile(run) {
     // The description rides the push below rather than a separate PATCH: the push rewrites `description`
     // from the artifact, so a standalone PATCH would be immediately overwritten by the stale fetched value.
     for (const edit of viewReconcileEdits(current, def)) await provision.updateElement('view', viewId, edit.pointer, edit.value);
-    // Push only when the copy holds an edit the server has not seen - a new column or description above, or
-    // one an earlier interrupted run left in the workspace. The columns this build writes are the fetched ones
-    // verbatim plus any the spec adds, so an ordinary rebuild changes nothing and issues no write here; this is
-    // what the description guard above already promises.
-    const unsynced = await hasUnsyncedEdits(provision, 'view', viewId);
-    if (conflict.waits()) await conflict.check();
-    if (unsynced) try { await pushReconciled('view', viewId, def, () => provision.pushArtifact('view', viewId)); } catch (error) { throw await conflict.failed(error); }
     // An EXISTING view's FetchXML (filters + sort) is not reapplied here - only columns and the
     // description converge. Silence made an authored filter edit look applied when it was not, so
     // the no-op is reported instead. It is a warning rather than a failure because the common way to
@@ -320,9 +313,23 @@ function setupFormReconcile(run) {
     // author's own - so a non-empty array does not mean the author declared anything, and warning
     // off it would fire on every rebuild of every view. `--verify` proves the deployed fetchxml
     // separately and FAILS on a divergence; this explains what verification will report.
-    if (authoredQuery && typeof opts.warn === 'function') {
-      opts.warn(`view '${def.name}' already exists \u2014 its columns and description were updated, but authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.`);
-    }
+    //
+    // Said after the save, so that nothing is said to be updated that was not; where there was none, only that the
+    // filters are not applied again, which is as true then.
+    const sayNotReapplied = (saved) => {
+      if (!authoredQuery || typeof opts.warn !== 'function') return;
+      opts.warn(`view '${def.name}' already exists \u2014 ${saved ? 'its columns and description were updated, but ' : ''}authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.`);
+    };
+    // Push only when the copy holds an edit the server has not seen - a new column or description above, or
+    // one an earlier interrupted run left in the workspace. The columns this build writes are the fetched ones
+    // verbatim plus any the spec adds, so an ordinary rebuild changes nothing and issues no write here; this is
+    // what the description guard above already promises.
+    const unsynced = await hasUnsyncedEdits(provision, 'view', viewId);
+    try {
+      if (conflict.waits()) await conflict.check();
+      if (unsynced) try { await pushReconciled('view', viewId, def, () => provision.pushArtifact('view', viewId)); } catch (error) { throw await conflict.failed(error); }
+    } catch (error) { sayNotReapplied(false); throw error; }
+    sayNotReapplied(true);
     conflict.settled();
     await publishReconciled('view', viewId, def.entityLogicalName, `view ${def.name}`);
     await ensureInSolution(viewId, COMPONENT_TYPE.view, def.entityLogicalName);

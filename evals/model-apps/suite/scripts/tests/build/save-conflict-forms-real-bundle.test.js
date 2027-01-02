@@ -84,15 +84,25 @@ test('a view: refused once, and the same command again saves it beside the other
   assert.deepEqual([at.view().description, /cnf_phone/.test(at.view().layoutxml), at.records(), waitingNote(at.folder), at.dropped()], ['Theirs.', true, [], null, []]);
 });
 
-test('a view that was not saved is not said to be updated', async () => {
+test('a view that was not saved is not said to be updated, and that its filters and sort are not applied again is said all the same', async () => {
   const at = await desk();
   const next = spec({ view: { columns: ['cnf_name', 'cnf_note', 'cnf_phone'], sort: [{ attr: 'cnf_name', dir: 'asc' }] } });
-  const updated = () => at.warned().filter((line) => /its columns and description were updated/.test(line)).length;
+  const SAID = 'authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.';
+  const said = () => at.warned().filter((line) => line.startsWith("view 'Open loans' already exists"));
   at.meet(VIEW, at.theirs.view(() => ({ description: 'Theirs.' })));
   refused(await at.build(next));
-  assert.equal(updated(), 0);
+  assert.deepEqual(said(), [`view 'Open loans' already exists \u2014 ${SAID}`]);
   assert.equal(await at.build(next), null);
-  assert.equal(updated(), 1);
+  assert.deepEqual(said(), [`view 'Open loans' already exists \u2014 its columns and description were updated, but ${SAID}`]);
+  // The same where the answer to the save was lost, and where the run stops at the question before it.
+  next.views[0].columns = ['cnf_name', 'cnf_note'];
+  next.views[0].description = 'Ours.';
+  at.lose(VIEW, at.theirs.view(() => ({ description: 'Theirs, again.' })));
+  for (const stops of [/socket hang up|lost|not answered/i, /was not saved/]) {
+    const stop = await at.build(next);
+    assert.match(String(stop && stop.message), stops);
+    assert.deepEqual(said(), [`view 'Open loans' already exists \u2014 ${SAID}`]);
+  }
 });
 
 test('each save of a form: refused once, asked about once although nothing would be undone, and saved beside the other change', async () => {
