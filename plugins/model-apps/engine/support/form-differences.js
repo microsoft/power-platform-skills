@@ -55,9 +55,17 @@ function namesOf(from, to) {
   return lists.every((list) => list.every((one) => one.key) && new Set(list.map((one) => one.key)).size === list.length) ? lists : null;
 }
 
-// The label of a part as a maker knows it, whose place in the copy is `control.label`, or `labels.label 1036.description` for the one it has in a language.
-const LABEL_IN = /^labels\.label (\d+)\.description$/;
-const memberWords = (members) => { const at = members.join('.'); return at === 'control.label' ? 'label' : at.replace(LABEL_IN, 'label in the language $1'); };
+// The label of a part as a maker knows it, whose place in the copy is `control.label`, or `labels.label 1036.description` for the one it has in a language (`labels.label 1036` where that one came or
+// went as a whole), also below a longer place.
+const LABEL_IN = /(^|\.)labels\.label (\d+)(?:\.description)?$/;
+const memberWords = (members) => { const at = members.join('.'); return at === 'control.label' ? 'label' : at.replace(LABEL_IN, '$1label in the language $2'); };
+/** The text of a label in a language that came or went as a whole, { n: 'label', a: [['description', 'Name'], ['languagecode', '1036']] }; undefined for anything else. */
+function labelText({ kind, from, to }) {
+  const one = kind === 'added' ? to : kind === 'removed' ? from : null;
+  const node = isObject(one) && isObject(one.node) ? one.node : one;
+  const text = isObject(node) && node.n === 'label' ? (node.a || []).filter(isPair).find(([name]) => name.toLowerCase() === 'description') : null;
+  return text ? text[1] : undefined;
+}
 
 /**
  * [{ text, place, part, name, within, what, kind: 'value' | 'added' | 'removed' | 'order', from, to }]: `what` in words, `name` the innermost part with one and `within` the one around it, `text` the same place in any comparison of this form, and `place` the same by what tells its parts
@@ -119,6 +127,6 @@ function differences(before, after, whole = 'the form') {
  * says what is made of it. `name`: what the part's own is called in this list.
  */
 const withoutRepeatedLabels = (found, name = 'label') => found.filter((one) => !(/: its label in the language \d+$/.test(one.what)
-  && found.some((other) => other.part === one.part && other.what.endsWith(`: its ${name}`) && other.kind === one.kind && other.from === one.from && other.to === one.to)));
+  && found.some((other) => other.part === one.part && other.what.endsWith(`: its ${name}`) && ((other.kind === one.kind && other.from === one.from && other.to === one.to) || (labelText(one) !== undefined && (one.kind === 'added' ? other.from === undefined && other.to === labelText(one) : other.to === undefined && other.from === labelText(one)))))));
 
-module.exports = { differences, has, named, withoutRepeatedLabels };
+module.exports = { differences, has, named, labelText, withoutRepeatedLabels };
