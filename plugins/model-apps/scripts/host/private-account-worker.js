@@ -17,3 +17,6 @@ const or = (otherwise, work) => { try { return work(); } catch { return otherwis
 const made = or({}, () => require('./create-intent-store.js').privateFolder(workerData.dir));
 say(made.folder ? { dir: made.folder.dir, proof: made.folder.proof } : { unavailable: made.unavailable });
 say({ journal: or(null, () => made.folder && require('./private-account-folder.js').makeJournal(made.folder)) || null });
+
+// The entry file of a thread: it exports nothing.
+module.exports = {};

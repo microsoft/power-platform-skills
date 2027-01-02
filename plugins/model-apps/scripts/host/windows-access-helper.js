@@ -32,6 +32,8 @@
 //             request, while the helper starts, while a request is blocked - and wait for the program to go). Neither the thread nor its port keeps the process from ending.
 // Where Windows PowerShell cannot be started, is blocked, or restricts its language, no request has an answer: that is the stated limit of host/private-folder.js.
 const path = require('node:path');
+// The bounds below are counted on the process's own clock, which only runs forward: this thread sleeps while it waits, and the computer's clock can be set back meanwhile.
+const { performance } = require('node:perf_hooks');
 
 const START_TIMEOUT_MS = 30 * 1000;
 const REQUEST_TIMEOUT_MS = 20 * 1000;
@@ -106,7 +108,7 @@ let noticed = false;
 // count of them), and the last message of a helper - that its program has ended - is remembered.
 function next(started, ms) {
   const { receiveMessageOnPort } = require('node:worker_threads');
-  const until = Date.now() + ms;
+  const until = performance.now() + ms;
   for (;;) {
     const got = receiveMessageOnPort(started.port);
     if (got) {
@@ -114,7 +116,7 @@ function next(started, ms) {
       if (got.message && got.message.ended !== undefined) started.over = true;
       return got.message;
     }
-    const now = Date.now();
+    const now = performance.now();
     const left = until - now;
     if (left <= 0) return null;
     if (!noticed && now >= noticeAt) {
@@ -139,8 +141,8 @@ function end(started = helper) {
     } catch {
       // The port has gone, and the thread with it.
     }
-    const until = Date.now() + limits.endMs;
-    while (!started.over && Date.now() < until) next(started, until - Date.now());
+    const until = performance.now() + limits.endMs;
+    while (!started.over && performance.now() < until) next(started, until - performance.now());
   }
   started.port.close();
   started.worker.terminate().catch(() => {});
@@ -179,10 +181,10 @@ function start(env) {
   worker.on('error', () => {});
   const started = { worker, port: port1, signal: new Int32Array(shared), pid: null, over: false, ended: false };
   // One bound for the whole start: the program started, and its `ready`.
-  const until = Date.now() + limits.startMs;
+  const until = performance.now() + limits.startMs;
   const first = next(started, limits.startMs);
   started.pid = first && Number.isInteger(first.pid) ? first.pid : null;
-  const ready = started.pid === null ? null : next(started, Math.max(0, until - Date.now()));
+  const ready = started.pid === null ? null : next(started, Math.max(0, until - performance.now()));
   if (overflowed(started)) throw overflow(started);
   if (!ready || ready.line !== 'ready') {
     // No message at all within the bound is a time-out; a first message with no process number is a program that could not be started, which ends the thread's messages (`{ ended }`).
@@ -201,7 +203,7 @@ function start(env) {
 function ask(verb, values, count, env = process.env) {
   failure = null;
   phase = null;
-  noticeAt = Date.now() + limits.noticeMs;
+  noticeAt = performance.now() + limits.noticeMs;
   // What the helper said that no request asked for - that its program has exited - is the end of that helper: the request is made of a new one.
   if (helper && overflowed(helper)) throw overflow(helper);
   if (helper && next(helper, 0) !== null) endWithoutAnswer(helper);

@@ -545,10 +545,11 @@ for (const kind of ['rule', 'bpf']) {
     assert.equal(stopOf(today.second), '', 'today\'s route builds on the rerun');
     assert.deepEqual([...seen.store].sort(), ['commitGroup', 'confirmEffect', 'incarnations', 'markEffectDispatching', 'noteAttemptDispatch', 'readGroup', 'snapshot']);
     assert.deepEqual([...seen.observer].sort(), ['installed', 'open', 'wrap']);
+    // `whoAmI` is read by the look for other accounts' unpublished changes, the first step of every apply (engine/build/writer/steps.js).
     assert.deepEqual([...seen.opts].sort(), ['allowDestructive', 'apply', 'authorizedAdoption', 'authorizedOverwrite', 'bindingGroups', 'buildLease', 'changedOnly',
       'concurrency', 'configurationQuarantineAcknowledgment', 'createdTables', 'creates', 'emit', 'env', 'environmentFingerprint', 'managedArtifacts', 'managedCreateGate',
       'owedLengths', 'phases', 'preResolvedLanguageCode', 'protectedConfiguration', 'provisionSdk', 'publicationBarrier', 'publicationSettle', 'publish', 'retryFreshRead',
-      'sampleData', 'sdk', 'sendObserver', 'throttle', 'warn', 'workflowEffectGate', 'workspaceDir']);
+      'sampleData', 'sdk', 'sendObserver', 'throttle', 'warn', 'whoAmI', 'workflowEffectGate', 'workspaceDir']);
     assert.ok(![...seen.loads].some((r) => /managed-activation-reclaim/.test(r)), 'the reclaim is not loaded');
     assert.equal(made.mock.callCount(), 0, 'and no private reclaim workspace is made (no memory storage)');
   });

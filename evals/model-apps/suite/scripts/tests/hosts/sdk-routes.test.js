@@ -1227,7 +1227,8 @@ const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
 // 361 with the check for an unconfirmed create (engine/support/unsynced-edits.js, two) and the read of a form's description (run-form-reconcile.js).
 // 362 with the draft flow's row version read before activation (business-process-flows.js activateOwn).
 // 363 with the local page read after a write, for the marks carried by its answer (genpage-backend.js withHeld).
-const ROUTED_SITES = 364;
+// 368 with the two in-memory layouts a saved change is compared in, each a fetch and a read (engine/build/writer/others-pending.js, unpublished-forms.js).
+const ROUTED_SITES = 368;
 
 test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {
   const { findings, stale, routed, files } = scanned();
@@ -1236,8 +1237,8 @@ test('the plugin reads the SDK only through the family each read is placed in: n
   assert.equal(guard.READS.length, 43, 'the 42 classified reads and the local generateGenPageRuntimeTypes');
   assert.ok(files > 900, `the scan read the plugin (${files} files)`);
   assert.equal(routed.length, ROUTED_SITES);
-  assert.equal(guard.EXCEPTIONS.length, 54, 'the scoped exceptions');
-  assert.equal(guard.EXCEPTIONS.reduce((n, e) => n + e.count, 0), 80, 'the occurrences they excuse');
+  assert.equal(guard.EXCEPTIONS.length, 57, 'the scoped exceptions');
+  assert.equal(guard.EXCEPTIONS.reduce((n, e) => n + e.count, 0), 83, 'the occurrences they excuse');
   for (const e of guard.EXCEPTIONS) {
     assert.ok(typeof e.file === 'string' && typeof e.binding === 'string' && typeof e.text === 'string' && e.text, JSON.stringify(e));
     assert.ok(Number.isInteger(e.count) && e.count >= 1 && typeof e.why === 'string' && e.why, JSON.stringify(e));

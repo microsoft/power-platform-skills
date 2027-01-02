@@ -157,7 +157,9 @@ async function todays() {
 // Turns 853 (from 851) since the build decides its sample rows without a key before its first write (two promises and no request for a spec
 // without any). engine/features/tables/unkeyed-sample-rows.js loads only when a build has such rows, so it is not in this set; reads and requests are unchanged.
 // Known platform collection names remove metadata lookups without changing the module set.
-const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 831, wire: '25bac3543b234242', modules: '3b70334109fd9045' });
+// Reads 2eb6e61d1f7530d7 since the look for unpublished changes is the build's first step: opts.whoAmI is read before opts.env and opts.createdTables, not after them; turns,
+// requests and modules are unchanged.
+const TODAY = Object.freeze({ reads: '2eb6e61d1f7530d7', turns: 831, wire: '25bac3543b234242', modules: '3b70334109fd9045' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

@@ -55,7 +55,7 @@ const { createPublicationBarrier, describeWithheld } = lazyFunctions(() => requi
 const { commandStateAuthorizationKeys } = unlessOffline(() => require('./host/command-state-contract.js'));
 const { workspaceBindingError, probeWorkspaceBindingError } = require('./host/workspace-binding.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./host/dataverse-auth.js');
-const { openJournal } = lazyFunctions(() => require('./host/build-journal.js'));
+const { openJournal } = lazyFunctions(() => require('./host/build-journal.js')); const { appMadeHere } = lazyFunctions(() => require('./host/made-here-account.js'));
 const { assertSafeOutputDir, writeFileSafe, assertBuildWorkspace } = require('./host/safe-fs.js');
 const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./host/content-hash.js'));
 const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild } = lazyFunctions(() => require('./host/deployed-baseline.js'));
@@ -149,7 +149,7 @@ function inlineVerifyReader(made, spec, { genpage, workspaceDir, ...readers }) {
 // The preflight's reads (engine/build/apply-discovery.js) over this entry's own bindings; `provision` is the header-less SDK client.
 const opDiff = offline ? NOT_LOADED : createOpDiffDiscovery({
   appUniqueName: bare(appUniqueName), compileFormIntent: bare(compileFormIntent), resolveExistingFormId: bare(resolveExistingFormId),
-  isDeclaredForm: bare(isDeclaredForm), findExistingTable: bare(findExistingTable), entityHasLocalizedLabels: bare(entityHasLocalizedLabels), appMadeHere: (...a) => require('./host/made-here-account.js').appMadeHere(...a),
+  isDeclaredForm: bare(isDeclaredForm), findExistingTable: bare(findExistingTable), entityHasLocalizedLabels: bare(entityHasLocalizedLabels), appMadeHere: bare(appMadeHere),
 }); const { discoverOpDiffState } = opDiff; // its checkCollisions is taken when this entry's is obtained (below), not at --help
 
 // The destructive-approval record's file I/O (host/build-apply-ports.js approvalFilesOver), over the functions this entry took as it

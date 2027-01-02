@@ -18,8 +18,12 @@ const folderPath = () => path.join(configRoot(), 'model-apps', 'first-build');
 const JOURNAL = /^made-here\.(\d+)\.jsonl$/;
 // Long past every bound of the lock-down's own steps (private-folder.js, windows-access-helper.js): a thread that is not done then is not waited for any more.
 const THREAD_MS = 3 * 60 * 1000;
-// A thread that has not begun by then never will (a file loaded into every thread of the process can fail there first), and nobody can hear it end while this one waits.
-const START_MS = 5 * 1000;
+// A thread that has not begun by then never will (a file loaded into every thread of the process can fail there first). Its end is heard while the build goes on (`gone`); this bound is for a thread that
+// ends while this one waits, and hears nothing. A busy machine can take seconds to begin one.
+const START_MS = 20 * 1000;
+// Every wait here is counted on the process's own clock, which only runs forward. This thread sleeps while it waits, so nothing else could end a wait for a thread that is gone: counted on the
+// computer's clock, one set back meanwhile, or standing still, would make it last.
+const { performance } = require('node:perf_hooks');
 // How long a wait stays unsaid (windows-access-helper.js NOTICE has the same; its thread's own words would come only after this wait).
 const NOTICE_MS = 5000;
 const NOTICE = 'Still working: waiting for Windows to make a private folder yours alone. This can take a minute or two on a new or busy machine.\n';
@@ -73,21 +77,24 @@ function prepare({ platform = process.platform } = {}) {
   worker.unref();
   port1.unref();
   worker.on('error', () => {});
-  state.thread = { port: port1, signal, taken: [] };
+  worker.on('exit', () => { if (state.thread && state.thread.port === port1) state.thread.gone = true; });
+  state.thread = { port: port1, signal, taken: [], started: performance.now() };
   if (!leaving) { leaving = true; process.once('exit', leave); }
 }
 
 // Waits until the thread has said `count` things (it counts them in the signal's first place), and answers the last; null when that is not so in time, or it has not begun (the second place).
 function waitFor(thread, count, ms) {
   const { receiveMessageOnPort } = require('node:worker_threads');
-  const began = Date.now();
+  const began = performance.now();
   let said = false;
   for (let seen = Atomics.load(thread.signal, 0); seen < count; seen = Atomics.load(thread.signal, 0)) {
-    const waited = Date.now() - began;
+    const waited = performance.now() - began;
     const begun = Atomics.load(thread.signal, 1) === 1;
-    if (waited >= ms || (!begun && waited >= START_MS)) return null;
+    // Counted from the thread's own start: a build that comes for it later has waited by then.
+    const starting = began + waited - thread.started;
+    if (waited >= ms || thread.gone || (!begun && starting >= START_MS)) return null;
     if (!said && waited >= NOTICE_MS) { said = true; process.stderr.write(NOTICE); }
-    Atomics.wait(thread.signal, 0, seen, Math.max(1, Math.min(ms, begun ? ms : START_MS, said ? ms : NOTICE_MS) - waited));
+    Atomics.wait(thread.signal, 0, seen, Math.max(1, Math.min(ms - waited, begun ? ms : START_MS - starting, said ? ms : NOTICE_MS - waited)));
   }
   while (thread.taken.length < count) thread.taken.push(receiveMessageOnPort(thread.port).message);
   return thread.taken[count - 1];

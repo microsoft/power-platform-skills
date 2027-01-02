@@ -29,7 +29,7 @@ const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../../
 const { RETRY, retryPolicyFor } = require('../../../../../../plugins/model-apps/scripts/host/retry-policy.js');
 const { unansweredCreateHalt } = require('../../../../../../plugins/model-apps/scripts/host/push-outcome.js');
 const { appFolder } = require('../helpers/build-command-harness.js');
-const { PROJECT } = require('../helpers/engine-entry-route.js');
+const { PROJECT, RESUME_ARGV } = require('../helpers/engine-entry-route.js');
 const routeOrg = require('../helpers/route-oracle-org.js');
 const { inProcess } = require('../helpers/ordinary-view-processes.js');
 const { ownerStamp } = require('../../../../../../plugins/model-apps/scripts/host/process-owner.js');
@@ -340,8 +340,8 @@ function app() {
     file: (kind, id) => path.join(folder.workspaceDir, `${kind}s`, `${id}.json`),
     // A maker's save in Power Apps: the row changes and moves on; published too, so that every layer answers it.
     change(row, columns) { Object.assign(row.data, columns); row.version += 1; if (row.published) { Object.assign(row.published, columns); } },
-    async build(spec) {
-      const run = await inProcess({ kind: 'build', route: 'engine', spec, folder }, { orgOf, answer: async (req) => languages(req) });
+    async build(spec, more = []) {
+      const run = await inProcess({ kind: 'build', route: 'engine', spec, folder, argv: [...RESUME_ARGV, ...more] }, { orgOf, answer: async (req) => languages(req) });
       const writes = run.wire.filter((w) => w.method !== 'GET' && /\/(systemforms|savedqueries)\b/.test(w.url)).map((w) => `${w.method} ${/systemforms/.test(w.url) ? 'form' : 'view'}${/formxml|layoutxml/.test(w.body || '') ? '' : ' flag'}`);
       return { ...run, writes, said: (re) => run.stderr.split('\n').filter((line) => re.test(line)).length };
     },
@@ -562,7 +562,13 @@ for (const kind of ['form', 'view']) {
     const a = app();
     const { row, id } = await a.killed(kind, appSpec());
     a.change(row, { name: 'Renamed' });
-    ok(await a.build(appSpec()));
+    // The new name of a form is an unpublished change the publish of its table would put live, so it is asked about first. A view's is asked about only when another account saved it.
+    if (kind === 'form') {
+      const asked = await a.build(appSpec());
+      assert.deepEqual([asked.exit, asked.writes], [1, []]);
+      assert.match(asked.stderr, /form "Renamed" \(published as "Project main"\) on contoso_project has unpublished changes|form "Renamed" on contoso_project has unpublished changes/);
+    }
+    ok(await a.build(appSpec(), kind === 'form' ? ['--authorize', `publish:form:${id}`] : []));
     assert.deepEqual(a.rowsOf(kind).map((r) => r.data.name).sort(), ['Renamed', KINDS[kind].name].sort());
     assert.deepEqual([row.data[KINDS[kind].id], row.data.name], [id, 'Renamed']);
   });

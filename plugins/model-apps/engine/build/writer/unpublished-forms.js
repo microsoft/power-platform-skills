@@ -31,13 +31,15 @@ const { appJudged } = require('../../transport/write-outcome.js');
 const { refusal, serviceFailure } = require('../../transport/retry-policy.js');
 const { isApproved } = require('../../contract/declared-reconcile.js');
 const { isDeclaredFormOn } = require('../../contract/form-order.js');
-const { dashboardNameKey } = require('../../contract/app-spec.js');
+const { FORM_TYPE_CODE, dashboardNameKey } = require('../../contract/app-spec.js');
 const { formLayoutKey } = require('../../contract/form-layout-reconcile.js');
 const { authorizeFlag } = require('../../contract/cli-failure.js');
 const { odataGuid } = require('../../contract/odata-guid.js');
 const { canonicalJson } = require('../../contract/canonical.js');
 const { mapLimit } = require('../../support/map-limit.js');
 const { errMsg } = require('../../support/err-msg.js');
+const { unconfirmedWork } = require('../../support/unsynced-edits.js');
+const { familiesOf } = require('../../support/sdk-families.js');
 const { UNPUBLISHED_CHANGE } = require('../../support/publication-withheld-text.js');
 const { existingAppSitemapIsWritten } = require('./page-checks.js');
 
@@ -80,8 +82,8 @@ async function sentByUs({ saved, published }, sends, { makerSdk: { load }, env, 
   const laidOut = (row) => withMemorySdk(load().createMakerSdk, { instanceUrl: env, language,
     httpClient: { get: async () => ({ status: 200, headers: {}, body: { ...row, '@odata.etag': 'W/"1"' } }) } }, async (sdk) => {
     const kind = Number(saved.type) === DASHBOARD ? 'dashboard' : 'form';
-    await sdk.fetchArtifact(kind, lower(saved.formid));
-    const form = await sdk.getArtifact(kind, lower(saved.formid));
+    await familiesOf(sdk).session.fetchArtifact(kind, lower(saved.formid));
+    const form = await familiesOf(sdk).session.getArtifact(kind, lower(saved.formid));
     if (!form || !Object.values(form).some((part) => Array.isArray(part))) throw refusal('the form cannot be laid out');
     return canonicalJson(anyOrder(form));
   });
@@ -133,11 +135,20 @@ function createFormsLook(callInputs, attemptState) {
     const store = declared.size && bindingGroups && bindingGroups.store;
     return new Set(store ? store.snapshot().units().filter((unit) => !unit.invalid && unit.family === 'form' && declared.has(unit.key) && unit.group && unit.group.root).map((unit) => lower(unit.group.root.id)) : []);
   };
+  // Whether this is the form an earlier build was stopped while it created, and the forms step of this run takes up again: it checks the form against what was sent before it changes or publishes
+  // anything, and says what to copy and delete when they differ (run-form-reconcile.js takeInterruptedCreate). Only the form that step finds: by its pinned id, or by its name, which it reads published.
+  const resumedCreate = async ({ id, table }, { saved, published }) => {
+    const finds = (form) => lower(form.entity) === table && lower(form.name) === lower(published.name) && lower(saved.name) === lower(published.name)
+      && FORM_TYPE_CODE[form.formType || 'Main'] === Number(saved.type) && (!form.formId || lower(form.formId) === id) && !isDeclaredFormOn(form);
+    if (opts.changedOnly || !(spec.forms || []).some((form) => form && finds(form))) return false;
+    try { return !!(await unconfirmedWork(provision, 'form', id)).draft; } catch { return true; } // a copy nobody can read stops that step too
+  };
   // Whether that settlement comes before any publish of the table: not of the data model's own, and not where each step publishes what it saved (no publish phase).
   const settlesFirst = (phase) => phase !== 'data-model' && has('forms') && has('publish') && publish;
 
   async function judge(rows, phase) {
-    const settled = rows.length && settlesFirst(phase) ? bound() : new Set();
+    const settles = rows.length && settlesFirst(phase);
+    const settled = settles ? bound() : new Set();
     const found = await mapLimit(rows, 4, async (row) => {
       const done = () => { open = open.filter((one) => one !== row); return null; };
       if (isApproved(featureCtx.authorizedAdoption, APPROVAL, row.id)) return done();
@@ -145,7 +156,7 @@ function createFormsLook(callInputs, attemptState) {
         const layers = await layersOf(client(), row.id);
         if (!layers || sameForm(layers.saved, layers.published)) return done();
         // It stays on the list: a publish of its table before its settlement asks again.
-        if (settled.has(row.id) && String(layers.saved.formactivationstate) === String(layers.published.formactivationstate)) return null;
+        if (settles && String(layers.saved.formactivationstate) === String(layers.published.formactivationstate) && (settled.has(row.id) || await resumedCreate(row, layers))) return null;
         const sends = notes ? notes.of(row.id) : [];
         if (sends.length && await sentByUs(layers, sends, { makerSdk: ports.makerSdk, env: opts.env, language: opts.preResolvedLanguageCode || opts.languageCode }).catch(() => false)) return done();
         const was = layers.published.name;

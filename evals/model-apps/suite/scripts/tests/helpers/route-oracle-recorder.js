@@ -2067,7 +2067,9 @@ function withoutPreparation(entries) {
   const at = (e) => e.abs.split(path.sep).join('/');
   const notes = (e) => /\/\.power-platform-skills(?:\/model-apps(?:\/|$)|$)/.test(at(e));
   const left = entries.filter((e) => e.dir || !notes(e) || !/\/made-here\.\d+\.jsonl$/.test(at(e)) || fs.statSync(e.abs).size > 0);
-  return left.filter((e) => !e.dir || !notes(e) || left.some((f) => !f.dir && at(f).startsWith(`${at(e)}/`)));
+  // The Windows PowerShell that reads the folder's access list makes its own profile folders, now and then, under the home it is given: <home>/AppData and <home>/AppData/Roaming, both empty.
+  const profile = (e) => /\/AppData(?:\/Roaming)?$/.test(at(e));
+  return left.filter((e) => !e.dir || !(notes(e) || profile(e)) || left.some((f) => !f.dir && at(f).startsWith(`${at(e)}/`)));
 }
 
 // A readable line diff (longest common subsequence), `-` expected and `+` actual, with a line of context around each change.

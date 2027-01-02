@@ -4240,6 +4240,8 @@ saved changes of EVERY dashboard, of the app or not. Add no stop for what only a
 - **Declared forms** are left to their own settlement only where that judges the very change before any publish of the table: the form is bound in the managed store, the run settles forms, and its tables are
   published after them (not the data model's own publish, and not a run that publishes step by step). A deactivation, which no settlement compares, and a form that is not bound yet are looked at like
   any other. When in doubt the build asks once more rather than publish unasked.
+- **A form whose create a stopped build never saw answered** is left, under the same conditions, to the step that takes that create up again (`run-form-reconcile.js` `takeInterruptedCreate`): it checks the form against what
+  was sent before it writes or publishes anything, and its stop says what to copy and delete. Only the form that step finds, by pinned id or by a name that is the same in both layers; not with `--changed-only`.
 - **Dashboards** are looked at only by a build that publishes one: `beforeDashboard(id)`, right before that publish, or at the start when the spec has a dashboard that is not there. A changed dashboard of the spec
   stops it. The others are named in one warning, ten at most, from the same list (one request at most; it cannot tell a change from one that was undone).
 - **Our own work.** `state/form-writes.js` keeps what each create and change of a form said, before it leaves, in `form-writes.<hash>.jsonl` in the workspace; every write passes `transport/write-outcome.js

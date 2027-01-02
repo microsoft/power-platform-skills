@@ -416,7 +416,7 @@ const IMPORTS_PINNED = Object.freeze([
   `${MA}engine/features/app/app-sent-record.js write-outcome {AUTHORIZED_VIEW}`,
   `${MA}engine/transport/dataverse-requests.js write-outcome .writeAuthorized`,
   `${MA}engine/transport/sdk-facade.js sdk-session keys = use(, _ )) {CONNECTION,AUTHORIZED_VIEW} flat(keys)→other(> _ ,) flat(keys)→other(> _ ,) .openCheckedSession flat(keys)→root = Object.defineProperty(root)→other(; _ ;) .dispose use(return _ ;) .INSTALL_WRITE_PERMISSION .INSTALL_WRITE_PERMISSION`,
-  `${MA}engine/transport/sdk-session.js write-outcome {refusedWrite,holdsWritePermission,writeAuthorized,INSTALL_WRITE_PERMISSION,AUTHORIZED_VIEW}`,
+  `${MA}engine/transport/sdk-session.js write-outcome {refusedWrite,notedForm,holdsWritePermission,writeAuthorized,INSTALL_WRITE_PERMISSION,AUTHORIZED_VIEW}`,
   `${MA}scripts/build-model-app.js write-outcome .permitWrites`,
   `${MA}scripts/host/build-apply-node.js write-outcome .permitWrites`,
   `${MA}scripts/host/engine-node-host.js build-apply-node .nodeApplyPorts`,

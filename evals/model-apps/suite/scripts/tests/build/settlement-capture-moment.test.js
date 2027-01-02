@@ -41,9 +41,10 @@ const DASHBOARD = orgSpec({ minimumPluginVersion: '2.21.0', createIdentity: 'sta
 //   GET .../RetrieveProvisionedLanguages -> { "RetrieveProvisionedLanguages": [1033] }
 const LANGUAGES = { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ RetrieveProvisionedLanguages: [1033] }) };
 
+// One send of each is the look for forms and dashboards with unpublished changes, before anything is written (engine/build/writer/unpublished-forms.js).
 const CASES = [
-  { name: 'a declared form', file: 'form-layout-reconcile', method: 'reconcileDeclaredForm', app: FORM, sends: 62, posts: 18 },
-  { name: 'a declared dashboard', file: 'dashboard-reconcile', method: 'settleDeclaredDashboard', app: DASHBOARD, sends: 63, posts: 19 },
+  { name: 'a declared form', file: 'form-layout-reconcile', method: 'reconcileDeclaredForm', app: FORM, sends: 63, posts: 18 },
+  { name: 'a declared dashboard', file: 'dashboard-reconcile', method: 'settleDeclaredDashboard', app: DASHBOARD, sends: 64, posts: 19 },
 ];
 
 for (const c of CASES) {

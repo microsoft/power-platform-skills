@@ -115,13 +115,14 @@ function objectKeys(src, open) {
   return { keys, end: i };
 }
 
-// Every key a production script passes in a `createMakerSdk({ … })` call, with the scripts that pass it.
+// Every key a production script passes in a `createMakerSdk({ … })` call, or in `withMemorySdk(<createMakerSdk>, { … })` which hands them on (engine/transport/memory-sdk.js), with the scripts that pass it.
 function factoryOptionsPassed() {
   const found = new Map();
   for (const file of productionScripts()) {
     const src = withoutComments(fs.readFileSync(file, 'utf8'));
-    for (const m of src.matchAll(/\bcreateMakerSdk\(\s*\{/g)) {
-      for (const key of objectKeys(src, m.index + m[0].length - 1).keys) {
+    for (const m of src.matchAll(/\b(?:createMakerSdk\(|withMemorySdk\([\w.()]*createMakerSdk,)\s*\{/g)) {
+      for (const named of objectKeys(src, m.index + m[0].length - 1).keys) {
+        const key = m[0].startsWith('withMemorySdk') && named === 'language' ? 'languageCode' : named; // withMemorySdk's own word for it
         if (!found.has(key)) found.set(key, new Set());
         found.get(key).add(scriptLabel(file));
       }

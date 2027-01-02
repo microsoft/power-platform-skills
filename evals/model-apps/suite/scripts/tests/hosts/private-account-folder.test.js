@@ -1,4 +1,4 @@
-'use strict'; // @test area=hosts layer=host kind=behaviour
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The private folder of this user's accounts and the journal of what their builds made (scripts/host/private-account-folder.js, made-here-account.js): one file and one check for all a run
 // notes, made ready in a thread where that starts programs (Windows), and as private as a file made for each note was.
 const { makeTempDir } = require('../helpers/temp-dirs.js');
@@ -89,10 +89,10 @@ test('another file, or another folder, under the name is never written to', () =
   assert.equal(answer, 'the folder is not the folder that was looked at');
 });
 
-test('where no thread can be had, or the thread ends before it begins, the run does it itself', { skip: !WINDOWS }, () => {
+test('where no thread can be had, or the thread ends before it begins, the run does it itself, also while the computer\'s clock stands still', { skip: !WINDOWS }, () => {
   for (const broken of ["throw new Error('no thread');", "super('throw new Error(`a preload that fails in a thread`);', { eval: true });"]) {
     const config = makeTempDir('notes-');
-    const { started } = inProcess(config, `const threads = require('node:worker_threads'); threads.Worker = class extends threads.Worker { constructor() { ${broken} } }; account.expect(); ${MANY}`);
+    const { started } = inProcess(config, `const threads = require('node:worker_threads'); threads.Worker = class extends threads.Worker { constructor() { ${broken} } }; Date.now = () => 1735689600000; account.expect(); ${MANY}`);
     assert.ok(started.includes('cacls.exe'), broken);
     assert.deepEqual(fs.readdirSync(folderIn(config)), ['made-here.1.jsonl']);
   }
