@@ -31,7 +31,7 @@ const stateName = (state) => STATE_NAME[state] || `state ${state}`;
 //          { "Value": 100000000, "State": 0, "Label": { ... "In Review" ... } } ] } } ] }
 // A table has one Status attribute, so the list holds one row. Answers { state: 'ok', options: [{ value, state, labels, shown }] }.
 // A metadata read answers the SAVED definition: measured live for a column's label, which a read returned right after its PUT, before any
-// publish (lookup-label-repair.js). So a reason a build inserted without --publish is expected to be found here,
+// publish (entity-provision.js, publishRelabelledTables). So a reason a build inserted without --publish is expected to be found here,
 // as the build's own views phase finds it to resolve a view filter's label; whether the app shows it yet is a publish's business.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/statusattributemetadata
 async function readStatusReasons(client, entityLogical, { languageCode } = {}) {

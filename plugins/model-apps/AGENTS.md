@@ -1379,13 +1379,12 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   environment's name included. A column's label is part of its table's definition, which Microsoft documents as
   reaching model-driven apps only once the table is published, so the pass then publishes every table it relabelled,
   in one `<entities>` PublishXml, with or without `--publish` — in the data-model phase, before anything can publish
-  the app. A label that is saved and not published would be forgotten, for the next run finds the new text and has nothing to
-  repair: where the publish does not go through, `engine/features/tables/lookup-label-repair.js` puts the old text back at once,
-  makes the repair once more before the next write of the app (at the end, in a run that writes none), and leaves the run
-  unfinished (`LOOKUP_LABEL_NOT_PUBLISHED`) when that fails too; the same command then repairs it. A publish that may have gone
-  through is not sent again. The app is written all the same, since no label waits for a publish; only where the old text could
-  not be put back does the build stop before the app (`lookup-label-unpublished`). A label somebody else changed meanwhile is
-  theirs and left alone. Nothing else in the build is sure to publish these tables:
+  the app. Where that publish is refused the new label stays: an app opened afresh shows a column's label before it is
+  published (live-verified). The table is published again by name before the next write of the app and at the end of the run
+  (`sendLabelsAgain`, `engine/build/writer/refused-tables.js`), also in a later attempt of the same run, and the run is not
+  complete (`LOOKUP_LABEL_NOT_PUBLISHED`) while that is refused. A publish that may have gone through is not sent again. The
+  next run finds the label right and repairs nothing: it publishes the table for a view or form the spec has on it, or, with
+  `--publish`, for a form the app has of it, and the message says which. Nothing else in the build is sure to publish them:
   its other table publishes follow from what the spec puts on a table (a form, view, chart or icon, or its enriched
   default views), and a downloaded spec need not carry forms, views, charts or table icons and marks every table
   `existing: true`, whose default views the build leaves alone. No metadata read can confirm that publish: measured

@@ -104,8 +104,6 @@ const POLICY = {
   'workspace-copy-unreadable': { kinds: ['never'] },
   'sitemap-removal-unapproved': { kinds: ['never'] },
   'reconciled-publish-failed': { kinds: ['by-failure'] },
-  // A lookup's new label that could be neither published nor put back (engine/features/tables/lookup-label-repair.js): the next run has nothing to repair, so the table is the maker's to publish.
-  'lookup-label-unpublished': { kinds: ['never'], via: 'build/lookup-label-owed.test.js' },
   // A governed publish that was sent and left open by its answer (engine/build/writer/publication.js owedPublishHalt): it may still take effect, so it is
   // never sent again - by a later attempt, a cleanup or a run of the phases - and the maker checks it once the cause is cleared.
   'publish-owed': { kinds: ['never'], via: 'build/publish-once-build.test.js' },
@@ -206,7 +204,7 @@ const NOT_HALTS = [
 // engine, is scanned too. Named from scripts/, as ENGINE_FILES names them.
 const WRITER_PARTS = WRITER_DIRS.flatMap((dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort().map((f) => path.relative(SCRIPTS, path.join(dir, f)).split(path.sep).join('/')));
 const ENGINE_FILES = [
-  'host/sdk-build.js', ...WRITER_PARTS, '../engine/features/tables/entity-provision.js', '../engine/features/tables/lookup-label-repair.js', 'host/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
+  'host/sdk-build.js', ...WRITER_PARTS, '../engine/features/tables/entity-provision.js', 'host/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
   '../engine/features/process-flows/bpf-def.js', '../engine/transport/halt.js', '../engine/features/process-flows/business-rule-filter.js', '../engine/features/commands/commands-by-entity.js', '../engine/features/dashboards/dashboard-lookup.js', '../engine/features/views/default-view-enrichment.js',
   '../engine/features/forms/form-lookup.js', '../engine/features/tables/language-code.js', '../engine/support/map-limit.js', '../engine/features/app/persona-role-spec.js', '../engine/managed/push-outcome.js', '../engine/features/security/role-lookup.js',
   '../engine/contract/solution-component-types.js', '../engine/features/tables/status-reason-targets.js', '../engine/features/views/view-def.js', '../engine/features/charts/visualization-support.js', '../engine/features/web-resources/web-resource-content.js',

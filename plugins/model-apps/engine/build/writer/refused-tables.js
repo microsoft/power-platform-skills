@@ -5,8 +5,13 @@
 // run sends them (`settle`), and one refused again leaves it unfinished.
 // They are not in owed.tables: what a halt hands the CLI to publish is what the publish phase was to pay. The same command publishes these again: a reconcile does so for a view or form it
 // finds unchanged too.
+//
+// The tables whose new lookup label was saved and whose publish was refused (features/tables/entity-provision.js publishRelabelledTables) have a list of their own, for no view or form of the
+// spec need be on them: `labels`, table -> { columns, outcome }, `outcome` publishTablesXml's last, kept for the whole command (build/apply-body.js). They are published by name, before the next write of the app and at the end of
+// the run. The label itself stays as it was saved: an app opened afresh shows a column's label before it is published (live-verified), so to put the old one back would take the right one away.
 const { failureWords } = require('../../transport/retry-policy.js');
 const { RUN_AGAIN } = require('../../support/publication-withheld-text.js');
+const { provedUnapplied, PUBLISH_RESPONSE } = require('../../transport/governed-answer.js');
 
 function createRefusedTables() {
   const refused = new Map(); // table -> [type, id, names], as in owed.tables
@@ -35,4 +40,23 @@ function createRefusedTables() {
   };
 }
 
-module.exports = { createRefusedTables };
+// Whether the answer left open that the publish was carried out. Such a one is not sent again.
+const isOpen = (outcome) => outcome.unsent !== true && !provedUnapplied(outcome.thrown !== undefined ? outcome.thrown : outcome[PUBLISH_RESPONSE]);
+async function sendLabelsAgain(labels, { tablePublication, client, barrier }) {
+  const tables = [...labels].filter(([table, label]) => !isOpen(label.outcome) && barrier.allow(table, 'lookup label repair')).map(([table]) => table);
+  if (!tables.length) return;
+  const outcome = await tablePublication.plain(client, tables, { observed: 'plain-before-app' });
+  for (const table of tables) if (outcome.ok) labels.delete(table); else labels.get(table).outcome = outcome;
+}
+
+async function settleLabels(labels, { tablePublication, client, barrier, markIncomplete, spec }) {
+  await sendLabelsAgain(labels, { tablePublication, client, barrier });
+  const builds = (table) => [...(spec.forms || []), ...(spec.views || [])].some((one) => String(one.entity).toLowerCase() === table);
+  for (const [table, { columns, outcome }] of labels) {
+    // The next run finds the label right and has nothing to repair. It publishes the table for a view or form of the spec; for one that is only in the app, when it is asked to publish.
+    const way = builds(table) ? RUN_AGAIN : `Once the cause is cleared, run the same command again with --publish, or publish table ${table} in Power Apps`;
+    markIncomplete({ phase: 'data-model', code: 'LOOKUP_LABEL_NOT_PUBLISHED', message: `table ${table}: the new label of ${columns.map((column) => `lookup '${table}.${column}'`).join(', ')} is saved and may already be shown, but ${isOpen(outcome) ? 'whether the table was published is not confirmed' : 'the publish of the table was refused'} (${outcome.reason}). ${way}.` });
+  }
+}
+
+module.exports = { createRefusedTables, sendLabelsAgain, settleLabels };

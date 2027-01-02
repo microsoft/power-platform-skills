@@ -6333,7 +6333,7 @@
     }
    ],
    "warnings": [
-    "the new lookup label(s) on table contoso_ticket are saved but not published (PublishXml answered HTTP 400: An unexpected error occurred.), so the app still shows the old ones: publish that table in Power Apps"
+    "the new lookup label(s) on table contoso_ticket are saved but not published (PublishXml answered HTTP 400: An unexpected error occurred.), so the app may still show the old ones: publish that table in Power Apps"
    ],
    "waits": [],
    "stderr": []
@@ -6457,7 +6457,7 @@
     }
    ],
    "warnings": [
-    "the new lookup label(s) on table contoso_ticket are saved but not published (no client to publish with), so the app still shows the old ones: publish that table in Power Apps"
+    "the new lookup label(s) on table contoso_ticket are saved but not published (no client to publish with), so the app may still show the old ones: publish that table in Power Apps"
    ],
    "waits": [],
    "stderr": []
