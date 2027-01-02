@@ -141,7 +141,7 @@ function setupFormFields(run) {
           continue;
         }
         sectionPointer = rowsPointer.slice(0, -'/rows'.length);
-        run.reportLayoutSkip(`form ${def.name}: '${queued.logical}' was added to the first section of the form \u2014 the section the layout names for it was no longer there.`);
+        run.reportLayoutSkip(`form ${def.name}: '${queued.logical}' was added to the first section of the form \u2014 the section the layout names for it was no longer there.`, formId);
       }
       run.appendCellPacked(planned, sectionPointer, queued.cell);
       affected.add(sectionPointer);
@@ -212,7 +212,7 @@ function setupFormFields(run) {
       await provision.updateElement('form', formId, '/tabs', planned.tabs);
     }
     for (const name of departed) vacated.add(name);
-    for (const note of narrowed) run.warnNarrowedField(def.name, note.logical, note.destination, note.landing);
+    for (const note of narrowed) run.warnNarrowedField(formId, def.name, note.logical, note.destination, note.landing);
   };
   run.applyFieldPositions = applyFieldPositions;
   // One placement path keeps new listed fields and targeted anchors from disagreeing about

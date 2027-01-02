@@ -103,7 +103,7 @@ async function dashboardsPhase(callInputs, attemptState) {
   const { spec, opts, provision, defaults: { dashboardSettlement: { openPlainDashboardPublication, withDashboardWorkspaceScope, boundCoordinator, settleDeclaredDashboard, publishDeclaredDashboard }, managedContract } } = callInputs;
   // The workspace, the build lease and the dashboard creation records come from the writer's ports; the dashboard settlements and the managed contract from its defaults (engine/ports/writer.js).
   const { leases, stores } = callInputs.ports;
-  const { sol, owed, runner, result, featureCtx, bindingGroups, managedStop, ensureInSolution, markIncomplete, publication, tablePublication } = attemptState;
+  const { sol, owed, runner, result, featureCtx, bindingGroups, managedStop, ensureInSolution, markIncomplete, publication, tablePublication, saveConflicts: conflicts } = attemptState;
 
   // 6c. Dashboards. createArtifact('dashboard') seeds a dashboard; each chart/list/iframe/webresource
   //     tile is added as a canonical component via addElement('/components') (referencing the
@@ -196,7 +196,7 @@ async function dashboardsPhase(callInputs, attemptState) {
             workspaceScope,
             store,
             barrier: owed.barrier,
-            halt: declaredDashboardStop,
+            halt: (...stop) => { conflicts.dashboardStops(key, dash); return declaredDashboardStop(...stop); },
             resolveTile: (tile) => dashboardTileOpts(spec, tile, result),
             toComponent: dashboardComponent,
             // A tile the settle creates is sent with its caption in every language of the organization, read with this
@@ -217,6 +217,7 @@ async function dashboardsPhase(callInputs, attemptState) {
               return envelope ? { appUniqueName: envelope.appUniqueName, environmentFingerprint: envelope.environmentFingerprint } : {};
             })(),
           });
+          conflicts.dashboardSettled(key);
           // A read-only inspection (a match nobody approved adopting, already as declared) binds nothing and owes nothing; the
           // publish below then has no group to pay. The app still names the row it found.
           const id = out.id || resolvedId;
@@ -420,6 +421,8 @@ async function dashboardsPhase(callInputs, attemptState) {
     for (const { label, stop } of removedDashboardStops) {
       await runner.run('dashboards', label, async () => { throw stop(); });
     }
+    // The tables that were held back for a dashboard that is settled now (run-save-conflicts.js isPending).
+    if (owed.heldBack.size) await tablePublication.sendHeldBack();
   }
 }
 

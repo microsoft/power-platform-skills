@@ -11,7 +11,7 @@
 //   - an invalid unique name is refused before any call, and under 'safe' its finding survives the projection;
 //   - no publisher is INVALID_INPUT after the reads only; a failed create is OPERATION_FAILED with its text under 'full';
 //   - each run sends its own publisher column list: a port that edits what it is handed cannot change the next run's request.
-// What the command line sends over HTTP is pinned by scripts/tests/write-scripts-pinned.test.js; the same requests leaving a
+// What the command line sends over HTTP is pinned by scripts/tests/cli/write-scripts-pinned.test.js; the same requests leaving a
 // bare-V8 host are proven by engine/tests/write-ops-bare-v8.test.js.
 const { PLUGIN_ROOT } = require('../../scripts/tests/helpers/plugin-root.js');
 const test = require('node:test');
@@ -66,7 +66,7 @@ test('solution.provision: a catalogue that registers it loads, and both profiles
 // longer stops the engine loading. It is stopped in the two places that matter: the check of every descriptor, which the catalogue's
 // `--check` and its test run, and every ask for that operation — a run of it never starts. The public entry's runs are handed the
 // engine's neutral rejection (`outside`), not the defect: the command line, which reads its own answers, is handed the defect itself
-// (scripts/tests/engine-lazy-operations.test.js).
+// (scripts/tests/engine-core/engine-lazy-operations.test.js).
 async function refusedEverywhere(plant, op, defect) {
   const planted = registeredEngine({ plant });
   assert.throws(() => catalog.checkDescriptors(path.dirname(planted.engineDir)), defect, 'the check of every descriptor');

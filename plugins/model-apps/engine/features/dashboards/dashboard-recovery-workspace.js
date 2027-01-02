@@ -83,7 +83,7 @@ function recoveryWords(deps) {
   // The same, with whether the store proved the create never started (`refused`): a stop that says so carries no write receipt, whose
   // "not known: dashboard <id>" would contradict "No attempt created the row".
   function unknownWrite({ key, store }, { id, create }, failure) {
-    if (!create) return { words: `The build could not confirm the edit of dashboard '${key}' at ${id}. It may have been applied. Keep the workspace copy and compare it with the saved dashboard at that ID before rebuilding.` };
+    if (!create) return { words: `Run the same command again: it reads the dashboard first, and goes on, or shows what is there and asks. The build could not confirm the edit of dashboard '${key}' at ${id}, and it may have been applied.` };
     let pending = null, effects;
     try { ({ pending = null, effects } = store.readGroup(KIND, key)); } catch { /* an unreadable store holds no usable receipt */ }
     const limited = (0, deps.rateLimitedWords)(failure, key, id, pending, effects); if (limited && limited.refused) return { words: limited.words, refused: true };

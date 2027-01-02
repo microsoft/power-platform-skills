@@ -400,14 +400,16 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       // rewrites the column of a table it finds (provisionDataModel), so the warning says the length to set. Every other
       // halt settles as before. Over a root it settles in a post lease of the run's own root (engine-build-deps.js settleHalt), and the root then ends before the journal closes (deps.complete).
       const writesStopped = runStopped(createdTables) || !!(err && err.stopsServiceWrites === true) || !publicationBarrier; // a stop on an uncertain metadata create registered on this invocation (write-outcome.js runStopped), read first so that its error is not asked, or the halt's own flag
+      // A view or a form somebody changed waits to be settled: its table is not published by this stop, whichever attempt owes that (writer/halt-debts.js).
+      if (publicationBarrier && err && err.tablesWaiting) require('./writer/halt-debts.js').holdWaitingTables(publicationBarrier, err, owedAcrossAttempts.size > 0);
       if (writesStopped) {
         halted = stoppedAfterEarlierAttempts(err, attempt, [...owedAcrossAttempts.values()], owedLengths, deps.warn);
       } else if (rooted) {
-        const settleOptions = hadPublishPhase ? { tables: specTables(spec) } : undefined, owed = [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt'));
+        const settleOptions = hadPublishPhase ? { tables: specTables(spec), ...(err && err.tablesWaiting ? { waiting: err.tablesWaiting } : {}) } : undefined, owed = [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt'));
         await deps.settleHalt(err, halted, { owed, tables: settleOptions && settleOptions.tables, lengths: owedLengths, warn: deps.warn }, { publish: (provision) => settleOwedPublishes(provision, owed, deps.warn, commandStateObserver ? { ...settleOptions, checked: true } : settleOptions), withheld: () => { if (typeof deps.warn === 'function') for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w)); }, lengths: (sdk, provision) => settleOwedLengths({ sdk, provision, spec, owed: owedLengths, warn: deps.warn, sleep }) });
       } else {
         // A build with commandStates (the run made the feature's observer) has the settle say a failed publish by its checked facts only.
-        const settleOptions = hadPublishPhase ? { tables: specTables(spec) } : undefined;
+        const settleOptions = hadPublishPhase ? { tables: specTables(spec), ...(err && err.tablesWaiting ? { waiting: err.tablesWaiting } : {}) } : undefined;
         await settleOwedPublishes(deps.provisionSdk || deps.sdk, [...owedAcrossAttempts.values()].filter((t) => publicationBarrier.allowTarget(t, 'settle after a halt')), deps.warn, commandStateObserver ? { ...settleOptions, checked: true } : settleOptions);
       }
       if ((!rooted || writesStopped) && typeof deps.warn === 'function' && publicationBarrier) for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w)); // Both walks read only the in-memory halt error's own chain (.cause, statusCode, withheldText): no turn, request, write or output.
@@ -477,7 +479,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
           const managedManifest = spec.solution && spec.solution.uniqueName
             ? readVerifyManifest({ workspaceDir: applyWorkspaceOf(opts), environment: opts.env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution.uniqueName })
             : undefined;
-          const vr = await deps.verify(spec, { environmentSkipped: r.skipped, phases: opts.phases, baselineSpec: opts.baselineSpec, languageCode: opts.languageCode, preResolvedLanguageCode: opts.preResolvedLanguageCode, appDir: opts.appDir, configurationBindings: opts.configurationBindings, managedManifest });
+          const vr = await deps.verify(spec, { environmentSkipped: r.skipped, phases: opts.phases, baselineSpec: opts.baselineSpec, languageCode: opts.languageCode, preResolvedLanguageCode: opts.preResolvedLanguageCode, appDir: opts.appDir, configurationBindings: opts.configurationBindings, managedManifest, insideBuild: true });
           const present = vr.checks.length - vr.missing.length;
           log(`\n${vr.ok ? '\u2713 verify PASS' : `\u2717 verify FAIL \u2014 ${vr.missing.length} missing`} (${present}/${vr.checks.length} present)`);
           // Named explicitly rather than folded into the pass, so a green verify never reads as
@@ -497,13 +499,16 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
             log(`  \u2298 ${vr.unverified.length} check${vr.unverified.length === 1 ? '' : 's'} could not be verified \u2014 ${vr.unverified.length === 1 ? 'it is' : 'they are'} neither passed nor failed:`);
             for (const u of vr.unverified) log(`      \u2298 ${u}`);
           }
+          // What the verify command fails on, and this build goes on past (verify-spec.js `warning`): said each time, with what to do.
+          const warned = vr.checks.filter((c) => c.warning);
+          for (const c of warned) log(`  \u26a0 ${c.kind}: ${c.name} \u2014 ${c.warning}`);
           // Include `detail` on a failure so a READ that failed (throttling, auth expiry, a 5xx) is
           // not reported identically to an artifact that is genuinely absent.
           if (!vr.ok) for (const m of vr.missing) log(`  \u2717 ${m.kind}: ${m.name}${m.detail ? ` \u2014 ${m.detail}` : ''}`);
           // Propagate unableToRun from verifySpec: verifySpec itself sets
           // unableToRun when the reader lacks pages/pageCode methods. Only include the property
           // when truthy so existing callers using deepStrictEqual are not affected on the normal path.
-          r.verify = { ok: vr.ok, present, total: vr.checks.length, missing: vr.missing.map((m) => `${m.kind}:${m.name}${m.detail ? ` (${m.detail})` : ''}`), ...(vr.unableToRun ? { unableToRun: true } : {}), ...(vr.environmentSkipped && vr.environmentSkipped.length ? { environmentSkipped: vr.environmentSkipped } : {}), ...(vr.phaseSkipped && vr.phaseSkipped.length ? { phaseSkipped: vr.phaseSkipped } : {}), ...(vr.unverified && vr.unverified.length ? { unverified: vr.unverified } : {}) };
+          r.verify = { ok: vr.ok, present, total: vr.checks.length, missing: vr.missing.map((m) => `${m.kind}:${m.name}${m.detail ? ` (${m.detail})` : ''}`), ...(vr.unableToRun ? { unableToRun: true } : {}), ...(vr.environmentSkipped && vr.environmentSkipped.length ? { environmentSkipped: vr.environmentSkipped } : {}), ...(vr.phaseSkipped && vr.phaseSkipped.length ? { phaseSkipped: vr.phaseSkipped } : {}), ...(vr.unverified && vr.unverified.length ? { unverified: vr.unverified } : {}), ...(warned.length ? { warnings: warned.map((c) => `${c.kind}:${c.name} (${c.warning})`) } : {}) };
           if (journal) journal.record({ phase: 'verify', status: vr.ok ? 'ok' : 'error', label: `verify ${present}/${vr.checks.length} present`, ...(vr.ok ? {} : { detail: r.verify.missing.join(', ') }) });
         } catch (e) {
           if (mustVerifyPages) {

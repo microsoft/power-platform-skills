@@ -487,7 +487,9 @@ async function pagesPhase(callInputs, attemptState) {
         await runner.run('app-shell', `app "${spec.app.name}" (created with its pages)`, () => attemptState.createAppWithPages());
       } else if (!skipSitemapFinalize && (appHasPageSubareas(spec) || attemptState.appWasExisting)) {
         await runner.run('pages', 'finalize sitemap (genpage subareas)', async () => {
-          await familiesOf(provision).session.fetchArtifact('app', result.created.app);
+          const named = spec.app && spec.app.name;
+          try { await familiesOf(provision).session.fetchArtifact('app', result.created.app); } catch (error) { if (!(await attemptState.saveConflicts.takeKeptApp(error, result.created.app, named))) throw error; }
+          await attemptState.saveConflicts.takeWaitingApp(result.created.app, named);
           const mainFormsByTable = await resolvedMainForms();
           const full = appDef(spec, result.created, { mainFormsByTable });
           await assertAuthorizedSitemapRewrite(provision, result.created.app, full.siteMap, opts.authorizedSitemapRemovals, 'pages');
@@ -538,7 +540,9 @@ async function pagesPhase(callInputs, attemptState) {
             },
             warn: opts.warn,
             phase: 'pages',
+            conflicts: attemptState.saveConflicts,
           }));
+          for (const f of spec.forms) { const ending = (f.genPages || []).length ? attemptState.saveConflicts.endForm(result.created.formIds[formIdentityKey(f)]) : null; if (ending) await ending; }
         }
       }
 

@@ -230,7 +230,8 @@ async function planFormPageEmbeds(spec, ctx) {
   return { operations, unknown };
 }
 
-// ctx: { provision: { addElement, updateElement, pushArtifact }, creates: { run }, publication: { queue }, warn }.
+// ctx: { provision: { addElement, updateElement, pushArtifact }, creates: { run }, publication: { queue }, warn, conflicts? }. `conflicts` (engine/build/writer/run-save-conflicts.js
+// checkForm, failedForm) holds the push to a change an earlier save of the form met, and writes one down that this push meets.
 // Every add goes through ctx.creates.run, the build's create port: it allocates the ids an add is sent under (the control's uniqueid, the
 // cell's id, the control's id) and calls the add's execute once. The runs of a form's adds are nested, and the innermost one makes the local
 // edits under the ids every run allocated and pushes the form - one push per changed form. The port keeps no record and sends nothing again:
@@ -270,6 +271,8 @@ async function applyFormPageEmbeds(plan, ctx) {
         const block = blockOf(ids.get(op), op);
         for (let r = 0; r < block.length; r++) await ctx.provision.addElement('form', formId, op.pointer, block[r], { position: { index: op.index + r } });
       }
+      const waiting = ctx.conflicts ? ctx.conflicts.checkForm(formId) : null;
+      if (waiting) await waiting;
       sent.pushed = true;
       return ctx.provision.pushArtifact('form', formId);
     };
@@ -292,7 +295,7 @@ async function applyFormPageEmbeds(plan, ctx) {
       requireSuccessfulPush(pushed, `form ${ops[0].target.formKey} page embeds`, ctx.warn);
     } catch (error) {
       for (const op of [...updates, ...adds]) result.unknown.push({ key: op.key, kind: op.kind, reason: 'form-push-failed' });
-      throw withEmbeds(error, result);
+      throw withEmbeds(ctx.conflicts ? await ctx.conflicts.failedForm(formId, error) : error, result);
     }
     // Saved: recorded before the publish is queued, so a queue that fails cannot take back a save the push acknowledged.
     result.pendingPublish.push({ kind: 'form', id: formId });
