@@ -460,6 +460,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   // (no client to publish with) leaves the build incomplete, its debt kept in the store.
   if (managedTables && owed.barrier.routedWanted().length) await tablePublication.managed(owed.barrier.routedWanted(), { phase: 'publish', path: 'managed publication', observed: 'managed-end-of-build' });
   for (const logical of owed.barrier.routedWanted()) markIncomplete({ phase: 'publish', code: 'managed-publication-owed', message: (pubRecovery && pubRecovery.says(logical)) || `table ${logical}: its publish is owed to the managed binding store and was not sent in this run; the change is saved, re-run the build to publish it` });
+  // A table whose publish was refused: whether what this build saved there is live all the same.
+  if (attemptState.refusedPublishes && attemptState.refusedPublishes.size) await require('./publication.js').settleRefusedPublishes(attemptState.refusedPublishes, { client: requestClientOf(provision), warn: opts.warn, markIncomplete, checked: Boolean(commandStateRun) });
   // An app publish the customization lock refused (whichever step sent it) and no publish the service took since.
   if (result.skipped.appPublishLocked) markIncomplete({ phase: 'publish', code: 'APP_PUBLISH_LOCKED', message: `app ${(spec.app && spec.app.name) || result.created.app}: its publish was refused${result.skipped.appPublishLocked}; the change is saved, and ${require('../../support/publication-withheld-text.js').NOT_CONFIRMED}; re-run the build to publish it` });
   // An app row is { id, code, why? } (`why`: what made the build withhold the publish); a scope row (a table) is { kind, id, code, reasons }.

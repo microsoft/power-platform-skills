@@ -1,5 +1,5 @@
 'use strict';
-// The translation-label golden's runner (scripts/tests/translation-labels-golden.test.js): the cases of
+// The translation-label golden's runner (scripts/tests/build/translation-labels-golden.test.js): the cases of
 // scripts/tests/helpers/translation-label-cases.js — plain data — run through a module's `readTranslationLabels`,
 // `isTranslationExport` and `settleCaption`, and their answers made plain data (a Map as its entries, a function as a mark), so
 // Node and a hosted realm (the hosting worker's globals only) can be compared with one golden. Plain ECMAScript: it requires

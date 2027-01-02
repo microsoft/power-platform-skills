@@ -217,7 +217,8 @@ const shown = (value) => (typeof value === 'string' ? `'${diagnosticText(value).
 // list (`not-a-list`) or whose next-page link is not one (`malformed-link`), the field a row got wrong (`malformed-field`, `componentstate`), a
 // row that cannot be placed (`unplaceable`), else `unexpected`. A caller that must not print the platform's text (a build with commandStates)
 // says the failure from them alone (describeSavedNotPublished, `checked`). Without it the answer is exactly what it always was.
-async function readSavedNotPublished(client, tables, { facts = false } = {}) {
+// `ids: true` gives each record its `row` too, `<collection>(<id>)`: a name can be another record's, or changed since.
+async function readSavedNotPublished(client, tables, { facts = false, ids = false } = {}) {
   const wanted = [...new Set((Array.isArray(tables) ? tables : []).map((t) => String(t).toLowerCase()))];
   if (!wanted.length) return { ok: true, byTable: new Map() };
   if (!client || typeof client.get !== 'function') return { ok: false, reason: 'no client to read with', ...(facts ? { facts: { problem: 'unexpected' } } : {}) };
@@ -274,7 +275,7 @@ async function readSavedNotPublished(client, tables, { facts = false } = {}) {
           if (!found.has(table) || (code !== UNPUBLISHED && code !== DELETED_UNPUBLISHED)) continue;
           const id = idValue.trim().toLowerCase();
           const name = typeof row.name === 'string' && row.name ? row.name : id;
-          found.get(table).set(`${layer.kind}:${id}`, { kind: layer.kind, name, ...(code === DELETED_UNPUBLISHED ? { deleted: true } : {}) });
+          found.get(table).set(`${layer.kind}:${id}`, { kind: layer.kind, name, ...(code === DELETED_UNPUBLISHED ? { deleted: true } : {}), ...(ids ? { row: `${layer.collection}(${id})` } : {}) });
         }
       }
     }

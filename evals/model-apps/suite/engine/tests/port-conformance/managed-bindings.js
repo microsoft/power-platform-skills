@@ -1,7 +1,7 @@
 'use strict';
 // Conformance cases for the writer's `stores.managedBindings` port (engine/ports/managed-bindings-store.js: the FILE side of the binding
 // store of record), for any host: ONE table, run on the Node store (scripts/host/node/managed-bindings-store.js) and the memory one
-// (scripts/tests/helpers/memory-writer-host-stores.js) by scripts/tests/writer-host-ports.test.js.
+// (scripts/tests/helpers/memory-writer-host-stores.js) by scripts/tests/build/writer-host-ports.test.js.
 //
 //   registerManagedBindingsConformance(label, async () => ({ port, workspace(), missing(), obtain(token), plantUnreadable(scope), plant(scope, envelope),
 //     fileOf(scope), plantFile(full, text), plantDir(full), list(dir), failNextWrite() }))

@@ -173,20 +173,30 @@ if (TAPE) {
     for (const file of before) {
       let text = '';
       try { text = fs.readFileSync(file, 'utf8'); } catch { continue; }
-      for (const m of text.matchAll(/^\{"e":"clock","at":(\d+)\}$/gm)) clockAt = Math.max(clockAt, Number(m[1]) + 1);
+      for (const m of text.matchAll(/^\{"e":"clock","at":(\d+)\}$/gm)) clockAt = Math.max(clockAt, Number(m[1]) + (isMainThread ? 1 : 0));
     }
   } catch { clockAt = EPOCH; }
+  // A THREAD is the same process at the same time, so it moves the tape's clock neither by starting nor by its own waits. Whether the process has one can be the machine's doing (the Windows
+  // access helper's thread, by the account's name in an access list): a later command would otherwise read another time there, and so print another digest of a record that holds it.
   const advance = (to) => {
     if (!(to > clockAt)) return;
     clockAt = to;
-    put({ e: 'clock', at: clockAt });
+    if (isMainThread) put({ e: 'clock', at: clockAt });
   };
-  put({ e: 'clock', at: clockAt });
+  if (isMainThread) put({ e: 'clock', at: clockAt });
   // A scenario with `tickingClock` (CLI_DIFFERENTIAL_CLOCK_TICK=1) moves the clock by 1 ms at EVERY read, so how many times a command reads
   // the clock is in what it writes: a time it stamps a second record with is not the first's. Without it a command could read the clock once
   // more between two waits, and the frozen clock would hide it.
   const TICK = process.env.CLI_DIFFERENTIAL_CLOCK_TICK === '1';
-  installVirtualDate(TICK ? () => { advance(clockAt + 1); return clockAt; } : () => clockAt);
+  // Not counted: the Windows access helper's own time limits (scripts/host/windows-access-helper.js). Whether that program is started, and how often it is waited for, is the machine's doing
+  // (the account's name in an access list), and those reads are compared with a limit, never written or printed.
+  const readForALimit = () => {
+    const held = {};
+    Error.captureStackTrace(held, readForALimit);
+    const caller = held.stack.split('\n').slice(1).find((frame) => !frame.includes(__filename) && !/cli-differential-clock\.js/.test(frame));
+    return caller !== undefined && /[\\/]scripts[\\/]host[\\/]windows-access-helper\.js/.test(caller);
+  };
+  installVirtualDate(TICK ? () => { if (!readForALimit()) advance(clockAt + 1); return clockAt; } : () => clockAt);
   const realAtomicsWait = Atomics.wait;
   Atomics.wait = function wait(array, index, value, timeout) {
     const answer = realAtomicsWait.call(Atomics, array, index, value, timeout);

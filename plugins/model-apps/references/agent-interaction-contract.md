@@ -106,7 +106,7 @@ So an agent never *depends* on a task tool. A step that uses one says to check t
 toolset first, and says what to do with none: skip the tool, do not search for one,
 do not call a tool that was not given, never say a task was created, and keep the
 progress in its own words. `agents/genpage-page-builder.md` Step 4 and Step 7 are the
-reference wording; `evals/model-apps/suite/scripts/tests/agent-task-tracking.test.js` (in the repository only; an
+reference wording; `evals/model-apps/suite/scripts/tests/architecture/agent-task-tracking.test.js` (in the repository only; an
 installed plugin carries no tests) fails an agent that tells its reader to use `TaskCreate` without it.
 
 References:
