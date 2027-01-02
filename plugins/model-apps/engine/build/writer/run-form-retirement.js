@@ -194,7 +194,7 @@ function setupFormRetirement(run) {
   // the points below where the build would have published it. With no store file nothing is routed, and every request is the
   // one the build always sent.
   const managedTables = bindingGroups && managesTables(bindingGroups.store, requestClientOf(provision))
-    ? managedContract.createManagedTablePublisher({ store: bindingGroups.store, barrier: owed.barrier, client: requestClientOf(provision), halt: managedStop, settle: opts.publicationSettle }, ...(ops === undefined ? [] : [{ publication: ops.publication, workspaces: bound && bound.workspaces, provision, barrier: opts.publicationBarrier }]))
+    ? managedContract.createManagedTablePublisher({ store: bindingGroups.store, barrier: owed.barrier, client: requestClientOf(provision), halt: managedStop, settle: opts.publicationSettle, approvals: () => opts.publicationRisk }, ...(ops === undefined ? [] : [{ publication: ops.publication, workspaces: bound && bound.workspaces, provision, barrier: opts.publicationBarrier }]))
     : null;
   run.managedTables = managedTables;
   // Every table publication of the build below goes through this (createTablePublication), so the commandStates observer hears of each.

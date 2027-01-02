@@ -45,7 +45,40 @@ function withIframeCaptionsInBaseLanguageOnly(xml) {
     const kept = (labels.match(/<label [^>]*\/>/g) || []).filter((l) => /languagecode="1033"/.test(l));
     return `${pre}${kept.join('')}${post}`;
   });
-}function withoutLanguage(xml, lcid) {
+}
+
+// What a read answers of the captions a form or dashboard holds (live-measured for an account reading English where the base language is German). An IFRAME
+// tile's, a tab's and a section's is answered in one language alone: `reader`'s, or the base one where there is none in it or `reader` is null, as the
+// published read answers at times of the same row. A cell of any other tile, and a field's, is answered whole in the saved read and in that one language in the
+// published one (`published`).
+//   held      <labels><label description="Karte" languagecode="1031" /><label description="Map" languagecode="1033" /></labels><control … classid="{FD2A7985-…}">
+//   answered  <labels><label description="Map" languagecode="1033" /></labels><control …>
+const LABELS = '(<(?:tab|section|cell)\\b[^>]*>)<labels>((?:<label [^>]*\\/>)+)<\\/labels>(?=(<control\\b[^>]*>)?)';
+const languageIn = (label) => Number(/languagecode="(\d+)"/.exec(label)[1]);
+const labelsIn = (xml) => xml.match(/<label [^>]*\/>/g) || [];
+function asAnswered(xml, reader, base, { published = false } = {}) {
+  if (typeof xml !== 'string') return xml;
+  return xml.replace(new RegExp(LABELS, 'g'), (all, open, labels, control) => {
+    if (!published && open.startsWith('<cell') && !(control && IFRAME_CONTROL.test(control))) return all;
+    const held = labelsIn(labels);
+    const shown = held.find((l) => languageIn(l) === reader) || held.find((l) => languageIn(l) === base);
+    return shown ? `${open}<labels>${shown}</labels>` : all;
+  });
+}
+
+// A save merges captions by language (live-measured): one it leaves out is kept, under the id of its element.
+function withKeptCaptions(sent, held) {
+  if (typeof sent !== 'string' || typeof held !== 'string') return sent;
+  const idOf = (open) => (/\bid="([^"]*)"/.exec(open) || [])[1];
+  const was = new Map([...held.matchAll(new RegExp(LABELS, 'g'))].map(([, open, labels]) => [idOf(open), labelsIn(labels)]));
+  return sent.replace(new RegExp(LABELS, 'g'), (all, open, labels) => {
+    const now = labelsIn(labels);
+    const kept = (was.get(idOf(open)) || []).filter((l) => !now.some((n) => languageIn(n) === languageIn(l)));
+    return kept.length ? `${open}<labels>${[...now, ...kept].sort((a, b) => languageIn(a) - languageIn(b)).join('')}</labels>` : all;
+  });
+}
+
+function withoutLanguage(xml, lcid) {
   if (typeof xml !== 'string') return xml;
   return xml.replace(new RegExp(`<label [^>]*languagecode="${lcid}" \\/>`, 'g'), '');
 }
@@ -98,4 +131,4 @@ function withLabelTextOf(savedXml, publishedXml) {
   return savedXml.replace(/(<label\b[^>]*?\bdescription=")[^"]*(")/g, (all, pre, post) => `${pre}${texts[at++] ?? ''}${post}`);
 }
 
-module.exports = { PLATFORM_CAPTION, withEmptyContainerCaptions, withSecondLanguageCaptions, withIframeCaptionsInBaseLanguageOnly, withoutLanguage, withRewritingCellCaptions, withBlankCaptions, withBlankContainerCaptions, withLabelTextOf, CREATE_PUBLISHES_DASHBOARD_CAPTIONS };
+module.exports = { PLATFORM_CAPTION, withEmptyContainerCaptions, withSecondLanguageCaptions, withIframeCaptionsInBaseLanguageOnly, asAnswered, withKeptCaptions, withoutLanguage, withRewritingCellCaptions, withBlankCaptions, withBlankContainerCaptions, withLabelTextOf, CREATE_PUBLISHES_DASHBOARD_CAPTIONS };

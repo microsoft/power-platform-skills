@@ -17,7 +17,7 @@ const { subareaHasGenPage, appShellReferencesPage } = require('./app-shell.js');
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerPages(ctx) {
-  const { spec, read, plan, formIdentity, readBoundFormId, readFormXml, sitemapXml } = ctx;
+  const { spec, read, plan, formIdentity, readBoundFormId, recordedOf, readFormXml, sitemapXml } = ctx;
   const { extractNavTargets, strayPageRefs } = ctx.ports.pageRefs;
 
   // Pages (design section 13.1). Match BY ID against three authorities - IDENTITY (manifest), EXISTENCE
@@ -101,7 +101,7 @@ function registerPages(ctx) {
         try { formId = await readBoundFormId(form, who); } catch (e) { return { problem: `form '${name}': ${e.message}`, unknown }; }
         if (!formId) return { problem: `form '${name}': ${boundFormAbsent(who)}`, unknown };
       } else {
-        try { formId = await resolveExistingFormId(read, { entityLogicalName: entity, name, formType: form.formType, formId: form.formId }); } catch { formId = null; }
+        try { formId = await resolveExistingFormId(read, { entityLogicalName: entity, name, formType: form.formType, formId: form.formId }, { recorded: recordedOf('form', form) }); } catch { formId = null; }
         if (!formId) return { problem: `form '${name}' is not found`, unknown };
       }
       let xml = null;

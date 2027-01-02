@@ -23,6 +23,7 @@ const { RETRY, refusal } = require('../../transport/retry-policy.js');
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt } = require('./common.js');
+const { textStands } = require('./view-defs.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
@@ -171,13 +172,19 @@ async function applyAppHeaderText(provision, spec, appId, warn) {
 }
 
 // applyAppHeaderText's work, which also answers `held` - the header's texts that are not plain, `[{ key, have }]` - for applyAppHeader to hand on to the push,
-// which takes them off the copy (see applyAppHeaderText).
-async function editAppHeaderText(provision, spec, appId, warn) {
+// which takes them off the copy (see applyAppHeaderText), and `texts` in an organization of several languages (see applyAppHeader).
+async function editAppHeaderText(provision, spec, appId, warn, languages) {
   const app = (spec && spec.app) || {};
   const current = (await familiesOf(provision).session.getArtifact('app', appId)) || {};
   // Read BEFORE any write: getArtifact can hand back the stored tree itself, which updateElement then changes under `current`.
   const have = { name: current.name, description: current.description };
   const held = ['name', 'description'].filter((key) => typeof have[key] !== 'string').map((key) => ({ key, have: have[key] }));
+  const open = ['name', 'description'].some((key) => typeof app[key] === 'string' && app[key].trim() && !textStands(provision.languageCode, app[key], have[key]));
+  if (open && typeof languages === 'function') {
+    const stored = require('./run-stored-texts.js').storedTextsOf({ provision, opts: { warn, provisionedLanguages: languages } });
+    const writer = await stored.textsFor(app.name);
+    if (writer) return { replaced: {}, held, texts: () => stored.settleApp(writer, appId, app) };
+  }
   const replaced = {};
   for (const key of ['name', 'description']) {
     const want = app[key];
@@ -214,13 +221,16 @@ function whyAppTextIsKept(key, have, want) {
 //   changed   whether the artifact now holds any header change, and so needs a push;
 //   routing   whether one of them is the routing description - an explicit request that a never-published app's refusal must HALT on;
 //   replaced  the text the name / description edits replaced (applyAppHeaderText), for pushAppHeader to put back;
-//   held      the texts of the copy that are not plain, `[{ key, have }]`, which pushAppHeader takes off the copy before it pushes it.
+//   held      the texts of the copy that are not plain, `[{ key, have }]`, which pushAppHeader takes off the copy before it pushes it;
+//   texts     in an organization of several languages (`languages`: the build's read of them), what pushAppHeader runs after the push. The copy holds the name and
+//             description in the language of the signed-in USER, and the push writes them into that one, so there they are no edit of the copy: each is compared
+//             and written in the language of the build, beside the others (run-stored-texts.js settleApp). A never-published app takes them, too.
 // A text that is not plain holds back its own edit only, with a warning, never a halt: the other text and the routing description are applied as usual
 // (see applyAppHeaderText), and the navigation is the app step's own work and goes on.
-async function applyAppHeader(provision, spec, appId, { text = true, warn } = {}) {
-  const { replaced, held } = text ? await editAppHeaderText(provision, spec, appId, warn) : { replaced: {}, held: [] };
+async function applyAppHeader(provision, spec, appId, { text = true, warn, languages } = {}) {
+  const { replaced, held, texts } = text ? await editAppHeaderText(provision, spec, appId, warn, languages) : { replaced: {}, held: [] };
   const routing = await applyAppAiDescription(provision, spec, appId);
-  return { changed: routing || Object.keys(replaced).length > 0, routing, replaced, held };
+  return { changed: routing || Object.keys(replaced).length > 0, routing, replaced, held, ...(texts ? { texts } : {}) };
 }
 
 // An app's tile icon is written when the app is created and a rebuild cannot replace it: the appmodule's `webresourceid` is effectively
@@ -363,6 +373,7 @@ async function pushAppHeader(provision, appId, name, header, mainFormsByTable, w
   const pushed = outcome.pushed;
   if (carriesHeader) await haltOnUnpublishedAppHeader(provision, appId, pushed, name);
   if (pushFailed(pushed)) await discardUnrecordedEdits(provision, appId, pushed.error, false);
+  else if (header && header.texts) await header.texts();
   return pushed;
 }
 

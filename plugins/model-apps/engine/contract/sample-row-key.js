@@ -1,7 +1,7 @@
 'use strict';
 // Whether a table's sample rows have a key a re-run can find them by - the rule and its words. It is its own module, apart from
 // app-spec.js, because it is one responsibility; app-spec.js binds it to the contract (see sampleRowKey there) and re-exports it.
-// It requires nothing, so it adds no edge to the contract's require cycle.
+// It requires nothing as it loads, so it adds no edge to the contract's require cycle.
 
 // EXACT identity of a sample-data key value: which repeated key values are the 'duplicate' refusal (sampleRowKeyOf below), told
 // apart from values that are only the same to Dataverse's collation.
@@ -376,7 +376,7 @@ function statusReasonTargets(entity) {
 // do not show, for check 5. `rows` are the rows as written, with their binds and status reasons. Worked out when first asked, once.
 //   parentOf(i, lookup) - { table, entity, row }: the parent sample row row i's lookup is bound to, else null;
 //   statusOf(i)         - undefined when the row declares no status reason, null when the table does not declare it (the loader
-//                         refuses such a row), else { label, statuscode, statecode } for the reason.
+//                         refuses such a row), else { label, statuscode, statecode } for the reason: one label for it, however the row names it.
 function sampleRowWrites(spec, entity, rows, relationshipOf) {
   let parents = null;
   let reasons;
@@ -389,20 +389,20 @@ function sampleRowWrites(spec, entity, rows, relationshipOf) {
     statusOf(i) {
       const rec = list[i];
       if (!rec || typeof rec !== 'object' || !rec.statusReason) return undefined;
-      if (reasons === undefined) reasons = declaredStatusReasons(entity);
+      if (reasons === undefined) reasons = declaredStatusReasons(entity, spec && spec.languageCode);
       const label = String(rec.statusReason);
-      return reasons && Object.hasOwn(reasons, label) ? { label, ...reasons[label] } : null;
+      return reasons && Object.hasOwn(reasons, label) ? reasons[label] : null;
     },
   };
 }
-// A table's declared status reasons by label, as the data-model phase records them for the loader (entity-provision.js
-// applyStatusReasons): a null-prototype map, a later reason of one label over an earlier. Null when the declaration cannot be read:
-// the build refuses it in its own words.
-function declaredStatusReasons(entity) {
+// A table's declared status reasons by each text that names one (status-reason-texts.js), as the data-model phase records them for the
+// loader (entity-provision.js applyStatusReasons): a null-prototype map to what statusOf answers, its label the reason's text in `languageCode`, else its first
+// that is no other reason's. Null when the declaration cannot be read: the build refuses it in its own words.
+function declaredStatusReasons(entity, languageCode) {
   try {
-    const byLabel = Object.create(null);
-    for (const { statusReason, stateCode, value } of statusReasonTargets(entity)) byLabel[statusReason.label] = { statuscode: value, statecode: stateCode };
-    return byLabel;
+    const [byText, targets] = [Object.create(null), statusReasonTargets(entity).map(({ stateCode, value }) => ({ label: undefined, statuscode: value, statecode: stateCode }))];
+    for (const [text, index] of Object.entries(require('./status-reason-texts.js').statusReasonTexts(entity))) if (index !== null && ((byText[text] = targets[index]).label === undefined || entity.statusReasons[index].label[languageCode] === text)) targets[index].label = text;
+    return byText;
   } catch {
     return null;
   }
@@ -468,13 +468,16 @@ function sampleRowKeyRoute(problem, errors, warnings, keyFindings, refusedBefore
   return keyFindings;
 }
 
+// What a finding is headed with where the rows are not added. Shared with the values no column takes (./sample-row-values.js).
+const NOT_LOADED = 'Sample rows were not checked for loading. A full build that loads these rows would stop: ';
+
 // Outside a loading build, keep an error only when both the released and current rules refuse the rows.
 function reportSampleRowKey({ entity, table, rows, problem, errors, warnings, keyFindings, notLoaded, resolved }) {
   const refusedBefore = () => repeatsOlderKey(entity, resolved());
   if (notLoaded && refusesSampleRows(problem)) {
     const finding = sampleRowKeyFinding(table, entity, problem, rows);
     if (refusedBefore()) errors.push(finding);
-    else warnings.push('Sample rows were not checked for loading. A full build that loads these rows would stop: ' + finding);
+    else warnings.push(NOT_LOADED + finding);
     return;
   }
   const into = sampleRowKeyRoute(problem, errors, warnings, keyFindings, refusedBefore);
@@ -498,16 +501,24 @@ const FOLD_WORDS = 'Dataverse\'s default collation ignores case and accents, and
 
 // How to give a table's sample rows a key: said wherever rows are found to have none. `problem`, when given, is the rows' own (sampleRowKeyOf):
 // a key on a column the spec does not declare that tells the rows apart needs only the declaration - unless its real type (`apart[].read`,
-// features/tables/unkeyed-sample-rows.js) says that would not make it a key.
-function sampleRowKeyAdvice(entity, problem) {
-  const name = entity && entity.primaryAttribute && entity.primaryAttribute.schemaName;
-  const apart = (problem && problem.apart) || [];
-  const orName = name ? ` Or give every row a unique ${String(name).toLowerCase()}.` : '';
-  const declare = apart.filter((k) => k.type === 'unknown' && !k.read).map((k) => k.column);
-  if (declare.length) return `Declare ${declare.join(' or ')} among ${entity.schemaName}'s columns, with its type: a text column's key finds the rows.${orName}`;
-  const read = apart.filter((k) => k.read).map((k) => `${k.column} tells the rows apart, but it is not a text column (${k.read}), so no row can be found by it. `).join('');
-  return `${read}${name ? `Give every row a unique ${String(name).toLowerCase()}, or declare` : 'Declare'} a single-column alternate key on a text column and give every row a unique value in it.`;
+// features/tables/unkeyed-sample-rows.js) says that would not make it a key. Rows a build added without a name or key are not found by one the spec gives them later: all of them would be added again beside those, without a word. So the advice never stands without the words for that, `there`:
+// for a table that has rows, or may have, those come first, and `hidden` says that this account is not shown them all. `ownIds`: the rows state their own ids, so their second insert is refused instead. A key those rows fill already, which only has to be declared, finds them.
+function sampleRowKeyAdvice(entity, problem, { there = false, hidden = false, ownIds = false } = {}) {
+  const name = entity && entity.primaryAttribute && String(entity.primaryAttribute.schemaName || '').toLowerCase();
+  const or = ownIds ? 'the next build stops at them' : 'all of them are added a second time';
+  const [ahead, after] = there ? [`first remove the rows that are in the table, if nobody needs them${hidden ? ', with an account that reads every row' : ''} (while they are there, ${or}); then `, ''] : ['', ` Sample rows that are already in the table are not found by it: remove those first, or ${or}.`];
+  const declare = sampleRowKeyToDeclare(entity, problem);
+  if (declare) return `${declare}${name ? ` Or ${ahead}give every row a unique ${name}.${after}` : ''}`;
+  const read = ((problem && problem.apart) || []).filter((k) => k.read).map((k) => `${k.column} tells the rows apart, but it is not a text column (${k.read}), so no row can be found by it. `).join('');
+  const words = `${ahead}${name ? `give every row a unique ${name}, or declare` : 'declare'} a single-column alternate key on a text column and give every row a unique value in it.`;
+  return `${read}${words.charAt(0).toUpperCase()}${words.slice(1)}${after}`;
 }
+/** The part of it that adds nothing to a table that has the rows: '' when no key they fill already only has to be declared. */
+const sampleRowKeyToDeclare = (entity, problem) => ((problem && problem.apart) || []).filter((k) => k.type === 'unknown' && !k.read).map((k) => k.column).join(' or ').replace(/^.+$/, (columns) => `Declare ${columns} among ${entity.schemaName}'s columns, with its type: a text column's key finds the rows.`);
+
+// Whether every row states its own primary id, for the words said of rows with no key: a build does not find rows by it, but it is one. The column is `<table>id`, as Dataverse names it but in an
+// activity (`activityid`), whose rows are then said to have no key.
+const statesOwnIds = (entity, rows) => rows.every((row) => Object.keys(row || {}).some((k) => k.toLowerCase() === `${String(entity.schemaName).toLowerCase()}id`));
 
 // The words for a sampleRowKeyOf problem, the same at the gate, the loader and the provision-entities input check, so a maker sees
 // one finding wherever the spec is refused. `table` is the sampleData key as the author wrote it; `authored`, when given, are the
@@ -557,7 +568,7 @@ function sampleRowKeyFinding(table, entity, problem, authored) {
     const unusable = problem.unusableKey ? ' A multi-column alternate key, or one on a lookup or non-text column, cannot be used to find a sample row.' : '';
     const undeclared = (problem.undeclaredKeys || []).map((col) => ` The spec does not declare ${col}, so the type of its alternate key is not known and it cannot be `
       + `used to find a sample row: declare ${col} among ${table}'s columns, with its type.`).join('');
-    return `${at}: ${missing}, and ${table} has no single-column text alternate key that every row fills, so a later build cannot match this row: a build adds these rows only while the table is empty.${miscased}${unusable}${undeclared} ${sampleRowKeyAdvice(entity)}`;
+    return `${at}: ${missing}, and ${table} has no single-column text alternate key that every row fills, so a later build ${Array.isArray(authored) && statesOwnIds(entity, authored) ? 'does not look for this row, nor for the id it states' : 'cannot match this row'}: a build adds these rows only while the table is empty.${miscased}${unusable}${undeclared} ${sampleRowKeyAdvice(entity, undefined, { ownIds: Array.isArray(authored) && statesOwnIds(entity, authored) })}`;
   }
   if (problem.kind === 'mixed-types') {
     return `${at}: ${problem.column} value ${q(problem.value)} is a ${typeof problem.value}, but row ${problem.otherRow} gives a ${typeof problem.otherValue} (${q(problem.otherValue)}). `
@@ -586,4 +597,4 @@ function apartFinding(at, table, entity, problem, q) {
   return `${at}: ${pair}, so a later build cannot find ${table}'s sample rows by ${name || 'a name'}.${wrote}${keys} ${added} ${sampleRowKeyAdvice(entity, problem)}`;
 }
 
-module.exports = { sentKeyValue, textKeyColumns, sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, reportSampleRowKey, refusesSampleRows, sampleKeyAsk, sampleRowKeyAdvice, sampleRowKeyFinding, FOLD_WORDS };
+module.exports = { NOT_LOADED, sentKeyValue, textKeyColumns, sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, reportSampleRowKey, refusesSampleRows, sampleKeyAsk, sampleRowKeyAdvice, sampleRowKeyToDeclare, sampleRowKeyFinding, statesOwnIds, FOLD_WORDS };

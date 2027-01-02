@@ -762,6 +762,7 @@
         "arg1.pageCode": "lent",
         "arg1.pageCodes": "lent",
         "arg1.queryRecords": "lent",
+        "arg1.recordedRows": "lent",
         "arg1.relationshipHolder": "lent",
         "arg1.retrieveSetting": "lent",
         "arg1.rolePrivileges": "lent",

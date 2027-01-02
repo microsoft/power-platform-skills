@@ -63,14 +63,14 @@ const { validateManagedCommands } = require('./command-reconcile.js');
 const { validateQuickFindSpec } = require('./quick-find.js');
 const { declaredFeatureOn } = require('./declared-features.js');
 const { isDeclaredDashboard, dashboardKey, validateDeclaredDashboard } = require('./dashboard-reconcile.js');
-const { isDeclaredForm, formLayoutKey } = require('./form-layout-reconcile.js');
+const { isDeclaredForm, formLayoutKey, labelsNotOneText } = require('./form-layout-reconcile.js');
 const { validateConfiguration } = require('./configuration-artifacts.js');
 const { validateAppTheme } = require('./app-theme.js');
 const { validateCommandStates } = require('./command-state-contract.js');
 const { validateDeclaredRule, ruleKey } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
-const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, reportSampleRowKey, sampleRowKeyFinding, sentKeyValue, textKeyColumns, sampleKeyAsk } = require('./sample-row-key.js');
+const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, reportSampleRowKey, sampleRowKeyFinding, sentKeyValue, textKeyColumns, sampleKeyAsk, NOT_LOADED } = require('./sample-row-key.js');
 const PRIVILEGE_SCOPES = new Set(['user', 'businessUnit', 'parentChild', 'organization']), GRANT_TABLE_RE = /^[a-z][a-z0-9_]*$/; // GRANT_TABLE_RE: a granted table's logical name, case-folded; its approval key (features/security/grant-approval.js) names it so, so it carries no key delimiter
 
 // The exact ownership marker the vendored SDK (cds-maker-sdk SecurityApi) stamps on the `description`
@@ -2375,7 +2375,7 @@ function formSectionsOf(tab) {
   return Array.isArray(tab.sections) ? tab.sections : [];
 }
 
-function validateFormLayoutKeys(f, errors) {
+function validateFormLayoutKeys(f, errors, textFindings = errors) {
   if (!f || !Array.isArray(f.tabs)) return;
   const label = `form '${f.name || f.entity}'`;
   // An explicit layout has to supply real structure, and this is the gate that decides: the BUILD
@@ -2481,6 +2481,7 @@ function validateFormLayoutKeys(f, errors) {
     }
     seenFieldNames.set(key, where);
   };
+  for (const field of labelsNotOneText(f.tabs)) textFindings.push(`${label}: ${field} must be one text, in the language of the build, not a label per language: a tab or a section takes no others. Write one text, and add the other languages in Power Apps`);
   f.tabs.forEach((t, ti) => {
     const where = `tab ${t && t.label ? `'${t.label}'` : `#${ti + 1}`}`;
     if (!mustBeObject(where, t)) return;
@@ -2737,6 +2738,10 @@ function validateFormFieldOptions(f, entityByLower, errors, warnings, unknownKey
     }
   }
 
+  // What the auto layout of a Quick Create form leaves out (artifact-intent.js refusedOnForm), said so that the maker does not look for it there.
+  const files = f.formType === 'QuickCreate' && !explicit ? ((entity && entity.columns) || []).filter((c) => c && c.type === 'File').map((c) => c.schemaName) : [];
+  if (files.length) warnings.push(`${label}: Dataverse does not take a File column on a Quick Create form, so the generated layout leaves out ${files.join(', ')}. Users add the file on the Main form, once the row is saved.`);
+
   // An explicit layout that names a BigInt column produces a broken control on a live record. It is a
   // warning, not an error: the author asked for it by name and may be pairing it with a custom control.
   if (explicit) {
@@ -2750,7 +2755,7 @@ function validateFormFieldOptions(f, entityByLower, errors, warnings, unknownKey
           const nm = String((entry && typeof entry === 'object' ? entry.name : entry) || '').toLowerCase();
           if (nm && columnType(nm) === 'BigInt') {
             warnings.push(`${label}: field '${nm}' is a BigInt column \u2014 Big Integer has no Unified Interface form control, so it will render "Error loading control" on every record. Keep it off the form (it stays readable through the API).`);
-          }
+          } else if (nm && f.formType === 'QuickCreate' && columnType(nm) === 'File') warnings.push(`${label}: field '${nm}' is a File column, which Dataverse does not take on a Quick Create form, so the build stops when it saves this form, after the tables. Leave it out: users add the file on the Main form, once the row is saved.`);
         }
       }
     }
@@ -2823,7 +2828,8 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // Where a sample-data key problem goes (sampleRowKey; the sampleData gate below; no key at all is always a warning), by the same arrangement: every profile that builds or plans a build keeps it an error, while a release before the
   // check accepted and built such a spec - so the structural profile and read-only verification (`sampleDataKeys: 'warn'`) take it as a
   // warning in the same words. Those two refuse a repeated value only where 2.30.0 did (sample-row-key.js repeatsOlderKey): what it accepted may be deployed.
-  const sampleDataKeyFindings = profile === 'structural' || opts.sampleDataKeys === 'warn' ? warnings : errors;
+  // A plan made with the structural profile that adds the rows says so (`sampleDataLoaded`), and is held to them as the build is.
+  const sampleDataKeyFindings = (profile === 'structural' && opts.sampleDataLoaded !== true) || opts.sampleDataKeys === 'warn' ? warnings : errors;
   // Where a granted table that is no table logical name goes, by the same arrangement: a build refuses it, but 2.30.0 accepted it and stopped only at its security
   // phase, after it had made the tables and the app - so the structural profile and read-only verification (`grantTables: 'warn'`) take it as a warning.
   const grantTableFindings = profile === 'structural' || opts.grantTables === 'warn' ? warnings : errors;
@@ -3415,7 +3421,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       }
     }
     validateFormFieldOptions(f, entityByLower, errors, warnings, fieldOptionKeyFindings);
-    validateFormLayoutKeys(f, errors);
+    validateFormLayoutKeys(f, errors, fieldOptionKeyFindings);
     validateFormSecurityRoles(f, spec, errors);
     // `layout: 'explicit'` with no `tabs[]` is a spec that asks for one thing and builds another.
     // `compileFormIntent` takes the explicit path only when `tabs` is an ARRAY, so this combination
@@ -4422,6 +4428,11 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         if (ent && !opts.deferSampleRowKeys && v.every(isRow)) {
           const { problem } = (stockCopy ? sampleRowKeyResolvedOnce : sampleRowKeyResolved)(ent, v, spec);
           if (problem) reportSampleRowKey({ entity: ent, table: k, rows: v, problem, errors, warnings, keyFindings: sampleDataKeyFindings, notLoaded: opts.sampleDataNotLoaded === true, resolved: () => sampleRowsResolved(ent, v, spec) });
+        }
+        // A value no column of its type takes: like the keys, not asked of a run that has not yet decided whether it adds the rows.
+        if (ent && v.length && !opts.deferSampleRowKeys) {
+          require('./sample-row-values.js').reportSampleRowValues({ spec, entity: ent, table: k, rows: v, errors, warnings, refuse: sampleDataKeyFindings === errors, notLoaded: opts.sampleDataNotLoaded === true });
+          for (const { row, text } of require('./status-reason-texts.js').ambiguousStatusReasons(ent, v)) (opts.sampleDataNotLoaded === true ? warnings : sampleDataKeyFindings).push(`${opts.sampleDataNotLoaded === true ? NOT_LOADED : ''}sampleData['${k}'][${row}]: statusReason '${text}' is the label of two of ${ent.schemaName}'s status reasons, in two languages \u2014 name the reason by a text only it has`);
         }
         const tokensOf = stockCopy ? choiceTokenChecker(spec, ent) : null;
         for (const rec of v) {

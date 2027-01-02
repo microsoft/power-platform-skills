@@ -59,7 +59,7 @@ const { checkedDisplay } = require('../../contract/command-state-contract.js');
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) - never a bare `new Error`, whose message the build's retry would read.
 const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('../../transport/retry-policy.js');
-const { choiceId, idText, takeFound, sampleInsertStep, insertedIds, acknowledgedCreate, reuseSeededThisRun, isBulkInsertUrl } = require('../../transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
+const { choiceId, idText, takeFound, sampleInsertStep, insertedIds, insertAnswer, keepRefusedInsert, acknowledgedCreate, reuseSeededThisRun, isBulkInsertUrl } = require('../../transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../transport/throttle-budget.js');
 const { BuildHalt } = require('../../transport/halt.js');
@@ -80,12 +80,12 @@ const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require(
 
 const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 const { requestClientOf, inspect, inventoryAnswer } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
-const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped, lookupsMade, columnsMade, waitsFor, notReadyOf, RUN_AGAIN } = require('../../transport/write-outcome.js');
+const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped, taken, lookupsMade, columnsMade, waitsFor, notReadyOf, RUN_AGAIN } = require('../../transport/write-outcome.js');
 const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptInLag, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
 const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView, selfReferenceWaves } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
-const { refusesSampleRows } = require('../../contract/sample-row-key.js');
-const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, unkeyedRowsWarning, leftOutNote } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
+const { refusesSampleRows } = require('../../contract/sample-row-key.js'); const { sampleRowValueFindings } = lazyFunctions(() => require('../../contract/sample-row-values.js')); const { statusReasonTexts } = lazyFunctions(() => require('../../contract/status-reason-texts.js'));
+const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, sampleRowIds, decideRefused, identityReader, proofOf, unkeyedRowsWarning, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts, idStatedTwice } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) - it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
@@ -1888,10 +1888,10 @@ async function applyStatusReasons({ sdk, provision, runner, warn }, { entity, lo
   if (read.failed && typeof warn === 'function') {
     warn(`could not read status reasons for ${logical} (${read.failed}); using the duplicate-protected insert instead`);
   }
-  for (const { statusReason: sr, stateCode, value: pinned } of statusReasonTargets(entity)) {
-    // The table's reasons by LABEL - the maker's text, which can be `__proto__` or `constructor` - in a null-prototype map, so each label is
-    // an own entry (engine/support/own-keys.js). On a plain object the `__proto__` reason was never stored: its value object became the map's prototype.
-    (result.statusReasonValues[logical] = result.statusReasonValues[logical] || Object.create(null))[sr.label] = { value: pinned, stateCode };
+  const texts = Object.entries(statusReasonTexts(entity)); // each text a row may name one by; `__proto__` can be one, so they are kept in a null-prototype map (engine/support/own-keys.js)
+  for (const [index, { statusReason: sr, stateCode, value: pinned }] of statusReasonTargets(entity).entries()) {
+    const captured = (value) => { for (const [text, of] of texts) if (of === index) (result.statusReasonValues[logical] ||= Object.create(null))[text] = { value, stateCode }; };
+    captured(pinned);
     const same = (read.options || []).some((o) => statusOptionIs(o, { pinned, stateCode, label: sr.label, color: sr.color, languageCode }));
     if (same) {
       runner.skip('data-model', `status reason ${entity.schemaName}: ${sr.label} (exists \u2014 reuse)`);
@@ -1899,7 +1899,7 @@ async function applyStatusReasons({ sdk, provision, runner, warn }, { entity, lo
     }
     await runner.run('data-model', `status reason ${entity.schemaName}: ${sr.label}`, async () => {
       const value = await sdk.insertStatusValue(logical, { label: sr.label, stateCode, color: sr.color, value: pinned, languageCode });
-      result.statusReasonValues[logical][sr.label] = { value: typeof value === 'number' ? value : pinned, stateCode };
+      captured(typeof value === 'number' ? value : pinned);
     }, {
       recoverable: true,
       skipIf: (err, step) => {
@@ -1910,7 +1910,7 @@ async function applyStatusReasons({ sdk, provision, runner, warn }, { entity, lo
         const code = window ? lagCodeOf(err) : null;
         if (!code) return false;
         sayLagOnce(window, `status reason ${entity.schemaName}: ${sr.label}`, code);
-        window.lag.statuses.push({ window, entity, logical, languageCode, sr, stateCode, pinned, original: err, code, step });
+        window.lag.statuses.push({ window, entity, logical, languageCode, sr, stateCode, pinned, captured, original: err, code, step });
         return LAG_SKIP;
       },
     });
@@ -1918,9 +1918,9 @@ async function applyStatusReasons({ sdk, provision, runner, warn }, { entity, lo
 }
 
 // Whether a status option the environment holds is the status reason the spec declares: its pinned value, its state, its label in the authoring
-// language - and its colour, when the spec declares one.
+// language (each of its texts, when it has one per language) - and its colour, when the spec declares one.
 function statusOptionIs(o, { pinned, stateCode, label, color, languageCode }) {
-  return !!o && o.Value === pinned && o.State === stateCode && labelsByLcid(o.Label)[languageCode] === label && (color === undefined || o.Color === color);
+  return !!o && o.Value === pinned && o.State === stateCode && Object.entries(label && typeof label === 'object' ? label : { [languageCode]: label }).every(([lcid, text]) => labelsByLcid(o.Label)[lcid] === text) && (color === undefined || o.Color === color);
 }
 
 // The status reasons a table this attempt created refused with its lag (applyStatusReasons), after every labelled create of the phase: for each,
@@ -1940,7 +1940,7 @@ function statusOptionIs(o, { pinned, stateCode, label, color, languageCode }) {
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/statusoptionmetadata
 async function drainLagStatuses({ sdk, runner, warn }, lag, result) {
   for (const queued of lag.statuses.splice(0)) {
-    const { window, entity, logical, languageCode, sr, stateCode, pinned, original, code, step } = queued;
+    const { window, entity, logical, languageCode, sr, stateCode, pinned, captured, original, code, step } = queued;
     await runner.run('data-model', `status reason ${entity.schemaName}: ${sr.label} (retried after the other schema creates)`, async () => {
       let resends = 0;
       for (let waits = 0; ;) {
@@ -1969,7 +1969,7 @@ async function drainLagStatuses({ sdk, runner, warn }, lag, result) {
         resends += 1;
         try {
           const value = await charged(window, () => sdk.insertStatusValue(logical, { label: sr.label, stateCode, color: sr.color, value: pinned, languageCode }));
-          result.statusReasonValues[logical][sr.label] = { value: typeof value === 'number' ? value : pinned, stateCode };
+          captured(typeof value === 'number' ? value : pinned);
           return;
         } catch (again) {
           if (!lagCodeOf(again)) throw again;
@@ -3204,6 +3204,43 @@ function relationshipForParent(spec, parentEntity, childEntity, wanted) {
   return rel;
 }
 
+// Parent lookups of one sample row - one (`$parent`) or many (`$parents`, e.g. a junction row binding both
+// sides). Each resolves to the parent's index within its own sample-record list; the SDK maps
+// that index to the created id and emits `<lookup>@odata.bind`.
+function parentBinds(spec, e, raw) {
+  const binds = [];
+  const parents = [].concat(raw && raw.$parent ? [raw.$parent] : [], (raw && raw.$parents) || []);
+  for (const parent of parents) {
+    if (!parent || !parent.entity || !parent.match) continue;
+    const rel = relationshipForParent(spec, parent.entity, e.schemaName, parent.lookup);
+    const parentEntity = entityByLogical(spec, parent.entity);
+    // #1: fail loud on a bind that can't be formed instead of silently dropping it (which created
+    // the child with the lookup UNSET and still reported success). validateAppSpec catches these at
+    // lint time; this is the runtime backstop for a build that skipped validation. runner.run (the
+    // caller) turns the throw into a clean sample-data phase failure.
+    if (!rel || !parentEntity) {
+      throw refusal(`sample data for '${e.schemaName}' declares a parent on '${parent.entity}' with no OneToMany relationship to it \u2014 fix the spec's $parent/$parents`);
+    }
+    const parentRecords = sampleRecordsFor(spec, parentEntity);
+    const matchingParentIndexes = [];
+    for (let j = 0; j < parentRecords.length; j++) {
+      if (matchesRecord(parentRecords[j], parent.match)) matchingParentIndexes.push(j);
+    }
+    if (matchingParentIndexes.length === 0) {
+      throw refusal(`sample data for '${e.schemaName}': parent match ${JSON.stringify(parent.match)} found no '${String(parent.entity).toLowerCase()}' sample record \u2014 the '${rel.lookup.schemaName}' lookup would be left unset`);
+    }
+    if (matchingParentIndexes.length > 1) {
+      throw refusal(`sample data for '${e.schemaName}': parent match ${JSON.stringify(parent.match)} matched ${matchingParentIndexes.length} '${String(parent.entity).toLowerCase()}' sample records, so '${rel.lookup.schemaName}' is ambiguous. Make the match unique (for example by matching an alternate-key column) or change the sample data.`);
+    }
+    const parentIndex = matchingParentIndexes[0];
+    binds.push({ navProperty: rel.lookup.schemaName, parentEntity: parent.entity.toLowerCase(), parentIndex });
+  }
+  return binds;
+}
+
+// The binds of each row of a table's sample rows, as a function of the table (unkeyed-sample-rows.js proofOf).
+const sampleBinds = (spec) => (e) => sampleRecordsFor(spec, e).map((raw) => parentBinds(spec, e, raw));
+
 // Translate an entity's author-friendly sample records into a seedRecordGraph group: resolve
 // choice labels to option ints (resolveSampleRecords), strip the $parent/$parents/statusReason
 // sentinels from the body, translate each $parent/$parents.match into a parentIndex bind on the
@@ -3224,36 +3261,7 @@ function buildSeedGroup({ spec, e, records, statusReasonValues }) {
     }
     const body = Object.assign({}, resolved[i]);
     delete body.$parent; delete body.$parents; delete body.statusReason;
-    // Parent lookups - one (`$parent`) or many (`$parents`, e.g. a junction row binding both
-    // sides). Each resolves to the parent's index within its own sample-record list; the SDK maps
-    // that index to the created id and emits `<lookup>@odata.bind`.
-    const binds = [];
-    const parents = [].concat(raw && raw.$parent ? [raw.$parent] : [], (raw && raw.$parents) || []);
-    for (const parent of parents) {
-      if (!parent || !parent.entity || !parent.match) continue;
-      const rel = relationshipForParent(spec, parent.entity, e.schemaName, parent.lookup);
-      const parentEntity = entityByLogical(spec, parent.entity);
-      // #1: fail loud on a bind that can't be formed instead of silently dropping it (which created
-      // the child with the lookup UNSET and still reported success). validateAppSpec catches these at
-      // lint time; this is the runtime backstop for a build that skipped validation. runner.run (the
-      // caller) turns the throw into a clean sample-data phase failure.
-      if (!rel || !parentEntity) {
-        throw refusal(`sample data for '${e.schemaName}' declares a parent on '${parent.entity}' with no OneToMany relationship to it \u2014 fix the spec's $parent/$parents`);
-      }
-      const parentRecords = sampleRecordsFor(spec, parentEntity);
-      const matchingParentIndexes = [];
-      for (let j = 0; j < parentRecords.length; j++) {
-        if (matchesRecord(parentRecords[j], parent.match)) matchingParentIndexes.push(j);
-      }
-      if (matchingParentIndexes.length === 0) {
-        throw refusal(`sample data for '${e.schemaName}': parent match ${JSON.stringify(parent.match)} found no '${String(parent.entity).toLowerCase()}' sample record \u2014 the '${rel.lookup.schemaName}' lookup would be left unset`);
-      }
-      if (matchingParentIndexes.length > 1) {
-        throw refusal(`sample data for '${e.schemaName}': parent match ${JSON.stringify(parent.match)} matched ${matchingParentIndexes.length} '${String(parent.entity).toLowerCase()}' sample records, so '${rel.lookup.schemaName}' is ambiguous. Make the match unique (for example by matching an alternate-key column) or change the sample data.`);
-      }
-      const parentIndex = matchingParentIndexes[0];
-      binds.push({ navProperty: rel.lookup.schemaName, parentEntity: parent.entity.toLowerCase(), parentIndex });
-    }
+    const binds = parentBinds(spec, e, raw);
     // Custom status reason -> statecode + the captured statuscode option value. The value is
     // captured during the data-model phase (insertStatusValue); if that phase was skipped this run
     // the value is unknown - halt loudly instead of silently inserting a default status.
@@ -3288,6 +3296,7 @@ function refuseUnmatchableSampleRows(spec) {
     if (!records.length) continue;
     try {
       chooseMatchOn(e, sampleRowsResolved(e, records, spec).map((body) => ({ body })), spec, records);
+      for (const value of sampleRowValueFindings(spec, e, records)) throw refusal(value); // the first value its column cannot take
     } catch (err) {
       throw sampleDataHalt(err);
     }
@@ -3300,9 +3309,9 @@ function sampleDataHalt(err) {
 }
 // `unkeyed` is what the caller's look before its first write decided for the rows without a key (unkeyed-sample-rows.js), and `createdTables`
 // the tables the invocation made, both optional: without them each such table this run's data model did not make is read here.
-// `writeStderr` takes the warning each such table gets. `now`, `sleep` and `random`: the waits for a lookup this run has just made (new-metadata-lag.js); without them nothing waits.
+// `writeStderr` takes the warning each such table gets. `whoAmI`, optional: a reader of the WhoAmI answer the run already has (identityReader). `now`, `sleep` and `random`: the waits for a lookup this run has just made (new-metadata-lag.js); without them nothing waits.
 async function provisionSampleData(options) {
-  const args = options === null || options === undefined ? options : optionsOnce(options, ['sdk', 'provision', 'runner', 'spec', 'dataModel', 'seeded', 'writeStderr', 'unkeyed', 'createdTables', 'now', 'sleep', 'random']);
+  const args = options === null || options === undefined ? options : optionsOnce(options, ['sdk', 'provision', 'runner', 'spec', 'dataModel', 'seeded', 'writeStderr', 'unkeyed', 'createdTables', 'whoAmI', 'now', 'sleep', 'random']);
   requirePorts('provisionSampleData', args, { writeStderr: null });
   const { sdk, provision, runner, spec: given, dataModel, seeded = null, writeStderr, unkeyed: prior = null, createdTables = null } = args;
   if (dataModel === null || dataModel === undefined) throw Object.assign(new TypeError('provisionSampleData: the caller must supply the dataModel provisionDataModel answered'), { code: 'INVALID_INPUT' });
@@ -3321,20 +3330,28 @@ async function provisionSampleData(options) {
   // entity-set resolver: fresh tables cached above; existing ones via fetchEntityMetadata.
   const entitySetFor = makeEntitySetResolver({ spec, entities, provision });
   // Each table is decided when its turn comes, right before its own insert.
-  const deciding = unkeyedSampleTables(spec, spec === given ? tables : undefined).length ? sampleRowsDecider({ spec, provision, seeded, made: madeHere, prior, keyTypes }) : null;
+  const keylessThere = unkeyedSampleTables(spec, spec === given ? tables : undefined).length > 0, decides = keylessThere || tables.some((t) => idStatedTwice(t.e, t.records, t.table)); // such rows are looked up before they are added
+  const who = keylessThere ? identityReader(provision, args.whoAmI) : null;
+  const proof = keylessThere ? proofOf(given, sampleBinds(given), who) : null;
+  // `found`: rows left out when their own turn came, and known by their ids now that rows below them are to be added.
+  const found = (logical, { ids }) => { const e = entityByLogical(spec, logical); createdIds[logical] = result.records[e.schemaName] = ids; writeStderr(unkeyedRowsWarning(e, ids.length, { known: true })); };
+  const deciding = decides ? sampleRowsDecider({ spec, provision, seeded, made: madeHere, prior, keyTypes, who, proof, found }) : null;
+  // The invocation keeps the id a table's create was answered with, when an earlier attempt made the table.
+  const madeTable = (logical) => madeTableFacts(logical, entities, () => taken(invocationClaims(createdTables), `table:${logical}`));
   // Each step seeds through ONE view of the SDK (sampleSeedingView, sample-key-answers.js), made before any step starts: it counts the
   // writes the step sends (one that sent none created nothing - the SDK returns a reused row's id as it returns a created one's), and
   // it reads the lookup, so each sample row is matched to the one row it is (foldedKeyAnswers). An SDK that cannot make it is refused
   // here, with nothing written. The view shares the SDK's caches and connection and sends nothing itself, so the seed's requests are
   // the SDK's own. A test double that answers itself (`live` false) has no transport to read, and its steps report as they always have.
-  // `heard`: what the view heard of the insert being made - the ids its answer named and the rows its lookup found (insert-outcome.js joinIds).
+  // `heard`: what the view heard of the insert being made - the ids its answer named and the rows its lookup found (insert-outcome.js joinIds), and that
+  // answer's status, code and send history, which the SDK does not hand on for a 412: it raises a VERSION_CONFLICT that names none of them.
   let writes = 0, bulkSends = 0, keyFold = null, view = null, heard = null, inserting = null, late = null;
   if (topoOrderEntities(spec).some((e) => sampleRecordsFor(spec, e).length)) {
     const counted = countingWrites((verb, at) => {
       writes += 1;
       if (!isBulkInsertUrl(at)) return undefined;
       bulkSends += 1;
-      return ((to) => (res) => { to.ids = insertedIds(res); })(heard);
+      return ((to) => (res) => { to.ids = insertedIds(res); to.answer = insertAnswer(res); })(heard);
     }, typeof args.sleep === 'function' ? (request, send) => send().then((answer) => (answer && answer.status === 400 && isBulkInsertUrl(request[0]) ? (late = late || require('./new-metadata-lag.js').rowsLater({ ...args, spec }, { ...inserting, rules: LAG_RULES })).insert(answer, request, send) : answer)) : null);
     try { view = sampleSeedingView(sdk, (t) => foldedKeyAnswers(() => keyFold)(counted(t))); } catch (err) { throw sampleDataHalt(err); }
   }
@@ -3343,12 +3360,15 @@ async function provisionSampleData(options) {
     if (!records.length || reuseSeededThisRun(seeded, { table: e.schemaName, label: `${records.length} record(s) -> ${e.schemaName}`, runner, createdIds, records: result.records })) continue; // a keyless insert an earlier attempt of this build proved is not sent again
     const keyless = deciding ? await deciding.decide(e) : undefined;
     if (keyless) writeStderr(unkeyedRowsWarning(e, records.length, keyless));
+    if (keyless && keyless.inPart) writeStderr(readInPartWarning(e));
     if (keyless && keyless.state === 'there') createdIds[e.schemaName.toLowerCase()] = result.records[e.schemaName] = keyless.ids; // what binds to these rows finds them
     if (keyless && (keyless.state === 'left' || keyless.state === 'there')) { runner.skip('sample-data', `${records.length} record(s) -> ${e.schemaName} (${leftOutNote(keyless)})`); continue; }
     writes = 0; bulkSends = 0; keyFold = null;
     const { seeder, live } = view;
+    const keyed = deciding && live && deciding.keyedBelow(e) ? await require('./keyed-sample-rows.js').keyedRows(provision, { e, facts: deciding.facts, made: madeHere(e.schemaName.toLowerCase()) ? madeTable(e.schemaName.toLowerCase()) : null, who, entitySetFor, sayThere: (count) => writeStderr(unkeyedRowsWarning(e, count, { state: 'there', anchored: true })), say: writeStderr }) : null;
+    let rowIds = null, sentIds = null, left = null; // the rows' own ids, until the first insert is answered; and what becomes of the table when a row with one of them was there already
     await runner.run('sample-data', `${records.length} record(s) -> ${e.schemaName}`, async () => {
-      const group = buildSeedGroup({ spec, e, records, statusReasonValues });
+      const group = buildSeedGroup({ spec, e, records, statusReasonValues }); if (keyed) keyed.giveIds(group);
       keyFold = keyFoldOf(group, Object.keys(spec.sampleData).find((k) => k.toLowerCase() === e.schemaName.toLowerCase()) || e.schemaName);
       const logical = e.schemaName.toLowerCase();
       // #544: seed in waves when rows reference their OWN entity. `waves` is [[0,1,2,...]] - one
@@ -3361,10 +3381,24 @@ async function provisionSampleData(options) {
 
       // One bulk insert of the rows at `indexes` (their primary names are the maker's words should its answer be lost); the view's count of inserts says whether a failure came after one left.
       // A lookup the view refused (two rows a sample row could be) fails the SDK's call: the step stops on the view's own refusal.
-      inserting = { table: e.schemaName, decided: deciding && deciding.decided }; late = null; const { insert } = sampleInsertStep(seeder, { late: (error, written) => late && late.stop(error, written), table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (live ? bulkSends : null), heard: () => (live ? heard : null), keyOf: (i) => keyFold.keys[i], seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
-      const seed = (...args) => {
+      inserting = { table: e.schemaName, decided: deciding && deciding.decided }; late = null; const { insert } = sampleInsertStep(seeder, { late: (error, written) => late && late.stop(error, written), table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (live ? bulkSends : null), heard: () => (live ? heard : null), keyOf: (i) => keyFold.keys[i], seeded, ids: () => createdIds[e.schemaName.toLowerCase()], ...(keyless ? { rerun: () => keylessRerun(spec, e, records, sentIds) } : {}) });
+      rowIds = sentIds = keyless && live ? await sampleRowIds({ logical, records: group.records, first: waves[0][0], table: keyless.table || madeTable(logical), who, digestOf: proof.digestOf }) : null;
+      const seed = async (...args) => {
         heard = { ids: null, found: new Map() }; if (keyFold) keyFold.found = heard.found;
-        return insert(...args).catch((err) => { throw (keyFold && keyFold.refused) || err; });
+        const made = await insert(...args).catch(async (err) => {
+          const there = keyed && !keyFold.refused && await keyed.thereAfter(heard.answer, args, keyFold.found, seed, (came) => { writes -= 1; if (came) deciding.again.add(logical); }); // the refused insert wrote nothing
+          if (there) return there;
+          left = rowIds && await decideRefused(provision, { e, spec, keyless, rowIds, refused: heard.answer, setOf: () => entitySetFor(logical), waves });
+          if (left) {
+            if (left.ids) createdIds[logical] = result.records[e.schemaName] = left.ids; // what binds to these rows finds them
+            deciding.decided.set(logical, left); // what binds to these rows is decided by it
+            keepRefusedInsert(seeded, e.schemaName, left);
+            writeStderr(unkeyedRowsWarning(e, records.length, left));
+          }
+          throw (keyFold && keyFold.refused) || err;
+        });
+        rowIds = null; // a later wave goes in only after this run's own first one did, so its refusal is no other build's
+        return made;
       };
       if (waves.length === 1) {
         const { createdIds: made } = await seed(group, { entitySetFor, createdIds }, waves[0]);
@@ -3393,12 +3427,12 @@ async function provisionSampleData(options) {
       }
       createdIds[logical] = idsByIndex;
       result.records[e.schemaName] = idsByIndex;
-    }, { reusedIf: () => live && writes === 0 });
+    }, { reusedIf: () => live && writes === 0, skipIf: () => left && leftOutNote(left) });
   }
   // Return entitySetFor closure so later phases can resolve entity-set names
   return { records: result.records, entitySetFor };
 }
 
-module.exports = { LAG_RULES, makeRunner, entityHasLocalizedLabels, mapLimit, runBestEffort, requireSuccessfulPush, pushFailed, reportPartialPush, errorCodeChain, RESET_WORKSPACE, makeEntitySetResolver, resolveLanguageCode, resolveAuthoringLanguage, provisionSolution, provisionDataModel, settleOwedLengths, provisionSampleData, refuseUnmatchableSampleRows, buildSeedGroup, BuildHalt, SDK_COLUMN_TYPE, isVisualizationUnsupported, ALREADY_EXISTS_CODES, localizedLabelLcidsInSpec, checkLocalizedLabelLanguages, findExistingTable, findExistingColumns: undefined, relationshipExists, lookupsWithDefaultLabel, relationshipsInCreateOrder, statusReasonTargets };
+module.exports = { LAG_RULES, makeRunner, entityHasLocalizedLabels, mapLimit, runBestEffort, requireSuccessfulPush, pushFailed, reportPartialPush, errorCodeChain, RESET_WORKSPACE, makeEntitySetResolver, resolveLanguageCode, resolveAuthoringLanguage, provisionSolution, provisionDataModel, settleOwedLengths, provisionSampleData, refuseUnmatchableSampleRows, sampleBinds, buildSeedGroup, BuildHalt, SDK_COLUMN_TYPE, isVisualizationUnsupported, ALREADY_EXISTS_CODES, localizedLabelLcidsInSpec, checkLocalizedLabelLanguages, findExistingTable, findExistingColumns: undefined, relationshipExists, lookupsWithDefaultLabel, relationshipsInCreateOrder, statusReasonTargets };
 // The column lookup loads the selector it takes lazily when a caller takes it, so its first call loads nothing (engine/support/lazy-functions.js PREPARE).
 lazyExport(module.exports, 'findExistingColumns', () => { loadFamilies(); return findExistingColumns; });

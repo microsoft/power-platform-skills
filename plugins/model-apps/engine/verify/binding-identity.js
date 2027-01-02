@@ -165,7 +165,10 @@ function registerBindingIdentity(ctx) {
     if (Number(row.type) !== want) throw new Error(`its bound form ${who.id} is a type-${row.type} form, not the declared ${formType} form (type ${want})`);
     return who.id;
   };
-  return { readChoices, viewGuid, keyedNamesake, viewIdentity, formIdentity, readBoundFormId };
+  // The id the last build recorded for a view or form of the spec, by which one is found whose name is another one in this account's language
+  // (features/stored-texts.js recordedRows): for a read by name alone, never beside a binding or a pin.
+  const recordedOf = (kind, item) => (opts.baselineSpec ? require('../state/deployed-baseline.js').recordedFor(opts.baselineSpec, kind, item, spec) : undefined);
+  return { readChoices, viewGuid, keyedNamesake, viewIdentity, formIdentity, readBoundFormId, recordedOf };
 }
 
 module.exports = { registerBindingIdentity, openBindingIn, notSettledDetail, boundFormAbsent, boundWorkflowOf };

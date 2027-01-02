@@ -217,11 +217,7 @@ prod-ready** app; don't under-build (a bare table list) or over-build (surfaces 
 - **Declared dashboards** (`minimumPluginVersion: "2.21.0"`) — write `reconcile: "declared"` on a global
   dashboard only when the maker asked its tiles to follow the spec on rebuilds, or said yes when you offered it at Level (b); give it and every tile a
   `key`. Tell the maker: tiles the spec omits stay (nothing is deleted), and settings a tile does not state are
-  kept; a new tile is added after the last row; in an environment with more than one language a new tile gets
-  its caption, with the same text, in every language the environment has (if the build cannot read those
-  languages, it stops before it writes the dashboard: `dashboard-languages-unreadable`, so run it again; the
-  platform keeps some of those captions and drops others, an iframe tile's for one, and a dropped one other
-  than the base-language caption is no change); an
+  kept; a new tile is added after the last row, with its caption in the language of the build only; an
   unfinished dashboard of the same name is not taken over
   and not deleted; a dashboard this build cannot finish is not published, including by the app publish; a
   dashboard the build created and could not prove is named by id in the stop: when the build knows it created it,
@@ -286,6 +282,9 @@ prod-ready** app; don't under-build (a bare table list) or over-build (surfaces 
   gives it. When the stop says the saved layer is still the one the publish shipped yet the published layer
   reads differently, the platform may read that form's two layers apart: have the maker compare what is
   published with the spec; each later publish of that table can stop the same way.
+- **Forms the account is not shown** — a build that stops naming `--authorize publication-unseen:table:<table>/<digits>` cannot tell
+  whether the saved rows of the forms it names are published, and says nobody changed them. Have the maker look at those forms in Power
+  Apps, then pass the key exactly as printed: it publishes them along, once. A form saved in between asks again.
 - **A held plain dashboard** — a stop naming `--authorize resume:`, `keep:` or `relinquish:dashboard-create:<id>/<generation>`
   (or `relinquish:dashboard-record:<hash>` for an unreadable record) means the build cannot settle a dashboard it
   created on its own. Explain the stop and let the maker choose; pass one key alone, exactly as printed from the
@@ -867,7 +866,9 @@ could **not decide** (it is in the JSON result's `unverified` list): it is neith
 was and what settles it — the language of the captions, which `--language-code` gives, or captions in a language the environment's
 form read does not carry that the translation export could not settle (the line says why), which only Power Apps can show, or a declared
 form (or its Quick View target) whose managed binding is pending or unusable, which only a build that settles it does — a form of
-the same name never does — never report the run as "everything deployed" while one is listed.
+the same name never does, or which form a table opens with right after a publish, which the same verify run again a moment later settles — never report the run as "everything deployed" while one is listed.
+`⊘ N not available here` (`environmentSkipped` in the JSON) names business rules that the last build in this workspace left out because the
+environment cannot host them: say that the app works without them. In a workspace without that build's record they count as missing.
 Declared views that share one name on one table are a case of this: a view no managed binding, `viewId` or stable id
 identifies is checked only as present — its `✓` line ends `present only: a distinct row is available, but view key "<key>"
 is not attributed to a row` — and its content is listed as `⊘`. Tell the user to keep the workspace's settled bindings

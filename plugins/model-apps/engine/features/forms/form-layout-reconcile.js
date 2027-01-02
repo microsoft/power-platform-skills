@@ -72,7 +72,7 @@ const {
 } = require('../../contract/form-timeline.js');
 const { rootCreateAcknowledged, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('../../managed/binding-facts.js');
 const { takePorts } = require('../../support/required-ports.js');
-const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256 } = require('../../managed/systemform-published.js');
+const { readSystemFormPublication, readSystemFormRootPresence, systemFormLayerSha256, liveSavedSha256 } = require('../../managed/systemform-published.js');
 const { tablesPublishXml } = require('../../managed/table-publish.js');
 const { postPublishXml } = require('../../codec/publish-xml.js');
 const { utf8ByteLength } = require('../../support/utf8.js');
@@ -1362,6 +1362,8 @@ function preservationOf(form, children, { update }) {
   };
 }
 
+// The states of a publication with nothing on its way.
+const SETTLED = new Set(['not-needed', 'confirmed']);
 const savedShaOf = (form) => intentSha256({ formType: form.formType, entityLogicalName: form.entityLogicalName, tabs: form.tabs, bag: form.bag || null });
 
 /**
@@ -1803,8 +1805,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
     if (!live) throw codeError('form-unreadable', 'the form could not be read');
     // Both layers must be readable before anything is written: a publication this write will owe can be judged
     // only against a published layer that can be read (a failed read is managed-publication-unverified).
-    await readSystemFormPublication(requestClientOf(sdk), formId);
-    return { formId, create: false, live };
+    return { formId, create: false, live, layers: await readSystemFormPublication(requestClientOf(sdk), formId) };
   };
 
   const plan = async ({ resolution, committed }) => {
@@ -1863,7 +1864,9 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
       throw codeError('form-layout-obstacle-moved', 'the planned layout would change a control, row or container the spec does not own; nothing was written');
     }
     const savedSha256 = savedShaOf(live);
-    if (p.action === 'noChange' && committed && committed.proof && committed.proof.savedSha256 === savedSha256
+    // What its publication records is brought up to date, which writes only the binding store (liveSavedSha256).
+    const recordedLive = (pub) => { const live = pub && SETTLED.has(pub.state) ? liveSavedSha256(resolution.layers, pub.desiredSha256) : undefined; return live === undefined || live === pub.desiredSha256; };
+    if (p.action === 'noChange' && committed && committed.proof && committed.proof.savedSha256 === savedSha256 && recordedLive(committed.publication)
       && stillProven(children, (committed.consumerState && committed.consumerState.children) || {}, live.tabs)
       && intentSha256(committed.consumerState ? committed.consumerState.declaration : null) === declarationSha256) {
       state.action = 'noop';
@@ -1955,15 +1958,15 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
     const differs = layers.state !== 'equal';
     let publication;
     if (differs && ((applied && applied.sent) || recovering)) {
-      // Hashed exactly as the shared form reader (LAYER_READERS.form) hashes the saved layer it will compare: the saved row
-      // as compared with the published one (savedCompared, systemform-published.js), not the row as read.
-      publication = { scope, state: 'owed', desiredSha256: systemFormLayerSha256(layers.savedCompared), dispatchToken: null };
+      // Hashed exactly as the shared form reader (LAYER_READERS.form) hashes the saved layer it will compare (formLayerHashes, systemform-published.js).
+      publication = { scope, state: 'owed', desiredSha256: systemFormLayerSha256(layers.saved), dispatchToken: null };
     } else if (differs && committed && committed.publication && committed.publication.state === 'owed') {
       // Debt this group already owed stays owed for exactly what it owed: if the saved layer has moved on since,
       // the publish refuses it (the saved layer is not ours to put live).
       publication = { ...committed.publication, dispatchToken: null };
     } else {
-      publication = { scope, state: 'not-needed', desiredSha256: null, dispatchToken: null };
+      const known = committed && committed.publication && SETTLED.has(committed.publication.state) ? committed.publication.desiredSha256 : null;
+      publication = { scope, state: 'not-needed', desiredSha256: liveSavedSha256(layers, known) ?? null, dispatchToken: null };
     }
     // What a write's own answer acknowledged, from this run's answer or, in a recovery, from what this same attempt
     // durably recorded of its answer (noteSaved); never a later read, and never the id the row happens to have.
@@ -2084,14 +2087,14 @@ async function publishTableOnce(dataverse, table) {
  * publication (the handed-in contract's publishManagedScope) - the only way this helper publishes. Call it once
  * per table after its forms settled, a no-op included (a retry that changes nothing still owes what an earlier run
  * saved and did not publish).
- *   { store, barrier, sdk, table, keys }  keys: the form keys this run settled on the table; every committed form
+ *   { store, barrier, sdk, table, keys, approvals }  approvals: publishManagedScope's; keys: the form keys this run settled on the table; every committed form
  *   group whose debt names the table is covered with them (a table publish ships all of them at once). sdk.dataverse
  *   is the client every covered group's layers are read with, each by its own family's shared reader.
  * The request is one plain PublishXml naming only the table. Answers { sent, withheld, confirmed }. A withheld scope
  * answers { sent: false, withheld: true }. Any other outcome is a hold: the scope is blocked for the run and the error
  * is rethrown with `hold: true` (and `refusal: true` when the send boundary refused the request unsent).
  */
-async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [], settle } = {}, publishManagedScope) {
+async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [], settle, approvals } = {}, publishManagedScope) {
   const t = lc(table);
   const scope = { type: 'table', table: t };
   const gate = barrier || store;
@@ -2107,7 +2110,7 @@ async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [],
     return await publishManagedScope({
       // Every committed group on the table, of any family, is read by its own family's shared reader
       // (managed-layer-readers.js LAYER_READERS, the default); this helper supplies none and replaces none.
-      store, barrier, scope, groups, client: sdk && requestClientOf(sdk), path: `declared forms of ${t}`, settle,
+      store, barrier, scope, groups, client: sdk && requestClientOf(sdk), path: `declared forms of ${t}`, settle, approvals,
       publish: (facet, view) => publishTableOnce(view ? view(requestClientOf(sdk)) : sdk && requestClientOf(sdk), t),
     });
   } catch (err) {

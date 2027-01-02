@@ -17,11 +17,12 @@
 // The snapshot is stored as schemaVersion 2 (migrateAppSpec), the shape every loaded spec has, so a
 // page is always referenced by its key. Beside it, `__deployedIds` records the id each dashboard (by
 // name) and page (by key) has in THIS environment, which the sitemap baseline lines entries up by
-// (chromeByTargetKey, sitemap-merge.js). The spec's own `dashboardId` / `pageId` cannot serve: a spec
+// (chromeByTargetKey, sitemap-merge.js), and the id of each view and form. By these a view, a form or a dashboard is found again whose
+// name was changed in another language than the one it is looked up in (recordedFor, features/stored-texts.js). The spec's own `dashboardId` / `pageId` cannot serve: a spec
 // downloaded from one environment keeps that environment's ids when it is built into another, where
 // the build falls back to the name and resolves different ones.
 
-const { migrateAppSpec } = require('../contract/app-spec.js');
+const { migrateAppSpec, formIdentityKey, dashboardNameKey } = require('../contract/app-spec.js');
 const { ownValue } = require('../support/own-keys.js');
 
 // The baseline's reads and its one atomic write go through a `files` port (path math, the app folder's confined source read, the
@@ -37,6 +38,8 @@ const ENVIRONMENT_KEY = '__environment';
 const APP_KEY = '__appUniqueName';
 const IDS_KEY = '__deployedIds';
 const FORM_DESCRIPTIONS = '__appliedFormDescriptions';
+// A view and a form as the build's `created.views` and `created.formIds` key them.
+const VIEW_KEY = (v) => `${String(v.entity).toLowerCase()}|${v.name}`;
 
 // This evidence rides on the successful build result without becoming part of its JSON output.
 function noteFormDescription(created, id, text) {
@@ -69,7 +72,8 @@ function confinedReader(appDir, { files }) {
 
 /**
  * The id each dashboard (by name) and page (by key) of the migrated `spec` has in this environment,
- * as `{ dashboards: { <name>: id }, pages: { <key>: id } }`, from the first source that has it:
+ * as `{ dashboards: { <name>: id }, pages: { <key>: id } }`, and - where there are any - `views`
+ * (by `<table>|<name>`) and `forms` (by `<table>|<type>|<name>`), from the first source that has it:
  *   - `fromSpec`: the spec's own `dashboardId` / `pageId` - a download's, read from this environment;
  *   - `created`: what this build resolved (its `result.created`);
  *   - `previous`: the ids the prior baseline recorded - a changed-only apply resolves only the pages
@@ -90,8 +94,65 @@ function deployedIdsFor(spec, { created, previous, fromSpec = false } = {}) {
     .filter((p) => p && typeof p.key === 'string' && p.key)
     .map((p) => [p.key, (fromSpec && p.pageId) || ownValue(created && created.pages, p.key) || ownValue(prior.pages, p.key)])
     .filter(([, id]) => typeof id === 'string' && id));
-  return { dashboards, pages };
+  // A view or form is never taken from the spec's own `viewId` / `formId`: a pin is read from the spec by every build, and is no record of one.
+  const recorded = (items, keyOf, made, before) => Object.fromEntries(list(items).filter((x) => x && typeof x.entity === 'string' && x.entity)
+    .map((x) => [keyOf(x), ownValue(made, keyOf(x)) || ownValue(before, keyOf(x))]).filter(([, id]) => typeof id === 'string' && id));
+  const views = recorded(spec && spec.views, VIEW_KEY, created && created.views, prior.views);
+  const forms = recorded(spec && spec.forms, formIdentityKey, created && created.formIds, prior.forms);
+  return { dashboards, pages, ...(Object.keys(views).length ? { views } : {}), ...(Object.keys(forms).length ? { forms } : {}) };
 }
+
+// How the ids of each kind are keyed in the record: what comes before the name is the table, and of a form its type.
+const KEYS = { view: VIEW_KEY, form: formIdentityKey, dashboard: (d) => d.name };
+const KEY_PARTS = { view: 1, form: 2, dashboard: 0 };
+function recordedRowsOf(ids, kind) {
+  return Object.entries(ids).filter(([, id]) => typeof id === 'string' && id).map(([key, id]) => {
+    const parts = key.split('|');
+    return { key, id, of: parts.slice(0, KEY_PARTS[kind]).join('|'), name: parts.slice(KEY_PARTS[kind]).join('|') };
+  });
+}
+/**
+ * What `baseline` recorded of a view, form or dashboard of `spec` (`kind`, and the spec's own entry `item`), or undefined where that is nothing. One rule:
+ * the row recorded for an entry IS that entry, and a row recorded under another name is never taken by its name.
+ *   id       the row recorded for it. Also under a name the spec has since spelled otherwise, where the service takes the two for one name (dashboardNameKey): by the
+ *            same comparison a row is another entry's.
+ *   others   `[{ id, name, always }]`, the rows recorded under other names, on the same table and of the same type, also where the spec has dropped or renamed that
+ *            entry since. `always`: a dashboard another entry of the spec is, whatever it is called now. Any other counts while it still has that name in some
+ *            language: a view renamed in every language is the entry that has the new name.
+ *   shared   the names, where one row is recorded for this entry and others: then the record says nothing for any of them. An id the spec states for one of them decides before the
+ *            record is asked, once its row is there; where it is not, this holds as for any other.
+ */
+function recordedFor(baseline, kind, item, spec) {
+  const ids = ownValue(baseline && ownValue(baseline, IDS_KEY), `${kind}s`);
+  if (!ids || !item) return undefined;
+  const keyOf = KEYS[kind];
+  const entries = (Array.isArray(spec && spec[`${kind}s`]) ? spec[`${kind}s`] : []).filter((x) => x && typeof x === 'object');
+  const declared = new Set(entries.map(keyOf));
+  const ownKey = keyOf(item);
+  const partsOf = (key) => recordedRowsOf({ [key]: '-' }, kind)[0];
+  const { of } = partsOf(ownKey);
+  const rows = recordedRowsOf(ids, kind).filter((row) => row.of === of);
+  // The row recorded for the entry with this key: what an entry owns, and what is another's, by one comparison.
+  const rowOf = (key) => {
+    const entry = partsOf(key);
+    return rows.find((row) => row.key === key) || (entry.of === of ? rows.find((row) => !declared.has(row.key) && dashboardNameKey(row.name) === dashboardNameKey(entry.name)) : undefined);
+  };
+  const own = rowOf(ownKey);
+  const same = (row) => !!own && bareId(row.id) === bareId(own.id);
+  const pinned = (x) => bareId(x[`${kind}Id`]);
+  const pinnedElsewhere = !!own && entries.some((x) => keyOf(x) !== ownKey && pinned(x) === bareId(own.id));
+  const twice = own && !pinnedElsewhere ? rows.filter((row) => row !== own && same(row)) : [];
+  const id = own && !pinnedElsewhere && !twice.length ? own.id : undefined;
+  const others = rows.filter((row) => row !== own && !(same(row) && (id || twice.length))).map((row) => ({ id: row.id, name: row.name, always: kind === 'dashboard' && [...declared].some((key) => key !== ownKey && rowOf(key) === row) }));
+  if (!id && !others.length && !twice.length) return undefined;
+  return { id, others, ...(twice.length ? { shared: [own, ...twice].map((row) => row.name) } : {}) };
+}
+const bareId = (value) => String(value || '').replace(/[{}]/g, '').toLowerCase();
+/** The id of every dashboard the record holds, by whatever name it was declared then: one the spec has since renamed or dropped included. */
+const recordedDashboards = (baseline) => Object.values((baseline && baseline[IDS_KEY] && baseline[IDS_KEY].dashboards) || {}).map(bareId);
+
+/** Whether `found`, the ids a lookup by name answered, leave open which row the entry is (features/stored-texts.js recordedRows). In the usual case it is the one recorded, alone, and nothing is loaded or asked. */
+const namesAnother = (recorded, found) => !!recorded && ((!!recorded.id && !(found.length === 1 && bareId(found[0]) === bareId(recorded.id))) || found.some((id) => recorded.others.some((o) => bareId(o.id) === bareId(id))));
 
 /**
  * `spec` annotated with the hash of each page's source, as the baseline records it. What a page's `__contentSha` says is "the source an apply SENT", and the build's Griffel check judges a
@@ -197,4 +258,4 @@ function baselineForBuild(baseline) {
   return held;
 }
 
-module.exports = { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild, FORM_DESCRIPTIONS, noteFormDescription };
+module.exports = { baselinePath, confinedReader, deployedIdsFor, recordedFor, namesAnother, recordedDashboards, writeBaseline, readBaseline, baselineForBuild, FORM_DESCRIPTIONS, noteFormDescription };

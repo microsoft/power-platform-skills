@@ -167,4 +167,15 @@ function planOrderMoves(positions) {
   return { moves, positions: pos };
 }
 
-module.exports = { matchContainer, isEngineOwnedSection, isEngineHostSection, holdsControlOf, claimedByAuthoredName, planOrderMoves };
+// The languages a deployed tab or section is captioned in as this account is shown the form, when the one `lcid` is not among them; else null (it is
+// there, or the container has no caption at all). A read carries the caption in the reader's own language alone where there is one (live-verified),
+// and the SDK then answers that one as the `label`; the caption in `lcid` can be stored all the same. In the SDK's copy the captions stay in the bag:
+//   { name: 'angaben', label: 'Details', bag: { c: [{ i: 0, node: { n: 'labels', c: [{ n: 'label', a: [['description', 'Details'], ['languagecode', '1033']] }] } }] } }
+function captionedOnlyIn(container, lcid) {
+  const nodes = (el) => ((el && el.c) || []).map((child) => (child && child.node) || child).filter(Boolean);
+  const labels = nodes(nodes(container && container.bag).find((child) => child.n === 'labels')).filter((child) => child.n === 'label');
+  const shown = labels.map((label) => Number(((label.a || []).find((p) => Array.isArray(p) && p[0] === 'languagecode') || [])[1])).filter(Boolean);
+  return shown.length && !shown.includes(Number(lcid)) ? [...new Set(shown)] : null;
+}
+
+module.exports = { captionedOnlyIn, matchContainer, isEngineOwnedSection, isEngineHostSection, holdsControlOf, claimedByAuthoredName, planOrderMoves };

@@ -18,7 +18,10 @@ const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's me
 //     matches ONLY the Main form; same-named Quick View / Card siblings never block it. >1 match (two forms
 //     share entity+type+name) throws an ACTIONABLE error telling the author to pin forms[].formId - we
 //     refuse to guess rather than reconcile an arbitrary form (fail-closed).
-async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent' } = {}) {
+//   - `recorded`: what the last build from this folder recorded for this form and the others of its table (state/deployed-baseline.js
+//     recordedFor). The name is compared in the signed-in user's language alone, so a form renamed in it is found by its id, and one
+//     that is another form of the spec is never taken for this one (features/stored-texts.js recordedRows).
+async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent', pinNotThere = null, recorded } = {}) {
   if (def.formId) {
     if (!FORM_GUID_RE.test(String(def.formId))) throw refusal(`form "${def.name}": formId '${def.formId}' is not a valid GUID`);
     const rows = await familiesOf(provision).records.queryRecords('systemform', { select: ['formid', 'objecttypecode', 'type', 'name'], filter: `formid eq ${odataGuid(def.formId)}`, top: 1 });
@@ -26,6 +29,9 @@ async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent
     // A pinned id names an EXISTING form to reconcile. If it's ABSENT this is a stale/wrong pin, NOT a
     // create trigger - returning null would drop to the create path and mint a NEW form on EVERY rerun
     // (the pin stays in the spec), silently accumulating duplicate forms. Fail loud instead.
+    // `pinNotThere(formId)` (the teardown, which makes nothing) is asked for a second answer, by the row's saved layer: a pinned form an earlier run deleted
+    // is then null, nothing to delete, as a form found by its name is. No other form is looked for in its place.
+    if (!row && pinNotThere && Array.isArray(rows) && require('../../support/query-completeness.js').hasMoreOf(rows) !== true && (await pinNotThere(def.formId)) === true) return null;
     if (!row) throw refusal(`form "${def.name}": pinned formId ${def.formId} does not exist on this environment \u2014 remove the pin to create a new form, or correct the id`);
     // The pin must point at the SAME (table, type, name) the spec intends. reconcileForm blindly pushes the
     // spec layout onto whatever id it gets, so a wrong pin (a Quick View id under formType:"Main", a form on
@@ -66,8 +72,9 @@ async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent
     // But the same answer (code 0x80041102) is also the platform's metadata-cache LAG on a table that exists and was created moments
     // ago (#796), so the answer alone never proves the table, and with it the form, absent. `tableNotInCache` says what the caller makes
     // of it:
-    //   'absent' (the default): null, as above - for a caller that only reads and writes nothing on a miss (verify, teardown);
-    //   'fail': the failure as it came - the build's form step, where a null would create a second form of the same name;
+    //   'absent' (the default): null, as above - for a caller that only reads and writes nothing on a miss (verify);
+    //   'fail': the failure as it came - the build's form step, where a null would create a second form of the same name, and the teardown, whose
+    //     runner asks for the proof itself;
     //   a function: the caller's own proof that the table is absent (`await tableNotInCache(err)` answers true) - the preflight,
     //     which must not skip its removal gate for a form that is there; anything but a proof of absence keeps the failure.
     if (err && /not found in the MetadataCache/i.test(String(err.message || ''))) {
@@ -77,11 +84,12 @@ async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent
     }
     throw err;
   }
-  if (!rows || !rows.length) return null;
-  if (rows.length > 1) {
-    throw refusal(`form "${def.name}" (${def.formType || 'Main'}) on ${def.entityLogicalName}: ${rows.length} forms share this table, type, and name \u2014 pin the exact one with forms[].formId (e.g. "${rows[0].formid}")`);
+  let found = (rows || []).map((row) => String(row.formid));
+  if (recorded && require('../../state/deployed-baseline.js').namesAnother(recorded, found)) found = await require('../stored-texts.js').recordedRows(provision, { kind: 'form', table: def.entityLogicalName, name: def.name, type: typeCode }, found, recorded);
+  if (found.length > 1) {
+    throw refusal(`form "${def.name}" (${def.formType || 'Main'}) on ${def.entityLogicalName}: ${found.length} forms share this table, type, and name \u2014 pin the exact one with forms[].formId (e.g. "${found[0]}")`);
   }
-  return String(rows[0].formid);
+  return found.length ? found[0] : null;
 }
 
 function normalizeFormId(value) {

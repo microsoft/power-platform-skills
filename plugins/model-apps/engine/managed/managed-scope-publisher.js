@@ -47,9 +47,9 @@ const lc = (s) => String(s == null ? '' : s).toLowerCase();
  *   client   the Dataverse client the layers are read and the publish is sent with (`get(path)` / `post(path, body)`
  *            answering { status, body });
  *   halt     the build's halt factory, for a publish the protocol refused;
- *   settle   optional, the pacing of the read-back after each publish (publishManagedScope `settle`); only a test sets it.
+ *   settle   optional (as `approvals`, publishManagedScope's), the pacing of the read-back after each publish (publishManagedScope `settle`); only a test sets it.
  */
-function createManagedTablePublisher({ publishManagedScope }, { store, barrier, client, halt, settle } = {}, wiring = undefined) {
+function createManagedTablePublisher({ publishManagedScope }, { store, barrier, client, halt, settle, approvals } = {}, wiring = undefined) {
   if (!store || !barrier || typeof barrier.route !== 'function' || !client || typeof halt !== 'function') {
     throw new TypeError('createManagedTablePublisher needs the store, the barrier, a client and the halt factory');
   }
@@ -108,7 +108,7 @@ function createManagedTablePublisher({ publishManagedScope }, { store, barrier, 
         let handed = false;
         try {
           if (visited && visited.has(table)) out = visited.get(table)(); else out = await scoped((publication) => publishManagedScope({
-            store, barrier, client, path, settle, publication,
+            store, barrier, client, path, settle, publication, approvals,
             scope: { type: 'table', table },
             groups: owedOn(table),
             carry: true,

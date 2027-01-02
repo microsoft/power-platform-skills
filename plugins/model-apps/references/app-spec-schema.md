@@ -346,6 +346,8 @@ organization with 1033 and 3082 provisioned — the table is the honest scope of
 | `entities[].columns[]` | inline Choice `options[]` | **verified** |
 | `relationships[].lookup` | `displayName` | **verified** |
 | `entities[].alternateKeys[]` | `displayName` | accepted; not consistently reproducible |
+| `entities[].statusReasons[]` | `label` | accepted; a sample row's `statusReason` may name it by its text in any language |
+| `forms[].tabs[]`, their sections | `label` | **REJECTED at the spec gate** — one text, in the build's language |
 | `globalChoices[]` | `displayName`, `options[]` | **REJECTED at the spec gate** — see below |
 
 **Global choices are the exception, and it is not this plugin's doing.** Measured: a global option set
@@ -361,6 +363,13 @@ labels in Maker. Plain-string global-choice labels are unaffected.
 labels. A table-level block cannot address a Choice **option** or a lookup's display name without
 inventing a parallel addressing scheme, and it splits one value across two places that then drift.
 An `entities[].localizedLabels` key is therefore **not** a supported shape.
+
+**Names and descriptions of views and forms are one text, in the build's language.** In an organization with more
+than one language, Power Apps keeps one for each language. A build changes the description in its own language only;
+translations made in Power Apps stay. So it does with `app.name` and `app.description`. If somebody translates or renames a view or form in another language, the next
+build from the same folder still finds it by the id it recorded, and never takes it for another view or form of the spec that has that name. Without that record (another folder, or a last build
+by a version before this one), a build by a user who reads the other name makes a second one. A dashboard is found by its recorded id too, whatever it is called now. Without the record the
+build makes no second dashboard: it stops, names the dashboard the navigation opens, and goes on once the spec has its id as `dashboardId`.
 
 **Rules**
 - Keys are **canonical positive integer LCIDs** up to 65535 — `3082`, not `"03082"` and not
@@ -851,7 +860,7 @@ list with "reach for it when…" guidance.
 | `commandStates[]` | show, hide, enable or disable an existing table-scoped modern button by its row id |
 | `businessRules[]` | declarative form logic, no code |
 | `businessProcessFlows[]` | guided, staged process on a table |
-| `dashboards[]` | chart/list/iframe/web-resource tiles |
+| `dashboards[]` | chart/list/iframe/web-resource tiles. A tile's caption is written in the language of the build only: a reader of another language sees that caption, or the name of the tile's table once the table has a name in that language and the dashboard is published again |
 | `roleGrants[]` | extend a role you did NOT author |
 | `businessProcessFlows[].securityRoles` | who may run a flow |
 | `fieldSecurityProfiles[]` | confidential columns (`columns[].isSecured`) and who may read or change them |
@@ -1364,7 +1373,9 @@ the same order, were served with the `isdefault` form *last*.
   for this app; creating an app is exact, but existing members are never removed automatically.
 - **`--verify`** checks the stored order (`form-order`) and the order the platform serves the user
   running verify (`form-order-served`, read with the public `RetrieveFilteredForms` function). When
-  that user may not open the first form, the check is reported as not applicable, not as a pass.
+  that user is not served the first form, verify asks once more at its end (two more reads a table, on
+  every verify by a user the form is hidden from), since a form published a moment ago can take a short time to be served. A check that still cannot be made is listed as
+  `unverified`, not as a pass.
 
 ### Explicit layout — tabs, form-columns, sections
 
@@ -1513,18 +1524,20 @@ A label is compared in the language the build wrote it — a string label in the
 `--language-code` the build was given, which `verify-model-app.js` takes too; else the spec's `languageCode`; else the
 organization's base language), a label map at each language it declares, with no
 word about a translation it leaves out — so a relabel that never reached the published form fails even when
-ANOTHER language carries the wanted text, and a caption the published form lacks in a language it carries is a mismatch, never a pass.
+ANOTHER language carries the wanted text. Text shown to your account in another language is no failure: see the next paragraph.
 Where the build's language cannot be established (the organization cannot be read, and nothing else says it), a string label is
 reported **unverified** — neither passed nor failed — with the reason, and every other check still runs.
 The same goes for a language the environment's form read does not carry: the platform decides which languages' labels go
 into the FormXML it returns, and it can return fewer than the form stores (measured: a form built and published with Spanish
 (`3082`) captions in an English-language (`1033`) organization keeps both languages, yet its published FormXML carries every label in
-`1033` alone). When no label of the form — on any element — is in the language a label is compared in, while the read carries labels
-in other languages, the labels compared in it are read from **one translation export of the app's solution** — the one read that
+`1033` alone). A tab or section captioned in several languages can also be shown in the language of your account alone, beside others
+that are shown in the build's. When no label of the form, or none of that tab or section, is in the language a label is compared in, while
+there are labels in other languages, the labels compared in it are read from **one translation export of the app's solution** — the one read that
 carries every provisioned language — by the `id` the tab or section has in the FormXML: the caption the spec declares passes, another
 text or an empty cell is a mismatch and fails, and a label map `{ "1033": …, "3082": … }` is compared language by language. What the
 export cannot settle (it fails or cannot be read, the form gives the element no id, the export has no row for it or no column for the
-language) is reported **unverified** with the reason (what to do: check those captions in Power Apps with that language), and `ok`
+language) is reported **unverified** with the reason, also when your account is shown the spec's text in another language (what to do:
+check those captions in Power Apps with that language), and `ok`
 and the exit status are those of everything that could be compared. **Cost:** one request per verify, made only when there is such
 a caption to check — measured at 7.5–11.2 s for a solution of one table, more as the solution grows (it exports every label of it) —
 and it shows the published layer: a caption saved and not published is not in it. A language the read does carry is compared
@@ -1534,6 +1547,11 @@ A label the spec does not write is not compared. Auto forms also require readabl
 FormXML for the identity check. Repeated bindings of one field with distinct IDs are allowed.
 It does **not** check field order or `after` adjacency.
 To reposition an existing field, use `fieldOptions[x].after` outside the explicit field list, below.
+
+**A rebuild by an account that reads another language** writes a tab's or section's label only when the spec changed it since the last build from
+the same folder. Your account may be shown that tab or section in its own language alone, and the label stored in the build's language is then not
+known, so an unchanged spec leaves it. Without a record of the last build the label is left too, and a warning names it. An account that reads the
+build's language puts a changed label back to the spec's, as before.
 
 ⚠ Declaring explicit `tabs` also switches **pruning** on: a field the deployed form carries and the
 layout does not list is removed (never the primary field). Set `"prune": false` to restyle or
@@ -1670,6 +1688,10 @@ the text *"Error loading control"* on every record. The `auto` layout therefore 
 columns** — the column is still created and still readable/writable through the API, it just is not
 placed. An explicit layout still honours a BigInt you list by name (you may be pairing it with a
 custom control), but the spec validator emits a warning.
+
+**A `File` column cannot go on a Quick Create form**: Dataverse refuses to save the form. The `auto` layout of a
+`QuickCreate` form leaves `File` columns out, and the spec check names them; do not list one in an explicit layout of such a form (the spec check warns: the build would stop at that form, after the tables). Users add the file
+on the Main form once the row is saved.
 
 ## pages[] (optional — generative pages / genux)  [schemaVersion 2]
 ```jsonc
@@ -2185,8 +2207,19 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   anything for that table and names the rows it found, rather than guessing; rename one of them in the
   environment or the spec. Seeding reads those answers through the SDK's own view of its transport
   (`withTransport`); an SDK without one is refused before any sample row is looked up or written.
-- **Lint, spec validation, and plans or builds that skip loading sample rows** warn about newer sample-row key findings.
+- **A number column takes a number.** Write it without quotes, or leave the column out (`null` does the same). What Dataverse refuses in an `Integer`,
+  `BigInt`, `Decimal`, `Double` or `Money` column is refused before anything is written, naming the table, the row and the column: any text in a
+  `Decimal`, `Money` or `BigInt` column (`"12"` too), and text that is no plain number (`"lots"`, `"$12"`, `""`) or `true` in every one. An `Integer`
+  column takes a plain whole number (`"12"`) and no other text; a `Double` column takes `"1.5"` too, and not `"5%"`, `"1/2"`, `"1:30"` or a date.
+  Text with a comma is a warning there: Dataverse takes it and drops the comma, so `"1,5"` may be stored as 15.
+- **A lookup column takes no plain value.** `"new_customerid": "Northwind"` is refused before anything is written, since Dataverse refuses such a
+  row (one with `null` or an object under the lookup's lower-case name as well, and one with text or `null` in a `Customer` column): bind the parent with `$parent`, or, for a row that is already in the environment, write
+  `"new_CustomerId@odata.bind": "/new_customers(<row id>)"`, whose name before `@` is the lookup's `schemaName` exactly as the relationship writes it.
+  For a `Customer` column it is the column's `schemaName`, exactly as written, with `_account` or `_contact`: `"new_ClientRef_account@odata.bind": "/accounts(<row id>)"`. A name in another case is a warning.
+- **A name declared twice with two types** (`new_note` as Text and `new_Note` as Integer) is not judged for its values: a build creates one of the two and skips the other.
+- **Lint, spec validation, and plans or builds that skip loading sample rows** warn about newer sample-row key findings, and about values a column cannot take.
   The warning explains what would stop a full build that loads these rows. Only key findings that stop both a 2.30.0 build and a current loading build remain errors.
+- **State an id for one row only.** Two rows of a table that state the same `<table>id` stop a run that would add rows of that table, before it writes anything: Dataverse refuses the second.
 - **A key on a column the spec does not declare**, that every row fills, is the rows' key when the column is a text one, ahead of the name: a row that a maker
   renamed is then still that row, and what binds to it still finds it. Only the environment knows the type, so a run that adds sample data reads it, with one
   request for each such table, also on an unchanged rebuild. Declare the column to save the request. If the type cannot be read, rows that would be found by
@@ -2200,15 +2233,31 @@ set a custom status with `statusReason`. All are topologically inserted and boun
 - **Rows with no key** (a row with no name, and no alternate key every row fills) are a warning, never an error by
   themselves. A run that adds sample data (a build, or the page flow's table provisioning) adds them only where
   none can be there already: to a table that run creates, or one that a read of its rows, right before its own first row is added,
-  shows is empty. Two runs that read it in the same moment can still both add them, so run one at a time. It says that later builds
-  cannot match them. A table that **already has rows**, whose answer does not show that it is empty, or that
+  shows is empty. It says that later builds
+  cannot match them, or, when every row states its own id, that later builds do not look for them by it. These rows get ids that every run of the spec works out alike, the first one's the same for every spec, so when two runs add rows to one table at once, or an
+  insert that looked lost arrives late, Dataverse takes one run's rows and refuses the other's. That run then reads the ids in the table: when
+  every one of its rows is there, they count as added, whatever was edited in them since (when the spec states all of their ids itself they count too, but no row still to be added is bound to them, since such ids do not show whose rows they are: the run stops, and running it again after the other one is right), child rows bind to them and the run goes on; when
+  not (another spec's rows, some since deleted, a table with a single sample row, whose id does not say which spec it is from, or the table could not be read again),
+  it leaves its rows out with a warning that says what it found and goes on. It stops only when sample rows it still has to add bind to those rows (`SAMPLE_DATA_ROWS_NOT_THERE`), rows of the same table included when it cannot show that they are there.
+  This needs both runs to use this version or a later one, and a standard table (not an activity, elastic or virtual one) whose first row does not state an id of its own;
+  otherwise run one build at a time. An account that may not read every row of a table that looks empty gets one more warning, since
+  the rows may be there already. If you delete all of these rows and build again, they are added again under the same ids, and a deleted row
+  [cannot be restored](https://learn.microsoft.com/power-apps/developer/data-platform/restore-deleted-records#dont-specify-primary-key-values-when-creating-records) while the new one is there. A table that **already has rows**, whose answer does not show that it is empty, or that
   the signed-in account may not read, is left as it is: its keyless rows are not added, a warning
-  names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. Two
-  things stop the run: a table whose rows cannot be read for another reason (`SAMPLE_DATA_STATE_UNREAD`, before any sample row of that table is added), and rows
-  to add that bind through `$parent` to a row that is left out (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
+  names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. If all of these sample rows are there, nothing has to be done; if some are missing, a later run does not add them either until the table is empty. Look, and remove rows, with an account that reads every row.
+  **Do not only give them names or a key in the App Spec:** the rows that are there do not have it, so none is found and all are added a second time. Remove the rows that are there first. When rows of another table are still to be added
+  below them, the run first reads whether they are this spec's own by the ids it gave them - an earlier run's whose answer was lost, for one - and, when all are, adds the rows below them.
+  An id that the spec states itself does not show that, so a table whose rows all state their own id, or all but the first, is not looked at so, nor is one with a single row or one that is not standard.
+  Rows with a key that are added below keyless ones also get ids, made of the key's value, so that a lost insert that arrives late does not add them twice. If you rename such a row, it is still that row for a later run: it is
+  not added again, a warning says its name, and rows that refer to it are linked to it. Only when its new name is another sample row's does the run stop (`SAMPLE_DATA_ROWS_NOT_THERE`): give the row its name back, or give that other sample row another name in the App Spec. In a child table that is not standard nothing refuses the second insert, so there the run stops as for parents it does not know. Two
+  things stop the run: a table whose rows, or whether they are this spec's, cannot be read for another reason (`SAMPLE_DATA_STATE_UNREAD`, before any sample row of that table is added; run it again), and rows
+  to add that bind through `$parent` to a row that is left out and not known by its id (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
   anything is written).
+  When an insert of such rows got no answer (`SAMPLE_DATA_OUTCOME_UNKNOWN`), **run the same command again first**: it adds the rows if the table is still empty, and, when all are there, leaves them and, in most cases, adds
+  the rows below them; where it cannot tell whose they are, it stops and says so. Remove rows only if that run stops because of them, or leaves out rows you need. In a table that is not standard, wait some minutes and look at the table
+  first, since a late insert would add the rows a second time.
   A child table whose rows have a key and are all there already is left as it is, with a warning, so an unchanged
-  rebuild finishes; give a **parent** table's rows a key to add more child rows later.
+  rebuild finishes; give a **parent** table's rows a key from the start if you want to add more child rows later. Without one, a run adds them only where it can tell that the parents are this spec's.
 - **`$parents`** is the array form of `$parent` — each entry binds one lookup, so a junction/intersect
   row links to every parent it points at (the engine sets each `<lookup>@odata.bind`).
 - **Self-referencing parents work.** A row may point at another row of the **same** entity — an org
@@ -2230,8 +2279,15 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   a hierarchy table with both a "parent org" and a "group ancestor" self-lookup. Without it the bind
   would be ambiguous, so `validateAppSpec` **rejects** it rather than silently picking the first
   declared relationship and asserting something false about the data.
-- **`statusReason`** must match a declared `statusReasons[]` label on the entity; the engine resolves
-  it to the right `statecode` + `statuscode` (so "Completed orders with Passed/Pending QA" just work).
+- **`statusReason`** must match a declared `statusReasons[]` label on the entity — for a label written per
+  language, its text in any of them, but not one that is another reason's text in another language (rows with no key
+  that name one are known by its text in the spec's `languageCode`: change neither while they are there); the engine resolves
+  it to the right `statecode` + `statuscode`. Use a reason of the **Active** state: Dataverse refuses to add a row in the Inactive
+  state (a `statuscode` of the row's own too, and it passes over `statecode: 1` alone), so deactivate it in the app after the build; it is then left as it is. A build that has to add such a row
+  stops: before it writes anything when its table is there, and otherwise, in a first build, after the tables and before the first sample row. The check of
+  the spec warns of it beforehand. What counts is the state the code has in the environment, not the one the spec gives it. Sometimes the build cannot tell:
+  when rows are found by a key on a column the spec does not declare, or when the environment does not answer, Dataverse refuses the row instead, after the tables
+  were written.
   The status option value is captured during the **data-model** phase — if you set `statusReason` on
   a sample row, **don't `--skip data-model`** in the same run (the build halts loudly rather than
   silently inserting a default status). Re-running *with* `data-model` is safe: status reasons are

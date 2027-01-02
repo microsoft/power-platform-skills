@@ -10,7 +10,7 @@ const { compileFormIntent } = require('../features/forms/artifact-intent.js');
 const { TIMELINE_CLASS_ID } = require('../contract/form-timeline.js');
 const { isDeclaredForm, formLayoutKey, verifyDeclaredForm } = require('../features/forms/form-layout-reconcile.js');
 const { committedDeclaration } = require('../features/dashboards/dashboard-reconcile.js');
-const { verifyDeclaredDashboard } = require('../features/dashboards/declared-dashboard-io.js');
+const { verifyDeclaredDashboard, captionedInAnotherLanguage } = require('../features/dashboards/declared-dashboard-io.js');
 const { verifyDeclaredRule, declaredRulesByKey } = require('../features/process-flows/declared-rule-io.js');
 const { verifyDeclaredBpf, declaredBpfsByKey } = require('../features/process-flows/declared-bpf-io.js');
 const { declaredFeatureOn } = require('../contract/declared-features.js');
@@ -39,7 +39,7 @@ function declaredFormsByKey(spec) {
 //     unsettled, pinned elsewhere, or not answering as its bound row is left out and listed as unverified the same way.
 // A group whose publication is still in flight (dispatching or unconfirmed) is checked on its saved form like any other, and listed
 // as unverified too: the published layer it will show is not known yet.
-async function verifyManagedForm(spec, f, g, read, { add, unverified, formIdentity, readBoundFormId, viewIdentity }) {
+async function verifyManagedForm(spec, f, g, read, { add, unverified, formIdentity, readBoundFormId, viewIdentity, recordedOf }) {
   const name = `${g.key} (${g.root.id})`;
   if (!read || typeof read.declaredForm !== 'function') { unverified.push(`managed:form ${g.key} (this reader cannot read a form by id)`); return; }
   if (!g.consumerState || !g.consumerState.children) { unverified.push(`managed:form ${g.key} (the managed group carries no child state to check)`); return; }
@@ -63,7 +63,7 @@ async function verifyManagedForm(spec, f, g, read, { add, unverified, formIdenti
     const rel = sg && sg.childEntity ? subgridRelationshipName(spec, f.entity, sg.childEntity) : null;
     if (!rel) { unverified.push(`managed:form ${g.key} (the sub-grid for '${sg && sg.childEntity}' names no relationship the spec declares)`); continue; }
     const child = String(sg.childEntity).toLowerCase();
-    const view = await resolveSubgridView(spec, sg, child, read, viewIdentity);
+    const view = await resolveSubgridView(spec, sg, child, read, viewIdentity, recordedOf);
     if (view.missing) { missingViews.push(`form-host: ${view.missing}`); continue; }
     if (view.unverified) { unverified.push(`managed:form ${g.key} (${view.unverified})`); continue; }
     subgrids.push({ targetEntity: child, relationshipName: rel, viewId: view.id });
@@ -103,7 +103,8 @@ async function verifyManagedForm(spec, f, g, read, { add, unverified, formIdenti
 // fresh read of the bound dashboard. `read.declaredDashboard(id)` answers { artifact, languageCode }: the language is the reading SDK's,
 // as the build's proof used its SDK's. A group that keeps no original declaration or no tile state proves nothing verify can check, so
 // it is listed as unverified, never passed. A publication still in flight (dispatching or unconfirmed) is checked on the saved
-// dashboard and listed as unverified too: the published layer it will show is not known yet.
+// dashboard and listed as unverified too: the published layer it will show is not known yet. Its `savedSha256()` answers
+// the hash of the whole saved row; it is asked only for a proof of an earlier release that may have been made in another language (captionedInAnotherLanguage).
 async function verifyManagedDashboard(d, g, read, { add, unverified }) {
   const name = `${g.key} (${g.root.id})`;
   if (!read || typeof read.declaredDashboard !== 'function') { unverified.push(`managed:dashboard ${g.key} (this reader cannot read a dashboard by id)`); return; }
@@ -117,7 +118,12 @@ async function verifyManagedDashboard(d, g, read, { add, unverified }) {
     add('managed-dashboard', name, false, String((error && error.message) || error));
     return;
   }
-  const issues = verifyDeclaredDashboard({ dashboard: d, group: g, art: live && live.artifact, languageCode: live && live.languageCode });
+  const asRead = { art: live && live.artifact, languageCode: live && live.languageCode };
+  let savedSha256;
+  if (captionedInAnotherLanguage(g, asRead.art, asRead.languageCode) && typeof live.savedSha256 === 'function') {
+    try { savedSha256 = await live.savedSha256(); } catch { /* not read: what the proof does not show stays said */ }
+  }
+  const issues = verifyDeclaredDashboard({ dashboard: d, group: g, ...asRead, savedSha256 });
   add('managed-dashboard', name, issues.length === 0, issues.map((i) => `${i.code}: ${i.message}`).join('; '));
 }
 // One committed rule group the spec still declares, held to its last proof and its declaration (verifyDeclaredRule) over a fresh read of
@@ -160,7 +166,7 @@ async function verifyManagedBpf(flow, g, read, { add, unverified }) {
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerManaged(ctx) {
-  const { spec, read, opts, plan, formIdentity, readBoundFormId, subgridViewIdentity } = ctx;
+  const { spec, read, opts, plan, formIdentity, readBoundFormId, recordedOf, subgridViewIdentity } = ctx;
 
   // The configuration kinds: one check per declared item and aspect (definition, binding, value, implementation, publication, version),
   // in declaration order. A Custom API whose implementation is not proven (no plug-in type: a scaffold) is reported as unverified, not as
@@ -224,7 +230,7 @@ function registerManaged(ctx) {
         const t = tables[g.family];
         if (!t) continue;
         if (g.family === 'form' && declaredForms.has(g.key)) {
-          await verifyManagedForm(spec, declaredForms.get(g.key), g, read, { add, unverified, formIdentity, readBoundFormId, viewIdentity: subgridViewIdentity });
+          await verifyManagedForm(spec, declaredForms.get(g.key), g, read, { add, unverified, formIdentity, readBoundFormId, viewIdentity: subgridViewIdentity, recordedOf });
           continue;
         }
         if (g.family === 'dashboard' && declaredDashboards.has(g.key)) {

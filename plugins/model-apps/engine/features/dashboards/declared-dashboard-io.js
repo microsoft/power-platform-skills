@@ -14,7 +14,10 @@
 // workspace is the caller's own and throwaway (verify's isolated reader, the download's SDK), never the build's. It shows
 // whether the row still is what the last build proved; it shows nothing about an edit that lands after it.
 const { canonicalJson } = require('../../contract/declared-reconcile.js');
-const { KIND, projectDashboard, preservationMatches, committedProjectionInput, committedDeclaration, canonicalDeclaration } = require('./dashboard-reconcile.js');
+const { asLastDeclared } = require('./answered-captions.js');
+const { KIND, projectDashboard, preservationMatches, DEFAULT_LCID, committedProjectionInput, committedDeclaration, canonicalDeclaration } = require('./dashboard-reconcile.js');
+const { dashboardProofLanguage } = require('../../managed/systemform-published.js');
+const { normalizeLanguageCode } = require('../../contract/app-spec.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
@@ -41,11 +44,59 @@ async function readLiveDashboard(sdk, id) {
 
 /**
  * Why `art` (the dashboard read by the group's bound id) is not what the committed dashboard `group` last proved, as
- * [{ code, message }]; [] when it is. `languageCode` must be that of the SDK that read it (sdk.languageCode), which picks the
- * label a tile's name is read from, as the build's proof did: a different one never certifies (the hashes differ).
+ * [{ code, message }]; [] when it is. `languageCode` is that of the SDK that read it (sdk.languageCode; verify's reader is given none and so
+ * reads in 1033: host/verify-node.js throwawayReaderFor). A proof is read in the language it says it was made in (dashboardProofLanguage). One of an
+ * earlier release says none, and is read in the reader's. Read in another than it was made in, an untouched dashboard differs from it; which language that
+ * was cannot be told from the captions, as one moved to another language looks the same. What can be told is that nothing changed: `savedSha256`, when the
+ * caller read it (captionedInAnotherLanguage says when to), is the hash of the whole saved row, and the proof holds the one of the row it was made of.
  */
-function dashboardProofIssues(group, art, languageCode) {
-  const p = projectDashboard(art, { ...committedProjectionInput(group), languageCode });
+function dashboardProofIssues(group, art, languageCode, savedSha256 = null) {
+  const made = dashboardProofLanguage(group);
+  if (made !== null) return issuesInLanguage(group, namedIn(art, made), made);
+  const issues = issuesInLanguage(group, art, languageCode);
+  return issues.length && savedSha256 !== null && group.proof && savedSha256 === group.proof.savedSha256 ? [] : issues;
+}
+
+/**
+ * Whether a proof that says no language, and is not the dashboard's in the reader's, can have been made in another one: a tile has a caption with text in
+ * another. Only then is the whole saved row read for it; a dashboard in the reader's language alone asks nothing more.
+ */
+function captionedInAnotherLanguage(group, art, languageCode) {
+  if (dashboardProofLanguage(group) !== null || !issuesInLanguage(group, art, languageCode).length) return false;
+  const own = normalizeLanguageCode(languageCode) || DEFAULT_LCID;
+  return [...tileCaptions(art).values()].some((captions) => captions.some((c) => c.text && c.lcid !== own));
+}
+
+// The captions of each tile of a dashboard as the SDK reads it, by bare control id: [{ lcid, text }] in the order of its cell. In the bag a cell is
+//   { n: 'cell', c: [{ i: 0, node: { n: 'labels', c: [{ n: 'label', a: [['description', 'Karte'], ['languagecode', '1031']] }] } }, { n: 'control', a: [['id', '{...}']] }] }
+function tileCaptions(art) {
+  const found = new Map();
+  const nodes = (el) => ((el && el.c) || []).map((child) => (child && child.node) || child).filter((child) => child && typeof child === 'object');
+  const attr = (el, name) => ((el.a || []).find((p) => Array.isArray(p) && p[0] === name) || [])[1];
+  const walk = (el) => {
+    const own = nodes(el);
+    if (el && el.n === 'cell') {
+      const labels = nodes(own.find((child) => child.n === 'labels')).filter((child) => child.n === 'label');
+      const captions = labels.map((label) => ({ lcid: normalizeLanguageCode(attr(label, 'languagecode')), text: attr(label, 'description') })).filter((c) => c.lcid !== null);
+      for (const control of own.filter((child) => child.n === 'control')) found.set(bareId(attr(control, 'id')), captions);
+    } else own.forEach(walk);
+  };
+  walk(art && art.bag);
+  return found;
+}
+
+// `art` with each tile's name read in `lcid`, as the SDK reads one in its own language: the caption in it, else the first.
+function namedIn(art, lcid) {
+  const captions = tileCaptions(art);
+  return art && { ...art, components: (art.components || []).map((c) => {
+    const own = captions.get(bareId(c.id)) || [];
+    const caption = own.find((x) => x.lcid === lcid) || own[0];
+    return caption ? { ...c, name: caption.text } : c;
+  }) };
+}
+
+function issuesInLanguage(group, art, languageCode) {
+  const p = projectDashboard(asLastDeclared(group, art, languageCode), { ...committedProjectionInput(group), languageCode });
   const proof = (group && group.proof) || {};
   const issues = [];
   for (const code of p.invalid) issues.push({ code, message: INVALID_MESSAGES[code] || code });
@@ -67,8 +118,8 @@ function dashboardProofIssues(group, art, languageCode) {
  * yet, whatever the dashboard shows: it is reported so, and a build applies it. `group` must carry an originalDeclaration;
  * the caller lists one without it as unverified (committedDeclaration answers null), never passes or fails it here.
  */
-function verifyDeclaredDashboard({ dashboard, group, art, languageCode }) {
-  const issues = dashboardProofIssues(group, art, languageCode);
+function verifyDeclaredDashboard({ dashboard, group, art, languageCode, savedSha256 }) {
+  const issues = dashboardProofIssues(group, art, languageCode, savedSha256);
   if (canonicalJson(canonicalDeclaration(dashboard)) !== canonicalJson(committedDeclaration(group))) {
     issues.push({ code: 'dashboard-declaration-changed', message: 'the spec declares this dashboard differently from the declaration its last build settled; build again to apply it' });
   }
@@ -173,4 +224,4 @@ function createDeclaredDashboardIo(ports) {
   return { restoreManagedDashboards };
 }
 
-module.exports = { readLiveDashboard, dashboardProofIssues, verifyDeclaredDashboard, createDeclaredDashboardIo };
+module.exports = { readLiveDashboard, dashboardProofIssues, captionedInAnotherLanguage, verifyDeclaredDashboard, createDeclaredDashboardIo };

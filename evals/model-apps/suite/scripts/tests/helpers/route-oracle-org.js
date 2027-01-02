@@ -83,7 +83,9 @@ const APPSETTING_TYPE = 10049;
 
 function makeOrg(options = {}) {
   const { createLifecycleOrg } = orgModules();
-  const org = createLifecycleOrg({ origin: ENVIRONMENT, ...(options.org || {}) });
+  let org = createLifecycleOrg({ origin: ENVIRONMENT, ...(options.org || {}) });
+  // With several languages a view, a form and the app have their name and description once per language; the account reads the base one.
+  if ((options.provisionedLanguages || []).length > 1) org = require('./localized-org.js').localizedOrg(org, { base: 1033, user: 1033 });
   if (options.themeDefinitions) {
     for (const [id, name] of THEME_DEFINITIONS) org.seedRow('settingdefinitions', { settingdefinitionid: id, uniquename: name, displayname: name, datatype: 1, defaultvalue: '""', isoverridable: true, overridablelevel: 0 });
   }

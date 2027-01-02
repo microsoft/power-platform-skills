@@ -26,7 +26,7 @@ const { readStatusReasons, readAlternateKeys } = require('../features/tables/sta
 const { readTableFlags } = require('../features/tables/schema-feature-contract.js');
 const { readExistingDateBehaviors } = require('../features/tables/date-behavior.js');
 const { verifyFieldSecurity } = require('../features/tables/field-security.js');
-const { sameDashboardLayers } = require('../managed/formxml-layers.js');
+const { sameDashboardLayers, publishHint } = require('../managed/formxml-layers.js');
 const { orgLanguageOnce } = require('../features/tables/org-language.js');
 const { appIdFor, roleMembership } = require('../features/app/app-roles.js');
 const { createCommandStateTransport } = require('../features/commands/command-state-transport.js');
@@ -149,6 +149,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // reports as a label it could not resolve.
     choiceAttributes: (logical, o) => readChoiceAttributes(requestClientOf(sdk), logical, o || {}),
     queryRecords: (set, o) => recordQuery(set, o),
+    recordedRows: (...args) => require('../features/stored-texts.js').recordedRows(sdk, ...args, { published: true }), // what is live is what verify proves
     // entityRelationships(childLogical): detailed rows for the relationship check. ManyToOne is
     // the 1:N seen from the child; ManyToMany is read from entity1. A failed read throws so
     // verify-spec's catch turns it into an empty list - fail closed, same as before.
@@ -213,8 +214,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
         // i.e. it was silently truncated at the cap. A truncated page is the worst shape for this
         // check - a declared privilege that simply fell off the end reads as NOT HELD, so verify
         // reports a correctly configured role as missing privileges. Not combined with `top`:
-        // Dataverse honors $top as a hard cap and omits @odata.nextLink, and the SDK rejects
-        // paginate+top for exactly that reason.
+        // Dataverse honors $top as a hard cap and omits @odata.nextLink, and the SDK rejects paginate+top for exactly that reason.
         paginate: true,
       });
       return (rows || []).map((r) => ({
@@ -360,9 +360,9 @@ function createVerifyReader(sdk, appUnique, opts, host) {
         if (!draft || draft.status < 200 || draft.status >= 300) throw new Error(`the draft of dashboard ${dashboardId} could not be read (HTTP ${draft && draft.status})`);
         const draftXml = draft.body && draft.body.formxml;
         if (!row || typeof row.formxml !== 'string' || typeof draftXml !== 'string') throw new Error(`the FormXML of dashboard ${dashboardId} could not be read`);
-        const version = draft.body['@odata.etag'];
-        const same = sameDashboardLayers(row.formxml, draftXml, { published: row['@odata.etag'], saved: version }, orgBase);
-        if (!(typeof same === 'boolean' ? same : await same)) throw new Error(`dashboard ${dashboardId} has changes that are not published \u2014 publish it in Power Apps, then run verify again`);
+        const [version, versions] = [draft.body['@odata.etag'], { published: row['@odata.etag'], saved: draft.body['@odata.etag'] }];
+        const same = sameDashboardLayers(row.formxml, draftXml, versions, orgBase);
+        if (!(typeof same === 'boolean' ? same : await same)) throw Object.assign(new Error(`dashboard ${dashboardId} has changes that are not published \u2014 publish it in Power Apps, then run verify again`), publishHint(row.formxml, draftXml, versions));
         if (typeof version !== 'string' || version === '') throw new Error(`the version of dashboard ${dashboardId} could not be read`);
         return { xml: row.formxml, version };
       };
@@ -401,14 +401,14 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     },
     // declaredDashboard (verify-spec verifyManagedDashboard): the dashboard a committed managed dashboard group binds, read by its id on a
     // throwaway workspace, like declaredForm, with the reading SDK's language (the label a tile's name is read in, as the build's proof
-    // read it). With no isolated reader it throws, so the group is reported failed-to-read rather than passed.
+    // read it) and, when asked, the hash of its whole saved row. With no isolated reader it throws, so the group is reported failed-to-read.
     declaredDashboard: async (dashboardId) => {
       if (!opts.isolatedReader) throw new Error('the declared dashboard reader needs an isolated reader');
       const reader = await opts.isolatedReader();
       try {
         const artifact = await readLiveDashboard(reader.sdk, dashboardId);
         if (!artifact) throw new Error(`dashboard ${dashboardId} was not found`);
-        return { artifact, languageCode: reader.sdk.languageCode };
+        return { artifact, languageCode: reader.sdk.languageCode, savedSha256: async () => require('../managed/systemform-published.js').savedSystemFormSha256(requestClientOf(sdk), dashboardId) };
       } finally {
         reader.dispose();
       }

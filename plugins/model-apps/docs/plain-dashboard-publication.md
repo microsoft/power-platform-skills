@@ -65,7 +65,9 @@ that lands late can leave a second dashboard of the same name.
 
 3. Settlement reads the saved layer (`RetrieveUnpublished`) and the published one. Saved must match the recorded projection, type 0, global;
    a missing required field ⇒ held `missing`; a different saved row ⇒ held `conflict`. Published equal ⇒ nothing sent; differs or not found
-   (`never-published`) ⇒ publish owed.
+   (`never-published`) ⇒ publish owed. Both comparisons are made in the one language the create sent its captions in. What the service adds on
+   its own is set aside (live-verified in an organization of several languages): an empty caption on a tab or section, in the language of the
+   signed-in user, and a tile's caption in another language, which is the name of its table there.
 4. `pub: may-have-been-applied` is written and read back synchronously before the PublishXml leaves; the publish is
    `<importexportxml><dashboards><dashboard>ID</dashboard></dashboards></importexportxml>` under the barrier; a read-back confirms it
    (`publishedon` is not evidence: a publish naming a missing id answers 204).
@@ -81,7 +83,15 @@ Before any dashboard is looked up by name, each entry is decided once (a retry i
 
 1. Revoked earlier in this invocation ⇒ hold.
 2. `kept` ⇒ the id is used as it is (ahead of a pin, an alias, a name lookup, the older record and the declared path).
-3. Any other hold ⇒ the hold's sentence and its keys.
+3. Any other hold but `missing` ⇒ the hold's sentence and its keys.
+
+   One exception to 2 and 3 (`dashboard-false-refusals.js`): earlier releases gave a `conflict`, and asked for `keep`, over captions the service
+   had added in another language. Only for a confirmed create of the declaration the spec still has, and only where another language can be in
+   play - the build writes, or the spec states, another one than 1033, or else more than one is installed, which is asked once for such an entry
+   alone - both layers are read once. When the saved one is what the create sent and shows such a caption, a
+   `conflict` goes on with step 7 on that proof, and a `kept` one whose published layer is the same is added to the solution. It stays `kept`,
+   with `mem: done`, so it is the dashboard of that name whatever it is called later, and is not looked at again; no publish and no create is
+   ever sent for it. In every other case, a dashboard that is gone included, the entry and its keys stay.
 4. The spec's declaration differs from `decl` (changed, removed, now declared) ⇒ held `suspended`.
 5. No build lease or no gated transport ⇒ hold.
 6. Read both layers of the id. Both answer "does not exist" (`0x80040217`) for a `created` entry ⇒ a proven deletion: the entry leaves and the
@@ -156,6 +166,8 @@ One `--authorize` family with its own strict parser, never handed to another fam
 
 - PublishXml takes no precondition: a save landing between the saved read and the service applying the publish is published with it; the
   window is kept small by publishing straight after the read.
+- A translation somebody types onto a tile before the build is done with the dashboard cannot be told from the caption the service adds in that
+  language. It is published with the dashboard, and kept.
 - A row deleted and re-created by someone else under the same id with identical content cannot be told apart.
 - The proof and the add are not atomic.
 - "Written and read back before the create is sent" is not power-loss durability of the directory entry.
@@ -166,6 +178,7 @@ One `--authorize` family with its own strict parser, never handed to another fam
 - `dashboard-plain-publication-real-bundle.test.js`, `dashboard-creation-recovery-real-bundle.test.js`: the real bundle against the
   in-memory organisation, whose doubles model the window (substituted plural captions for 60 s or more, and blank captions), the 412
   `0x80040237` answer, lost answers and delayed originals; kill-at-each-write-cut restarts count physical creates and distinct ids.
+- `dashboard-languages.test.js`: a build in a language that is not the only one of the organization, or not the signed-in user's.
 - `dashboard-decision-cli.test.js`: the real CLI with a network spy (zero calls on accepted and refused decisions).
 - `page-ownership-clear.test.js`: the teardown refusal.
 - `route-oracle-dashboard-sends.test.js`: over every route recording, a dashboard is created by one physical send, published or added only

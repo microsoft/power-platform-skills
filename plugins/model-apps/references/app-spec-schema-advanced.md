@@ -263,7 +263,9 @@ picked by its row id. Nothing else about the button changes, and a row is never 
   after it finds no new definition of that rule (the platform can also save a rule and then fail
   with the same answer). Otherwise — a new definition, a rule created earlier in the build, or any
   other code or status — the build halts as before. `--verify` will report those
-  rules as not applicable on this environment, which is the truth.
+  rules as not applicable on this environment, which is the truth. The build also records them in its workspace, so
+  a verify run from there on its own later lists them as not available here and passes too. It only reads, so without that record
+  (another maker's workspace, another folder, an environment built by an earlier release) a missing rule counts as missing, and the line says why.
 - **Same-name definitions are not automatically disposable.** Rebuild reuses the oldest matching
   definition and keeps additional pre-existing ids with a warning. After a create, the SDK's returned
   definition is kept. Every other same-name id is reported as not attributable to this run, including
@@ -850,6 +852,14 @@ Declared upkeep of web resources is described with `webResources[]` above, of fo
 below. A command bar with
 `commands[].key` is refused (`managed-binding-port-unavailable`) in this version.
 
+**Forms your account is not shown.** In an environment with several languages Dataverse can answer the published captions of a form in
+another language than the saved ones. For a form bound by 2.32.0 or earlier the build then cannot tell whether what is saved is also
+published, and a publish puts every saved form of the table live. So it stops, names all such forms of the table, and prints one key:
+`--authorize publication-unseen:table:<table>/<digits>`. Look at the forms in Power Apps first. The key publishes them as they are saved
+now and records it, so later builds do not ask again. It counts for each of the forms by itself: one that is saved in between, or a new one,
+is asked about alone. Without the key the build
+goes on by itself once Dataverse answers both in one language.
+
 **An unconfirmed publish.** A table (or dashboard) publish whose answer was lost may still have run. The
 next build confirms it with a fresh read of the published layers, never by sending it again (for a declared
 form's table, also when the spec no longer declares the form); that run
@@ -951,25 +961,32 @@ itself, and these do not count as a difference:
   live, a caption in a language that the published layer does not return, and that is not on every label
   of the form, is not compared.** Thus a change only to such a translation is not seen as unpublished and
   does not stop the build as drift. A caption in a language that both layers return is compared, and so is
-  all other content. A form that has a second language on every label, or a published read in more than
-  one language (the read of a user whose own language is not the base one), can stay unconfirmed.
-- In an organization with more than one language, the build writes each tile that it adds to a dashboard
-  with its caption in every language of the organization, with the same text. Thus the platform does not
-  add a caption of its own to the new tile. If the build cannot read the languages of the organization, it
-  stops before it writes the dashboard (`dashboard-languages-unreadable`). In an organization with one
-  language, the dashboard that the build writes does not change.
-- The platform does not keep all of these captions. In an organization with 1033 and 3082, an iframe tile
-  lost its 3082 caption, and a list tile kept it. The platform did not change the text of a caption that it
-  kept. Thus, on a tile that the build adds, a caption that the build sent and that is now missing does not
-  stop the build, but the caption in the base language must be there, first, with the text that the build sent.
-  A caption that is present must have the text that the build sent.
-- The rule about languages applies only to the publish check. It does not apply when the build proves
-  that a dashboard it wrote holds what it sent. That proof compares every caption in every language. The
-  only exceptions are an empty caption on a tab or a section, on every tab and section of the dashboard,
-  and a missing caption in a language other than the base language that the build sent to a tile that it added. A
-  caption with text that someone adds to a tab, a section or a tile before the proof, in any language,
-  stops the build (`create-completion-required`). If the build must read the languages again for this proof
-  (after a lost answer) and cannot, it stops with `dashboard-languages-unreadable` and does not change the
+  all other content. A declared dashboard is compared in the language of the build, whoever reads it.
+- If your account reads another language than the base language of the organization, Dataverse shows it the
+  caption of a tab, a section and an iframe in one language only: usually yours, sometimes the base language.
+  All captions are still there. **The build compares such a caption only in a language that it is shown, and
+  never changes or repairs one that it is not shown.** When two reads have no language in common, the
+  captions say nothing, and the rest of the layout decides. So a change that someone makes to a caption in a
+  language your account is not shown is not seen, and is published with the next publish. A caption in a
+  language your account is shown that is neither the text of the App Spec nor the earlier one stops the build.
+- A publish makes every saved caption live, in all languages. If someone changes a caption of a declared dashboard
+  in any language after the build proved it, and its publish is still to be sent, the build does not send it and
+  stops, also when the spec changed. Publish that change in Power Apps, or undo it there and save. Then run the
+  build again. If the message comes again after you published the change, your account is not shown all languages
+  of the dashboard: run the build once as a user who reads the language of the change. If you build in
+  another language while a publish is still to be sent, the build sends that publish first.
+- The build writes each tile that it adds to a dashboard with its caption in the language of the build only. In
+  an organization with more than one language, the platform adds a caption of its own in another language: the
+  name of the table of the tile. This caption is not a difference. If someone types a caption in another
+  language on a new tile before the build proves the dashboard, the build keeps that caption and publishes it.
+- The rule about languages applies only to the publish check. When the build proves that a dashboard it wrote
+  holds what it sent, it compares every caption in every language. The only exceptions are an empty caption on a
+  tab or a section, on every tab and section of the dashboard, and a caption in another language on a tile that
+  the build added. Any other caption with text that someone adds before the proof stops the build
+  (`create-completion-required`).
+- Plugin versions 2.21.0 to 2.32.0 wrote the caption of a new tile in every language of the organization. If such
+  a version stopped before it finished a dashboard, the build finishes it as that version planned it. For this it
+  must read the languages of the organization. If it cannot, it stops with `dashboard-languages-unreadable` and does not change the
   dashboard. Run the build again.
 - If the build creates a dashboard and this proof fails, the build does not bind, publish or add the
   dashboard to the solution. The message gives the ID of the dashboard. If the build knows that it created

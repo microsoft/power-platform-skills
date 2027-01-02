@@ -19,7 +19,8 @@
 // The `never-published` classification below stays for a row that reaches the service another way.
 
 const { normalizeGuid, intentSha256 } = require('../contract/declared-reconcile.js');
-const { comparableSavedFormXml } = require('./formxml-layers.js');
+const { normalizeLanguageCode } = require('../contract/app-spec.js');
+const { comparableSavedFormXml, dashboardXmlIn, captionLanguages, carriesOtherLanguage, agreeWhereBothAnswer, answersWithout } = require('./formxml-layers.js');
 
 const SELECT = '$select=formid,name,description,formxml';
 // The root fields a dashboard's support and identity depend on: its systemform `type` (0 a Standard dashboard, 10 an
@@ -130,9 +131,10 @@ async function readSystemFormPublication(client, rawId, { rootFields = false, ta
   if (!ok(pubRes)) throw unverified(`the published systemform ${id} could not be read (status ${pubRes && pubRes.status})`);
   const published = rowOf(pubRes, id, 'published', rootFields, tablet);
   const savedCompared = { ...saved, formxml: comparableSavedFormXml(saved.formxml, published.formxml) };
-  const same = savedCompared.name === published.name && savedCompared.description === published.description && savedCompared.formxml === published.formxml &&
+  const same = savedCompared.name === published.name && savedCompared.description === published.description &&
     (!rootFields || (savedCompared.type === published.type && savedCompared.objecttypecode === published.objecttypecode));
-  return { state: same ? 'equal' : 'differs', saved, published, savedCompared };
+  if (same && savedCompared.formxml === published.formxml) return { state: 'equal', saved, published, savedCompared };
+  return { state: 'differs', saved, published, savedCompared, ...(same && agreeWhereBothAnswer(saved.formxml, published.formxml) ? { captionsUnseen: true } : {}) };
 }
 
 /**
@@ -202,8 +204,52 @@ function adoptedFormCaptionDifferences(group, read) {
 }
 
 /**
+ * The two layers of a form (readSystemFormPublication's answer) as the hashes its publication is recorded and confirmed by. What a form owes (`recorded`) is the hash
+ * of its saved row as read, which one account is answered alike from read to read; `savedCompared`, which an earlier release recorded, goes by the languages the
+ * published read carries just then. The published one is the same hash when the two reads agree in every language both answer.
+ */
+function formLayerHashes(r, recorded) {
+  const compared = systemFormLayerSha256(r.savedCompared);
+  const whole = systemFormLayerSha256(r.saved);
+  const savedSha256 = recorded === whole ? whole : compared;
+  const publishedSha256 = !r.published ? NEVER_PUBLISHED_SHA256 : r.state === 'equal' || r.captionsUnseen ? savedSha256 : systemFormLayerSha256(r.published);
+  return { savedSha256, publishedSha256, ...(r.captionsUnseen ? { captionsUnseen: true } : {}) };
+}
+
+/**
+ * What the publication of a form that owes nothing records of its saved row: the hash of that row as read, once it is shown to be live, so that a later read which
+ * says nothing of a caption (`captionsUnseen`) still tells this row from one somebody changed since. `known`: what it records so far, which such a read leaves as it is.
+ * A row whose layers are seen to differ keeps what was live before it, or a hash no row has, however many languages this read answered: the next one may answer
+ * another. Undefined where nothing is recorded and nothing can or has to be: no caption shows whether the row is live, or both layers answered one language, alike.
+ */
+function liveSavedSha256(r, known) {
+  if (r.captionsUnseen) return known || undefined;
+  if (r.state !== 'equal') return known || NEVER_PUBLISHED_SHA256;
+  return known || new Set([...captionLanguages(r.saved.formxml), ...captionLanguages(r.published.formxml)]).size > 1 ? systemFormLayerSha256(r.saved) : undefined;
+}
+
+/**
+ * Whether `recorded`, of a form that owes nothing, is what an earlier release left: nothing, or the hash of the saved row as its published read compared it just then
+ * (comparableSavedFormXml), which leaves out every language that read did not carry. A later release records the whole row. While the published read has no language in
+ * common with the saved one, such a record shows neither that the row is live nor that somebody changed it. Which languages that read carried is not recorded, so each
+ * choice of the saved row's own is tried; a record none of them gives is of another row.
+ */
+function recordedByEarlierRelease(saved, recorded) {
+  if (!recorded) return true;
+  const languages = [...captionLanguages(saved.formxml)].slice(0, 6);
+  for (let choice = 0; choice < 2 ** languages.length; choice += 1) {
+    const read = languages.filter((lcid, at) => choice & (1 << at)).map((lcid) => `<label description="" languagecode="${lcid}" />`).join('');
+    if (systemFormLayerSha256({ ...saved, formxml: comparableSavedFormXml(saved.formxml, `<form><labels>${read}</labels></form>`) }) === recorded) return true;
+  }
+  return false;
+}
+
+/**
  * The layer reader of a managed systemform group (engine/managed/layer-readers.js): both layers of the group's root row, as
- * { savedSha256, publishedSha256 } hashed by systemFormLayerSha256. Throws `managed-publication-unverified` as
+ * { savedSha256, publishedSha256 } hashed by formLayerHashes; `captionsUnseen` when they agree only because captions answered in no common
+ * language say nothing: then no publish is taken for done that was not seen to be answered. Of a form that owes nothing it also says, for publishManagedScope,
+ * `rowSha256`, the saved row as read, with `unrecorded` where nothing says whether that row is live (recordedByEarlierRelease), or `liveSha256`, what its record is
+ * brought up to where both layers are seen alike. Throws `managed-publication-unverified` as
  * readSystemFormPublication does.
  *
  * For an adopted form whose layers differ, the answer may also carry `captionDifferences` ({ entries: [{ cellId,
@@ -214,7 +260,14 @@ function adoptedFormCaptionDifferences(group, read) {
  */
 async function readSystemFormLayers(client, group) {
   const r = await readSystemFormPublication(client, group && group.root && group.root.id);
-  const out = { savedSha256: systemFormLayerSha256(r.savedCompared), publishedSha256: r.published ? systemFormLayerSha256(r.published) : NEVER_PUBLISHED_SHA256 };
+  const { state, desiredSha256: recorded } = group.publication || {};
+  const out = formLayerHashes(r, recorded);
+  if (state === 'not-needed' || state === 'confirmed') {
+    const rowSha256 = systemFormLayerSha256(r.saved);
+    if (r.captionsUnseen && recorded !== rowSha256) Object.assign(out, { rowSha256, savedSha256: rowSha256, publishedSha256: rowSha256, unrecorded: recordedByEarlierRelease(r.saved, recorded) });
+    // In one language the hash a confirmed publish left stays as it is, as it always did: only a record made of what was read follows the row.
+    else if (r.state === 'equal' && recorded !== rowSha256 && liveSavedSha256(r, state === 'confirmed' ? null : recorded)) out.liveSha256 = rowSha256;
+  }
   try {
     const captionDifferences = adoptedFormCaptionDifferences(group, r);
     if (captionDifferences) out.captionDifferences = captionDifferences;
@@ -224,13 +277,60 @@ async function readSystemFormLayers(client, group) {
   return out;
 }
 
+/** The language the proof of a committed dashboard group says it was made in (`dashboard-v1;1031`), or null when it says none: an earlier release made it. */
+const dashboardProofLanguage = (group) => normalizeLanguageCode((/^dashboard-v1;(\d+)$/.exec((group && group.proofSchema) || '') || [])[1]);
+
+/**
+ * The two layers of a dashboard (readSystemFormPublication's answer, root fields read) as the hashes its publication is recorded and confirmed by:
+ * { savedSha256, publishedSha256 }. `lcid` is the language of its proof: both layers are then compared in it (formxml-layers.js dashboardXmlIn), and
+ * the captions in other languages with text of a tab or section go by the rule of `savedCompared`. With null, a proof of an earlier release,
+ * `savedCompared` and `published` are hashed as they are, as that release does. The two agree where no caption is in another language.
+ */
+function dashboardLayerHashes({ saved, savedCompared, published }, lcid) {
+  const live = published && lcid ? { ...published, formxml: dashboardXmlIn(published.formxml, lcid) } : published;
+  const own = lcid ? { ...saved, formxml: comparableSavedFormXml(dashboardXmlIn(saved.formxml, lcid), live && live.formxml) } : savedCompared;
+  const savedSha256 = systemFormRootLayerSha256(own);
+  const publishedSha256 = live ? systemFormRootLayerSha256(live) : NEVER_PUBLISHED_SHA256;
+  // Captions answered in no language of both reads say nothing (agreeWhereBothAnswer), and then the rest of the row decides.
+  const unseen = lcid && live && savedSha256 !== publishedSha256 && agreeWhereBothAnswer(own.formxml, live.formxml, true) && systemFormRootLayerSha256({ ...live, formxml: own.formxml }) === savedSha256;
+  return unseen ? { savedSha256, publishedSha256: savedSha256, captionsUnseen: true } : { savedSha256, publishedSha256 };
+}
+
+/** Whether a layer of a dashboard holds captions `lcid` alone does not show. Then the hashes of dashboardLayerHashes do not say everything that is saved. */
+const dashboardInSeveralLanguages = ({ saved, published }, lcid) => [saved, published].some((layer) => layer && carriesOtherLanguage(layer.formxml, lcid));
+
+/**
+ * The languages a saved dashboard has text in that the comparison of an earlier release's proof (`savedCompared`) says nothing of: the published read carries no
+ * caption in them, as the account is not shown them or nothing was published in them; never published, the ones that comparison leaves out. While there is one,
+ * that release's hash can match a saved row somebody changed since.
+ */
+function dashboardUncomparedLanguages({ saved, savedCompared, published }) {
+  const compared = captionLanguages((published || savedCompared).formxml);
+  return [...captionLanguages(saved.formxml, true)].filter((lcid) => !compared.has(lcid));
+}
+
 /**
  * The layer reader of a managed dashboard group: readSystemFormLayers with the root fields read and hashed too
- * (systemFormRootLayerSha256), the hash a dashboard group records as its `publication.desiredSha256`.
+ * (dashboardLayerHashes), the hash a dashboard group records as its `publication.desiredSha256`.
+ *
+ * Those hashes say whether a publish is live, in the language of the proof. A publish ships every caption that is saved, so for a dashboard with captions in
+ * other languages too the answer also says of its WHOLE content, every language and a tile's every caption included:
+ *   savedAsProved   the saved row is the one the group's proof was made of (`proof.savedSha256`): nobody changed anything since, a translation included;
+ *   whollyPublished both layers agree in every language the published read carries (`state`, as an earlier release compares them), or in every one both answer;
+ *   captionsUnseen  a tile's caption in the language of the build is not shown to this account, or the layers agree only where both answer: nothing is then
+ *                   taken for published that this account did not see answered.
+ * publishManagedScope sends nothing over a saved row that is neither, and takes a debt for paid without a send only when the second holds.
+ * Of an earlier release's proof, which names no language, the hashes say all that is saved only where no language is left out of them
+ * (dashboardUncomparedLanguages). Where one is, the saved row is not shown to be what is owed.
  */
+const tileCells = (group) => new Set(Object.values((group.consumerState && group.consumerState.tiles) || {}).map((t) => String(t.cell)));
 async function readSystemFormRootLayers(client, group) {
+  const lcid = dashboardProofLanguage(group);
   const r = await readSystemFormPublication(client, group && group.root && group.root.id, { rootFields: true });
-  return { savedSha256: systemFormRootLayerSha256(r.savedCompared), publishedSha256: r.published ? systemFormRootLayerSha256(r.published) : NEVER_PUBLISHED_SHA256 };
+  const hashes = dashboardLayerHashes(r, lcid);
+  if (lcid === null) return dashboardInSeveralLanguages(r, 1033) && dashboardUncomparedLanguages(r).length ? { ...hashes, savedAsProved: false } : hashes;
+  if (!dashboardInSeveralLanguages(r, lcid)) return hashes;
+  return { ...hashes, savedAsProved: systemFormRootLayerSha256(r.saved) === (group.proof && group.proof.savedSha256), whollyPublished: r.state === 'equal' || r.captionsUnseen === true, ...(hashes.captionsUnseen || r.captionsUnseen || answersWithout(r.saved.formxml, tileCells(group), lcid) ? { captionsUnseen: true } : {}) };
 }
 
 /**
@@ -257,7 +357,10 @@ async function readSystemFormRootPresence(client, rawId) {
   return seen.some(Boolean) ? 'present' : 'absent';
 }
 
+/** The hash of a dashboard's whole saved row, as the build's proof holds it (`proof.savedSha256`). */
+const savedSystemFormSha256 = async (client, rawId) => systemFormRootLayerSha256(await readSystemFormSaved(client, rawId, { rootFields: true }));
+
 module.exports = {
-  readSystemFormPublication, readSystemFormSaved, readSystemFormLayers, readSystemFormRootLayers, readSystemFormRootPresence,
-  systemFormLayerSha256, systemFormRootLayerSha256, NEVER_PUBLISHED_SHA256, UNVERIFIED,
+  readSystemFormPublication, readSystemFormSaved, savedSystemFormSha256, readSystemFormLayers, formLayerHashes, liveSavedSha256, readSystemFormRootLayers, readSystemFormRootPresence,
+  dashboardProofLanguage, dashboardLayerHashes, dashboardInSeveralLanguages, dashboardUncomparedLanguages, systemFormLayerSha256, systemFormRootLayerSha256, NEVER_PUBLISHED_SHA256, UNVERIFIED,
 };

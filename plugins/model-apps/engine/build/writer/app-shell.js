@@ -178,7 +178,7 @@ async function appShellPhase(callInputs, attemptState) {
           await assertAuthorizedSitemapRewrite(provision, existingId, def.siteMap, opts.authorizedSitemapRemovals, 'app-shell');
           await provision.updateElement('app', existingId, '/siteMap', await siteMapOverLive(provision, existingId, def.siteMap, opts, result.created));
           // The header - its text (name, description) and its routing description - rides this one push, as the sitemap does.
-          const header = await applyAppHeader(provision, spec, existingId, { warn: opts.warn });
+          const header = await applyAppHeader(provision, spec, existingId, { warn: opts.warn, languages: opts.provisionedLanguages });
           requireSuccessfulPush(await appWriters.push(existingId, def.name, header), `app ${def.name}`, opts.warn);
           reportPartialPush(noteAppPublishLock(result.skipped, await appPublication.publishApp(existingId)), `app ${def.name}`, opts.warn);
         } else if (!has('pages') && typeof (spec.app && spec.app.aiDescription) === 'string' && spec.app.aiDescription.trim()) {
@@ -194,7 +194,7 @@ async function appShellPhase(callInputs, attemptState) {
           // the header together.
           const current = await familiesOf(provision).session.getArtifact('app', existingId) || {};
           await assertAuthorizedSitemapRewrite(provision, existingId, current.siteMap || {}, opts.authorizedSitemapRemovals, 'app-shell');
-          const header = await applyAppHeader(provision, spec, existingId, { warn: opts.warn });
+          const header = await applyAppHeader(provision, spec, existingId, { warn: opts.warn, languages: opts.provisionedLanguages });
           if (header.changed) {
             // Nothing wrote the spec's navigation into the copy, so the push sends the copy's own (`resendsCopy`): the tables whose Main forms it adds are that navigation's.
             requireSuccessfulPush(await appWriters.push(existingId, def.name, header, { resendsCopy: true }), `app ${def.name} routing description`, opts.warn);

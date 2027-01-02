@@ -2,7 +2,7 @@
  "win32": {
   "build": {
    "stream": {
-    "sha256": "6e07d0d3f0c3cb61a502eaa19889c488dcf6eb822af9512350833925fb5c6e56",
+    "sha256": "60c5c920b4f6afc17e234ec003a8aeca7c4430ad16f54c5041ee957d079c4a4c",
     "size": 836
    },
    "exit": {
@@ -32,7 +32,7 @@
   },
   "rebuild": {
    "stream": {
-    "sha256": "55db5b580e35f3c410ceb1abb5ad7d36c18406eb104eb2786147287698a41335",
+    "sha256": "23e5d00ecf4051292b5a3257ab32c67d548faa0f0811139e19d3e6259e1c1585",
     "size": 881
    },
    "exit": {
@@ -62,7 +62,7 @@
   },
   "build, publish throttled": {
    "stream": {
-    "sha256": "654ece2d8413f6366d9fd19b21992b4e64e1e8b7e5bb4831df8c27007e7a72ba",
+    "sha256": "019268b50def715e66a698e5575e5d59a8facb8a631d936cd6ee24cc85190ee2",
     "size": 841
    },
    "exit": {
