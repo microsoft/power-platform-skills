@@ -10,6 +10,7 @@ const ENGINE = '../../../../../../plugins/model-apps/engine';
 const { switchLater } = require(`${ENGINE}/features/process-flows/busy-switch.js`);
 const { makeThrottleBudget } = require(`${ENGINE}/transport/throttle-budget.js`);
 const { createNodeClock } = require('../../../../../../plugins/model-apps/scripts/host/node/clock.js');
+const { withRequestScope } = require(`${ENGINE}/context/request-scope.js`);
 const { createCancelController } = require(`${ENGINE}/ports/cancel.js`);
 
 const LOCKED = () => answer(429, '0x80071151', 'Cannot start another [WorkflowSetState] because there is a previous [WorkflowSetState] running at this moment.');
@@ -83,7 +84,7 @@ test('somebody saves the draft during the wait: it is not switched on, and the b
     }), APPROVED);
     assert.match(String(run.halt?.message), /business-rules failed/);
     assert.deepEqual([switches(run).length, rulesOf(w), states.data.description], [1, [['Hide headcount', 0]], 'changed by a colleague']);
-    assert.match(run.said, /somebody changed it in the meantime/);
+    assert.match(run.halt.message, /somebody changed it while the build waited\. The build did not switch it and kept it as it is now/);
   }
 });
 
@@ -126,6 +127,21 @@ test('the look is answered busy too: it is waited for in the same budget, and th
   assert.match(String(never.halt?.message), /business-rules failed/);
   const waited = never.waits.reduce((sum, ms) => sum + ms, 0);
   assert.ok(waited > 4 * 60000 && waited <= 5 * 60000, String(waited));
+});
+
+test('a delete that has passed a gate already, where nothing can be added to it any more, is not sent without its condition', async () => {
+  const id = '11111111-2222-4333-8444-555555555555';
+  const url = `https://contoso.crm.dynamics.com/api/data/v9.0/workflows(${id})`;
+  const slot = { draftAt: null };
+  const session = { dataverse: { get: async () => ({ status: 200, body: { workflowid: id, statecode: 0, statuscode: 1, '@odata.etag': 'W/"7"' } }) } };
+  await switchLater({ status: 429, headers: { 'retry-after': '900' }, body: {} }, [url, { statecode: 1, statuscode: 2 }, {}], () => assert.fail('the wait does not fit'), { session, slots: [slot], throttle: makeThrottleBudget({}), lag: { now: () => 0, random: () => 0 } });
+  assert.deepEqual(slot.draftAt('delete', [url])[1].headers, { 'If-Match': 'W/"7"' });
+  const scoped = (options) => withRequestScope(options, Object.freeze({}));
+  assert.throws(() => slot.draftAt('delete', [url, scoped({})]), { code: 'draft-kept' });
+  const bound = [url, scoped({ headers: { 'If-Match': 'W/"7"' } })];
+  assert.equal(slot.draftAt('delete', bound), bound);
+  const other = [`${url}x`, scoped({})];
+  assert.equal(slot.draftAt('delete', other), other, 'another row');
 });
 
 test('the run is cancelled during the wait: the wait ends at once with its timer, and the closed session refuses what would follow', async () => {

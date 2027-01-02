@@ -229,6 +229,9 @@ const NOT_READY = Symbol('what the service does not know yet');
 const RUN_AGAIN = 'Run the same command again in a few minutes: it goes on from what is already there. If it stops here again, check in Power Apps that the table, and the column or lookup, are still there.';
 // The words of such an answer below `error`, or null; a stop that is worded already keeps its own.
 const notReadyOf = (error) => (Object(error).code === 'metadata-not-ready' ? null : causeChain(error).map((e) => Object(e.cause)[NOT_READY]).find((words) => typeof words === 'string') || null);
+// What a stop says where somebody changed the row while the build waited (features/process-flows/busy-switch.js), kept in the same way: nothing was lost there and nothing is to be reconciled, which the SDK's own words for a busy answer would say.
+const CHANGED_MEANWHILE = Symbol('somebody changed the row while the build waited');
+const changedMeanwhileOf = (error) => causeChain(error).map((e) => Object(e.cause)[CHANGED_MEANWHILE]).find((words) => typeof words === 'string') || null;
 // A single write may be retried after a definitive metadata refusal. Publishes, change sets, metadata creates and sealed dashboard creates use their own rules.
 const ONE_WRITE = /\/v9\.\d\/(?:(?:savedqueries|savedqueryvisualizations|systemforms|appactions)(?:\([^)]*\))?|AddAppComponents|RelationshipDefinitions|EntityDefinitions\([^)]*\)\/Keys|\w+\/Microsoft\.Dynamics\.CRM\.CreateMultiple)(?:\?.*)?$/;
 // `sent`, the answer to a session's write (`args`: its url, body and options), handed when it is a 400 to what the build gave the session for one (`refusals.retry`, sdk-session.js
@@ -304,5 +307,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, noteAppCreated, appCreated, noteAppJudged, appJudged, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, NOT_READY, notReadyOf, CHANGED_MEANWHILE, changedMeanwhileOf, RUN_AGAIN, refusedWrite, noteAppCreated, appCreated, noteAppJudged, appJudged, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };

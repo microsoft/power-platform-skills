@@ -15,6 +15,7 @@
 const { retryAfterMs, throttleBackoffMs } = require('../../transport/http-client.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { GRANT_ONCE } = require('../../transport/answer-evidence.js');
+const { CHANGED_MEANWHILE } = require('../../transport/write-outcome.js');
 const { scopeOf } = require('../../context/request-scope.js');
 const { parseHttpDate } = require('../../support/time.js');
 
@@ -35,9 +36,12 @@ async function switchLater(answer, args, send, { session, slots = [], throttle, 
   const id = ID.exec(String(url))?.[1];
   if (!id || !isState(body) || !isBusy(answer)) return answer;
   const isDone = (row) => Boolean(row) && row.statecode === body.statecode && row.statuscode === body.statuscode;
+  const onOrOff = body.statecode === 1 ? 'on' : 'off';
   const moved = (last) => {
-    if (typeof warn === 'function') warn(`Dataverse was busy when the business rule or process flow ${id} was to be switched ${body.statecode === 1 ? 'on' : 'off'}, and somebody changed it in the meantime. It was not switched by this build; look at it in Power Apps before you run the same command again.`);
-    return last;
+    // The SDK keeps the body as the cause of its error when it is an object; a gateway's page is a text.
+    const said = last.body !== null && typeof last.body === 'object' ? last.body : { answer: last.body };
+    Object.defineProperty(said, CHANGED_MEANWHILE, { value: `Dataverse was busy when the business rule or process flow ${id} was to be switched ${onOrOff}, and somebody changed it while the build waited. The build did not switch it and kept it as it is now: look at it in Power Apps before you run the same command again, which then switches ${onOrOff} what is there.` });
+    return { ...last, body: said };
   };
   let version = Object.entries((options && options.headers) || {}).find(([name]) => name.toLowerCase() === 'if-match')?.[1];
   let attempt = 0;
@@ -53,7 +57,10 @@ async function switchLater(answer, args, send, { session, slots = [], throttle, 
       return 'refused';
     }
     const added = throttle.spend(wait, at);
-    throttle.announce(`Dataverse was busy when a business rule or a process flow was to be switched ${body.statecode === 1 ? 'on' : 'off'} (HTTP ${busy.status}); waiting ${Math.ceil(wait / 1000)} s before doing it again (${throttle.note()})`, added);
+    // The first wait is said however short it is: whoever ends the command meanwhile then knows where it stood.
+    const line = `Dataverse was busy when a business rule or a process flow was to be switched ${onOrOff} (HTTP ${busy.status}); waiting ${Math.ceil(wait / 1000)} s before doing it again (${throttle.note()})`;
+    if (attempt === 1 && wait >= 1000 && typeof warn === 'function') warn(`${line}. If you end the command now, the rule or flow stays as it is, and the same command goes on from there.`);
+    else throttle.announce(line, added);
     return (await throttle.wait(clock, wait)) ? 'cancelled' : 'over';
   };
   if (version === undefined) {
@@ -89,14 +96,16 @@ async function switchLater(answer, args, send, { session, slots = [], throttle, 
 }
 
 // The SDK deletes a rule it has just made when it can not switch it on, and asks no version for that. Once the build has waited, the rule can hold what somebody
-// saved meanwhile: so that delete is sent on the condition that the row is still at `version`, and Dataverse refuses it (412) where it is not. Any other write
-// of the row ends this, and so does a switch that worked (`version` null).
+// saved meanwhile: so that delete is sent on the condition that the row is still at `version`, and Dataverse refuses it (412) where it is not: the draft then
+// stays. Only a switch that worked ends this (`version` null).
 function keepDraftAt(slots, url, version) {
   const draftAt = version === null ? null : (verb, args) => {
     const [, options] = args;
-    if (args[0] !== url || scopeOf(options)) return args; // one that carries a scope is a gate's own, let through as it is
-    if (verb !== 'delete') { keepDraftAt(slots, url, null); return args; }
+    if (args[0] !== url || verb !== 'delete') return args;
     if (Object.keys((options && options.headers) || {}).some((name) => name.toLowerCase() === 'if-match')) return args;
+    // A request with a scope has passed a gate, which lets it through as it saw it: nothing can be added to it any more. The session asks above its gates too
+    // (transport/sdk-session.js), so none comes here without its condition; one that does is not sent.
+    if (scopeOf(options)) throw Object.assign(new Error('the draft was kept: its delete could not be bound to the version the build had read, so it was not sent'), { code: 'draft-kept' });
     return [url, { ...options, headers: { ...(options && options.headers), 'If-Match': version } }];
   };
   for (const slot of slots) slot.draftAt = draftAt;
