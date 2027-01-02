@@ -74,6 +74,16 @@ function changedSinceSent(held, page, pageId, hash) {
   if (nearest.conflicts.length) throw changed(held, page, pageId, nearest, known);
 }
 
+// The same for a run that has nothing to write (`idle`): a page that is live as it is saved holds nothing that run would write over, or put live unseen, so it goes on. Only a page that would stop it is
+// asked about (`live`), and one that cannot be read stops as it is. Answers the sentence that says what stayed, in a list, for the run's warnings.
+async function changedAndNotLive(held, page, pageId, hash, idle, live) {
+  try { changedSinceSent(held, page, pageId, hash); } catch (error) {
+    if (!idle || !await live().catch((unread) => { if (unread && unread.name === 'AbortError') throw unread; return false; })) throw Object.assign(error, { idle });
+    return error.differing.length ? [`page ${pageId} keeps the ${error.differing.join(' and the ')} someone changed since the run that wrote it: that is live already, and nothing was written over it`] : [];
+  }
+  return [];
+}
+
 // Whether a run told to replace what the page holds has its compiled output made again: 'missing', or 'changed' - the SDK would keep that one, so it is taken out of the copy first.
 function remakes({ replace, sent }, page, hash) {
   if (!replace) return false;
@@ -228,4 +238,4 @@ function removalPublishFailure(published, saved, { appId, pageId }) {
   { code: owed ? 'publish-owed' : 'GENPAGE_APP_PUBLISH_FAILED', ...(owed ? { cause: published.cause } : {}), saved: true, appId, pageId });
 }
 
-module.exports = { turnOnRecord, contentMarks, heldToCompared, heldToKnown, heldBy, changedSinceSent, remakes, beforeSend, cannotTell, publishedCopy, publishedAlready, appShows, placementPublishFailure, removalPublishFailure };
+module.exports = { turnOnRecord, contentMarks, heldToCompared, heldToKnown, heldBy, changedSinceSent, changedAndNotLive, remakes, beforeSend, cannotTell, publishedCopy, publishedAlready, appShows, placementPublishFailure, removalPublishFailure };

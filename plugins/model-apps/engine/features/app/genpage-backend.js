@@ -1020,7 +1020,7 @@ function createGenpageBackend(host) {
           if (applied || compiledSent) { // the second without a turn too: only a turn that was applied has binding lists of its own to merge
             const own = applied && turnReq.request.specBindings ? { connectorBindings: page.connectorBindings, actionBindings: page.actionBindings } : {};
             const wanted = applied ? { ...fields, ...own, ...Object.fromEntries(edits.map((e) => [e.key, e.value])) } : page;
-            finishingPage().changedSinceSent({ sent: { ...finishingPage().contentMarks(wanted, sha256Of), runtime: compiledSent || null } }, page, id, sha256Of);
+            warnings.push(...await finishingPage().changedAndNotLive({ sent: { ...finishingPage().contentMarks(wanted, sha256Of), runtime: compiledSent || null } }, page, id, sha256Of, !edits.length && !draft, () => alreadyLive(sdk, id, page)));
           }
           if (gateFirst) await gate();
           if (edits.length) {
@@ -1216,11 +1216,10 @@ function createGenpageBackend(host) {
         if (known && !applied) { finishingPage().heldToCompared(known, edits, baseline, id, sha256Of); finishingPage().heldToKnown(known, planEdits(fields, baseline), baseline, id, sha256Of, { ordinary: true, turnOpen: retried }); }
         // A caller's turn id is bound here - before the shortcuts below, so a retry of the same request that finds the page already holding its content answers with the same turn.
         const turnOut = turnReq ? { turn: (await turnReq.bind(id, turn)).turn } : {};
-        const warnings = [];
         const fingerprint = fingerprintOf(fields);
         const held = finishing && finishingPage().heldBy(finishing, fields, retried && !applied, sha256Of);
         // A draft with nothing to write neither writes nor publishes what someone changed.
-        if (held && !held.replace && (!held.owed || (!edits.length && !draft))) finishingPage().changedSinceSent(held, baseline, id, sha256Of);
+        const warnings = held && !held.replace && (!held.owed || (!edits.length && !draft)) ? await finishingPage().changedAndNotLive(held, baseline, id, sha256Of, !edits.length && !draft, () => alreadyLive(sdk, id, baseline)) : [];
         // This very turn was applied (the page's conversation holds it): a field that differs is someone's change since, not this update's to write again.
         if (edits.length && applied) {
           finishingPage().changedSinceSent({ sent: finishingPage().contentMarks({ ...projectionOf(baseline), ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of), applied: true }, baseline, id, sha256Of);
@@ -1247,7 +1246,7 @@ function createGenpageBackend(host) {
           }
           // Undone by an earlier run, and nothing to write: THE RULE (finishing-page.js).
           if ((finishing || (known && known.arrived) || (turnReq && turnReq.held)) && await alreadyLive(sdk, id, baseline)) {
-            return withHeld({ pageId: id, unchanged: true, publish: { kind: 'skipped', detail: ALREADY_LIVE }, fingerprint, ...turnOut, warnings: [] }, sdk);
+            return withHeld({ pageId: id, unchanged: true, publish: { kind: 'skipped', detail: ALREADY_LIVE }, fingerprint, ...turnOut, warnings }, sdk);
           }
           const runtimeSha256 = await runtimeEvidenceOf(sdk, id, args);
           const published = await publish(sdk, 'genPage', id, { verify: true });

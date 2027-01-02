@@ -509,15 +509,18 @@ test('a create under its turn, run again with no usable record of its compiled o
   assert.deepStrictEqual(seen.missing.slice(0, -1), seen.kept.slice(0, -1));
 });
 
-test('a create under a turn whose placement alone is left stops over a replaced compiled output too: its marker does not say which is left', async () => {
+test('a create under a turn whose placement alone is left stops over a replaced compiled output that is not live, and goes on over one that is', async () => {
   const env = world();
   env.fault = { at: 'app', applied: false };
   failed(await env.upload(...PLACED, ...TABLE, '--turn-id', TURN));
   assert.strictEqual(readMarker(env.file).unfinished, 'place');
   CHANGES['the compiled output alone'].make(env, env.page());
-  env.server.otherWorkspacePublishes(env.page()); // live as well, so the page itself has nothing left to publish
   env.sent = [];
   stopsOver(env, await env.upload(...PLACED, ...TABLE, '--turn-id', TURN), 'compiled output');
+  env.server.otherWorkspacePublishes(env.page()); // live as well, so the page itself has nothing left to publish, and nothing of theirs is written over
+  const layers = layersOf(env, env.page());
+  ok(await env.upload(...PLACED, ...TABLE, '--turn-id', TURN));
+  assert.deepStrictEqual([env.sent, layersOf(env, env.page())], [['publish app'], layers]);
 });
 
 const TOO_MANY = { error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } };
@@ -658,7 +661,7 @@ test('--overwrite-deployed over a page whose compiled output is gone compiles it
   }
 });
 
-test('a page whose placement was left, finished in Maker: the stop said that this does not finish the turn', async () => {
+test('a page whose placement was left, finished in Maker: the stop said that the same command then finishes the turn', async () => {
   const env = world();
   const run = () => env.upload(...PLACED, ...TABLE, '--turn-id', TURN);
   env.fault = { at: 'app', applied: false };
@@ -666,12 +669,13 @@ test('a page whose placement was left, finished in Maker: the stop said that thi
   CHANGES['the compiled output alone'].make(env, env.page());
   env.sent = [];
   const said = stopsOver(env, await run(), 'compiled output');
-  assert.match(said, /That finishes the page, not the turn: this command, run again under its turn id, still stops here\./);
+  assert.match(said, / After that, this command, run again under its turn id, finishes the turn\./);
   env.server.otherWorkspacePublishes(env.page());
   ok(await commandMain(['add-to-app', ...commandIn(said, 'add-to-app')], env.deps));
   assert.ok(env.app.state.publishedXml.includes(env.page()));
   env.sent = [];
-  stopsOver(env, await run(), 'compiled output');
+  ok(await run());
+  assert.deepStrictEqual(env.sent, []);
 });
 
 // Off (the source held to its exact text when there is nothing to write): the same bytes here and there are reported as a change.
@@ -2097,4 +2101,49 @@ test('the same code saved by someone without such a write on record is not taken
   env.edit();
   env.server.otherWorkspaceDraft(env.page(), 'src/pages/page.tsx', fs.readFileSync(env.file, 'utf8'));
   assert.strictEqual(failed(await env.upload('--page-id', env.page(), ...TABLE)).code, 'deployed-changed');
+});
+
+// A run with nothing to write over a page someone changed and published: what is saved is live, and nothing of theirs is written over. Off (the published copy not looked at before the stop): it stops for nothing.
+for (const turn of [[], ['--turn-id', TURN]]) for (const [what, { make, said }] of Object.entries(CHANGES).filter(([, change]) => change !== CHANGES['a table they removed'])) {
+  test(`${what}, published by someone after an update whose publish failed${turn.length ? ', under a turn' : ''}: a run with nothing to write goes on, and only then`, async () => {
+    const env = world();
+    ok(await env.upload(...PLACED, ...TABLE));
+    env.prompt = 'the edit';
+    const run = (...more) => env.upload('--page-id', env.page(), ...turn, ...more);
+    env.fault = { at: 'page', applied: false };
+    failed(await env.edit().upload('--page-id', env.page(), ...turn));
+    make(env, env.page());
+    env.sent = [];
+    assert.strictEqual(failed(await run()).code, 'deployed-changed', 'saved and not published: a publish would put it live');
+    env.server.otherWorkspacePublishes(env.page());
+    env.unread = unreadPage;
+    assert.strictEqual(failed(await run()).code, 'deployed-changed', 'what is live cannot be read');
+    env.unread = null;
+    const layers = layersOf(env, env.page());
+    const out = ok(await run());
+    assert.deepStrictEqual([out.unchanged, env.sent, layersOf(env, env.page())], [true, [], layers]);
+    assert.match(out.warnings.join(' '), new RegExp(`keeps the ${said.replace(/, /g, ' and the ')} someone changed since the run that wrote it: that is live already`));
+    assert.strictEqual(readMarker(env.file).publishOwed, undefined);
+    ok(await edits(env.edit('Stock, next')));
+    if (said.includes('model')) {
+      assert.strictEqual(liveConfig(env).model, 'their-model');
+      assert.strictEqual(failed(await edits(env.edit('Stock, last'), '--model', 'our-model')).code, 'deployed-changed', 'a model this maker gives is not written over theirs unseen');
+    }
+  });
+}
+test('a create whose page someone changed and published goes on to its placement when it has nothing to write over it; under its turn the stop before says so', async () => {
+  for (const turn of [[], ['--turn-id', TURN]]) {
+    const env = world();
+    env.fault = { at: 'page', applied: false };
+    failed(await env.upload(...PLACED, ...turn));
+    const run = () => env.upload(...PLACED, ...turn, '--page-id', env.page());
+    THEIR_MODEL.make(env, env.page());
+    const out = failed(await run());
+    if (turn.length) assert.match(out.error, / After that, this command, run again under its turn id, finishes the turn\./);
+    env.server.otherWorkspacePublishes(env.page());
+    const done = ok(await run());
+    assert.strictEqual(done.addedToSitemap, true);
+    assert.match(done.warnings.join(' '), /keeps the model someone changed/);
+    assert.ok(env.app.state.publishedXml.includes(env.page()) && liveConfig(env).model === 'their-model' && !readMarker(env.file).unfinished);
+  }
 });
