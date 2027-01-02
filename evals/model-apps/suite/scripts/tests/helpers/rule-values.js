@@ -54,8 +54,9 @@ const ownRead = (e) => /\/Attributes$/.test(e.path) && !/DisplayName/.test(e.que
 // The environment has the columns the spec says, unless the test gives it others.
 const PLATFORM = { Text: 'String', Memo: 'Memo', Choice: 'Picklist' };
 const columnsOf = (spec) => Object.fromEntries(spec.entities.flatMap((e) => [[e.primaryAttribute.schemaName, 'String'], ...e.columns.map((c) => [c.schemaName, PLATFORM[c.type] || c.type])]).concat((spec.relationships || []).map((r) => [r.lookup.schemaName, 'Lookup'])).filter(([, type]) => type).map(([name, type]) => [name.toLowerCase(), type]));
-async function build(spec, { wire = createWorkflowWire(), dir = makeTempDir('rule-values-'), sdkDir, deployed, ...opts } = {}) {
-  wire.columns = { ...columnsOf(spec), ...deployed };
+const dateKindsOf = (spec) => Object.fromEntries(spec.entities.flatMap((e) => e.columns || []).filter((c) => c.dateTimeBehavior).map((c) => [c.schemaName.toLowerCase(), c.dateTimeBehavior]));
+async function build(spec, { wire = createWorkflowWire(), dir = makeTempDir('rule-values-'), sdkDir, deployed, dateKinds, ...opts } = {}) {
+  Object.assign(wire, { columns: { ...columnsOf(spec), ...deployed }, dateKinds: { ...dateKindsOf(spec), ...dateKinds } });
   const barrier = createPublicationBarrier();
   const sendObserver = createAttemptSendObserver();
   const workflowEffectGate = createDeferredWorkflowGate();
@@ -130,4 +131,4 @@ async function verifyOver(wire, spec, { dir, insideBuild, environmentSkipped, de
   return { checks: v.checks.filter(of), unverified: (v.unverified || []).filter((u) => /rule/.test(u)), log: wire.log.slice(mark), reads: wire.log.slice(mark).filter((c) => /RetrieveProcessWithWfomJson/.test(c.path)).length, rule: wire.log.slice(mark).filter((c) => /^workflows/i.test(c.path)).length };
 }
 
-module.exports = { green, WRITES, ruleWarnings, SHIPPED, asIfTyped, setTo, madeBefore, verifyOver, columnsOf, COLUMNS, specWith, when, ruleOf, declared, PATHS, ownRead, build, textOf, comparisons, writtenValues, sentBy, notesOf };
+module.exports = { green, WRITES, ruleWarnings, SHIPPED, asIfTyped, setTo, madeBefore, verifyOver, columnsOf, dateKindsOf, COLUMNS, specWith, when, ruleOf, declared, PATHS, ownRead, build, textOf, comparisons, writtenValues, sentBy, notesOf };

@@ -32,6 +32,9 @@ module.exports = {
     ["SDK","'","t!=null? and type eq t:"],
     ["SDK"," and type eq ","t"],
   ] },
+  "engine/build/writer/workflow-row-gone.js": { why: "The business-rule builder quotes both names, and the whole filter is encoded.", sites: [
+    ["URL","","encodeURIComponent(businessRuleFilter(rule.name,String(rule.entity).toLowerCase()))"],
+  ] },
   "engine/data/fix-runner.js": { why: "A reviewed data-fix selector is an entire filter, not a single interpolated literal.", sites: [
     ["SDK","filter:","request.filter"],
   ] },

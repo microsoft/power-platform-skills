@@ -184,7 +184,7 @@ async function businessRulesPhase(callInputs, attemptState) {
     // A rule's values, typed by their columns, and the rules whose values this version cannot write right (business-rule-values.js).
     // Made for the first rule: a build without rules loads nothing for them.
     let made = null;
-    const values = () => made || (made = require('./business-rule-values.js').createRuleValueSteps({ spec, provision, env: opts.env, warn: opts.warn, result, runner, readFresh, createdTables }));
+    const values = () => made || (made = require('./business-rule-values.js').createRuleValueSteps({ spec, provision, warn: opts.warn, result, runner, readFresh, createdTables }));
     // A rule is skipped only for this ONE reason; anything else still halts. Matching is on the
     // SDK's documented `code`, never on `err.name` - the bundle is minified, so the class name is a
     // rebuild-unstable string (`Xe`, which is really the base SdkError), and matching it would
@@ -331,10 +331,10 @@ async function businessRulesPhase(callInputs, attemptState) {
             freshTable: createdTables.has(String(rule.entity).toLowerCase()) ? String(rule.entity).toLowerCase() : null,
             retryFreshRead,
           }, bound ? boundRunner(bound, 'provision') : undefined);
-          // Its recorded create is not one this version would send, and nothing of it left: planned anew under a fresh id, or left out.
+          // Its recorded create is not one this version would send, and nothing of it left: planned anew under the same id, or left out.
           if (out && out.skipped === 'recorded-otherwise') {
             leftWhy = await values().planAnew(rule, before.pending, store);
-            if (!leftWhy) { ruleCatalog = null; return settleOnce(); }
+            if (!leftWhy) return settleOnce();
           }
         } catch (err) {
           // Every stop of a declared rule is final for this run - a refusal (workflow-edit-refused, rule-drift, ...) or a held

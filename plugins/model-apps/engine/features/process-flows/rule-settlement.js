@@ -44,13 +44,13 @@
 const { canonicalJson, intentSha256, normalizeGuid, isApproved } = require('../../contract/declared-reconcile.js');
 const { identityFor } = require('../../contract/creates-catalog.js');
 const { CODES, rootCreateAcknowledged } = require('../../managed/binding-facts.js');
-const { HTTP_SEND_HISTORY } = require('../../transport/http-client.js');
-const { takeUnbound, urlPort, createCopyGuard, answeredRefusal, causeChain, leavesOutcomeOpen, isTypedFinal, coded, completionBytesFor, completionWithin, HASH_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
+const { takeUnbound, urlPort, createCopyGuard, answeredRefusal, coded, completionBytesFor, completionWithin, HASH_BOUND, ACTIVE, DRAFT, workflowLifecycleRunner, activationDraftAt } = require('./workflow-drive.js');
+const { isRefusedAvailability } = require('./rule-availability.js');
 const { privateDraft } = require('./workflow-reclaim-workspace.js');
 const { markFreshTable, isFreshTableReadLag } = require('../../transport/retry-policy.js');
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
 const { businessRuleFilter } = require('./business-rule-filter.js');
-const { asAuthored, literalProps, recordOfLookup, unfitValue, comparableDate, LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../contract/rule-settlement.js');
+const { asAuthored, literalProps, recordOfLookup, unfitValue, comparableDate, hasTime, LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../contract/rule-settlement.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // A literal is sent with its column's value type (contract/rule-settlement.js: the caller hands them as `literalOf`, ruleValues). A
@@ -242,8 +242,6 @@ const EDIT_REFUSED_REMEDY = 'A declared rule can be created and adopted read-onl
   + 'conditional writes are enabled, because a local lock cannot stop another session changing the rule between the read and the write. '
   + 'Change the rule in the maker, then re-adopt it with a declaration that names its whole body.';
 const SKIP = Symbol('rule-settlement.skip');
-const BUSINESS_RULE_MEMBER = 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
-const SWITCHED_OFF_CODE = '0x80040216';
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const tableOf = (rule) => lc(rule && rule.entity);
@@ -277,6 +275,14 @@ const savedShaOf = (projection, status) => intentSha256({ projection, status });
 // An attempt recorded before dates were compared in one form holds the hash of the projection as it was.
 const isSent = (expected, view, status) => [view.comparable, view.projection].some((p) => savedShaOf(p, status) === expected.sentProjectionSha256);
 
+/** What was sent of a rule, `comparable` being what is there now: on a date-only column the platform keeps the day, and an earlier build sent the time. */
+function withTimes(comparable, rule, literalOf) {
+  const clauses = comparable.clauses.map((c, i) => {
+    const { text, timed } = (rule.conditions || [])[i] ? literalOf(rule.conditions[i]) : {};
+    return timed && c.value === comparableDate(text) ? { ...c, value: comparableDate(timed) } : c;
+  });
+  return { ...comparable, clauses };
+}
 /** The slots of a declaration laid out in its own order: a create, or a complete adoption. */
 function positionalSlots(rule) {
   const slots = {};
@@ -456,41 +462,6 @@ function lengthsBefore(editedRoot, slotsBefore, rule) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The availability answers. Ported from sdk-build (isConfirmedBusinessRuleRefusal, isBusinessRuleMemberUrl), which
-// does not export them; the comments there explain each condition. The SDK throws the answer as
-//   Error 'HTTP 400 from <url>: ...' { code: 'CONNECTION_ERROR', statusCode: 400, url, cause: <the response body> }
-// and the plugin's client marks that body with HTTP_SEND_HISTORY ({ sends, earlierAmbiguous }).
-
-// `url` is the host's URL port (engine/ports/url.js): null where `new URL(text, base)` threw before. The `try` covers the string
-// conversion as the released one did: a `url` no conversion reads (no prototype, a throwing toString) answers false, and on a failed
-// create that keeps the create's own failure rather than replacing it with the conversion's.
-function isBusinessRuleMemberUrl(url, { parse }) {
-  let parsed;
-  try { parsed = parse(String(url), 'https://placeholder.invalid'); } catch { return false; }
-  if (!parsed) return false;
-  return parsed.pathname.endsWith(`/${BUSINESS_RULE_MEMBER}`);
-}
-
-function isConfirmedBusinessRuleRefusal(err, url) {
-  const chain = causeChain(err);
-  if (leavesOutcomeOpen(chain)) return false;
-  const answered = chain.find((e) => (e.statusCode != null ? e.statusCode : e.status) === 400 && isBusinessRuleMemberUrl(e.url, url));
-  const body = answered && answered.cause;
-  if (!body || typeof body !== 'object') return false;
-  const code = body.error && body.error.code;
-  if (typeof code !== 'string' || code.toLowerCase() !== SWITCHED_OFF_CODE) return false;
-  const history = body[HTTP_SEND_HISTORY];
-  return Boolean(history) && history.earlierAmbiguous === false;
-}
-
-/** The missing-member answer (BUSINESS_RULE_API_UNAVAILABLE), or the confirmed switched-off 400 - never on a typed final error (isTypedFinal: the rule may stand). */
-function isRefusedAvailability(err, url) {
-  const chain = causeChain(err);
-  if (chain.some((e) => e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED') || isTypedFinal(chain)) return false;
-  return chain.some((e) => e.code === 'BUSINESS_RULE_API_UNAVAILABLE') || isConfirmedBusinessRuleRefusal(err, url);
-}
-
-// ---------------------------------------------------------------------------------------------------------------
 // Settlement.
 
 /**
@@ -642,10 +613,21 @@ async function settleRule(hands, input, runFeature = null) {
         noteNoStart(create);
         throw Object.assign(new Error(`${label}: this environment cannot host business rules`), { [SKIP]: true, cause: failure });
       }
+      // Its id is taken, and by a row that is not this one: a create an earlier build sent under it has arrived since, and this one was not carried out. The SDK
+      // says so of the service's 412 0x80040237 (ARTIFACT_ALREADY_EXISTS).
+      if (failure && (failure.code === 'ARTIFACT_ALREADY_EXISTS' || answeredRefusal(failure))) {
+        const live = await readLive(id);
+        if (!live.missing && !statusFor(attemptOf(token).attempt.expected, live.view)) {
+          noteNoStart(create);
+          // Judged by the next run, before it claims the attempt: this one's claim would refuse every later send.
+          throw coded(CODES.pending, `${label}: a create of it that an earlier build sent has arrived just now, under the same id ${id}, so this one was refused and nothing more was sent. Run the build again: it reads the rule that is there and goes on`, { cause: failure });
+        }
+      }
     }
     return finishCreate(token, id, failure);
   }
 
+  const ifOff = async (live) => { if (!live.missing && live.view.status !== ACTIVE) await mayBeOn(); };
   // Never on with values that would stop records from being saved, whoever made the row last read: the Draft and the attempt stay as they are.
   async function mayBeOn() {
     const why = input.keepOff ? await input.keepOff(run.root) : ''; if (why) throw Object.assign(new Error(why), { [SKIP]: 'kept-off' });
@@ -669,8 +651,7 @@ async function settleRule(hands, input, runFeature = null) {
         }
         throw coded(CODES.pending, `${label}: the create of ${id} has not appeared; it is not sent again, and a later run reads the row again`, { cause: failure });
       }
-      const expected = attemptOf(token).attempt.expected;
-      if (statusFor(expected, live.view) === null) {
+      if (await statusSent(attemptOf(token).attempt.expected, live.view) === null) {
         throw coded('create-completion-required', `${label}: the workflow ${id} is not the rule this build sent; nothing is bound to it`);
       }
       writer().confirmEffect(create.token, { observedSha256: create.desiredSha256 });
@@ -681,7 +662,7 @@ async function settleRule(hands, input, runFeature = null) {
     const acknowledged = rootCreateAcknowledged(attempt);
     const live = await readLive(id);
     if (live.missing) throw coded(CODES.pending, `${label}: the workflow ${id} could not be read back`);
-    const desired = statusFor(attempt.expected, live.view);
+    const desired = await statusSent(attempt.expected, live.view);
     if (desired === null) throw coded('create-completion-required', `${label}: the workflow ${id} is not the rule this build sent`);
     if (desired === ACTIVE) {
       if (live.view.status !== ACTIVE) await mayBeOn();
@@ -738,14 +719,17 @@ async function settleRule(hands, input, runFeature = null) {
   }
 
   // The status the expected proof was sent for, given a live projection: the one for which the hashes agree.
-  const statusFor = (expected, view) => [ACTIVE, DRAFT].find((s) => isSent(expected, view, s)) || null;
+  const wasSent = (expected, view, status) => isSent(expected, view, status) || isSent(expected, { ...view, comparable: withTimes(view.comparable, rule, literalOf) }, status);
+  const statusFor = (expected, view) => [ACTIVE, DRAFT].find((s) => wasSent(expected, view, s)) || null;
+  // The same, once it is known which columns hold the day alone; asked only when a condition gives a time and the rule is not the one sent without that.
+  const statusSent = async (expected, view) => statusFor(expected, view) || ((rule.conditions || []).some(hasTime) ? (await typed(), statusFor(expected, view)) : null);
 
   async function finalProof(id, expected, slots, origin, acknowledged) {
     const live = await readLive(id);
     if (live.missing) throw coded(CODES.pending, `${label}: the workflow ${id} could not be read back`);
     const saved = savedShaOf(live.view.projection, live.view.status);
     const preservation = preservationOf(live.view.root, slots);
-    if (!isSent(expected, live.view, live.view.status) || preservation !== expected.preservationSha256) {
+    if (!wasSent(expected, live.view, live.view.status) || preservation !== expected.preservationSha256) {
       throw coded(run.committed ? 'rule-drift' : 'create-completion-required', `${label}: a fresh read of ${id} is not what was sent; nothing is bound`);
     }
     const proof = { savedSha256: saved, semanticSha256: intentSha256(live.view.projection), preservationSha256: preservation, expectedChildrenSha256: null };
@@ -820,6 +804,7 @@ async function settleRule(hands, input, runFeature = null) {
     if (ids.length > 1) throw coded('create-identity-conflict', `${label}: ${ids.length} business rules on ${table} have this name; none is adopted`);
     if (ids.length === 1) {
       if (!approved) {
+        if (ids[0] === id) await ifOff(await readLive(id)); // this rule's own id: an earlier build's create of it
         throw coded('create-ownership-required', `${label}: a business rule of this name already exists (${ids[0]}); approve adopt:rule:${approvalIdOf(rule)} with a declaration that names its whole body to manage it`);
       }
       const live = await readLive(ids[0]);
@@ -1004,7 +989,9 @@ async function settleRule(hands, input, runFeature = null) {
     if (isCreate) {
       const create = effects.find((e) => e.effect === 'create') || null;
       if (!create || create.state === 'definitely-unsent') {
-        if (await readVersion(id)) throw coded('create-identity-conflict', `${label}: a workflow already holds the id ${id}, and no create of this build reached the server; nothing is bound to it`);
+        const live = await readLive(id);
+        await ifOff(live);
+        if (!live.missing) throw coded('create-identity-conflict', `${label}: a workflow already holds the id ${id}, and no create of this build reached the server; nothing is bound to it`);
         throw coded(CODES.pending, `${label}: its create never left and the row is absent; it is not sent from here`);
       }
       const { acknowledged } = await finishCreate(token, id, null);

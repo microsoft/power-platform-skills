@@ -291,7 +291,7 @@ for (const [path, shape] of PATHS) {
       const made = await sentBy(spec, { deployed: { new_due: 'DateTime' } });
       assert.deepEqual(made.sent, [['new_due', '2', '2026-03-15T10:30:00']]);
       assert.equal(said(made).length, times, made.warnings.join('\n'));
-      if (times) assert.equal(said(made)[0], 'business rule "A rule" on new_ticket: the condition on \'new_due\': \'On\' compares the day, and with a time of day in its value it never matches a record, unless the column holds a date without a time: write 2026-03-15');
+      if (times) assert.equal(said(made)[0], 'business rule "A rule" on new_ticket: the condition on \'new_due\': \'On\' compares the day, and with a time of day in its value it never matches a record: write 2026-03-15');
       const again = await build(spec, { wire: made.wire, dir: made.dir, deployed: { new_due: 'DateTime' } });
       assert.equal(again.err, undefined, textOf(again.err));
       assert.deepEqual([again.creates.length, said(again)], [0, []]);

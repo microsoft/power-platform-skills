@@ -212,9 +212,8 @@ function dateParts(text) {
   const offset = (zone.startsWith('-') ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
   return { date, time, seconds, fraction, zone, utc: new Date(at.getTime() - offset * 60000).toISOString().slice(0, 19) };
 }
-// Live-measured: with a time of day in its value, On never matches a record, on a user-local and on a time-zone-independent column; with the day
-// alone, or midnight, it acts the whole day, and a date-only column cuts the time. NotOn, its negative, was not measured. The value is sent as
-// it is written all the same: which day is meant is the maker's to say.
+// Live-measured: with a time of day in its value, On never matches a record, on a user-local and on a time-zone-independent column; with the day alone, or midnight, it acts the whole
+// day, and a date-only column cuts the time. NotOn was not measured. The value is sent as it is written all the same: which day is meant is the maker's to say.
 const BY_DAY = ['On', 'NotOn'];
 const isMidnight = ({ utc, fraction }) => utc.endsWith('T00:00:00') && !/[1-9]/.test(fraction);
 function dateText(text, condition) {
@@ -225,13 +224,14 @@ function dateText(text, condition) {
   const z = zone && !condition ? 'Z' : '';
   return { text: zone && !/^z$/i.test(zone) ? `${utc}${fraction}${z}` : `${date}T${time}${seconds}${fraction}${z}` };
 }
-// One moment has many texts, and the platform may give a stored date back in another one than was sent: 2026-03-15 as 2026-03-15T00:00:00,
-// and 10:30Z as 10:30:00. This is the one form two dates are compared in, never what is sent or recorded of a rule that is there.
+// One moment has many texts, and the platform may give a stored date back in another one than was sent (2026-03-15 as 2026-03-15T00:00:00, 10:30Z as 10:30:00): the one form two are compared in.
 function comparableDate(text) {
   const parts = dateParts(String(text).trim());
   return parts ? `${parts.utc}${parts.fraction.replace(/\.?0+$/, '')}` : text;
 }
 // `condition`: the operator of a condition; null for an action.
+// Whether a condition gives a date with a time: only then does it matter whether its column holds the day alone.
+const hasTime = (node) => Boolean((dateParts(String(node.value).trim()) || {}).time);
 function textFor(raw, code, column, condition) {
   const text = raw.trim();
   if (code === '0') {
@@ -386,9 +386,10 @@ function literalFor(node, column, operator) {
   if (node.dataType !== undefined && authored.code !== values.code) {
     literal.note = `dataType "${node.dataType}" does not fit the column, which holds ${values.words}. The column decides; ${values.token ? `write dataType "${values.token}" or leave it out` : 'leave dataType out'}`;
   }
+  // Live-measured: a date-only column cuts the time of the value a rule compares it with, so the day is what goes out, and `timed` what was written.
+  if (values.code === '2' && !problem && operator !== null && column.dateOnly && text.length > 10) Object.assign(literal, { text: text.slice(0, 10), timed: text });
   if (values.code === '2' && !problem && BY_DAY.includes(operator)) {
     const parts = dateParts(authored.text.trim());
-    // Only the spec says which kind of date a column holds: the type the environment answers is the same for all of them.
     const unless = column.dateOnly === undefined ? ', unless the column holds a date without a time' : '';
     if (!column.dateOnly && !isMidnight(parts)) Object.assign(literal, { byDay: true, note: `${literal.note ? `${literal.note}. ` : ''}'${operator}' compares the day, and with a time of day in its value it ${operator === 'On' ? 'never matches a record' : 'can match every record'}${unless}: write ${parts.date}` });
   }
@@ -586,6 +587,7 @@ module.exports = {
   BUNDLED_SDK,
   newRuleFaults,
   comparableDate,
+  hasTime,
   deployedColumnTypes,
   differText,
   valuesOfTree,

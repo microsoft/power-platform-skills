@@ -122,6 +122,10 @@ function createWorkflowWire({ enforceIfMatch = true, renumberSteps = true, rewri
       const asked = [...decodeURIComponent(query).matchAll(/LogicalName eq '([^']+)'/g)].map((m) => m[1]);
       return json(200, { value: asked.filter((n) => wire.columns[n]).map((n) => ({ LogicalName: n, AttributeType: wire.columns[n] })) });
     }
+    // Which kind of date the table's date columns hold (`wire.dateKinds`, logical name -> DateTimeBehavior; UserLocal where a test says none).
+    if (/\/Microsoft\.Dynamics\.CRM\.DateTimeAttributeMetadata$/.test(p)) {
+      return json(200, { value: Object.keys(wire.columns || {}).filter((n) => wire.columns[n] === 'DateTime').map((n) => ({ LogicalName: n, DateTimeBehavior: { Value: (wire.dateKinds || {})[n] || 'UserLocal' }, CanChangeDateTimeBehavior: { Value: true } })) });
+    }
     if (/^EntityDefinitions/i.test(p)) {
       const name = (/LogicalName='([^']+)'/.exec(p) || [])[1] || '';
       return json(200, { MetadataId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', LogicalName: name, EntitySetName: ENTITY_SETS[name] || `${name}s`, ObjectTypeCode: 4703 });

@@ -690,7 +690,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   declared rule's hash and edits compare what the maker wrote. Dates are compared as moments (`comparableDate`), since the platform gives one back in another form. A choice named by its label takes the number the ENVIRONMENT gives that label (one request per table, only when a rule that is created
   names one, or a quoted number the spec lists no option for: if that is a label there, the build says so), from a complete list only; with two options of that label, or none, the rule is left out, never guessed.
   `On` and `NotOn` compare the day: with a time of day in the value `On` never matches a record (live-measured; midnight and a date-only column act), so the spec check, or the build of a new rule whose column only the environment knows, warns and names the day to
-  write. The value is sent as written, and a rule that is there is not judged for it.
+  write. The value is sent as written, and a rule that is there is not judged for it. A DATE-ONLY column cuts the time of every value a rule compares it with, so the day is what is sent there, and a rule an earlier build
+  sent with the time is recognised by the day (`withTimes`). Which columns are date-only is read once per table, and only for a new rule whose condition gives a date a time.
   **A new rule that cannot be written right is left out** (`newRuleProblems`, `build/writer/business-rule-values.js`), and the build goes on: named by the spec check (a warning), at the end of the build
   (`printRulesLeftOut`) and in `result.skipped.rulesLeftOut`, and `unverified` for verify. On its own verify cannot know who left it out or deleted it, so it says only that it is not there and that this version
   leaves such a rule out. What the SDK cannot write is one switch, `BUNDLED_SDK.typesActionValues`: the vendored SDK writes every ACTION value as text, which for some columns stops records from being saved
@@ -700,9 +701,11 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   the deployed type of every column it gives a value for is known, and none of them would stop records; a declared rule's Draft the same, whichever run created it. Else it stays off, with a warning and an entry in `rulesLeftOut` (`off: true`), so that a read that fails
   ends green, in the build's own verify too; the next build looks again. Whether a rule may be
   on is asked before its attempt is claimed (`activationPending`): an attempt that is claimed or sends something and is not committed keeps its send window open, and on the command line's route every later
-  send of the run is then refused, the next rule's create included. For the same reason a create an earlier version prepared with values of another type, and that was refused and never carried out, is not sent as it was
-  recorded: the store lets go of it once a fresh read shows no row of its id (`workflow-row-gone.js`), and the same build plans the rule anew under a fresh id, or leaves it out. A create whose answer was lost is never
-  let go of. `business-rule-recorded-creates.test.js` holds both routes to it, each beside a healthy rule.
+  send of the run is then refused, the next rule's create included. For the same reason a create an earlier version prepared with values of another type, and that was refused, is not sent as it was
+  recorded: while the rule is still declared under its key, the store lets go of it once fresh reads show neither its id nor its name (`workflow-row-gone.js` releaseRuleCreate, `releaseAbsentCreate`), and the same build
+  plans the rule anew UNDER THE SAME ID, or leaves it out. What the send window counts is not asked, since an earlier version left it open and it counted the later sends of that run. An earlier create that arrives after
+  all meets that id and can make no second rule: its row is read, stays off when its values are wrong, and the build that met it in the act stops once. A create whose answer was lost is never let go of.
+  `business-rule-recorded-creates.test.js`, with a store released 2.32.0 left, holds both routes to it, each beside a healthy rule.
   One that is there and ON stays as it is; the build reads it only when the spec gives it a value that was always written as text, and says what to do. These reads never touch the workspace, where a maker's own
   edit of the rule may be. Verify reads every undeclared rule that is to run (`verify/rule-value-checks.js`, one request; a declared rule's content and the types are read already) and fails on a value that stops
   records; one that only sets nothing is a warning, and in the verify a build ends with both are. The words are `faultText`'s everywhere, and each way they name is followed to its end in the tests.

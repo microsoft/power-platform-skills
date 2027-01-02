@@ -2,10 +2,11 @@
 // What the environment says about the values of business rules (engine/contract/rule-settlement.js): the types of the columns they are
 // for, the numbers of the options they name, and the values a rule that is there holds. Raw reads; nothing is written, and the build's
 // workspace, which may hold a maker's own edit of a rule, is not touched.
-const { declaredColumnTypes, deployedColumnTypes, differText, ruleLiterals, literalFor, ruleValues, optionsNamed, valuesOfStored, storedRuleFaults } = require('../../contract/rule-settlement.js');
+const { declaredColumnTypes, deployedColumnTypes, differText, ruleLiterals, literalFor, hasTime, ruleValues, optionsNamed, valuesOfStored, storedRuleFaults } = require('../../contract/rule-settlement.js');
 const { odataGuid } = require('../../contract/odata-guid.js');
 const { keyTypesOf, goesOn, runEnded } = require('../tables/unkeyed-sample-rows.js');
 const { optionCastUrl, parseOptions } = require('../tables/filter-labels.js');
+const { readExistingDateBehaviors } = require('../tables/date-behavior.js');
 const { serviceFailure } = require('../../transport/retry-policy.js');
 
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
@@ -30,6 +31,7 @@ async function readStoredValues(client, id) {
 function createRuleTyper({ spec, client, warn = () => {}, madeThisRun = () => false, readFresh = (table, read) => read() }) {
   const types = new Map();
   const choices = new Map();
+  const dateKinds = new Map();
   const said = new Set();
   const sayOnce = (text) => { if (!said.has(text)) { said.add(text); warn(text); } };
 
@@ -77,6 +79,17 @@ function createRuleTyper({ spec, client, warn = () => {}, madeThisRun = () => fa
     }
   }
 
+  // Which date columns hold the day alone, one request for the table, and only when a condition of a rule that is created gives one a time: the type is
+  // the same for all of them. What the spec says counts only for a table this run made.
+  async function withDateKinds(rule, table, columns, known) {
+    const names = ruleLiterals(rule).filter(({ node, operator }) => operator !== null && hasTime(node)).map(({ node }) => lower(node.field)).filter((name) => known.has(name) && (columns.get(name) || {}).type === 'DateTime');
+    if (!names.length || madeThisRun(table)) return;
+    if (!dateKinds.has(table)) dateKinds.set(table, await readExistingDateBehaviors({ dataverse: client }, table));
+    const { columns: kinds, reason } = dateKinds.get(table);
+    if (!kinds) dateKinds.delete(table); // not kept: the next rule asks again
+    for (const name of names) columns.set(name, kinds && kinds.has(name) ? { ...columns.get(name), dateOnly: kinds.get(name).behavior === 'DateOnly' } : { ...columns.get(name), unread: reason || 'the environment does not say which kind of date it holds' });
+  }
+
   async function valuesOf(rule) {
     const table = lower(rule.entity);
     const names = (spec.businessRules || []).filter((r) => r && lower(r.entity) === table).flatMap(ruleLiterals).map(({ node }) => lower(node.field));
@@ -91,6 +104,7 @@ function createRuleTyper({ spec, client, warn = () => {}, madeThisRun = () => fa
     });
     const live = named.length ? await optionsOf(table) : null;
     const seen = new Map(columns);
+    await withDateKinds(rule, table, seen, known);
     for (const { node } of ruleLiterals(rule)) if (!known.has(lower(node.field))) seen.set(lower(node.field), { type: null, ...columns.get(lower(node.field)), unread: why || 'the environment does not name its type' });
     for (const { node } of named) {
       const column = lower(node.field);
@@ -98,9 +112,9 @@ function createRuleTyper({ spec, client, warn = () => {}, madeThisRun = () => fa
     }
     // What the spec alone shows was said by the spec check; only what the environment adds is said here.
     for (const { node, what, operator } of ruleLiterals(rule)) {
-      const noteBy = (map) => literalFor(node, map.get(lower(node.field)), operator).note;
-      const note = noteBy(seen);
-      if (note && note !== noteBy(declared)) sayOnce(`business rule "${rule.name}" on ${table}: ${what}: ${note}`);
+      const by = (map) => literalFor(node, map.get(lower(node.field)), operator);
+      const [{ note, byDay }, before] = [by(seen), by(declared)];
+      if (note && note !== before.note && !(byDay && before.byDay)) sayOnce(`business rule "${rule.name}" on ${table}: ${what}: ${note}`);
     }
     return ruleValues(rule, seen);
   }
