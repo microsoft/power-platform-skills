@@ -667,6 +667,9 @@ for (const [what, live, events, adds] of [
   ['the first and the third in one event', liveEvent('onload', null, ['App.onLoad'], ['Other.second'], ['App.third']), ['App.onLoad', 'App.third'].map((fn) => ({ event: 'onload', library: LIB, function: fn })), 0],
   ['a library written as a reference', liveEvent('onload', null, ['App.onLoad', `$webresource:${LIB}`]), [{ event: 'onload', library: LIB, function: 'App.onLoad' }], 0],
   ['the same function in another case', liveEvent('onload', null, ['app.onload']), [{ event: 'onload', library: LIB, function: 'App.onLoad' }], 1],
+  ['the same function on load, asked for on save and for a column too', liveEvent('onload', null, ['App.recalculate']), [...['onload', 'onsave'].map((event) => ({ event, library: LIB, function: 'App.recalculate' })), RECALCULATE[0]], 2],
+  ['a function of the same name from another library', liveEvent('onload', null, ['App.onLoad', 'new_otherlib.js']), ['new_otherlib.js', LIB].map((library) => ({ event: 'onload', library, function: 'App.onLoad' })), 1],
+  ['one that is switched off', CODE.replace('enabled="true"', 'enabled="false"') + AREA, RECALCULATE, 0],
 ]) {
   test(`rebuild writes: an existing form with ${what} gains ${adds || 'no'} event handler${adds === 1 ? '' : 's'}, once`, async () => {
     const s = scenario();
@@ -682,8 +685,8 @@ for (const [what, live, events, adds] of [
     assert.equal(handlers() - before, adds);
     assert.equal(first.writes['PATCH systemforms'] || 0, adds ? 1 : 0, JSON.stringify(first.writes));
     for (const ev of events) {
-      const there = [...row.data.formxml.matchAll(/<event ([^>]*)>([\s\S]*?)<\/event>/g)].filter(([, attributes, inside]) => attributes.includes(`name="${ev.event}"`) && (!ev.attribute || attributes.toLowerCase().includes(`attribute="${ev.attribute}"`)) && inside.includes(`functionName="${ev.function}"`));
-      assert.equal(there.length, 1, `${ev.event} ${ev.attribute || ''} ${ev.function} is there once`);
+      const there = [...row.data.formxml.matchAll(/<event ([^>]*)>([\s\S]*?)<\/event>/g)].filter(([, attributes, inside]) => attributes.includes(`name="${ev.event}"`) && (!ev.attribute || attributes.toLowerCase().includes(`attribute="${ev.attribute}"`)) && inside.includes(`functionName="${ev.function}"`) && inside.includes(`${ev.library}"`));
+      assert.equal(there.length, 1, `${ev.event} ${ev.attribute || ''} ${ev.function} ${ev.library} is there once`);
     }
 
     assert.deepEqual((await s.build(spec)).writes, { 'POST PublishXml': 1 }, 'a second rebuild changes nothing');

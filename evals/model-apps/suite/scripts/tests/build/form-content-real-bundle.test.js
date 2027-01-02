@@ -80,10 +80,10 @@ test('verify by itself: each part alone, in each layer, with an automatic layout
     const { org, harness } = world();
     const { result } = await harness.build(spec);
     assert.equal(result.verify.ok, true, `${mode}: ${JSON.stringify(result.verify.missing)}`);
-    for (const [what, form, pattern, names] of [
+    for (const [what, form, pattern, names, warns] of [
       ['a sub-grid', 'Project', GRID, /missing: the sub-grid of contoso_task/], ['a quick view', 'Task', QUICK_VIEW, /missing: the quick view on contoso_projectid/],
-      ['one of two onchange handlers', 'Project', ONCHANGE('contoso_budget'), /missing: the onchange handler Project\.sum \(contoso_project\.js\) for contoso_budget/],
-      ...(mode === 'automatic' ? [['a field', 'Project', cellWith('datafieldname="contoso_budget"'), null]] : []),
+      ['one of two onchange handlers', 'Project', ONCHANGE('contoso_budget'), null, /not on the form, so it does not run: the onchange handler Project\.sum \(contoso_project\.js\) for contoso_budget \u2014 a full build adds it/],
+      ...(mode === 'automatic' ? [['a field', 'Project', cellWith('datafieldname="contoso_budget"'), null, /not on the form: the field contoso_budget/]] : []),
     ]) {
       const row = formRow(org, form);
       const kept = { data: row.data.formxml, published: row.published.formxml };
@@ -99,7 +99,8 @@ test('verify by itself: each part alone, in each layer, with an automatic layout
         assert.deepEqual([...new Set(report.missing.map((c) => c.kind))].filter((kind) => kind !== 'job-surface'), ['form-content'], 'one verdict');
       } else {
         assert.equal(report.ok, true);
-        assert.match(said(report).warned.join(), /not on the form: the field contoso_budget/);
+        assert.match(said(report).warned.join('|'), warns);
+        assert.deepEqual({ ...said(report), warned: [] }, NOTHING);
       }
       restore();
 
@@ -144,14 +145,27 @@ test('a sub-grid left out for want of a view: the build ends well; verify by its
   assert.match(formRow(org, 'Task').published.formxml, /<TargetEntityType>contoso_tag</);
 });
 
-test('a second onchange handler an older release never added: verify by itself fails, and the next build adds it', { timeout: 120000 }, async () => {
+test('a second onchange handler an older release never added: verify by itself warns and passes, and the next build adds it', { timeout: 120000 }, async () => {
   const { org, harness } = world();
   const spec = appSpec();
   await harness.build(spec, { verify: false });
-  takeOut(formRow(org, 'Project'), ONCHANGE('contoso_hours_total'));
+  let mark = org.mark();
+  const asked = () => { const n = org.requests.length - mark; mark = org.mark(); return n; };
+  assert.deepEqual(said(await harness.verify(spec)), NOTHING);
+  const healthy = asked();
+  const row = formRow(org, 'Project');
+  const kept = row.published.formxml;
+  row.published.formxml = kept.replace(ONCHANGE('contoso_hours_total'), (found) => found.replace('enabled="true"', 'enabled="false"'));
+  const off = await harness.verify(spec);
+  assert.deepEqual([off.ok, asked() - healthy], [true, 0]);
+  assert.match(said(off).warned.join('|'), /^on the form and switched off, so it does not run: the onchange handler Project\.sum \(contoso_project\.js\) for contoso_hours_total \u2014 a build does not switch it on[^|]*$/);
+  row.published.formxml = kept;
+
+  takeOut(row, ONCHANGE('contoso_hours_total'));
   const before = await harness.verify(spec);
-  assert.equal(before.ok, false);
-  assert.match(said(before).failed.join(), /Project\.sum \(contoso_project\.js\) for contoso_hours_total/);
+  assert.deepEqual([before.ok, before.missing, asked() - healthy], [true, [], 2], 'both layers of that one form are read again');
+  assert.match(said(before).warned.join('|'), /^not on the form, so it does not run: the onchange handler Project\.sum \(contoso_project\.js\) for contoso_hours_total \u2014 a full build adds it$/);
+  assert.equal(content(before)[0].name, 'contoso_project.Project');
   const { result } = await harness.build(spec);
   assert.equal(result.verify.ok, true, JSON.stringify(result.verify.missing));
   assert.deepEqual(said(await harness.verify(spec)), NOTHING);

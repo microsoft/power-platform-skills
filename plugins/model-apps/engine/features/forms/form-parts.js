@@ -36,7 +36,8 @@ const READ = new Set(['form', 'control', 'relationshipname', 'quickforms', 'quic
 const GUID = /^\{?[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\}?$/i;
 const TEXT_OF = new Set(['relationshipname', 'quickforms', 'quickformid']);
 
-// The parts a FormXML document holds: { ok: true, keys, quickViews: Map(lookup -> Set(form ids)) }, or { ok: false, why }. Read with the one strict
+// The parts a FormXML document holds: { ok: true, keys, quickViews: Map(lookup -> Set(form ids)), off }, or { ok: false, why }. `off`: the keys of the
+// handlers that are on it only switched off, `<Handler ... enabled="false" />` (an XML boolean, so "0" too). Read with the one strict
 // reader, so that what stands in a comment or a quoted value is never an element. The body, the header and the footer all count. E.g.
 //   <form>...<cell id="{..}"><control id="new_cost" classid="{..}" datafieldname="new_cost" /></cell>...
 //     <control id="Tasks" classid="{E7A81278-...}"><parameters><RelationshipName>new_ticket_new_task</RelationshipName>...</parameters></control>
@@ -53,6 +54,8 @@ function readFormParts(xml) {
   if (!root || root.name.toLowerCase() !== 'form' || root.path !== '') return { ok: false, why: 'the answer holds no form' };
   const found = [];
   const quickViews = new Map();
+  const running = new Set();
+  const off = new Set();
   const attr = (element, name) => element.attrs[Object.keys(element.attrs).find((key) => key.toLowerCase() === name)];
   let control = null;
   let event = null;
@@ -81,10 +84,15 @@ function readFormParts(xml) {
       for (const { text } of list.ok ? list.elements : []) shows(text);
     } else if (name === 'quickformid' && control && control.fieldName) shows(element.text);
     else if (name === 'event') event = { end: element.end, name: attr(element, 'name'), attribute: attr(element, 'attribute') };
-    else if (name === 'handler' && event) found.push(KEY.handler(eventHandlerKey({ event: event.name, attribute: event.attribute, function: attr(element, 'functionname'), library: attr(element, 'libraryname') })));
+    else if (name === 'handler' && event) {
+      const key = KEY.handler(eventHandlerKey({ event: event.name, attribute: event.attribute, function: attr(element, 'functionname'), library: attr(element, 'libraryname') }));
+      found.push(key);
+      (/^\s*(?:false|0)\s*$/i.test(attr(element, 'enabled') || '') ? off : running).add(key);
+    }
   }
   close();
-  return { ok: true, keys: new Set(found), quickViews };
+  for (const key of running) off.delete(key); // one that stands there twice runs if either does
+  return { ok: true, keys: new Set(found), quickViews, off };
 }
 
 // The fields the build places on a form with an automatic layout: the compiler's own list, so what it leaves out on purpose is not asked for. None for a
@@ -110,7 +118,7 @@ function partsOfSpec(spec, form) {
   for (const qv of form.quickViews || []) if (qv && qv.lookup && qv.targetEntity && qv.form) out.push({ key: KEY.quickView(qv.lookup), what: `the quick view on ${lc(qv.lookup)}`, named: true, quickView: qv });
   for (const ev of form.events || []) {
     if (!ev || !EVENTS.has(ev.event) || !ev.library || !ev.function) continue;
-    out.push({ key: KEY.handler(eventHandlerKey(ev)), what: `the ${ev.event} handler ${ev.function} (${ev.library})${ev.event === 'onchange' ? ` for ${lc(ev.attribute)}` : ''}`, named: true });
+    out.push({ key: KEY.handler(eventHandlerKey(ev)), what: `the ${ev.event} handler ${ev.function} (${ev.library})${ev.event === 'onchange' ? ` for ${lc(ev.attribute)}` : ''}`, named: true, handler: ev });
   }
   if (!(form.tabs || []).length) for (const column of automaticFields(spec, form)) out.push({ key: KEY.field(column), what: `the field ${column}`, named: false, field: column });
   const seen = new Set();

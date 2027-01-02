@@ -73,7 +73,7 @@ test('a form that has all of it: nothing is said and nothing more is asked', asy
 });
 
 for (const [part, xml] of Object.entries(without)) {
-  const kind = part === 'field' ? 'warned' : 'failed';
+  const kind = part === 'field' || part === 'handler' ? 'warned' : 'failed';
   test(`${part}: in neither layer it is ${kind}; in one of them it never fails`, async () => {
     const gone = await judge({ first: xml });
     only(gone, kind, NAMES[part]);
@@ -133,7 +133,7 @@ test('one text written in two ways is one part: a character reference, a CDATA s
 
 test('a library is the same in any case, a function is not', async () => {
   silent(await judge({ first: WHOLE.replace(/new_lib\.js/g, 'New_LIB.js') }));
-  only(await judge({ first: WHOLE.replace(/App\.sum/g, 'App.Sum') }), 'failed', /App\.sum .* for new_price; .* for new_count/);
+  only(await judge({ first: WHOLE.replace(/App\.sum/g, 'App.Sum') }), 'warned', /^not on the form, so they do not run: the onchange handler App\.sum \(new_lib\.js\) for new_price; .* for new_count \u2014 a full build adds them$/);
 });
 
 test('a part is what it is by its own structure, wherever it stands', async () => {
@@ -153,8 +153,32 @@ test('a handler belongs to the event it stands in, not to the one beside it', ()
   assert.deepEqual(keys(`${event('onload', null)}<Handler functionName="App.lost" libraryName="${LIB}" />`), [], 'one that stands in no event is none');
 });
 
-test('what a designer chose is not missing: a handler switched off, a grid with another view, a part that nobody asked for', async () => {
-  silent(await judge({ first: WHOLE.replace(/enabled="true"/g, 'enabled="false"').replace('<TargetEntityType>', '<ViewId>{9}</ViewId><TargetEntityType>') }));
+test('a handler no form has is a warning for verify alone, and fails the build that sent it', async () => {
+  only(await judge({ first: without.handler }), 'warned', /^not on the form, so it does not run: the onchange handler App\.sum \(new_lib\.js\) for new_count \u2014 a full build adds it$/);
+  only(await judge({ first: without.handler, inline: true, writes: writesFor() }), 'failed', NAMES.handler);
+  const both = await judge({ first: xmlOf({ grid: '', events: '' }) });
+  assert.match(both.failed.join('|'), /^missing: the sub-grid of new_task \u2014[^|]*$/);
+  assert.match(both.warned.join('|'), /^not on the form, so they do not run: [^|]*for new_price; [^|]*for new_count[^|]*$/);
+});
+
+test('a handler the spec has running and the form has switched off is said by verify alone, from the answer it has', async () => {
+  const off = (text, n = 1) => { let left = n; return text.replace(/enabled="true"/g, (found) => (left-- > 0 ? 'enabled="false"' : found)); };
+  const one = await judge({ first: off(WHOLE) });
+  only(one, 'warned', /^on the form and switched off, so it does not run: the onchange handler App\.sum \(new_lib\.js\) for new_price \u2014 a build does not switch it on: .* if it is meant to be off$/);
+  assert.deepEqual(one.asked, []);
+  only(await judge({ first: off(WHOLE, 2) }), 'warned', /so they do not run: .* for new_price; .* for new_count \u2014 a build does not switch them on/);
+  only(await judge({ first: WHOLE.replace('enabled="true"', 'enabled="0"') }), 'warned', /switched off/);
+  silent(await judge({ first: WHOLE.replace(/enabled="true" /g, '') }));
+  silent(await judge({ first: off(WHOLE), inline: true, writes: writesFor() }));
+  silent(await judge({ first: WHOLE, saved: off(WHOLE, 2) })); // what users have is the published one
+  const events = ['new_price', 'new_count'].map((attribute) => ({ event: 'onchange', attribute, library: LIB, function: 'App.sum', enabled: attribute !== 'new_price' }));
+  silent(await judge({ first: off(WHOLE), form: { events } }));
+  silent(await judge({ first: xmlOf({ events: EVENTS + off(event('onchange', 'new_price', 'App.sum')) }) })); // it stands there twice, once switched on
+  silent(await judge({ first: xmlOf({ events: EVENTS + off(event('onload', null, 'Their.start')) }) }));
+});
+
+test('what a designer chose is not missing: a grid with another view, a part that nobody asked for', async () => {
+  silent(await judge({ first: WHOLE.replace('<TargetEntityType>', '<ViewId>{9}</ViewId><TargetEntityType>') }));
   silent(await judge({ first: xmlOf({ extra: field('new_other'), events: EVENTS + event('onload', null, 'Their.start') }) }));
 });
 
