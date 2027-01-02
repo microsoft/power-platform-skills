@@ -17,7 +17,8 @@ can be enabled.
 | `app.teardown.plan` | yes | on | off | the engine, over the host's per-call ports |
 | `app.teardown` | yes | on | off | the engine, over the host's environment and journal ports (the command line's `scripts/teardown-model-app.js --apply`) |
 | `app.build` | under `local` yes; under `hosting` **no — policy only** | on | later | under `local`, the engine over the host's files and environment ports (the command line's `scripts/build-model-app.js --apply`); under `hosting`, nothing: a call is refused `OPERATION_NOT_CALLABLE` |
-| `data.plan`, `data.add` | yes | on | off | the engine, over the host's per-call ports |
+| `data.plan` | yes | on | on | under `local`, the engine, from the spec alone; under `hosting`, the engine, reading the environment over the host's invocation ports ("The sample-data plan", below) |
+| `data.add` | yes | on | off | the engine, over the host's per-call ports |
 
 The callable names are the operations in `engine/operations/registry.js`. The policy-only names are
 `POLICY_ONLY_OPERATIONS` in `engine/contract/request-policy.js` (none today), plus, per profile, the registered
@@ -33,7 +34,7 @@ name is in both lists, or in neither. For a policy-only name, a profile's cell d
   The refusal has `outcome: 'nothing'` and `retry: false`, and its details are
   `{ operation, profile, cell }`. A name the policy does not know is still `UNKNOWN_OPERATION`.
 
-So a hosted engine today validates, lints and renders, and nothing else. Every other hosting cell is
+So a hosted engine today validates, lints and renders a spec, and plans its sample data; nothing else. Every other hosting cell is
 `later` or `off`, the general Web API request (`dataverse.request`) and the reads included. The read-only
 Web API request (`dataverse.read`: one GET, sent once, of a target the model-app download reads, never a
 `$batch`, under the bound environment) is `later`, and the two App Spec facets that put a maker's code into the
@@ -46,7 +47,7 @@ has this tag), `[admin]` (an administrator's task), `[pro-dev]` (a developer's t
 built into). `engine/policy.js` refuses to load a profile in which such a reason has no tag; a rule's reason
 says why the rule is on and carries none. `engine/tests/hosted-scope.test.js` pins one row per hosting cell;
 `engine/tests/hosted-boundary.test.js` proves, on the shipped engine and its profiles, that nothing a hosted
-engine admits sends a write, a `$batch` or a staging commit; `scripts/tests/engine-profiles.test.js` holds the
+engine admits sends a write, a `$batch` or a staging commit; `scripts/tests/engine-core/engine-profiles.test.js` holds the
 claims above. The engine also refuses to load a profile whose `name` is not the name it is registered under
 (`engine/profiles/index.js`).
 
@@ -55,17 +56,117 @@ The `hosting` profile turns on seven rules, all `off` under `local`. Two of them
 because who holds a role is the environment administrator's decision; `chartMeasurePrimaryCount` refuses a
 chart whose `measure` is not a count (`HOSTED_CHART_MEASURE_UNSUPPORTED`), because a chart's series is its
 table's primary key. Rules are checked for every operation that carries an App Spec, apart from the three
-authoring ones (validate, lint, render); under `hosting` every such operation is `later` or `off`, so today
-neither of the two fires on any operation a hosted engine admits. A refusal names the App Spec section and
+authoring ones (validate, lint, render); under `hosting` the sample-data plan is the one that is on, and the early
+check below lists what they refuse. A refusal names the App Spec section and
 index it is about (`personas`, `fieldSecurityProfiles` or `charts`), and the safe projection a hosted caller
 receives keeps that section.
+
+## The early check: what this host cannot build, before there is a plan
+
+Under a profile that refuses part of an App Spec, the answer of `spec.validate`, `spec.lint` and `spec.render`
+has one more field, `unsupported`: everything in the spec that a build would be refused for, in one list. It is
+`[]` when a build would be refused for nothing, and absent under `local`, which refuses nothing. Each item is:
+
+| Field | What it is |
+|---|---|
+| `kind`, `id` | `feature` and the App Spec feature; `rule` and the rule (`enabledKinds` for a kind the server has not enabled); or `shape` and what is wrong with a part the rules cannot read |
+| `code`, `message` | the code and the words a build is refused with; the message says why |
+| `path`, `item` | where it is in the App Spec as it was given (`["dashboards", 0]`), and the name the spec gives it, when it has one |
+| `count` | how many places the item stands for: 1, unless more than 100 places in one section have the same item, which is then given once, at that section, with the options they share |
+| `options` | what the author can do, as `{ action, text }`: `remove`, `change` (another way this host builds) or `local` (build the app with the local skill) |
+
+- **It decides nothing of its own.** `engine/contract/unsupported-items.js` lists the refusals of `judgeSpec`
+  (`engine/contract/request-policy.js`), the same judgement a plan or a build is refused by, so the two cannot
+  disagree, and a new feature or rule is listed as soon as a profile refuses it.
+  `engine/tests/unsupported-items.test.js` holds them together for every feature, rule and kind.
+- **It is not part of the verdict.** `ok`, `errors` and `warnings` say whether the spec is valid, as they do
+  under `local`. A host that offers a plan or a build looks at `unsupported` as well.
+- **It takes nothing out of the spec**, and one entry can be listed more than once, for different reasons: a
+  dashboard with `reconcile: "declared"` is both a dashboard and a managed one. Group by `path` to show them together.
+- **Each option holds.** Doing what a `remove` or a `change` says takes that refusal away and brings no other, and
+  `local` is left out where the command line would stop at the same part (two sample rows with one name, a sum in a
+  managed chart). The same test file carries out every option.
+- **Pass `enabledKinds`** to these operations as to a build, so that the list knows what this server enabled.
+- A spec whose form view cannot be drawn is still refused `SPEC_INVALID`, with no list; `spec.validate` gives both.
+
+`spec.render` also takes `envLabel` on a hosted engine (doc view only, never beside `envUrl`): the environment
+to name in the design document, in the words `envUrl` gives it. It is text: no port, token or service is read for it.
+
+## The sample-data plan
+
+A hosted `data.plan` answers what adding the spec's sample rows would do in the environment now, by the sample-data step ALONE, as
+`data.add` runs it: no table, column or status reason is made first, as a whole build would. It is the same name as the
+command line's and another operation: `engine/operations/catalog/data.plan.json` names a `hostedModule`, the file a hosted
+engine runs, describes and loads under that name in place of the command line's. Only the public entry, `engine/index.js`, names
+the list of such files (`engine/hosted-operations.js`), so the command line cannot load one. The command line's `data.plan` counts the rows
+of a spec, asks the environment nothing, and is unchanged.
+
+- **Input:** `{ spec }`, the rows in it. The request policy decides on that spec as for a plan or a build, `enabledKinds` included, so
+  every table's rows have a key and are at most 200. The invocation is the one every native operation takes (`ports`, `target`,
+  `deadlineMs`, `maxResponseBytes`, and `app`: the app the host opened the plan for, which the spec must name). `describe()` lists it, marked
+  `native`, for a host that gave the engine a URL parser and the plugin version; the ports come with each call, and a call without one
+  is refused by its name before anything is read.
+- **Reads only, and only of what it plans.** It is handed a read session and nothing else, and `engine/transport/data-plan-reads.js` admits
+  exactly the reads it makes: the app's solution, the definitions of the tables the spec has sample rows for, and their sample rows,
+  looked up by the key. The last is admitted only for an entity set and id column that this session was told by a definition read of
+  one of those tables. A table takes about a dozen GETs. A plan makes at most 1000, and at most 20 for one table.
+- **It agrees with the step.** The key, the rows as they are sent, their parents and the lookup of the rows there are the sample-data step's own
+  functions (`engine/build/live-data-plan.js` says which). `scripts/tests/build/data-plan-live.test.js` plans, runs `data.add` on the
+  same environment, and holds what it did to the plan: the same inserts, none, or a stop.
+
+| `status` | What it means | `approval` |
+|---|---|---|
+| `ready` | everything was decided and at least one row is missing | yes |
+| `nothing` | every row is there | no |
+| `stops` | the step would stop, for certain: a table's `stops` says at what (below) | no |
+| `undecided` | something could not be decided, whatever else is known | no |
+
+Each of `tables` has `exists`, `owner` (`app`: the spec makes it and the app's solution holds it, unmanaged; else `other`), `key`, and its
+`rows` by position, each `present`, `missing` or `undecided`. A row is `missing` only when the environment answered the whole
+lookup and its option values stand. What would stop the step is in the table's `stops`:
+
+| `stops` | |
+|---|---|
+| `table-missing` | the table is not there |
+| `column-not-secured` | a column the spec secures is there, and not secured |
+| `rows-refused` | two rows are one under the key, two rows state one id and it is needed for both (one that is there under another id does not need it), their parents go in a circle, or a row refers to a row of a table the step comes to later (two tables that refer to each other), which has no id yet |
+| `status-reason` | a row has a `statusReason`. The step takes a reason's value from the run that made the reason, and alone it has none. It stops at the table even when every row is there |
+
+What is not decided is in its `undecided`, as `{ what, why }`:
+
+| `what` | What is then not known |
+|---|---|
+| `table` | whether it exists, and so everything of it |
+| `owner` | whose table it is; its rows are still answered |
+| `key` | which column its rows are found by, and so its rows |
+| `columns` | whether the columns the spec secures are secured |
+| `rows` | which of its rows are there |
+| `values` | whether the option values of the rows not there stand; those there are still `present` |
+
+| `why` | |
+|---|---|
+| `forbidden`, `failed` | the read was answered 401 or 403; or failed in another way |
+| `partial` | the answer was not the whole one, or not one the step could match. A next-page link that is not the same lookup, or was followed before, is one: it is not followed. So is a list with fewer rows than it says there are, and a row whose id is all zeros, at which the step would stop. So is a list of columns with an entry that names no column, a column listed twice, or an option without its number or label: the column a row sends a value for may be that one |
+| `limit` | it would take more reads than a plan makes |
+| `ambiguous` | two rows there could be the one sample row: the step stops at it too |
+| `value` | an option value the live table does not have, or has under another option's label, or that is not of the live column's kind (one number for a choice, a list for a multi-select); or a bind the row writes in another case than the spec writes its lookup |
+| `no-key`, `refused` | nothing says how a row is found; the step refuses the table's rows |
+
+**`approval` is what an approval is bound to, whole:** the environment, app and solution; for each table its id, entity set, owner and key, and the
+option values its rows use with their live labels; for each row its key, and either the id it was found under or the values and
+parents that would be sent. The engine does not sign it, and it does not name the maker. The host adds its own identity and
+expiry, and plans again before it writes: a row added in between is then `present`, and the approval no longer matches.
+
+An option renamed in the environment still stands when nothing there says its number is another option's, as in a view filter
+(`engine/features/tables/filter-labels.js`); `approval` then has its live label for the maker to see. The plan does not check
+that every other column a row fills exists, nor that the account may create rows.
 
 ## Ports are inert declarations
 
 A host hands the engine its ports as objects whose members are the host's functions. Reading a port, or
 one of its members, is a declaration: it must run no host code and have no effect. Only a call does
 something. `engine/tests/refusal-before-send.test.js` proves this for the memory host's ports, and
-`scripts/tests/refusal-before-send.test.js` for the Node host's: reading every member leaves an empty
+`scripts/tests/build/refusal-before-send.test.js` for the Node host's: reading every member leaves an empty
 effect log.
 
 The engine does not rely on it to say what a failed run changed, because it cannot check it: a getter or
@@ -156,7 +257,7 @@ inventoried; the runner and the inventory writer know that exact mark as the lim
 |---|---|
 | One hand-over | one answer; one live warning; one telling call with all its arguments. 1. the engine's rule on each piece as the run gave it; 2. the host's own redactor, `redact(text, tokens)`, when it handed one — once for each text and member name of a piece, never twice; 3. the same rule once more over the whole hand-over, with the tokens the run knows at that moment, so a token obtained while the redactor was asked about a later piece is taken out of an earlier one. The last reading is the first one's function: there is no second, different reader |
 | For a token the run obtained | one of 16 characters or more: whole (also folded onto lines, or with an escape in it), each of its parts of 24 characters or more, and each spelling of 24 characters or more that `engine/contract/token-spellings.js` names (base64, percent-encoded, HTML). A shorter value is not a token to the engine, and the base64 of a token shorter than 18 characters is not among the spellings. `<token>` stands in its place |
-| For a credential the run was never told about | by its shape (`engine/contract/token-shapes.js`: a JWT, an `Authorization` header, a connection string's secret field, a form's or a URL's secret parameter, a credential in its issuer's own format — Entra, Azure, npm, GitHub, a URL's password — and a long opaque run after the name of an OAuth credential, `client_secret=<run>` or a member `accessToken`; in an error, a warning, an event and a member of a result that says why something failed (`reason`, `unverified`), any value assigned to such a name: `client_secret=hunter2`), whether or not the run obtained a token. What is promised is that recognised shapes and guaranteed token spellings are masked — not that no clear text remains. The rule reads a grammar, not a secret: `Password=not-set` is taken out too, and a shape's value that begins with `<` is left as it is (a placeholder, another tool's stand-in, the rule's own `<token>` — and whatever follows it up to the value's end). A token the run obtained is taken out after a `<` as anywhere |
+| For a credential the run was never told about | by its shape (`engine/contract/token-shapes.js`: a JWT, an `Authorization` header, a connection string's secret field, a form's or a URL's secret parameter, a credential in its issuer's own format — Entra, Azure, npm, GitHub, a URL's password — and a long opaque run after the name of an OAuth credential, `client_secret=<run>` or a member `accessToken`; in an error, a warning, an event and a member of a result that says why something failed (`reason`, `unverified`), any value assigned to such a name, `client_secret=hunter2`, and a generated one after `password` or `api-key`), whether or not the run obtained a token. What is promised is that recognised shapes and guaranteed token spellings are masked — not that no clear text remains. The rule reads a grammar, not a secret: `Password=not-set` is taken out too, and a shape's value that begins with `<` is left as it is (a placeholder, another tool's stand-in, the rule's own `<token>` — and whatever follows it up to the value's end). A token the run obtained is taken out after a `<` as anywhere |
 | A diagnostic object | a warning, an error or an event is read as its text would be: a member NAMED as a credential (`access_token`, `password`, `Authorization`, `AccountKey`, …) is taken out whatever its value, an Error there like any other, before the redactor is asked |
 | What is handed back | the copy that was read: an Error becomes a plain object without its stack, a member that is not enumerable is left out. A thrown cause is read once the run has obtained a token, and not handed over before that — the engine does not look into what a host threw unless it always did, but for one look at its own data member `code` (see A failure's code) |
 | A failure's code | where the cause is not handed over, `error.cause` is `{ code }` when the failure's code is one of the engine's listed codes: ONE guarded look, at the hand-over, at the failure's OWN DATA member `code` — no getter is run, nothing inherited counts, nothing is coerced, and a trap that throws means no code — finds a string on the closed list (`FAILURE_CODES`, `engine/support/refusal.js`; generated by `scripts/tests/helpers/failure-codes.js`: the build's refusals, a data fix's (`DATA_FIX_*`), the build halts' literal codes, a create stop (`create-*`), the Power Apps client's (`POWER_APPS_*`), a promotion plan's input, and `PORT_MISSING`). What is carried is the list's own string, and it is read like any other text that leaves the engine: a listed code that is a token the run knows is handed over as `<token>`, and a full rejection then says `RUN_FAILED`. What this gives up: a carried code no longer means that the engine itself selected it — a host's or a maker's object that spells a listed code is carried too — and a code deleted or replaced on the failure before the hand-over changes the answer. Not carried: any other code — the SDK's, a host's, the codes of the engine's other error classes (a command-state error, an inflate or zip-read error, a configuration or caption refusal, …) and any code not on the list; those reach an embedding host only once the run has obtained a token. The command-line behavior is unchanged. |
@@ -175,10 +276,10 @@ itself as the cause, of a run that obtained none. A command line's process guard
 (`scripts/host/output-redaction.js`), and its commands use what a run answers before anything is written — the download
 opens its read again for the app name a refusal names — so a second reading in the engine would change requests, exit
 codes and bytes. The public entry, the operation descriptors and the hosted bundle have no way to that reading: the
-factory's fourth argument is passed by that one module, which `scripts/tests/architecture-engine-layers.test.js` names.
+factory's fourth argument is passed by that one module, which `scripts/tests/architecture/architecture-engine-layers.test.js` names.
 
 `engine/tests/redaction-engine-rule.test.js` holds the first reading, under Node and through the bundled engine in a realm
-that has only the language; `engine/tests/redaction-scope.test.js` and `scripts/tests/bearer-echo-stand-in.test.js` the
+that has only the language; `engine/tests/redaction-scope.test.js` and `scripts/tests/cli/bearer-echo-stand-in.test.js` the
 second.
 
 ## Before a host enables writes

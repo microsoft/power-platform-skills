@@ -16,7 +16,7 @@
 
 const API_ROOT = /^\/api\/data\/v9\.\d+$/;
 const NEVER_IN_PATH = /[%\\\s#]/;
-const SET_NAME = /^[A-Za-z]+$/;
+const SET_NAME = /^[A-Za-z][A-Za-z0-9_]*$/; // which of these is folded is the caller's list (`folds`)
 
 /** The parts of `url` a collection is compared by, or null when it is not a URL under the API root of `origin`. */
 function collectionOf(url, origin) {

@@ -67,7 +67,7 @@ const { isDeclaredForm, formLayoutKey } = require('./form-layout-reconcile.js');
 const { validateConfiguration } = require('./configuration-artifacts.js');
 const { validateAppTheme } = require('./app-theme.js');
 const { validateCommandStates } = require('./command-state-contract.js');
-const { validateDeclaredRule, ruleKey } = require('./rule-settlement.js');
+const { validateDeclaredRule, ruleKey, ruleValueNotes } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
 const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, reportSampleRowKey, sampleRowKeyFinding, sentKeyValue, textKeyColumns, sampleKeyAsk } = require('./sample-row-key.js');
@@ -688,18 +688,10 @@ const BUSINESS_RULE_BOOLEAN_ACTIONS = new Set(['SetVisibility', 'LockUnlock', 'S
 // in the App Spec because `valueType` in the SDK means something else (Value vs Field vs Lookup),
 // and only `Value` is supported - so exposing that name would invite a distinction authors cannot use.
 //
-// This list has NO counterpart in the bundle any more, and nothing pins it. It used to mirror the
-// XAML compiler's literal-type map, which this SDK uptake deleted along with the compiler.
-//
-// MEASURED against the replacement JSON path: `dataType` is IGNORED. Across all ten tokens below -
-// and a made-up one - on both the condition path and the SetFieldValue action path, the serializer
-// emits WorkflowAttributeType String ("14") every time:
-//   let r = valueType==='Lookup' ? ... : valueType==='Clear' ? (valueWorkflowType ?? String)
-//                                    : WorkflowAttributeType.String
-// So this is a curated closed set kept for two reasons only: it catches a typo at the spec gate, and
-// it keeps the surface forward-compatible if the SDK starts honouring the field. Do NOT add a token
-// on the assumption a test will validate it against the SDK - no such test can exist while there is
-// nothing to validate against. `business-rules.test.js` instead pins the measured no-op.
+// A curated closed set, so a typo is caught here. It is needed only for a column the spec lists without
+// its type: where the spec declares the type, the value takes it (rule-settlement.js ruleValues) and a `dataType`
+// that says something else is a warning. The SDK honours the type on a condition and types every action
+// value as String; `business-rules.test.js` pins both.
 const BUSINESS_RULE_DATA_TYPES = ['String', 'Memo', 'Picklist', 'State', 'Status', 'Boolean', 'Integer', 'Double', 'Decimal', 'Money'];
 // Only entity scope is supported. A form-scoped rule needs `processtriggerscope 1` plus a form id,
 // which cannot be resolved before the forms phase has run.
@@ -2823,7 +2815,8 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // Where a sample-data key problem goes (sampleRowKey; the sampleData gate below; no key at all is always a warning), by the same arrangement: every profile that builds or plans a build keeps it an error, while a release before the
   // check accepted and built such a spec - so the structural profile and read-only verification (`sampleDataKeys: 'warn'`) take it as a
   // warning in the same words. Those two refuse a repeated value only where 2.30.0 did (sample-row-key.js repeatsOlderKey): what it accepted may be deployed.
-  const sampleDataKeyFindings = profile === 'structural' || opts.sampleDataKeys === 'warn' ? warnings : errors;
+  // A plan made with the structural profile that adds the rows says so (`sampleDataLoaded`), and is held to them as the build is.
+  const sampleDataKeyFindings = (profile === 'structural' && opts.sampleDataLoaded !== true) || opts.sampleDataKeys === 'warn' ? warnings : errors;
   // Where a granted table that is no table logical name goes, by the same arrangement: a build refuses it, but 2.30.0 accepted it and stopped only at its security
   // phase, after it had made the tables and the app - so the structural profile and read-only verification (`grantTables: 'warn'`) take it as a warning.
   const grantTableFindings = profile === 'structural' || opts.grantTables === 'warn' ? warnings : errors;
@@ -3701,6 +3694,8 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       }
     }
 
+    for (const note of ruleValueNotes(spec, r)) warnings.push(`${label}: ${note}`);
+
     if (!Array.isArray(r.actions) || !r.actions.length) {
       errors.push(`${label}: actions[] is required (a rule that does nothing is not worth deploying)`);
     }
@@ -4422,6 +4417,10 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         if (ent && !opts.deferSampleRowKeys && v.every(isRow)) {
           const { problem } = (stockCopy ? sampleRowKeyResolvedOnce : sampleRowKeyResolved)(ent, v, spec);
           if (problem) reportSampleRowKey({ entity: ent, table: k, rows: v, problem, errors, warnings, keyFindings: sampleDataKeyFindings, notLoaded: opts.sampleDataNotLoaded === true, resolved: () => sampleRowsResolved(ent, v, spec) });
+        }
+        // A value no column of its type takes: like the keys, not asked of a run that has not yet decided whether it adds the rows.
+        if (ent && v.length && !opts.deferSampleRowKeys) {
+          require('./sample-row-values.js').reportSampleRowValues({ spec, entity: ent, table: k, rows: v, errors, warnings, refuse: sampleDataKeyFindings === errors, notLoaded: opts.sampleDataNotLoaded === true });
         }
         const tokensOf = stockCopy ? choiceTokenChecker(spec, ent) : null;
         for (const rec of v) {

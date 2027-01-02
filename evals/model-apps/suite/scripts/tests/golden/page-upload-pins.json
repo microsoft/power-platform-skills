@@ -6094,10 +6094,10 @@
      "added": 1,
      "removed": 179
     },
-    "error": "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (1 lines added, 179 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. Merge it, or pass --overwrite-deployed to replace the deployed page deliberately."
+    "error": "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (1 lines added, 179 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. To keep it, review the page and publish it in Maker. To replace the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added."
    },
    "stderr": [
-    "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (1 lines added, 179 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. Merge it, or pass --overwrite-deployed to replace the deployed page deliberately."
+    "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (1 lines added, 179 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. To keep it, review the page and publish it in Maker. To replace the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added."
    ],
    "trace": [
     [
@@ -6472,6 +6472,20 @@
      "page.tsx.deployed.tsx"
     ],
     [
+     "call",
+     "host/genpage-base.js:pageHash",
+     "run+52",
+     "module",
+     1
+    ],
+    [
+     "call",
+     "host/genpage-base.js:pageHash",
+     "run+53",
+     "module",
+     1
+    ],
+    [
      "file",
      "fs:readFileSync",
      "run",
@@ -6560,13 +6574,13 @@
        "added": 1,
        "removed": 179
       },
-      "error": "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (1 lines added, 179 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. Merge it, or pass --overwrite-deployed to replace the deployed page deliberately."
+      "error": "the deployed page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb has changed since the base marker was recorded (1 lines added, 179 removed versus page.tsx) — refusing to update, because this upload would discard those edits. A copy of the deployed page is at page.tsx.deployed.tsx. To keep it, review the page and publish it in Maker. To replace the deployed page deliberately, or once you have merged its change into your code file, run this command again with --overwrite-deployed added."
      }
     ],
     [
      "call",
      "host/output-redaction.js:makeWritesBlocking",
-     "run+61",
+     "run+63",
      "module",
      2
     ]

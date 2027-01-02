@@ -91,6 +91,10 @@ async function verifyDeployment(args, context, environment) {
     // The reader is admitted as this run's own (engine/features/app/app-roles.js roleMembership): a spec with one persona then asks
     // whether that persona's role is on the app's role list, which keeps one id where the whole list kept every one.
     r = await host.verifySpec(spec, roleMembership.admit(verifyReader.createVerifyReader(session.sdk, appUniqueName(spec), { genpage, workspaceDir, commandStateClient: httpClient, isolatedReader: host.isolatedReader(env, { httpClient }) }, readerHost)), { baselineSpec, languageCode, appDir: host.specFolder(specPath), managedManifest });
+    // What is there and to be known about, but no failure of this command: said with its other warnings, on stderr and in the result.
+    const warned = ((r && r.checks) || []).filter((c) => c.warning);
+    for (const c of warned) warn(`${c.kind}: ${c.name} \u2014 ${c.warning}`);
+    if (warned.length) r = { ...r, checks: r.checks.map(({ warning, ...c }) => c) };
     // Only when asked, and before the SDK's workspace is disposed below.
     if (inspect === true) components = await inspectComponents(session.sdk, spec);
   } finally {

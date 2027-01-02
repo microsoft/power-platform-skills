@@ -71,4 +71,30 @@ function scrubBearer(text, headers) {
   return bearer && bearer[1].length >= MIN_SCRUBBED_TOKEN_LENGTH ? scrub(text, bearer[1]) : String(text);
 }
 
-module.exports = { scrub, scrubAnswer, scrubOwnKeys, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, needlesOf, TOKEN_MARKER, MIN_TOKEN_PART_LENGTH };
+// A drawn value: one a generator makes, which changes between small letters, capitals and digits all the time - 8 characters or more, all three, two runs of digits or more, short pieces (`q` `7` `Rt` `2`) - or
+// 32 hexadecimal digits or more. A name, a label and a word with a number in it (`contoso_item2`, `Phase2Review`, `Level3Tier2Admin`) are none: their pieces are words. Random Base64 has pieces of 1.9 characters
+// on average, and of 99 values in 100 no more than 3.2 at 16 characters and 2.7 at 32, so a longer value may have longer pieces, unless it has a sign no such value has, as the `.` of a file's name. (`+`, `/` and `=` are in no piece, and are not counted.)
+function drawn(value) {
+  if (/^[0-9A-Fa-f]{32,}$/.test(value)) return true;
+  const pieces = value.match(/[A-Z]?[a-z]+|[A-Z]+|[0-9]+/g) || [];
+  const [average, longest] = value.length < 16 || /[^A-Za-z0-9+/_~=-]/.test(value) ? [2, 5] : value.length < 24 ? [2.5, 8] : [2.7, 16];
+  return value.length >= 8 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /[0-9][^0-9]+[0-9]/.test(value)
+    && pieces.length * average >= value.replace(/[+/=]/g, '').length && pieces.every((piece) => piece.length <= longest || /[0-9]/.test(piece));
+}
+
+// A value with no white space whose inside, less the signs at both ends, is no expression or list (none of their signs, but those of Base64) and is one a generator or a person makes a key or a password of:
+//   - a run of 8 letters and digits or more with an upper-case letter, a lower-case one and a digit (`+Abc123def==`, and the name `+userPwd2x+`);
+//   - or Base64 of 16 characters or more, whole and padded: `+totVLgQs...==`;
+//   - or what no operand is: a `/`, a doubled quote after a letter or a digit, a run that begins with a digit and goes on with letters, a sign between two letters or digits (`+ab/cd=`, `+3kdbWq=`, `,S3cret!x=`); or, after `+`, a single `=` at the end.
+function keyShaped(value) {
+  if (value.length % 4 === 0 && value.length >= 16 && /^[+/][A-Za-z0-9+/]*={1,2}$/.test(value)) return true;
+  // (Counted from the end, not by a pattern: one would look at a long run of signs again from each of them.)
+  let end = value.length;
+  while (end > 1 && '+.,([{:=?&|<>;\\'.includes(value[end - 1])) end -= 1;
+  const inside = value.slice(1, end);
+  if (/[\s.,;:?&|<>()[\]{}]/.test(inside) || /\s/.test(value) || !/[A-Za-z0-9]/.test(inside)) return false;
+  if (/\/|[A-Za-z0-9][!@#~$%^*][A-Za-z0-9]|[A-Za-z0-9](\\+(?:["']|u002[27]))\1/.test(inside) || (value[0] === '+' && /[^=!<>]=$/.test(value))) return true;
+  return inside.split(/[^A-Za-z0-9]+/).some((run) => /^[0-9]+[A-Za-z]/.test(run) || (run.length >= 8 && /[A-Z]/.test(run) && /[a-z]/.test(run) && /[0-9]/.test(run)));
+}
+
+module.exports = { drawn, keyShaped, scrub, scrubAnswer, scrubOwnKeys, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, needlesOf, TOKEN_MARKER, MIN_TOKEN_PART_LENGTH };

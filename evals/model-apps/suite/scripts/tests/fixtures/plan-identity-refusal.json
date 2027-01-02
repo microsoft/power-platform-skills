@@ -6,2356 +6,2805 @@
    {
     "key": "29",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "30",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "31",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "33",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "34",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "45",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "46",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "162",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "163",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "174",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "175",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "309",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "310",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "321",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "322",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "480",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "481",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "495",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "496",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "627",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "628",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "639",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "640",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "741",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "742",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "753",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "754",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "837",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1021",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "personas must be an array",
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "app.name is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1022",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "personas[0] must be an object",
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "app.name is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)",
+        "persona: persona (the role name) is required and cannot be blank/whitespace-only",
+        "persona \"?\": at least one job (jobs[]) is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1023",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "personas[0].jobs[0] must be an object",
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "app.name is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)",
+        "persona \"P\": a job is missing name",
+        "persona \"P\" job \"?\": privileges[] is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1024",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "personas[0].jobs must be an array",
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "app.name is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)",
+        "persona \"P\": at least one job (jobs[]) is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1025",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "app.name is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)",
+        "persona \"P\" job \"j\": surfaces must be an array of strings",
+        "persona \"P\" job \"j\": privileges[] is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1026",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "pages must be an array",
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "app.name is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1050",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1088",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1232",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "app.name is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1442",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1443",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "chart 'By Status': groupBy 'new_name' is not a Choice column on 'new_customer'"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1444",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "chart 'By Status': groupBy 'new_name' is not a Choice column on 'new_customer'",
+        "view references unknown entity 'NEW_TICKET'"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1445",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "page 'a': source.kind 'tsx' needs a codeFile (path to the .tsx)",
+        "page 'b': source.kind 'tsx' needs a codeFile (path to the .tsx)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1446",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1447",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1448",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1449",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "entities must be an array",
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "app.name is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1450",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "relationships must be an array",
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "app.name is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1451",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "forms must be an array",
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "app.name is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1452",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "entities[0] must be an object",
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "app.name is required",
+        "entity.schemaName is required",
+        "entity undefined: primaryAttribute.schemaName required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1453",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1454",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1455",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1456",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1457",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1458",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1459",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1460",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1461",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1462",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1463",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1464",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1465",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1466",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1467",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1468",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1469",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1470",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1471",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1472",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1473",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1474",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1475",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1476",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1477",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1478",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1479",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1480",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1481",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1482",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1483",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1484",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1485",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1486",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1487",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1488",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1489",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1490",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1491",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1492",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1493",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1494",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1495",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1496",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1497",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1498",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1499",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1500",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1501",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1502",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1503",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1504",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1505",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1506",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1507",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "entity new_ticket: primaryAttribute.schemaName required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1508",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "column new_priority: Choice needs options[] or a globalChoice reference"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1509",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1510",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "form new_customer: subgrid references unknown childEntity 'new_comment'"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1511",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1512",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1513",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "form new_ticket: quickView form 'Customer' must have formType: \"QuickView\""
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1514",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "command 'More' child 'A' on new_ticket: library (web-resource name) is required",
+        "command 'More' child 'A' on new_ticket: function (JS function name) is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1515",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1516",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "sitemap subArea references unknown dashboard 'Ops' (declare it in dashboards[])"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1517",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1518",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "sitemap subArea references unknown page 'Overview' (declare it in pages[])"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1519",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1520",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "sitemap subArea \"Both\" sets multiple targets (entity, url) — pick one"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1521",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "form new_customer: QuickCreate forms can't host sub-grids (Main forms only)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1522",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1523",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "command 'Escalate' on new_ticket: library 'missing.js' is not a declared webResources[] name",
+        "command 'Escalate' on new_ticket: function (JS function name) is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1524",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1525",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "forms[0].tabs[0] must be an object",
+        "app.name is required",
+        "form 'T': tab #1 has no sections — add at least one section with fields, or drop the tab."
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1526",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "dashboard 'Ops': list tile references unknown view 'Missing'"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1527",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1528",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "dashboard 'Ops': id-based chart tile needs entity"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1529",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "dashboard 'Ops': chart tile with visualizationId also needs viewId"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1530",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "dashboard 'Ops': id-based list tile needs entity"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1531",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "dashboard 'Ops': list tile references unknown view 'undefined'"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1532",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "dashboard 'Ops': id-based chart tile with viewId also needs visualizationId"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1533",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "dashboard 'Ops': chart tile references unknown chart 'undefined'",
+        "dashboard 'Ops': chart tile needs a declared view for its data — 'undefined' not found"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1534",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "chart 'By Priority': chartType must be one of Column|Bar|Pie|Line"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1535",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "chart 'By Priority': chartType must be one of Column|Bar|Pie|Line",
+        "dashboard 'Ops': chart tile references unknown chart 'Nope'"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1536",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1537",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "sampleData['new_ticket']: value 'Platnium' for choice column 'new_priority' is not a declared option label"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1538",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "sampleData['new_customer']: value 'Platnium' for choice column 'new_tier' is not a declared option label"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1539",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1540",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "ai.summaries.tables: unknown table 'incident'"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1541",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "ai.summaries.tables: unknown table 'lead'",
+        "ai.summaries.tables: unknown table 'opportunity'"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1542",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1543",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1552",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1553",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "ai.summaries.tables['new_ticket'].columns: unknown column 'new_nonexistent'"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1554",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1557",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1558",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1559",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "form 'Ticket': tab 'Empty' has no sections — add at least one section with fields, or drop the tab."
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1560",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "form 'Ticket': tab 'Empty' has no sections — add at least one section with fields, or drop the tab."
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1561",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "form 'T': tab 'E' has no sections — add at least one section with fields, or drop the tab."
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1562",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'name')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "app.name is required",
+        "form 'T': tab 'E' has no sections — add at least one section with fields, or drop the tab."
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1712",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "an entity with no schemaName: unknown key 'logicalName' (allowed: schemaName, displayName, pluralName, description, primaryAttribute, columns, hasNotes, quickCreate, existing, enrichDefaultViews, vectorIcon, iconDescription, icon, statusReasons, alternateKeys, mainFormOrder, searchEnabled, changeTrackingEnabled, duplicateDetectionEnabled, quickFind)",
+        "entity.schemaName is required",
+        "entity undefined: primaryAttribute.schemaName required",
+        "entity undefined: a column is missing schemaName",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)",
+        "sitemap area \"Main\": unknown key 'title' — did you mean `label`? Areas and groups take `label`; only subAreas take `title` (allowed: label, icon, vectorIcon, iconDescription, groups)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "1714",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "forms[0] must be an object",
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "app.name is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)",
+        "form references unknown entity 'undefined'"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "2030",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "2380",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)",
+        "page 'Supplier Detail': needs a source ({ kind: 'intent' } or { kind: 'tsx', codeFile })",
+        "page 'Overview': needs a source ({ kind: 'intent' } or { kind: 'tsx', codeFile })"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "2576",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "2577",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "2582",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "2583",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required"
+       ]
+      }
+     },
+     "warnings": []
     }
    },
    {
     "key": "2600",
     "envelope": {
-     "ok": false,
+     "ok": true,
      "op": "app.plan",
-     "result": null,
-     "warnings": [],
-     "error": {
-      "code": "OPERATION_FAILED",
-      "message": "Cannot read properties of undefined (reading 'publisherPrefix')",
-      "retry": false,
-      "outcome": "nothing"
-     }
+     "result": {
+      "ok": false,
+      "payload": {
+       "ok": false,
+       "errors": [
+        "solution.uniqueName is required",
+        "solution.publisherPrefix is required",
+        "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)",
+        "page 'Supplier Detail': needs a source ({ kind: 'intent' } or { kind: 'tsx', codeFile })",
+        "page 'supplier-detail': needs a source ({ kind: 'intent' } or { kind: 'tsx', codeFile })"
+       ]
+      }
+     },
+     "warnings": []
     }
    }
   ],
@@ -2365,13 +2814,13 @@
   {
    "key": "29",
    "status": 1,
-   "stdout": "{\"ok\":false,\"op\":\"app.plan\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"OPERATION_FAILED\",\"message\":\"Cannot read properties of undefined (reading 'name')\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+   "stdout": "{\"ok\":true,\"op\":\"app.plan\",\"result\":{\"ok\":false,\"payload\":{\"ok\":false,\"errors\":[\"app.name is required\"]}},\"warnings\":[]}\n",
    "stderr": ""
   },
   {
    "key": "33",
    "status": 1,
-   "stdout": "{\"ok\":false,\"op\":\"app.plan\",\"result\":null,\"warnings\":[],\"error\":{\"code\":\"OPERATION_FAILED\",\"message\":\"Cannot read properties of undefined (reading 'publisherPrefix')\",\"retry\":false,\"outcome\":\"nothing\"}}\n",
+   "stdout": "{\"ok\":true,\"op\":\"app.plan\",\"result\":{\"ok\":false,\"payload\":{\"ok\":false,\"errors\":[\"solution.uniqueName is required\",\"solution.publisherPrefix is required\"]}},\"warnings\":[]}\n",
    "stderr": ""
   }
  ],
