@@ -1278,8 +1278,10 @@ Requires `minimumPluginVersion: "2.21.0"`. A rule without `reconcile` builds exa
 - **Creating.** A new rule is created **Draft** under an id that stays the same for the spec, read back,
   and only then activated (when its `status` is `Active`). The activation carries the version of that
   read, and Dataverse enforces it: if the rule was changed in Maker after the build read it, the build
-  does not activate it and stops. A repeated create of the same rule is answered by Dataverse without a
-  duplicate, so a create whose answer was lost is proved by reading it, never sent twice.
+  does not activate it and stops. A create that got a server error or no answer stops the build. Run the
+  same build again: it reads the rule by its id. If the rule is there, it asks for the approval it names;
+  if not, it sends the same create once more. Dataverse refuses a second create under one id, so there is
+  never a duplicate. Leave the rule's entry as it was until that build is done.
 - **A lost state change.** An activation, or a change to the Draft the spec declares, whose answer was
   lost is never sent again either: while the rule is not in that state, every rerun stops
   `managed-settlement-pending`. Set the rule to that state in Maker yourself (activate it, or set it
@@ -1362,8 +1364,8 @@ Requires `minimumPluginVersion: "2.21.0"`. A flow without `reconcile` builds exa
 - **Creating.** A new flow is created **Draft** with every id, read back, and only then activated
   (when its `status` is `Active`). The activation carries the version of that read, and Dataverse
   enforces it: if the flow was changed in Maker after the build read it, the build does not activate it
-  and stops. A repeated create of the same flow is answered by Dataverse without a duplicate, so a
-  create whose answer was lost is proved by reading it, never sent twice. A lost state change is recovered
+  and stops. A create that got a server error or no answer is taken up by the next build as for a rule
+  (above): read by its id, and sent once more only when it is not there. A lost state change is recovered
   as for a rule (above): set the flow to that state in Maker if it is as declared, then rerun; the state
   change is not sent again, though the flow may still be added to the solution. As for a rule, this does
   not apply to the Draft that starts an opt-in edit.

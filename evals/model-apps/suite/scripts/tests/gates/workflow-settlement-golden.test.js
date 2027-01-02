@@ -13,7 +13,8 @@ const SORTED_TESTS_DIR = require('node:path').resolve(__dirname, '..'); // scrip
 //
 // A changed transcript changes what is sent to a maker's environment, so the record is never regenerated to make this pass: a
 // difference is a behaviour change to explain. (WORKFLOW_SETTLEMENT_GOLDEN_RECORD=1 writes it; it was written before the move, and
-// the later scenarios were added by recording this file against the code before the move, never against the moved code.)
+// the later scenarios were added by recording this file against the code before the move, never against the moved code. Recorded
+// once more for one change: the rerun after a create that never landed reads its id absent and sends the same create again.)
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

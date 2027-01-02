@@ -359,11 +359,25 @@ function attemptProvenUnsent(a, effects) {
  * still definitely-unsent. A body or state effect, or one that may have been dispatched, is never resumed.
  */
 function resumableCreate(group, a, effects) {
+  return unacknowledgedCreate(group, a) && ownedEffects(a, effects).every((x) => x.effect === 'create' && x.state === 'definitely-unsent' && x.dispatchToken === null);
+}
+function unacknowledgedCreate(group, a) {
   if (group || !a || a.baseGeneration !== null) return false;
   const e = a.expected;
   if (!e || e.baseProofSha256 !== null || e.baseObservation !== null) return false;
-  if (a.phase !== 'sending' || a.acknowledgedRoot || a.savedObservation !== null) return false;
-  return ownedEffects(a, effects).every((x) => x.effect === 'create' && x.state === 'definitely-unsent' && x.dispatchToken === null);
+  return a.phase === 'sending' && !a.acknowledgedRoot && a.savedObservation === null;
+}
+
+/**
+ * Is the attempt a create of a new rule or process flow whose one send may or may not have been carried out (a server error,
+ * a lost answer)? A later run that reads its id absent may send the SAME create again: Dataverse honours the id the create
+ * carries and answers a second create of it 412 with no duplicate, so whichever of the two arrives last only fails on the
+ * primary key. Kept apart from resumableCreate, which also means "nothing was carried out" to those who ask it.
+ */
+function doubtfulWorkflowCreate(group, a, effects) {
+  if (!unacknowledgedCreate(group, a) || (a.family !== 'rule' && a.family !== 'bpf')) return false;
+  const own = ownedEffects(a, effects);
+  return own.length === 1 && own[0].effect === 'create' && UNCERTAIN.has(own[0].state);
 }
 
 /**
@@ -483,7 +497,7 @@ module.exports = {
   checkCompletionBytes,
   classifyPersisted,
   attemptProvenUnsent,
-  resumableCreate,
+  resumableCreate, doubtfulWorkflowCreate,
   rootCreateAcknowledged,
   dashboardCreateAcknowledged,
   dashboardCreateResumable,

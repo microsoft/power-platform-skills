@@ -49,7 +49,7 @@ const { MANAGED_BINDINGS_STORE_METHODS } = require('../ports/managed-bindings-st
 const {
   COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES, DECLARATION_MAX_BYTES, CODES, ROW_FAMILIES, ROW_PROOF_SCHEMA, ROOT_KIND, UNCERTAIN, CONSUMER_KEYS, JWT,
   isObj, storeError, invalid, scopeKey, validateDeclaration, declarationChecker, checkCompletionBytes, classifyPersisted,
-  attemptProvenUnsent, resumableCreate, rootCreateAcknowledged, dashboardCreateAcknowledged, dashboardCreateResumable,
+  attemptProvenUnsent, resumableCreate, doubtfulWorkflowCreate, rootCreateAcknowledged, dashboardCreateAcknowledged, dashboardCreateResumable,
   publicationRiskApproval, publicationRemedy, blockedPublication,
 } = require('./binding-facts.js');
 
@@ -1676,7 +1676,7 @@ function createManagedBindings(port) {
        *   'first'     the attempt must still be `prepared`: a second run on the same prepared attempt is refused;
        *   'continue'  the attempt must still prove nothing it sent was carried out (attemptProvenUnsent: a window at zero,
        *               no acknowledgement or saved observation, its effects unsent) and the caller must observe its sends;
-       *   'resume'    the attempt must still be a create no answer acknowledged (resumableCreate) - with a fingerprint observation, also a rule or flow create with no window, the store exactly as read, whose window it opens possibly sent (managed-epoch-hold.js admitUnwindowed); 'reclaim' (managed-activation-reclaim.js): its refused activation, the store exactly as read;
+       *   'resume'    the attempt must still be a create no answer acknowledged (resumableCreate, doubtfulWorkflowCreate) - with a fingerprint observation, also a rule or flow create with no window, the store exactly as read, whose window it opens possibly sent (managed-epoch-hold.js admitUnwindowed); 'reclaim' (managed-activation-reclaim.js): its refused activation, the store exactly as read;
        * otherwise `managed-settlement-pending`, nothing written. Any mark, claimed or not, over a group whose publish may
        * have been sent and is not proved live is `managed-publication-unconfirmed` (carrying blockedPublication's fields), nothing written. 'continue', 'resume' and 'reclaim' move the window to a new epoch, so
        * a dispatch counted under the old one - a run that read the same zero earlier, or a retry of an older run - is
@@ -1724,8 +1724,11 @@ function createManagedBindings(port) {
             if (!(observed === true && dashboardCreateResumable(group, a, env.workflowEffects))) throw storeError(CODES.pending, `${name} attempt is no longer a receipted create that may be sent again; it is not sent again`);
             if (observedNow !== resumeObservation) throw storeError(CODES.conflict, `${name} changed since its root was read absent; it is not sent again in this run`);
           } else if (claim === 'resume') {
-            if (fp) opened = store.epochHold().admitUnwindowed(a, resumableCreate(group, a, env.workflowEffects), { keyed: key !== undefined, observed, observedNow, resumeObservation, fail: (code, why) => storeError(CODES[code], `${name} ${why}`) });
-            if (!resumableCreate(group, a, env.workflowEffects)) throw storeError(CODES.pending, `${name} attempt is no longer a create no answer acknowledged; it is not sent again`);
+            // A rule or flow create that may have landed, read absent by its id since: its effect waits to be sent again. The window keeps the first send counted.
+            const doubtful = doubtfulWorkflowCreate(group, a, env.workflowEffects), again = doubtful || resumableCreate(group, a, env.workflowEffects);
+            if (fp) opened = store.epochHold().admitUnwindowed(a, again, { keyed: key !== undefined, observed, observedNow, resumeObservation, fail: (code, why) => storeError(CODES[code], `${name} ${why}`) });
+            if (!again) throw storeError(CODES.pending, `${name} attempt is no longer a create no answer acknowledged; it is not sent again`);
+            if (doubtful) for (const x of env.workflowEffects) if (x.attemptToken === a.token) Object.assign(x, { state: 'definitely-unsent', dispatchToken: null });
             // A receipted create is resumed only through its fenced branch above.
             if (dashboardCreateAcknowledged(a)) throw storeError(CODES.pending, `${name} create was acknowledged; it is sent again only after a fenced absence read`);
           } else if (claim === 'reclaim') require('./managed-activation-reclaim.js').admitReclaim(group, a, env.workflowEffects, { observed, observedNow, resumeObservation, fail: (code, why) => storeError(CODES[code], `${name} ${why}`) });

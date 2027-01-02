@@ -637,9 +637,9 @@ async function settleRule(hands, input, runFeature = null) {
       if (live.missing) {
         if (failure && answeredRefusal(failure)) {
           throw coded('create-completion-required', `${label}: the create was refused (${failure.message}) and no row is there now. That answer does not prove the `
-            + `create never started, so it is not sent again from this attempt; a later run reads ${id} again`, { cause: failure });
+            + `create never started, so this run does not send it again; the next run reads ${id} and sends the same create once more when it is still not there`, { cause: failure });
         }
-        throw coded(CODES.pending, `${label}: the create of ${id} has not appeared; it is not sent again, and a later run reads the row again`, { cause: failure });
+        throw coded(CODES.pending, `${label}: the create of ${id} has not appeared. This run does not send it again; run the build again: it reads ${id} and sends the same create once more when it is still not there`, { cause: failure });
       }
       if (await statusSent(attemptOf(token).attempt.expected, live.view) === null) {
         // Its id is taken: a create an earlier build sent under it has arrived since, and this one was not carried out. The SDK says so of the service's 412

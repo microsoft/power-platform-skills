@@ -497,7 +497,7 @@ test('an unmanaged shape is refused before any request, and a managed flow chang
   assert.deepEqual(writesSince(wire, drift.from), []);
   assert.equal(wire.row(id).name, 'Renamed by hand');
 });
-test('a create whose answer is lost and that has not appeared stays pending and is never sent again; once a read proves it, only its activation is sent', async () => {
+test('a create whose answer is lost and whose row is then there is never sent again; once approved, only its activation is sent', async () => {
   const wire = createWorkflowWire();
   const dir = makeTempDir('bpf-settle-');
   wire.script((e) => e.method === 'POST' && e.path === 'workflows', { error: 'socket hang up', code: 'ECONNRESET', unapplied: true });
@@ -505,10 +505,6 @@ test('a create whose answer is lost and that has not appeared stays pending and 
   assert.equal(first.error && first.error.code, CODES.pending);
   assert.deepEqual(writeLines(wire, first.from), ['POST workflows']);
   const sent = writesSince(wire, first.from)[0].body;
-
-  const still = await settle(wire, dir, FLOW);
-  assert.equal(still.error && still.error.code, CODES.pending);
-  assert.deepEqual(writesSince(wire, still.from), [], 'an unproved create is not sent again');
 
   // The service carried the create out after all. No answer said so, so binding it needs the adopt approval.
   const id = String(sent.workflowid).toLowerCase();

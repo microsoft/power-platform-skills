@@ -2171,7 +2171,7 @@ for (const fresh of [false, true]) {
   });
 }
 
-test('a declared process flow declared again after retirement keeps its incarnation through a lost create answer: the landed row is bound under it with the approval, the unlanded one is held, never sent under a second id', async () => {
+test('a declared process flow declared again after retirement keeps its incarnation through a lost create answer: the landed row is bound under it with the approval, the unlanded one is sent again under it, never under a second id', async () => {
   await withBpf(true, async () => {
     // Both SDK workspace lifetimes: a new one per build, and the build workspace kept throughout.
     for (const [applied, retainSdk] of [[false, false], [true, false], [false, true], [true, true]]) {
@@ -2183,14 +2183,9 @@ test('a declared process flow declared again after retirement keeps its incarnat
       assert.deepEqual(createdIdsOf(lost), [reborn]);
       assert.equal(storeOf(dir).readGroup('bpf', GROUP).pending.root.id, reborn, 'the attempt holds the incarnation');
       const next = await build(wire, dir, specWith([FLOW]), { ...sdk, ...(applied ? { authorizedAdoption: new Set([APPROVAL]) } : {}) });
-      assert.deepEqual(createdIdsOf(next), [], `applied=${applied}: never sent again`);
-      if (applied) {
-        assert.equal(next.err, undefined, chainText(next.err));
-        assert.equal(storeOf(dir).readGroup('bpf', GROUP).committed.root.id, reborn);
-      } else {
-        assert.match(chainText(next.err), /managed-settlement-pending/);
-        assert.equal(storeOf(dir).readGroup('bpf', GROUP).pending.root.id, reborn, 'still the incarnation, not a new id');
-      }
+      assert.deepEqual(createdIdsOf(next), applied ? [] : [reborn], `applied=${applied}: sent again only where it is not there`);
+      assert.equal(next.err, undefined, chainText(next.err));
+      assert.equal(storeOf(dir).readGroup('bpf', GROUP).committed.root.id, reborn);
       assert.ok(!JSON.stringify([lost.writes, next.writes]).toLowerCase().includes(old.root.id));
     }
   });

@@ -3603,7 +3603,11 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   write is sent) or refused with the
   attempt kept. This guard is **service-backed**: Dataverse honours a client-supplied workflow id, answers a
   repeated create with the same id with 412 and no duplicate, and enforces `If-Match` on a workflow's state
-  and body writes (a stale version gets 412). The default path never edits a rule that already exists: a body
+  and body writes (a stale version gets 412). A rule's or flow's create that no answer settled (a 5xx, a lost answer, a
+  refusal that does not prove it never started) is not sent again by the run that got it; a later run reads the
+  reserved id and, only when it is absent, sends the same create once more under the same attempt
+  (`doubtfulWorkflowCreate`, claimed by `markSending` `'resume'`; the send window keeps the first send counted). A first
+  create that lands late is then the 412 above: its row is read, and bound only with the adoption approval. The default path never edits a rule that already exists: a body
   or state change of one is refused (`workflow-edit-refused`) because conditional edits stay off, and the
   build gives no way to turn them on in this release. A rule found unbound is bound only read-only, with
   `adopt:rule:<table>/<name>` and a declaration naming its whole body (`create-ownership-required`,
