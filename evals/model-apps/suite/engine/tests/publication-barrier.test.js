@@ -4,7 +4,7 @@
 // when a barrier is asked to gate it, that a host port which cannot read a request (a parser or a byte reader that throws or answers
 // no text) halts that request unsent and typed on every path that reads it, and that two barriers, or barriers of two factories,
 // keep nothing in common. The decisions over the stock Node ports are the matrix golden's
-// (scripts/tests/publication-barrier-matrix.test.js).
+// (scripts/tests/gates/publication-barrier-matrix.test.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makePublicationBarriers, READER_FAULTS } = require('../../../../../plugins/model-apps/engine/gates/publication-barrier.js');

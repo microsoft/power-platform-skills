@@ -328,6 +328,9 @@ works through.
   ] }
 ```
 
+- **Which rows show the bar.** Dataverse gives a row its place in a flow only when the row is made while the flow is active. So a build that
+  adds sample rows to a table with an active flow makes the flow first, and those rows show the bar. Rows that were there before don't: in the
+  app, use **Process > Switch process** on the row.
 - **Stages are ordered** (array order) and each needs a unique `name` **and at least one step**; steps
   within a stage need unique names too. `stages[]` is required — a flow with no stage is not a
   process. A stage with no steps is rejected because the SDK substitutes a placeholder step literally

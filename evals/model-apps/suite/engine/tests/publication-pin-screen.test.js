@@ -3,8 +3,8 @@
 // makePublicationPinScreen, engine/gates/withhold-all-batch.js makeWithholdAllBatch), over ports a test hands in: what each takes and
 // refuses before it reads anything, that each screen keeps its own record of what a per-attempt pin let through, and how an
 // address is read when the host's parser answers what Node's never does. The decisions themselves are the goldens'
-// (scripts/tests/publication-pin-screen-golden.test.js, scripts/tests/withhold-all-batch-golden.test.js). The engine's own
-// hostBytes port is held to the port's conformance cases here; Node's in scripts/tests/host-node-conformance.test.js.
+// (scripts/tests/build/publication-pin-screen-golden.test.js, scripts/tests/gates/withhold-all-batch-golden.test.js). The engine's own
+// hostBytes port is held to the port's conformance cases here; Node's in scripts/tests/hosts/host-node-conformance.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makePublicationPinScreen } = require('../../../../../plugins/model-apps/engine/gates/publication-pin-screen.js');
@@ -80,7 +80,7 @@ test('each screen keeps its own record: a token one screen passed is told only b
 });
 
 test('an address the host\'s parser cannot classify is refused unsent and typed by every screen, never read as no publication', () => {
-  // Each row of both screens, as the bare-V8 realm answers them too (scripts/tests/publication-pin-screen-golden.test.js).
+  // Each row of both screens, as the bare-V8 realm answers them too (scripts/tests/build/publication-pin-screen-golden.test.js).
   assert.deepEqual(oddPortRows(), ODD_PORT_EXPECTED);
   const failure = new Error('parser failed');
   const throwing = makePublicationPinScreen({ url: { parse: () => { throw failure; } }, hostBytes: hostBytes() });

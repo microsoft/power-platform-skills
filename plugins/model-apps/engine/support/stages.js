@@ -9,7 +9,8 @@ const { refusal } = require('./refusal.js');
 // a rule is authored against the entity's COLUMNS (data-model) but belongs with the record UI it
 // governs; it has no dependency on the command bar. `business-process-flows` sits next to it for the
 // same reason and with the same dependency (entity + columns only): a BPF's XAML binds stage steps
-// to attribute logical names, nothing later. Note it deliberately does NOT need to run after
+// to attribute logical names, nothing later. So a build that adds sample rows to a table with an active flow
+// makes its flows ahead of the rows (build/writer/common.js flowsComeFirst); this list keeps its order. Note it deliberately does NOT need to run after
 // `security` - a BPF's role grants are privileges on the backing table that activation creates, so
 // if/when they are authored they belong in the `security` phase (which runs later and already owns
 // role creation), not here. The `security` phase runs AFTER app-shell because a persona role grants
@@ -69,10 +70,14 @@ function resolvePhases({ only, skip, from, to } = {}) {
 
 // Match the writer and plan: sample rows need both the option and the phase. `deciding`: a --changed-only run asks before it knows whether it
 // loads them, and asks again once it does. An argument, never an option: no caller of a build can then switch the check off.
-const buildValidationOptions = (opts, deciding = false) => ({
-  profile: opts.profile || 'deploy',
-  ...(deciding ? { deferSampleRowKeys: true } : opts.sampleData && (opts.phases || PHASES).includes('sample-data') ? {} : { sampleDataKeys: 'warn', sampleDataNotLoaded: true }),
-});
+// The structural profile takes what a build refuses of the rows as a warning, or says nothing of it, for the commands that only read a spec. A plan
+// may be made with it too, and one that adds the rows is told so (`sampleDataLoaded`): it then refuses them as the build it stands for does.
+const buildValidationOptions = (opts, deciding = false) => {
+  const profile = opts.profile || 'deploy';
+  if (deciding) return { profile, deferSampleRowKeys: true };
+  if (!opts.sampleData || !(opts.phases || PHASES).includes('sample-data')) return { profile, sampleDataKeys: 'warn', sampleDataNotLoaded: true };
+  return { profile, ...(profile === 'structural' ? { sampleDataLoaded: true } : {}) };
+};
 
 // Whether a build handed `phases` grants security privileges: the spec declares a persona or a role grant, and the phases run the security
 // phase (no list runs every phase). It is the writer's backstops' predicate (engine/build/grant-admission.js requireAdmission and the step

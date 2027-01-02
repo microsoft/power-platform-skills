@@ -16,7 +16,8 @@ const { columnsMade } = require('../../transport/write-outcome.js');
 const { securityPhase } = require('./security.js');
 // A session's own place for what a build does with a write of it that was refused (transport/sdk-session.js REFUSED_WRITES; registered, so nothing is loaded for it).
 const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes');
-const { sampleDataPhase } = require('./sample-data.js');
+const { flowsComeFirst } = require('./common.js');
+const { decideFlowTables, sampleDataPhase } = require('./sample-data.js');
 const { webResourcesPhase } = require('./web-resources.js');
 const { defaultViewEnrichmentPhase, quickFindPhase, recoverUndeclaredViewsAndCharts, viewsPhase } = require('./views.js');
 const { chartsPhase } = require('./charts.js');
@@ -45,6 +46,7 @@ const BUILD_STEPS = Object.freeze([
   step('field-security-profiles', 'data-model', fieldSecurityProfilesStep),
   step('configuration', 'data-model', configurationStep),
   step('entity-sets', null, entitySetsStep),
+  step('flows-before-sample-rows', null, flowsBeforeSampleRowsStep),
   step('sample-data', 'sample-data', sampleDataStep),
   step('web-resources', 'web-resources', webResourcesStep),
   step('form-order-spec', null, formOrderSpecStep),
@@ -185,6 +187,14 @@ function entitySetsStep(callInputs, attemptState) {
   return undefined;
 }
 
+// The process flows, where this run adds sample rows to a table that has one (common.js flowsComeFirst): then they are made here, and their own step below does nothing. What roles may run them is granted in the security
+// phase, in either order, since those roles are made there.
+const flowsFirst = ({ spec, has, sampleData }, attemptState) => flowsComeFirst(spec, { has, sampleData, unkeyed: attemptState.unkeyedSampleRows });
+function flowsBeforeSampleRowsStep(callInputs, attemptState) {
+  if (!flowsFirst(callInputs, attemptState)) return undefined;
+  return decideFlowTables(callInputs, attemptState).then(() => (flowsFirst(callInputs, attemptState) ? businessProcessFlowsPhase(callInputs, attemptState) : undefined));
+}
+
 // 3. Sample data (opt-in).
 function sampleDataStep(callInputs, attemptState) {
   const { sampleData, has } = callInputs;
@@ -256,7 +266,7 @@ function businessRulesStep(callInputs, attemptState) {
 
 function businessProcessFlowsStep(callInputs, attemptState) {
   const { has } = callInputs;
-  if (has('business-process-flows')) return businessProcessFlowsPhase(callInputs, attemptState);
+  if (has('business-process-flows') && !flowsFirst(callInputs, attemptState)) return businessProcessFlowsPhase(callInputs, attemptState);
   return undefined;
 }
 
