@@ -58,6 +58,15 @@ function stampFindings({ root = TESTS_ROOT, files = testFiles(root) } = {}) {
   return findings;
 }
 
+// A suite test lies in the folder of the area its stamp names, scripts/tests/<area>/ (engine/tests is flat). Empty when each does.
+function placementFindings({ root = TESTS_ROOT, files = testFiles(root) } = {}) {
+  return files.filter((f) => f.startsWith('scripts/tests/')).flatMap((f) => {
+    const area = readStamp(fs.readFileSync(path.join(root, f), 'utf8')).stamp?.area;
+    const home = `scripts/tests/${area || '<area>'}/${path.posix.basename(f)}`;
+    return f === home ? [] : [`${f} goes in ${home}, the folder of the area its stamp names: move it there with git mv and fix the relative paths it writes`];
+  });
+}
+
 const TRANSITION = 'transition';
 
 function renderMap(root = TESTS_ROOT) {
@@ -123,7 +132,7 @@ function renderMap(root = TESTS_ROOT) {
   return `${out.join('\n').replace(/\n+$/, '')}\n`;
 }
 
-module.exports = { DOC, LABELS, TEMPLATE, testFiles, evalTestFiles, readStamp, stampFindings, renderMap };
+module.exports = { DOC, LABELS, TEMPLATE, testFiles, evalTestFiles, readStamp, stampFindings, placementFindings, renderMap };
 
 if (require.main === module) {
   const text = renderMap();

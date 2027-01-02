@@ -30,7 +30,8 @@ const PLAN_OPTIONS = Object.freeze({
   nonInteractive: { check: isBoolean },
   previewPush: { check: isBoolean },
   phases: { check: (v) => v === null || isStrings(v) },
-  // The validation profile the build checks the spec with (build-model-app.js), any the validator knows - 'structural' included.
+  // The validation profile the build checks the spec with (build-model-app.js), any the validator knows - 'structural' included, which no build
+  // takes: a plan made with it that adds sample rows still refuses those the build refuses (support/stages.js buildValidationOptions).
   profile: { check: (v) => VALIDATION_PROFILES.includes(v) },
   languageCode: { check: (v) => (typeof v === 'number' && Number.isFinite(v)) || isString(v) },
   appDir: { check: isString },

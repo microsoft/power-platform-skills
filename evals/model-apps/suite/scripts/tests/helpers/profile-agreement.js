@@ -4,9 +4,10 @@
 // verdict, on the number, codes and paths of the findings, and on every authored text (the preview, the wireframes and the
 // document, byte for byte). Where `hosting` refuses what `local` allows, the refusal must be one of the named refusal codes.
 // An answer that is not a complete envelope for the operation asked never agrees, and an operation that throws under both
-// profiles is a crash, not an agreement.
+// profiles is a crash, not an agreement. One field is the hosting answer's alone, and required there: `unsupported`, the list of
+// what a build of the spec would be refused for (engine/contract/unsupported-items.js). `local` refuses nothing, so it has none.
 //
-// Shared by the plugin's own test (scripts/tests/engine-profile-agreement.test.js, a few specs in Node) and the two-host parity eval
+// Shared by the plugin's own test (scripts/tests/engine-core/engine-profile-agreement.test.js, a few specs in Node) and the two-host parity eval
 // (evals/model-apps/engine, every App Spec, and the hosting profile in a strict realm as well), so the two judge alike.
 //
 // The safe projection (engine/safe-envelope.js) turns each validator or lint line into a finding
@@ -56,6 +57,11 @@ const RESULT_SHAPE = Object.freeze({
   'spec.render form': { view: 'string', text: 'string' },
   'spec.render doc': { view: 'string', markdown: 'string', gaps: 'array' },
 });
+
+// The field only a hosting answer has: a list whose items each say what, where, why and what to do.
+const HOSTING_ONLY = 'unsupported';
+const isUnsupportedList = (v) => Array.isArray(v) && v.every((u) => u !== null && typeof u === 'object' && typeof u.code === 'string'
+  && typeof u.id === 'string' && Array.isArray(u.path) && typeof u.message === 'string' && Array.isArray(u.options) && u.options.length > 0);
 
 // The code of a failure the operation itself threw (a renderer or validator that crashed on a malformed spec): it is not an
 // answer the two profiles can agree on, so where both crash agree() says 'crash', never 'equal'.
@@ -123,7 +129,8 @@ function envelopeProblem(answer, label, side) {
   const result = r.result;
   if (!shape) return `no result shape is known for ${label}`;
   if (result === null || typeof result !== 'object' || Array.isArray(result)) return `no result (${brief(result)})`;
-  const fields = Object.keys(result).sort();
+  if (side === 'hosting' && !isUnsupportedList(result[HOSTING_ONLY])) return `result.${HOSTING_ONLY} is not the list of what a build would be refused for: ${brief(result[HOSTING_ONLY])}`;
+  const fields = Object.keys(result).filter((key) => side === 'local' || key !== HOSTING_ONLY).sort();
   if (!same(fields, Object.keys(shape).sort())) return `result fields ${brief(fields)}, expected ${brief(Object.keys(shape).sort())}`;
   for (const [key, type] of Object.entries(shape)) {
     const v = result[key];
@@ -168,7 +175,7 @@ function agree(local, hosting, label) {
   // A safe answer never carries an operation's free-text warnings: it carries the one fixed note that there were some.
   const withheld = l.warnings.length ? [WITHHELD_WARNINGS] : [];
   if (!same(h.warnings, withheld)) return { status: 'differ', reason: `warnings: local gave ${l.warnings.length}, hosting carries ${brief(h.warnings)}` };
-  const keys = Object.keys(h.result);
+  const keys = Object.keys(h.result).filter((key) => key !== HOSTING_ONLY);
   if (!same([...keys].sort(), Object.keys(l.result).sort())) return { status: 'differ', reason: `result fields: local ${brief(Object.keys(l.result))}, hosting ${brief(keys)}` };
   for (const key of keys) {
     const [lv, hv] = [l.result[key], h.result[key]];

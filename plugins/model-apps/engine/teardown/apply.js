@@ -63,8 +63,8 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 // the same { phase, status, label, n, total, detail? } progress events the build engine does, so the orchestrator narrates teardown
 // with the identical phase-grouped, status-marked log.
 //
-// The I/O this module does besides the SDK it is handed comes through ports (createTeardownApply, below): `wait` - the two waits of a
-// business process flow's delete, a re-send after a lost transaction and a poll after a transport failure, each `wait.wait(ms)` - and
+// The I/O this module does besides the SDK it is handed comes through ports (createTeardownApply, below): `wait` - the waits of a
+// process flow's or a business rule's delete: a re-send after a lost transaction, and a flow's poll after a transport failure, each `wait.wait(ms)` - and
 // `state`, the ports this workspace's page-ownership records are read and written through (engine/state/page-ownership-records.js).
 // Whether a run's SDK guards its deletes is the caller's to say (handlersFor(guarded)): the answer is the mark the compat SDK sets on
 // itself (engine/transport/push-result.js guardedDeletesOf), which only the engine root composes, so the binding reads it and hands the
@@ -95,8 +95,8 @@ const { errMsg } = require('../support/err-msg.js');
 const { createPageOwnershipRecords } = require('../state/page-ownership-records.js');
 const { takePorts } = require('../support/required-ports.js');
 const { danglingSitemapOf, deleteAppWithoutSitemap } = require('../features/app/app-sitemap-dangling.js');
-const { guardedHandlers } = require('./guarded.js');
-const { restoreStockMainForm } = require('./stock-main-form.js');
+const { guardedHandlers, tableProvenGone, goneTables, findStep, stillGone, foundAfterAll, pinnedFormGone } = require('./guarded.js');
+const { restoreStockMainForm } = require('./stock-main-form.js'); const deleteRuleRow = (...args) => require('./rule-delete.js').deleteRuleRow(...args); // only a teardown with a business rule loads it
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
 // alias because it is part of this module's exported (and unit-tested) surface.
@@ -154,7 +154,7 @@ function isUndeletable(err) {
 //   {"error":{"code":"0x80040251","message":"There is no active transaction. This error is usually caused by custom plug-ins that ignore errors from service calls and continue processing."}}
 // https://learn.microsoft.com/power-apps/developer/data-platform/reference/web-service-error-codes
 // The live log kept only the message, so the pairing of code and message is not itself captured: the answer is matched by its CODE when its body carries one (any other code is
-// another failure, whatever its words), and by its words only when the body carries no code. Only a 500 counts, and only this step re-sends it; the HTTP client sends a record delete once on a 500
+// another failure, whatever its words), and by its words only when the body carries no code. Only a 500 counts, and only this step and a rule's (rule-delete.js) re-send it; the HTTP client sends a record delete once on a 500
 // (its concurrent-delete guard), so the re-send is the teardown's.
 const LOST_TRANSACTION_CODE = '0x80040251';
 const LOST_TRANSACTION_WORDS = /^\s*There is no active transaction\b/i;
@@ -788,7 +788,7 @@ function createTeardownApply(ports) {
           name: target.name,
           statecode: r.statecode,
           type: r.type,
-          parentDefinitionId: r._parentworkflowid_value,
+          parentDefinitionId: r._parentworkflowid_value, ...(r.type !== 2 && r.statecode !== 1 && r['@odata.etag'] ? { version: r['@odata.etag'] } : {}), // what this step leaves as it is until its delete
         }));
         // ORDER MATTERS, and it is the opposite of the intuitive one. Live-measured on a real org:
         //
@@ -826,9 +826,9 @@ function createTeardownApply(ports) {
           // silently no-ops `updateRecord` on a missing row - a contract the real SDK does not have.
           // A genuine 405 here is a real leftover that becomes PERMANENTLY undeletable once the table
           // is dropped, so it must surface as a reported failure rather than be papered over by a
-          // retry that can only ever fail the same way. See issue #493. The same goes for ANY failure of this
-          // delete (an HTTP 500 included): it fails the rule's step, and runTeardown then keeps the rule's table.
-          return sdk.deleteRecord('workflow', item.id);
+          // retry that can only ever fail the same way. See issue #493. The same goes for ANY failure that is
+          // left of this delete (an HTTP 500 included): it fails the rule's step, and runTeardown then keeps the rule's table.
+          return deleteRuleRow(sdk, item, { wait, isLost: isLostTransactionAnswer, resends: LOST_TRANSACTION_RESENDS });
         }
         // Deactivate before delete. Dataverse refuses to delete an activated process, and the error it
         // returns names neither the rule nor the reason clearly. This also flips the activated copy to
@@ -836,7 +836,7 @@ function createTeardownApply(ports) {
         if (item.statecode === 1) {
           try { await sdk.updateRecord('workflow', item.id, { statecode: 0, statuscode: 1 }); } catch { /* fall through: the delete below reports the real failure */ }
         }
-        return sdk.deleteRecord('workflow', item.id);
+        return deleteRuleRow(sdk, item, { wait, isLost: isLostTransactionAnswer, resends: LOST_TRANSACTION_RESENDS });
       },
       tolerateNotFound: true,
     },
@@ -987,7 +987,7 @@ function createTeardownApply(ports) {
         // resolveArtifact returned every match and del() deleted each). resolveExistingFormId returns the ONE
         // intended form (null if absent -> nothing to delete; throws on a residual (entity,type,name) collision
         // -> teardown halts fail-closed rather than delete an arbitrary form).
-        const id = await resolveExistingFormId(sdk, { entityLogicalName: target.entity, name: target.name, formType: target.formType, formId: target.formId });
+        const id = await resolveExistingFormId(sdk, { entityLogicalName: target.entity, name: target.name, formType: target.formType, formId: target.formId }, { tableNotInCache: 'fail', pinNotThere: (id) => pinnedFormGone(sdk, id) }); // the table is the runner's to prove (tableProvenGone)
         return id ? [{ id, name: target.name, entity: target.entity, isMain: target.isMain }] : [];
       },
       async del(sdk, item) {
@@ -1087,7 +1087,7 @@ function createTeardownApply(ports) {
             recordDeferredResetPublish(ctx, item.id, partial);
             // Best-effort exactly as before: a reset failure is swallowed, because the relationship
             // delete that follows is what reports the actionable leftover.
-            return { noView: isNotFound(err) && !partial };
+            return { noView: (isNotFound(err) || serviceCodeOf(err) === '0x80041102') && !partial };
           }
         }
         return undefined;
@@ -1382,6 +1382,7 @@ function createTeardownApply(ports) {
     const deferredForms = [];
     // The tables this run deleted, or found already gone: lower-cased logical names.
     const tablesGone = new Set();
+    const provenGone = goneTables(plan, spec); // of a table whose find failed: whether a read then proved it gone, by logical name (tableProvenGone)
     const settleDeferredForms = async () => {
       let cleared = false;
       for (const d of deferredForms.splice(0)) {
@@ -1441,15 +1442,15 @@ function createTeardownApply(ports) {
         try {
           const prepared = pageResolutions.get(step);
           if (prepared && prepared.error) throw prepared.error;
-          resolved = prepared ? prepared.resolved : await guard.effect('read', () => handler.resolve(sdk, step.target));
+          resolved = prepared ? prepared.resolved : stillGone(step, await guard.effect('read', () => findStep(sdk, step, handler, provenGone)), provenGone);
         } catch (resolveErr) {
-          // Resolving forms/charts/views filters by an entity's typecode; if that entity was never
-          // created (partial build) or is already gone, Dataverse answers 400 "entity ... not found
-          // in the MetadataCache". There is nothing to delete - treat it as an empty resolution. A resolver
-          // marks an error `failClosed` when not being able to look is itself the failure (the dashboard
-          // ownership read): its message may quote a "not found", but it must never read as nothing there. Nor a guarded step's failed find (resolveUnprovenError).
-          if (handler.guarded === true || (resolveErr && resolveErr.stopsTeardown === true)) throw guard.raise(resolveUnprovenError(step, resolveErr)); // a role inventory that cannot be read whole stops the run on either route (settleRoleRows)
-          if (isNotFound(resolveErr) && !resolveErr.failClosed) { resolved = []; } else { throw resolveErr; }
+          // Resolving forms/charts/views filters by an entity's typecode; if that entity was never created (partial build) or is already gone, Dataverse answers 400
+          // "entity ... not found in the MetadataCache". There is nothing to delete - treat it as an empty resolution. A resolver marks an error `failClosed` when not being able to
+          // look is itself the failure (the dashboard ownership read): its message may quote a "not found", but it must never read as nothing there. Nor a guarded step's failed find
+          // (resolveUnprovenError), unless its table is proven gone. The proof is asked for whatever the step and the words: a rule passed over on that answer alone, of a table that is there, would be deleted with it.
+          const gone = (await guard.effect('read', () => tableProvenGone(sdk, step.target.entity, resolveErr, provenGone))) === true;
+          if (!gone && (handler.guarded === true || (resolveErr && resolveErr.stopsTeardown === true))) throw guard.raise(resolveUnprovenError(step, resolveErr)); // a role inventory that cannot be read whole stops the run on either route (settleRoleRows)
+          if (gone || (isNotFound(resolveErr) && !resolveErr.failClosed && !(serviceCodeOf(resolveErr) === '0x80041102' && provenGone.get(step.target.entity) === false))) { resolved = []; } else { throw resolveErr; }
         }
         if (handler.guarded === true && guardedListing(resolved) === null) throw guard.raise(resolveUnprovenError(step, resolved && typeof resolved === 'object' && resolved.readError ? new Error(String(resolved.readError)) : null)); // `{}`, null, `kept: [{}]`: no listing, never "nothing there"
         // resolve returns either an array of items, or `{ items, skipReason }` when the step is
@@ -1510,7 +1511,7 @@ function createTeardownApply(ports) {
           if (verdict === 'deleted') { completePendingCreations(opts.workspaceDir, step.target.appUnique, [item.id], opts.env); guard.settle(step.label, item.id); }
         }) : undefined;
         const { deletedIds, absentIds, skipped, handledIds = [], notAttemptedIds = [], answeredAbsentIds = [] } = await deleteStep(sdk, handler, items, step.kind === 'resetDefaultViews' || pageStep || step.kind === 'app' ? deferredResetPublishes : undefined, { guard, kind: step.kind, label: step.label, afterDelete, acknowledged });
-        if (step.kind === 'table' && (deletedIds.length || absentIds.length)) tablesGone.add(String(step.target.logical).toLowerCase());
+        if (step.kind === 'table' && (deletedIds.length || absentIds.length)) tablesGone.add(String(step.target.logical).toLowerCase()); else if (step.kind === 'resetDefaultViews' && deletedIds.length && provenGone.get(step.target.entityLogical)) throw guard.raise(resolveUnprovenError(step, foundAfterAll(step.target.entityLogical))); // it found a view
         const parts = stepParts(keptLabels, skipped, handledIds, notAttemptedIds);
         // The step met a survivor: the guard recorded it when it was met. What the step did delete is reported, and nothing more runs - no bookkeeping, no evidence.
         if (guard.stopped) {

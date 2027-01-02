@@ -1,6 +1,6 @@
 'use strict';
 // The effectful calls of the teardown runner that the run guard does not mediate, derived from the source rather than listed from
-// memory (the technique of engine/tests/helpers/hand-off-points.js). scripts/tests/teardown-run-guard.test.js requires this to find
+// memory (the technique of engine/tests/helpers/hand-off-points.js). scripts/tests/teardown/teardown-run-guard.test.js requires this to find
 // none, so an edit that adds a raw send, read, publish or workspace write outside `guard.effect(…)` fails it. The runner is three files
 // (RUNNERS): the Node binding (host/sdk-teardown.js), which hands the pure halves their Node ports; the steps (engine/teardown/apply.js),
 // which make their handlers and step loop in a factory; and the run around them (engine/teardown/run.js, runTeardown), made in a factory
@@ -40,6 +40,8 @@ const EFFECT_MODULES = [
   // The guarded handlers' bodies: named only inside the GUARDED_HANDLERS table, and called only as handlers are; and the main
   // form's stock-default restore, which writes, named only inside the handler tables.
   'engine/teardown/guarded.js', 'engine/teardown/stock-main-form.js',
+  // The delete of a business rule's row, which reads the row before it sends it again: named only inside the handler table.
+  'engine/teardown/rule-delete.js',
 ];
 
 // The files of the runner, by their path in the plugin: the binding first, then the pure halves it binds.
@@ -77,6 +79,9 @@ const PURE = new Map([
   ['previewLines', 'turns the plan and the page resolutions already read into the preview\'s lines; no I/O'],
   ['guardedDeletesOf', 'reads a symbol the compat SDK set on itself (engine/transport/push-result.js); calls nothing on it, sends nothing'],
   ['guardedDeletes', 'the run\'s marks port: guardedDeletesOf handed in by the binding (engine/teardown/run.js); calls nothing on the SDK, sends nothing'],
+  ['stillGone', 'judges what the find of a step already answered against the tables read as gone; no I/O'],
+  ['goneTables', 'keeps what a read said of a table, and moves the step of a table read as gone behind the rest of the plan; no I/O'],
+  ['foundAfterAll', 'makes the error a step stops with; no I/O'],
   ['createPageOwnershipRecords', 'makes the record functions over the ports it is handed, reading and writing nothing itself; what it returns is a sink'],
 ]);
 // Imports in PURE that make functions over ports: what they return reads or writes, so each name destructured from it is a sink.
