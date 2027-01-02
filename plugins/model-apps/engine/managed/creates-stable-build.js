@@ -349,7 +349,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
    * Answers { plan, r, managed }: `managed` is true when this call committed the group (the result's binding is then the store's),
    * false when the plan settled outside the store (a refusal, an unknown, or nothing to send or bind) and `r` is that plan's result.
    */
-  async function settle({ kind, key, phase, label, planOnce, applyPlan, onUnsettled, ensureMember, halt, client, sendObserver = null, authorizedAdoption, pinned = false }) {
+  async function settle({ kind, key, phase, label, planOnce, applyPlan, onUnsettled, ensureMember, halt, client, sendObserver = null, authorizedAdoption, pinned = false, takeOver = null }) {
     const { runManagedFeature } = hand('featureContract');
     const { CODES } = hand('bindings');
     const fam = FAMILY[kind];
@@ -407,7 +407,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
       };
     };
 
-    const prove = proverFor({ sdk, store, bindings: () => hand('bindings') }, { kind, key, label, client, scope });
+    const prove = proverFor({ sdk, store, bindings: () => hand('bindings') }, { kind, key, label, client, scope, takeOver, unsent: () => !!applied && applied.plan.action === 'noChange' });
     const resumeCreate = (o) => refusal().resumeReader({ client, label, fam, code: CODES.completion, coded, notFoundCode })(o);
 
     const once = () => (runFeature || runManagedFeature)({
@@ -418,7 +418,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
       // change is planned and before it is prepared or sent (and before a pending attempt is recovered); a noop plan does not
       // run it. Without a client a feature run has no way to confirm it and only refuses.
       client,
-      adoptionApproved,
+      adoptionApproved, ...(takeOver ? { takeOver } : {}),
       halt: (ph, lb, code, { cause } = {}) => halt(ph, lb, code, { cause: refusedHeld.has(`${kind}\0${key}`) ? refusal().heldStop(cause, refusedHeld.get(`${kind}\0${key}`)) : cause,
         findings: (cause && cause.findings) || [] }),
       preflight: async ({ committed, pending, effects }) => {
@@ -454,7 +454,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
           r = await (creates ? applyPlan(planned.source, creates) : applyPlan(planned.source));
         } catch (err) {
           const changed = creating ? changedDraft() : null;
-          const kept = creating ? await keptOwnDraft(kind, key, id) : null;
+          const kept = creating ? await keptOwnDraft(kind, key, id, changed && { changed }) : null;
           if (changed || kept) {
             const was = Array.isArray(err && err.findings) ? err.findings : [{ key: label, code: (err && err.code) || CODES.notSettled, message: (err && err.message) || String(err), ...(err && err.orderedSteps === true ? { orderedSteps: true } : {}) }];
             const findings = [...(changed ? [changedFinding(changed)] : []), ...was, ...(kept ? [kept] : [])];
@@ -480,7 +480,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
             // its companion could not be written, the refusal said with the kept draft's remedy (host/stable-view-refusal.js refusedStop).
             stop = changed ? null : refusal().refusedStop({ store, barrier, scope, kind, key, label, id, token, epoch: sendEpoch, r, witness: seen ? seen.hashes : witness, provenUnsent: hand('bindings').attemptProvenUnsent });
             if (stop && stop.definite) throw coded(stop.code, `${stop.code}: ${stop.message}`, { findings: [stop] });
-            kept = await keptOwnDraft(kind, key, id, stop);
+            kept = await keptOwnDraft(kind, key, id, stop || (changed && { changed }));
           }
           // An unsettled create's local copy is its draft, which stays as it is (keptOwnDraft): only an edit's copy is reset.
           if (!creating && typeof onUnsettled === 'function') await onUnsettled(planned.source, r);

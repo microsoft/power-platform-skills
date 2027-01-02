@@ -14,7 +14,9 @@ const coded = (code, message, extra) => Object.assign(new Error(message), { code
 // One view or chart attempt's proof: a fresh read must hold exactly the projection the attempt expected; then both layers are read
 // (shared reader) and the group owes its table's publish of the saved one (paid via publishManagedScope), except a chart already live
 // as saved: `not-needed` (a 404 never equals). Shared by `settle` and `recoverUndeclared`: both prove by the one recorded expectation.
-function proverFor({ sdk, store, bindings }, { kind, key, label, client, scope }) {
+// A create a look found exactly as it was sent, and a row taken over as it was shown (`takeOver`, where nothing was sent for it), are compared again in that very read of the
+// saved layer, so what is owed a publish is the row that was compared (sent-creates.js exactRead).
+function proverFor({ sdk, store, bindings }, { kind, key, label, client, scope, takeOver = null, unsent = () => false }) {
   const { CODES, rootCreateAcknowledged } = bindings();
   const { readSavedQueryLayers } = require('./savedquery-published.js');
   const fam = FAMILY[kind];
@@ -30,10 +32,14 @@ function proverFor({ sdk, store, bindings }, { kind, key, label, client, scope }
     const live = fresh ? fam.mod.liveFull(fresh) : null;
     const baseline = live ? projectionBaseline(live) : null;
     if (!baseline || baseline.intentSha256 !== expected.sentProjectionSha256) {
+      if ((store.readGroup(kind, key).pending || {}).foundRow) throw coded(CODES.completion, `${label}: ${require('./sent-creates.js').CHANGED_SINCE}`);
       throw coded(CODES.completion, `${label}: the ${kind} ${id} does not hold what its recorded change expected; it stays pending and its table is not published. Run the build again with the declaration that change was made for (it is then proved and committed), or restore the ${kind} on the service to that content`);
     }
-    const layers = await readSavedQueryLayers(kind, client, { root: { id } });
     const g = store.readGroup(kind, key);
+    const S = g.pending && (g.pending.foundRow || g.pending.replaced) ? require('./sent-creates.js') : null;
+    const exact = S && (S.exactCreate(client, g.pending) || (takeOver && unsent() ? S.exactRead(client, g.pending, takeOver.names, takeOver.matches) : null));
+    const layers = await readSavedQueryLayers(kind, exact ? exact.client : client, { root: { id } });
+    if (exact && !exact.same()) throw coded(CODES.completion, `${label}: ${S.CHANGED_SINCE}`);
     const rec = committedRecord(g.committed, kind, key);
     // Own-create evidence only: this run's acknowledged create, or the attempt's durable create acknowledgement
     // (rootCreateAcknowledged reads the attempt and its saved observation, and never counts an edit's).

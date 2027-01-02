@@ -21,7 +21,7 @@ const LOST = 'The create did not return a usable answer. The row may exist; no s
 async function engineRun(t, spec, { folder, orgOf, answer, argv = RESUME_ARGV, refusedAtArgs = false }) {
   const r = await mainRun(t, spec, { folder, orgOf, argv, answer: answer ? (req, text) => answer(req, text, 'engine') : null });
   assert.strictEqual(r.fixture.log.roots.length, refusedAtArgs ? 0 : 1, 'the run went through the production root exactly when its command line was accepted');
-  return { exit: r.settled.exitCode === undefined ? 1 : r.settled.exitCode, stderr: r.run.cli.stderrText(), wire: r.route.wire };
+  return { exit: r.settled.exitCode === undefined ? 1 : r.settled.exitCode, stderr: r.run.cli.stderrText(), wire: r.route.wire, ...(r.settled.thrown ? { failure: r.settled.thrown } : {}) };
 }
 const ROUTES = { engine: engineRun, today: (t, spec, o) => todayRun(spec, o) };
 const OTHER = { engine: 'today', today: 'engine' };
@@ -116,7 +116,7 @@ test('neighbour: a create whose answer was cut after its status was already sent
   for (const family of Object.keys(FAMILIES)) for (const route of Object.keys(ROUTES)) await lostCreate(t, family, route, 'cut after headers', true);
 });
 
-test('a reopen on the other route reads the reserved row and binds it only with the maker\'s adoption: no replay, one row', async (t) => {
+test('a reopen on the other route reads the reserved row: a view that is there as it was sent is bound by itself, a dashboard only with the maker\'s adoption: no replay, one row', async (t) => {
   for (const family of Object.keys(FAMILIES)) {
     for (const route of Object.keys(ROUTES)) {
       const { fam, app, folder, orgOf, id, what } = await lostCreate(t, family, route, 'reset before headers', true);
@@ -138,28 +138,14 @@ test('a reopen on the other route reads the reserved row and binds it only with 
         assert.deepStrictEqual(bindingStore(folder).groups.filter((g) => g.family === family).map((g) => g.root && g.root.id), [id], `${what} → reopen with consent: bound at the reserved row`);
         continue;
       }
-      // The workspace copy the stopped create left holds a view's reopen, whatever the maker consents to.
-      const held = await reopen([...RESUME_ARGV, '--authorize', fam.adopt]);
-      assert.notStrictEqual(held.exit, 0, `${what} → reopen: the copy left behind holds it`);
-      assert.match(held.stderr, /create-completion-required/, `${what} → reopen: the copy left behind holds it`);
-      assert.strictEqual(createsOn(fam, held.wire).length, 0, `${what} → reopen: nothing created`);
-      // The maker discards that copy, as the stop tells them; the organisation is not touched.
-      fs.rmSync(path.join(folder.workspaceDir, fam.dir, `${id}.json`));
-      const asks = await reopen(RESUME_ARGV);
-      assert.notStrictEqual(asks.exit, 0, `${what} → reopen without consent: it stops`);
-      assert.match(asks.stderr, /managed-adoption-required/, `${what} → reopen without consent: it asks for the adoption`);
-      // It names the consent to give: a view prints the flag itself; a dashboard the approval it grants (dashboard:<key>).
-      const consent = family === 'view' ? authorizeFlag(fam.adopt) : `(${fam.adopt.slice('adopt:'.length)})`;
-      assert.ok(asks.stderr.includes(consent), `${what} → reopen without consent: it names the consent to give: ${asks.stderr.slice(-900)}`);
-      assert.strictEqual(createsOn(fam, asks.wire).length, 0, `${what} → reopen without consent: nothing created`);
-      assert.deepStrictEqual(owed(folder), [[family, 'sending']], `${what} → reopen without consent: the create is still owed`);
-      const adopted = await reopen([...RESUME_ARGV, '--authorize', fam.adopt]);
-      assert.strictEqual(adopted.exit, 0, `${what} → reopen with consent: ${adopted.stderr.slice(-900)}`);
-      assert.strictEqual(createsOn(fam, adopted.wire).length, 0, `${what} → reopen with consent: nothing created`);
-      assert.strictEqual(await fam.rows(orgOf, id), 1, `${what} → reopen with consent: one row`);
+      // The store says what was sent for a view, and the row is exactly that: it is this app's, with nothing to consent to and nothing to clear away.
+      const adopted = await reopen(RESUME_ARGV);
+      assert.strictEqual(adopted.exit, 0, `${what} → reopen: ${adopted.stderr.slice(-900)}`);
+      assert.strictEqual(createsOn(fam, adopted.wire).length, 0, `${what} → reopen: nothing created`);
+      assert.strictEqual(await fam.rows(orgOf, id), 1, `${what} → reopen: one row`);
       const after = bindingStore(folder);
-      assert.deepStrictEqual(after.attempts, [], `${what} → reopen with consent: nothing is owed`);
-      assert.deepStrictEqual(after.groups.filter((g) => g.family === family).map((g) => g.root && g.root.id), [id], `${what} → reopen with consent: bound at the reserved row`);
+      assert.deepStrictEqual(after.attempts, [], `${what} → reopen: nothing is owed`);
+      assert.deepStrictEqual(after.groups.filter((g) => g.family === family).map((g) => g.root && g.root.id), [id], `${what} → reopen: bound at the reserved row`);
     }
   }
 });
@@ -181,7 +167,9 @@ test('the view adoption halt prints the flag that grants it; a missing or wrong 
     let lost;
     try { lost = await lostCreate(t, 'view', route, 'reset before headers', true); } finally { FAMILIES.view = saved; }
     const { app, folder, orgOf, id, what } = lost;
-    fs.rmSync(path.join(folder.workspaceDir, 'views', `${id}.json`));
+    // Somebody changed it since, so it is no longer what was sent and the build asks.
+    const edit = await orgOf.request({ method: 'PATCH', url: `${orgOf.origin}/api/data/v9.0/savedqueries(${id})`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ description: 'Changed since' }) });
+    assert.ok(edit.statusCode < 300, String(edit.body));
     const reopen = (argv, refusedAtArgs) => ROUTES[OTHER[route]](t, app, { folder, orgOf, answer: LANGUAGES, argv, refusedAtArgs });
     for (const [grant, argv] of [['no grant', RESUME_ARGV], ['another view\'s grant', [...RESUME_ARGV, '--authorize', `adopt:view:contoso_project/Open Projects`]],
       ['another family\'s grant', [...RESUME_ARGV, '--authorize', `adopt:dashboard:${KEY}`]]]) {
@@ -189,8 +177,9 @@ test('the view adoption halt prints the flag that grants it; a missing or wrong 
       assert.notStrictEqual(asks.exit, 0, `${what} → ${grant}: it stops`);
       // A grant for something the spec does not declare is refused as the command line is read; no grant at all asks for this one.
       if (grant === 'no grant') {
-        assert.match(asks.stderr, /managed-adoption-required/, `${what} → ${grant}`);
-        assert.ok(asks.stderr.includes(`(${flag})`), `${what} → ${grant}: it prints the flag to pass: ${asks.stderr.slice(-900)}`);
+        const said = `${asks.stderr}\n${asks.failure ? asks.failure.message : ''}`; // a stop before the first step is thrown to the command, which prints it
+        assert.match(said, /create-completion-required/, `${what} → ${grant}`);
+        assert.ok(said.includes(`run the same command again with ${flag}`), `${what} → ${grant}: it prints the flag to pass: ${asks.stderr.slice(-900)}`);
       } else assert.match(asks.stderr, /--authorize: '.*' approves an artifact the spec does not declare/, `${what} → ${grant}`);
       assert.deepStrictEqual([createsOn(fam, asks.wire).length, members(asks.wire)], [0, 0], `${what} → ${grant}: nothing created, nothing joins the solution`);
       assert.deepStrictEqual(owed(folder), [['view', 'sending']], `${what} → ${grant}: the create is still owed`);

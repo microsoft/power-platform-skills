@@ -25,7 +25,7 @@ const { boundRunner } = require('../../managed/bound-runner.js');
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { resolveExistingFormId } = require('../../features/forms/form-lookup.js');
-const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations } = require('./common.js');
+const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations, takeOverOf } = require('./common.js');
 const { subgridLabel, subgridViewId } = require('./view-defs.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
@@ -131,7 +131,7 @@ async function formsPhase(callInputs, attemptState) {
           events: f.events || [],
           // A failed lookup is never "no form" (#796, as for the build's own form step): the lag of a table this invocation
           // created is read again in place, and any other failure refuses the form with the service's answer, creating nothing.
-          resolveExisting: async () => (featureCtx.savedForms && featureCtx.savedForms.get(key)) || readFresh(table, () => resolveExistingFormId(provision, def, { tableNotInCache: 'fail' })),
+          resolveExisting: async () => (takeOverOf(featureCtx, 'form', key) || {}).id || readFresh(table, () => resolveExistingFormId(provision, def, { tableNotInCache: 'fail' })),
         }, {
           store: bindingGroups && bindingGroups.store,
           barrier: owed.barrier,
@@ -140,7 +140,7 @@ async function formsPhase(callInputs, attemptState) {
           // Solution membership of the bound form, a reused one included: read once per run (solutionMembers) and added unless proved; a sender the lifecycle hands carries the add.
           ensureMembership: async ({ root }, membership) => { if (root && root.id) await (membership ? ensureSolutionComponent(membership, attemptState.solutionMembers, { componentId: root.id, componentType: COMPONENT_TYPE.form, solutionUniqueName: sol.uniqueName }, { table }) : ensureInSolution(root.id, COMPONENT_TYPE.form, table)); },
           // The run's typed approvals; only `form:<key>` in them approves this form (isApproved(..., 'form', key)).
-          authorizedAdoption: featureCtx.authorizedAdoption,
+          authorizedAdoption: featureCtx.authorizedAdoption, takeOver: takeOverOf(featureCtx, 'form', key),
           authorizedOverwrite: featureCtx.authorizedOverwrite,
           sendObserver: opts.sendObserver || null,
           phase: 'forms',

@@ -761,7 +761,7 @@ test('the draft-retry control on the engine body: a stable chart create whose an
   assert.match(errors[0].message, new RegExp(`the local draft of the chart ${id} was kept`));
   assert.match(errors[1].message, new RegExp(`the local copy of the chart ${id} in the workspace holds a local create the server never acknowledged`));
   assert.deepEqual(writes(during(0)).map(at), ['POST /savedqueryvisualizations'], 'pushed once');
-  assert.deepEqual(during(1), [], 'the retry sends nothing');
+  assert.deepEqual(during(1).map(at), [`GET /savedqueryvisualizations(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`], 'the retry reads whether the row is there, and sends nothing');
 });
 
 // ---- M→C exits: every kind on one lease, the body itself, a lost answer, a proved no-start and an incomplete carrier ----

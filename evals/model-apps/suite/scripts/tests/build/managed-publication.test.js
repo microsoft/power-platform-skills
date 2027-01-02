@@ -48,8 +48,9 @@ const codeOf = async (p) => { try { await p; } catch (e) { return e.code; } retu
 const halts = [];
 const halt = (phase, label, code, { cause } = {}) => { const e = Object.assign(new Error(`${label}: ${code}`), { phase, code, cause, retry: 'never' }); halts.push(e); return e; };
 
+// As a build opens it: a build is what these tests' next runs stand for.
 function context(dir, barrier) {
-  return openManagedContext({ workspaceDir: dir, environment: ENV, appUniqueName: APP, solutionUniqueName: SOL, barrier });
+  return openManagedContext({ workspaceDir: dir, environment: ENV, appUniqueName: APP, solutionUniqueName: SOL, barrier, looksAtPublishes: true });
 }
 
 const consumer = (family) => (family === 'dashboard' ? { declaration: {}, tiles: {}, seedIds: [] } : { declaration: {}, children: {}, proofSchema: 'form-v1' });

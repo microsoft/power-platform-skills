@@ -94,4 +94,13 @@ function differencesOf(family, columns, row) {
   return active && row[active[0]] !== active[1] ? [...changed, active[0]] : changed;
 }
 
-module.exports = { FAMILIES, columnsOf, sentCreateOf, isColumns, selectOf, differencesOf };
+/** The row as somebody was shown it: a hash of its columns `names`. */
+const shownOf = (names, row) => sha256(JSON.stringify(names.map((name) => [name, row[name] === undefined ? null : row[name]])));
+
+/** The id of another row the spec's `entry` names (`viewId`, `formId`; a chart has none), or null. */
+function namedInstead(family, entry, id) {
+  const named = entry && normalizeGuid({ view: entry.viewId, form: entry.formId }[family]);
+  return named && named !== normalizeGuid(id) ? named : null;
+}
+
+module.exports = { FAMILIES, columnsOf, sentCreateOf, isColumns, selectOf, differencesOf, shownOf, namedInstead };

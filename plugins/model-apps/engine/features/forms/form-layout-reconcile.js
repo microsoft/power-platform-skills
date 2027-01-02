@@ -1950,8 +1950,12 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
       throw codeError('form-layout-identity-mismatch', 'the stored form is not of the type and table the spec declares');
     }
     proveFormComposite(back, expected);
-    const layers = await readSystemFormPublication(requestClientOf(sdk), formId);
     const { committed, pending } = store.readGroup(FAMILY, key);
+    // A create a look found exactly as it was sent, and a form taken over as it was shown, are compared again in this very read (managed/sent-creates.js exactRead).
+    const S = pending && (pending.foundRow || pending.replaced) ? require('../../managed/sent-creates.js') : null;
+    const exact = S && (S.exactCreate(requestClientOf(sdk), pending) || (ctx.takeOver && !(applied && applied.sent) ? S.exactRead(requestClientOf(sdk), pending, ctx.takeOver.names, ctx.takeOver.matches) : null));
+    const layers = await readSystemFormPublication(exact ? exact.client : requestClientOf(sdk), formId);
+    if (exact && !exact.same()) throw codeError('create-completion-required', `${label}: ${S.CHANGED_SINCE}`);
     const differs = layers.state !== 'equal';
     let publication;
     if (differs && ((applied && applied.sent) || recovering)) {
@@ -2035,7 +2039,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
     // A form whose create this run never had acknowledged (a lost answer, or a row found by resolveExisting) is bound
     // only under the form family's own typed adoption approval, `form:<key>` (ctx.authorizedAdoption: true, or a Set
     // or array of typed keys); a fresh read that proves it is no approval, and neither is an approval of another family.
-    adoptionApproved: isApproved(ctx.authorizedAdoption, FAMILY, key) === true,
+    adoptionApproved: isApproved(ctx.authorizedAdoption, FAMILY, key) === true, ...(ctx.takeOver ? { takeOver: ctx.takeOver } : {}),
     // The catalog's incarnation token of this key: a plan made before its root was retired again is refused by the store
     // under the lease (prepareAttempt `incarnation`), never prepared under a retired root.
     incarnation: catalog && typeof catalog.incarnationOf === 'function' ? catalog.incarnationOf(FAMILY, key) : undefined,

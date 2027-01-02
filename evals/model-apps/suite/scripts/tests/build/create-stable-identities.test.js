@@ -345,14 +345,18 @@ async function removeKeptDraft(run, kind, id) {
 }
 
 for (const [kind, key, collection] of [['view', VIEW_KEY, 'savedqueries'], ['chart', CHART_KEY, 'savedqueryvisualizations']]) {
-  test(`a ${kind} whose create answer was lost and whose draft remains tells the maker to follow the steps, never to give the approval they mention`, async () => {
+  test(`a ${kind} whose create answer was lost and whose draft remains tells the maker to run the same command again, and the run that still finds the draft gives the steps, never the approval they mention`, async () => {
     const org = createFakeBuildOrg({ entities: ENTITIES });
     const dir = newDir();
     const spec = stableSpec(kind === 'view' ? { charts: [] } : { views: [] });
     const restore = loseNextCreateAnswer(org, collection);
     const first = await build(org, dir, spec);
     restore();
-    for (const [what, run] of [['the run that lost the answer', first], ['the next run, which finds the draft', await build(org, dir, spec)]]) {
+    // The next build reads the row first, so nothing is asked of the maker before it has: no step, and no approval.
+    const lost = String(first.err && first.err.message);
+    assert.match(lost, new RegExp(`create-local-draft-kept \u2014 the local draft of the ${kind} \\S+ was kept exactly as it is\\. .*Run the same command again: that build first reads whether the ${kind} is there\\.`));
+    assert.doesNotMatch(lost, /--authorize/);
+    for (const [what, run] of [['the next run, which finds the draft', await build(org, dir, spec)]]) {
       const message = String(run.err && run.err.message);
       assert.match(message, /create-completion-required|create-local-draft-kept/, what);
       assert.match(message, new RegExp(`add --authorize "adopt:${kind}:${key}" if the build asks for it`), `${what}: the conditional step quotes its key`);

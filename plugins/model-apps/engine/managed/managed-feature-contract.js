@@ -51,7 +51,7 @@
 const { sendWindowOf, commitThenEnd, sendPermitOf, dispatchMark } = require('./managed-send-ports.js');
 const { Lifetime, requestFacet, unusable, scopedView } = require('../context/run-scope-gates.js');
 const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkCompletionBytes, rootCreateAcknowledged, publicationRemedy, blockedPublication } = require('./binding-facts.js');
-const { canonicalJson } = require('../contract/declared-reconcile.js');
+const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');
 const { LAYER_READERS } = require('./layer-readers.js');
 const { PUBLISH_ANSWERED, PUBLISH_NOT_REQUESTED, publishAnswerProvesPublication } = require('./publish-answer.js');
 const { takePorts, portMissing, PORT_MISSING } = require('../support/required-ports.js');
@@ -349,23 +349,26 @@ async function runManagedFeature(args, reclaim, env) {
     addIds(knownIds);
     const { committed, pending, effects } = store.readGroup(family, key);
     addIds([committed && committed.root && committed.root.id, pending && pending.root && pending.root.id]);
-    const recovering = !!(pending && pending.expected);
-    if (recovering) {
+    // `takeOver` ({ token, still }): the maker approved taking over the row of this pending create as it was shown (build/writer/sent-creates.js). The feature then plans as
+    // for a row it did not make; the create keeps its hold and its place until the attempt that takes its row over is committed (prepareAttempt `replaces.takeOver`).
+    const taking = pending && args.takeOver && args.takeOver.token === pending.token ? args.takeOver : null;
+    const recovering = !!(pending && pending.expected) && !taking;
+    if (recovering || taking) {
       token = pending.token;
       barrier.hold(token, scopes, ids, `${label} (an earlier change is not yet proved)`);
     }
     // The feature's own checks, on every path and before anything it reads into its workspace or sends: a refusal is a
     // required failure (quarantined) that keeps any attempt and its token, and nothing has been written yet.
     step = 'preflight';
-    await preflight({ committed, pending, recovering, effects });
+    await preflight({ committed, pending: taking ? null : pending, recovering, effects });
     if (recovering) return await recoverManagedAttempt(await settleEarlierPublication(committed), pending, effects);
 
     step = 'resolve';
-    const resolution = await resolve({ committed, pending });
+    const resolution = await resolve({ committed, pending: taking ? null : pending });
     step = 'plan';
     const planned = await plan({ resolution, committed });
     if (!planned || planned.noop === true) {
-      if (pending) {
+      if (pending && !taking) {
         // A prepared attempt that never reached markSending sent nothing, and the plan says nothing is to be sent:
         // retire it (the store refuses anything that may have started) and end its hold, then settle as a no-op.
         step = 'retire';
@@ -387,7 +390,12 @@ async function runManagedFeature(args, reclaim, env) {
     // only its plain-data snapshot is compared and stored from here on, so a refusal keeps the old bytes, token and hold.
     const intent = planned.declaration !== undefined ? { ...planned, declaration: env.checkDeclaration(family, key, planned.declaration) } : planned;
     let baseGeneration = pending ? pending.baseGeneration : committed ? committed.generation : null;
-    if (pending && samePreparedIntent(intent, pending)) {
+    if (taking) {
+      // Exactly the row that was shown, and as it was shown, or nothing.
+      if (!planned.root || normalizeGuid(planned.root.id) !== normalizeGuid(pending.root.id)) throw codedError(CODES.completion, `${label}: the approval counts for ${pending.root.id}, and the plan is for another row; nothing was changed`);
+      await taking.still();
+    }
+    if (pending && !taking && samePreparedIntent(intent, pending)) {
       // A prepared attempt that was never sent is intent only: it is resumed under its own token. Its reservation is
       // made adequate for this plan's estimate at markSending (send), the write before anything is sent: enlarged and
       // admitted there, or refused with the attempt, its token and its hold as they were.
@@ -406,7 +414,7 @@ async function runManagedFeature(args, reclaim, env) {
         publication: intent.publication || null,
         ...(intent.completionBytes !== undefined ? { completionBytes: intent.completionBytes } : {}),
         ...(args.incarnation !== undefined ? { incarnation: args.incarnation } : {}),
-        ...(pending ? { replaces: { token: pending.token, baseGeneration: pending.baseGeneration } } : {}),
+        ...(pending ? { replaces: { token: pending.token, baseGeneration: pending.baseGeneration, ...(taking ? { takeOver: true } : {}) } } : {}),
       });
       // The store ended the old hold after its write when it has the barrier; a barrier passed apart is released here.
       if (pending) barrier.release(pending.token);

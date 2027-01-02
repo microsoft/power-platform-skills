@@ -70,7 +70,10 @@ async function world(t, kind, how) {
     if (!made) w.before = w.publishes;
     if (req.method !== 'GET') return null;
     const other = w.read && !first ? w.read(url) : null;
-    return other || stored(await send(req, text));
+    const res = other || stored(await send(req, text));
+    // `w.afterLook`: what a colleague does right after the build's first look at the row.
+    if (w.afterLook && !first && url.startsWith(`/${K.set}(${w.id})/Microsoft.Dynamics.CRM.RetrieveUnpublished`)) { const act = w.afterLook; w.afterLook = null; await act(); }
+    return res;
   };
   const spec = K.spec();
   const one = await mainRun(t, spec, { orgOf, answer });
@@ -86,7 +89,9 @@ async function world(t, kind, how) {
   w.storeFile = () => path.join(one.folder.workspaceDir, fs.readdirSync(one.folder.workspaceDir).find((name) => /^managed-bindings\..+\.json$/.test(name)));
   w.edit = async (body) => { const res = await orgOf.request({ url: `${API}/${K.set}(${w.id})`, method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); assert.ok(res.statusCode < 300, String(res.statusCode)); };
   w.publish = async () => { const res = await orgOf.request({ url: `${API}/PublishXml`, method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ParameterXml: '<importexportxml><entities><entity>contoso_item</entity></entities></importexportxml>' }) }); assert.ok(res.statusCode < 300); };
-  w.row = async () => JSON.parse((await orgOf.request({ url: `${API}/${K.set}(${w.id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`, method: 'GET', headers: {} })).body);
+  w.add = async (row) => { const res = await orgOf.request({ url: `${API}/${K.set}`, method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(row) }); assert.ok(res.statusCode < 300, String(res.body)); };
+  w.row = async (id = w.id) => JSON.parse((await orgOf.request({ url: `${API}/${K.set}(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`, method: 'GET', headers: {} })).body);
+  w.live = async () => { const res = await orgOf.request({ url: `${API}/${K.set}(${w.id})`, method: 'GET', headers: {} }); return res.statusCode === 404 ? null : JSON.parse(res.body); };
   w.build = async ({ change = null, approve = false } = {}) => {
     const next = structuredClone(spec);
     if (change) change(next);
@@ -165,19 +170,77 @@ for (const kind of ['view', 'chart', 'form']) {
     assert.deepEqual(ended(await w.build()), DONE);
   });
 
-  test(`a ${kind} of a store an older version left, which does not say what was sent: ${kind === 'form' ? 'it asks' : 'its local draft says it'}`, async (t) => {
+  test(`a ${kind} of a store an older version left, which does not say what was sent, asks once: its local draft is no proof`, async (t) => {
     const w = await world(t, kind, 'refused');
     const store = JSON.parse(fs.readFileSync(w.storeFile(), 'utf8'));
     const attempt = store.attempts.find((a) => a.family === kind);
     assert.ok(attempt.sentCreate.name, 'this version writes it down');
     delete attempt.sentCreate;
     fs.writeFileSync(w.storeFile(), `${JSON.stringify(store, null, 2)}\n`);
-    const next = await w.build();
-    if (kind !== 'form') return assert.deepEqual(ended(next), DONE, next.said.slice(0, 1500));
-    stopsBeforeWriting(next, [/under the name "Item", and the version that sent it did not write down what it sent/]);
+    const name = w.K.spec()[w.K.list][0].name;
+    stopsBeforeWriting(await w.build(), [new RegExp(`under the name "${name}", and the version that sent it did not write down what it sent`)]);
+    if (kind !== 'form') {
+      // The row and the draft renamed alike say nothing of what was sent.
+      const draft = JSON.parse(fs.readFileSync(w.file(), 'utf8'));
+      fs.writeFileSync(w.file(), JSON.stringify({ ...draft, name: 'Renamed' }));
+      await w.edit({ name: 'Renamed' });
+      stopsBeforeWriting(await w.build({ approve: true }), [/under the name "Renamed"/]);
+    }
     await w.publish(); // as Dataverse does with a new form at once
     const approved = await w.build({ approve: true });
     assert.deepEqual(ended(approved), { ...DONE, made: 'adopted' }, approved.said.slice(0, 1500));
+  });
+
+  // The name of a view or chart and the description of a form are in no proof of the content the build compares anyway.
+  for (const [shown, column] of [[false, 'description'], ...(kind === 'form' ? [] : [[false, 'name']]), [true, 'description']]) {
+    test(`a ${kind} ${shown ? 'that was shown and approved' : 'that is there as it was sent'}, and whose ${column} somebody changes after the build looked at it, is not published: the build stops, and the next one shows the change`, async (t) => {
+      const w = await world(t, kind, 'its answer lost');
+      if (shown) { await w.edit({ name: 'Renamed' }); await w.build(); }
+      if (shown || kind === 'form') await w.publish();
+      w.afterLook = () => w.edit({ [column]: 'A colleague wrote this' });
+      const r = await w.build({ approve: shown });
+      assert.deepEqual(r.writes.filter((line) => /PublishXml/.test(line)), [], 'nothing is published');
+      if (kind === 'form') assert.notEqual((await w.live()).description, 'A colleague wrote this', 'and the text is not live'); // this organisation keeps layers for forms only
+      assert.deepEqual([r.ok, r.creates, r.pending], [false, 0, true], r.said.slice(0, 1500));
+      assert.match(r.said, /changed after this build looked at it/);
+      stopsBeforeWriting(await w.build({ approve: shown }), [column === 'name' ? /the name, now "A colleague wrote this"/ : /the description/]);
+    });
+  }
+}
+
+for (const [kind, pin, idOf] of [['view', 'viewId', 'savedqueryid'], ['form', 'formId', 'formid']]) {
+  test(`the approval of a ${kind} that was shown does not reach another one the entry names by then`, async (t) => {
+    const w = await world(t, kind, 'its answer lost');
+    await w.edit({ name: 'Renamed' });
+    stopsBeforeWriting(await w.build(), [/the name, now "Renamed"/]);
+    const other = '5a5a5a5a-1111-4222-8333-444444444444';
+    const like = Object.fromEntries(Object.entries(await w.row()).filter(([name]) => !name.startsWith('@')));
+    await w.add({ ...like, [idOf]: other, name: 'Another', description: 'Not ours' });
+    await w.publish();
+    const before = await w.row(other);
+    const r = await w.build({ approve: true, change: (spec) => { spec[w.K.list][0][pin] = other; } });
+    assert.deepEqual(await w.row(other), before, 'the other one is as it was');
+    stopsBeforeWriting(r, [new RegExp(`names another ${kind}`)]);
+    assert.deepEqual(ended(await w.build({ approve: true })), { ...DONE, made: 'adopted' });
+  });
+}
+
+for (const kind of ['view', 'form']) {
+  test(`a ${kind} whose take-over was prepared by a run that ended before it sent anything keeps its create: without the approval it is shown again`, async (t) => {
+    const w = await world(t, kind, 'its answer lost');
+    await w.edit({ name: 'Renamed' });
+    stopsBeforeWriting(await w.build(), [/the name, now "Renamed"/]);
+    await w.publish();
+    const store = JSON.parse(fs.readFileSync(w.storeFile(), 'utf8'));
+    const at = store.attempts.findIndex((a) => a.family === kind);
+    const create = store.attempts[at];
+    const { sentCreate: _s, shownRow: _h, sendWindow: _w, ...own } = create;
+    store.attempts[at] = { ...own, token: '5a5a5a5a-2222-4222-8333-444444444444', phase: 'prepared', expected: null, completionReserve: { ...create.completionReserve, used: 0 }, replaced: create };
+    fs.writeFileSync(w.storeFile(), `${JSON.stringify(store, null, 2)}\n`);
+    stopsBeforeWriting(await w.build(), [/the name, now "Renamed"/]);
+    const back = JSON.parse(fs.readFileSync(w.storeFile(), 'utf8')).attempts.find((a) => a.family === kind);
+    assert.deepEqual([back.token, back.root.id, back.replaced], [create.token, create.root.id, undefined], 'the create is back in its place');
+    assert.deepEqual(ended(await w.build({ approve: true })), { ...DONE, made: 'adopted' });
   });
 }
 

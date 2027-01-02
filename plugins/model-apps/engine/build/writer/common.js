@@ -396,7 +396,10 @@ function planFor(spec, opts) {
 
 return planFor;
 }
-module.exports = {
+/** The take-over the maker approved for the declared `family` under `key` (sent-creates.js), or null. */
+const takeOverOf = (featureCtx, family, key) => (featureCtx.takeOver && featureCtx.takeOver.get(`${family}:${key}`)) || null;
+
+module.exports = { takeOverOf,
   BuildHalt, FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, SDK_COLUMN_TYPE, SUBGRID_CLASS_ID, WEB_RESOURCE_KINDS, isDeclaredBpfOn, isDeclaredDashboardOn, isDeclaredRuleOn, storeIncarnations,
   SEED_SECURITY_STEP, deferredAssignmentsLabel, fieldSecurityAssignmentsLabel, fieldSecurityPrincipals, fieldSecurityProfileLabel, profilesWithAssignments, seededTablesOver,
   roleGrantLabel, navigationRulesOver, planForOver,

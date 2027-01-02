@@ -3589,11 +3589,12 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   same app has the same one. Then the same command goes on by itself, records it as `created` and sends no second
   create. The one comparison is `contract/sent-create.js`, and only two measured rewrites count as equal: a view's `fetchxml` is stored
   with the row's `savedqueryid` and a space before `/>`, and an empty description reads back as null. **Add nothing to that list
-  that was not measured.** A record of an older version has no `sentCreate`: for a view or chart the local draft says what was sent, for a form nothing does, so it asks. An older
+  that was not measured.** It is a look and no answer (`foundRow`), so the read that proves the create compares the row again, and what is owed a publish is the row that read compared
+  (`exactRead`, no request more). A record of an older version has no `sentCreate`, so it asks: a local draft is no proof of what was sent. An older
   plugin version refuses a store file that holds one while the attempt is pending.
   Where the row **differs**, the build stops before it writes anything, says in what, and asks once with `adopt:<kind>:<key>`. The approval
-  counts only for the row that was shown (`shownRow`, its hash in the store), and the row is then taken over as it is, as one the
-  spec did not make. Where it **cannot be read**, or the local draft was changed, the build stops with everything kept and says the one
+  counts only for the row that was shown, by its id and its content (`shownRow`, its hash in the store; asked again right before anything is prepared), and the row is then taken over as it is, as one the
+  spec did not make. The create keeps its place (`replaced` on the attempt that takes the row over) until that is committed. An entry that names another row by then (`viewId`, `formId`) stops the build: an approval of one row never reaches another. Where it **cannot be read**, or the local draft was changed, the build stops with everything kept and says the one
   thing to do. An entry the spec no longer has asks nothing.
   Tests: `build/sent-creates.test.js`, `engine/tests/sent-create.test.js`.
 - **A publish whose answer, or the read after it, was lost** is looked at once at the start of the next run
