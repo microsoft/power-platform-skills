@@ -45,6 +45,11 @@ function isDashboardLauncherUrl(url) {
   return url === DASHBOARD_LAUNCHER_URL;
 }
 
+// On an entry of appDef's whose title is the name of its target, because the spec states none (app-header.js). Not enumerable, so it is in no copy and in nothing that is sent.
+const NAMED_BY_TARGET = Symbol('named after its target');
+// What the SDK and the designer write on a new entry. Without a title Power Apps shows this resource's text, "New Subarea".
+const NEW_ENTRY_RESOURCE = 'SitemapDesigner.NewSubArea';
+
 // A GUID as Dataverse may store it in sitemap XML (`{280948EC-...}`, bare, either case) -> bare lower.
 const bareGuid = (v) => String(v === undefined || v === null ? '' : v).trim().replace(/^\{|\}$/g, '').toLowerCase();
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -94,6 +99,14 @@ const rawAttr = (node, key) => {
   const pair = node && Array.isArray(node.a) ? node.a.find(([k]) => k === key) : undefined;
   return pair ? pair[1] : undefined;
 };
+
+// What an entry named after its target opens, as a maker knows it: a page and a dashboard by their name, which is the entry's, never by the id.
+const openedBy = (sub) => ({ GenPage: `the page '${text(sub.title)}'`, DashBoard: `the dashboard '${text(sub.title)}'` }[sub.type] || `the table ${text(sub.entity)}`);
+
+// Whether an entry reads "New Subarea" in the app: it has that resource and no title in any language. One with another resource, or with none, is shown by the
+// platform under a name of its own.
+const readsNewSubarea = (sub) => text(sub.title) === '' && rawAttr(sub.bag, 'ResourceId') === NEW_ENTRY_RESOURCE
+  && !(Array.isArray(sub.bag.c) ? sub.bag.c : []).some((e) => e && e.node && e.node.n === 'Titles' && (e.node.c || []).some((n) => n && n.n === 'Title'));
 
 /**
  * Make an ADOPTED node's bag carry the title the spec asks for at the SDK's language, which the SDK
@@ -169,6 +182,7 @@ function keepsLiveValue(field, specValue, liveValue, base) {
  *   { kind: 'kept', node, target, field, live, spec }    - see `baseChrome`
  *   { kind: 'kept', node, target, field: 'title', live, spec: '', unspecified: true } - the spec gives
  *                                                          the node no title, so the live one stays
+ *   { kind: 'named', node, target, spec }                - an entry that read "New Subarea" gets the name of its target
  *   { kind: 'changed', node, target, field, live, spec, intended? } - the build changes this value;
  *                                                          `intended` when the baseline shows the spec did
  *   { kind: 'replaced', node, target, live, unlabelled, empty } - an area or group with no entries whose title
@@ -182,6 +196,9 @@ function keepsLiveValue(field, specValue, liveValue, base) {
  * (subarea) whose title the spec's baseline shows the spec used to state - the author took it out, an
  * edit like any other, so it is applied. Areas and groups have no target to find a baseline by, so
  * theirs are always kept; state a title to change one.
+ *
+ * An entry the spec gives no title, but whose target it has a name for (NAMED_BY_TARGET), is called that: a new one, one that reads "New Subarea", and one that
+ * still has the name an earlier build gave it, or the title the spec used to state. Any other title is somebody's, and stays.
  *
  * `opts.baseChrome` (optional) maps a subarea target key to `{ title, icon, vectorIcon }` as the spec
  * last applied to - or downloaded from - this environment described it. With it, a value the spec
@@ -390,6 +407,17 @@ function adoptLiveSitemap(desired, live, opts = {}) {
           const base = baseChrome.get(pick.key);
           const label = text(liveSub.title) || text(sub.title) || pick.key;
           for (const { field: f, same } of CHROME) {
+            if (f === 'title' && sub[NAMED_BY_TARGET]) {
+              const title = text(liveSub.title);
+              if (title === '') {
+                if (readsNewSubarea(liveSub)) notes.push({ kind: 'named', node: 'subArea', target: `nav entry to ${openedBy(sub)}`, spec: text(sub.title) });
+                else nextSub.title = '';
+              } else if (title !== text(sub.title) && !(base && title === (text(base.title) || base.name))) {
+                nextSub.title = '';
+                keepUnstatedTitle(nextSub, liveSub, 'subArea', `nav entry "${label}"`);
+              }
+              continue;
+            }
             if (same(sub[f], liveSub[f]) || isPlatformDefault(sub, f, liveSub[f])) {
               // Equal as far as the platform cares (an icon name differing only in case, or the icon the
               // platform gave an entry the spec gives none): re-emit the live string, so the node
@@ -488,9 +516,10 @@ function specSubAreaTargetKey(s, ids = {}) {
  * build's warning asks, the baseline still names it by the old name, and only the recorded id still
  * connects it to the live entry. The spec's own `dashboardId` / `pageId` are never read: a spec
  * downloaded from one environment and built into another carries the first one's ids. An entry with
- * no id either way is left out, and the spec then simply wins.
+ * no id either way is left out, and the spec then simply wins. `nameOf(entry)`: what a build called an entry
+ * the baseline states no title for (`name`), so that a later name of its target is told from a title somebody gave it.
  */
-function chromeByTargetKey(baseline, ids = {}) {
+function chromeByTargetKey(baseline, ids = {}, nameOf = null) {
   const map = new Map();
   const recorded = idMap(baseline && baseline.__deployedIds);
   // Spread copies own keys as data properties (never through the __proto__ setter), recorded ids last.
@@ -502,7 +531,7 @@ function chromeByTargetKey(baseline, ids = {}) {
     const key = specSubAreaTargetKey(s, resolved);
     if (!key) continue;
     // A target listed twice is ambiguous, so neither occurrence is used as a baseline.
-    map.set(key, map.has(key) ? null : { title: s.title, icon: s.icon, vectorIcon: s.vectorIcon });
+    map.set(key, map.has(key) ? null : { title: s.title, icon: s.icon, vectorIcon: s.vectorIcon, ...(nameOf && !text(s.title) ? { name: nameOf(s) } : {}) });
   }
   for (const [k, v] of map) if (v === null) map.delete(k);
   return map;
@@ -517,6 +546,8 @@ function describeSitemapNotes(notes) {
   for (const n of notes || []) {
     if (n.kind === 'kept' && n.unspecified) {
       lines.push(`${n.target}: kept the environment's ${n.field} ${shown(n.live)} \u2014 the spec has none for it, so it is left as it is. State one in the spec to change it.`);
+    } else if (n.kind === 'named') {
+      lines.push(`${n.target}: had no title, so the app showed it as "New Subarea". It is now called ${shown(n.spec)}, after what it opens. State a title in the spec to call it something else.`);
     } else if (n.kind === 'kept') {
       lines.push(`${n.target}: kept the environment's ${n.field} ${shown(n.live)} \u2014 it changed there after this spec was last applied or downloaded, and the spec still has ${shown(n.spec)}. Change the spec to change it.`);
     } else if (n.kind === 'changed' && n.node === 'subArea' && !n.intended) {
@@ -532,4 +563,4 @@ function describeSitemapNotes(notes) {
   return lines;
 }
 
-module.exports = { DASHBOARD_LAUNCHER_URL, isDashboardLauncherUrl, subAreaTargetKey, specSubAreaTargetKey, specSubAreas, adoptLiveSitemap, chromeByTargetKey, keepsLiveValue, describeSitemapNotes };
+module.exports = { NAMED_BY_TARGET, DASHBOARD_LAUNCHER_URL, isDashboardLauncherUrl, subAreaTargetKey, specSubAreaTargetKey, specSubAreas, adoptLiveSitemap, chromeByTargetKey, keepsLiveValue, describeSitemapNotes };

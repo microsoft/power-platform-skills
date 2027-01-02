@@ -3,10 +3,10 @@
 // Moved from host/sdk-build.js unchanged.
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
-const { isPlatformIconRef } = require('../../contract/app-spec.js');
+const { isPlatformIconRef, labelText, derivedPluralName } = require('../../contract/app-spec.js');
 const { pushFailed, RESET_WORKSPACE } = require('../../features/tables/entity-provision.js');
 const { genPageSubArea } = require('../../features/app/genpage-subarea.js');
-const { DASHBOARD_LAUNCHER_URL } = require('../../features/app/sitemap-merge.js');
+const { DASHBOARD_LAUNCHER_URL, NAMED_BY_TARGET } = require('../../features/app/sitemap-merge.js');
 const { odataLit } = require('../../contract/odata.js');
 const {
   appComponentsFor,
@@ -16,7 +16,7 @@ const {
 } = require('../../managed/app-components.js');
 const { pinIntentOf, pinWarningOf, explainUnpinnedComponents } = require('../../features/app/app-pin-recovery.js');
 const { ownValue } = require('../../support/own-keys.js');
-const { navigationEntryKind } = require('../../contract/app-navigation.js');
+const { navigationEntryKind, navigationName } = require('../../contract/app-navigation.js');
 const { isAppTextMap, appTextKind, localizedAppText } = require('../../transport/app-header-writes.js');
 const { RETRY, refusal } = require('../../transport/retry-policy.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
@@ -34,7 +34,13 @@ function appDef(spec, result, opts = {}) {
   const uniqueName = appUniqueName(spec);
   // A subarea is an Entity (table) by default, a DashBoard (a built dashboard, by name - the SDK
   // auto-pins its dashboardId as an app component so the nav actually includes it), or a URL.
-  const subAreaJson = (s, id) => {
+  const subAreaJson = (stated, id) => {
+    // An entry without a title is called after its target, and says so to a rebuild, which leaves a title somebody gave it in the designer.
+    const name = typeof stated.title === 'string' && stated.title.trim() ? undefined : navigationName(spec, stated, { labelText, derivedPluralName, ...(opts.languageOf ? { languageCode: opts.languageOf() } : {}) });
+    const node = entryJson(name === undefined ? stated : { ...stated, title: name }, id);
+    return node && name !== undefined ? Object.defineProperty(node, NAMED_BY_TARGET, { value: true }) : node;
+  };
+  const entryJson = (s, id) => {
     // Preserve a platform icon path VERBATIM (case-sensitive - an OOB/WebResources path like
     // `/WebResources/.../SitemapIcon/CDSEntity` breaks if lower-cased); lower-case only a BARE local
     // web-resource NAME (Dataverse web-resource names are case-insensitive and the icon lookup

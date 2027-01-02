@@ -604,6 +604,8 @@ required`.
 - **Column `type`:** `Text · Memo · Choice · MultiChoice · Boolean · Money · DateTime ·
   Integer · BigInt · Decimal · Double · File · Image · AutoNumber · Customer`.
   **Lookups are NOT columns** — declare a `OneToMany` relationship instead.
+  Left out, it is `Text`. In a table marked `existing`, a column that is there already may be listed without it:
+  the build keeps it as it is, and `verify` does not compare its type.
 - **Per-type options** (all optional except an AutoNumber column's `autoNumberFormat`): `required: true` /
   `"recommended"` / `false`; Text/Memo → `maxLength`; Text →
   `format` (`Text`/`Email`/`Url`/`Phone`); numeric → `minValue`/`maxValue`/`precision`;
@@ -2063,6 +2065,11 @@ custom control), but the spec validator emits a warning.
   `iconDescription`, `subAreas`; subarea: `title`, one target, `icon`, `vectorIcon`, `iconDescription` —
   and anything else is a validation error, so a `title` on an area says "did you mean `label`?" rather
   than deploying an untitled area.
+- **A subarea without a `title` is called after what it opens:** a table's `pluralName` (or, for an `existing: true` table without one, its
+  `displayName`), a page's `name`, a dashboard's `name`. Only a link, or an `existing: true` table the spec has no name for, needs a title
+  of its own: without one Power Apps shows "New Subarea" in a new app, and validation warns. In an app that an earlier build left with
+  "New Subarea", the next build gives the entry that name once and says so. A name the build gave follows the spec; a title somebody set in
+  the designer stays.
 - **Rebuilding an existing app keeps what the spec cannot describe.** Each nav entry the spec keeps is
   written onto the live entry it corresponds to (a subarea by its target; an area or group by its
   label), so the live entry's id, its other attributes (`Client`, `Sku`, `AvailableOffline`, …) and its
@@ -2070,7 +2077,7 @@ custom control), but the spec validator emits a warning.
   **A title the spec does not give is kept:** an area, group or entry whose `label` / `title` is empty or
   left out keeps the title it has in the environment, and the build says so — a rebuild never clears one,
   so state a title to change it. (An entry whose title the baseline below shows the spec used to state,
-  and the spec now leaves out, loses it: that is an edit.)
+  and the spec now leaves out, loses it, and is called after what it opens: that is an edit.)
   **An area or group with no entries and no label** — what an earlier download wrote for each empty group of an
   environment whose base language is not 1033 — is the environment's empty group when there is one of each. With more than
   one on either side, which is which cannot be told, so none is paired: the spec's are written as new, untitled
@@ -2185,8 +2192,18 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   anything for that table and names the rows it found, rather than guessing; rename one of them in the
   environment or the spec. Seeding reads those answers through the SDK's own view of its transport
   (`withTransport`); an SDK without one is refused before any sample row is looked up or written.
-- **Lint, spec validation, and plans or builds that skip loading sample rows** warn about newer sample-row key findings.
+- **A number column takes a number.** Write it without quotes, or leave the column out (`null` does the same). What Dataverse refuses in an `Integer`,
+  `BigInt`, `Decimal`, `Double` or `Money` column is refused before anything is written, naming the table, the row and the column: any text in a
+  `Decimal`, `Money` or `BigInt` column (`"12"` too), and text that is no plain number (`"lots"`, `"$12"`, `""`) or `true` in every one. An `Integer`
+  column takes `"12"` and not `"1,000"` or `"1.5"`; a `Double` column takes all three.
+- **A lookup column takes no plain value.** `"new_customerid": "Northwind"` is refused before anything is written, since Dataverse refuses such a
+  row (one with `null` or an object under the lookup's lower-case name as well, and one with text or `null` in a `Customer` column): bind the parent with `$parent`, or, for a row that is already in the environment, write
+  `"new_CustomerId@odata.bind": "/new_customers(<row id>)"`, whose name before `@` is the lookup's `schemaName` exactly as the relationship writes it.
+  For a `Customer` column it is the column's `schemaName`, exactly as written, with `_account` or `_contact`: `"new_ClientRef_account@odata.bind": "/accounts(<row id>)"`. A name in another case is a warning.
+- **A name declared twice with two types** (`new_note` as Text and `new_Note` as Integer) is not judged for its values: a build creates one of the two and skips the other.
+- **Lint, spec validation, and plans or builds that skip loading sample rows** warn about newer sample-row key findings, and about values a column cannot take.
   The warning explains what would stop a full build that loads these rows. Only key findings that stop both a 2.30.0 build and a current loading build remain errors.
+- **State an id for one row only.** Two rows of a table that state the same `<table>id` stop a run that would add rows of that table, before it writes anything: Dataverse refuses the second.
 - **A key on a column the spec does not declare**, that every row fills, is the rows' key when the column is a text one, ahead of the name: a row that a maker
   renamed is then still that row, and what binds to it still finds it. Only the environment knows the type, so a run that adds sample data reads it, with one
   request for each such table, also on an unchanged rebuild. Declare the column to save the request. If the type cannot be read, rows that would be found by
@@ -2200,15 +2217,31 @@ set a custom status with `statusReason`. All are topologically inserted and boun
 - **Rows with no key** (a row with no name, and no alternate key every row fills) are a warning, never an error by
   themselves. A run that adds sample data (a build, or the page flow's table provisioning) adds them only where
   none can be there already: to a table that run creates, or one that a read of its rows, right before its own first row is added,
-  shows is empty. Two runs that read it in the same moment can still both add them, so run one at a time. It says that later builds
-  cannot match them. A table that **already has rows**, whose answer does not show that it is empty, or that
+  shows is empty. It says that later builds
+  cannot match them, or, when every row states its own id, that later builds do not look for them by it. These rows get ids that every run of the spec works out alike, the first one's the same for every spec, so when two runs add rows to one table at once, or an
+  insert that looked lost arrives late, Dataverse takes one run's rows and refuses the other's. That run then reads the ids in the table: when
+  every one of its rows is there, they count as added, whatever was edited in them since (when the spec states all of their ids itself they count too, but no row still to be added is bound to them, since such ids do not show whose rows they are: the run stops, and running it again after the other one is right), child rows bind to them and the run goes on; when
+  not (another spec's rows, some since deleted, a table with a single sample row, whose id does not say which spec it is from, or the table could not be read again),
+  it leaves its rows out with a warning that says what it found and goes on. It stops only when sample rows it still has to add bind to those rows (`SAMPLE_DATA_ROWS_NOT_THERE`), rows of the same table included when it cannot show that they are there.
+  This needs both runs to use this version or a later one, and a standard table (not an activity, elastic or virtual one) whose first row does not state an id of its own;
+  otherwise run one build at a time. An account that may not read every row of a table that looks empty gets one more warning, since
+  the rows may be there already. If you delete all of these rows and build again, they are added again under the same ids, and a deleted row
+  [cannot be restored](https://learn.microsoft.com/power-apps/developer/data-platform/restore-deleted-records#dont-specify-primary-key-values-when-creating-records) while the new one is there. A table that **already has rows**, whose answer does not show that it is empty, or that
   the signed-in account may not read, is left as it is: its keyless rows are not added, a warning
-  names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. Two
-  things stop the run: a table whose rows cannot be read for another reason (`SAMPLE_DATA_STATE_UNREAD`, before any sample row of that table is added), and rows
-  to add that bind through `$parent` to a row that is left out (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
+  names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. If all of these sample rows are there, nothing has to be done; if some are missing, a later run does not add them either until the table is empty. Look, and remove rows, with an account that reads every row.
+  **Do not only give them names or a key in the App Spec:** the rows that are there do not have it, so none is found and all are added a second time. Remove the rows that are there first. When rows of another table are still to be added
+  below them, the run first reads whether they are this spec's own by the ids it gave them - an earlier run's whose answer was lost, for one - and, when all are, adds the rows below them.
+  An id that the spec states itself does not show that, so a table whose rows all state their own id, or all but the first, is not looked at so, nor is one with a single row or one that is not standard.
+  Rows with a key that are added below keyless ones also get ids, made of the key's value, so that a lost insert that arrives late does not add them twice. If you rename such a row, it is still that row for a later run: it is
+  not added again, a warning says its name, and rows that refer to it are linked to it. Only when its new name is another sample row's does the run stop (`SAMPLE_DATA_ROWS_NOT_THERE`): give the row its name back, or give that other sample row another name in the App Spec. In a child table that is not standard nothing refuses the second insert, so there the run stops as for parents it does not know. Two
+  things stop the run: a table whose rows, or whether they are this spec's, cannot be read for another reason (`SAMPLE_DATA_STATE_UNREAD`, before any sample row of that table is added; run it again), and rows
+  to add that bind through `$parent` to a row that is left out and not known by its id (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
   anything is written).
+  When an insert of such rows got no answer (`SAMPLE_DATA_OUTCOME_UNKNOWN`), **run the same command again first**: it adds the rows if the table is still empty, and, when all are there, leaves them and, in most cases, adds
+  the rows below them; where it cannot tell whose they are, it stops and says so. Remove rows only if that run stops because of them, or leaves out rows you need. In a table that is not standard, wait some minutes and look at the table
+  first, since a late insert would add the rows a second time.
   A child table whose rows have a key and are all there already is left as it is, with a warning, so an unchanged
-  rebuild finishes; give a **parent** table's rows a key to add more child rows later.
+  rebuild finishes; give a **parent** table's rows a key from the start if you want to add more child rows later. Without one, a run adds them only where it can tell that the parents are this spec's.
 - **`$parents`** is the array form of `$parent` — each entry binds one lookup, so a junction/intersect
   row links to every parent it points at (the engine sets each `<lookup>@odata.bind`).
 - **Self-referencing parents work.** A row may point at another row of the **same** entity — an org

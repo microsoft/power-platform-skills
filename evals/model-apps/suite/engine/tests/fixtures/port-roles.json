@@ -765,6 +765,7 @@
         "arg1.relationshipHolder": "lent",
         "arg1.retrieveSetting": "lent",
         "arg1.rolePrivileges": "lent",
+        "arg1.ruleValues": "lent",
         "arg1.servedMainForms": "lent",
         "arg1.sitemapPageIds": "lent",
         "arg1.sitemapXml": "lent",

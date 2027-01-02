@@ -489,7 +489,7 @@ async function pagesPhase(callInputs, attemptState) {
         await runner.run('pages', 'finalize sitemap (genpage subareas)', async () => {
           await familiesOf(provision).session.fetchArtifact('app', result.created.app);
           const mainFormsByTable = await resolvedMainForms();
-          const full = appDef(spec, result.created, { mainFormsByTable });
+          const full = appDef(spec, result.created, { mainFormsByTable, languageOf: () => opts.preResolvedLanguageCode || opts.languageCode || spec.languageCode });
           await assertAuthorizedSitemapRewrite(provision, result.created.app, full.siteMap, opts.authorizedSitemapRemovals, 'pages');
           await provision.updateElement('app', result.created.app, '/siteMap', await siteMapOverLive(provision, result.created.app, full.siteMap, opts, result.created));
           // #583: the header - its routing description, and the app's name and description - rides THIS push whenever the pages

@@ -2,7 +2,7 @@
  "win32": {
   "build": {
    "stream": {
-    "sha256": "6e07d0d3f0c3cb61a502eaa19889c488dcf6eb822af9512350833925fb5c6e56",
+    "sha256": "a28138dc033998b9aafcc6f186a6bfc8fe133df00b496e50e5bd81867e77dc18",
     "size": 836
    },
    "exit": {
@@ -32,8 +32,8 @@
   },
   "rebuild": {
    "stream": {
-    "sha256": "55db5b580e35f3c410ceb1abb5ad7d36c18406eb104eb2786147287698a41335",
-    "size": 881
+    "sha256": "a1eae895a54bb6034b080c240bb2c811cd628dd3fb59c9db2d62a2fc63450506",
+    "size": 878
    },
    "exit": {
     "sha256": "2ec609998ce235304f1ad6349751ff172d6b042da39e0da338fa78eeabe57004",
@@ -56,13 +56,13 @@
     "size": 0
    },
    "counts": {
-    "sha256": "22e026123f61e86378faa5723a4ec10f817a46ec4da61f368ae7bad3f6f5dbb3",
+    "sha256": "6d27eb4ad88d404d6b9d8b58f14635db927028114c1641f0c01115a973bddc0d",
     "size": 13
    }
   },
   "build, publish throttled": {
    "stream": {
-    "sha256": "654ece2d8413f6366d9fd19b21992b4e64e1e8b7e5bb4831df8c27007e7a72ba",
+    "sha256": "610a4ad67382cc7161752ae6051f298b8e933dcb91a65bd616cea5c277eb572b",
     "size": 841
    },
    "exit": {
@@ -92,7 +92,7 @@
   },
   "build, reads throttled": {
    "stream": {
-    "sha256": "4612d9135059639ea7050774e34178b78679acf0f1d18e1e4b89b9987c78e4e5",
+    "sha256": "207e2c3956d6d16e80bbf476f686dd820f67ff3833c6ccc4943c5bbbf63cbb58",
     "size": 548
    },
    "exit": {

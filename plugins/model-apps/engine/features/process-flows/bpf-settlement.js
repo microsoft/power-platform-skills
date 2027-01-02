@@ -888,7 +888,7 @@ async function settleBpf(hands, input, runFeature = null) {
     if (!Array.isArray(holders)) throw coded('create-identity-unverified', `${label}: the read of its backing table ${backing} answered no list`);
     if (!holders.length) return;
     const { workflowid, name, primaryentity, businessprocesstype } = holders[0]; // adoption finds a process flow (never a task flow, type 1) by name on this table
-    const kind = Number(businessprocesstype) === 1 ? 'task' : 'process', adopt = kind === 'process' && lc(primaryentity) === table ? `, or name it "${name}" and approve adopt:bpf:${table}/${name} to manage that flow` : '';
+    const kind = Number(businessprocesstype) === 1 ? 'task' : 'process', adopt = kind === 'process' && lc(primaryentity) === table ? `, or name it "${name}" and run the build with ${require('../../contract/cli-failure.js').authorizeFlag(`adopt:bpf:${table}/${name}`)} to manage that flow` : '';
     throw coded('create-identity-conflict', `${label}: its backing table ${backing} is held by the ${kind} flow "${name}" on ${primaryentity} (${normalizeGuid(workflowid)}), ` +
       `and a flow's backing table is named from its name alone; nothing is created. Give this flow a name that differs in more than case, spaces or punctuation${adopt}, or delete that flow first if it is no longer wanted`);
   }

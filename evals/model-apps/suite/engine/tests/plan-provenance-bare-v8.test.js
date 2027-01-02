@@ -3,7 +3,7 @@
 // Node built-in — over an in-memory working folder and answers there, and moves there, exactly what the same module loaded by Node does
 // over the same folder: each prepare refusal and the quarantine, each verify outcome (create, edit, semantic records, lookup evidence),
 // and the approved-plan read. A mutant that reaches a Node global fails. The command's own bytes are pinned by the entry goldens
-// (golden/effect-order-entries.json) and its behaviour on a real disk by scripts/tests/genpage-plan-provenance.test.js.
+// (golden/effect-order-entries.json) and its behaviour on a real disk by scripts/tests/genpage/genpage-plan-provenance.test.js.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

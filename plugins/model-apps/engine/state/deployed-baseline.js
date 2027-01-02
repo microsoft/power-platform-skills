@@ -178,7 +178,7 @@ function readBaseline(workspaceDir, { environment, appUniqueName }, ports) {
 // sitemap-merge.js chromeByTargetKey, for the sitemap rewrite and the inline verify), each page's recorded source hash (`pages`,
 // through content-hash.js recordedContentSha, for the pages phase and the baseline the apply writes) and the deployed ids
 // (`__deployedIds`, read by both), the authored schema text (for the table phase), and the identity and description of each form
-// (view-defs.js appliedFormDescription). Keep only those fields, not form layouts, sample rows or resource contents. A missing snapshot stays null.
+// (view-defs.js appliedFormDescription), and what names a table whose navigation entry has no title (app-navigation.js navigationName). Keep only those fields, not form layouts, sample rows or resource contents. A missing snapshot stays null.
 const BUILD_READS = Object.freeze(['appShell', 'pages', IDS_KEY, FORM_DESCRIPTIONS]);
 function baselineForBuild(baseline) {
   if (!baseline) return baseline;
@@ -193,6 +193,10 @@ function baselineForBuild(baseline) {
       .map((c) => [c.schemaName.toLowerCase(), c.displayName ?? ''])),
   }]);
   if (schemaText.length) held.schemaText = Object.fromEntries(schemaText);
+  // The names alone, and only of such tables: a build called their entries so, which tells its own name from a title somebody gave (sitemap-fence.js).
+  const untitled = new Set((baseline.appShell?.areas || []).flatMap((a) => a?.groups || []).flatMap((g) => g?.subAreas || []).filter((s) => typeof s?.entity === 'string' && !(typeof s.title === 'string' && s.title.trim())).map((s) => s.entity.trim().toLowerCase()));
+  const named = tables.filter((e) => untitled.has(e.schemaName.trim().toLowerCase())).map(({ schemaName, displayName, pluralName, existing }) => ({ schemaName, displayName, pluralName, existing }));
+  if (named.length) Object.assign(held, { entities: named, languageCode: baseline.languageCode });
   if (Array.isArray(baseline.forms)) held.forms = baseline.forms.filter((f) => f && typeof f === 'object').map(({ entity, name, formType, formId, description }) => ({ entity, name, formType, formId, description }));
   return held;
 }

@@ -186,4 +186,29 @@ function navigationVerdict(spec, { appExists, existingAppIsWritten = true, whyUn
   };
 }
 
-module.exports = { NAVIGATION_REFUSAL_CODE, navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict };
+// THE NAME OF AN ENTRY WITHOUT A TITLE. The platform does not name it after its target: the SDK writes a new entry with ResourceId="SitemapDesigner.NewSubArea",
+// as the designer does, and without a title Power Apps shows that resource's text, "New Subarea" (live-verified). So the build gives it the name the maker gave its
+// target: a table's plural name, a page's name, a dashboard's. `undefined` where the spec has none: a link, or an existing table the spec only refers to. An
+// existing table with a display name alone is called that: what its plural is, only the environment knows ("Company" is not "Companys").
+// `labels`: labelText and derivedPluralName (app-spec.js, which requires this module), and the language the title is written in.
+const spoken = (value) => (typeof value === 'string' ? value.trim() : '');
+function navigationName(spec, entry, { labelText, derivedPluralName, languageCode = spec && spec.languageCode }) {
+  const same = (a, b) => spoken(a).toLowerCase() === spoken(b).toLowerCase();
+  const all = (list) => (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object');
+  const kind = navigationEntryKind(entry);
+  if (kind === 'dashboard') return spoken(entry.dashboard) || undefined;
+  if (kind === 'page') return spoken((all(spec.pages).find((p) => p.key === entry.page) || all(spec.pages).find((p) => p.name === entry.page) || {}).name) || undefined;
+  const table = kind === 'entity' && all(spec.entities).find((e) => same(e.schemaName, entry.entity));
+  if (!table) return undefined;
+  return spoken(labelText(table.pluralName, languageCode)) || spoken(table.existing === true ? labelText(table.displayName, languageCode) : derivedPluralName(table, languageCode)) || undefined;
+}
+// What the check of the spec says of the entries that stay without a name. They are no error: a spec that leaves the title out has always been built. A table the spec does
+// not list at all is one, and that is all there is to say of it.
+function unnamedEntryWarnings(spec, labels) {
+  const listed = (entry) => (Array.isArray(spec.entities) ? spec.entities : []).some((e) => e && spoken(e.schemaName).toLowerCase() === spoken(entry.entity).toLowerCase());
+  const entries = (((spec && spec.appShell) || {}).areas || []).flatMap((a) => (a && a.groups) || []).flatMap((g) => (g && g.subAreas) || []);
+  return entries.filter((s) => s && typeof s === 'object' && !spoken(s.title) && (s.entity ? listed(s) : s.url) && navigationName(spec, s, labels) === undefined)
+    .map((s) => `sitemap subArea to '${s.entity || s.url}' has no title, and the spec has no name for what it opens, so a new app shows it as "New Subarea" \u2014 give it a title`);
+}
+
+module.exports = { navigationName, unnamedEntryWarnings, NAVIGATION_REFUSAL_CODE, navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict };
