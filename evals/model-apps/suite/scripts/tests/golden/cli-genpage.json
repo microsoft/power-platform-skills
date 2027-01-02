@@ -13,7 +13,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "✗ --draft takes no value (got 'yes')\nUsage: node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>]\n",
+    "stderr": "✗ --draft takes no value (got 'yes')\nUsage: node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>] [--code-file <page.tsx>]\n",
     "files": {}
   },
   "contract/add-to-app-without-app-id": {
@@ -26,7 +26,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "✗ --app-id is required\nUsage: node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>]\n",
+    "stderr": "✗ --app-id is required\nUsage: node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>] [--code-file <page.tsx>]\n",
     "files": {}
   },
   "contract/delete-without-page-id": {
@@ -74,7 +74,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "✗ a command is required: list, download, types, add-to-app, remove-from-app, delete or prepare-compiler-refresh\nUsage: node scripts/genpage.js <command> --env <envUrl> [flags]\n  node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n  node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n  node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n  node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js remove-from-app --env <envUrl> --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n  node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
+    "stderr": "✗ a command is required: list, download, types, add-to-app, remove-from-app, delete or prepare-compiler-refresh\nUsage: node scripts/genpage.js <command> --env <envUrl> [flags]\n  node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n  node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n  node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n  node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>] [--code-file <page.tsx>]\n  node scripts/genpage.js remove-from-app --env <envUrl> --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n  node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
     "files": {}
   },
   "contract/list-bad-app-id": {
@@ -148,7 +148,7 @@
     "argv": [],
     "exit": 1,
     "stdout": "",
-    "stderr": "✗ a command is required: list, download, types, add-to-app, remove-from-app, delete or prepare-compiler-refresh\nUsage: node scripts/genpage.js <command> --env <envUrl> [flags]\n  node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n  node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n  node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n  node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js remove-from-app --env <envUrl> --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n  node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
+    "stderr": "✗ a command is required: list, download, types, add-to-app, remove-from-app, delete or prepare-compiler-refresh\nUsage: node scripts/genpage.js <command> --env <envUrl> [flags]\n  node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n  node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n  node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n  node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>] [--code-file <page.tsx>]\n  node scripts/genpage.js remove-from-app --env <envUrl> --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n  node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
     "files": {}
   },
   "contract/prepare-without-file": {
@@ -204,7 +204,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "✗ unknown command 'publish': list, download, types, add-to-app, remove-from-app, delete or prepare-compiler-refresh\nUsage: node scripts/genpage.js <command> --env <envUrl> [flags]\n  node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n  node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n  node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n  node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js remove-from-app --env <envUrl> --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n  node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
+    "stderr": "✗ unknown command 'publish': list, download, types, add-to-app, remove-from-app, delete or prepare-compiler-refresh\nUsage: node scripts/genpage.js <command> --env <envUrl> [flags]\n  node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n  node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n  node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n  node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>] [--code-file <page.tsx>]\n  node scripts/genpage.js remove-from-app --env <envUrl> --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n  node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
     "files": {}
   },
   "fake/add-to-app": {
