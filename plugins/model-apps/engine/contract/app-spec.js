@@ -8,7 +8,7 @@ const { isMainForm, selectDefaultForm, ordersByHand } = require('./form-order.js
 const { AUTO_TAB_NAME, AUTO_SECTION_NAME, placementOf, resolvePlacement } = require('./form-subgrid-placement.js');
 const { PAGE_BINDINGS, pageBindingsProblem, statedPageBindings, statableBinding, bindingProblemText } = require('./page-bindings.js');
 const { nearestName } = require('./nearest-name.js');
-const { navigationHolds } = require('./app-navigation.js');
+const { navigationHolds, unnamedEntryWarnings } = require('./app-navigation.js');
 
 // URL scheme allowlist for spec-supplied URLs that the built app will RENDER (iframe dashboard tiles,
 // sitemap URL subareas). Only http(s) is allowed - a `javascript:`, `data:`, `vbscript:`, or `file:`
@@ -4260,6 +4260,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       });
     });
   });
+  warnings.push(...unnamedEntryWarnings(spec, { labelText, derivedPluralName }));
   for (const a of (spec.appShell && spec.appShell.areas) || []) {
     checkIcon(a.icon, `sitemap area "${a.label || ''}"`);
     checkPortableIconRef(a.icon, `sitemap area "${a.label || ''}"`);

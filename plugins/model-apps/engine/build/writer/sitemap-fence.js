@@ -2,6 +2,8 @@
 // What a site map rewrite may remove, and the site map written over the live one. Moved from host/sdk-build.js unchanged.
 
 const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../../features/app/sitemap-merge.js');
+const { navigationName } = require('../../contract/app-navigation.js');
+const { labelText, derivedPluralName } = require('../../contract/app-spec.js');
 const { RETRY } = require('../../transport/retry-policy.js');
 const { normalizeFormId } = require('../../features/forms/form-lookup.js');
 const { BuildHalt } = require('./common.js');
@@ -47,9 +49,10 @@ async function assertAuthorizedSitemapRewrite(provision, appId, nextSiteMap, aut
 // nav-entry change made in the designer since then is kept rather than reverted by a stale spec.
 async function siteMapOverLive(provision, appId, desired, opts, created) {
   const live = await familiesOf(provision).session.getArtifact('app', appId) || {};
-  const baseChrome = opts.baselineSpec ? chromeByTargetKey(opts.baselineSpec, created) : undefined;
   // The LCID the SDK was constructed with - the one it reads and writes sitemap titles in.
   const lcid = opts.preResolvedLanguageCode || opts.languageCode || undefined;
+  const nameOf = (entry) => navigationName(opts.baselineSpec, entry, { labelText, derivedPluralName, languageCode: lcid || opts.baselineSpec.languageCode });
+  const baseChrome = opts.baselineSpec ? chromeByTargetKey(opts.baselineSpec, created, nameOf) : undefined;
   const { siteMap, notes } = adoptLiveSitemap(desired, live.siteMap, { baseChrome, lcid });
   if (typeof opts.warn === 'function') for (const line of describeSitemapNotes(notes)) opts.warn(line);
   return siteMap;

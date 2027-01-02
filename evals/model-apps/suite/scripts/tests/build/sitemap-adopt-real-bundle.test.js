@@ -184,7 +184,7 @@ test('REAL BUNDLE: a title the spec itself changes is applied, with nothing to r
 // reconciled in the adopted bag, or it would silently not happen (it did happen on the bag-less path).
 // A title is removed only when the spec's baseline shows the author took it out: a spec that merely
 // says nothing about the title never clears one (nav-titles-base-language-real-bundle.test.js).
-test('REAL BUNDLE: a title added to an entry that had none is written; one the baseline shows the author took out is dropped, other languages kept', async () => {
+test('REAL BUNDLE: a title added to an entry that had none is written; one the baseline shows the author took out gives way to the name of what the entry opens, other languages kept', async () => {
   const untitled = '<SiteMap IntroducedVersion="7.0.0.0"><Area Id="area_ops" ResourceId="Contoso.AreaRes"><Titles><Title LCID="1033" Title="Operations" /></Titles>'
     + '<Group Id="grp_main"><Titles><Title LCID="1033" Title="Main" /></Titles>'
     + `${LEGACY_DASHBOARD_TAG}<Titles><Title LCID="1033" Title="Event operations" /></Titles></SubArea>`
@@ -197,7 +197,7 @@ test('REAL BUNDLE: a title added to an entry that had none is written; one the b
   delete spec.appShell.areas[0].groups[0].subAreas[0].title; // the dashboard entry's title removed
   const removed = await rebuild(deployedXml(), spec, { baseChrome: chromeByTargetKey(specFor(), CREATED) });
   const dash = removed.xml.slice(removed.xml.indexOf(LEGACY_DASHBOARD_TAG), removed.xml.indexOf('</SubArea>', removed.xml.indexOf(LEGACY_DASHBOARD_TAG)));
-  assert.doesNotMatch(dash, /LCID="1033"/, 'the title at the SDK\u2019s language is gone');
+  assert.match(dash, /<Title LCID="1033" Title="Command Center - Event operations" \/>/, 'the title at the SDK\u2019s language is the name of the dashboard');
   assert.match(dash, /<Title LCID="1036" Title="Opérations \(FR\)" \/>/, 'another language\u2019s title is not the spec\u2019s to drop');
 
   // With no baseline nothing shows the spec ever stated the title: it says nothing about it, so it stays, with the other language beside it.

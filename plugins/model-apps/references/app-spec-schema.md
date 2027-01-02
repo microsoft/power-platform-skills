@@ -2065,6 +2065,11 @@ custom control), but the spec validator emits a warning.
   `iconDescription`, `subAreas`; subarea: `title`, one target, `icon`, `vectorIcon`, `iconDescription` —
   and anything else is a validation error, so a `title` on an area says "did you mean `label`?" rather
   than deploying an untitled area.
+- **A subarea without a `title` is called after what it opens:** a table's `pluralName` (or, for an `existing: true` table without one, its
+  `displayName`), a page's `name`, a dashboard's `name`. Only a link, or an `existing: true` table the spec has no name for, needs a title
+  of its own: without one Power Apps shows "New Subarea" in a new app, and validation warns. In an app that an earlier build left with
+  "New Subarea", the next build gives the entry that name once and says so. A name the build gave follows the spec; a title somebody set in
+  the designer stays.
 - **Rebuilding an existing app keeps what the spec cannot describe.** Each nav entry the spec keeps is
   written onto the live entry it corresponds to (a subarea by its target; an area or group by its
   label), so the live entry's id, its other attributes (`Client`, `Sku`, `AvailableOffline`, …) and its
@@ -2072,7 +2077,7 @@ custom control), but the spec validator emits a warning.
   **A title the spec does not give is kept:** an area, group or entry whose `label` / `title` is empty or
   left out keeps the title it has in the environment, and the build says so — a rebuild never clears one,
   so state a title to change it. (An entry whose title the baseline below shows the spec used to state,
-  and the spec now leaves out, loses it: that is an edit.)
+  and the spec now leaves out, loses it, and is called after what it opens: that is an edit.)
   **An area or group with no entries and no label** — what an earlier download wrote for each empty group of an
   environment whose base language is not 1033 — is the environment's empty group when there is one of each. With more than
   one on either side, which is which cannot be told, so none is paired: the spec's are written as new, untitled

@@ -62,7 +62,8 @@ async function appShellPhase(callInputs, attemptState) {
     // reliable path (an appmodule's webresourceid is effectively write-once). This replaces the
     // SDK's arbitrary external/managed icon fallback that broke import into a fresh environment.
     const iconWebResourceId = await ensureAppIcon(spec, result.created, { provision, sol, runner, unconfirmed: unconfirmedWebResources });
-    const def = appDef(spec, result.created, { omitUnbuiltPages: true, iconWebResourceId, mainFormsByTable });
+    const languageOf = () => opts.preResolvedLanguageCode || opts.languageCode || spec.languageCode; // asked only for an entry that has no title
+    const def = appDef(spec, result.created, { omitUnbuiltPages: true, iconWebResourceId, mainFormsByTable, languageOf });
     // The create of a NEW app, made below - or, for a navigation of pages only, at the end of the pages phase (createAppWithPages): the
     // same writes in the same order either way.
     // Create: the full def (siteMap + explicit components + iconWebResourceId) serializes unchanged
@@ -214,7 +215,7 @@ async function appShellPhase(callInputs, attemptState) {
         // `app.tables` refs and the one request that publishes the tables before the app, which nothing in the pages phase undoes
         // (it writes pages and the manifest, no table, view or form).
         attemptState.createAppWithPages = async () => {
-          result.created.app = await createApp(appDef(spec, result.created, { iconWebResourceId, mainFormsByTable }));
+          result.created.app = await createApp(appDef(spec, result.created, { iconWebResourceId, mainFormsByTable, languageOf }));
           await ensureThemeApplied(result.created.app);
           return result.created.app;
         };
