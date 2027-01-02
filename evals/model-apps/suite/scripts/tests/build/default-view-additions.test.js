@@ -219,6 +219,7 @@ test('a local copy that names no table is read anew although the view has change
   ok(await build(w, specOf()));
   await editCopy(w, { '/entityLogicalName': 'none' });
   await send(w, 'PATCH', `/savedqueries(${viewOf(w, 'Active Items').id})`, { description: 'Changed since' });
+  await publishTable(w);
   ok(await build(w, withColumn('size')));
   assert.deepEqual(shown(w)['Active Items'], [...BUILT['Active Items'], 'contoso_size 150']);
   assert.equal(viewOf(w, 'Active Items').data.description, 'Changed since');
@@ -473,4 +474,118 @@ test('two views whose row state is that of a joined table are not the default on
   const run = ok(await build(w, withColumn('joined')));
   assert.deepEqual(shown(w), BUILT);
   assert.equal(ofDefaultViews(w, run).filter((r) => r.startsWith('PATCH')).length, 0);
+});
+
+// Measured live: a run that stopped once it had made the column left the default view it had not come to without it, for good. Off (nothing written down): "cannot be told here", and the column never comes.
+const BOTH = ['Active Items', 'Inactive Items'];
+const nth = (n, is) => { let seen = 0; return (r) => is(r) && (seen += 1) === n; };
+const savesView = (w, name) => (r) => r.method === 'PATCH' && r.where.startsWith(`/savedqueries(${viewOf(w, name).id})`);
+for (const [what, stop] of [
+  ['killed as the column was being made', () => ({ when: (r) => r.method === 'POST' && /\/EntityDefinitions\(.*\/Attributes$/.test(r.where), how: 'killed after' })],
+  ['killed before the first of them', (w) => ({ when: savesView(w, 'Active Items'), how: 'killed before' })],
+  ['killed between the two', (w) => ({ when: savesView(w, 'Inactive Items'), how: 'killed before' })],
+  ['stopped by a lost answer to the first', (w) => ({ when: savesView(w, 'Active Items'), how: 'lost' })],
+  ['stopped by a refusal of the first', (w) => ({ when: savesView(w, 'Active Items'), how: () => ({ statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'Principal user is missing prvWriteQuery privilege' } }) }), times: 50 })],
+  ['stopped at the publish', () => ({ when: (r) => r.method === 'POST' && r.where.startsWith('/PublishXml'), how: 'killed before' })],
+]) {
+  test(`a build with a new column, ${what}: the same command gives it to both default views, and a later build takes neither for unfinished`, async () => {
+    const w = world();
+    ok(await build(w, specOf()));
+    const first = await build(w, withColumn('size'), { stop: stop(w) });
+    assert.ok(first.killed || first.halt, 'it stopped');
+    const run = ok(await build(w, withColumn('size')));
+    for (const layer of ['data', 'published']) for (const name of BOTH) assert.deepEqual(shown(w, layer)[name], [...BUILT[name], 'contoso_size 150'], `${name} ${layer}`);
+    assert.deepEqual(said(run), []);
+    // What was written down is done with: taken out now, the column stays out, also when that very spec is built as if it were new.
+    await change(w, 'Inactive Items', without('contoso_size'));
+    fs.copyFileSync(path.join(__dirname, '..', 'fixtures', 'last-applied', '2.28.0-and-2.31.1.json'), recordFile(w));
+    tellsOfIt(ok(await build(w, withColumn('size'))), ['"Inactive Items"'], ['contoso_size']);
+    assert.deepEqual(shown(w)['Inactive Items'], BUILT['Inactive Items']);
+  });
+}
+
+test('a view that had its column before the build stopped, and lost it to somebody since, does not get it back; the other one gets it', async () => {
+  const w = world();
+  ok(await build(w, specOf()));
+  assert.equal((await build(w, withColumn('size'), { stop: { when: savesView(w, 'Inactive Items'), how: 'killed before' } })).killed, true);
+  await change(w, 'Active Items', without('contoso_size'));
+  tellsOfIt(ok(await build(w, withColumn('size'))), ['"Active Items"'], ['contoso_size']);
+  assert.deepEqual(shown(w, 'published'), { 'Active Items': BUILT['Active Items'], 'Inactive Items': [...BUILT['Inactive Items'], 'contoso_size 150'] });
+});
+
+test('a folder 2.32.0 left with a save of one default view that got no answer: both get the column, whether that save had arrived or not', async () => {
+  for (const arrived of [true, false]) {
+    const w = world();
+    ok(await build(w, specOf()));
+    const set = ['contoso_name', 'contoso_code', 'contoso_place', 'contoso_size'].map((name, order) => ({ name, width: order ? 150 : 300, order }));
+    // What it leaves: the column in the table, its whole set in the copy, and a hold that does not say what was sent.
+    const first = await build(w, withColumn('size'), { stop: { when: savesView(w, 'Active Items'), how: arrived ? 'lost' : () => { throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); } } });
+    assert.ok(first.halt);
+    for (const name of ['default-view-columns.json', 'save-conflicts']) fs.rmSync(path.join(w.folder.workspaceDir, name), { recursive: true, force: true });
+    const holds = path.join(w.folder.workspaceDir, 'default-view-holds.json');
+    fs.writeFileSync(holds, JSON.stringify({ ...JSON.parse(fs.readFileSync(holds, 'utf8')), sent: undefined }));
+    await (await workspaceSdk(w)).updateElement('view', viewOf(w, 'Active Items').id, '/columns', set);
+    const asked_ = await build(w, withColumn('size'));
+    assert.equal(asked_.halt && asked_.halt.code, 'default-view-held', asked_.halt ? asked_.halt.message : 'it went on');
+    const run = ok(await build(w, withColumn('size'), { authorizedOverwrite: [/"overwrite:(held-view:[^"]+)"/.exec(asked_.halt.message)[1]] }));
+    for (const name of BOTH) assert.deepEqual(shown(w, 'published')[name], [...BUILT[name], 'contoso_size 150'], `${arrived} ${name}`);
+    assert.deepEqual(said(run), [], 'the column the build adds is not said to be dropped');
+  }
+});
+
+// Measured live: after a 412 the same command saved the new column and published the table, and with it the width somebody had only saved. Off (the layers not compared): "contoso_code 420" is live, unasked.
+for (const publish of [true, false]) {
+  test(`somebody's saved and unpublished change of a default view goes live only after a yes, also where the new column undoes none of it (${publish ? 'with' : 'without'} --publish)`, async () => {
+    const w = world({ asMeasured: true });
+    ok(await build(w, specOf()));
+    const first = await build(w, withColumn('size'), { publish, stop: { when: savesView(w, 'Active Items'), first: () => change(w, 'Active Items', { ...wider('contoso_code'), published: false }) } });
+    assert.equal(first.halt && first.halt.code, 'version-conflict', first.halt && first.halt.message);
+    assert.match(first.halt.message, /asks before/);
+    const next = await build(w, withColumn('size'), { publish });
+    const key = asked(next, 'contoso_code');
+    assert.match(next.halt.message, /did not publish[\s\S]*contoso_code: 150 wide, saved as 420/);
+    assert.ok(!shown(w, 'published')['Active Items'].includes('contoso_code 420'), 'not live before the answer');
+    ok(await build(w, withColumn('size'), { publish, authorizedOverwrite: [key] }));
+    for (const layer of ['data', 'published']) assert.deepEqual(shown(w, layer), { 'Active Items': ['contoso_name 300', 'contoso_code 420', 'contoso_place 150', 'contoso_size 150'], 'Inactive Items': [...BUILT['Inactive Items'], 'contoso_size 150'] }, layer);
+  });
+}
+
+test('no conflict before, and the change is on the default view that needs no column: it is asked about as well, before anything is saved; published meanwhile, it is no question', async () => {
+  for (const settled of ['approved', 'published']) {
+    const w = world({ asMeasured: true });
+    ok(await build(w, specOf()));
+    // The view has the column already, by somebody's hand, so this build would only publish it.
+    ok(await build(w, withColumn('size')));
+    await change(w, 'Active Items', without('contoso_size'));
+    fs.copyFileSync(path.join(__dirname, '..', 'fixtures', 'last-applied', '2.28.0-and-2.31.1.json'), recordFile(w));
+    await send(w, 'PATCH', `/savedqueries(${viewOf(w, 'Active Items').id})`, { description: 'Written by somebody' });
+    const spec = () => specOf((_, item) => item.columns.push(column('size'), column('colour')));
+    const stop = await build(w, spec());
+    const key = asked(stop, 'Written by somebody');
+    assert.equal(stop.sent.filter(savesDefaultView(w)).length, 0);
+    assert.ok(!viewOf(w, 'Active Items').published.description, 'nor is it live by what the stopped build owed on the table');
+    if (settled === 'published') await publishTable(w);
+    ok(await build(w, spec(), settled === 'approved' ? { authorizedOverwrite: [key] } : {}));
+    assert.equal(viewOf(w, 'Active Items').published.description, 'Written by somebody');
+    for (const name of BOTH) assert.ok(shown(w, 'published')[name].includes('contoso_colour 150'));
+  }
+});
+
+// Off (the table not held back by the stop): the first view is saved, the build stops at the second and publishes what it owes on the table, and the change is live, unasked.
+test('a build that stops at the second default view to ask publishes nothing of the table, neither for the first one nor for a view and a form of the spec', async () => {
+  // With --publish alone: without it a view of the spec that changed has published the table before this step, as in 2.32.0; a table that waits after a refused save is held back there, too (above).
+  const publish = true;
+  const w = world({ asMeasured: true });
+  ok(await build(w, specOf()));
+  const spec = () => specOf((app_, item) => { item.columns.push(column('size')); app_.views[0].columns.push('contoso_place'); });
+  await send(w, 'PATCH', `/savedqueries(${viewOf(w, 'Inactive Items').id})`, { description: 'Written by somebody' });
+  const live = () => viewOf(w, 'Inactive Items').published.description;
+  const stop = await build(w, spec(), { publish });
+  assert.ok(!live(), 'not live');
+  const key = asked(stop, 'Written by somebody');
+  assert.match(stop.halt.message, /default view "Inactive Items"/);
+  assert.equal(shown(w)['Active Items'].at(-1), 'contoso_size 150');
+  ok(await build(w, spec(), { publish, authorizedOverwrite: [key] }));
+  assert.equal(live(), 'Written by somebody');
+  for (const name of BOTH) assert.equal(shown(w, 'published')[name].at(-1), 'contoso_size 150');
 });

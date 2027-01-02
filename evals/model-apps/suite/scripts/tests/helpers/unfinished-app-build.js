@@ -17,8 +17,8 @@ const APP_FILE = /[\\/]\.maker-workspace[\\/](?:\.metadata[\\/])?apps[\\/][^\\/]
  * An environment whose requests a case can meet: `stop({ when, how, after, times })` arms one for the next run; `first` is done before it is carried out.
  * `killedAtWrite`: from that request on, the run ends just before its n-th change to a file of an app in the workspace, and no later one is made.
  */
-function world() {
-  const env = environment();
+function world(as) {
+  const env = environment(as ? { org: as } : undefined);
   const forward = env.org.request;
   const attempted = [];
   let rule = null;

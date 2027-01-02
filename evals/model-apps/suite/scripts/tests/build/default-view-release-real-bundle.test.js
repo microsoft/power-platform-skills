@@ -25,12 +25,12 @@ async function writes(at, run) {
   return [answer, at.org.requests.slice(from).filter((one) => one.method !== 'GET').map((one) => `${one.method} ${one.path}`)];
 }
 /** A build whose save of one default view got no answer. `arrives: false`: it never reached the service. `then` is another person's save right after it. */
-async function lost(at, { arrives = true, then } = {}) {
+async function lost(at, { arrives = true, then, ...options } = {}) {
   let id;
   const note = (request) => { const found = PATCH.test(request) && /\(([^)]+)\)/.exec(request); if (!found) return; id = id || found[1].toLowerCase(); if (!arrives) { at.watch(null); throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); } };
   at.watch(note);
   if (arrives) at.lose(PATCH, then && (() => then(id)));
-  const stop = await at.build(AFTER);
+  const stop = await at.build(AFTER, options);
   at.watch(null);
   assert.equal(stop && stop.code, 'PUSH_OUTCOME_UNKNOWN', stop && stop.stack);
   assert.match(stop.message, /^views failed: Run the same command again/);
@@ -75,7 +75,7 @@ test('a default view somebody changed after the lost save: the build stops befor
   assert.equal(await at.build(AFTER), null);
 });
 
-test('somebody saves the view while this build takes it up: after the read that was judged nothing is let go, and after the copy was taken the save keeps it', async () => {
+test('somebody saves the view while this build takes it up: after the read that was judged nothing is let go, and after the copy was taken the build asks before it puts that live', async () => {
   for (const approve of [false, true]) {
     for (const nth of [1, 2, 3, 4]) {
       const at = world();
@@ -91,12 +91,16 @@ test('somebody saves the view while this build takes it up: after the read that 
       if (nth < 4) {
         assert.equal(stop && stop.code, 'default-view-held', stop && stop.stack);
         assert.match(stop.message, /^(views failed: )?Run the same command again: someone saved the default view/);
-      } else assert.equal(stop, null, stop && stop.stack);
+      } else {
+        assert.equal(stop && stop.code, 'save-conflict', stop && stop.stack);
+        assert.match(stop.message, /did not publish[^]*\n {2}- hed_note: 150 wide, saved as 490$/);
+      }
+      assert.ok(!widths(rowOf(at, id, 'published')).includes('note 490'), 'not live');
       // The one save is the other person's.
       assert.deepEqual([wrote.filter((one) => /^PATCH .*savedqueries/.test(one)).length, holdsOf(at), widths(rowOf(at, id))[1]], [1, nth < 4 ? [id] : [], 'note 490'], `${approve} ${nth}`);
       // And the way out works.
-      const again = nth < 4 ? await at.build(AFTER) : null;
-      if (again) assert.equal(await at.build(AFTER, { authorizedOverwrite: new Set([keyOf(again)]) }), null);
+      const again = await at.build(AFTER);
+      assert.equal(await at.build(AFTER, { authorizedOverwrite: new Set([keyOf(again)]) }), null);
       assert.deepEqual([holdsOf(at), at.records(), widths(rowOf(at, id, 'published'))[1]], [[], [], 'note 490']);
     }
   }
@@ -128,9 +132,12 @@ test('somebody\'s unpublished change of a default view is not live before the qu
       const live = published(at, id);
       assert.ok(!live.includes('note 470'), 'the run that stopped published nothing of it');
       const stop = await at.build(after, { publish });
+      assert.equal(stop && stop.code, 'save-conflict', stop && stop.stack);
+      assert.match(stop.message, /did not publish[^]*\n {2}- hed_note: 150 wide, saved as 470/);
+      assert.deepEqual(published(at, id), live);
       if (killed) {
-        // The save had arrived, so the build has nothing to save and nothing to ask: what the view does not have of the edit is said.
-        assert.equal(stop, null, stop && stop.stack);
+        // The save had arrived, so there is nothing to save: what the view does not have of the edit is said, once the width may go live.
+        assert.equal(await at.build(after, { publish, authorizedOverwrite: new Set([keyOf(stop)]) }), null);
         assert.match(at.dropped().join('\n'), /"Active Loans" of hed_loan: .*dropped:\n {2}- the view: description: "Written by hand"/);
         assert.deepEqual([published(at, id), at.records()], [['name 300', 'note 470', 'phone 150'], []]);
         continue;
@@ -175,7 +182,10 @@ test('a default view that waits for a refused save, and whose next save got no a
     at.meet(new RegExp(`^PATCH .*/savedqueries\\(${active}\\)`), wider(at, 470));
     assert.equal((await at.build(AFTER)).code, 'version-conflict');
     assert.equal(at.records().length, 1);
-    assert.equal(await lost(at, { arrives }), active);
+    // The width is saved and not published, so the build asks before it would put it live; what is saved with that approval is not asked about again.
+    const asks = await at.build(AFTER);
+    assert.equal(asks && asks.code, 'save-conflict', asks && asks.stack);
+    assert.equal(await lost(at, { arrives, authorizedOverwrite: new Set([keyOf(asks)]) }), active);
     assert.ok(!widths(rowOf(at, active, 'published')).includes('note 470'), 'not live while nothing is settled');
     let [stop, wrote] = await writes(at, () => at.build(AFTER));
     if (!arrives) {
@@ -224,7 +234,10 @@ test('a default view saved again after a conflict, and that answer lost: what wa
   assert.equal(await at.build(BEFORE), null);
   at.meet(PATCH, (id) => at.other(`/savedqueries(${id})`, { description: 'Theirs.' }));
   assert.equal((await at.build(AFTER)).code, 'version-conflict');
-  const id = await lost(at);
+  // The view had no description, and a plain read answers the saved one there as if it were live (live-verified). Off (that read believed): it is published, and nobody was asked.
+  const asks = await at.build(AFTER);
+  assert.match(asks && asks.message, /did not publish[^]*\n {2}- description: nothing, saved as "Theirs\."$/);
+  const id = await lost(at, { authorizedOverwrite: new Set([keyOf(asks)]) });
   assert.equal(await at.build(AFTER), null);
   assert.deepEqual([holdsOf(at), at.records(), rowOf(at, id).description], [[], [], 'Theirs.']);
   assert.deepEqual(widths(rowOf(at, id, 'published')), ['name 300', 'note 150', 'phone 150']);

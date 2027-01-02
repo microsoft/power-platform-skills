@@ -207,7 +207,7 @@ const PAGE_PATH = /^\/(uxagentprojects|uxagentprojectfiles|agentconversationmess
 // would match.
 // `privilegeobjecttypecodeses` is declared UNSERVED: it is answered 404, as a live environment answers it (see `dispatch`).
 const ROUTES = declareRoutes({
-  served: ['WhoAmI', 'RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages', 'PublishXml', 'PublishAllXml', 'AddSolutionComponent', 'AddAppComponents',
+  served: ['WhoAmI', 'RetrieveLocLabels', 'RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages', 'PublishXml', 'PublishAllXml', 'AddSolutionComponent', 'AddAppComponents',
     'RemoveAppComponents', 'InsertStatusValue', 'InsertOptionValue', 'SaveSettingValue', 'RetrieveSetting', '$batch',
     'CreateCustomerRelationships', 'EntityDefinitions', 'RelationshipDefinitions', 'GlobalOptionSetDefinitions',
     ...[SYSTEM_TABLES, FIELD_SECURITY_TABLES, CONFIGURATION_TABLES].flatMap((tables) => Object.values(tables).map((t) => t.set)), 'fileattachments', 'imagedescriptors'],
@@ -398,12 +398,14 @@ function createLifecycleOrg(options = {}) {
   const publishedStamp = () => new Date(Date.UTC(2026, 9, 1, 1) + (publishedClock += 1) * 1000).toISOString().replace('.000Z', 'Z');
   const legacyForms = !!options.formCreateUnpublished;
   const isTableForm = (row) => row.set === 'systemforms' && Number(row.data.type) !== 0;
-  // `asMeasured: true`: four answers of the service the older model does not give, each live-verified. It is an option because the recordings made before hold the older answers.
+  // `asMeasured: true`: five answers of the service the older model does not give, each live-verified. It is an option because the recordings made before hold the older answers.
   //   - an empty text is stored as none;
   //   - RetrieveUnpublished leaves a column that holds nothing out of its answer (a view's description saved as ""), where a plain read answers null;
   //   - a form's XML is stored rewritten: white space between elements is dropped, <x></x> becomes <x />, and &apos; comes back as ';
   //   - every save of a view moves the version of its published row too, to one below the saved row's, with the published content as it was. A plain read by id answers that row, and a
-  //     PATCH is checked against its version: the saved one is refused with 412, as is every earlier one.
+  //     PATCH is checked against its version: the saved one is refused with 412, as is every earlier one;
+  //   - that plain read of a view answers a column that is empty in the published row with the SAVED value (a first description, saved and not published, reads as if it were live). What is
+  //     live of a text only RetrieveLocLabels says, with IncludeUnpublished=false.
   const measured = options.asMeasured === true;
   const ownToken = (row) => measured && row.set === 'savedqueries' && !!row.published;
   const storedXml = (data) => (typeof data.formxml === 'string' ? { ...data, formxml: data.formxml.replace(/>\s+</g, '><').replace(/<([\w:.-]+)((?:\s+[\w:.-]+="[^"]*")*)\s*><\/\1>/g, '<$1$2 />').replace(/&apos;/g, "'") } : data);
@@ -1245,6 +1247,16 @@ function createLifecycleOrg(options = {}) {
       }
       return noContent();
     }
+    //   GET /RetrieveLocLabels(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=false)?@e={'@odata.id':'savedqueries(<id>)'}&@a='description'
+    const labels = method === 'GET' && /^\/RetrieveLocLabels\(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=(true|false)\)$/.exec(p);
+    if (labels) {
+      const [, of_] = /^\{'@odata\.id':'savedqueries\(([0-9a-f-]+)\)'\}$/.exec(query['@e']) || [];
+      const row = of_ && rowsOf('savedqueries').get(of_);
+      const column = (/^'(name|description)'$/.exec(query['@a']) || [])[1];
+      if (!row || !column) throw new Unmodelled(`RetrieveLocLabels of ${query['@e']}`);
+      const text = ((labels[1] === 'true' ? row.data : row.published) || {})[column];
+      return json(200, { Label: { LocalizedLabels: text ? [{ Label: text, LanguageCode: baseLanguage }] : [], UserLocalizedLabel: null } });
+    }
     const unpublished = /^\/([A-Za-z_]\w*)\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)$/.exec(p);
     if (method === 'GET' && unpublished) {
       const { info } = checkRead(unpublished[1], query, 'unpublished', p).schema;
@@ -1443,7 +1455,8 @@ function createLifecycleOrg(options = {}) {
         // published layer the plain collection read answers. The older model (`formCreateUnpublished`) keeps the saved row it answered.
         const dashboardPublished = set === 'systemforms' && Number(row.data.type) === 0 && !!row.published;
         const formPublished = set === 'systemforms' && isTableForm(row) && !legacyForms && !!row.published;
-        const data = set === 'appmodules' || dashboardPublished || formPublished || ownToken(row) ? row.published : row.data;
+        const ofView = ownToken(row) ? { ...row.data, ...Object.fromEntries(Object.entries(row.published).filter(([, value]) => value !== null && value !== undefined)) } : null;
+        const data = ofView || (set === 'appmodules' || dashboardPublished || formPublished ? row.published : row.data);
         const shaped = shape(row, data, query, info, { saved: !dashboardPublished && !formPublished && !ownToken(row) });
         if (info.layered && !listOf(query.$select || '').includes('componentstate')) delete shaped.componentstate;
         // `dashboardCaptionWindowReads`: the window after a create closes by itself once that many plain reads have answered it.

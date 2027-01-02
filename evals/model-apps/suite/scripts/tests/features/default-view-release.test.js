@@ -11,7 +11,7 @@ const ok = (row) => ({ status: 200, body: { savedqueryid: ID, '@odata.etag': 'W/
 /** One held view and the answer the service gives to the read of it: what was asked, what was let go, whose copy was taken, and the stop. */
 async function held(answer, { sent = SENT, approved, copy = '7' } = {}) {
   const [asked, released, taken] = [[], [], []];
-  const sdk = { dataverse: { get: async (path) => { asked.push(path); if (answer instanceof Error) throw answer; return answer; } }, fetchArtifact: async (type, id) => { taken.push(id); } };
+  const sdk = { dataverse: { get: async (path) => { asked.push(path); if (answer instanceof Error) throw answer; return answer; } }, getArtifact: async () => ({ columns: [] }), fetchArtifact: async (type, id) => { taken.push(id); } };
   const conflicts = { takeView: async () => false, takeViewCopy: async () => false, defaultView: () => ({ check: async () => {}, settled: () => {} }), viewVersion: () => copy, holdView: async () => {} };
   let stop = null;
   try {
@@ -100,4 +100,30 @@ test('what a view or a form was sent is the last save of it in the run, and know
   assert.deepEqual(heard({ ...SENT, name: 'Other' }, JSON.stringify(SENT)), SENT);
   for (const body of [{ ...SENT, 'ownerid@odata.bind': '/systemusers(1)' }, { ...SENT, name: { a: 1 } }, {}, 'text', undefined]) assert.equal(heard(SENT, body), null);
   assert.equal(heard(), null);
+});
+
+test('of a saved change that is not published only what a build adds is its own; everything else is somebody\'s, and said', () => {
+  const { changesNotPublished } = require('../../../../../../plugins/model-apps/engine/features/views/default-view-additions.js');
+  const COLS = [['a_name', 300], ['a_code', 150], ['a_size', 150]].map(([name, width]) => ({ name, width }));
+  const view = ({ cells = 'a_name 300,a_code 150', filter = '<condition attribute="statecode" operator="eq" value="0" />', order = '', description = null } = {}) => {
+    const shown = cells.split(',').map((cell) => cell.split(' '));
+    return { name: 'Active Loans', description, layoutxml: `<grid name="resultset"><row name="result" id="a_loanid">${shown.map(([name, width, more = '']) => `<cell name="${name}" width="${width}" ${more}/>`).join('')}</row></grid>`,
+      fetchxml: `<fetch version="1.0"><entity name="a_loan">${shown.map(([name]) => `<attribute name="${name}" />`).join('')}${order}<filter type="and">${filter}</filter></entity></fetch>` };
+  };
+  const list = (value) => `<condition attribute="a_kind" operator="in"><value>${value}</value></condition>`;
+  for (const [saved, live, lines] of [
+    [{}, {}, []],
+    [{ cells: 'a_name 300,a_code 150,a_size 150' }, {}, []],
+    [{ cells: 'a_name 300,a_code 150,a_size 150' }, { cells: 'a_name 300,createdon 125' }, []],
+    [{ cells: 'a_name 300,a_code 420,a_size 150' }, {}, ['a_code: 150 wide, saved as 420']],
+    [{ cells: 'a_name 300,a_code 150,a_size 99' }, {}, ['a_size: added, 99 wide']],
+    [{ cells: 'a_name 300,a_code 150,a_theirs 150' }, {}, ['a_theirs: added, 150 wide']],
+    [{ cells: 'a_name 300' }, {}, ['a_code: taken out']],
+    [{ cells: 'a_code 150,a_name 300' }, {}, ['the order of the columns: a_name, a_code, saved as a_code, a_name']],
+    [{ cells: 'a_name 300,a_code 150 imageproviderfunctionname="icon"' }, {}, ['a_code: how the column is shown']],
+    [{ order: '<order attribute="a_code" />' }, {}, ['its filter, its sort order or the tables it is joined to']],
+    [{ filter: list(1) }, { filter: list(2) }, ['its filter, its sort order or the tables it is joined to']],
+    [{ description: 'Theirs.' }, {}, ['description: nothing, saved as "Theirs."']],
+  ]) assert.deepEqual(changesNotPublished(view(saved), view(live), COLS), lines, JSON.stringify([saved, live]));
+  assert.deepEqual(changesNotPublished({ ...view(), layoutxml: '<grid' }, view(), COLS), ['its columns or its filter, which could not be read here']);
 });

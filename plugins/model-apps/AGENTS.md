@@ -890,12 +890,20 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   the last build gave these views (`defaultViewColumns` of that spec, its limit of six included) is not looked for, so
   an unchanged spec sends nothing. Otherwise one read of the saved
   pair decides per view: still the platform's own layout — the SDK gives it the whole set (a first build that stopped);
-  a missing column this run made, one the last spec had and the limit left out, or any on a table the last build did
+  a missing column this run made, or an earlier run of this folder that stopped before it had seen to the view, one the last spec had and the limit left out, or any on a table the last build did
   not enrich — added at the end; saved and not
   published, with nothing missing — its table's publish is owed; any other missing column — left, in one warning,
   because nothing tells whether it was taken out (no record of a last build, or a column older than this run that the
-  record does not know: a co-maker's build, or this folder's that stopped). A pair that is not recognised (a filter a
-  maker added, a rename) gets nothing and one warning. A save that is thrown with its outcome unknown holds the table
+  record does not know: a co-maker's build). A pair that is not recognised (a filter a
+  maker added, a rename) gets nothing and one warning.
+  **What a build owes these views is written down before it makes the column** (`<workspace>/default-view-columns.json`, `default-view-holds.js` `owe`/`given`/`paid`): a build that ends in
+  between, killed included, leaves the column in the table, and no later one could tell it from one somebody took out. Each view is ticked off once it has been seen to, so a column taken out after that
+  stays out, and a build settles only its own columns: two apps can share the folder and the table. 2.32.0 writes no such file; of a save of its that stopped, the columns in the edited copy say what it meant.
+  **Somebody's saved and unpublished change of one of the pair goes live only after a yes** (`unpublishedChange`), also where the added column undoes none of it, and also on the one of the two
+  that needs no column: this step makes the table be published. Compared is the saved row with the published one, less what a build itself adds. Live-verified trap: where the published row
+  has NO description, a plain read answers the saved one, so that one is asked for with `RetrieveLocLabels(IncludeUnpublished=false)`. Nothing is published between the two saves. Not covered: an
+  unchanged spec reads none of the pair, and without `--publish` a view of the spec publishes the table before this step; both as in 2.32.0, unless a change is already waiting to be settled.
+  A save that is thrown with its outcome unknown holds the table
   as the SDK's own record does (`default-view-holds.json`). A local edit that was never sent is never
   written over: the fetch is a plain one, so such a copy stops the step once the view has changed. That holds after this
   step's own save was refused too: another session may have edited the copy during that save, so it is left as it is.
@@ -1114,6 +1122,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   - The hold goes only when the saved row (`RetrieveUnpublished`, never the published one) equals what was sent in every column of that save, or when the service says the
     view does not exist. A read that fails, or lacks the columns of the view, keeps it and stops the build (`default-view-held`). Any other column that is not in the answer holds nothing:
     `RetrieveUnpublished` leaves it out, where a plain read answers null (live-verified: a description saved as ""). Never take its absence for a bad read.
+  - What was judged - sent by the build, or shown to the maker and approved - is not asked about again before it goes live, as long as the row keeps that version (`isJudged`).
   - Anything else stops before anything is written, shows both sides and takes `--authorize "overwrite:held-view:<table>/<view id>@<12 hex>"`, bound to the row shown. A
     hold of an earlier version does not say what was sent, so it always needs that.
   - What was decided is good for one version of the row: the saved row must still have it after the server's copy was taken, after a match and after an approval; else nothing is let

@@ -113,8 +113,9 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
    * What saving the workspace copy now would lose: { lost, dropped, approval, names }, or null when no conflict is waiting for the artifact. A save that
    * changes nothing in the environment touches nobody's work there, so what it lacks of the unsaved edit is no loss to stop at: it is `dropped`, and said.
    */
-  async function judge(sdk, type, id, key, definition, passed, addsOnly) {
+  async function judge(sdk, type, id, key, definition, passed, addsOnly, goesLive) {
     const records = recordsOf(type, id).filter(({ name }) => !passed.has(name));
+    if (!records.length && goesLive) return { lost: [], names: [], goesLive, approval: `${key}@${sha256Hex(canonical([environment, type, String(id).toLowerCase(), (store.header(type, id) || {}).version, goesLive])).slice(0, 12)}` };
     if (!records.length) return null;
     const wanted = await familiesOf(sdk).session.getArtifact(type, id);
     const { changes } = await familiesOf(sdk).session.diffArtifact(type, id);
@@ -136,8 +137,8 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     const meantNoMore = (record, { side, full: [kind, , , , now] }) => addsOnly && record.refused && side !== 'server' && kind === 'in' && !now;
     for (const record of records) for (const one of lostChanges(type, { base: record.base, local: record.local, server, wanted })) if (!meantNoMore(record, one) && !lost.some((other) => canonical(other.full) === canonical(one.full) && other.side === one.side)) lost.push(one);
     // Of the complete values, never of the words: two long texts can read alike.
-    const approval = definition === undefined ? seal(lost.map((one) => [one.side, one.full])) : seal(...whole);
-    return { ...verdict, ...(sameState(type, server, wanted) ? { lost: [], dropped: lost } : { lost }), approval };
+    const approval = definition === undefined ? seal(lost.map((one) => [one.side, one.full]), ...(goesLive ? [goesLive] : [])) : seal(...whole);
+    return { ...verdict, ...(sameState(type, server, wanted) ? { lost: [], dropped: lost } : { lost }), ...(goesLive ? { goesLive } : {}), approval };
   }
   const once = (lines) => [...new Set(lines)];
 
@@ -174,8 +175,8 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     return `${what}: ${before ? `moved ${where} from ${was.replace(/^in /, '')} to ${theirs.replace(/^in /, '')}` : `added ${where}, ${theirs}`}, this build would ${next ? `save it ${wanted}` : before ? 'take it out' : 'leave it out'}`;
   }
 
-  function lossHalt(label, { lost, approval }, keep = 'To keep what is listed here, put it into the spec and run the same command again') {
-    return new BuildHalt(`${keep}; to save the spec as it is, run it with ${flags}--authorize "overwrite:${approval}". ${label} was not saved: an earlier save met a change made by someone else or by another build, and this one would undo a part of it, or of what could not be saved then.${lost.map((one) => `\n  - ${line(one)}`).join('')}`,
+  function lossHalt(label, { lost, approval, goesLive }, keep = 'To keep what is listed here, put it into the spec and run the same command again') {
+    return new BuildHalt(`${keep}; to save the spec as it is, run it with ${flags}--authorize "overwrite:${approval}". ${label} was not saved: an earlier save met a change made by someone else or by another build, and this one would undo a part of it, or of what could not be saved then.${lost.map((one) => `\n  - ${line(one)}`).join('')}${goesLive ? `\nThe same approval also lets this go live, which somebody else, or another build, saved on it and did not publish:${goesLive.lines.map((one) => `\n  - ${one}`).join('')}` : ''}`,
       { phase: 'push', code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
   }
   const formHalt = (label, { lost, approval, others, changes }) => new BuildHalt(`To go on from the form as it is there now, run the same command with ${flags}--authorize "overwrite:${approval}": this build then saves the spec into it and PUBLISHES it${others ? `, with what someone else saved there and may not have published yet${changes ? ', but for what the list says it changes' : ''}` : '. No change of anybody else is seen there, but it is not known for certain what the earlier save sent'}. ${changes ? 'To keep something this build would change, put it into the spec first, run the same command again and approve what it shows then. ' : ''}${label} was not saved: an earlier save of it was refused or never answered, and the form there is not the one that save had read, nor for certain the one it sent.${lost.map((one) => `\n  - ${one}`).join('')}`,
@@ -198,22 +199,24 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
     const passed = new Set();
     let [checked, dropped, rests, name] = [[], [], [], undefined];
     return Object.freeze({
-      async check() {
+      async check({ goesLive = null } = {}) {
         refuseDisplaced(type, id);
-        const verdict = await judge(sdk, type, id, key, definition, passed, addsOnly);
+        const verdict = await judge(sdk, type, id, key, definition, passed, addsOnly, goesLive);
         if (type !== 'form') [checked, dropped, name] = [[], ((verdict && verdict.dropped) || []).map(({ what, theirs }) => `${what}: ${theirs}`), undefined];
         if (!verdict) return;
-        [checked, name] = [[...checked, ...verdict.names], verdict.wanted && verdict.wanted.name];
+        [checked, name] = [[...checked, ...verdict.names], verdict.wanted ? verdict.wanted.name : goesLive && goesLive.name];
         if (verdict.rest && verdict.rest(verdict.wanted).length) rests.push(verdict.rest);
-        if (verdict.lost.length && !approved.has(verdict.approval)) {
+        if ((verdict.lost.length || verdict.goesLive) && !approved.has(verdict.approval)) {
           if (definition !== undefined) await withdraw(sdk, type, id, verdict.wanted);
-          if (addsOnly) keepAdded(type, id, verdict);
+          if (addsOnly && verdict.names.length) keepAdded(type, id, verdict);
+          if (!verdict.lost.length) throw require('../views/default-view-additions.js').unpublishedHalt(label(name), verdict.goesLive, `${flags}--authorize "overwrite:${verdict.approval}"`);
           throw type === 'form' ? formHalt(label(name), verdict) : lossHalt(label(name), verdict, keep);
         }
         if (type === 'form') for (const one of verdict.names) passed.add(one);
       },
-      settled(words = 'the spec no longer has all of it. The environment holds exactly what this build saves, so the rest of that edit was dropped') {
+      settled(words = 'the spec no longer has all of it. The environment holds exactly what this build saves, so the rest of that edit was dropped', isSaid = () => true) {
         if (rests.length) return;
+        dropped = dropped.filter(isSaid);
         // Said first: should this run end in between, the next one says it again. What cannot be said keeps its record.
         if (dropped.length) try { warn(`${label(name)}: an earlier edit of it could not be saved, and ${words}:${dropped.map((one) => `\n  - ${one}`).join('')}`); } catch { return; }
         for (const one of checked.splice(0)) store.remove(one);
@@ -232,7 +235,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
         let own = true;
         const local = await writeDown(sdk, type, id, about, unchanged && ((copy) => { own = false; return unchanged(copy); }), { refused: true }).catch(() => null);
         // A copy with an edit in it also stops another build of the folder that is at the same artifact now. One without protects nothing, so nothing is promised.
-        const next = own ? (type === 'form' ? 'it shows the other change, and asks before it saves or publishes the form' : 'it reads the other change, and stops before it saves if it would undo any of it') : 'it reads the view as it is then';
+        const next = own ? (type === 'form' ? 'it shows the other change, and asks before it saves or publishes the form' : addsOnly ? 'it shows the other change, and asks before it undoes any of it or puts it live' : 'it reads the other change, and stops before it saves if it would undo any of it') : 'it reads the view as it is then';
         const open = own ? '' : ' This build had no change of its own there, so another build in this folder that runs at the same time can still save its own columns over the other change.';
         return new BuildHalt(`Run the same command again: ${next}. ${label(local ? local.name : undefined)} was not saved, because it was changed by someone else or by another build between this build's read and its save${written} (HTTP 412).${open}`, { phase: 'push', code: 'version-conflict', recoverable: true, cause: error, retry: RETRY.NEVER });
       },
@@ -243,13 +246,15 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
   const versionOf = (type, id) => require('../../transport/saved-row.js').versionOf((((store.header(type, id) || {}).version) || {}).etag);
   /**
    * Writes the copy down, which the server just gave, as what the next save of it is held to: a change somebody makes before that save is met like any other (the
-   * SDK's own call for the default views reads them once more). `unpublished`: what the server has of it may not be live yet. `unsaved`: the columns of the lost save it lacks.
+   * SDK's own call for the default views reads them once more). `unpublished`: what the server has of it may not be live yet. `unsaved`: the columns of the lost save it lacks. `judged`:
+   * the version of the saved row, which is what was sent or what the maker has approved.
    */
-  async function hold(sdk, type, id, about, unsaved = []) {
+  async function hold(sdk, type, id, about, unsaved = [], judged) {
     const copy = await familiesOf(sdk).session.getArtifact(type, id);
     const header = store.header(type, id);
-    store.add(type, id, JSON.stringify({ version: VERSION, environment, type, id, about, baseVersion: header.version, parser: header.parser, language: header.language, base: copy, local: copy, unpublished: true, unsaved }, null, 1));
+    store.add(type, id, JSON.stringify({ version: VERSION, environment, type, id, about, baseVersion: header.version, parser: header.parser, language: header.language, base: copy, local: copy, unpublished: true, unsaved, judged }, null, 1));
   }
+  const isJudged = (type, id, version) => recordsOf(type, id).some((one) => one.judged !== undefined && one.judged === version);
   const unpublished = (type, id) => recordsOf(type, id).some((one) => one.unpublished === true);
 
   /** Of these fields of a form, those that were not in it when the save that is waiting had read it, nor in what that save had: somebody put them in since. */
@@ -281,7 +286,7 @@ function createSaveConflicts(store, { environment, approved = new Set(), sha256H
 
   /** Whether a conflict waits for the artifact; `refused`: one whose save did not arrive, so that the server has moved for certain. */
   const waits = (type, id, refused = false) => (refused ? recordsOf(type, id).some((one) => !one.sent) : read(() => store.list(type, id)).length > 0);
-  return Object.freeze({ guard, addedMeanwhile, takeCopy, refuseDisplaced, waits, versionOf, hold, unpublished, unsavedColumns, waiting(type) {
+  return Object.freeze({ guard, addedMeanwhile, takeCopy, refuseDisplaced, waits, versionOf, hold, isJudged, unpublished, unsavedColumns, waiting(type) {
     const aboutOf = (text) => { try { return JSON.parse(text).about || {}; } catch { return {}; } };
     const found = read(() => store.list(type)).map(({ id, text }) => ({ id, about: aboutOf(text) }));
     // One each. A default view that the spec also had once has a record with its name and one without: it is the table's.

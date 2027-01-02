@@ -106,6 +106,18 @@ test('a part of the unsaved edit that the spec no longer has stops a save that c
   assert.deepEqual([at.records(), at.dropped()], [[], []], 'approved by name: nothing more to say');
 });
 
+/** The same command again, with a yes to every question of it: what was asked, in order. A change somebody saved on a default view and did not publish is asked about before it goes live. */
+const withYes = async (at, what, options = {}) => {
+  const asked = [];
+  for (;;) {
+    const stop = await at.build(what, { ...options, authorizedOverwrite: asked.map(keyOf) });
+    if (!stop) return asked;
+    assert.equal(stop.code, 'save-conflict', stop.stack);
+    assert.ok(asked.length < 3, stop.stack);
+    asked.push(stop);
+  }
+};
+
 test('the columns of a default view: at the first build already, with and without the publish phase', async () => {
   for (const publish of [true, false]) {
     const at = world();
@@ -120,7 +132,9 @@ test('the columns of a default view: at the first build already, with and withou
       assert.deepEqual(at.records(), []);
       continue;
     }
-    assert.equal(await at.build(spec(), { publish }), null, `publish: ${publish}`);
+    const asked = await withYes(at, spec(), { publish });
+    assert.equal(asked.length, 1);
+    assert.match(asked[0].message, /did not publish[^]*\n {2}- description: nothing, saved as "Theirs\."$/);
     const { data } = at.org.rowsOf('savedqueries').get(view);
     assert.equal(data.description, 'Theirs.');
     assert.match(data.layoutxml, /cnf_note/);
@@ -159,18 +173,19 @@ test('two apps of a folder at the same default view while somebody widens a colu
       at.meet(DEFAULT_VIEW, () => at.other(`/savedqueries(${view})`, { layoutxml: layout().replace(/width="\d+"/, 'width="433"') }));
       inner.stop = await at.build(second);
     });
-    const stops = [await at.build(first)];
-    at.watch(null);
-    refused(inner.stop);
     const where = `the first app's build was at ${whole[k]}`;
-    assert.ok(layout().includes('width="433"'), `their width is gone: ${where}`);
-    // The second app's build goes on, then the first's; one that would leave a column of the other's unsaved edit out asks.
+    const met = await at.build(first);
+    at.watch(null);
+    // Where the first app had saved the view already, its column is a change that is not published, and the second app's build asks before it saves.
+    for (const stop of [inner.stop, met]) assert.ok(!stop || ['save-conflict', 'version-conflict'].includes(stop.code), `${where}: ${stop && stop.stack}`);
+    assert.ok(inner.stop, where);
+    // The second app's build goes on, then the first's, each with a yes to what it asks; a width that is only saved now is one more refusal.
     for (const next of [second, first]) {
-      const stop = await at.build(next);
-      if (stop) { assert.equal(stop.code, 'save-conflict', stop.stack); assert.equal(await at.build(next, { authorizedOverwrite: [keyOf(stop)] }), null, where); }
-      stops.push(stop);
+      const again = await at.build(next);
+      if (again && again.code === 'version-conflict') assert.ok(layout().includes('width="433"'), where);
+      await withYes(at, next);
     }
-    assert.ok(stops.every((stop) => !stop || ['save-conflict', 'version-conflict'].includes(stop.code)), `${where}: ${stops.map((stop) => stop && stop.stack)}`);
+    assert.ok(layout().includes('width="433"'), `their width is gone: ${where}`);
     // The second app's build settles what the folder has written down, the first's column as well: where that one is not in the view, the first app's build says so and how to get it.
     const named = at.warned().filter((line) => /"Active Loans"/.test(line) && /cnf_mail/.test(line) && /Power Apps/.test(line)).length > 0;
     for (const layer of ['data', 'published']) assert.deepEqual(['width="433"', 'cnf_fax', ...(named ? [] : ['cnf_mail'])].filter((part) => !layout(layer).includes(part)), [], `${where}, ${layer}, ${at.warned().join(' | ')}`);
@@ -201,7 +216,9 @@ test('the columns somebody else changed in a default view stay, and the next bui
     at.meet(DEFAULT_VIEW, (id) => { view = id; return at.other(`/savedqueries(${id})`, { layoutxml: layout().replace(/width="\d+"/, 'width="333"') }); });
     refused(await at.build(more()));
     assert.equal(at.records().length, 1);
-    assert.equal(await at.build(more()), null);
+    const asked = await withYes(at, more());
+    assert.equal(asked.length, 1);
+    assert.match(asked[0].message, /did not publish[^]*\n {2}- cnf_name: 300 wide, saved as 333$/);
     assert.match(layout(), /width="333"/);
     assert.match(layout(), /name="cnf_phone" width="150"/);
     assert.deepEqual([at.records(), at.org.unpublished()], [[], []]);
@@ -282,8 +299,9 @@ test('a run that ended after it had moved the edited copy away and before it rea
       refused(await at.build(which === DEFAULT_VIEW ? spec() : next));
       const copy = path.join(at.folder, folder, `${id}.json`);
       if (aside) fs.renameSync(copy, path.join(at.folder, 'save-conflicts', `${folder === 'views' ? 'view' : 'app'}.${id}.${randomUUID()}.copy`)); else fs.unlinkSync(copy);
-      const stop = await at.build(next);
-      assert.equal(stop, null, `${which}, ${next === left ? 'default views left alone' : 'the same command'}: ${stop && stop.stack}`);
+      // What somebody saved on the default view goes live with the table, also where the spec leaves those views alone: asked once.
+      const asked = await withYes(at, next);
+      assert.equal(asked.length, which === DEFAULT_VIEW ? 1 : 0, `${which}, ${next === left ? 'default views left alone' : 'the same command'}: ${asked.map((stop) => stop.message)}`);
       assert.deepEqual([at.records(), fs.existsSync(copy)], [[], true]);
       assert.equal(await at.build(next), null);
     }
@@ -422,7 +440,7 @@ test('a default view that waits is settled by a spec that now has the view itsel
     } else assert.match(stop.message, /Take "reconcile": "declared" out of the view ".*" and run the same command again/, stop.stack);
     assert.deepEqual(row(), before);
     assert.equal(at.records().length, 1);
-    assert.equal(await at.build(spec()), null);
+    assert.equal((await withYes(at, spec())).length, 1);
     assert.deepEqual([row().description, at.records()], ['Theirs.', []]);
   }
 });

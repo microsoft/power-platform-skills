@@ -23,6 +23,11 @@ const { createPageOwnershipRecords } = require('../../state/page-ownership-recor
 const { holdDefaultViews } = require('./default-view-enrich-step.js');
 
 const FILE = 'default-view-holds.json';
+// The columns a build set out to give a table's default views, written before it makes them and taken out once every one of the views has been seen to (default-view-additions.js): a build that stops in
+// between, for whatever reason, leaves the columns in the table, where the next one could not tell them from some that somebody took out of the views. A file of its own: an earlier version reads the
+// one above, and a teardown stops at what it finds there.
+//   { "version": 1, "tables": { "<environment's fingerprint>": { "contoso_item": { "columns": ["contoso_size"], "given": { "<view id>": ["contoso_size"] } } } } }
+const OWED_FILE = 'default-view-columns.json';
 // How often a hold is merged again, on a store that compares and sets, when another build changed the file between this one's read and
 // its write, and how long it waits between two tries the store answered busy: state/record-lease.js's bound, the one the other
 // workspace records use.
@@ -142,16 +147,62 @@ function createDefaultViewHolds(ports) {
     return tables.flatMap(([logical, ids]) => ids.map((id) => ({ logical, id: String(id).toLowerCase(), sent: own(String(id).toLowerCase()) })));
   }
 
+  // Nobody's change depends on this record: where it cannot be read or written the build goes on, and a view that is left without a column is named (default-view-additions.js leftWords).
+  const owedOf = (root) => {
+    try {
+      const all = JSON.parse(files.readText(files.join(root, OWED_FILE)));
+      return all && all.version === 1 && all.tables && typeof all.tables === 'object' ? all : { version: 1, tables: {} };
+    } catch { return { version: 1, tables: {} }; }
+  };
+  function owedColumns(workspaceDir, environment) {
+    const at = (all, logical) => ((all.tables[environmentFingerprint(environment)] || {})[logical]) || null;
+    const change = (logical, edit) => {
+      try {
+        const root = workspaceRoot(workspaceDir, true);
+        const all = owedOf(root);
+        const one = at(all, logical) || { columns: [], given: {} };
+        const before = JSON.stringify(one);
+        edit(one);
+        if (JSON.stringify(one) === before) return;
+        const tables = (all.tables[environmentFingerprint(environment)] ||= {});
+        if (one.columns.length) tables[logical] = one; else delete tables[logical];
+        files.writeAtomic(files.join(root, OWED_FILE), redact.text(`${JSON.stringify(all, null, 2)}\n`));
+      } catch { /* see above */ }
+    };
+    const with_ = (list, more) => [...new Set([...(list || []), ...more])].sort();
+    return {
+      /** `isNew`: the table does not have them yet, so no view can. Else they are what a build that stopped had meant to give them. */
+      owe: (logical, columns, { isNew = true } = {}) => change(logical, (one) => {
+        one.columns = with_(one.columns, columns);
+        if (isNew) for (const id of Object.keys(one.given)) one.given[id] = one.given[id].filter((name) => !columns.includes(name));
+      }),
+      /** Those the view `id` never got from a build. */
+      owed(logical, id) {
+        try {
+          const one = at(owedOf(workspaceRoot(workspaceDir)), logical);
+          return one ? one.columns.filter((name) => !(one.given[String(id).toLowerCase()] || []).includes(name)) : [];
+        } catch { return []; }
+      },
+      /** Whether anything is written down of the table: then it says which view got what, and nothing else has to. */
+      knows(logical) { try { return !!at(owedOf(workspaceRoot(workspaceDir)), logical); } catch { return false; } },
+      /** `columns`: those of the build that says so. Another app of the folder can be at the same table, and its columns are not this build's to settle. */
+      given: (logical, id, columns) => change(logical, (one) => { const key = String(id).toLowerCase(); one.given[key] = with_(one.given[key], one.columns.filter((name) => columns.includes(name))); }),
+      paid: (logical, columns) => change(logical, (one) => { one.columns = one.columns.filter((name) => !columns.includes(name)); }),
+    };
+  }
+
   /** The enrichment step's `holds` port: an applied build records each hold; a dry run, which sends nothing, records none, and a run with
    * no workspace has nowhere a later run would read it from (its barrier still holds the table for the invocation). `held` and `release` are the release's
    * (default-view-release.js). */
   function defaultViewHolds({ workspaceDir, environment, apply }) {
+    const columns = apply === true && environment && workspaceDir ? owedColumns(workspaceDir, environment) : { owe() {}, owed: () => [], knows: () => false, given() {}, paid() {} };
     return Object.freeze({
       record: (logical, ids, sentOf) => {
         if (apply === true && environment && workspaceDir) recordDefaultViewHold(workspaceDir, environment, logical, ids, sentOf);
       },
       held: () => (apply === true && environment && workspaceDir ? heldViews(workspaceDir, environment) : []),
       release: (logical, id) => releaseDefaultViewHold(workspaceDir, environment, logical, id),
+      ...columns,
     });
   }
 

@@ -4,7 +4,7 @@
 
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 const { createdViewIds } = require('../../managed/app-components.js');
-const { enrichTableDefaultViews, leaveDefaultViews } = require('../../features/views/default-view-enrich-step.js');
+const { enrichTableDefaultViews, leaveDefaultViews, columnsOfStoppedSaves } = require('../../features/views/default-view-enrich-step.js');
 const { typedOutcomesOf } = require('../../contract/typed-outcomes.js');
 const { markFreshTable } = require('../../transport/retry-policy.js');
 const { columnsMade } = require('../../transport/write-outcome.js');
@@ -106,7 +106,7 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
     for (const e of spec.entities || []) {
       const logical = e.schemaName.toLowerCase();
       if (!enrichesDefaultViews(spec, e)) {
-        if (conflicts.waitingViews(logical).length) await leaveDefaultViews(provision, logical, conflicts);
+        if (conflicts.waitingViews(logical).length) await leaveDefaultViews(provision, logical, defaultViewColumns(spec, e), conflicts);
         continue;
       }
       const cols = defaultViewColumns(spec, e);
@@ -119,8 +119,9 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
         runner.skip('views', `default views of ${logical} (nothing new in the App Spec for them)`);
         continue;
       }
+      const holds = typedOutcomesOf(provision) ? callInputs.ports.stores.defaultViewHolds.defaultViewHolds({ workspaceDir: callInputs.ports.leases.workspaceOf(callInputs.opts), environment: callInputs.opts.env, apply: callInputs.apply }) : null;
       const plan = async () => {
-        const found = await additions.defaultViewAdditions(requestClientOf(provision), { logical, cols, last, except: authorViewIds, unsaved: conflicts.unsavedColumns, made: (column) => columnsMade(createdTables).has(`${logical}|${column}`),
+        const found = await additions.defaultViewAdditions(requestClientOf(provision), { logical, cols, last, except: authorViewIds, unsaved: (id) => [...conflicts.unsavedColumns(id), ...(holds && holds.owed ? holds.owed(logical, id) : [])], stopped: async (ids) => (holds && holds.knows && holds.knows(logical) ? [] : columnsOfStoppedSaves(provision, ids)), made: (column) => columnsMade(createdTables).has(`${logical}|${column}`),
           reused: e.existing === true ? () => familiesOf(provision).discovery.findArtifact('app', { uniqueName: appUniqueName(spec) }) : null });
         if (found.left.length && typeof opts.warn === 'function') opts.warn(additions.leftWords(logical, found.left));
         const fresh = additions.newColumns(last, logical, cols);
@@ -135,7 +136,7 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
       const marked = (err) => { const stopped = defaultViewStop(err, logical); return createdHere ? markFreshTable(stopped, logical) : stopped; };
       // The SDK call, how its answer is read and who publishes it: engine/features/views/default-view-enrich-step.js (typed SDK: always deferred and inspected).
       await runner.run('views', `enrich default views for ${logical}`, () => enrichTableDefaultViews(provision, logical, cols, {
-        conflicts, warn: opts.warn, ...(createdHere ? {} : { plan }), authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, requireSuccessfulPush, typed: typedOutcomesOf(provision), holds: typedOutcomesOf(provision) ? callInputs.ports.stores.defaultViewHolds.defaultViewHolds({ workspaceDir: callInputs.ports.leases.workspaceOf(callInputs.opts), environment: callInputs.opts.env, apply: callInputs.apply }) : null, publishOne: (type, id, label) => tablePublication.one(type, id, logical, label, { observed: 'sdk-views-phase' }),
+        conflicts, warn: opts.warn, ...(createdHere ? {} : { plan }), authorViewIds, barrier: owed.barrier, defer: deferDefaultViewPublish, recordOwed, marked, requireSuccessfulPush, typed: typedOutcomesOf(provision), holds, publishOne: (type, id, label) => tablePublication.one(type, id, logical, label, { observed: 'sdk-views-phase' }),
         managed: isRouted(logical) ? () => tablePublication.managed([logical], { phase: 'views', path: `default views of ${logical}`, observed: 'managed-views-phase' }) : null,
       }));
     }

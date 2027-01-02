@@ -52,7 +52,12 @@ function setupSaveConflicts(run) {
     const open = () => guard || (guard = conflicts().guard(provision, type, id, about));
     return Object.freeze({
       isRefused: (error) => possible && isRefused(error),
-      check: async () => { if (any()) await open().check(); else if (!left().length) return; passed.add(String(id).toLowerCase()); },
+      // `goesLive`: somebody's saved change that this build's publish would put live.
+      check: async ({ goesLive = null } = {}) => {
+        if (goesLive && !possible) throw require('../../features/views/default-view-additions.js').unpublishedHalt(about.label(goesLive.name), goesLive);
+        if (goesLive || any()) await open().check({ goesLive }); else if (!left().length) return;
+        passed.add(String(id).toLowerCase());
+      },
       settled: (...words) => { if (guard) guard.settled(...words); },
       end: async () => { if (guard) await guard.end(); },
       unanswered: (row) => open().unanswered(row),
@@ -179,7 +184,9 @@ function setupSaveConflicts(run) {
     takeViewCopy: (id, table) => take('view', id, { table }),
     viewVersion: (id) => conflicts().versionOf('view', id),
     /** The save of a default view that follows is held to the copy the server just gave. */
-    async holdView(id, table, unsaved) { there = true; await conflicts().hold(provision, 'view', id, { table }, unsaved); },
+    async holdView(id, table, unsaved, judged) { there = true; await conflicts().hold(provision, 'view', id, { table }, unsaved, judged); },
+    /** Whether the row of a view was judged as it is now, at this version, when the hold of it was let go. */
+    isJudged: (id, version) => any() && conflicts().isJudged('view', id, version),
     unsavedColumns: (id) => (any() ? conflicts().unsavedColumns(id) : []),
     isUnpublished: (id) => any() && conflicts().unpublished('view', id),
   });

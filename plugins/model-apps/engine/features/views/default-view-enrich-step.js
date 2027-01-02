@@ -20,7 +20,10 @@
 const { unsettledEnrichmentOf, mayHaveWritten, neverResend } = require('../../support/push-facts.js');
 const { partialEnrichment } = require('./default-view-enrichment.js');
 const { familiesOf } = require('../../support/sdk-families.js');
-const { causeChain, serviceCodeOf } = require('../../transport/retry-policy.js');
+const { causeChain, serviceCodeOf, RETRY } = require('../../transport/retry-policy.js');
+const { BuildHalt } = require('../../transport/halt.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js');
+const { odataGuid } = require('../../contract/odata-guid.js');
 
 // The hold is the barrier's own block under this label, so it lives exactly as long as the invocation's barrier
 // (host/publication-barrier.js) and is read back from it (withheld()): an engine module keeps no table of its own between callers.
@@ -108,9 +111,10 @@ async function readWaitingView(sdk, logical, id, guard, conflicts, waits = true)
 }
 
 // A host without the port (run-save-conflicts.js) writes no edit down: a copy with one stops the read, or is sent along.
-const NO_CONFLICTS = Object.freeze({ defaultView: () => Object.freeze({ isRefused: () => false, check: async () => {}, settled: () => {}, gone: () => {} }), takeView: async () => false, takeViewCopy: async () => false, isUnpublished: () => false });
+const NO_CONFLICTS = Object.freeze({ isJudged: () => false, defaultView: () => Object.freeze({ isRefused: () => false, check: async ({ goesLive } = {}) => { if (goesLive) throw require('./default-view-additions.js').unpublishedHalt('the default view', goesLive); }, settled: () => {}, gone: () => {} }), takeView: async () => false, takeViewCopy: async () => false, isUnpublished: () => false });
 const LEFT = 'a build only adds to this view what is new in the spec. What the view does not have of that edit was dropped';
 
+const unreadHalt = (logical, id, why) => new BuildHalt(`Run the same command again: the default view ${id} of ${logical} could not be read (${why}), so it is not known whether somebody's unpublished change of it would go live with this build. The view was not changed.`, { phase: 'views', code: 'default-view-held', recoverable: true, retry: RETRY.NEVER });
 const tableOf = (copy) => String((copy || {}).entityLogicalName).toLowerCase();
 const isSet = (columns, cols) => (columns || []).length === cols.length && cols.every((c, at) => String(columns[at].name).toLowerCase() === c.name && Number(columns[at].width) === Number(c.width));
 
@@ -125,7 +129,10 @@ async function dropBuildsOwnEdit(sdk, logical, id, cols, warn) {
   if (!named && changes.some((change) => change.pointer !== '/entityLogicalName')) throw Object.assign(new Error(`the local copy of the default view ${id} of '${logical}' names '${copy.entityLogicalName}' and holds a change`), { code: 'DEFAULT_VIEW_COPY_UNSENT_EDITS' });
   if (named && !(changes.every((change) => String(change.pointer).startsWith('/columns')) && isSet(copy.columns, cols))) return;
   await familiesOf(sdk).session.fetchArtifact('view', id, { overwrite: true });
-  if (named && warn) warn(`The default view "${copy.name}" of ${logical}: an earlier build had left the columns of the App Spec at their own widths in the local copy, and could not save them. They were dropped: a build only adds to this view what is new in the spec.`);
+  // A build that stopped before its save: what the view has is all in that set, and the rest is added again.
+  const there = ((await familiesOf(sdk).session.getArtifact('view', id)) || {}).columns || [];
+  const isMore = there.every((column, at) => at < cols.length && String(column.name).toLowerCase() === cols[at].name && Number(column.width) === Number(cols[at].width));
+  if (named && warn && !isMore) warn(`The default view "${copy.name}" of ${logical}: an earlier build had left the columns of the App Spec at their own widths in the local copy, and could not save them. They were dropped: a build only adds to this view what is new in the spec.`);
 }
 // The columns of the copy just read. One that still names another table, or none, is read once more, then stops.
 async function columnsOf(sdk, logical, id) {
@@ -142,7 +149,7 @@ async function columnsOf(sdk, logical, id) {
 // could look at what it is about to save; this makes its edit - `listOf(id, columns)`, over the columns just read - and asks first (engine/features/app/save-conflict.js).
 // Answers the record of it, as the SDK's enrichment answers one, or null when the view is gone or holds the columns already (`unpublished`: saved by a build that stopped before its publish). A save whose outcome is not
 // known, or that the workspace did not record, holds the table exactly as the enrichment's own does, and leaves the conflict waiting.
-async function saveView(sdk, logical, id, { listOf, unpublished, adds, waits, edited, cols }, run) {
+async function saveView(sdk, logical, id, { listOf, unpublished, adds, waits, edited, cols, goesLive }, run) {
   const conflicts = run.conflicts || NO_CONFLICTS;
   if (edited) await dropBuildsOwnEdit(sdk, logical, id, cols, run.warn);
   const guard = conflicts.defaultView(id, logical, undefined, adds);
@@ -151,7 +158,7 @@ async function saveView(sdk, logical, id, { listOf, unpublished, adds, waits, ed
   const list = listOf(id, columns);
   if (list !== columns) await sdk.updateElement('view', id, '/columns', list);
   try {
-    await guard.check();
+    await guard.check({ goesLive });
   } catch (stop) {
     // Nothing was sent, so this run's edit is no unsaved one: left in the copy, it would be one more the next run is held to.
     if (list !== columns) await sdk.updateElement('view', id, '/columns', columns);
@@ -173,17 +180,54 @@ async function saveView(sdk, logical, id, { listOf, unpublished, adds, waits, ed
     if (unsettled.length) return record;
   }
   guard.settled(adds ? LEFT : undefined);
+  if (run.holds && run.holds.given) run.holds.given(logical, id, cols.map((c) => c.name));
   return record;
+}
+
+/** The columns in those of the copies of the views `ids` that hold an edit: what a build meant to give them that stopped there. */
+async function columnsOfStoppedSaves(sdk, ids) {
+  const edited = (await familiesOf(sdk).session.listArtifacts('view')).filter((copy) => copy.isDirty && ids.includes(String(copy.id).toLowerCase()));
+  const copies = [];
+  for (const { id } of edited) copies.push(await familiesOf(sdk).session.getArtifact('view', id) || {});
+  return copies.flatMap((copy) => (copy.columns || []).map((column) => String(column.name).toLowerCase()));
+}
+
+//   GET /RetrieveLocLabels(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=false)?@e={'@odata.id':'savedqueries(<id>)'}&@a='description'
+//     { "Label": { "LocalizedLabels": [{ "Label": "Open items", "LanguageCode": 1033 }] } }      an empty list where none is live
+// https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveloclabels
+async function liveDescription(sdk, logical, id, saved) {
+  const answer = await requestClientOf(sdk).get(`/RetrieveLocLabels(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=false)?@e={'@odata.id':'savedqueries(${odataGuid(id)})'}&@a='description'`).catch((error) => ({ why: (error && (error.code || error.message)) || 'no answer' }));
+  const labels = answer.status === 200 && answer.body && answer.body.Label && answer.body.Label.LocalizedLabels;
+  if (!Array.isArray(labels)) throw unreadHalt(logical, id, `its description: ${answer.why || `HTTP ${answer.status}`}`);
+  return labels.some((one) => one && one.Label === saved) ? saved : (labels[0] || {}).Label || null;
+}
+
+// What somebody saved on a view and did not publish goes live with the table, whatever a build does to the view itself: `{ name, lines }`, or null where there is nothing of anybody's.
+// Not asked for a row that was judged already, by the approval that let a held view go (default-view-release.js).
+async function unpublishedChange(sdk, logical, id, cols, conflicts) {
+  const { savedRow } = require('../../transport/saved-row.js');
+  const columns = ['name', 'description', 'fetchxml', 'layoutxml'];
+  const saved = await savedRow(sdk, 'savedqueries', id, columns);
+  if (saved.gone || (!saved.why && conflicts.isJudged(id, saved.version))) return null;
+  const live = saved.why ? saved : await savedRow(sdk, 'savedqueries', id, columns, { published: true });
+  if (live.gone) return null; // never published: it is nobody's view yet
+  if (live.why) throw unreadHalt(logical, id, live.why);
+  const published = { ...live.row };
+  // Live-verified: where the published view has no description, that plain read answers the saved one. So a description that seems to be live is asked for by what is live.
+  if (saved.row.description && saved.row.description === live.row.description) published.description = await liveDescription(sdk, logical, id, saved.row.description);
+  const lines = require('./default-view-additions.js').changesNotPublished(saved.row, published, cols);
+  return lines.length ? { name: saved.row.name, lines } : null;
 }
 
 /**
  * A table whose default views this build leaves alone: an edit an earlier build could not save is not made any more, and no record of it has to wait. Says what it was.
+ * The table is published all the same, by another step: what somebody saved on the view meanwhile is asked about here, too.
  */
-async function leaveDefaultViews(sdk, logical, conflicts) {
+async function leaveDefaultViews(sdk, logical, cols, conflicts) {
   for (const id of conflicts.waitingViews(logical)) {
     const guard = conflicts.defaultView(id, logical);
     if (!(await readWaitingView(sdk, logical, id, guard, conflicts))) continue;
-    await guard.check();
+    await guard.check({ goesLive: await unpublishedChange(sdk, logical, id, cols, conflicts) });
     guard.settled();
   }
 }
@@ -208,17 +252,33 @@ async function enrichOnce(sdk, logical, cols, run) {
   // The copies with an edit: only those are looked at.
   const edited = planned.length ? new Set((await familiesOf(sdk).session.listArtifacts('view')).filter((copy) => copy.isDirty).map((copy) => String(copy.id).toLowerCase())) : new Set();
   const again = [];
-  for (const id of [...waiting.map((one) => String(one).toLowerCase()), ...planned]) {
+  const saves = [...waiting.map((one) => String(one).toLowerCase()), ...planned];
+  // Asked before the first save: what follows publishes the table, and with it the saved change of a view that needs nothing itself.
+  const goesLive = new Map();
+  // A stop that waits for an answer is no reason to publish what this build owes on the table: that would be the answer.
+  const stopped = (err) => {
+    if (err && ['save-conflict', 'default-view-held'].includes(err.code)) barrier.block(logical, `a view of ${logical} ${require('../../support/publication-withheld-text.js').WAITS}`);
+    return marked(err);
+  };
+  if (plan && saves.length) {
+    try {
+      for (const id of plan.unpublished.filter((one) => saves.includes(one) || plan.pair.includes(one))) goesLive.set(id, await unpublishedChange(sdk, logical, id, cols, conflicts || NO_CONFLICTS));
+      for (const [id, change] of goesLive) if (change && !saves.includes(id)) await (conflicts || NO_CONFLICTS).defaultView(id, logical, undefined, true).check({ goesLive: change });
+    } catch (err) { throw stopped(err); }
+  }
+  for (const id of saves) {
     let record;
-    try { record = await saveView(sdk, logical, id, { listOf, unpublished: !!plan && plan.pending.includes(id), adds: !!plan && !plan.whole.includes(id), waits: !planned.includes(id), edited: planned.includes(id) && edited.has(id), cols }, run); } catch (err) { throw marked(err); }
+    try { record = await saveView(sdk, logical, id, { listOf, unpublished: !!plan && plan.pending.includes(id), adds: !!plan && !plan.whole.includes(id), waits: !planned.includes(id), edited: planned.includes(id) && edited.has(id), cols, goesLive: goesLive.get(id) || null }, run); } catch (err) { throw stopped(err); }
     if (!record) continue;
     again.push(...record.updated);
     if (defer) recordOwed(logical, record);
-    else if (!managed && barrier.allow(logical, label)) await publishOne('view', id, label);
   }
   // A view in doubt holds its table for the whole invocation: nothing more is sent for it.
   if (again.length && heldUnsettled(barrier, logical)) return again;
+  // Only now: a publish after the first save would put live what the question about the second one is for.
+  if (!defer && !managed) for (const id of again) if (barrier.allow(logical, label)) await publishOne('view', id, label);
   if (plan) {
+    if (run.holds && run.holds.paid) run.holds.paid(logical, cols.map((c) => c.name));
     if (!defer && managed && again.length) await managed();
     return again;
   }
@@ -271,4 +331,4 @@ async function enrichOnce(sdk, logical, cols, run) {
   return again.length ? [...again, ...(record.updated || [])] : record.updated;
 }
 
-module.exports = { enrichTableDefaultViews, leaveDefaultViews, holdDefaultViews };
+module.exports = { enrichTableDefaultViews, leaveDefaultViews, columnsOfStoppedSaves, holdDefaultViews };

@@ -1768,7 +1768,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
 // it cannot replace the error that stopped the phase.
 // Every option the phase reads, here and in its steps (provisionDataModelSteps, lagContext, payOwedLengths, createWaitingKeys,
 // applyStatusReasons, drainLagStatuses): each is read once, then the steps share that copy (engine/support/options-once.js).
-const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts', 'priorSchemaText', 'firstBuildTables'];
+const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts', 'priorSchemaText', 'firstBuildTables', 'columnsToCome'];
 const readLengthReceipts = (receipts, spec, owed, apply) => receipts && apply
   ? require('./primary-length-lag.js').readLengthReceipts(receipts, spec, owed) : new Map();
 async function provisionDataModel(options) {
@@ -2272,7 +2272,7 @@ async function settleOwedLengths(options) {
 // `owed` is the Map provisionDataModel keeps (see there): this attempt's tables whose length is to be set, and those an earlier attempt
 // left unset. `carriedIn` is the set of the second kind as the phase found them; `waitingKeys` collects the alternate keys that wait for
 // a length step, for createWaitingKeys to make once the steps have run.
-async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false, priorSchemaText, lengthReceipts, firstBuildTables }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held, persistedLengths }) {
+async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false, priorSchemaText, lengthReceipts, firstBuildTables, columnsToCome }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held, persistedLengths }) {
   // `lookupLabels` records the label each spec lookup column carries once this phase is done
   // (`<referencing>|<lookup logical>` -> { label }), so a later phase that repairs something derived
   // from it - an existing form's cell label - repairs it to what the column now says.
@@ -2563,7 +2563,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
       if (live) textWarnings.column(c, live.displayName);
     }
     for (const c of buildable) if (existingCols.has(c.schemaName.toLowerCase())) runner.skip('data-model', `column ${e.schemaName}.${c.schemaName} (exists)`);
-    const toCreate = buildable.filter((c) => !existingCols.has(c.schemaName.toLowerCase()));
+    const toCreate = buildable.filter((c) => !existingCols.has(c.schemaName.toLowerCase())); if (existingTable && toCreate.length && columnsToCome) columnsToCome(logical, toCreate.map((c) => c.schemaName.toLowerCase())); // said before the first is sent: a run that ends with one made would leave nothing that says so
     if (unprovenTables.has(logical)) await guardDates(e, logical, existingCols, toCreate.length > 0);
     // A create the platform answers "already exists" for is skipped, not created - so it carried none of what the spec declares
     // with it (a secured flag, a Date and Time behaviour). It happens when the table's columns could not be read, or another writer
@@ -2877,7 +2877,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     // navigation-property code its re-create was answered with live, and the codes of the lookup column it makes. An N:N names navigation
     // properties too, and makes the attributes of the table that holds its links, but no answer to its re-create has been captured, so its list
     // holds the name code only: those other answers are not observed for an N:N, not impossible.
-    const alreadyExistsCodes = rel.type === 'OneToMany' ? ALREADY_EXISTS_CODES.oneToManyRelationship : ALREADY_EXISTS_CODES.manyToManyRelationship;
+    const alreadyExistsCodes = rel.type === 'OneToMany' ? ALREADY_EXISTS_CODES.oneToManyRelationship : ALREADY_EXISTS_CODES.manyToManyRelationship; if (rel.type === 'OneToMany' && columnsToCome) columnsToCome(rel.referencing.toLowerCase(), [rel.lookup.schemaName.toLowerCase()]); // the lookup, as a column above
     // A 1:N adds its lookup column to the referencing table, which the Date and Time preflight guards like any other added column when
     // the build did not create that table (one it reused or found only after its create, or one the spec does not declare). An N:N adds
     // no column to either table.

@@ -273,7 +273,7 @@ function heldViewsOf(spec, opts, ports) {
     const run = { spec, opts, provision, ports };
     require('./run-save-conflicts.js').setupSaveConflicts(run);
     return require('../../features/views/default-view-release.js').releaseHeldViews(provision, views, {
-      environment: String(opts.env), approved: opts.authorizedOverwrite, sha256Hex: ports.hash.sha256Hex, flags: opts.allowDestructive === true ? '--allow-destructive ' : '', conflicts: run.saveConflicts, release: holds.release,
+      environment: String(opts.env), approved: opts.authorizedOverwrite, sha256Hex: ports.hash.sha256Hex, flags: opts.allowDestructive === true ? '--allow-destructive ' : '', conflicts: run.saveConflicts, release: holds.release, owe: holds.owe,
       saves: (logical) => (spec.entities || []).some((entity) => String(entity.schemaName).toLowerCase() === logical && require('../../features/views/default-view-enrichment.js').enrichesDefaultViews(spec, entity)),
     });
   };
