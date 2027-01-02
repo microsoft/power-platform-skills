@@ -32,7 +32,9 @@ function storeOperations({ mutate, requireAttempt, attempts, moved, ended }) {
      * recovered as a create an answer acknowledged: proved, added to its solution, committed as created.
      */
     acknowledgeSavedCreate: (attempt) => change(attempt, (a) => { a.acknowledgedRoot = true; }),
-    /** Let go of `attempt`, whose row is there, as one the spec did not make. Its hold ends. */
+    /** The row of `attempt` as the maker was shown it (a hash), which is what an approval to take it over is given for. */
+    noteShownRow: (attempt, shownRow) => change(attempt, (a) => { a.shownRow = shownRow; }),
+    /** Let go of `attempt`, whose row is there and is taken over as it is, as one the spec did not make: with the maker's approval for the row that was shown. Its hold ends. */
     releaseSavedCreate(attempt) {
       change(attempt, (a, env) => { env.attempts = env.attempts.filter((x) => x !== a); });
       ended(attempt.token);
@@ -41,8 +43,9 @@ function storeOperations({ mutate, requireAttempt, attempts, moved, ended }) {
 }
 
 /** What is wrong with the record of a create on the attempt `a` of a file that was read, or null. */
-function problemOf({ sentCreate }) {
-  return sentCreate !== undefined && !isColumns(sentCreate) ? 'keeps no record of the columns its create sent' : null;
+function problemOf({ sentCreate, shownRow }) {
+  if (sentCreate !== undefined && !isColumns(sentCreate)) return 'keeps no record of the columns its create sent';
+  return shownRow === undefined || (typeof shownRow === 'string' && /^[0-9a-f]{64}$/.test(shownRow)) ? null : 'keeps no hash of the row that was shown';
 }
 
 module.exports = { problemOf, noteOn, storeOperations };

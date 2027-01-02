@@ -164,10 +164,10 @@ describe('a refused declared view create', { concurrency: 3 }, () => {
     'a record of the refusal for another epoch': { edit: (folder) => { const p = companion(folder)[0]; const r = JSON.parse(fs.readFileSync(p, 'utf8')); fs.writeFileSync(p, JSON.stringify({ ...r, epoch: r.epoch + 1 })); }, says: /create-completion-required — the local copy of the view .* holds a local create the server never acknowledged/ },
     'a record of the refusal for another declaration': { edit: (folder) => { const p = companion(folder)[0]; const r = JSON.parse(fs.readFileSync(p, 'utf8')); fs.writeFileSync(p, JSON.stringify({ ...r, declarationSha256: 'f'.repeat(64) })); }, says: /create-completion-required — the local copy of the view .* holds a local create the server never acknowledged/ },
     'a missing record of the refusal': { edit: (folder) => fs.unlinkSync(companion(folder)[0]), says: /create-completion-required — the local copy of the view .* holds a local create the server never acknowledged/ },
-    'a row another writer made at its id': { occupy: true, says: /create-completion-required — view contoso_project\/Open Projects: a row now exists at .*; nothing was sent, changed or bound/ },
-    'a row at its id in the saved layer alone': { layer: /\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?/, says: /a row now exists at .*; nothing was sent, changed or bound/ },
+    'a row another writer made at its id': { occupy: true, says: /create-completion-required — declared view "contoso_project\/Open Projects": .* in Dataverse, but not as it was sent\. What differs: .*the name, now "Someone else".*Nothing was written/s },
+    'a row at its id in the saved layer alone': { layer: /\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?/, says: /in Dataverse, but not as it was sent\. What differs: .*the name, now "Someone else".*Nothing was written/s },
     'a row at its id in the published layer alone': { layer: /\/savedqueries\([^)]*\)\?/, says: /a row now exists at .*; nothing was sent, changed or bound/ },
-    'a read of its id that answers nothing usable': { unread: true, says: /whether .* exists could not be read \(status 404\); nothing was sent\. .*run the build again later/ },
+    'a read of its id that answers nothing usable': { unread: true, says: /whether it is there could not be read now \(HTTP 404\)\. Run the same command again\. Nothing was written/ },
   };
   // The organisation here does not layer views, so a row in one layer alone is answered at that layer's read of the id.
   const atLayer = (layer, id) => async (req) => (req.method === 'GET' && req.url.includes(`/savedqueries(${id})`) && layer.test(req.url)
@@ -181,7 +181,7 @@ describe('a refused declared view create', { concurrency: 3 }, () => {
         const { app, folder, orgOf, id } = await refused(route);
         assert.strictEqual(companion(folder).length, 1, `${at}: the refusal is recorded`);
         if (c.edit) c.edit(folder, id);
-        if (c.occupy) await orgOf.request({ method: 'POST', url: `${orgOf.origin}/api/data/v9.0/savedqueries`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ savedqueryid: id, name: 'Someone else', returnedtypecode: 'contoso_project', querytype: 0 }) });
+        if (c.occupy) await orgOf.request({ method: 'POST', url: `${orgOf.origin}/api/data/v9.0/savedqueries`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ savedqueryid: id, name: 'Someone else', description: null, fetchxml: '<fetch><entity name="contoso_project"/></fetch>', layoutxml: '<grid/>', returnedtypecode: 'contoso_project', querytype: 0, isdefault: false, statecode: 0 }) });
         const kept = localState(folder, id);
         const before = attempt(folder);
         const answer = c.layer ? atLayer(c.layer, id) : c.unread ? unreadable(id) : undefined;

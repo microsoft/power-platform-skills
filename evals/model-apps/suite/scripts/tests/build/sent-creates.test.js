@@ -1,6 +1,7 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
 // A declared view, chart or form whose create was answered with a refusal, or not at all, although Dataverse saved it (engine/build/writer/sent-creates.js): the next build
-// reads the row and decides by it, never by the answer. All of it through the build command over the stateful org, also with a store an older version left.
+// reads the row and decides by it, never by the answer. All of it through the build command over the stateful org: what was sent is there exactly, it differs, it cannot be read,
+// its local draft was changed, and a store an older version left.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -99,6 +100,11 @@ async function world(t, kind, how) {
 }
 const ended = ({ ok, creates, pending, made }) => ({ ok, creates, pending, made });
 const DONE = { ok: true, creates: 0, pending: false, made: 'created' };
+const stopsBeforeWriting = (r, words) => {
+  assert.deepEqual([r.ok, r.creates, r.writes, r.pending], [false, 0, [], true], r.said.slice(0, 1500));
+  for (const word of words) assert.match(r.said, word);
+};
+
 for (const kind of ['view', 'chart', 'form']) {
   for (const how of HOW) {
     test(`a ${kind} saved with ${how}: the same command goes on from it, once, as made by this app, and the build after it has nothing to do`, async (t) => {
@@ -122,7 +128,44 @@ for (const kind of ['view', 'chart', 'form']) {
     assert.ok(fresh.K.holds(await fresh.row()), 'the corrected entry is there');
   });
 
-  if (kind !== 'form') test(`a ${kind} of a store an older version left, which does not say what was sent: its local draft says it`, async (t) => {
+  test(`a ${kind} somebody changed since asks once, before anything is written, for exactly what was shown; undone, it asks nothing`, async (t) => {
+    const w = await world(t, kind, 'its answer lost');
+    const before = await w.row();
+    await w.edit({ name: 'Renamed' });
+    // An approval nobody was shown a row for is none.
+    stopsBeforeWriting(await w.build({ approve: true }), [/What differs: the name, now "Renamed"\./, new RegExp(`--authorize "?adopt:${kind}:`)]);
+    await w.edit({ description: 'Changed again' });
+    stopsBeforeWriting(await w.build({ approve: true }), [/the name, now "Renamed"/, /the description/]);
+    if (w.K.inactive) {
+      await w.edit(w.K.inactive);
+      stopsBeforeWriting(await w.build(), [/it is deactivated/]);
+      await w.edit(kind === 'view' ? { statecode: 0 } : { formactivationstate: 1 });
+    }
+    await w.edit({ name: before.name, description: before.description || null });
+    assert.deepEqual(ended(await w.build()), DONE);
+  });
+
+  test(`a ${kind} somebody changed since is taken over as it is with the approval, never made a second time`, async (t) => {
+    const w = await world(t, kind, 'refused');
+    await w.edit({ name: 'Renamed' });
+    stopsBeforeWriting(await w.build(), [/publish there what was changed, or undo it/]);
+    await w.publish();
+    const next = await w.build({ approve: true });
+    assert.deepEqual(ended(next), { ...DONE, made: 'adopted' }, next.said.slice(0, 1500));
+    assert.deepEqual(ended(await w.build()), { ...DONE, made: 'adopted' });
+  });
+
+  test(`a ${kind} that cannot be read stops with everything kept, and goes on when it can`, async (t) => {
+    const w = await world(t, kind, 'refused');
+    for (const answer of [refused(403, '0x80040220'), { statusCode: 404, headers: {}, body: '<html>Not found</html>' }, { statusCode: 200, headers: { 'content-type': 'application/json' }, body: '{}' }]) {
+      w.read = (url) => (url.startsWith(`/${w.K.set}(${w.id})`) ? answer : null);
+      stopsBeforeWriting(await w.build(), [/whether it is there could not be read now \(HTTP \d{3}\)\. Run the same command again/]);
+    }
+    w.read = null;
+    assert.deepEqual(ended(await w.build()), DONE);
+  });
+
+  test(`a ${kind} of a store an older version left, which does not say what was sent: ${kind === 'form' ? 'it asks' : 'its local draft says it'}`, async (t) => {
     const w = await world(t, kind, 'refused');
     const store = JSON.parse(fs.readFileSync(w.storeFile(), 'utf8'));
     const attempt = store.attempts.find((a) => a.family === kind);
@@ -130,6 +173,24 @@ for (const kind of ['view', 'chart', 'form']) {
     delete attempt.sentCreate;
     fs.writeFileSync(w.storeFile(), `${JSON.stringify(store, null, 2)}\n`);
     const next = await w.build();
-    assert.deepEqual(ended(next), DONE, next.said.slice(0, 1500));
+    if (kind !== 'form') return assert.deepEqual(ended(next), DONE, next.said.slice(0, 1500));
+    stopsBeforeWriting(next, [/under the name "Item", and the version that sent it did not write down what it sent/]);
+    await w.publish(); // as Dataverse does with a new form at once
+    const approved = await w.build({ approve: true });
+    assert.deepEqual(ended(approved), { ...DONE, made: 'adopted' }, approved.said.slice(0, 1500));
+  });
+}
+
+for (const kind of ['view', 'chart']) {
+  test(`a ${kind} that is there, whose local draft was changed: the one file is named and never thrown away, and deleting it is all that is asked`, async (t) => {
+    const w = await world(t, kind, 'refused');
+    const draft = JSON.parse(fs.readFileSync(w.file(), 'utf8'));
+    fs.writeFileSync(w.file(), JSON.stringify({ ...draft, name: 'My other name' }));
+    const next = await w.build();
+    stopsBeforeWriting(next, [/its local copy holds something else than what was sent/]);
+    assert.ok(next.said.includes(w.file()), next.said.slice(0, 1500));
+    assert.match(fs.readFileSync(w.file(), 'utf8'), /My other name/);
+    fs.unlinkSync(w.file());
+    assert.deepEqual(ended(await w.build()), DONE);
   });
 }

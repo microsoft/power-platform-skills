@@ -223,7 +223,7 @@ function createManagedBindings(port) {
   // holds a configuration unit to it BEFORE that unit's own validation can isolate it (see there).
   const RECORD_KEYS = ['formatVersion', 'appUniqueName', 'environmentFingerprint', 'kind', 'key', 'id', 'intentSha256', 'origin', 'parentKey', 'partsSha256', 'localCreateDraft'];
   const GROUP_KEYS = ['family', 'key', 'generation', 'previousGeneration', 'root', 'proofSchema', 'records', 'proof', 'consumerState', 'originalDeclaration', 'publication'];
-  const ATTEMPT_KEYS = ['family', 'key', 'token', 'baseGeneration', 'phase', 'root', 'knownScopes', 'declarationSha256', 'declaration', 'expected', 'acknowledgedRoot', 'acknowledgedChildCreates', 'savedObservation', 'publication', 'sendWindow', 'sentCreate', 'completionReserve', 'dashboardCreate', 'rowProtocol'];
+  const ATTEMPT_KEYS = ['family', 'key', 'token', 'baseGeneration', 'phase', 'root', 'knownScopes', 'declarationSha256', 'declaration', 'expected', 'acknowledgedRoot', 'acknowledgedChildCreates', 'savedObservation', 'publication', 'sendWindow', 'sentCreate', 'shownRow', 'completionReserve', 'dashboardCreate', 'rowProtocol'];
   const EXPECTED_KEYS = ['proofVersion', 'proofSchema', 'rootId', 'baseProofSha256', 'sentProjectionSha256', 'preservationSha256', 'baseObservation', 'children'];
   const EXPECTED_CHILD_KEYS = ['kind', 'key', 'namespaceParentId', 'id', 'associationSha256'];
   const BASE_OBSERVATION_KEYS = ['rowVersion', 'savedSha256'];
@@ -480,7 +480,7 @@ function createManagedBindings(port) {
       if (!Number.isSafeInteger(a.sendWindow.epoch) || a.sendWindow.epoch < 1) throw invalid(`${where}.sendWindow.epoch`, 'is not an epoch');
       if (a.phase === 'prepared') throw invalid(where, 'has a send window but was never marked sending');
     }
-    if (a.dashboardCreate !== undefined) validateDashboardCreate(a, `${where}.dashboardCreate`); if (a.sentCreate !== undefined && sentCreates().problemOf(a)) throw invalid(where, sentCreates().problemOf(a));
+    if (a.dashboardCreate !== undefined) validateDashboardCreate(a, `${where}.dashboardCreate`); if ((a.sentCreate !== undefined || a.shownRow !== undefined) && sentCreates().problemOf(a)) throw invalid(where, sentCreates().problemOf(a));
     // The row protocol: required on every attempt of a configuration family, refused on any other.
     if (isRowFamily(a.family)) {
       if (a.rowProtocol === undefined) throw invalid(where, 'has no row protocol');

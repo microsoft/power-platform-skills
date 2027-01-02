@@ -131,7 +131,7 @@ async function formsPhase(callInputs, attemptState) {
           events: f.events || [],
           // A failed lookup is never "no form" (#796, as for the build's own form step): the lag of a table this invocation
           // created is read again in place, and any other failure refuses the form with the service's answer, creating nothing.
-          resolveExisting: () => readFresh(table, () => resolveExistingFormId(provision, def, { tableNotInCache: 'fail' })),
+          resolveExisting: async () => (featureCtx.savedForms && featureCtx.savedForms.get(key)) || readFresh(table, () => resolveExistingFormId(provision, def, { tableNotInCache: 'fail' })),
         }, {
           store: bindingGroups && bindingGroups.store,
           barrier: owed.barrier,
