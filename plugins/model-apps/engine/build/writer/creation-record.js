@@ -43,7 +43,7 @@ const LOCK_WAIT_MS = 10000;
 const LOCKED = 'something else was being published';
 const TOO_LONG = 'it took too long';
 const DISPLAY_NAME = 'App builder: list of what it created';
-const DESCRIPTION = 'Lists the tables, links between tables, process flows, apps and some of their parts that the app builder created in this solution, so that a later clean-up can tell '
+const DESCRIPTION = 'Lists the tables, links between tables, process flows and apps that the app builder created in this solution, so that a later clean-up can tell '
   + 'them from what other people added. No app uses this file. You can delete it: nothing in your apps changes, but a clean-up can then prove less and may ask you more.';
 
 const LEFT_ALONE = Object.freeze({

@@ -11,8 +11,9 @@
 //                           `unconfirmed` workflow effect on the rule's row): the rule is deactivated and deleted, and the
 //                           binding store is left as it was;
 //   batch-throttled         the app and sitemap change set answered with its first operation 429 (Retry-After: 1), then whole:
-//                           the change set is sent once and the teardown stops with the app kept (below);
-//   batch-deadlock          the same change set answered with its first operation 500, a SQL deadlock, then whole: the same;
+//                           the change set is sent again after a wait, and the run goes on to its end (below);
+//   batch-deadlock          the same change set answered with its first operation 500, a SQL deadlock, then whole: it is sent once and the
+//                           teardown stops with the app kept;
 //   paged-read-retry        the app's sitemap link read in two pages (`@odata.nextLink`), the second answered 503 once;
 //   killed-run-workspace    a killed run's temporary workspace is in the temp folder: the run removes it and says so.
 // Until the older apply route was removed, each ran on both routes and the two runs had to be the same; what the engine route
@@ -179,9 +180,10 @@ const scenarios = {
     // The app delete is a write of a bundle that answers typed outcomes, so the client sends it once (engine/transport/
     // answer-evidence.js writesOnce): only a whole request refused 429 by the service protection limits with a wait is sent again,
     // and an operation's 429 inside the change set is not that. The SDK reads the change set as rolled back (its app delete
-    // reports "atomic delete of app … was rolled back"), the teardown stops before any later step, and a re-run deletes the app.
-    facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: BATCH, count: 1 }, { kind: 'stdout-json', match: { ok: false, deleted: {} } }],
-    answer: answering((line, req, shared) => (line === 'POST /$batch' && firstTimes(shared, 'batch')
+    // reports "atomic delete of app … was rolled back"), and the teardown sends it again after 5 s (engine/teardown/busy.js).
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: BATCH, count: 2 }, { kind: 'waited', ms: 5000 }, { kind: 'stdout-json', match: { ok: true, errors: [] } }],
+    jump: { atLeastMs: 5000 },
+    answer: answering((line, req, shared) => (line === 'POST /$batch' && firstTimes(shared, 'batch') && (shared.jumping = true)
       ? refusedChangeSet(1, 429, { code: '0x80072321', message: 'Number of requests exceeded the limit.' }, ['Retry-After: 1']) : null)),
   },
   'batch-deadlock': {

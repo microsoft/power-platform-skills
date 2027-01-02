@@ -158,7 +158,9 @@ async function todays() {
 // without any). engine/features/tables/unkeyed-sample-rows.js loads only when a build has such rows, so it is not in this set; reads and requests are unchanged.
 // Known platform collection names remove metadata lookups without changing the module set.
 // Reads c619f382b96e44ba since the build, once its steps are over, asks whether the workspace owes the solution's creation record anything; turns, modules and requests are unchanged.
-const TODAY = Object.freeze({ reads: 'c619f382b96e44ba', turns: 831, wire: '25bac3543b234242', modules: '3b70334109fd9045' });
+// All four since the solution's creation record lists dashboards: a build that made one has something to write down. After its other 14 requests, which are as they were, it asks which
+// organization this is, reads the record and creates it, and the record's three modules load (engine/build/writer/, engine/contract/ and engine/state/creation-record*.js).
+const TODAY = Object.freeze({ reads: 'a26aa0231335811f', turns: 905, wire: '00a8eb570c55ad97', modules: '19b7bf7da607cc0d' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

@@ -2,7 +2,7 @@
  "win32": {
   "build": {
    "stream": {
-    "sha256": "8096ff27e3b696df45a165114cd6d600458ac5c74efed5dd43f2e15f8d2f3843",
+    "sha256": "7353f0cfd9c07f675bc291d59e4990c13013144501727c3db1eaba725c6740f0",
     "size": 872
    },
    "exit": {
@@ -62,7 +62,7 @@
   },
   "build, publish throttled": {
    "stream": {
-    "sha256": "c0c88677170b1f2d564393e7ddc43466fb2d63ae5dbca8a5315f15bb35d41bbf",
+    "sha256": "4081fb5d424f9cfb04f321d1fad7c8734b7316c6c01d8d2a42c0b6180fab3c6c",
     "size": 877
    },
    "exit": {
@@ -92,7 +92,7 @@
   },
   "build, reads throttled": {
    "stream": {
-    "sha256": "f237cb6003fd2e9aa52bc492cf102440988d8c99d372970e70e6c04997e825ac",
+    "sha256": "619f16907990cceae66b8a249ad5ea440060aab9dea75e88522e408a33509409",
     "size": 579
    },
    "exit": {
@@ -122,7 +122,7 @@
   },
   "build, create throttled": {
    "stream": {
-    "sha256": "154c4eaaddc451f3f91abaeac24425820fe5cc66ef345297d467a16d3a2596a9",
+    "sha256": "135fc31bddf43c8d7cc60fe9dc47ff22534eee88a9a1b5c5c0f1934f52d989a5",
     "size": 317
    },
    "exit": {
@@ -242,8 +242,8 @@
   },
   "teardown plan": {
    "stream": {
-    "sha256": "f55092755d8778489ef4d990bc093cfa44a3e0f463272a75a50a2f39b4a90453",
-    "size": 55
+    "sha256": "a8679c355a4b7d0ab4e9ff970327992497982e11decdccd5870a13936f69ca21",
+    "size": 57
    },
    "exit": {
     "sha256": "2ec609998ce235304f1ad6349751ff172d6b042da39e0da338fa78eeabe57004",
@@ -254,19 +254,19 @@
     "size": 313
    },
    "exports": {
-    "sha256": "8051b30896454f345da4c3e4ad03e39e8725d900889e2eaa09a98c566ed5155a",
-    "size": 368
+    "sha256": "ff5c5e0a05c638f830728b19f553e84e2e5b37ade259c2b20c5f8f3c071dc413",
+    "size": 385
    },
    "client": {
-    "sha256": "a7ae74ae750e56a40d1e182a82f25874f46ab5bddf61256e11e22f39d49beb33",
-    "size": 376
+    "sha256": "2071144f78a776b9ae9e8025a96603471d28ef4e5aed74e3f7ca10ef88b11aa0",
+    "size": 400
    },
    "waits": {
     "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     "size": 0
    },
    "counts": {
-    "sha256": "f60f2e5f81042cb8c6a203dcbf48be871225f4878274025c0dad6beb2575f2da",
+    "sha256": "96492fa712b1732ab4770b0bded7de16d367727ed3bd30cd9a261ad7b650d592",
     "size": 2
    }
   },
@@ -332,7 +332,7 @@
   },
   "entities.provision --apply": {
    "stream": {
-    "sha256": "b6dbde76e7236504cb8907690ead53bfeca75467e2e7b3a84d77e573f2dba9ec",
+    "sha256": "50e9c8748b4b17197520dfb10d1cd82a08618353d5d161288da46c1b86c87ba1",
     "size": 128
    },
    "exit": {

@@ -982,7 +982,7 @@ s339 GET /WhoAmI() #-
 s340 GET /webresourceset(b9dbb29e-82f7-85da-abec-54e1fc040a02)?$select=webresourceid,name,webresourcetype,content,ismanaged #-
   <- s340 404 #ba0ec7ba1d19
 file replace app/.maker-workspace/creation-record.<hash6>.json #24a79841ce70
-s341 POST /webresourceset #a9d3445e767e solution=ContosoKitchen
+s341 POST /webresourceset #520bc8bb4a18 solution=ContosoKitchen
   <- s341 204 #417fac66334f
 file remove app/.maker-workspace/creation-record.<hash6>.json
 log

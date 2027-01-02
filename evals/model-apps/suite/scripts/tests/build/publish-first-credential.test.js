@@ -334,6 +334,8 @@ test('a refused refresh preserves the nonempty reconciled-table fallback before 
 // (fixtures/publish-first-credential/reset-order-parent.json). The sorted digest above stays as the check of everything sent.
 const RESET_ORDER = require('../fixtures/publish-first-credential/reset-order-parent.json');
 
+// Ids without a name are numbered as the whole run meets them, and the look before the first delete meets more of them first: here by their order in the window.
+const numberedAnew = (lines) => { const met = new Map(); return lines.map((line) => line.replace(/\{#\d+\}/g, (id) => { if (!met.has(id)) met.set(id, `{#${met.size + 1}}`); return met.get(id); })); };
 test('denied reset publication preserves the parent\'s ordered reset reads, retries and warnings', async (t) => {
   let seen;
   for (const mode of [LAPSED, FIRST_REFUSED]) {
@@ -355,7 +357,7 @@ test('denied reset publication preserves the parent\'s ordered reset reads, retr
       const refused = window.findIndex((l) => l.startsWith('wire !POST /PublishXml <entities>'));
       assert.ok(refused > 0, label);
       assert.ok(!window.slice(refused).some((l) => l.includes('savedqueries(')), `${label}: no read after the refused reset publish`);
-      assert.deepEqual(window, want.window, `${label}: the reset in the order the build before the change ran it`);
+      assert.deepEqual(numberedAnew(window), numberedAnew(want.window), `${label}: the reset in the order the build before the change ran it`);
       assert.deepEqual(run.warnings, want.warnings, label);
       assert.deepEqual(run.ended, want.ended, label);
       seen = seen || window;

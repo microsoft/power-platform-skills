@@ -13,7 +13,7 @@
 // stdout, stderr, how the run ended, and every file of the workspace, temp and home folders. The expected runs are what the
 // engine route did in these scenarios while the older apply route was still beside it and the two runs had to be the same;
 // they are not rewritten from a later run. A changed run fails here so an intended change can be documented alongside a new
-// expected run.
+// expected run. One was: batch-throttled, whose change set is now sent again; its file holds today's run, without the reads the comparison takes out.
 //
 // What the comparison sets aside (portable below), so that one expected run holds on every platform the suite runs on:
 //   - the name of the folder the temp workspaces are made in, in a sweep's warning (killed-run-workspace): Windows names it
@@ -121,7 +121,7 @@ function portable(run) {
 const SOLUTION_FIND = ['/solutions?$select=solutionid%2Cuniquename&', '/solutions?$select=solutionid%2Cuniquename%2Cismanaged&'];
 const APP_FIND = '?$select=appmoduleid%2Cname%2Cappmoduleidunique&';
 // Where the app's delete is refused for good, whether the app is gone was asked by its name and is asked by its id now.
-const REFUSED_FOR_GOOD = new Set(['batch-throttled', 'batch-deadlock']);
+const REFUSED_FOR_GOOD = new Set(['batch-deadlock']);
 const BY_ID = `/appmodules(${ID(1)})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=appmoduleid,name,appmoduleidunique,ismanaged`;
 function withManagedAsked(recorded, ran, name) {
   // Only the first find of the app is the step's; a later one is the SDK's own, which proves the app gone.

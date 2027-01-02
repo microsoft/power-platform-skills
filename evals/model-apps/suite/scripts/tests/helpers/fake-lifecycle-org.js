@@ -1722,8 +1722,8 @@ function createLifecycleOrg(options = {}) {
     try {
       const answer = paged(method, where, url, await dispatch(method, where, parsedBody, headers));
       recorded.status = answer && answer.statusCode;
-      // The service says when it answered a create, on its own clock: everything here is made at one moment.
-      if (method === 'POST' && answer && answer.headers && answer.headers['odata-entityid']) answer.headers.date = 'Thu, 01 Oct 2026 00:00:00 GMT';
+      // The service says when it answered a create, on its own clock: everything here is made at one moment. `dates: false`: not said, as in recordings made before this said it.
+      if (options.dates !== false && method === 'POST' && answer && answer.headers && answer.headers['odata-entityid']) answer.headers.date = 'Thu, 01 Oct 2026 00:00:00 GMT';
       return answer;
     } catch (error) {
       if (error && error.refusal) { recorded.status = error.refusal.statusCode; return error.refusal; }
