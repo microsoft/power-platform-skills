@@ -210,7 +210,7 @@ function lastForms({ plan, spec, facts, sdk, guard, publishes, tablesGone, wait:
     const failed = version ? await write(form, content, version) : 'its version is not known';
     if (failed) return failed;
     const unpublished = await publish(form, content, 'its content put back');
-    if (unpublished === CHANGED) return 'somebody saved it at the same moment, and what is saved now is his: it was not published';
+    if (unpublished === CHANGED) return 'somebody saved it at the same moment, and what is saved now is theirs: it was not published';
     return unpublished ? `it is saved, but not published: ${unpublished}` : lost.length ? 'in part' : 'done';
   }
 
