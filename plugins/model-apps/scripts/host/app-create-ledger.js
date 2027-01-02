@@ -290,6 +290,10 @@ function createLedger({ input, file, createJournal, origin }) {
   };
 }
 
+// An earlier release cut the derived name at 100 characters. Dataverse takes 40, so such a create made nothing, but a run that lost its answer left a record
+// with the longer name: it is still this command's, and has to be settled before a new name can be drawn.
+const EARLIER_UNIQUE_NAME_MAX = 100;
+
 // A rerun's record against the command that reran it. The record's file is named by the request (host/app-create-record.js recordFileOf), but
 // its lines are checked only against their own checksums, so a record whose request-borne leaf was changed - and summed again - would otherwise
 // make or finish another app than this command asks for. Each leaf the request gives is held to it as the first run made it (manifestOf above):
@@ -306,7 +310,8 @@ const REQUEST_BINDING = [
   ['/manifest/pages', 'its pages', (m, q) => m.pages.length === q.pageIds.length && m.pages.every((p, i) => p.id === String(q.pageIds[i]).toLowerCase())],
   ['/manifest/solution/uniqueName', 'its solution', (m, q) => String(m.solution.uniqueName).toLowerCase() === String(q.solution).toLowerCase()],
   ['/manifest/solution/system', 'whether its solution is a system solution', (m) => m.solution.system === isRestrictedSolution(m.solution.uniqueName)],
-  ['/manifest/app/uniqueName', 'the app\'s unique name', (m, q) => /^[0-9a-f]{8}$/.test(m.app.uniqueName.slice(-8)) && uniqueNameOf(q.name, m.app.uniqueName.slice(-8)) === m.app.uniqueName],
+  ['/manifest/app/uniqueName', 'the app\'s unique name', (m, q) => /^[0-9a-f]{8}$/.test(m.app.uniqueName.slice(-8))
+    && [undefined, EARLIER_UNIQUE_NAME_MAX].some((max) => uniqueNameOf(q.name, m.app.uniqueName.slice(-8), max) === m.app.uniqueName)],
   ['/manifest/app', 'the app\'s authored defaults', (m, q) => Object.entries(APP_SHAPE).every(([k, v]) => m.app[k] === v) && m.app.icon === authored(m, q).iconWebResourceId],
   ['/manifest/sitemap/name', 'the navigation\'s name', (m, q) => m.sitemap.name === q.name],
   ['/manifest/sitemap/uniqueName', 'the navigation\'s unique name', (m) => m.sitemap.uniqueName === m.app.uniqueName],

@@ -38,8 +38,8 @@ function formIdentityKey(f) {
   return `${String(f.entity).toLowerCase()}|${f.formType || 'Main'}|${f.name || ''}`;
 }
 
-// A canonical GUID for an author-pinned forms[].formId (app-spec-data.js).
-const { FORM_GUID_RE } = require('./app-spec-data.js');
+// The contract's constants, each explained there: a canonical GUID (an author-pinned forms[].formId), the validation profiles, a plugin version; and the rule on long names.
+const { FORM_GUID_RE, VALIDATION_PROFILES, isPluginVersion, nameLengthProblems } = require('./app-spec-data.js');
 // A page's model id (`pages[].model`), e.g. `gpt-4.1` or `claude-3-5-sonnet@20240620`: a short token, stored as the page's
 // `model` in its config.json. Shared with download, which carries only a model the spec can hold.
 const PAGE_MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99}$/;
@@ -67,7 +67,7 @@ const { isDeclaredForm, formLayoutKey } = require('./form-layout-reconcile.js');
 const { validateConfiguration } = require('./configuration-artifacts.js');
 const { validateAppTheme } = require('./app-theme.js');
 const { validateCommandStates } = require('./command-state-contract.js');
-const { validateDeclaredRule, ruleKey } = require('./rule-settlement.js');
+const { validateDeclaredRule, ruleKey, ruleValueNotes } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
 const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, reportSampleRowKey, sampleRowKeyFinding, sentKeyValue, textKeyColumns, sampleKeyAsk } = require('./sample-row-key.js');
@@ -606,9 +606,6 @@ function resolveSampleRecords(entity, records, spec) { const resolve = sampleRec
 // The resolution above as a function of one record (schema-feature-contract.js choiceRecordResolver, which sets `report.identity`).
 function sampleRecordResolver(entity, spec, report = {}) { return choiceRecordResolver(entity, choiceValueMap(entity, spec), report); }
 
-// Valid validation profiles (app-spec-data.js): `deploy` (default) is the strictest; see docs/app-builder-design.md section 7.1.
-const { VALIDATION_PROFILES } = require('./app-spec-data.js');
-
 // What a page does when a user opens it straight from the app navigation with no caller input.
 // Every page is sitemap-placed, so this state is always reachable for a page that declares
 // `pageInput`; these are the two honest answers.
@@ -688,18 +685,10 @@ const BUSINESS_RULE_BOOLEAN_ACTIONS = new Set(['SetVisibility', 'LockUnlock', 'S
 // in the App Spec because `valueType` in the SDK means something else (Value vs Field vs Lookup),
 // and only `Value` is supported - so exposing that name would invite a distinction authors cannot use.
 //
-// This list has NO counterpart in the bundle any more, and nothing pins it. It used to mirror the
-// XAML compiler's literal-type map, which this SDK uptake deleted along with the compiler.
-//
-// MEASURED against the replacement JSON path: `dataType` is IGNORED. Across all ten tokens below -
-// and a made-up one - on both the condition path and the SetFieldValue action path, the serializer
-// emits WorkflowAttributeType String ("14") every time:
-//   let r = valueType==='Lookup' ? ... : valueType==='Clear' ? (valueWorkflowType ?? String)
-//                                    : WorkflowAttributeType.String
-// So this is a curated closed set kept for two reasons only: it catches a typo at the spec gate, and
-// it keeps the surface forward-compatible if the SDK starts honouring the field. Do NOT add a token
-// on the assumption a test will validate it against the SDK - no such test can exist while there is
-// nothing to validate against. `business-rules.test.js` instead pins the measured no-op.
+// A curated closed set, so a typo is caught here. It is needed only for a column the spec lists without
+// its type: where the spec declares the type, the value takes it (rule-settlement.js ruleValues) and a `dataType`
+// that says something else is a warning. The SDK honours the type on a condition and types every action
+// value as String; `business-rules.test.js` pins both.
 const BUSINESS_RULE_DATA_TYPES = ['String', 'Memo', 'Picklist', 'State', 'Status', 'Boolean', 'Integer', 'Double', 'Decimal', 'Money'];
 // Only entity scope is supported. A form-scoped rule needs `processtriggerscope 1` plus a form id,
 // which cannot be resolved before the forms phase has run.
@@ -2137,7 +2126,6 @@ const CREATE_IDENTITY_STABLE = 'stable-v1';
 // configurationIdentity: "stable-v1" (exact ids and a binding store for declared environment variables, connection references,
 // Custom APIs and duplicate detection rules) first ships in 2.23.0. It takes the same one value as createIdentity.
 const CONFIGURATION_IDENTITY_MIN_VERSION = '2.23.0';
-const { isPluginVersion } = require('./app-spec-data.js');
 // Declared reconciliation (views, charts and web resources with reconcile: "declared", a view's viewId pin and joins, a chart title, command
 // keys and row pins, a table's quickFind): an older plugin ignores these fields (or, for quickFind, refuses the table), so a
 // spec that uses one names the release that reads it.
@@ -2823,10 +2811,13 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // Where a sample-data key problem goes (sampleRowKey; the sampleData gate below; no key at all is always a warning), by the same arrangement: every profile that builds or plans a build keeps it an error, while a release before the
   // check accepted and built such a spec - so the structural profile and read-only verification (`sampleDataKeys: 'warn'`) take it as a
   // warning in the same words. Those two refuse a repeated value only where 2.30.0 did (sample-row-key.js repeatsOlderKey): what it accepted may be deployed.
-  const sampleDataKeyFindings = profile === 'structural' || opts.sampleDataKeys === 'warn' ? warnings : errors;
+  // A plan made with the structural profile that adds the rows says so (`sampleDataLoaded`), and is held to them as the build is.
+  const sampleDataKeyFindings = (profile === 'structural' && opts.sampleDataLoaded !== true) || opts.sampleDataKeys === 'warn' ? warnings : errors;
   // Where a granted table that is no table logical name goes, by the same arrangement: a build refuses it, but 2.30.0 accepted it and stopped only at its security
   // phase, after it had made the tables and the app - so the structural profile and read-only verification (`grantTables: 'warn'`) take it as a warning.
   const grantTableFindings = profile === 'structural' || opts.grantTables === 'warn' ? warnings : errors;
+  // Where a name that is too long for Dataverse goes: what only reads a spec says it as a warning, a download too, for a choice list made in Power Apps can have up to 256 characters.
+  const nameLengthFindings = profile === 'structural' || opts.nameLengths === 'warn' || opts.reconstructed ? warnings : errors;
   if (!VALIDATION_PROFILES.includes(profile)) {
     return { ok: false, errors: [`unknown validation profile '${profile}' (valid: ${VALIDATION_PROFILES.join(', ')})`], warnings };
   }
@@ -2898,6 +2889,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   if (!spec.app || !spec.app.name) {
     errors.push('app.name is required');
   }
+  nameLengthFindings.push(...nameLengthProblems(spec));
   validateDescription(spec.solution && spec.solution.description, 'solution', errors);
   // allowEmpty: `app.description: ""` is the established shape (download-model-app emits it).
   validateDescription(spec.app && spec.app.description, 'app', errors, { allowEmpty: true });
@@ -3701,6 +3693,8 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       }
     }
 
+    for (const note of ruleValueNotes(spec, r)) warnings.push(`${label}: ${note}`);
+
     if (!Array.isArray(r.actions) || !r.actions.length) {
       errors.push(`${label}: actions[] is required (a rule that does nothing is not worth deploying)`);
     }
@@ -4422,6 +4416,10 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         if (ent && !opts.deferSampleRowKeys && v.every(isRow)) {
           const { problem } = (stockCopy ? sampleRowKeyResolvedOnce : sampleRowKeyResolved)(ent, v, spec);
           if (problem) reportSampleRowKey({ entity: ent, table: k, rows: v, problem, errors, warnings, keyFindings: sampleDataKeyFindings, notLoaded: opts.sampleDataNotLoaded === true, resolved: () => sampleRowsResolved(ent, v, spec) });
+        }
+        // A value no column of its type takes: like the keys, not asked of a run that has not yet decided whether it adds the rows.
+        if (ent && v.length && !opts.deferSampleRowKeys) {
+          require('./sample-row-values.js').reportSampleRowValues({ spec, entity: ent, table: k, rows: v, errors, warnings, refuse: sampleDataKeyFindings === errors, notLoaded: opts.sampleDataNotLoaded === true });
         }
         const tokensOf = stockCopy ? choiceTokenChecker(spec, ent) : null;
         for (const rec of v) {

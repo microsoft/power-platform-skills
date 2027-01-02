@@ -758,7 +758,7 @@ test('a warning is read with what the run knows when it is delivered: one told b
 
 test('a text that holds too many ways to read a token for it to be read is not handed back: the run ends in the engine\'s own diagnostic, not in the reader\'s error', async () => {
   // The rule follows a bounded number of readings of one token at once and fails past the bound rather than guess (the vector of
-  // scripts/tests/output-redaction.test.js): a token that is one letter 300 times, against a text in which every escape may be it.
+  // scripts/tests/hosts/output-redaction.test.js): a token that is one letter 300 times, against a text in which every escape may be it.
   const issued = `${'n'.repeat(300)}Z`;
   const crafted = `${'\\n'.repeat(400)}Z`;
   for (const answer of [() => ({ at: crafted }), (warn) => { warn(crafted); return {}; }, (warn) => { try { warn(crafted); } catch { /* best effort */ } return {}; }]) {
@@ -799,7 +799,7 @@ test('the public entry offers no way out of the rule: an option or a member a ho
   // The entry's members: the engine, its constants, the confirmation a batch preflight asks for (checkedOperation: `true` once one
   // descriptor loaded and passed the full check, no registry object returned), and the engine's own URL parser as a `url` port
   // (createEngineUrl) — neither is a reading of the engine's own. This pins the SET only; what checkedOperation returns is pinned in
-  // scripts/tests/engine-lazy-operations.test.js.
+  // scripts/tests/engine-core/engine-lazy-operations.test.js.
   assert.equal(createEngine.length <= 2 && Object.keys(require('../../../../../plugins/model-apps/engine/index.js')).sort().join(), 'CAPABILITIES,CODES,PROFILES,checkedOperation,createEngine,createEngineUrl');
 });
 

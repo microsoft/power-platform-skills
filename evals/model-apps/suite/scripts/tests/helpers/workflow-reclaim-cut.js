@@ -135,7 +135,7 @@ async function engineBuild(as, { portOf = (port) => ({ workflow: port }), caller
     rootOf(w.built);
     return await w.built.withAttempt(kind, async (lease) => {
       const dir = kept || makeTempDir('wf-engine-build-');
-      const groups = openBuildBindingGroups(SPEC, { apply: true, env: ORIGIN, workspaceDir: dir, appDir: dir, barrier });
+      const groups = openBuildBindingGroups(spec, { apply: true, env: ORIGIN, workspaceDir: dir, appDir: dir, barrier });
       seed(groups.store);
       if (latch) w.built.latchBindingGroups(groups);
       const root = w.counts.sealed.at(-1).ops.workflow;

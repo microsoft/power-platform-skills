@@ -483,7 +483,7 @@ test('a languageCode the earlier spec pins otherwise is refused before the sessi
 // ---- the steps after the read, over a read result the test chooses ---------------------------------------------------------------
 // The cases a wire fake makes only at great cost: a subarea dropped with no per-dashboard reason, a spec that fails validation, pages
 // whose directEntry was defaulted, an empty list of nav ids left. The command line's wording of the same answers over a fake
-// environment is in scripts/tests/download-workspace-isolation.test.js.
+// environment is in scripts/tests/download/download-workspace-isolation.test.js.
 const { sessionReturning } = require('../../scripts/tests/helpers/app-read-finish.js');
 const minimalSpec = () => ({ schemaVersion: 2, solution: { uniqueName: 'PagesSolution', publisherPrefix: 'test' }, app: { name: 'Pages App', uniqueName: 'pagesapp' }, entities: [], pages: [],
   appShell: { areas: [{ label: 'A', groups: [{ label: 'G', subAreas: [{ title: 'Site', url: 'https://contoso.example' }] }] }] } });
@@ -520,9 +520,19 @@ test('a read whose spec fails validation publishes nothing, and the refusal carr
   host.assertDone();
 });
 
+test('a choice list made in Power Apps with a name longer than a build can use is downloaded, with a warning', async () => {
+  const name = `new_${'t'.repeat(252)}`;
+  const spec = { ...minimalSpec(), globalChoices: [{ name, displayName: 'List', options: ['One', 'Two'] }] };
+  const host = hostFor();
+  const { answer, warnings } = await runOp(host, sessionReturning(readOf({ spec })));
+  assert.equal(answer.spec, 'app-spec.json', JSON.stringify(answer.failed));
+  assert.ok(warnings.some((w) => w.startsWith(`WARNING: globalChoices[]: name '${name}' is 256 characters long, and Dataverse takes at most 225 `)), warnings.join(''));
+  host.assertDone();
+});
+
 test('pages whose directEntry was defaulted are warned about and named in the answer, beside what was not round-tripped and the solution candidates', async () => {
   const spec = minimalSpec();
-  // Non-enumerable, as the read leaves it (scripts/tests/hydrate-spec.test.js): the spec written must not carry it.
+  // Non-enumerable, as the read leaves it (scripts/tests/download/hydrate-spec.test.js): the spec written must not carry it.
   Object.defineProperty(spec, 'directEntryDefaulted', { value: ['overview'], enumerable: false });
   const host = hostFor();
   const { answer, warnings } = await runOp(host, sessionReturning(readOf({

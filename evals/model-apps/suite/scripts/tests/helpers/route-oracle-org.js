@@ -109,6 +109,13 @@ function answeredHere(req, options, env) {
   if (options.themeDefinitions && req.method === 'GET' && req.path.startsWith("/EntityDefinitions(LogicalName='appsetting')/Keys?")) {
     return jsonAnswer(200, { value: [{ LogicalName: 'uniquerelationshipattribute', KeyAttributes: ['componentstate', 'overwritetime', 'parentappmoduleid', 'settingdefinitionid'], EntityKeyIndexStatus: 'Active' }] });
   }
+  // What the columns of a business rule's values hold, which the build asks before it creates or switches on a rule of a table that was
+  // there (engine/features/process-flows/rule-column-types.js). The organisation serves no narrowed read of a table's attributes:
+  //   GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,AttributeType&$filter=LogicalName eq 'contoso_status'
+  //   -> { "value": [{ "LogicalName": "contoso_status", "AttributeType": "Picklist" }] }
+  if (env && env.wire && req.method === 'GET' && req.path === "/EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,AttributeType&$filter=LogicalName eq 'contoso_status'") {
+    return jsonAnswer(200, { value: [{ LogicalName: 'contoso_status', AttributeType: 'Picklist' }] });
+  }
   // A business process flow's own table, which the newer bundle reads on every fetch of a flow to report the roles that hold
   // its privileges (BpfSecurityApi readBpfSecurityRoles; a failed read is "roles not read", never an error):
   //   GET /EntityDefinitions(LogicalName='new_projectflow')?$select=LogicalName,IsBPFEntity,Privileges

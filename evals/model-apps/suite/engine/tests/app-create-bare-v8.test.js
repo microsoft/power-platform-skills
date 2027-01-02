@@ -3,7 +3,7 @@
 // the realm, over in-memory port methods that answer the same texts, the operation calls the same methods with the same arguments in the
 // same order and answers the same envelope as on Node under the `local` profile (full diagnostics); the `hosting` profile refuses it the
 // same way on both sides (it is OFF there); and the run leaves nothing behind in the realm. What the command line sends for the same runs
-// is pinned by scripts/tests/write-faults-apps.test.js.
+// is pinned by scripts/tests/cli/write-faults-apps.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { sameInRealmAsOnNode } = require('./helpers/write-realm.js');

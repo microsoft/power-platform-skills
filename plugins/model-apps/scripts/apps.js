@@ -69,8 +69,8 @@
 //
 //           Unique name. `pac model create` derived `<display name lower-cased, spaces as underscores>_<8 hex digits>` (an app named
 //           "Account Metrics" got `account_metrics_1a2b3c4d`) - no publisher prefix; the hex digits make two apps of one name differ.
-//           --unique-name replaces it. A unique name holds at most 100 characters (the name and the description at most 100 and 2000:
-//           https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule) and "can only have English
+//           --unique-name replaces it. A unique name holds at most 40 characters (live-verified; its column says 100, as the name's does, and the
+//           description's 2000: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule) and "can only have English
 //           characters and numbers" (an underscore is what the platform's own names use):
 //           https://learn.microsoft.com/power-apps/developer/model-driven-apps/create-manage-model-driven-apps-using-code
 //           That page also says that on creating an app "the name is automatically prefixed with your solution publisher prefix (for

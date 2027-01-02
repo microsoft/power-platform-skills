@@ -18,13 +18,14 @@ const { readTargetSolution, readPageComponentType, pageComponent } = require('..
 const { unescapePacName } = require('../pages/page-folder.js');
 const { odataFilterLiteral } = require('../../contract/odata.js');
 const { genPageSubArea } = require('./genpage-subarea.js');
+const { APP_UNIQUE_NAME_MAX } = require('../../contract/app-spec-data.js');
 const { GUID, lower, readSavedApps, readPublishedIds, describeApp, deletedBetweenReads } = require('./app-list.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
-// The limits of the appmodule columns (https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule).
+// The limits of the appmodule columns (https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule); the
+// unique name holds less than its column says (APP_UNIQUE_NAME_MAX).
 const NAME_MAX = 100;
-const UNIQUE_NAME_MAX = 100;
 const DESCRIPTION_MAX = 2000;
 // The system's default icon web resource, the one the Power Apps documentation gives a new app (see scripts/apps.js).
 const DEFAULT_APP_ICON_ID = '953b9fac-1e5e-e611-80d6-00155ded156f';
@@ -57,9 +58,10 @@ function failure(err, extra = {}) {
  * survives (all punctuation, or another script) is `app_<hex>`.
  * @param {string} name - the display name
  * @param {string} hex - 8 hex digits (the environment port's randomHex)
+ * @param {number} [max] - the length it is cut to
  */
-function uniqueNameOf(name, hex) {
-  const room = UNIQUE_NAME_MAX - hex.length - 1;
+function uniqueNameOf(name, hex, max = APP_UNIQUE_NAME_MAX) {
+  const room = max - hex.length - 1;
   const slug = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, room).replace(/_+$/, '');
   return `${slug || 'app'}_${hex}`;
 }
@@ -87,9 +89,9 @@ function inputRefusal(args) {
   if (args.description && args.description.length > DESCRIPTION_MAX) {
     return new Refusal('DESCRIPTION_TOO_LONG', `--description is ${args.description.length} characters; an app's description holds at most ${DESCRIPTION_MAX}.`);
   }
-  if (args.uniqueName !== undefined && (!/^[A-Za-z0-9_]+$/.test(args.uniqueName) || args.uniqueName.length > UNIQUE_NAME_MAX)) {
+  if (args.uniqueName !== undefined && (!/^[A-Za-z0-9_]+$/.test(args.uniqueName) || args.uniqueName.length > APP_UNIQUE_NAME_MAX)) {
     return new Refusal('UNIQUE_NAME_INVALID',
-      `--unique-name '${args.uniqueName}' is not an app unique name: it takes 1 to ${UNIQUE_NAME_MAX} letters, digits and underscores, and nothing else.`);
+      `--unique-name '${args.uniqueName}' is not an app unique name: it takes 1 to ${APP_UNIQUE_NAME_MAX} letters, digits and underscores, and nothing else.`);
   }
   return null;
 }
