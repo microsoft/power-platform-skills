@@ -77,7 +77,7 @@ const { guardedDeleteStep, guardedListing, guardedRoleListing, settleRoleRows, r
 const runGuard = require('./run-guard.js');
 const { recordDeferredResetPublish, settleDeferredResetPublishes, resetTap } = require('./reset-publishes.js');
 const { partialEnrichment } = require('../features/views/default-view-enrichment.js');
-const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../features/dashboards/dashboard-lookup.js');
+const { dashboardsInSolution, findOwnDashboards, findPinnedDashboard } = require('../features/dashboards/dashboard-lookup.js');
 const { resolveExistingFormId } = require('../features/forms/form-lookup.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../features/security/role-lookup.js');
 const { bpfFilter } = require('../features/process-flows/bpf-def.js');
@@ -622,7 +622,7 @@ function createTeardownApply(ports) {
           items = [pinned];
         } else {
           try {
-            items = await findDashboardsByName(sdk, target.name);
+            items = await findOwnDashboards(sdk, target.name, target.recorded);
           } catch (err) {
             const e = new Error(`could not look up dashboards named '${target.name}' (${errMsg(err)}) \u2014 none is deleted; re-run the teardown`);
             e.failClosed = true;
@@ -1281,7 +1281,7 @@ function createTeardownApply(ports) {
     const sdk = deps.sdk;
     const apply = opts.apply === true;
     const pageReaders = ownedPageReaders(opts.pageReaders);
-    let found; const targetOf = (step) => (step.kind === 'view' || step.kind === 'form' ? (found = found || require('./recorded-rows.js').recordedTargets({ spec, opts, url, records }))(step) : step.target);
+    let found; const targetOf = (step) => (step.kind === 'view' || step.kind === 'form' || step.kind === 'dashboard' ? (found = found || require('./recorded-rows.js').recordedTargets({ spec, opts, url, records }))(step) : step.target);
     // Once a kind is guarded, the page manifest is deleted last, only by a run no survivor stopped, and a plan that would delete a table before a
     // guarded child of it is refused before anything is sent (run-guard.js planFor); today the plan is the planner's.
     const { plan, refusal } = checked;

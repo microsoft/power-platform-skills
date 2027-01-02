@@ -13,14 +13,17 @@
 // then reads otherwise is said. A translation somebody saves between the first read and the write is lost without that read noticing it; the plain write it
 // stands in for overwrote another language's text on every build.
 const { odataGuid } = require('../contract/odata-guid.js');
+const { odataLit } = require('../contract/odata.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js');
 
 const KINDS = {
   view: { set: 'savedqueries', table: 'savedquery', id: 'savedqueryid', on: 'returnedtypecode', type: 'querytype' },
   form: { set: 'systemforms', table: 'systemform', id: 'formid', on: 'objecttypecode', type: 'type' },
   app: { set: 'appmodules', table: 'appmodule', id: 'appmoduleid' },
+  dashboard: { set: 'systemforms', table: 'systemform', id: 'formid', type: 'type' },
 };
-const lower = (value) => String(value === undefined || value === null ? '' : value).replace(/[{}]/g, '').toLowerCase();
+const lower = (value) => String(value === undefined || value === null ? '' : value).toLowerCase();
+const bareId = (value) => lower(value).replace(/[{}]/g, '');
 
 // What was asked, as an error the build reads as it reads the SDK's own: its words open with `HTTP <status>`, and it carries the status for the retry policy.
 function unanswered(what, res) {
@@ -29,11 +32,11 @@ function unanswered(what, res) {
 }
 const ok = (res) => !!res && res.status >= 200 && res.status < 300;
 
-/** The texts of `attribute` (`name` or `description`) of one row by language, `{ 1031: 'Offene Posten' }`, as they are saved. Throws when they are not answered. */
-async function readTexts(client, kind, id, attribute) {
+/** The texts of `attribute` (`name` or `description`) of one row by language, `{ 1031: 'Offene Posten' }`, as they are saved, or as they are live (`published`). Throws when they are not answered. */
+async function readTexts(client, kind, id, attribute, { published = false } = {}) {
   const what = `the ${attribute} of ${kind} ${id} in every language`;
   // `Consistency: Strong`: a label missing from a read would be missing from the set that is written back, and lost. Neither the SDK nor the client adds it here.
-  const res = await client.get(`/RetrieveLocLabels(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=true)?@e=${encodeURIComponent(`{'@odata.id':'${KINDS[kind].set}(${odataGuid(id)})'}`)}&@a='${attribute}'`, { headers: { Consistency: 'Strong' } });
+  const res = await client.get(`/RetrieveLocLabels(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=${!published})?@e=${encodeURIComponent(`{'@odata.id':'${KINDS[kind].set}(${odataGuid(id)})'}`)}&@a='${attribute}'`, { headers: { Consistency: 'Strong' } });
   if (!ok(res)) throw unanswered(`${what} could not be read`, res);
   const labels = res.body && res.body.Label && res.body.Label.LocalizedLabels;
   if (!Array.isArray(labels) || !labels.every((l) => l && Number.isInteger(l.LanguageCode) && typeof l.Label === 'string')) throw unanswered(`${what} was answered in a form the build does not know`, res);
@@ -54,37 +57,42 @@ async function writeText(client, kind, id, attribute, languageCode, text, texts)
 }
 
 /**
- * Send a form's saved FormXML once more, unchanged. The publish of a table does not carry a form's texts written by SetLocLabels (live: 8 of 9 not), and does
- * once its FormXML was sent after them (3 of 3). `If-Match` is the token of the plain read, which is what the service compares; the saved content is read after
- * it. Somebody else's save in between is answered 412: read again, three times at most. Answers whether it was sent.
+ * Have the next publish of its table carry a form's texts written by SetLocLabels: alone it does not (live: 0 of 3). Any write of the form's row after them is
+ * enough, so the one that changes nothing is sent, its `formpresentation` as it reads (live: 3 of 3). Its layout, which others edit, is not touched: the version
+ * of a row does not move with a save that is not published, so no `If-Match` would keep a layout saved meanwhile (live). `description` and `name` would do as
+ * well, and would add a text in the account's language where the form has none (live). False when the row does not say what to send.
  */
-async function resendFormXml(client, id) {
+async function carryTexts(client, id) {
   const row = `/systemforms(${odataGuid(id)})`;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const plain = await client.get(`${row}?$select=formid`);
-    if (!ok(plain)) throw unanswered(`the version of form ${id} could not be read`, plain);
-    const saved = await client.get(`${row}/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml`);
-    if (!ok(saved) || typeof (saved.body || {}).formxml !== 'string') throw unanswered(`the saved layout of form ${id} could not be read`, saved);
-    const res = await client.patch(row, { formxml: saved.body.formxml }, { headers: { 'If-Match': plain.body['@odata.etag'] } });
-    if (ok(res)) return true;
-    if (res.status !== 412) throw unanswered(`the layout of form ${id} could not be sent again`, res);
-  }
-  return false;
+  const now = await client.get(`${row}?$select=formpresentation`);
+  if (!ok(now)) throw unanswered(`form ${id} could not be read, to have its description published`, now);
+  const value = (now.body || {}).formpresentation;
+  if (!Number.isInteger(value)) return false;
+  const res = await client.patch(row, { formpresentation: value });
+  if (!ok(res)) throw unanswered(`form ${id} could not be written, to have its description published`, res);
+  return true;
+}
+
+/** Whether exactly one language is installed. The host's read answers null for a request that failed (host/dataverse-auth.js readProvisionedLanguages): then, as after a throw, that is not known, and it counts as several. */
+async function oneLanguageIn(provisionedLanguages) {
+  let installed = null;
+  try { installed = await provisionedLanguages(); } catch { /* not answered: as several */ }
+  return Array.isArray(installed) && new Set(installed).size === 1;
 }
 
 /**
  * The writer of the texts of a run's existing views, forms and app, or null where a plain write is right: with one language installed, and for a run that
  * was handed no way to ask. Asked once, and only by a build whose spec states such a text. Not answered, it counts as several: read and written by language a
- * text comes out right with one, too. `holder` is the SDK that writes, `languageCode` the language it writes in.
+ * text comes out right with one, too. So does an answer that names none. `holder` is the SDK that writes, `languageCode` the language it writes in.
  *   settle(kind, id, attribute, label, decide)   reads the `name` or `description` in every language, hands `decide` the one in the build's (undefined: there is
  *                                                none), and writes what it answers as `write`. Answers what `decide` did. Call it after the push of the row: a push
  *                                                writes the copy's text.
- *   resend(id)                                   resendFormXml
+ *   carry(id)                                    carryTexts
  */
 async function createTextWriter({ holder, languageCode, provisionedLanguages, warn }) {
   const client = requestClientOf(holder);
   if (!client || typeof client.post !== 'function' || !Number.isInteger(languageCode) || typeof provisionedLanguages !== 'function') return null;
-  try { if (new Set(await provisionedLanguages()).size < 2) return null; } catch { /* not answered: as several */ }
+  if (await oneLanguageIn(provisionedLanguages)) return null;
   return Object.freeze({
     async settle(kind, id, attribute, label, decide) {
       const texts = await readTexts(client, kind, id, attribute);
@@ -95,32 +103,59 @@ async function createTextWriter({ holder, languageCode, provisionedLanguages, wa
       }
       return change;
     },
-    resend: (id) => resendFormXml(client, id),
+    carry: (id) => carryTexts(client, id),
   });
 }
 
 /**
- * The row a lookup by name should have found: `found` (an id, or null), or the one this folder's last build recorded for the same item (`recorded`). The name a
- * lookup compares is the user's, so the row a build made is not found once it has another name in that language, and another row of this name can be. The
- * recorded one is the item as long as it is on the same table, of the same type, and has the name in ANY language; then a namesake is left alone. A read that
- * fails is thrown: not read is not gone, and a second view or form would be made for it. No request when the lookup answered the recorded id, or none is recorded.
+ * The rows an entry of the spec is, where its lookup by name answered `found` (ids) and the last build of this folder recorded `recorded` (deployed-baseline.js
+ * recordedFor; asked only where its namesAnother says so). That name is compared in the user's language. So the row a build made is not found once it has another
+ * name there, and a row made for ANOTHER entry can have this name there.
+ *   - The recorded row is the entry as long as it is on the same table, of the same type, and has the name in ANY language; then a namesake is left alone.
+ *   - A row that is another entry's in that way is never this one: what else has the name is looked for, and if nothing has, the entry is not there.
+ * `found` null: that lookup stopped at several rows of the name, which are read here. A read that fails is thrown: not read is not gone, and a second view or form would be made for it. `published`: judged by the names that are live.
+ * @returns {Promise<string[]>}
  */
-async function recordedRow(holder, { kind, table, name, type }, found, recorded) {
-  if (!recorded || lower(found) === lower(recorded)) return found;
+async function recordedRows(holder, { kind, table, name, type }, found, recorded, { published = false } = {}) {
   // Verify's reader answers it over the SDK it reads through (verify/verify-reader.js); it hands out no client of its own.
-  if (typeof holder.recordedRow === 'function') return holder.recordedRow({ kind, table, name, type }, found, recorded);
+  if (typeof holder.recordedRows === 'function') return holder.recordedRows({ kind, table, name, type }, found, recorded);
   const client = requestClientOf(holder);
-  if (!client || typeof client.get !== 'function') return found;
-  const { set, id, on, type: typeField } = KINDS[kind];
-  const res = await client.get(`/${set}(${odataGuid(recorded)})?$select=${id},${on},${typeField}`);
-  if (res && res.status === 404) return found;
-  if (!ok(res)) throw unanswered(`the ${kind} the last build made for "${name}" could not be read`, res);
-  if (lower(res.body && res.body[on]) !== lower(table) || Number(res.body[typeField]) !== type) return found;
-  const names = Object.values(await readTexts(client, kind, recorded, 'name')).map(lower);
-  return names.includes(lower(name)) ? recorded : found;
+  if (!client || typeof client.get !== 'function') return found || [];
+  const { set, id: idField, on, type: typeField } = KINDS[kind];
+  const isStill = async (id, itsName) => {
+    const res = await client.get(`/${set}(${odataGuid(id)})?$select=${[idField, on, typeField].filter(Boolean).join(',')}`);
+    if (res && res.status === 404) return false;
+    if (!ok(res)) throw unanswered(`the ${kind} the last build made for "${itsName}" could not be read`, res);
+    if ((on && lower(res.body && res.body[on]) !== lower(table)) || Number(res.body && res.body[typeField]) !== type) return false;
+    return Object.values(await readTexts(client, kind, id, 'name', { published })).map(lower).includes(lower(itsName));
+  };
+  const named = async (except) => {
+    const res = await client.get(`/${set}?$select=${idField}&$filter=${encodeURIComponent(`${on} eq '${odataLit(lower(table))}' and name eq '${odataLit(name)}' and ${typeField} eq ${type}${except.map((id) => ` and ${idField} ne ${odataGuid(id)}`).join('')}`)}`);
+    if (!ok(res) || !Array.isArray(res.body && res.body.value)) throw unanswered(`the ${kind}s named "${name}" could not be read`, res);
+    return res.body.value.map((row) => row[idField]);
+  };
+  let rows = found || await named([]);
+  if (recorded.id && !rows.some((id) => bareId(id) === bareId(recorded.id)) && await isStill(recorded.id, name)) return [recorded.id];
+  const taken = [];
+  for (;;) {
+    const before = taken.length;
+    for (const id of rows) {
+      const other = recorded.others.find((o) => bareId(o.id) === bareId(id));
+      if (other && await isStill(id, other.name)) taken.push(id);
+    }
+    if (taken.length === before) return rows;
+    rows = await named(taken);
+  }
 }
 
-/** recordedRow of a public view (savedquery querytype 0). */
-const recordedView = (holder, { table, name }, found, recorded) => recordedRow(holder, { kind: 'view', table, name, type: 0 }, found || null, recorded);
+/** recordedRows of public views (savedquery querytype 0). */
+const recordedViews = (holder, { table, name }, found, recorded) => recordedRows(holder, { kind: 'view', table, name, type: 0 }, found, recorded);
 
-module.exports = { readTexts, writeText, resendFormXml, createTextWriter, recordedRow, recordedView };
+/** The view an entry is where the SDK's lookup by name stopped with `error`: several views have the name in the account's language, and another entry of the spec may be one of them. Throws `error` where that does not leave one. */
+async function viewAmongNamesakes(holder, what, error, recorded) {
+  const rows = error && error.code === 'AMBIGUOUS_ARTIFACT' && recorded.others.length ? await recordedViews(holder, what, null, recorded) : [];
+  if (rows.length !== 1) throw error;
+  return rows[0];
+}
+
+module.exports = { readTexts, writeText, carryTexts, oneLanguageIn, createTextWriter, recordedRows, recordedViews, viewAmongNamesakes };

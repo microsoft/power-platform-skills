@@ -26,7 +26,7 @@ const { readStatusReasons, readAlternateKeys } = require('../features/tables/sta
 const { readTableFlags } = require('../features/tables/schema-feature-contract.js');
 const { readExistingDateBehaviors } = require('../features/tables/date-behavior.js');
 const { verifyFieldSecurity } = require('../features/tables/field-security.js');
-const { sameDashboardLayers } = require('../managed/formxml-layers.js');
+const { sameDashboardLayers, publishHint } = require('../managed/formxml-layers.js');
 const { orgLanguageOnce } = require('../features/tables/org-language.js');
 const { appIdFor, roleMembership } = require('../features/app/app-roles.js');
 const { createCommandStateTransport } = require('../features/commands/command-state-transport.js');
@@ -149,7 +149,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // reports as a label it could not resolve.
     choiceAttributes: (logical, o) => readChoiceAttributes(requestClientOf(sdk), logical, o || {}),
     queryRecords: (set, o) => recordQuery(set, o),
-    recordedRow: (...args) => require('../features/stored-texts.js').recordedRow(sdk, ...args),
+    recordedRows: (...args) => require('../features/stored-texts.js').recordedRows(sdk, ...args, { published: true }), // what is live is what verify proves
     // entityRelationships(childLogical): detailed rows for the relationship check. ManyToOne is
     // the 1:N seen from the child; ManyToMany is read from entity1. A failed read throws so
     // verify-spec's catch turns it into an empty list - fail closed, same as before.
@@ -360,9 +360,9 @@ function createVerifyReader(sdk, appUnique, opts, host) {
         if (!draft || draft.status < 200 || draft.status >= 300) throw new Error(`the draft of dashboard ${dashboardId} could not be read (HTTP ${draft && draft.status})`);
         const draftXml = draft.body && draft.body.formxml;
         if (!row || typeof row.formxml !== 'string' || typeof draftXml !== 'string') throw new Error(`the FormXML of dashboard ${dashboardId} could not be read`);
-        const version = draft.body['@odata.etag'];
-        const same = sameDashboardLayers(row.formxml, draftXml, { published: row['@odata.etag'], saved: version }, orgBase);
-        if (!(typeof same === 'boolean' ? same : await same)) throw new Error(`dashboard ${dashboardId} has changes that are not published \u2014 publish it in Power Apps, then run verify again`);
+        const [version, versions] = [draft.body['@odata.etag'], { published: row['@odata.etag'], saved: draft.body['@odata.etag'] }];
+        const same = sameDashboardLayers(row.formxml, draftXml, versions, orgBase);
+        if (!(typeof same === 'boolean' ? same : await same)) throw Object.assign(new Error(`dashboard ${dashboardId} has changes that are not published \u2014 publish it in Power Apps, then run verify again`), publishHint(row.formxml, draftXml, versions));
         if (typeof version !== 'string' || version === '') throw new Error(`the version of dashboard ${dashboardId} could not be read`);
         return { xml: row.formxml, version };
       };

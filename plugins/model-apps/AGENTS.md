@@ -6747,18 +6747,27 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   `RetrieveLocLabels` with `Consistency: Strong`, `SetLocLabels` with the set just read and the one text changed, and a
   read-back that names a language which reads otherwise). It is written AFTER the push, which writes the copy's text into
   the user's language, and the copy is fetched again. The publish of a table carries a view's text, and a form's only once
-  its FormXML is sent after it (live-verified), so that is sent once more, unchanged, with `If-Match`; refused (412), the
-  form is not published over the other save, and the next build sends it. Which languages are installed is asked once,
+  the form's row is written after it (live-verified), so its `formpresentation` is written as it reads (`carryTexts`). **Never
+  send the FormXML again for that:** a save that is not published does not move the version `If-Match` compares, so a layout
+  somebody saved meanwhile would be lost (live-verified). Which languages are installed is asked once,
   and only for a stated text of a view, form or app that exists and does not stand already (`textStands`: an ENGLISH build whose
-  account reads the spec's text asks nothing, so nothing is added in an organization of English alone); not answered, it counts as several. With one
+  account reads the spec's text asks nothing, so nothing is added in an organization of English alone). Only an answer that names one
+  language is one: not answered, null or an empty list counts as several. With one
   language the description goes with the push as before. **The app's name and description** are judged and written the same
   way (`applyAppHeader`, `settleApp`), after the push of the app and before the publish its step makes, which carries them.
   **A view or form is found again by the id the last build recorded** (`last-applied.json` `__deployedIds.views` and
-  `.forms`, `recordedIdOf`) where its name is another one in the account's language: it is on the same table, of the same
-  type, and has the spec's name in ANY language (`recordedRow`); another row of that name is then left alone. Build,
+  `.forms`, `recordedFor`) where its name is another one in the account's language: it is on the same table, of the same
+  type, and has the spec's name in ANY language (`recordedRows`); another row of that name is then left alone. A row that is ANOTHER entry of the spec in that
+  way is never taken by its name in the account's language: then the entry is not there. Verify goes by the names that are live. Build,
   the removal gate before it, verify and teardown all ask this, and it costs a request only when the name did not find
   that id. A read that fails stops the step: not read is not gone. A dry run does not ask it, and lists such a view or form as
   one to create.
+  **A dashboard is found the same way** (`findOwnDashboards`, `__deployedIds.dashboards`; build, verify and teardown), with one
+  difference: where nothing has the spec's name in the account's language, the recorded dashboard is used whatever it is called
+  now, as a build never renames one. **Never make a dashboard where the app's navigation opens one this folder does not know**
+  (`refuseToReplace`): the navigation is written from the spec alone, so the new one would take its place without a word. In an
+  organization of several languages the build stops and names it with its id, for `dashboardId`. With one language installed, and
+  for an app that is new, the navigation is not read.
   Without such a draft nothing more is sent or read from the service (`rebuild-writes-real-bundle.test.js`,
   `unfinished-app-build.test.js`; through the build command, `form-create-recovery-real-bundle.test.js`).
   The header-carrying `sdk` does not get the option: it does no workspace I/O, so it never creates forms.

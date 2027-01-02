@@ -2005,6 +2005,26 @@ test('readerFor + verifySpec: the same version excuses captions only — a tile 
   }
 });
 
+// Live, with the base language 1031, for an account that reads 1033: the dashboard's own publish has it shown the 1033 caption of a tile alone, and no publish changes that.
+test('readerFor + verifySpec: for an account that is not shown the base captions, a dashboard whose captions alone differ names what helps when a publish does not', async () => {
+  const tile = (captions) => PUBLISHED_DASHBOARD.replace('<label description="By Priority" languagecode="1033" />', captions).replace(/languagecode="1033"/g, 'languagecode="1031"').replace(/languagecode="(?:en)"/g, 'languagecode="1033"');
+  const saved = tile('<label description="Nach Rang" languagecode="1031" /><label description="By Priority" languagecode="en" />');
+  const shown = tile('<label description="By Priority" languagecode="en" />');
+  assert.notStrictEqual(saved, shown);
+  const helps = /Only its captions differ\. If it is published already and verify still says this, this account is not shown every caption: run verify as a user who reads the language the app is built in$/;
+  const { check, sdk } = await dashboardVerify({ published: shown, draft: saved, ...AT_ROW_VERSION, orgLanguage: 1031 });
+  assert.deepStrictEqual([check.present, sdk.fetches], [false, []]);
+  assert.match(check.detail, NOT_PUBLISHED);
+  assert.match(check.detail, helps);
+  // Saved since the publish, or a tile that differs: a publish is what helps.
+  for (const layers of [{ published: shown, draft: saved, ...AFTER_A_SAVE }, { published: shown, draft: swapFirstTwoCells(saved), ...AT_ROW_VERSION }]) {
+    const other = await dashboardVerify({ ...layers, orgLanguage: 1031 });
+    assert.strictEqual(other.check.present, false);
+    assert.match(other.check.detail, NOT_PUBLISHED);
+    assert.doesNotMatch(other.check.detail, helps);
+  }
+});
+
 // The organization's base language is asked only when captions are all that differ: a tile that differs decides at once.
 test('readerFor + verifySpec: structural-only drift makes no organization request', async () => {
   const { published, saved } = SECOND_LANGUAGE_USER;

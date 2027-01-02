@@ -137,8 +137,8 @@ function setupArtifacts(run) {
   }, { hash: ['sha256Hex'] });
   // An ordinary view create an earlier run stopped with its outcome unknown is sent again at its own id, never minted afresh (engine/features/views/ordinary-view-continuation.js, its records the writer's stores.viewContinuations; the proof's SDK the writer's makerSdk). Made on an ordinary view's first lookup, so a build with none loads, reads and writes nothing more; the language is read by a proof alone.
   let views = null; const viewCreates = { resolve: (...a) => (views = views || require('../../managed/push-outcome.js').createPushOutcomeReaders(ports).viewCreatesIn({ dir: ports.leases.workspaceOf(opts), env: opts.env, app: appUniqueName(spec), solution: sol.uniqueName, sdk: provision, prove: (job) => require('../../features/views/ordinary-view-proof.js').proveViewCreate({ ...job, language: opts.preResolvedLanguageCode || opts.languageCode || undefined, makerSdk: ports.makerSdk }) }, (scope) => require('../../features/views/ordinary-view-continuation.js').createViewContinuations(ports).forBuild(scope))).resolve(...a), kept: (d) => views && views.kept(d), drafted: (d, made) => (views ? views.drafted(d, made) : made), push: (d, send, what) => (views ? views.push(d, send, what) : send()), lost: (d, error, what) => (views ? views.lost(d, error, what) : require('../../managed/push-outcome.js').createPushOutcomeReaders(ports).unansweredCreateHalt(error, what) || error) };
-  // The id the last build from this folder recorded for a view or form, by which it is found where its name is another one in the account's language.
-  const recordedOf = (kind, item) => (opts.baselineSpec ? require('../../state/deployed-baseline.js').recordedIdOf(opts.baselineSpec, kind, item, spec) : undefined);
+  // What the last build from this folder recorded for a view or form, by which it is found where its name is another one in the account's language.
+  const recordedOf = (kind, item) => (opts.baselineSpec ? require('../../state/deployed-baseline.js').recordedFor(opts.baselineSpec, kind, item, spec) : undefined);
   const buildArtifact = (type, def, meta) => runner.run(`${type}s`, `${type} "${def.name}"`, async () => {
     // Update-in-place: editing a deployed spec must land, so a form is reconciled (fields +
     // sub-grids) and a view has its columns reconciled, instead of the artifact being reused
@@ -210,9 +210,9 @@ function setupArtifacts(run) {
         return created ? created.id : plan.viewId;
       }
       const existingId = await viewCreates.resolve(def, () => readFresh(def.entityLogicalName, async () => {
-        const found = await familiesOf(provision).discovery.findArtifact('view', { name: def.name, entity: def.entityLogicalName });
-        const recorded = recordedOf('view', { entity: def.entityLogicalName, name: def.name });
-        return recorded && normalizeFormId(recorded) !== normalizeFormId(found) ? require('../../features/stored-texts.js').recordedView(provision, { table: def.entityLogicalName, name: def.name }, found, recorded) : found;
+        const [what, recorded] = [{ table: def.entityLogicalName, name: def.name }, recordedOf('view', { entity: def.entityLogicalName, name: def.name })]; let found;
+        try { found = await familiesOf(provision).discovery.findArtifact('view', { name: def.name, entity: def.entityLogicalName }); } catch (error) { if (!recorded) throw error; return require('../../features/stored-texts.js').viewAmongNamesakes(provision, what, error, recorded); }
+        return recorded && require('../../state/deployed-baseline.js').namesAnother(recorded, found ? [found] : []) ? (await require('../../features/stored-texts.js').recordedViews(provision, what, found ? [found] : [], recorded))[0] || null : found;
       }));
       if (existingId) return await reconcileView(existingId, def, !!(meta && meta.authoredQuery));
     }

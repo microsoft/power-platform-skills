@@ -22,7 +22,7 @@ const { placementOf, resolvePlacement, columnSequence, neighbourOf, tokenLabel, 
 // binding nor a pin keeps the name read below - except one of several declared views sharing its name (#845), whose identity the
 // group's proof gives (`viewIdentity` may answer a promise): the row at its observed stable id, read the same way, or none, and
 // then the host is left out as unverified. A row a distinct-row witness found is never compared: it is no declaration's own.
-// `recordedOf('view', view)`: the id the build recorded for it, by which a view whose name is another one in this account's language is still found.
+// `recordedOf('view', view)`: what the build recorded for it, by which a view whose name is another one in this account's language is still found.
 async function resolveSubgridView(spec, sg, child, read, viewIdentity, recordedOf = () => undefined) {
   if (!read || typeof read.queryRecords !== 'function') return { unverified: 'this reader cannot read views' };
   const own = (spec.views || []).filter((v) => v && v.entity && String(v.entity).toLowerCase() === child);
@@ -40,11 +40,11 @@ async function resolveSubgridView(spec, sg, child, read, viewIdentity, recordedO
       return { unverified: `${label} could not be read: ${String((error && error.message) || error)}` };
     }
     rows = rows || [];
-    const recorded = rows.length < 2 ? recordedOf('view', target) : undefined;
-    if (recorded) {
+    const recorded = recordedOf('view', target);
+    const found = rows.map((row) => row.savedqueryid);
+    if (recorded && require('../state/deployed-baseline.js').namesAnother(recorded, found)) {
       try {
-        const id = await require('../features/stored-texts.js').recordedView(read, { table: child, name: named.name }, rows.length ? rows[0].savedqueryid : null, recorded);
-        if (id) return { id };
+        rows = (await require('../features/stored-texts.js').recordedViews(read, { table: child, name: named.name }, found, recorded)).map((id) => ({ savedqueryid: id }));
       } catch (error) {
         return { unverified: `${label} could not be read: ${String((error && error.message) || error)}` };
       }

@@ -4,7 +4,7 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
 
-const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../features/dashboards/dashboard-lookup.js');
+const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard, recordedElsewhere, withRecorded } = require('../features/dashboards/dashboard-lookup.js');
 const { isDeclaredDashboard, dashboardKey } = require('../features/dashboards/dashboard-reconcile.js');
 const { declaredFeatureOn } = require('../contract/declared-features.js');
 const { hostsCustomControl } = require('../features/dashboards/tiles.js');
@@ -25,7 +25,7 @@ function declaredDashboardsByKey(spec) {
  * @param {object} ctx - the pass (see verify-spec.js): spec, read, opts, ports, plan and what earlier families answered
  */
 function registerDashboards(ctx) {
-  const { spec, read, opts, plan } = ctx;
+  const { spec, read, opts, plan, recordedOf } = ctx;
   // DASHBOARDS - existence, then that every deployed chart tile is internally consistent (#586 item 3).
   // A chart tile names a table (`TargetEntityType`), a view and a chart. The platform accepts and
   // publishes a tile whose chart belongs to ANOTHER table, and two same-named charts on different
@@ -119,6 +119,8 @@ function registerDashboards(ctx) {
     let rows = null;
     try {
       rows = await findDashboardsByName(read, name);
+      const recorded = recordedOf('dashboard', { name });
+      if (recordedElsewhere(recorded, rows)) rows = await withRecorded(read, name, recorded, rows); // findOwnDashboards, with no turn more where the name says it
     } catch (e) {
       return { id: null, detail: `could not be read (${(e && e.message) || e}) \u2014 unverified, not proven correct` };
     }
@@ -152,7 +154,7 @@ function registerDashboards(ctx) {
     const problems = [];
     let components = null;
     try { components = await read.dashboardComponents(dashboardId); } catch (e) {
-      problems.push(`its tiles could not be read (${(e && e.message) || e}) \u2014 unverified, not proven correct`);
+      problems.push(`its tiles could not be read (${(e && e.message) || e}) \u2014 unverified, not proven correct${e && e.hint ? `. ${e.hint}` : ''}`);
     }
     for (const c of components || []) {
       if (!c || c.type !== 'chart' || hostsCustomControl(c)) continue;

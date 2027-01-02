@@ -12,7 +12,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
 | Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 252 | ~26,800 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 771 | ~195,000 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 771 | ~195,100 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
@@ -109,13 +109,13 @@ else, tracked or new, whatever this doc says.
 | `engine/read/` | 6 | 24 | ~6,200 |
 | `engine/teardown/` | 6 | 16 | ~4,000 |
 | `engine/verify/` | 6 | 27 | ~6,300 |
-| `engine/features/` | 5 | 1 | ~130 |
+| `engine/features/` | 5 | 1 | ~160 |
 | `engine/features/ai/` | 5 | 1 | ~80 |
 | `engine/features/app/` | 5 | 39 | ~11,800 |
 | `engine/features/charts/` | 5 | 3 | ~550 |
 | `engine/features/commands/` | 5 | 7 | ~2,200 |
 | `engine/features/configuration/` | 5 | 18 | ~11,900 |
-| `engine/features/dashboards/` | 5 | 11 | ~3,600 |
+| `engine/features/dashboards/` | 5 | 11 | ~3,700 |
 | `engine/features/forms/` | 5 | 8 | ~3,700 |
 | `engine/features/pages/` | 5 | 40 | ~16,200 |
 | `engine/features/process-flows/` | 5 | 9 | ~3,600 |
@@ -126,7 +126,7 @@ else, tracked or new, whatever this doc says.
 | `engine/features/web-resources/` | 5 | 2 | ~620 |
 | `engine/managed/` | 4 | 54 | ~16,700 |
 | `engine/gates/` | 3 | 41 | ~9,800 |
-| `engine/state/` | 3 | 17 | ~2,800 |
+| `engine/state/` | 3 | 17 | ~2,900 |
 | `engine/transport/` | 2 | 46 | ~12,200 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |

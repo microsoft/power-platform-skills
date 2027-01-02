@@ -12,7 +12,7 @@ const { dashboardKey: declaredDashboardKey, owesInAnotherLanguage } = require('.
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
-const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../features/dashboards/dashboard-lookup.js');
+const { dashboardsInSolution, findDashboardsByName, findOwnDashboards, findPinnedDashboard, recordedElsewhere, unknownNavigationDashboards, withRecorded } = require('../../features/dashboards/dashboard-lookup.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
@@ -130,6 +130,26 @@ async function dashboardsPhase(callInputs, attemptState) {
     // The create, publication and solution add of the plain dashboards this build creates, licensed only by the record entry its create pin writes
     // and reads back before the create leaves, under the build lease (host/dashboard-plain-publication.js, host/dashboard-create-journal.js).
     const plainPub = openPlainDashboardPublication({ workspaceDir: leases.workspaceOf(opts), environment: opts.env, appUniqueName: spec.app ? appUniqueName(spec) : '', solutionUniqueName: sol && sol.uniqueName, barrier: owed.barrier, dataverse: requestClientOf(provision), warn: opts.warn, markIncomplete, settle: opts.publicationSettle, buildLease: owed.buildLease, leaseOk: () => leases.isBuildActive(owed.buildLease, leases.workspaceOf(opts), appUniqueName(spec)), creations, otherLanguages: otherLanguagesIn(spec, opts), members: (ids) => dashboardsInSolution(provision, sol.uniqueName, ids), add: (id) => provision.addSolutionComponent({ componentId: id, componentType: COMPONENT_TYPE.dashboard, solutionUniqueName: sol.uniqueName }), ...(callInputs.bound ? { ordinary: callInputs.bound.ordinary ? callInputs.bound.ordinary() : null, retained: (id, name) => (spec.dashboards || []).some((d) => isDeclaredDashboardOn(d) && dashboardNameKey(d.name) === dashboardNameKey(name)) || (bindingGroups && bindingGroups.store ? bindingGroups.store.snapshot().units() : []).some((u) => u.family === 'dashboard' && ([u.group && u.group.root && u.group.root.id, u.attempt && u.attempt.root && u.attempt.root.id, u.attempt && u.attempt.expected && u.attempt.expected.rootId].some((x) => x && String(x).replace(/[{}]/g, '').toLowerCase() === String(id).toLowerCase()) || [u.group && u.group.originalDeclaration && u.group.originalDeclaration.name, u.attempt && u.attempt.declaration && u.attempt.declaration.name].some((n) => typeof n === 'string' && n && dashboardNameKey(n) === dashboardNameKey(name)))) } : {}) });
+    // What the last build from this folder recorded for a dashboard, by which it is found where its name is another one in the account's language.
+    const recordedOf = (dash) => (opts.baselineSpec ? require('../../state/deployed-baseline.js').recordedFor(opts.baselineSpec, 'dashboard', dash, spec) : undefined);
+    // Before a dashboard is made for an app that exists: where the app has it already, under a name this account's language does not show and with no record of it
+    // in this folder, the new one would take its place in the navigation. So a navigation that opens a dashboard nobody here knows stops the build. One this folder
+    // recorded is known, also where the spec has renamed or dropped it since: that is the author's change. With one language a name is the same for everybody.
+    const appMayBeThere = () => {
+      const judged = typeof opts.provisionedLanguages === 'function' && !!spec.app && require('../../transport/write-outcome.js').appJudged(opts.createdTables);
+      return judged === null || !!(judged && judged.id);
+    };
+    const refuseToReplace = async (dash, ids = []) => {
+      if (await require('../../features/stored-texts.js').oneLanguageIn(opts.provisionedLanguages)) return;
+      const others = (spec.dashboards || []).filter((d) => d !== dash);
+      const units = bindingGroups && bindingGroups.store ? bindingGroups.store.snapshot().units() : [];
+      const held = units.map((u) => u.family === 'dashboard' && u.group && u.group.root && u.group.root.id);
+      const known = new Set([...ids, ...Object.values(result.created.dashboards), ...others.map((d) => d.dashboardId), ...held].filter(Boolean).map((id) => String(id).replace(/[{}]/g, '').toLowerCase())
+        .concat(require('../../state/deployed-baseline.js').recordedDashboards(opts.baselineSpec)));
+      const strangers = await unknownNavigationDashboards(provision, { app: appUniqueName(spec), known, names: others.map((d) => d.name).filter(Boolean) });
+      if (!strangers.length) return;
+      throw refusal(`dashboard "${dash.name}": no dashboard has this name in the language this account reads, and this folder has no record of one. The app's navigation opens ${strangers.map((d) => `'${d.name}' (${d.id})`).join(', ')}, which the spec does not name, and a new dashboard would take its place there. So none was made. If ${strangers.length > 1 ? 'one of them' : 'it'} is this dashboard, set its id as "dashboardId" of the dashboard in the spec and run the build again. If not, take that entry out of the app's navigation in Power Apps, publish the app and run the build again.`);
+    };
     // A declared dashboard (dashboards[].reconcile "declared", its flag on) is one managed group, settled and then published through
     // its own scope (host/dashboard-reconcile.js) on every run, a run that changes nothing included: the publish step is also where
     // an earlier run's owed or uncertain publication of it is paid or confirmed. One create catalog for the run's declared
@@ -182,7 +202,8 @@ async function dashboardsPhase(callInputs, attemptState) {
         try { bound = store ? store.readGroup('dashboard', key) : null; } catch { bound = null; /* the helper reads it again, and refuses an unreadable group */ }
         let resolvedId = null;
         if (!(bound && (bound.committed || bound.pending)) && !dash.dashboardId) {
-          const existing = await findDashboardsByName(provision, dash.name);
+          const existing = await findOwnDashboards(provision, dash.name, recordedOf(dash));
+          if (!existing.length && !(creations.idsOf(dash.name) || []).length && appMayBeThere()) await refuseToReplace(dash, [dashboardCatalog.identityFor('dashboard', key).derivedId]);
           if (existing.length === 1) resolvedId = existing[0].id;
           if (existing.length > 1) {
             let ours = null;
@@ -391,7 +412,11 @@ async function dashboardsPhase(callInputs, attemptState) {
       // the dashboard kind (only view/chart/form/app), but the vendored bundle's resolveArtifact does (it
       // is what the teardown engine uses to find dashboards, sdk-teardown.js). Like charts, dashboard TILE
       // EDITS are not reapplied on a rebuild - recreate the dashboard to change it. Never removes tiles.
-      const existing = (await findDashboardsByName(provision, dash.name)).filter((d) => !plainPub.claimed(d.id));
+      let existing = await findDashboardsByName(provision, dash.name);
+      const last = recordedOf(dash);
+      const recordedHere = last && last.id && plainPub.claimed(last.id) ? { ...last, id: undefined } : last;
+      if (recordedElsewhere(recordedHere, existing)) existing = await withRecorded(provision, dash.name, recordedHere, existing);
+      existing = existing.filter((d) => !plainPub.claimed(d.id));
       let existingId = existing[0] && existing[0].id;
       // A name lookup can return several dashboards - names are not unique, and the lookup ignores
       // case, most accents and trailing spaces - and reusing the first one returned bound this app to
@@ -435,11 +460,13 @@ async function dashboardsPhase(callInputs, attemptState) {
         }
       }
       if (existingId) {
-        runner.skip('dashboards', `dashboard "${dash.name}" (exists \u2014 reuse; tile edits aren't applied on rebuild, recreate to change)`);
+        const named = existing.length === 1 && dashboardNameKey(existing[0].name) !== dashboardNameKey(dash.name) ? ` of the one the last build recorded, here named '${existing[0].name}'` : '';
+        runner.skip('dashboards', `dashboard "${dash.name}" (exists \u2014 reuse${named}; tile edits aren't applied on rebuild, recreate to change)`);
         result.created.dashboards[dash.name] = existingId;
         continue;
       }
       await runner.run('dashboards', `dashboard "${dash.name}" (${(dash.tiles || []).length} tile(s))`, async () => {
+        if (appMayBeThere()) await refuseToReplace(dash);
         const art = await provision.createArtifact('dashboard', { name: dash.name, ...(dash.description ? { description: dash.description } : {}) });
         // for..of, not forEach: addElement is async, and a forEach callback would fire the adds
         // without awaiting them - the push below could then race an unfinished tile insert.

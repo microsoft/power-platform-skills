@@ -166,8 +166,8 @@ function registerBindingIdentity(ctx) {
     return who.id;
   };
   // The id the last build recorded for a view or form of the spec, by which one is found whose name is another one in this account's language
-  // (features/stored-texts.js recordedRow): for a read by name alone, never beside a binding or a pin.
-  const recordedOf = (kind, item) => (opts.baselineSpec ? require('../state/deployed-baseline.js').recordedIdOf(opts.baselineSpec, kind, item, spec) : undefined);
+  // (features/stored-texts.js recordedRows): for a read by name alone, never beside a binding or a pin.
+  const recordedOf = (kind, item) => (opts.baselineSpec ? require('../state/deployed-baseline.js').recordedFor(opts.baselineSpec, kind, item, spec) : undefined);
   return { readChoices, viewGuid, keyedNamesake, viewIdentity, formIdentity, readBoundFormId, recordedOf };
 }
 

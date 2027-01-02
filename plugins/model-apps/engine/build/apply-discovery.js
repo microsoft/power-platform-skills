@@ -20,7 +20,7 @@ const HOST = Object.freeze({ appUniqueName: null, compileFormIntent: null, resol
 
 function createOpDiffDiscovery(host) {
 const take = portsOnUse('createOpDiffDiscovery', host, HOST);
-const { recordedIdOf } = lazyFunctions(() => require('../state/deployed-baseline.js'));
+const { recordedFor } = lazyFunctions(() => require('../state/deployed-baseline.js'));
 const { sitemapTargets } = lazyFunctions(() => require('../features/app/op-diff.js'));
 const { unconfirmedApps, prepareUnsyncedReads } = lazyFunctions(() => require('../support/unsynced-edits.js'));
 
@@ -64,8 +64,8 @@ async function checkCollisions(spec, provision) {
 // the deployed app's sitemap targets - using read-only SDK calls (queryRecords via checkCollisions, then
 // findArtifact/fetchArtifact + getArtifact). No writes. `provision` is the header-less SDK client.
 // Returns the `discovered` shape classifyOps consumes.
-// `baseline`: what the last build from this folder recorded (opts.baselineSpec), so that a form is found here as the build finds it.
-async function discoverOpDiffState(spec, provision, baseline) {
+// `where`: `{ baseline }`, what the last build from this folder recorded (opts.baselineSpec), so that a form is found here as the build finds it.
+async function discoverOpDiffState(spec, provision, where = null) {
   // appUniqueName is taken here too, though only checkCollisions calls it: a missing member of the six is named with the others, before
   // any is read. Taking a binding does not call it, so the entry's lazy group still loads at the same call as before.
   const { compileFormIntent, resolveExistingFormId, isDeclaredForm, findExistingTable, entityHasLocalizedLabels } = take('appUniqueName', 'compileFormIntent', 'resolveExistingFormId', 'isDeclaredForm', 'findExistingTable', 'entityHasLocalizedLabels');
@@ -94,7 +94,7 @@ async function discoverOpDiffState(spec, provision, baseline) {
     const declared = (spec.entities || []).find((e) => String(e && e.schemaName).toLowerCase() === def.entityLogicalName);
     const hasLocalizedLabels = !!declared && entityHasLocalizedLabels(declared);
     const tableAbsent = async () => (await findExistingTable(provision, def.entityLogicalName, { hasLocalizedLabels })) === null;
-    const id = await resolveExistingFormId(provision, def, { tableNotInCache: tableAbsent, recorded: recordedIdOf(baseline, 'form', f, spec) });
+    const id = await resolveExistingFormId(provision, def, { tableNotInCache: tableAbsent, recorded: recordedFor(where && where.baseline, 'form', f, spec) });
     if (!id) continue; // not deployed yet -> nothing to prune
     await familiesOf(provision).session.fetchArtifact('form', id); // seed the workspace copy so getArtifact can read it
     forms.push({ formId: id, label: `form "${f.name || f.entity}" (${String(f.entity).toLowerCase()})`, deployedForm: await familiesOf(provision).session.getArtifact('form', id) || {}, def });

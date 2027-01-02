@@ -5,8 +5,10 @@ const { odataLit } = require('../../contract/odata.js');
 const { isRestrictedSolution } = require('../../managed/system-solutions.js');
 const { FORM_GUID_RE } = require('../../contract/app-spec.js');
 const { refusal } = require('../../support/refusal.js');
+const { serviceFailure } = require('../../transport/retry-policy.js');
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // Which of `ids` (dashboard systemform ids) are components of the solution `solutionUniqueName`.
 //
@@ -81,4 +83,55 @@ async function findPinnedDashboard(sdk, pin) {
   return { id: String(row.formid), name: String(row.name === undefined || row.name === null ? '' : row.name) };
 }
 
-module.exports = { dashboardsInSolution, findDashboardsByName, findPinnedDashboard };
+/**
+ * The dashboards the entry `name` of a spec is, as `[{ id, name }]`: what has its name (findDashboardsByName), or the one the last build from this folder
+ * recorded for it (`recorded`, state/deployed-baseline.js recordedFor). A name is one text per language and is compared in the signed-in user's, so a dashboard
+ * somebody named in that language was not found, a second one was made, and the app's navigation moved to it.
+ *   - Nothing has the name: the recorded one, whatever it is called now. A build does not rename a dashboard, so it is used under that name.
+ *   - Another one has the name: the recorded one where it still has it in some language (features/stored-texts.js recordedRows), else that other one, as before.
+ *   - One recorded for another entry of the spec is never this one.
+ * In the usual case the name finds the recorded one alone, and nothing more is asked (`recordedElsewhere`). Shared by build, verify and teardown, so all three bind the same dashboard.
+ */
+async function findOwnDashboards(sdk, name, recorded) {
+  const named = await findDashboardsByName(sdk, name);
+  return recordedElsewhere(recorded, named) ? withRecorded(sdk, name, recorded, named) : named;
+}
+const bare = (id) => String(id).replace(/[{}]/g, '').toLowerCase();
+/** Whether what the name found (`named`) leaves open which dashboard the entry is: the recorded one is not among it, or another entry's is. */
+const recordedElsewhere = (recorded, named) => !!recorded && ((!!recorded.id && !named.some((d) => bare(d.id) === bare(recorded.id))) || named.some((d) => recorded.others.some((o) => bare(o.id) === bare(d.id))));
+
+/** findOwnDashboards where recordedElsewhere says so. */
+async function withRecorded(sdk, name, recorded, named) {
+  const found = named.filter((d) => !recorded.others.some((o) => bare(o.id) === bare(d.id)));
+  if (!recorded.id || found.some((d) => bare(d.id) === bare(recorded.id))) return found;
+  if (found.length) {
+    const [id] = await require('../stored-texts.js').recordedRows(sdk, { kind: 'dashboard', name, type: 0 }, found.map((d) => d.id), { id: recorded.id, others: [] });
+    return bare(id) === bare(recorded.id) ? [{ id: recorded.id, name }] : found;
+  }
+  const row = await findPinnedDashboard(sdk, recorded.id);
+  return row ? [row] : [];
+}
+
+/**
+ * The dashboards the live navigation of `app` (its unique name) opens that are none of `known` (ids) and have none of `names` in any language: `[{ id, name }]`.
+ * The build writes the navigation from the spec alone, so a dashboard it then makes takes the place of such an entry. Throws when that cannot be told.
+ */
+async function unknownNavigationDashboards(sdk, { app, known, names }) {
+  const { fetchSitemap, liveNavEntries } = require('../app/sitemap-pages.js');
+  const map = await fetchSitemap(sdk, app);
+  // No app, or one an interrupted build left without a navigation, opens nothing.
+  if (!map.ok && (map.reason === 'app-not-found' || map.reason === 'sitemap-component-not-found')) return [];
+  const entries = map.ok ? liveNavEntries(map.xml) : null;
+  if (!entries) throw serviceFailure(`the navigation of the app '${app}' could not be read (${map.detail || map.reason || 'it is not well-formed'}), so which dashboards it opens is not known`, { cause: map.cause });
+  const out = [];
+  for (const key of entries.keys()) {
+    const id = key.startsWith('DashBoard:') ? key.slice('DashBoard:'.length) : '';
+    const row = id && !known.has(id) ? await findPinnedDashboard(sdk, id) : null;
+    if (!row) continue;
+    const texts = names.length ? Object.values(await require('../stored-texts.js').readTexts(requestClientOf(sdk), 'dashboard', id, 'name')).map((text) => text.toLowerCase()) : [];
+    if (!names.some((name) => texts.includes(name.toLowerCase()))) out.push(row);
+  }
+  return out;
+}
+
+module.exports = { dashboardsInSolution, findDashboardsByName, findPinnedDashboard, findOwnDashboards, recordedElsewhere, withRecorded, unknownNavigationDashboards };

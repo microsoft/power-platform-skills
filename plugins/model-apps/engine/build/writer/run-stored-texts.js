@@ -28,14 +28,14 @@ function storedTextsOf(run) {
     const change = await texts.settle('form', formId, 'description', `form ${def.name}`, (live) => formDescriptionChange(def, live, applied));
     if (change.kept) sayKept(def, change.kept);
     const text = change.write || change.confirmed;
-    // What was written goes live with the table only once the form's layout is sent after it. Also for a text that is there already and that no finished build
+    // What was written goes live with the table only once the form's row is written after it. Also for a text that is there already and that no finished build
     // recorded: a build that stopped between the two left it saved and not live.
     if (!text || (!change.write && plainText(applied) === plainText(text))) return applied;
-    const sent = await texts.resend(formId);
-    if (!sent) warn(`form ${def.name}: its description is saved, and somebody saved the form at the same moment, so it may not be live yet. Run the build again to publish it.`);
+    const carried = await texts.carry(formId);
+    if (!carried) warn(`form ${def.name}: its description is saved and is not live yet. It goes live when the form is next saved and published in Power Apps.`);
     // The copy holds the description, and the version, from before.
     await again('form', formId);
-    return sent ? text : applied;
+    return carried ? text : applied;
   };
 
   const describeView = async (texts, viewId, def) => {

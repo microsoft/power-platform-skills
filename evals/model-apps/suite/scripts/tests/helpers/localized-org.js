@@ -4,7 +4,7 @@
 //   - a plain read, a PATCH and `name eq '…'` go by the text in the language of the signed-in USER, or the base language's where that one has none;
 //   - RetrieveLocLabels answers, and SetLocLabels replaces, the whole set of texts;
 //   - the publish of a table carries the texts of its views, and the publish of an app its own. Those of a FORM written by SetLocLabels it carries only once the
-//     form's FormXML was sent after them.
+//     form's row was written after them, whatever was written (live-verified with five columns).
 // A create stores its text for the user's language and the base one.
 const SETS = ['savedqueries', 'systemforms', 'appmodules'];
 const TEXTS = ['name', 'description'];
@@ -15,7 +15,7 @@ const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'ap
  * @param {object} org a lifecycle organisation
  * @param {{ base: number, user: number }} languages
  * @returns {object} the organisation with `request` answered by language, and: `user.language` (the signed-in user's, to change), `texts(set, id, attribute)` ->
- *   `{ saved, live }`, `maker(set, id, attribute, texts)` what somebody types in Power Apps, `localized` the two requests by language as `{ method, name, id, attribute, labels?, headers }`
+ *   `{ saved, live }`, `maker(set, id, attribute, texts)` what somebody types and publishes in Power Apps, `saves(...)` what is only saved, `localized` the two requests by language as `{ method, name, id, attribute, labels?, headers }`
  */
 function localizedOrg(org, { base, user }) {
   const account = { language: user };
@@ -54,13 +54,13 @@ function localizedOrg(org, { base, user }) {
   const request = async (req) => {
     const url = new URL(req.url);
     const where = decodeURIComponent(url.pathname + url.search).replace(/^\/api\/data\/v[\d.]+/, '');
-    const read = /^\/RetrieveLocLabels\(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=true\)\?@e=\{'@odata\.id':'(\w+)\(([0-9a-f-]+)\)'\}&@a='(\w+)'$/.exec(where);
+    const read = /^\/RetrieveLocLabels\(EntityMoniker=@e,AttributeName=@a,IncludeUnpublished=(true|false)\)\?@e=\{'@odata\.id':'(\w+)\(([0-9a-f-]+)\)'\}&@a='(\w+)'$/.exec(where);
     if (read && req.method === 'GET') {
-      const [, set, id, attribute] = read;
+      const [, saved, set, id, attribute] = read;
       localized.push({ method: 'GET', name: 'RetrieveLocLabels', set, id, attribute, headers: req.headers });
       if (!org.rowsOf(set).has(id)) return json(404, { error: { code: '0x80040217', message: 'Does Not Exist' } });
       const t = at(set, id, attribute);
-      return json(200, { Label: { LocalizedLabels: labelsOf(t ? t.saved : {}), UserLocalizedLabel: null } });
+      return json(200, { Label: { LocalizedLabels: labelsOf((t && (saved === 'true' ? t.saved : t.live)) || {}), UserLocalizedLabel: null } });
     }
     if (where === '/SetLocLabels' && req.method === 'POST') {
       const body = JSON.parse(req.body);
@@ -74,13 +74,15 @@ function localizedOrg(org, { base, user }) {
     show();
     const res = await inner(req);
     const form = /^\/systemforms\(([0-9a-f-]+)\)/.exec(where);
-    if (form && req.method === 'PATCH' && res.statusCode < 300 && JSON.parse(req.body).formxml !== undefined) for (const attribute of TEXTS) { const t = at('systemforms', form[1], attribute); if (t) t.held = false; }
+    if (form && req.method === 'PATCH' && res.statusCode < 300) for (const attribute of TEXTS) { const t = at('systemforms', form[1], attribute); if (t) t.held = false; }
     take();
     return res;
   };
   return {
     ...org, request, localized, user: account,
     texts: (set, id, attribute) => { const t = at(set, id, attribute); return t ? { saved: { ...t.saved }, live: t.live && { ...t.live } } : null; },
+    // Typed and saved there, not published.
+    saves: (set, id, attribute, texts) => { const t = at(set, id, attribute); state.set(`${set}|${id}|${attribute}`, { ...t, saved: { ...t.saved, ...texts } }); },
     // Typed and published in Power Apps.
     maker: (set, id, attribute, texts) => { const t = at(set, id, attribute) || { live: null, held: false }; const saved = { ...t.saved, ...texts }; state.set(`${set}|${id}|${attribute}`, { ...t, saved, live: { ...saved } }); },
   };

@@ -17,8 +17,8 @@
 // The snapshot is stored as schemaVersion 2 (migrateAppSpec), the shape every loaded spec has, so a
 // page is always referenced by its key. Beside it, `__deployedIds` records the id each dashboard (by
 // name) and page (by key) has in THIS environment, which the sitemap baseline lines entries up by
-// (chromeByTargetKey, sitemap-merge.js), and the id of each view and form, by which a row is found again whose
-// name was changed in another language than the one it is looked up in (recordedIdOf, features/stored-texts.js). The spec's own `dashboardId` / `pageId` cannot serve: a spec
+// (chromeByTargetKey, sitemap-merge.js), and the id of each view and form. By these a view, a form or a dashboard is found again whose
+// name was changed in another language than the one it is looked up in (recordedFor, features/stored-texts.js). The spec's own `dashboardId` / `pageId` cannot serve: a spec
 // downloaded from one environment keeps that environment's ids when it is built into another, where
 // the build falls back to the name and resolves different ones.
 
@@ -102,18 +102,31 @@ function deployedIdsFor(spec, { created, previous, fromSpec = false } = {}) {
   return { dashboards, pages, ...(Object.keys(views).length ? { views } : {}), ...(Object.keys(forms).length ? { forms } : {}) };
 }
 
+// How the ids of each kind are keyed in the record.
+const KEYS = { view: VIEW_KEY, form: formIdentityKey, dashboard: (d) => d.name };
 /**
- * The id `baseline` recorded for a view or form of `spec` (`kind`, and the spec's own entry `item`), or undefined: none recorded, or another entry of its kind is
- * pinned to that very row, which then is that one.
+ * What `baseline` recorded of a view, form or dashboard of `spec` (`kind`, and the spec's own entry `item`): `{ id, others }`, or undefined where that is nothing.
+ *   id       its own; undefined when none was recorded, or another entry of its kind is pinned to that very row, which then is that one
+ *   others   `[{ id, name }]`, those of the other entries of its kind on the same table (of dashboards, which have none: of all). Such a row is that entry's, whatever name it has in some language.
  */
-function recordedIdOf(baseline, kind, item, spec) {
-  const ids = baseline && ownValue(baseline, IDS_KEY);
-  const id = ids && item ? ownValue(ownValue(ids, `${kind}s`), kind === 'view' ? VIEW_KEY(item) : formIdentityKey(item)) : undefined;
-  if (typeof id !== 'string' || !id) return undefined;
-  const bare = (value) => String(value || '').replace(/[{}]/g, '').toLowerCase();
-  const pinned = (Array.isArray(spec && spec[`${kind}s`]) ? spec[`${kind}s`] : []).some((x) => x && bare(x[`${kind}Id`]) === bare(id));
-  return pinned ? undefined : id;
+function recordedFor(baseline, kind, item, spec) {
+  const ids = ownValue(baseline && ownValue(baseline, IDS_KEY), `${kind}s`);
+  if (!ids || !item) return undefined;
+  const keyOf = KEYS[kind];
+  const entries = (Array.isArray(spec && spec[`${kind}s`]) ? spec[`${kind}s`] : []).filter((x) => x && typeof x === 'object');
+  const recorded = (entry) => { const id = ownValue(ids, keyOf(entry)); return typeof id === 'string' && id ? id : undefined; };
+  const table = String(item.entity).toLowerCase();
+  const mine = recorded(item);
+  const id = mine && !entries.some((x) => bareId(x[`${kind}Id`]) === bareId(mine)) ? mine : undefined;
+  const others = entries.filter((x) => String(x.entity).toLowerCase() === table && keyOf(x) !== keyOf(item) && recorded(x) && bareId(recorded(x)) !== bareId(id)).map((x) => ({ id: recorded(x), name: x.name }));
+  return id || others.length ? { id, others } : undefined;
 }
+const bareId = (value) => String(value || '').replace(/[{}]/g, '').toLowerCase();
+/** The id of every dashboard the record holds, by whatever name it was declared then: one the spec has since renamed or dropped included. */
+const recordedDashboards = (baseline) => Object.values((baseline && baseline[IDS_KEY] && baseline[IDS_KEY].dashboards) || {}).map(bareId);
+
+/** Whether `found`, the ids a lookup by name answered, leave open which row the entry is (features/stored-texts.js recordedRows). In the usual case it is the one recorded, and nothing is loaded or asked. */
+const namesAnother = (recorded, found) => !!recorded && ((found.length < 2 && !!recorded.id && bareId(found[0]) !== bareId(recorded.id)) || found.some((id) => recorded.others.some((o) => bareId(o.id) === bareId(id))));
 
 /**
  * `spec` annotated with the hash of each page's source, as the baseline records it. What a page's `__contentSha` says is "the source an apply SENT", and the build's Griffel check judges a
@@ -219,4 +232,4 @@ function baselineForBuild(baseline) {
   return held;
 }
 
-module.exports = { baselinePath, confinedReader, deployedIdsFor, recordedIdOf, writeBaseline, readBaseline, baselineForBuild, FORM_DESCRIPTIONS, noteFormDescription };
+module.exports = { baselinePath, confinedReader, deployedIdsFor, recordedFor, namesAnother, recordedDashboards, writeBaseline, readBaseline, baselineForBuild, FORM_DESCRIPTIONS, noteFormDescription };

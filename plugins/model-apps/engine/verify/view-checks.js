@@ -142,13 +142,14 @@ function registerViews(ctx) {
       readError = error;
     }
     let row = rows && rows[0];
-    // By its name, compared in this account's language: the row the build recorded is the view where its name is another one there.
+    // By its name, compared in this account's language: what the build recorded says which row it is where a name is another one there.
     const recorded = who || readError ? undefined : recordedOf('view', v);
-    if (recorded && viewGuid(recorded) !== viewGuid(row && row.savedqueryid)) {
+    const found = row ? [row.savedqueryid] : [];
+    if (recorded && require('../state/deployed-baseline.js').namesAnother(recorded, found)) {
       try {
-        const table = String(v.entity).toLowerCase();
-        const id = await require('../features/stored-texts.js').recordedView(read, { table, name: v.name }, row ? row.savedqueryid : null, recorded);
-        if (id && (!row || viewGuid(id) !== viewGuid(row.savedqueryid))) [row] = await rowsById(id);
+        const [id] = await require('../features/stored-texts.js').recordedViews(read, { table: String(v.entity).toLowerCase(), name: v.name }, found, recorded);
+        if (!id) row = undefined;
+        else if (!row || viewGuid(id) !== viewGuid(row.savedqueryid)) [row] = await rowsById(id);
       } catch (error) { row = undefined; readError = error; }
     }
     // Read by id, the row is the view only when it IS that id (a reader that did not apply the filter answers another row), on the

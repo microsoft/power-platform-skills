@@ -131,6 +131,18 @@ function sameDashboardLayers(published, saved, versions, baseLanguage) {
   return typeof verdict === 'boolean' ? verdict : Promise.resolve(baseLanguage()).then((base) => baseVerdict(published, saved, verdict, base));
 }
 
+// What to say beside "publish it" of two reads that are not the same, as `{ hint }`, or `{}`. At one version, where captions alone differ and there are some in
+// more than one language, that can be a caption saved and not published, or what this account is shown. Live, for a reader of 1033 where the base is 1031, after
+// the dashboard's own publish, and no further publish changes it:
+//   saved      <labels><label description="Items" languagecode="1031" /><label description="List" languagecode="1033" /></labels>
+//   published  <labels><label description="List" languagecode="1033" /></labels>
+function publishHint(published, saved, versions) {
+  const [theirs, ours] = [captionsOf(published), captionsOf(saved)];
+  const none = new Set();
+  if (!sameVersion(versions) || !theirs || !ours || new Set([...theirs, ...ours].map(languageOf)).size < 2 || withoutCaptionsOutside(published, theirs, none) !== withoutCaptionsOutside(saved, ours, none)) return {};
+  return { hint: 'Only its captions differ. If it is published already and verify still says this, this account is not shown every caption: run verify as a user who reads the language the app is built in' };
+}
+
 // The verdict of the texts as the rule above gives it, or - at the same token, for a published read of more than one language - the two reads'
 // captions, for the base-language comparison to decide.
 function textVerdict(published, saved, versions) {
@@ -287,4 +299,4 @@ const captionLanguages = (xml, text) => new Set((captionsOf(xml) || []).filter((
 /** Whether the FormXML carries a caption with text in another language than `lcid`. */
 const carriesOtherLanguage = (xml, lcid) => [...captionLanguages(xml, true)].some((code) => code !== lcid);
 
-module.exports = { captionLanguages, carriesOtherLanguage, sameFormXmlAcrossLayers, needsBaseLanguage, sameDashboardLayers, comparableSavedFormXml, dashboardXmlIn };
+module.exports = { captionLanguages, carriesOtherLanguage, sameFormXmlAcrossLayers, needsBaseLanguage, sameDashboardLayers, publishHint, comparableSavedFormXml, dashboardXmlIn };

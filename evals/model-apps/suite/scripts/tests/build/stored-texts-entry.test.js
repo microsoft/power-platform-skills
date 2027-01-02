@@ -12,6 +12,10 @@ const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { teardownModelApp } = require('../../../../../../plugins/model-apps/scripts/teardown-model-app.js');
+const { readerFor } = require('../../../../../../plugins/model-apps/scripts/verify-model-app.js');
+const { readBaseline } = require('../../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
+const { unknownNavigationDashboards } = require('../../../../../../plugins/model-apps/engine/features/dashboards/dashboard-lookup.js');
+const { recordedRows } = require('../../../../../../plugins/model-apps/engine/features/stored-texts.js');
 const { resolveSubgridView } = require('../../../../../../plugins/model-apps/engine/verify/subgrid-checks.js');
 const oracle = require('../helpers/route-oracle-org.js');
 
@@ -23,8 +27,8 @@ const TABLE = { schemaName: 'contoso_project', displayName: 'Projekt', pluralNam
 const VIEW = 'Offene Projekte';
 const FORM = 'Projekt';
 
-async function built(t, { user = ENGLISH, base = GERMAN, tabs } = {}) {
-  const spec = oracle.spec({ entities: [TABLE], views: [{ entity: 'contoso_project', name: VIEW, description: 'Was offen ist', columns: ['contoso_name'] }], forms: [{ entity: 'contoso_project', name: FORM, description: 'Das Projekt', ...(tabs ? { tabs } : {}) }] });
+async function built(t, { user = ENGLISH, base = GERMAN, tabs, more = {} } = {}) {
+  const spec = oracle.spec({ entities: [TABLE], views: [{ entity: 'contoso_project', name: VIEW, description: 'Was offen ist', columns: ['contoso_name'] }], forms: [{ entity: 'contoso_project', name: FORM, description: 'Das Projekt', ...(tabs ? { tabs } : {}) }], ...more });
   const folder = appFolder(spec);
   const org = localizedOrg(oracle.makeOrg({ org: { baseLanguage: base, provisionedLanguages: [GERMAN, ENGLISH] } }), { base, user });
   const build = async ({ as = GERMAN, answer = null, languages = [GERMAN, ENGLISH], argv = RESUME_ARGV } = {}) => {
@@ -49,7 +53,14 @@ async function built(t, { user = ENGLISH, base = GERMAN, tabs } = {}) {
   // Another view and another form on the table, by the names the spec has.
   const like = (set, id, key, name) => org.seedRow(set, { ...org.rowsOf(set).get(id).data, [key]: undefined, name, description: 'Somebody else\'s' }, { published: true })[key];
   const namesakes = () => ({ view: like('savedqueries', view, 'savedqueryid', VIEW), form: like('systemforms', form, 'formid', FORM) });
-  return { spec, folder, org, build, teardown, namesakes, view, form, first };
+  // verify-model-app.js: what the folder recorded, and a reader over a workspace of its own.
+  const app = org.find('appmodules', () => true)[0].uniquename;
+  const recorded = () => readBaseline(folder.workspaceDir, { environment: org.origin, appUniqueName: app });
+  const reader = () => {
+    const client = createAzHttpClient(org.origin, { getToken: () => 'x'.repeat(40), request: org.request, sleep: async () => {} });
+    return readerFor(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('stored-texts-')), instanceUrl: org.origin, httpClient: client }), app, { workspaceDir: folder.workspaceDir });
+  };
+  return { spec, folder, org, build, teardown, namesakes, view, form, first, recorded, reader };
 }
 
 test('a view and a form renamed in the language the account reads stay the ones the build made: nothing is made again, and verify passes', async (t) => {
@@ -92,6 +103,62 @@ test('a teardown by an account that reads another name for the view and the form
   assert.deepEqual([gone.ok, there], [true, [false, true, false, true]], JSON.stringify(gone.errors));
 });
 
+// Another entry of the spec has the very name a maker gave the first one in the language this account reads.
+test('a view and a form another entry of the spec is recorded for are never taken by the name they have in the account\'s language: each entry has its own', async (t) => {
+  const d = await built(t);
+  d.org.maker('savedqueries', d.view, 'name', { [ENGLISH]: 'Open projects' });
+  d.org.maker('systemforms', d.form, 'name', { [ENGLISH]: 'Project' });
+  d.spec.views.push({ entity: 'contoso_project', name: 'Open projects', columns: ['contoso_name', 'contoso_notes'] });
+  d.spec.forms.push({ entity: 'contoso_project', name: 'Project' });
+  const live = async () => (await REAL['./host/verify-spec.js'].verifySpec(d.spec, d.reader(), { languageCode: GERMAN, baselineSpec: d.recorded() })).missing.map((m) => `${m.kind}:${m.name}`);
+  // Before they are built, verify does not take one row for both.
+  assert.deepEqual((await live()).filter((m) => /^(view|form):/.test(m)), ['view:contoso_project.Open projects', 'form:Project']);
+  const more = await d.build();
+  ok(more.run);
+  assert.deepEqual([...more.made].sort(), ['POST savedqueries', 'POST systemforms']);
+  assert.doesNotMatch(d.org.rowsOf('savedqueries').get(d.view).data.layoutxml, /contoso_notes/);
+  const again = await d.build();
+  ok(again.run);
+  assert.deepEqual([again.made, again.run.run.printed.payload.verify.missing], [[], []]);
+  const ids = d.recorded().__deployedIds;
+  assert.equal(new Set(Object.values(ids.views)).size + new Set(Object.values(ids.forms)).size, 4);
+  // One of them alone is torn down by its own step.
+  d.spec.views.pop(); d.spec.entities[0].existing = true;
+  const gone = await d.teardown();
+  assert.deepEqual([gone.ok, d.org.rowsOf('savedqueries').has(d.view), d.org.find('savedqueries', (r) => r.name === 'Open projects').length], [true, false, 1], JSON.stringify(gone.errors));
+});
+
+test('a view that was renamed in every language is taken by the entry that has the new name, as it was before', async (t) => {
+  const d = await built(t);
+  d.org.maker('savedqueries', d.view, 'name', both('Neu', 'Neu'));
+  d.spec.views.push({ entity: 'contoso_project', name: 'Neu', columns: ['contoso_name', 'contoso_notes'] });
+  const again = await d.build();
+  ok(again.run);
+  assert.deepEqual(again.made, ['POST savedqueries']);
+  assert.match(d.org.rowsOf('savedqueries').get(d.view).data.layoutxml, /contoso_notes/);
+});
+
+test('verify takes a view or form by a name that is live, never by one that is only saved', async (t) => {
+  const d = await built(t);
+  const verify = async () => (await REAL['./host/verify-spec.js'].verifySpec(d.spec, d.reader(), { languageCode: GERMAN, baselineSpec: d.recorded() })).missing.map((m) => `${m.kind}:${m.name}`).filter((m) => /^(view|form):/.test(m));
+  for (const [set, id] of [['savedqueries', d.view], ['systemforms', d.form]]) d.org.maker(set, id, 'name', both('Anders', 'Other'));
+  const both_ = ['view:contoso_project.Offene Projekte', 'form:Projekt'];
+  assert.deepEqual(await verify(), both_);
+  d.org.saves('savedqueries', d.view, 'name', { [GERMAN]: VIEW });
+  d.org.saves('systemforms', d.form, 'name', { [GERMAN]: FORM });
+  assert.deepEqual(await verify(), both_);
+  d.org.maker('savedqueries', d.view, 'name', { [GERMAN]: VIEW });
+  d.org.maker('systemforms', d.form, 'name', { [GERMAN]: FORM });
+  assert.deepEqual(await verify(), []);
+});
+
+test('the braces of an id are no part of a name', async () => {
+  const [mine, others] = ['11111111-1111-4111-8111-111111111111', []];
+  const client = { get: async (where) => (where.startsWith('/RetrieveLocLabels') ? { status: 200, body: { Label: { LocalizedLabels: [{ Label: 'Due', LanguageCode: 1033 }] } } } : { status: 200, body: { savedqueryid: mine, returnedtypecode: 'contoso_project', querytype: 0 } }) };
+  const rows = (name) => recordedRows({ dataverse: client }, { kind: 'view', table: 'contoso_project', name, type: 0 }, [], { id: `{${mine.toUpperCase()}}`, others });
+  assert.deepEqual([(await rows('Due')).length, await rows('{Due}')], [1, []]);
+});
+
 test('a recorded view that cannot be read stops the build, and no second one is made; one that is gone is made again', async (t) => {
   const d = await built(t);
   d.org.maker('savedqueries', d.view, 'name', { [ENGLISH]: 'Open projects' });
@@ -122,14 +189,146 @@ test('a field taken out of the layout of a form is asked about before the build 
 test('verify looks at the recorded view for the sub-grid of a form, and at the recorded form for the page it embeds', async () => {
   const [view, form, page] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
   // By the names of the spec nothing is found in the account's language.
-  const byName = { queryRecords: async () => [], recordedRow: async (what, found, recorded) => recorded };
+  const byName = { queryRecords: async () => [], recordedRows: async (what, found, recorded) => [recorded.id] };
   const shown = { views: [{ entity: 'contoso_child', name: VIEW }] };
-  assert.deepEqual(await resolveSubgridView(shown, { view: VIEW }, 'contoso_child', byName, null, () => view), { id: view });
+  assert.deepEqual(await resolveSubgridView(shown, { view: VIEW }, 'contoso_child', byName, null, () => ({ id: view, others: [] })), { id: view });
   const spec = { schemaVersion: 2, app: { name: 'A' }, entities: [], pages: [{ key: 'kurz', name: 'Kurz', placement: 'form', source: { kind: 'tsx', codeFile: 'a.tsx' } }], forms: [{ entity: 'contoso_project', name: FORM, genPages: [{ key: 'kurz', page: 'kurz', tab: 'a', section: 'b' }] }], appShell: { areas: [] } };
   const read = { ...byName, sitemapXml: async () => '<SiteMap/>', sitemapPageIds: async () => [], existenceIds: async () => [page], manifest: async () => ({ pages: [{ key: 'kurz', pageId: page }] }), formXml: async (entity, id) => `<form id="${id}"/>` };
   const report = await REAL['./host/verify-spec.js'].verifySpec(spec, read, { baselineSpec: { __deployedIds: { forms: { [`contoso_project|Main|${FORM}`]: form } } } });
   const embed = report.checks.filter((c) => /Kurz|kurz/.test(c.name) && c.detail).map((c) => c.detail).join(' | ');
   assert.match(embed, /form 'Projekt' does not show it as declared/);
+});
+
+// --- dashboards ------------------------------------------------------------------------------------------------------------------------------------------------
+
+const BOARD = 'Übersicht';
+const WITH_BOARD = { entities: [{ ...TABLE, columns: [...TABLE.columns, { schemaName: 'contoso_kind', displayName: 'Art', type: 'Choice', options: ['Neu', 'Alt'] }] }],
+  charts: [{ entity: 'contoso_project', name: 'Nach Art', chartType: 'Column', groupBy: 'contoso_kind', aggregate: 'count' }],
+  dashboards: [{ name: BOARD, tiles: [{ type: 'chart', view: VIEW, chart: 'Nach Art' }] }],
+  appShell: { areas: [{ label: 'Arbeit', groups: [{ label: 'Plan', subAreas: [{ entity: 'contoso_project' }, { dashboard: BOARD }] }] }] } };
+// The app with a dashboard in its navigation, which somebody then named in English, the language this account reads.
+async function withBoard(t, { named = { [ENGLISH]: 'Overview' } } = {}) {
+  const d = await built(t, { more: structuredClone(WITH_BOARD) });
+  const boards = () => d.org.find('systemforms', (r) => r.type === 0).map((r) => r.formid);
+  const [board] = boards();
+  d.org.maker('systemforms', board, 'name', named);
+  const opens = () => [...d.org.find('sitemaps', () => true)[0].sitemapxml.matchAll(/DefaultDashboard="\{?([0-9a-f-]+)/gi)].map((m) => m[1].toLowerCase());
+  const forget = () => fs.rmSync(path.join(d.folder.workspaceDir, 'last-applied.json'));
+  return { ...d, board, boards, opens, forget };
+}
+
+test('a dashboard renamed in the language the account reads stays the one of the app: no second one is made, the navigation stays, and verify passes', async (t) => {
+  const d = await withBoard(t);
+  for (const which of ['the first', 'the next']) {
+    const again = await d.build();
+    ok(again.run);
+    const { verify } = again.run.run.printed.payload;
+    assert.deepEqual([d.boards(), d.opens(), verify.ok, verify.missing], [[d.board], [d.board], true, []], which);
+  }
+  assert.deepEqual(d.org.texts('systemforms', d.board, 'name').live, both(BOARD, 'Overview'));
+});
+
+test('a dashboard of somebody else with the name the spec has is not taken for the one the build made', async (t) => {
+  const d = await withBoard(t);
+  d.org.seedRow('systemforms', { ...d.org.rowsOf('systemforms').get(d.board).data, formid: undefined, name: BOARD }, { published: true });
+  const again = await d.build();
+  ok(again.run);
+  assert.deepEqual([d.boards().length, d.opens(), again.run.run.printed.payload.verify.missing], [2, [d.board], []]);
+});
+
+test('without a record of it, a dashboard the account reads another name for stops the build, which says how it goes on', async (t) => {
+  const d = await withBoard(t);
+  d.forget();
+  for (const languages of [[GERMAN, ENGLISH], null]) {
+    const stopped = await d.build({ languages });
+    assert.ok(stopped.run.settled.thrown || stopped.run.settled.exitCode);
+    assert.match(stopped.said, new RegExp(`dashboard "${BOARD}": no dashboard has this name.*'Overview' \\(${d.board}\\).*none was made.*"dashboardId"`));
+    assert.deepEqual([d.boards(), d.opens()], [[d.board], [d.board]]);
+  }
+  d.spec.dashboards[0].dashboardId = d.board;
+  const again = await d.build();
+  ok(again.run);
+  assert.deepEqual([d.boards(), d.opens(), again.run.run.printed.payload.verify.missing], [[d.board], [d.board], []]);
+});
+
+test('another entry that has the name somebody gave the first dashboard gets a dashboard of its own', async (t) => {
+  const d = await withBoard(t);
+  d.spec.dashboards.unshift({ name: 'Overview', tiles: WITH_BOARD.dashboards[0].tiles });
+  d.spec.appShell.areas[0].groups[0].subAreas.push({ dashboard: 'Overview' });
+  for (const which of ['the first', 'the next']) {
+    const again = await d.build();
+    ok(again.run);
+    assert.deepEqual([d.boards().length, new Set(d.opens()).size, d.opens()[0], again.run.run.printed.payload.verify.missing], [2, 2, d.board, []], which);
+  }
+});
+
+test('a dashboard that is declared from now on is not made a second time where the account reads another name for it', async (t) => {
+  const d = await withBoard(t);
+  d.spec.minimumPluginVersion = '2.21.0';
+  Object.assign(d.spec.dashboards[0], { key: 'board', reconcile: 'declared' });
+  d.spec.dashboards[0].tiles[0].key = 'kind';
+  const adopts = await d.build();
+  // It is the one that is there: its tile asks for the id it is adopted by, as where the name finds it.
+  assert.match(adopts.said, /dashboard-tile-match-unpinned/);
+  d.forget();
+  const unknown = await d.build();
+  assert.match(unknown.said, new RegExp(`dashboard "${BOARD}": no dashboard has this name.*'Overview' \\(${d.board}\\)`));
+  assert.deepEqual([d.boards(), d.opens()], [[d.board], [d.board]]);
+});
+
+test('before a dashboard is made, a navigation that cannot be read stops the build; with one language the navigation is not looked at', async (t) => {
+  const d = await withBoard(t);
+  d.forget();
+  let asked = 0;
+  const unread = (req) => (req.method === 'GET' && /\/sitemaps\?\$select=sitemapxml&/.test(req.url) && (asked += 1) === 1 ? { statusCode: 403, headers: {}, body: '{"error":{"code":"0x80040220","message":"Not now."}}' } : null);
+  const stopped = await d.build({ answer: unread });
+  assert.match(stopped.said, /the navigation of the app 'contoso_oraclebuild' could not be read \(.*Not now.*\), so which dashboards it opens is not known/);
+  assert.deepEqual([d.boards(), d.opens()], [[d.board], [d.board]]);
+  // As it always was there: a name nobody finds is a dashboard that is not there.
+  const one = await d.build({ languages: [GERMAN] });
+  ok(one.run);
+  assert.equal(d.boards().length, 2);
+});
+
+test('an app that is not there, or has no navigation yet, opens no dashboard', async () => {
+  const ask = (rows) => unknownNavigationDashboards({ queryRecords: async (set) => rows[set] || [] }, { app: 'contoso_oraclebuild', known: new Set(), names: [] });
+  const app = [{ appmoduleid: '11111111-1111-4111-8111-111111111111', appmoduleidunique: '22222222-2222-4222-8222-222222222222' }];
+  assert.deepEqual([await ask({}), await ask({ appmodule: app })], [[], []]);
+  await assert.rejects(ask({ appmodule: app, appmodulecomponent: [{ objectid: '33333333-3333-4333-8333-333333333333' }] }), /could not be read/);
+});
+
+test('a dashboard the spec gains is made, with and without a record of the one that is there', async (t) => {
+  const d = await withBoard(t, { named: {} });
+  const add = (name) => { d.spec.dashboards.unshift({ name, tiles: WITH_BOARD.dashboards[0].tiles }); d.spec.appShell.areas[0].groups[0].subAreas.push({ dashboard: name }); };
+  add('Zweite');
+  ok((await d.build()).run);
+  assert.deepEqual([d.boards().length, d.opens().length, d.opens()[0]], [2, 2, d.board]);
+  d.forget();
+  add('Dritte');
+  ok((await d.build()).run);
+  assert.deepEqual([d.boards().length, d.opens().length, d.opens()[0]], [3, 3, d.board]);
+});
+
+test('a dashboard the spec renames is made under the new name and takes the place of the old one, as before', async (t) => {
+  const d = await withBoard(t, { named: {} });
+  d.spec.dashboards = [{ ...d.spec.dashboards[0], name: 'Lage' }];
+  d.spec.appShell.areas[0].groups[0].subAreas[1] = { dashboard: 'Lage' };
+  ok((await d.build()).run);
+  assert.deepEqual([d.boards().length, d.opens().length, d.opens()[0] === d.board], [2, 1, false]);
+});
+
+test('a dashboard whose record is gone from the environment is made again', async (t) => {
+  const d = await withBoard(t);
+  d.org.rowsOf('systemforms').delete(d.board);
+  ok((await d.build()).run);
+  assert.deepEqual([d.boards().length, d.boards()[0] === d.board, d.opens()], [1, false, d.boards()]);
+});
+
+test('a teardown by an account that reads another name for the dashboard deletes it, and the chart it shows', async (t) => {
+  const d = await withBoard(t);
+  const other = d.org.seedRow('systemforms', { ...d.org.rowsOf('systemforms').get(d.board).data, formid: undefined, name: BOARD }, { published: true }).formid;
+  const gone = await d.teardown();
+  assert.deepEqual([gone.ok, d.boards(), d.org.find('savedqueryvisualizations', (r) => r.name === 'Nach Art').length], [true, [other], 0], JSON.stringify(gone.errors));
 });
 
 // --- descriptions ----------------------------------------------------------------------------------------------------------------------------------------------
@@ -177,20 +376,42 @@ test('a form\'s German description a maker changed is kept and said, whatever th
   assert.deepEqual(d.org.texts('systemforms', d.form, 'description').live, both('Vom Team', 'Das Projekt'));
 });
 
-// The layout of the form sent once more is refused: somebody saved the form.
-const savedMeanwhile = (form) => (req, text) => (req.method === 'PATCH' && req.url.includes(`/systemforms(${form})`) && /^\{"formxml":/.test(text || '') && !/"name"/.test(text)
-  ? { statusCode: 412, headers: {}, body: '{"error":{"code":"0x80060882","message":"The version of the existing record does not match."}}' } : null);
-test('a form\'s description that was written while somebody saved the form is not published over that save: it is said, and the next build publishes it', async (t) => {
+// The write of the form's row that has its text published, refused.
+const notCarried = (form) => (req, text) => (req.method === 'PATCH' && req.url.includes(`/systemforms(${form})`) && text === '{"formpresentation":0}' ? { statusCode: 403, headers: {}, body: '{"error":{"code":"0x80040220","message":"Not now."}}' } : null);
+test('a form\'s description that was saved and not made ready to publish is published by the next build', async (t) => {
   const d = await built(t);
   d.org.maker('systemforms', d.form, 'description', { [ENGLISH]: 'The project' });
   d.spec.forms[0].description = 'Ein Projekt';
-  const busy = await d.build({ answer: savedMeanwhile(d.form) });
-  assert.match(busy.said, /form Projekt: its description is saved, and somebody saved the form at the same moment, so it may not be live yet\. Run the build again/);
+  const stopped = await d.build({ answer: notCarried(d.form) });
+  assert.ok(stopped.run.settled.thrown || stopped.run.settled.exitCode);
+  assert.match(stopped.said, /could not be written, to have its description published/);
   assert.deepEqual([d.org.texts('systemforms', d.form, 'description').saved[GERMAN], d.org.texts('systemforms', d.form, 'description').live[GERMAN]], ['Ein Projekt', 'Das Projekt']);
   const again = await d.build();
   ok(again.run);
   assert.deepEqual(again.texts.filter((r) => r.name === 'SetLocLabels'), []);
   assert.deepEqual(d.org.texts('systemforms', d.form, 'description').live, both('Ein Projekt', 'The project'));
+});
+
+test('a layout somebody saves while a form\'s description is written is not overwritten', async (t) => {
+  const d = await built(t);
+  d.spec.forms[0].description = 'Ein Projekt';
+  const saved = () => d.org.rowsOf('systemforms').get(d.form).data;
+  let colleague;
+  const run = await d.build({ answer: (req) => {
+    if (/SetLocLabels$/.test(req.url) && !colleague) { colleague = saved().formxml.replace('<form', '<form headerdensity="Compact"'); saved().formxml = colleague; }
+    return null;
+  } });
+  ok(run.run);
+  assert.equal(saved().formxml, colleague);
+  assert.equal(d.org.texts('systemforms', d.form, 'description').live[GERMAN], 'Ein Projekt');
+});
+
+test('a form that does not say what to write keeps its description saved, and it is said when that goes live', async (t) => {
+  const d = await built(t);
+  d.spec.forms[0].description = 'Ein Projekt';
+  const run = await d.build({ answer: (req) => (req.method === 'GET' && /\$select=formpresentation$/.test(decodeURIComponent(req.url)) ? { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ formid: d.form, formpresentation: null }) } : null) });
+  ok(run.run);
+  assert.match(run.said, /form Projekt: its description is saved and is not live yet\. It goes live when the form is next saved and published in Power Apps/);
 });
 
 test('a language that reads otherwise after the description was written is named', async (t) => {
@@ -207,12 +428,16 @@ test('a language that reads otherwise after the description was written is named
   assert.match(run.said, /view Offene Projekte: after its description was written in language 1031, it does not read as it was before in language 1033/);
 });
 
-test('where the languages cannot be read, a description is still written in the language of the build alone', async (t) => {
+test('where the languages are not known, a description is still written in the language of the build alone', async (t) => {
   const d = await built(t);
   d.org.maker('savedqueries', d.view, 'description', { [ENGLISH]: 'What is open' });
-  d.spec.views[0].description = 'Alles, was offen ist';
-  ok((await d.build({ languages: () => { throw new Error('not now'); } })).run);
-  assert.deepEqual(d.org.texts('savedqueries', d.view, 'description').live, both('Alles, was offen ist', 'What is open'));
+  // The command's own read answers null for a request that failed.
+  const answers = { thrown: () => { throw new Error('not now'); }, 'not read': () => null, 'none named': () => [] };
+  for (const [what, languages] of Object.entries(answers)) {
+    d.spec.views[0].description = `Alles, was offen ist (${what})`;
+    ok((await d.build({ languages })).run);
+    assert.deepEqual(d.org.texts('savedqueries', d.view, 'description').live, both(`Alles, was offen ist (${what})`, 'What is open'), what);
+  }
 });
 
 // --- the app -------------------------------------------------------------------------------------------------------------------------------------------------
@@ -286,7 +511,7 @@ test('an English build whose account reads the spec\'s texts asks nothing more f
 test('an English build publishes a form\'s description the last one only saved, although its account reads the spec\'s text already', async (t) => {
   const d = await built(t);
   d.spec.forms[0].description = 'Ein Projekt';
-  assert.match((await d.build({ as: ENGLISH, answer: savedMeanwhile(d.form) })).said, /its description is saved, and somebody saved the form/);
+  assert.match((await d.build({ as: ENGLISH, answer: notCarried(d.form) })).said, /could not be written, to have its description published/);
   const english = () => { const { saved, live } = d.org.texts('systemforms', d.form, 'description'); return [saved[ENGLISH], live[ENGLISH]]; };
   assert.deepEqual(english(), ['Ein Projekt', 'Das Projekt']);
   ok((await d.build({ as: ENGLISH })).run);
