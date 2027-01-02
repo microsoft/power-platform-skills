@@ -58,18 +58,21 @@ const { once } = require('node:events');
 const VARIANT = ${JSON.stringify(variant)};
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const ENVIRONMENT = 'https://contoso.crm.dynamics.com/api/data/v9.2/';
-const send = (method, subject, { headers = {}, body } = {}) => new Promise((resolve, reject) => {
-  const request = https.request(ENVIRONMENT + subject, { method, headers: { accept: 'application/json', authorization: 'Bearer planted', ...(body ? { 'content-type': 'application/json' } : {}), ...headers } }, (response) => {
+const send = (method, subject, { headers = {}, body, ...limit } = {}) => new Promise((resolve, reject) => {
+  const request = https.request(ENVIRONMENT + subject, { ...limit, method, headers: { accept: 'application/json', authorization: 'Bearer planted', ...(body ? { 'content-type': 'application/json' } : {}), ...headers } }, (response) => {
     response.resume();
     response.on('end', () => resolve(response.statusCode));
   });
   request.on('error', reject);
+  if (limit.timeout) request.on('timeout', () => { request.destroy(); resolve('timed out'); });
   request.end(body);
 });
 const get = (subject, headers) => send('GET', subject, { headers });
 (async () => {
   const statuses = [];
-  statuses.push(await get('WhoAmI', VARIANT === 'drop-header' ? {} : { 'odata-maxversion': '4.0' }));
+  // limit: the command gives the read 50 ms without a byte, then gives up on it.
+  if (VARIANT === 'limit') statuses.push(await send('GET', 'WhoAmI', { timeout: 50, headers: { 'odata-maxversion': '4.0' } }));
+  else statuses.push(await get('WhoAmI', VARIANT === 'drop-header' ? {} : { 'odata-maxversion': '4.0' }));
   if (VARIANT === 'resend') statuses.push(await get('WhoAmI', { 'odata-maxversion': '4.0' }));
   // A short wait, and one armed inside that timer's callback: both are the command's, whatever their length.
   await new Promise((resolve) => setTimeout(() => setTimeout(resolve, VARIANT === 'wait' ? 8 : 7), 5));
@@ -143,6 +146,12 @@ const UNFIRED = { ...PLANTED, faults: [{ method: 'DELETE', path: /^\/api\/data\/
 // The fake answers one read of the concurrent pair 150 ms late (and lets the fault schedule answer it as usual: `min: 0`). Without control
 // of the answer order, the read answered first sends its follow-up first; the recorder releases answers in dispatch order instead.
 const lateAnswer = (subject) => ({ method: 'GET', path: new RegExp(`^/api/data/v9\\.2/${subject}$`), min: 0, transform: () => new Promise((resolve) => setTimeout(() => resolve(undefined), 150)) });
+// The slow machine, forced: the first read is answered as usual, but only after `ms`. Node's global agent gives every socket an inactivity timer of 5 s (https.globalAgent.options.timeout), and the variant `limit` asks for
+// 50 ms, so a real timer runs out in between. And the scenario that asks for a timeout: the service never answers that read.
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const firstRead = (rest) => ({ ...PLANTED, faults: [{ method: 'GET', path: /^\/api\/data\/v9\.2\/WhoAmI$/, nth: 1, ...rest }] });
+const SLOW = (ms) => firstRead({ min: 0, transform: () => pause(ms).then(() => undefined) });
+const SILENT = (ms) => firstRead({ transform: () => pause(ms).then(() => ({ silent: true })) });
 const DELAY_A = { ...PLANTED, faults: [lateAnswer('organizations\\?\\$select=name')] };
 const DELAY_B = { ...PLANTED, faults: [lateAnswer('solutions\\?\\$select=uniquename')] };
 // The unsequenced control holds the late read until the fake has received the OTHER read's follow-up (at most 10 s), not for a fixed
@@ -174,6 +183,8 @@ test.before(async () => {
     ['late-a', plugins['follow-ups'], DELAY_A], ['late-b', plugins['follow-ups'], DELAY_B],
     ['late-a-unsequenced', plugins['follow-ups'], UNSEQUENCED_A()], ['late-b-unsequenced', plugins['follow-ups'], UNSEQUENCED_B()],
   ];
+  const limit = plant(root, 'limit');
+  runs.push(['slow', plugins.none, SLOW(6500)], ['limit', limit, PLANTED], ['limit-slow', limit, SLOW(1000)], ['silent', limit, SILENT(0)], ['silent-slow', limit, SILENT(1000)]);
   const ofPlugin = differential.SCENARIOS.filter((s) => ['raw-read-401', 'verify-429-delay', 'verify-401-in-flight'].includes(s.id));
   const again = differential.SCENARIOS.filter((s) => s.id === 'verify-401-in-flight');
   const [done, plugin, second] = await Promise.all([
@@ -221,6 +232,32 @@ test('two recordings of one tree are equal, and the run\'s random id was there t
   assert.deepEqual(planted.files['workspace/planted.json'].split(' ').slice(0, 2), ['created', 'file']);
   assert.ok(!('workspace/scratch.tmp' in planted.files), 'a file written then deleted is not in the end state');
   assert.ok(planted.fileOps.some((op) => /scratch\.tmp/.test(op) && / data [0-9a-f]{16} /.test(op)), planted.fileOps.join('\n'));
+});
+
+// The real clock is the machine's: a socket that is quiet for longer than a limit, because the machine is slow, must not show in a recording.
+test('a slow answer is no timeout: neither the agent\'s own limit of 5 s nor one the command asks for runs out on the machine\'s clock', () => {
+  assert.deepEqual(differences('slow'), [], shown(differences('slow')));
+  for (const name of ['first', 'slow', 'limit', 'limit-slow']) {
+    const { requests, problems, exit } = recordings[name].scenarios.planted;
+    assert.deepEqual([exit, problems, requests[0].status, requests[0].how, requests.map((r) => r.timeouts)], [0, [], 200, 'end', requests.map(() => undefined)], name);
+  }
+  assert.deepEqual(compare(recordings.limit, recordings['limit-slow']), []);
+});
+
+test('a timeout the scenario asks for is recorded, compared, and on the recorder\'s clock, however fast the machine is', () => {
+  for (const name of ['silent', 'silent-slow']) {
+    const { requests, problems, stdout } = recordings[name].scenarios.planted;
+    assert.deepEqual([problems, requests[0].timeouts, requests[0].status, requests[0].arrived, requests[0].fault], [[], 1, null, 'unanswered', 1], `${name}: ${JSON.stringify(requests[0])}`);
+    assert.deepEqual(requests.slice(1).map((r) => r.timeouts), requests.slice(1).map(() => undefined), name);
+    // 50 ms of waiting, then the run's own 5 + 7 + 3 + 1100.
+    assert.deepEqual(stdout, ['planted <id 1> at 2025-01-01T00:00:01.165Z', ''], name);
+  }
+  assert.deepEqual(compare(recordings.silent, recordings['silent-slow']), []);
+  // And it is compared: the same recording without it differs in that alone.
+  const without = structuredClone(recordings.silent);
+  delete without.scenarios.planted.requests[0].timeouts;
+  assert.equal(shown(compare(recordings.silent, without)), 'planted requests #1 changed GET /api/data/v9.2/WhoAmI timeouts: 1 -> null');
+  assert.ok(compare(recordings.limit, recordings.silent).some((d) => d.part === 'requests'));
 });
 
 // Each plant: the differences `diff` must find, and `only`, the one part they must all be in (a file written then deleted shows only in
