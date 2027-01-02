@@ -8,6 +8,7 @@ const path = require('node:path');
 const runner = require('../../../../../../plugins/model-apps/scripts/host/process-runner.js');
 const { startTree } = require('../../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
 const { clockStartedWith } = require('../helpers/started-clock.js');
+const { endIfStill } = require('../helpers/detached-children.js');
 const { runInConsoles, consoleVerdict, STATUS_CONTROL_C_EXIT } = require('../helpers/console-event.js');
 
 const scratchDirs = [];
@@ -635,28 +636,28 @@ async function startShimmedProgram() {
   }
   assert.ok(program > 0 && processAlive(program), 'the shim started its program');
   assert.notStrictEqual(program, wrapper.pid, 'which is a different process from the cmd.exe Node started');
-  return { wrapper, program };
+  return { wrapper, program, dir };
 }
 
 test('Node\'s own kill of a batch shim leaves the program the shim started running (why killProcessTree exists)', { skip: process.platform !== 'win32' }, async () => {
-  const { wrapper, program } = await startShimmedProgram();
+  const { wrapper, program, dir } = await startShimmedProgram();
   try {
     wrapper.kill();
     await pause(1500);
     assert.ok(processAlive(program), 'only the cmd.exe wrapper was ended');
   } finally {
-    try { process.kill(program); } catch { /* already gone */ }
+    endIfStill(program, dir);
   }
 });
 
 test('killProcessTree ends a batch shim AND the program it started (real cmd.exe)', { skip: process.platform !== 'win32' }, async () => {
-  const { wrapper, program } = await startShimmedProgram();
+  const { wrapper, program, dir } = await startShimmedProgram();
   try {
     runner.killProcessTree(wrapper);
     for (let i = 0; i < 50 && processAlive(program); i += 1) await pause(100);
     assert.ok(!processAlive(program), 'the program the shim started is gone too');
   } finally {
-    try { process.kill(program); } catch { /* already gone */ }
+    endIfStill(program, dir);
   }
 });
 
@@ -687,7 +688,7 @@ test('killProcessTree ends a real POSIX child and the grandchild it started, thr
     assert.ok(!running(grandchild), 'the grandchild was ended with the child');
   } finally {
     try { child.kill('SIGKILL'); } catch { /* already gone */ }
-    if (grandchild) { try { process.kill(grandchild, 'SIGKILL'); } catch { /* already gone */ } }
+    endIfStill(grandchild, 'setTimeout(() => {}, 60000)');
   }
 });
 
@@ -734,7 +735,7 @@ test('spawnResultTree ends a call that outlasts its timeout: the process is gone
     // What the caller may claim: the pipes closed after the kill, so nothing the call started still holds them.
     assert.deepStrictEqual([result.error.containment, result.error.pid], ['confirmed', pid], 'the ending is confirmed, and names the process the call started');
   } finally {
-    try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+    endIfStill(pid, dir);
   }
 });
 
@@ -748,7 +749,7 @@ test('spawnResultTree ends a call that writes past maxBuffer, as spawnSync repor
     assert.strictEqual(await goneWithin(pid, 10000), true, 'the process that was flooding the pipe is no longer running');
     assert.strictEqual(result.error.containment, 'confirmed');
   } finally {
-    try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+    endIfStill(pid, script);
   }
 });
 
@@ -767,7 +768,7 @@ test('spawnResultTree ends a batch launcher AND the program it started (real cmd
     assert.strictEqual(await goneWithin(program, 10000), true, 'the program the launcher started is gone, not left running');
     assert.strictEqual(result.error.containment, 'confirmed', 'and the call says its tree was ended, which is what happened');
   } finally {
-    try { process.kill(program, 'SIGKILL'); } catch { /* already gone */ }
+    endIfStill(program, dir);
   }
 });
 
@@ -792,7 +793,7 @@ test('spawnResultTree gives a process that survives the kill a grace period for 
     assert.deepStrictEqual([result.error.containment, result.error.pid], ['unconfirmed', asked[0].pid], 'the pipes never closed: a process the call started may still be running');
     assert.ok(timers.every((t) => t.cleared), 'settling clears both timers');
   } finally {
-    for (const child of asked) { try { process.kill(child.pid, 'SIGKILL'); } catch { /* already gone */ } }
+    for (const child of asked) child.kill('SIGKILL');
   }
 });
 
@@ -804,7 +805,7 @@ test('spawnResultTree settles when a process the call started still holds the pi
   const script = path.join(dir, 'parent.js');
   fs.writeFileSync(script, [
     "const { spawn } = require('node:child_process');",
-    "const g = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] });",
+    "const g = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)', __dirname], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] });",
     `process.stdout.write(String(g.pid), () => { require('node:fs').writeFileSync(${JSON.stringify(reported)}, String(process.pid)); process.exit(0); });`,
   ].join('\n'), 'utf8');
   // The deadline counts from the report; the grace period that follows is a fraction of a second instead of 5 s.
@@ -820,7 +821,7 @@ test('spawnResultTree settles when a process the call started still holds the pi
     assert.strictEqual(processAlive(grandchild), true, 'the process the call started is STILL RUNNING when the call settles');
     assert.deepStrictEqual([result.error.containment, result.error.pid], ['unconfirmed', Number(fs.readFileSync(reported, 'utf8'))], 'and the call says so, naming the process it started — the one that has exited');
   } finally {
-    try { process.kill(grandchild, 'SIGKILL'); } catch { /* already gone */ }
+    endIfStill(grandchild, dir);
   }
 });
 
@@ -831,7 +832,7 @@ test('a process whose call settled while something it started still holds the pi
   const parent = path.join(dir, 'parent.js');
   fs.writeFileSync(parent, [
     "const { spawn } = require('node:child_process');",
-    "const g = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] });",
+    "const g = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)', __dirname], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] });",
     `process.stdout.write(String(g.pid), () => { require('node:fs').writeFileSync(${JSON.stringify(reported)}, '1'); process.exit(0); });`,
   ].join('\n'), 'utf8');
   // The program that makes the call, and then does nothing: it ends when nothing it holds is left open — which is the point.
@@ -854,7 +855,7 @@ test('a process whose call settled while something it started still holds the pi
     assert.strictEqual(said.code, 'ETIMEDOUT', run.stderr);
     assert.deepStrictEqual([run.status, run.signal], [0, null], 'the process ended by itself, not by the 30 s the test allows');
   } finally {
-    try { process.kill(grandchild, 'SIGKILL'); } catch { /* already gone */ }
+    endIfStill(grandchild, dir);
   }
 });
 
@@ -880,7 +881,7 @@ test('spawnResultTree ends a call whose signal aborts: its tree is asked to end 
     assert.deepStrictEqual([result.status, result.error.code, result.error.name, result.error.containment], [null, 'ABORT_ERR', 'AbortError', 'unconfirmed']);
     assert.strictEqual(getEventListeners(controller.signal, 'abort').length, 0, 'a settled call no longer listens');
   } finally {
-    for (const child of asked) { try { process.kill(child.pid, 'SIGKILL'); } catch { /* already gone */ } }
+    for (const child of asked) child.kill('SIGKILL');
   }
   const aborted = new AbortController();
   aborted.abort();
@@ -914,7 +915,7 @@ test('execFileAsync with `tree` answers in execFile\'s shape — the output, an 
     assert.strictEqual(ended.error.code, 'ABORT_ERR', 'endCall ended the call, long before its timeout');
     for (const { stdout } of [timedOut, ended]) assert.strictEqual(await goneWithin(Number(stdout), 10000), true, 'the process is gone');
   } finally {
-    for (const { stdout } of [timedOut, ended]) { try { process.kill(Number(stdout), 'SIGKILL'); } catch { /* already gone */ } }
+    for (const { stdout } of [timedOut, ended]) endIfStill(Number(stdout), idle);
   }
   // Anything else — a ChildProcess, a test's stand-in — is ended through killProcessTree, as before: one that never started is only asked to die.
   const plain = fakeChild(undefined);
@@ -941,7 +942,7 @@ test('a tree call ends its process through the exported killProcessTree, on a ti
     ended = await call({ timeout: 60000, end: 1000 });
   } finally {
     runner.killProcessTree = real;
-    for (const r of [timedOut, ended]) { if (r) { try { process.kill(Number(r.stdout), 'SIGKILL'); } catch { /* already gone */ } } }
+    for (const r of [timedOut, ended]) if (r) endIfStill(Number(r.stdout), idle);
   }
   assert.deepStrictEqual([timedOut.error.code, ended.error.code], ['ETIMEDOUT', 'ABORT_ERR']);
   assert.deepStrictEqual(seen, [Number(timedOut.stdout), Number(ended.stdout)], 'one kill per call, each of that call\'s own process');
@@ -991,7 +992,7 @@ test('runSync with `tree` answers in execFileSync\'s shape and, on a timeout, ha
   // node itself would not do, because libuv puts what node starts in a job that ends with it; on POSIX the program, which starts a child of its own.
   const dir = scratch('process-runner-tree-sync-');
   const holderScript = path.join(dir, 'holder.js');
-  fs.writeFileSync(holderScript, "const c = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { stdio: 'inherit' }); process.stdout.write(process.pid + ' ' + c.pid); setTimeout(() => {}, 120000);\n", 'utf8');
+  fs.writeFileSync(holderScript, "const c = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)', __dirname], { stdio: 'inherit' }); process.stdout.write(process.pid + ' ' + c.pid); setTimeout(() => {}, 120000);\n", 'utf8');
   fs.writeFileSync(path.join(dir, 'holder.cmd'), `@echo off\r\n"${process.execPath}" "${holderScript}" %*\r\n`, 'utf8');
   const startedAt = Date.now();
   let timedOut;
@@ -1008,7 +1009,7 @@ test('runSync with `tree` answers in execFileSync\'s shape and, on a timeout, ha
     for (const pid of pids) assert.strictEqual(await goneWithin(pid, 1000), true, `${pid} is gone when runSync returns, not left running`);
     assert.ok(took < 1500 + 10000, `returned ${took} ms after the start`);
   } finally {
-    for (const pid of pids) { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } }
+    for (const pid of pids) endIfStill(pid, dir);
   }
 });
 
@@ -1045,7 +1046,7 @@ function holderOnPath(prefix, { alone = false, ignoring = false } = {}) {
   const pids = path.join(dir, 'pids.txt');
   const program = path.join(dir, 'holder.js');
   const stay = `${ignoring ? "process.on('SIGINT', () => {}); " : ''}setTimeout(() => {}, 120000)`;
-  fs.writeFileSync(program, `const c = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(stay)}], { stdio: 'inherit' }); require('fs').writeFileSync(${JSON.stringify(pids)}, process.pid + ' ' + c.pid + ' end'); ${stay};\n`, 'utf8');
+  fs.writeFileSync(program, `const c = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(stay)}, __dirname], { stdio: 'inherit' }); require('fs').writeFileSync(${JSON.stringify(pids)}, process.pid + ' ' + c.pid + ' end'); ${stay};\n`, 'utf8');
   if (process.platform === 'win32') fs.writeFileSync(path.join(dir, 'holder.cmd'), `@echo off\r\n"${process.execPath}" "${program}" %*\r\n`, 'utf8');
   else {
     fs.writeFileSync(path.join(dir, 'holder'), `#!/bin/sh\n${ignoring ? 'exec ' : ''}"${process.execPath}" "${program}" "$@"\n`, 'utf8');
@@ -1057,12 +1058,12 @@ function holderOnPath(prefix, { alone = false, ignoring = false } = {}) {
     try { text = fs.readFileSync(pids, 'utf8'); } catch { /* not written yet */ }
     return / end$/.test(text) ? text.split(' ').slice(0, 2).map(Number) : [];
   };
-  return { env: { ...process.env, Path: PATH, PATH }, read, pids };
+  const endAll = (started) => { for (const pid of started) endIfStill(pid, dir); };
+  return { env: { ...process.env, Path: PATH, PATH }, read, pids, endAll };
 }
-const endAll = (pids) => { for (const pid of pids) { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } } };
 
 test('startTree: a call starts, and its whole tree is ended on its deadline, while this process never turns its event loop', { timeout: 120000 }, async () => {
-  const { env, read } = holderOnPath('process-runner-started-');
+  const { env, read, endAll } = holderOnPath('process-runner-started-');
   // Blocks this thread: no timer, no pipe and no 'close' of this process is served until the test awaits.
   const stall = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   const call = startTree('holder', [], { encoding: 'utf8', timeout: 6000, env });
@@ -1082,7 +1083,7 @@ test('startTree: a call starts, and its whole tree is ended on its deadline, whi
 // The kill looks for a program of the system's own (`ps`, taskkill.exe): with only the CLI on PATH it has to find that too, or it ends the
 // launcher alone and the program that was working goes on.
 test('startTree: with nothing but the program on PATH, the deadline still ends its whole tree', { timeout: 120000 }, async () => {
-  const { env, read } = holderOnPath('process-runner-alone-', { alone: true });
+  const { env, read, endAll } = holderOnPath('process-runner-alone-', { alone: true });
   const call = startTree('holder', [], { encoding: 'utf8', timeout: 6000, env });
   let pids = [];
   try {
@@ -1098,7 +1099,7 @@ test('startTree: with nothing but the program on PATH, the deadline still ends i
 
 // PATHEXT is the caller's to set, and `.CMD` alone is enough to start `az.cmd`: taskkill.exe has to be found all the same.
 test('startTree: with a PATHEXT that names no .EXE, the deadline still ends the whole tree', { timeout: 120000 }, async () => {
-  const { env, read } = holderOnPath('process-runner-pathext-', { alone: true });
+  const { env, read, endAll } = holderOnPath('process-runner-pathext-', { alone: true });
   for (const name of Object.keys(env)) if (name.toUpperCase() === 'PATHEXT') delete env[name];
   const call = startTree('holder', [], { encoding: 'utf8', timeout: 6000, env: { ...env, PathExt: '.CMD' } });
   let pids = [];
@@ -1118,7 +1119,7 @@ test('startTree: with a PATHEXT that names no .EXE, the deadline still ends the 
 test('startTree: Ctrl+C while the call runs ends its whole tree, and the process ends as one that Ctrl+C cancels', { timeout: 180000 }, async (t) => {
   const TOKENS = path.join(SORTED_TESTS_DIR, '../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
   for (const ignoring of process.platform === 'win32' ? [false] : [false, true]) {
-    const { env, read, pids } = holderOnPath('process-runner-interrupted-', { ignoring });
+    const { env, read, pids, endAll } = holderOnPath('process-runner-interrupted-', { ignoring });
     const script = path.join(path.dirname(pids), 'interrupted.js');
     fs.writeFileSync(script, `require(${JSON.stringify(TOKENS)}).startTree('holder', [], { encoding: 'utf8', timeout: 120000 });\n`, 'utf8');
     let left = [];
@@ -1146,7 +1147,7 @@ test('startTree: Ctrl+C while the call runs ends its whole tree, and the process
 });
 
 test('startTree: given up, the call has ended its whole tree by the time it settles', { timeout: 120000 }, async () => {
-  const { env, read } = holderOnPath('process-runner-given-up-');
+  const { env, read, endAll } = holderOnPath('process-runner-given-up-');
   const call = startTree('holder', [], { encoding: 'utf8', timeout: 120000, env });
   let pids = [];
   try {
@@ -1164,7 +1165,7 @@ test('startTree: given up, the call has ended its whole tree by the time it sett
 // On Windows the helper is in a job that ends with its parent, so it cannot outlive the parent to end the tree, for this call as for runSync's.
 test('startTree: with the process that made it ended in any way, the call takes its whole tree with it', { timeout: 180000, skip: process.platform === 'win32' && 'the helper ends with its parent on Windows' }, async () => {
   for (const ending of ['process.exit(0)', "process.kill(process.pid, 'SIGKILL')"]) {
-    const { env, read } = holderOnPath('process-runner-parent-ended-');
+    const { env, read, endAll } = holderOnPath('process-runner-parent-ended-');
     const script = `require(${JSON.stringify(path.join(SORTED_TESTS_DIR, '../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js'))}).startTree('holder', [], { encoding: 'utf8', timeout: 120000 }); process.stdin.once('data', () => { ${ending}; });`;
     const parent = require('node:child_process').spawn(process.execPath, ['-e', script], { env, stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
     const ended = new Promise((resolve) => { parent.on('close', resolve); });

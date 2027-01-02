@@ -16,11 +16,21 @@
 //   12399
 // It only notes them: what the child starts, and how, is unchanged. Required by the test itself (for track / waitForDetached), the
 // variable is unset there and nothing is installed.
+// It also notes, in `<file>.ended`, that the process came to its own end (its 'exit' event, or a signal it sent itself). A process that ends without it, with exit code 1 and no signal, was ended from
+// outside: on Windows process.kill(<its pid>) in another process is TerminateProcess(..., 1), which runs nothing in it and reports no signal. What it printed then says nothing of the script.
 const fs = require('node:fs');
+const path = require('node:path');
 
 const ENV = 'MODEL_APPS_TEST_DETACHED_PIDS';
 
+const endNote = (file) => `${file}.ended`;
+
 function install(file) {
+  const { writeFileSync } = fs;
+  const ownEnd = () => { try { writeFileSync(endNote(file), ''); } catch { /* as below */ } };
+  process.on('exit', ownEnd);
+  const { kill } = process;
+  process.kill = function killNotingItself(pid, ...rest) { if (pid === process.pid) ownEnd(); return kill.call(process, pid, ...rest); };
   const childProcess = require('node:child_process');
   const { spawn } = childProcess;
   // Replaced on the module object before any plugin module loads, so one that destructures `spawn` at load (emit-spawn.js does)
@@ -47,6 +57,9 @@ if (process.env[ENV]) install(process.env[ENV]);
 function track(env, file) {
   return { env: { ...env, [ENV]: file }, args: ['--require', __filename] };
 }
+
+// Whether the process track() started with `file` came to its own end.
+const endedItself = (file) => fs.existsSync(endNote(file));
 
 const alive = (pid) => {
   try {
@@ -93,4 +106,27 @@ async function waitForDetached(file, limitMs) {
   await waitForPids(text.split('\n').filter(Boolean).map(Number).filter(Number.isInteger), limitMs);
 }
 
-module.exports = { track, waitForDetached, waitForPids };
+// The command line of the process that has `pid` now, or '' when it cannot be read.
+function commandLineOf(pid) {
+  const { spawnSync } = require('node:child_process');
+  const read = process.platform === 'win32'
+    ? spawnSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+      ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId=${Number(pid)}').CommandLine`], { encoding: 'utf8', timeout: 30000, windowsHide: true })
+    : spawnSync('/bin/ps', ['-ww', '-o', 'args=', '-p', String(Number(pid))], { encoding: 'utf8', timeout: 30000 });
+  return String(read.stdout || '');
+}
+
+/**
+ * Ends the process that had `pid`, if it still runs. For a process the test did not start itself, whose pid it was only told: by the time a test cleans up that process has most often ended, and its
+ * pid may be another test's process (see waitForPids), which would end with exit code 1 and not a word. So it is ended only while its command line holds `mark`, a text no other process
+ * has in its own: of a folder's path its last name counts, which a temporary folder has for itself (the same folder can be written in two ways). A child the test started is ended through its own handle (child.kill), which never reaches another process. Costs nothing once it has ended.
+ * @param {number} pid
+ * @param {string} mark
+ * @returns {boolean} whether it was ended here
+ */
+function endIfStill(pid, mark) {
+  if (!Number.isInteger(pid) || pid <= 0 || !alive(pid) || !commandLineOf(pid).includes(path.isAbsolute(mark) ? path.basename(mark) : mark)) return false;
+  try { process.kill(pid, 'SIGKILL'); return true; } catch { return false; }
+}
+
+module.exports = { track, endedItself, endIfStill, waitForDetached, waitForPids };

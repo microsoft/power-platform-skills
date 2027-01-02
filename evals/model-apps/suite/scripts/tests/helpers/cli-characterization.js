@@ -22,7 +22,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { envWithOnlyOnPath } = require('./fake-pac.js');
-const { track, waitForDetached } = require('./detached-children.js');
+const { endedItself, track, waitForDetached } = require('./detached-children.js');
 
 const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const PLUGIN = path.resolve(PLUGIN_ROOT);
@@ -188,7 +188,7 @@ const CLOSE_LIMIT_MS = 15000;
 // file that vanished or is locked under load), stopping a hung child threw or failed, or the child never closed after it was stopped. An exception thrown inside the 'close' listener itself would be
 // an uncaught exception instead of a rejection: the promise would never settle and the test waiting on it would hang until its own
 // timeout, so the recording runs inside a try and its failure is the promise's.
-function runChild(args, options, onClose, { label, runLimitMs = RUN_LIMIT_MS, closeLimitMs = CLOSE_LIMIT_MS, spawnChild = spawn } = {}) {
+function runChild(args, options, onClose, { label, runLimitMs = RUN_LIMIT_MS, closeLimitMs = CLOSE_LIMIT_MS, spawnChild = spawn, endedItself = () => true } = {}) {
   return new Promise((resolve, reject) => {
     let settled = false;
     let runTimer = null;
@@ -232,6 +232,11 @@ function runChild(args, options, onClose, { label, runLimitMs = RUN_LIMIT_MS, cl
     }, runLimitMs);
     child.on('close', (code, signal) => {
       if (settled) return;
+      // Not the script's doing, so not a record of it: comparing it would say that the script's output changed (detached-children.js).
+      if (code === 1 && !signal && !endedItself()) {
+        fail(`the process did not come to its own end: another process ended it (exit code 1, no signal, and its own 'exit' never ran; it had printed ${stdout.concat(stderr).reduce((n, d) => n + d.length, 0)} bytes), so this run says nothing of the script`);
+        return;
+      }
       let value;
       try {
         value = onClose(code, signal, Buffer.concat(stdout), Buffer.concat(stderr));
@@ -281,7 +286,7 @@ function runOnce({ script, argv, preload, env = {} }, runDir, roots, configDir) 
       stderr: record(stderr, roots, [fsErrorPaths(runDir, roots)]),
       files,
     };
-  }, { label: `${script} ${argv.join(' ')}` }));
+  }, { label: `${script} ${argv.join(' ')}`, endedItself: () => endedItself(pids) }));
 }
 
 // The config folder every child of one recording shares: inside the caller's work folder, so it is removed with it, and beside the
@@ -484,7 +489,7 @@ function runCase(def, runDir, configDir, limits = {}) {
       stderr: record(stderr, roots, extra),
       files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
     };
-  }, { label: `${def.script} case ${def.id}`, ...limits }));
+  }, { label: `${def.script} case ${def.id}`, endedItself: () => endedItself(pids), ...limits }));
 }
 
 /**

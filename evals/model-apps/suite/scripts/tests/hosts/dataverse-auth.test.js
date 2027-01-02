@@ -1380,7 +1380,7 @@ test('aborting a real getAuthTokenAsync read ends the program the az shim starte
   } finally {
     // Whatever the assertions above found, never leave the program the shim started running.
     if (!program && fs.existsSync(pidFile)) program = Number(fs.readFileSync(pidFile, 'utf8')) || 0;
-    if (program && alive(program)) { try { process.kill(program); } catch { /* already gone */ } }
+    require('../helpers/detached-children.js').endIfStill(program, work);
     fs.rmSync(work, { recursive: true, force: true });
   }
 });

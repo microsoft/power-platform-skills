@@ -176,6 +176,41 @@ test('the wait for a run\'s detached processes never ends a process still runnin
     other.kill();
   }
 });
+// The same for a cleanup that ends what a test was only told the pid of (endIfStill): a stranger that has the pid now is left alone.
+test('a process is ended by a pid a test was told only while it is still that process', { timeout: 60000 }, async () => {
+  const { spawn } = require('node:child_process');
+  const { endIfStill } = require('../helpers/detached-children.js');
+  const folder = makeTempDir('cli-runner-told-');
+  const other = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)', folder], { stdio: 'ignore', windowsHide: true });
+  const ended = new Promise((resolve) => other.once('exit', (code, signal) => resolve(signal || code)));
+  try {
+    await new Promise((resolve, reject) => other.once('spawn', resolve).once('error', reject));
+    assert.strictEqual(endIfStill(other.pid, makeTempDir('cli-runner-told-')), false);
+    assert.strictEqual(await Promise.race([ended, new Promise((resolve) => setTimeout(() => resolve('running'), 300))]), 'running');
+    assert.strictEqual(endIfStill(other.pid, folder), true);
+    assert.ok(await ended);
+    assert.deepStrictEqual([endIfStill(other.pid, folder), endIfStill(0, folder), endIfStill(undefined, folder)], [false, false, false]);
+  } finally {
+    other.kill();
+  }
+});
+
+// Another process that ends a run by its pid leaves, on Windows, exit code 1 and no output: what many a refusal exits with. It was compared with the golden, and read as a changed command.
+test('a run that another process ended is said to be that, and is no record; one that fails by itself is recorded', { timeout: 60000 }, async () => {
+  const { spawn, spawnSync } = require('node:child_process');
+  const spawnChild = (...args) => {
+    const child = spawn(...args);
+    spawnSync(process.execPath, ['-e', `process.kill(${child.pid}, 'SIGKILL')`]);
+    return child;
+  };
+  const one = { script: 'apps.js', id: 'one', argv: ['no-such-command'] };
+  const run = runCases(makeTempDir('cli-runner-ended-'), [one], { limits: { spawnChild } });
+  if (process.platform === 'win32') await assert.rejects(run, /^Error: apps\.js case one: the process did not come to its own end: another process ended it \(exit code 1, no signal, .*; it had printed 0 bytes\), so this run says nothing of the script$/);
+  else assert.strictEqual((await run)['apps.js'].one.exit, 'signal SIGKILL');
+  const own = (await runCases(makeTempDir('cli-runner-own-'), [one]))['apps.js'].one;
+  assert.deepStrictEqual([own.exit, own.stderr !== ''], [1, true]);
+});
+
 // A child the system ended recorded how the machine failed, not what the script does: a signal, or on Windows an NTSTATUS failure
 // such as 0xC0000142 (3221225794), which a run started from a detached console gets when it cannot initialise. Regenerating with
 // UPDATE_GOLDENS=1 then wrote that code over the script's real record in every golden the run touched. It must refuse instead, and

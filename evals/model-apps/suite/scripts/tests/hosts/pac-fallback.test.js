@@ -10,6 +10,7 @@ const { spawnSync } = require('node:child_process');
 const { runPac, pacPayload, pacBudgetMs, pacErrorText, isPacHeaderLine, stopClaim, PAC_BANNER, PAC_READ_TIMEOUT_MS, PAC_IMPORT_TIMEOUT_MS } = require('../../../../../../plugins/model-apps/scripts/host/pac-fallback.js');
 const { spawnResultTree } = require('../../../../../../plugins/model-apps/scripts/host/process-runner.js');
 const { clockStartedWith } = require('../helpers/started-clock.js');
+const { endIfStill } = require('../helpers/detached-children.js');
 const { SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, SHAPED_SECRETS } = require('../helpers/synthetic-token.js');
 
 const LABEL = 'pac model genpage list-connector-operations';
@@ -368,7 +369,7 @@ test('a pac whose launcher exited and left a process running is NOT reported as 
     "const { spawn } = require('node:child_process');",
     // The survivor inherits the pipes, so the call cannot finish by itself; it is detached because libuv on Windows ends what a process started when that process exits.
     // Its timer is a backstop: a survivor a failing test leaves behind ends by itself.
-    "const survivor = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] });",
+    `const survivor = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)', ${JSON.stringify(dir)}], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] });`,
     `fs.writeFileSync(${JSON.stringify(survivorFile)}, String(survivor.pid));`,
     `fs.writeFileSync(${JSON.stringify(reported)}, String(process.pid));`,
     'setTimeout(() => process.exit(0), 100);',
@@ -395,7 +396,7 @@ test('a pac whose launcher exited and left a process running is NOT reported as 
     assert.match(run.message, /The environment may still be importing the package/);
   } finally {
     const survivor = readPid(survivorFile);
-    if (survivor) { try { process.kill(survivor, 'SIGKILL'); } catch { /* already gone */ } }
+    endIfStill(survivor, dir);
   }
 });
 
@@ -411,7 +412,7 @@ test('a confirmed ending claims only what it confirmed: a process that never hel
   // The middle process starts the survivor — detached, with streams of its own, so it never holds a pipe of the call — and exits. The launcher outlives it and is still running at the deadline.
   const middle = [
     "const { spawn } = require('node:child_process');",
-    "const survivor = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { detached: true, stdio: 'ignore' });",
+    `const survivor = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)', ${JSON.stringify(dir)}], { detached: true, stdio: 'ignore' });`,
     `require('node:fs').writeFileSync(${JSON.stringify(survivorFile)}, String(survivor.pid));`,
     'survivor.unref();',
   ].join('\n');
@@ -439,7 +440,7 @@ test('a confirmed ending claims only what it confirmed: a process that never hel
     assert.strictEqual(alive(survivor), true, 'a process that never held the output is not covered, which is why the message does not claim it');
   } finally {
     const survivor = readPid(survivorFile);
-    if (survivor) { try { process.kill(survivor, 'SIGKILL'); } catch { /* already gone */ } }
+    endIfStill(survivor, dir);
   }
 });
 

@@ -20,6 +20,7 @@ const { createBuildHostForTest } = require('../../../engine/tests/helpers/build-
 const { makeTestCertificate } = require('./test-certificate.js');
 const { evidencedBuildRoot, loopbackAgent } = require('./write-root-probe.js');
 const { makeTempDir } = require('./temp-dirs.js');
+const { endIfStill } = require('./detached-children.js');
 const { DEFAULTS, SPEC, TERMINAL, answer: emptyAnswer } = require('./build-root-witness.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
@@ -174,7 +175,7 @@ function fakeCli(t) {
   fs.writeFileSync(path.join(bin, 'az.js'), [
     "const fs = require('fs');",
     `const conf = JSON.parse(fs.readFileSync(${JSON.stringify(config)}, 'utf8'));`,
-    "const child = require('child_process').spawn(process.execPath, ['-e', `setTimeout(() => {}, ${conf.hold})`], { stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true });",
+    "const child = require('child_process').spawn(process.execPath, ['-e', `setTimeout(() => {}, ${conf.hold})`, __dirname], { stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true });",
     `fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ pid: process.pid, child: child.pid, start: Date.now(), hold: conf.hold, argv: process.argv.slice(2) }) + '\\n');`,
     'setTimeout(() => {',
     "  if (conf.mode === 'fail') { process.stderr.write('ERROR: Please run az login to setup account.\\n'); process.exitCode = 1; return; }",
@@ -237,10 +238,8 @@ function fakeCli(t) {
   t.after(async () => {
     restore('PATH', saved.path);
     restore('POWER_PLATFORM_SKILLS_AZ_TIMEOUT_MS', saved.timeout);
-    // Only what the stand-in recorded: a run that failed must not leave its programs behind.
-    for (const launch of launches()) {
-      for (const pid of [launch.pid, launch.child]) if (pid && alive(pid)) { try { process.kill(pid); } catch { /* already gone */ } }
-    }
+    // Only what the stand-in recorded, and only while it is still that program: a run that failed must not leave its programs behind, and a launch of some seconds ago has given its pid on.
+    for (const launch of launches()) for (const pid of [launch.pid, launch.child]) endIfStill(pid, dir);
     await until(() => launches().every((launch) => !alive(launch.pid) && !alive(launch.child)), 5000);
   });
   return fake;

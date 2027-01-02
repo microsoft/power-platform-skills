@@ -7,6 +7,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { endIfStill } = require('../helpers/detached-children.js');
 const { privateTempRoot, tempEnv, startTarget, isRunning, waitUntil, readJsonWhenWritten, deadPid, holdExclusively, onTestEnd } = require('../helpers/kill-target-client.js');
 const { sweepDeadWorkspaces, workspaceParent, OWNER_FILE, REMOVING_SUFFIX, LENT_KEEP_MS } = require('../../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
 const { ownerStamp } = require('../../../../../../plugins/model-apps/scripts/host/process-owner.js');
@@ -79,7 +80,7 @@ for (const [how, detached, skip] of [
     const folder = (await launcher.waitFor(/^workspace /, WORKER_TIME)).slice('workspace '.length);
     const worker = await readJsonWhenWritten(path.join(work, 'worker.json'), WORKER_TIME);
     // Ended before privateTempRoot removes the folder it works in (helpers/kill-target-client.js onTestEnd).
-    onTestEnd(t, () => { try { process.kill(worker.pid, 'SIGKILL'); } catch { /* it ended */ } });
+    onTestEnd(t, () => endIfStill(worker.pid, work));
     const recordText = fs.readFileSync(path.join(folder, OWNER_FILE), 'utf8');
     const recordBefore = JSON.parse(recordText);
     await launcher.kill();
@@ -127,7 +128,7 @@ test('REAL KILL (Windows): a record that cannot be read for a moment — another
   if (readable) { t.skip('this machine lets a file be read while another program holds it with FileShare.None'); return; }
   fs.writeFileSync(path.join(work, 'go'), '');
   const worker = Number((await launcher.waitFor(/^worker \d+$/, WORKER_TIME)).slice('worker '.length));
-  onTestEnd(t, () => { try { process.kill(worker, 'SIGKILL'); } catch { /* it ended */ } });
+  onTestEnd(t, () => endIfStill(worker, work));
   await launcher.kill();
   assert.ok(isRunning(worker), 'the program outlives the run that started it');
 
