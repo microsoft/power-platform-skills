@@ -272,6 +272,17 @@ function validateFieldSecurityProfiles(spec, errors, warnings) {
   });
 }
 
+// What Dataverse keeps of a whole number's limits depends on its format: a create and an update that ask for more are answered with success, and the
+// nearest of these is stored (measured live: a Duration column asked for a minimum of -5 stores 0 both times; the others were asked for -2147483648
+// to 2147483647). So a limit outside them can not be had, and it is said where the spec is checked.
+const FORMAT_LIMITS = Object.freeze({ Duration: [0, 2147483647], Language: [0, 2147483647], Locale: [0, 2147483647], TimeZone: [-1500, 1500] });
+function limitWarnings(c, at) {
+  if (c.type !== 'Integer' || typeof c.integerFormat !== 'string' || !has(FORMAT_LIMITS, c.integerFormat)) return [];
+  const [least, most] = FORMAT_LIMITS[c.integerFormat];
+  const says = (name, kept) => `${at}: ${name} ${c[name]} will not be kept: Dataverse stores ${kept} on a column with integerFormat '${c.integerFormat}'. Use ${kept}, or leave integerFormat out`;
+  return [...(typeof c.minValue === 'number' && c.minValue < least ? [says('minValue', least)] : []), ...(typeof c.maxValue === 'number' && c.maxValue > most ? [says('maxValue', most)] : [])];
+}
+
 // The second argument (`{ profile }`) is the shared helper signature; this contract applies the same rules to every spec profile.
 function validateSchemaFeatures(spec) {
   const errors = [];
@@ -282,7 +293,9 @@ function validateSchemaFeatures(spec) {
     const at = `entities[${i}] (${e.schemaName})`;
     validateEntityFlags(e, at, errors);
     (Array.isArray(e.columns) ? e.columns : []).forEach((c, j) => {
-      if (isPlainObject(c)) validateColumnFeatures(e, c, `${at}.columns[${j}] (${c.schemaName})`, errors);
+      if (!isPlainObject(c)) return;
+      validateColumnFeatures(e, c, `${at}.columns[${j}] (${c.schemaName})`, errors);
+      warnings.push(...limitWarnings(c, `${at}.columns[${j}] (${c.schemaName})`));
     });
   });
   (Array.isArray(spec.globalChoices) ? spec.globalChoices : []).forEach((g, i) => {
