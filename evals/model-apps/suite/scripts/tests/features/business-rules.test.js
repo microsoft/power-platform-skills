@@ -469,7 +469,7 @@ function ruleSpec(status) {
 }
 const baseReader = (workflows) => ({
   findTable: async () => ({ logicalName: 'new_ticket' }),
-  findColumns: async () => [{ logicalName: 'new_status' }, { logicalName: 'new_notes' }, { logicalName: 'new_owner' }],
+  findColumns: async () => [{ logicalName: 'new_status', attributeType: 'Picklist' }, { logicalName: 'new_notes', attributeType: 'Memo' }, { logicalName: 'new_owner', attributeType: 'String' }],
   queryRecords: async (entity) => (entity === 'workflow' ? workflows : []),
   sitemapXml: async () => '',
 });
@@ -786,7 +786,7 @@ test('a rule with an activated copy present is NOT reported as duplicated', asyn
   }]);
   const read = {
     findTable: async () => ({ logicalName: 'new_ticket' }),
-    findColumns: async () => [{ logicalName: 'new_status' }, { logicalName: 'new_notes' }, { logicalName: 'new_owner' }],
+    findColumns: async () => [{ logicalName: 'new_status', attributeType: 'Picklist' }, { logicalName: 'new_notes', attributeType: 'Memo' }, { logicalName: 'new_owner', attributeType: 'String' }],
     queryRecords: async (entity, opts) => {
       if (entity !== 'workflow') return [];
       assert.match(String(opts.filter), /type eq 1/, 'verify must ask the server for definitions only');

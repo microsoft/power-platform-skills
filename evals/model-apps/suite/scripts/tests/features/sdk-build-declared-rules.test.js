@@ -544,7 +544,7 @@ async function verifyReader(wire) {
     idReads,
     read: {
       findTable: async () => ({ logicalName: 'new_ticket' }),
-      findColumns: async () => ['new_subject', 'new_status', 'new_notes', 'new_owner'],
+      findColumns: async () => [['new_subject', 'String'], ['new_status', 'Picklist'], ['new_notes', 'Memo'], ['new_owner', 'String']].map(([logicalName, attributeType]) => ({ logicalName, attributeType })), // the types too, as the real reader
       // The bound-id read verify makes of a group it does not hold as declared, and of a declared rule's presence and state:
       // workflow by workflowid, answered from the wire.
       queryRecords: async (table, o) => {
