@@ -7,7 +7,6 @@ const { runEnded } = require('../../features/tables/unkeyed-sample-rows.js');
 const { businessRuleFilter } = require('../../features/process-flows/business-rule-filter.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { familiesOf } = require('../../support/sdk-families.js');
-const { releaseRuleCreate } = require('./workflow-row-gone.js');
 
 const UNREAD_TYPES = 'what its columns hold in the environment could not be read';
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
@@ -56,7 +55,7 @@ function createRuleValueSteps({ spec, provision, warn = () => {}, result, runner
    */
   async function planAnew(rule, pending, store) {
     const left = newRuleProblems(rule, await valuesOf(rule));
-    const kept = left ? '' : await releaseRuleCreate({ store, client, attempt: pending, rule });
+    const kept = left ? '' : await require('./refused-creates.js').letGoOfCreate({ store, client, attempt: pending });
     if (!left && !kept) return '';
     const why = left ? left.why : `an earlier build prepared it with values of another type than its columns hold, and that could not be taken back now (${kept})`;
     leftOut(rule, `${why}. ${left ? left.advice : 'Run the build again'}`);

@@ -12,11 +12,13 @@
 // A row that is there, and any other answer, keep the attempt and today's stop. So does a lost answer, which is not read at all.
 //
 // A build never removes a local draft. Where one is left at the id (dashboards, views, charts), the maker is told its one file: once it is deleted, the same
-// command goes on. Loaded only for a build whose store holds such an attempt.
+// command goes on. Loaded only for a build whose store holds such an attempt, or a rule whose recorded create has other values than this version sends
+// (business-rule-values.js planAnew), which is let go in the same way (letGoOfCreate).
 const { odataLit } = require('../../contract/odata.js');
 const { canonicalJson } = require('../../contract/declared-reconcile.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
 const { refusal } = require('../../transport/retry-policy.js');
+const { runEnded } = require('../../features/tables/unkeyed-sample-rows.js');
 
 const ROW_MISSING = '0x80040217'; // "<table> With Id = <id> Does Not Exist"
 // An empty list says nothing else of itself: no error and no link to a next page, whatever they hold, no more rows and no count of any.
@@ -43,24 +45,45 @@ function namedBy(attempt) {
   return { table, name: d.name || (attempt.family === 'view' || attempt.family === 'chart' ? inKey : null) };
 }
 
-// Whether a fresh read shows nothing of the create `attempt`: every answer must say so itself. A 404 of a proxy carries no Dataverse code, and a list that
-// says more rows exist, or has an error beside it, is not an empty one.
-async function nothingThere(client, attempt) {
+/**
+ * Ask whether nothing of the create `attempt` is in the environment, by fresh reads, so that it may be let go. Every answer must say so itself: a 404 of a
+ * proxy carries no Dataverse code, and a list that says more rows exist, or has an error beside it, is not an empty one. The record is observed before the
+ * reads, so that the store refuses to let go of one that another run changed meanwhile (managed-bindings.js releaseAbsentCreate).
+ *   GET /workflows(<id>)?$select=workflowid              404 { "error": { "code": "0x80040217" } }
+ *   GET /workflows?$select=workflowid&$filter=<name>     200 { "value": [] }, and no sign of another page
+ * Answers { observation }, or { kept: <why> }.
+ */
+async function absentCreate({ store, client, attempt }) {
   const kind = KINDS[attempt.family];
   const { name, table } = namedBy(attempt);
-  const get = async (path) => { try { return await client.get(path, { headers: { Consistency: 'Strong' } }); } catch { return null; } };
+  const get = (path) => client.get(path, { headers: { Consistency: 'Strong' } });
   const unpublished = (one) => `/Microsoft.Dynamics.CRM.RetrieveUnpublished${one ? '' : 'Multiple'}()`;
-  for (const layer of kind.layered ? [unpublished(true), ''] : ['']) {
-    const res = await get(`/${kind.set}(${attempt.root.id})${layer}?$select=${kind.id}`);
-    const error = res && res.status === 404 && res.body && (res.body.error || res.body.Error);
-    if (!error || typeof error.code !== 'string' || lc(error.code) !== ROW_MISSING) return false;
+  try {
+    const { observation } = store.observeRetirement({ family: attempt.family, key: attempt.key });
+    for (const layer of kind.layered ? [unpublished(true), ''] : ['']) {
+      const res = await get(`/${kind.set}(${attempt.root.id})${layer}?$select=${kind.id}`);
+      const error = res.status === 404 && res.body && (res.body.error || res.body.Error);
+      if (!error || typeof error.code !== 'string' || lc(error.code) !== ROW_MISSING) return { kept: res.status === 200 ? 'its row is there' : `its row could not be read (HTTP ${res.status})` };
+    }
+    const filter = kind.byName(name, table);
+    for (const layer of filter ? (kind.layered ? [unpublished(false), ''] : ['']) : []) {
+      const { status, body } = await get(`/${kind.set}${layer}?$select=${kind.id}&$filter=${encodeURIComponent(filter)}`);
+      if (status === 200 && body && Array.isArray(body.value) && body.value.length) return { kept: `a ${kind.noun} of its name is there` };
+      if (status !== 200 || !isEmptyPage(body)) return { kept: `its name could not be looked up (HTTP ${status})` };
+    }
+    return { observation };
+  } catch (err) {
+    if (runEnded(err)) throw err;
+    return { kept: `${(err && err.code) || 'error'}: ${(err && err.message) || String(err)}` };
   }
-  const filter = kind.byName(name, table);
-  for (const layer of filter ? (kind.layered ? [unpublished(false), ''] : ['']) : []) {
-    const res = await get(`/${kind.set}${layer}?$select=${kind.id}&$filter=${encodeURIComponent(filter)}`);
-    if (!res || res.status !== 200 || !isEmptyPage(res.body)) return false;
-  }
-  return true;
+}
+
+/** Let go of one such create, so that its entry is planned anew under the same id. Answers '', or why it is kept. */
+async function letGoOfCreate({ store, client, attempt }) {
+  const { observation, kept } = await absentCreate({ store, client, attempt });
+  if (kept) return kept;
+  try { store.releaseAbsentCreate({ token: attempt.token, observation }); } catch (err) { return `${(err && err.code) || 'error'}: ${(err && err.message) || String(err)}`; }
+  return '';
 }
 
 // The entry of today's spec that declares the attempt, or undefined; and `other`, the other entry that makes a rule or flow of its name on its table, if any:
@@ -104,7 +127,7 @@ async function releaseRefusedCreates(run, refused) {
   const advice = new Map();
   run.refusedDraft = (family, key) => advice.get(`${family}\0${key}`) || null;
   for (const { attempt, exact } of refused.filter((x) => KINDS[x.attempt.family])) {
-    const { family, key, token, root } = attempt;
+    const { family, key, root } = attempt;
     const { noun, drafts } = KINDS[family];
     // The maker's copy of a refused dashboard create is taken up again as it is while its entry is unchanged (dashboard-create-reopen.js).
     const { entry, other } = entryOf(spec, attempt);
@@ -118,7 +141,8 @@ async function releaseRefusedCreates(run, refused) {
     }
     if (family === 'dashboard' && unchangedDashboard(entry, attempt)) continue;
     if (entry && rateLimitedView(run.ports.stores.refusedViewCreates, store, attempt)) continue;
-    if (!client || !(await nothingThere(client, attempt))) continue;
+    const absent = client ? await absentCreate({ store, client, attempt }) : { kept: 'no client' };
+    if (absent.kept) continue;
     const local = drafts ? await require('../../managed/creates-local.js').readLocalCreateState(provision, family, root.id).catch(() => ({ state: 'unreadable' })) : { state: 'fresh' };
     // The workspace's index still lists a draft whose file the maker deleted, as a copy without edits: nothing is left in it to keep.
     const clean = local.state === 'fresh' || (local.state === 'synced' && !local.dirty);
@@ -131,11 +155,11 @@ async function releaseRefusedCreates(run, refused) {
       advice.set(`${family}\0${key}`, message);
       continue;
     }
-    store.releaseRefusedCreate({ token });
+    store.releaseAbsentCreate({ token: attempt.token, observation: absent.observation });
     if (!entry && typeof opts.warn === 'function') {
       opts.warn(`${was}. The spec no longer has it, so nothing more is done for it${clean ? '' : `; its local draft stays in ${file}: delete that file before you declare it again`}.`);
     }
   }
 }
 
-module.exports = { releaseRefusedCreates };
+module.exports = { releaseRefusedCreates, letGoOfCreate };

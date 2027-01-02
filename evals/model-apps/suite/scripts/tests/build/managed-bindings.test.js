@@ -2509,10 +2509,12 @@ test('only the attempt of a create that the service refused is released, with it
   };
   // A workflow's table publish is counted in the same window, after its refused create.
   for (const { store, token, family, key } of [sent('a form'), sent('a form sent twice, refused twice', { counts: [2, 2] }), sent('a rule', { family: 'rule' }), sent('a rule and its publish', { family: 'rule', counts: [2, 1] }), sent('a rule and its publish, both refused', { family: 'rule', counts: [2, 2] }), sent('a rule an older version left', { family: 'rule', counts: [6, 1] })]) {
-    store.releaseRefusedCreate({ token });
+    const { observation } = store.observeRetirement({ family, key });
+    assert.equal(codeOf(() => store.releaseAbsentCreate({ token, observation: 'another' })), CODES.conflict, 'changed since it was looked at');
+    store.releaseAbsentCreate({ token, observation });
     assert.equal(store.readGroup(family, key).pending, null);
     assert.deepEqual(JSON.parse(fileText(store)).workflowEffects, [], 'its effects go with it');
-    assert.equal(codeOf(() => store.releaseRefusedCreate({ token })), CODES.conflict, 'once');
+    assert.equal(codeOf(() => store.releaseAbsentCreate({ token, observation })), CODES.conflict, 'once');
   }
   for (const { name, store, token } of [
     sent('no answer at all', { counts: [1, 0] }),
@@ -2523,7 +2525,7 @@ test('only the attempt of a create that the service refused is released, with it
     sent('an acknowledged create', { acknowledged: true }),
   ]) {
     const before = fileText(store);
-    assert.equal(codeOf(() => store.releaseRefusedCreate({ token })), CODES.pending, name);
+    assert.equal(codeOf(() => store.releaseAbsentCreate({ token })), CODES.pending, name);
     assert.equal(fileText(store), before, name);
   }
   // What a build asks: which there are, and whether the record itself says that the create is what was refused.
@@ -2539,5 +2541,5 @@ test('only the attempt of a create that the service refused is released, with it
   const { createRefused } = require('../../../../../../plugins/model-apps/engine/managed/binding-facts.js');
   const { attempts, workflowEffects } = store.snapshot().envelope;
   assert.equal(createRefused(attempts.find((x) => x.token === token), workflowEffects), null, 'a build passes it by before it reads anything');
-  assert.equal(codeOf(() => store.releaseRefusedCreate({ token })), CODES.pending);
+  assert.equal(codeOf(() => store.releaseAbsentCreate({ token })), CODES.pending);
 });

@@ -125,8 +125,14 @@ for (const [route, run] of Object.entries(ROUTES)) {
       ['its name cannot be looked up', (e) => strong(e) && /^workflows$/.test(e.path), { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } }],
       ['only a part of the names is answered', (e) => strong(e) && /^workflows$/.test(e.path), { statusCode: 200, body: { value: [], '@odata.nextLink': 'https://contoso.crm.dynamics.com/next' } }],
     ]) {
+      // A build looks twice: before it writes anything (refused-creates.js), and at the rule itself. Once is not enough to leave it out.
+      const healed = await before([wrong, healthy], [creating, CANNOT_HOST]);
+      healed.wire.script(match, answer);
+      green(await run(specWith([wrong, healthy]), healed));
+      assert.deepEqual(states(healed.wire), { 'Typed wrong': 1, Healthy: 1 }, `${what}, once`);
       const { wire, dir } = await before([wrong, healthy], [creating, CANNOT_HOST]);
       const [attempt] = storeOf(dir).attempts;
+      wire.script(match, answer);
       wire.script(match, answer);
       const b = green(await run(specWith([wrong, healthy]), { wire, dir }));
       assert.deepEqual(states(wire), { Healthy: 1 }, what);

@@ -702,7 +702,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   ends green, in the build's own verify too; the next build looks again. Whether a rule may be
   on is asked before its attempt is claimed (`activationPending`): an attempt that is claimed or sends something and is not committed keeps its send window open, and on the command line's route every later
   send of the run is then refused, the next rule's create included. For the same reason a create an earlier version prepared with values of another type, and that was refused, is not sent as it was
-  recorded: while the rule is still declared under its key, the store lets go of it once fresh reads show neither its id nor its name (`workflow-row-gone.js` releaseRuleCreate, `releaseAbsentCreate`), and the same build
+  recorded: while the rule is still declared under its key, the store lets go of it once fresh reads show neither its id nor its name (`refused-creates.js` letGoOfCreate, `releaseAbsentCreate`), and the same build
   plans the rule anew UNDER THE SAME ID, or leaves it out. What the send window counts is not asked, since an earlier version left it open and it counted the later sends of that run. An earlier create that arrives after
   all meets that id and can make no second rule: its row is read, stays off when its values are wrong, and the build that met it in the act stops once. A create whose answer was lost is never let go of.
   `business-rule-recorded-creates.test.js`, with a store released 2.32.0 left, holds both routes to it, each beside a healthy rule.
@@ -3592,7 +3592,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
 - **A declared create that Dataverse refused** (all six kinds: rule, process flow, form, dashboard, view, chart;
   `engine/build/writer/refused-creates.js`, loaded only when the store holds an attempt with an answered
   refusal): its attempt used to stop every later build, whatever the maker did with the entry. Now the next
-  build, before it writes anything, lets go of it (`releaseRefusedCreate`) when BOTH hold: the store says that
+  build, before it writes anything, lets go of it (`releaseAbsentCreate`) when BOTH hold: the store says that
   the create was answered with the service's own refusal (`createRefused` in
   `managed/binding-facts.js`; a lost answer, a 5xx or a proxy's answer never counts), and fresh reads with
   `Consistency: Strong` show nothing of it, by its id in every layer (404 `0x80040217`) and by its name (one

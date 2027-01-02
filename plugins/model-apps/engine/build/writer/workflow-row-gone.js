@@ -1,9 +1,6 @@
 'use strict';
-// A declared workflow (a business rule or a process flow) whose row is not in the environment, and what the binding store still holds of it. Shared by the
-// sweep of declarations that left the spec (run-artifacts.js) and by a rule whose recorded create is not sent any more (business-rule-values.js).
-const { businessRuleFilter } = require('../../features/process-flows/business-rule-filter.js');
-const { goesOn, runEnded } = require('../../features/tables/unkeyed-sample-rows.js');
-const { odataGuid } = require('../../contract/odata-guid.js');
+// A declared workflow (a business rule or a process flow) whose row is not in the environment, and what the binding store still holds of it. For
+// the sweep of declarations that left the spec (run-artifacts.js).
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 // One workflow row read by its EXACT id, through the plugin's client (the one every state change of a declared workflow goes through):
 //   GET <envUrl>/api/data/v9.2/workflows(<id>)?$select=workflowid
@@ -64,29 +61,4 @@ async function retireGoneWorkflow({ store, provision, env, family, key, generati
   return { retired: true };
 }
 
-/**
- * Let go of the recorded create of a rule that is still declared, so that it is planned anew under the same id (managed-bindings.js releaseAbsentCreate):
- * only when fresh reads show neither a row of its id nor one of its name. Answers '', or why the attempt is kept.
- *   GET /workflows(<id>)?$select=workflowid              404 { "error": { "code": "0x80040217" } }
- *   GET /workflows?$select=workflowid&$filter=<name>     200 { "value": [] }, and no sign of another page
- */
-async function releaseRuleCreate({ store, client, attempt, rule }) {
-  const get = (path) => client.get(path, { headers: { Consistency: 'Strong' } });
-  try {
-    const { observation } = store.observeRetirement({ family: attempt.family, key: attempt.key });
-    const byId = await get(`/workflows(${odataGuid(attempt.root.id)})?$select=workflowid`);
-    const error = byId.status === 404 && byId.body && byId.body.error;
-    if (!error || error.code !== '0x80040217') return byId.status === 200 ? 'its row is there' : `its row could not be read (HTTP ${byId.status})`;
-    const byName = await get(`/workflows?$select=workflowid&$filter=${encodeURIComponent(businessRuleFilter(rule.name, String(rule.entity).toLowerCase()))}`);
-    const { value, ...rest } = (byName.status === 200 && byName.body) || {};
-    if (!Array.isArray(value) || goesOn(rest)) return `its name could not be looked up (HTTP ${byName.status})`;
-    if (value.length) return 'a rule of its name is there';
-    store.releaseAbsentCreate({ token: attempt.token, observation });
-    return '';
-  } catch (err) {
-    if (runEnded(err)) throw err;
-    return `${(err && err.code) || 'error'}: ${(err && err.message) || String(err)}`;
-  }
-}
-
-module.exports = { retireGoneWorkflow, releaseRuleCreate };
+module.exports = { retireGoneWorkflow };

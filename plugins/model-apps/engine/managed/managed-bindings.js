@@ -2506,31 +2506,16 @@ function createManagedBindings(port) {
         return { retired: true, effects: removed };
       },
       /**
-       * Let go of the attempt `token`, a create of a new rule or flow whose own effect says it never started (resumableCreate), after the caller's fresh reads
-       * showed no row of its id and none of its name (build/writer/workflow-row-gone.js). What its send window counts is not asked: an earlier version left the
-       * window of a refused create open, and it counted every later send of that run. The key keeps its create id, unlike a retirement (retireAbsentGroup): the
-       * same declaration is created anew under it, so a create still on its way could only meet that id, never make a second row. `observation` is
-       * observeRetirement's, taken before those reads. One write removes the attempt and the effects it owns; then its own hold ends.
+       * Let go of the attempt `token`, a create the service refused (createRefused) or, of a rule or flow, one that never started (resumableCreate), after fresh reads
+       * showed nothing of it (build/writer/refused-creates.js); `observation` is observeRetirement's, taken before them. Its key keeps its create id, unlike a
+       * retirement: the entry is made anew under it, so a create still on its way never makes a second row. Then its hold ends.
        */
       releaseAbsentCreate({ token, observation } = {}) {
         mutate((env, disk) => {
           const a = requireAttempt(env, disk, token);
           const g = env.groups.find((x) => x.family === a.family && x.key === a.key);
-          if (!WORKFLOW_FAMILIES.has(a.family) || !resumableCreate(g, a, env.workflowEffects)) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt is no create that never started; it is recovered, never released`);
+          if (g || !(createRefused(a, env.workflowEffects) || (WORKFLOW_FAMILIES.has(a.family) && resumableCreate(g, a, env.workflowEffects)))) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt is no create the service refused or never got; it is recovered, never released`);
           if (retirementObservation(env, a.family, a.key) !== observation) throw storeError(CODES.conflict, `the managed ${a.family} "${a.key}" changed since it was observed; it is not released`);
-          env.attempts = env.attempts.filter((x) => x !== a);
-          env.workflowEffects = env.workflowEffects.filter((e) => e.attemptToken !== a.token);
-        });
-        if (barrier) barrier.release(token);
-      },
-      /**
-       * Let go of the attempt `token`, a create the service refused (createRefused), after the caller's fresh read showed nothing of it (build/writer/refused-creates.js):
-       * the attempt and its effects, in one write under the lease. Its key keeps its create id, so the corrected entry is made there. Then its hold ends.
-       */
-      releaseRefusedCreate({ token } = {}) {
-        mutate((env, disk) => {
-          const a = requireAttempt(env, disk, token);
-          if (!createRefused(a, env.workflowEffects) || env.groups.some((x) => x.family === a.family && x.key === a.key)) throw storeError(CODES.pending, `the managed ${a.family} "${a.key}" attempt is no create the service refused; it is recovered, never released`);
           env.attempts = env.attempts.filter((x) => x !== a);
           env.workflowEffects = env.workflowEffects.filter((e) => e.attemptToken !== a.token);
         });

@@ -445,7 +445,7 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // a lazy edge there - no stable-identity module.
 // 818 with engine/build/writer/refused-creates.js, which lets go of a create Dataverse refused in an earlier build: a lazy edge, taken only when the store
 // holds such an attempt - no stable-identity module.
-const TODAYS_ROUTE = { modules: 818, sha256: 'x' };
+const TODAYS_ROUTE = { modules: 818, sha256: 'ca427cd236f206fa4afe798e1ff3d0447aa97853140a37c46cc2da16bd11124d' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
