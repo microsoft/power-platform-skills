@@ -43,6 +43,12 @@ test('XML counts as what was sent in the spelling the service stores it in, and 
   assert.ok(isAsSent({ formxml: '<form><labels><label description="Kim\'s &amp; &lt;x&gt;" languagecode="1033" /></labels><data />text</form>' }, sent));
   for (const other of ['<form><labels><label description="Kims &amp; &lt;x&gt;" languagecode="1033" /></labels><data />text</form>', '<form><labels><label description="Kim\'s &amp; &lt;x&gt;" languagecode="1033" /></labels><data /> text</form>', '<form><labels><label languagecode="1033" description="Kim\'s &amp; &lt;x&gt;" /></labels><data />text</form>', null]) assert.ok(!isAsSent({ formxml: other }, sent), String(other));
   assert.ok(isAsSent({ formxml: '<a b="1 > 2"/><!-- "odd -->' }, { formxml: '<a b="1 > 2"/><!-- "odd -->' }));
+  // Where the text itself may be meant, nothing is taken for the same but the same.
+  for (const [sent, there] of [['<form><data><![CDATA[a&apos;b]]></data></form>', "<form><data><![CDATA[a'b]]></data></form>"], ['<form><data><![CDATA[a]]> <b/></data></form>', '<form><data><![CDATA[a]]><b/></data></form>'],
+    ['<form><data xml:space="preserve"> </data></form>', '<form><data xml:space="preserve" /></form>'], ["<form xml:space='preserve'><a/> <b/></form>", "<form xml:space='preserve'><a/><b/></form>"]]) {
+    assert.ok(!isAsSent({ formxml: there }, { formxml: sent }), sent);
+    assert.ok(isAsSent({ formxml: sent }, { formxml: sent }));
+  }
   assert.ok(!isAsSent({ name: "Kim's" }, { name: 'Kim&apos;s' }), 'a text is not XML');
 });
 

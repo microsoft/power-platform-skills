@@ -110,7 +110,7 @@ else, tracked or new, whatever this doc says.
 | `engine/teardown/` | 6 | 14 | ~3,800 |
 | `engine/verify/` | 6 | 27 | ~6,200 |
 | `engine/features/ai/` | 5 | 1 | ~80 |
-| `engine/features/app/` | 5 | 43 | ~12,300 |
+| `engine/features/app/` | 5 | 43 | ~12,400 |
 | `engine/features/charts/` | 5 | 3 | ~550 |
 | `engine/features/commands/` | 5 | 7 | ~2,200 |
 | `engine/features/configuration/` | 5 | 18 | ~11,900 |

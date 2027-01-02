@@ -12,9 +12,11 @@ const CONTENT = new Set(['layoutxml', 'formxml']);
 // The service does not store the XML of a form as it was sent (live-verified): &apos; comes back as ', white space between elements is dropped, and <x></x> becomes <x />.
 //   sent    <label description="Kim&apos;s" languagecode="1033"></label> <data />
 //   stored  <label description="Kim's" languagecode="1033" /><data />
+// An XML that says its white space counts, or holds a text as it stands, is not touched: taken for the same wrongly, it would clear somebody's change.
+const AS_IT_IS = /<!\[CDATA\[|\bxml:space\b/i;
 const PART = /<(?:"[^"]*"|'[^']*'|[^<>"'])*>|[^<]+/g;
 function asStored(xml) {
-  const parts = xml.match(PART) || [];
+  const parts = AS_IT_IS.test(xml) ? [] : xml.match(PART) || [];
   if (parts.join('') !== xml) return xml; // not read: compared as it is
   const out = [];
   for (const part of parts) {

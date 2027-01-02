@@ -1058,12 +1058,13 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   - **A form is not judged by its parts.** Nearly every real form has tabs, sections or cells that nothing tells apart, and a mistake there undoes or publishes somebody's work without a
     word. With a record waiting, a build goes on unasked only when the WHOLE form there (canonical JSON, nothing left out) is the one the earlier save had read or the edited one, or the saved row is, in every
     column, what that save sent (`isExact`: the save arrived and its answer was lost; the version of the row and of the copy must be the same). Dataverse stores a form's XML in another spelling than it was
-    sent: white space between elements is dropped, `<x></x>` becomes `<x />`, `&apos;` comes back as `'` (live-verified). So XML is compared as it is stored (`saved-row.js` `isSame`), never as text. In every other case it asks once, also where
+    sent: white space between elements is dropped, `<x></x>` becomes `<x />`, `&apos;` comes back as `'` (live-verified). So XML is compared as it is stored (`saved-row.js` `isSame`), never as text; one with CDATA or `xml:space` as it stands, for taken for the same wrongly it would clear a real conflict. In every other case it asks once, also where
     nothing would be undone and where the build has nothing to save: a build PUBLISHES the form, and the stop says so. The parts are told apart for the words only
     (`save-conflict-form.js`), and whatever it has no name for is listed by its place, so a stop never has an empty list. Do not let that file decide anything.
     Every sentence of the stop is a promise that the approved build has to keep. So a part is told by its id and not by its label (somebody may have renamed the tab around it), "keeps it so" is said only
-    where the copy to be saved has the very same change, what a later save of the run may still write (events, pages) is said as that, and a change the unconfirmed edit has as well is not laid to anybody
-    else. The test compares each sentence with the body that is sent.
+    where the copy to be saved has the very same change, a field that is in another section now is moved and not taken out, of a list whose entries nothing tells apart nothing is promised once the
+    build changes it ("this build may change it"), what a later save of the run may still write (events, pages) is said as that, and a change the unconfirmed edit has as well is not laid to anybody
+    else. One test compares each sentence with the body that is sent, another 3000 made up changes with the form that is saved.
   - The approval of a form or a view is bound to the environment, the version there, the complete base, unsaved copy and server state, and the complete definition in the spec (never to what this
     run would save: the ids in it are drawn anew). Another spec is another approval. A form is checked once, before the first of its up to four saves (layout, events, quick views,
     pages: `checkForm`), and has then passed for the run; a record another build adds meanwhile is checked at the next save.
@@ -1074,7 +1075,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     (`apply-body.js`) withholds the table on the barrier and names it (`halt-debts.js` `holdWaitingTables`), also where an earlier, retried attempt owes it. Never sooner: the barrier
     outlives an attempt, and the next one may settle it. A publish of the table before the build has come to that view or form (without `--publish` a view, a chart and the default views each publish
     their table at once) is held back in ONE place, whoever asks for it: `createTablePublication` `one` and `managed`, by `waits` (`isPending`). A later publish then covers it, and what none
-    covered goes out at the end of the views and of the forms (`sendHeldBack`). One this attempt has checked counts as settled. A build that was ended leaves an edited copy and no record, so a build without
+    covered goes out at the end of the views and of the forms (`sendHeldBack`). Which table waits is decided by the table alone, never by the name of the form or the view: the service finds those in any spelling. One this attempt has checked counts as settled. A build that was ended leaves an edited copy and no record, so a build without
     the publish phase looks for such copies as it starts (`unsaved`). Add no publish of a table that goes around it.
   - Nothing of this takes a turn in an ordinary build: `opens`, `waits`, `checkForm` and `endForm` answer at once, without a promise. One more `await` there changes the order in which
     forms that are built side by side send their requests (the replay tests see it).

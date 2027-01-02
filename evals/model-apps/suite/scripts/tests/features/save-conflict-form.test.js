@@ -56,6 +56,43 @@ test('what the edit that was not confirmed has as well is said so, and is nobody
     { line: 'the field street in the section "Main": added there, this build keeps it so', own: false, kept: true }]);
 });
 
+test('of entries that nothing tells apart nothing is promised once the build changes that list, and they are said with their place', () => {
+  const blank = (label) => ({ id: '', control: null, label, bag: { a: [], c: [] } });
+  const [A, B, C] = ['A', 'B', 'C'].map(blank);
+  const of = (...cells) => form([section('s1', 'Main', row(...cells))]);
+  const lines = said(of(A, B), of(B, A), of(B, C, A));
+  assert.equal(lines.length, 2);
+  for (const [i, line] of lines.entries()) { assert.match(line, new RegExp(`^the text "[AB]" \\(place ${i + 1}\\) in the section "Main": its label: changed there from "[AB]" to "[AB]", this build may change it$`)); assert.doesNotMatch(line, /"C"/); }
+  // Left as it is there, it is promised; and another list is another matter.
+  for (const line of said(of(A, B), of(B, A), of(B, A))) assert.match(line, /this build keeps it so$/);
+  const two = (cells, label) => { const copy = of(...cells); copy.tabs[0].label = label; return copy; };
+  for (const line of said(two([A, B], 'General'), two([B, A], 'General'), two([B, A], 'Ours'))) assert.match(line, /this build keeps it so$/);
+  // Three to two: the build takes one out of a list that had grown.
+  for (const line of said(of(A, A), of(A, A, B), of(A, B))) assert.match(line, /this build may change it$/);
+});
+
+test('a field that is in another section now is said as moved, with both ends, and so is what the build makes of it', () => {
+  const [name, budget] = [field('1', 'name'), field('2', 'budget')];
+  const two = (first, second, third) => form([section('s1', 'Main', ...first), section('s2', 'More', ...second), ...(third ? [section('s3', 'Last', ...third)] : [])]);
+  const before = two([row(name), row(budget)], [row(field('3', 'phone'))], []);
+  const there = two([row(name)], [row(field('3', 'phone')), row(budget)], []);
+  const moved = 'the field budget: moved there from the section "Main" to the section "More", ';
+  assert.deepEqual(said(before, there, there), [`${moved}this build keeps it so`]);
+  assert.deepEqual(said(before, there, before), [`${moved}this build would move it back`]);
+  // Put back as the spec has it, under an id drawn anew.
+  assert.deepEqual(said(before, there, two([row(name), row(added('budget'))], [row(field('3', 'phone'))], [])), [`${moved}this build would move it back`]);
+  assert.deepEqual(said(before, there, two([row(name)], [row(field('3', 'phone'))], [row(budget)])), [`${moved}this build would move it to the section "Last"`]);
+  assert.deepEqual(said(before, there, two([row(name)], [row(field('3', 'phone'))], [])), [`${moved}this build would take it out`]);
+  assert.deepEqual(said(before, two([row(name)], [row(field('3', 'phone')), row(field('2', 'budget', { label: 'Theirs' }))], []), before), ['the field budget: moved there from the section "Main" to the section "More" and changed (the field budget: its control.label from "budget" to "Theirs"), this build would move it back']);
+  // One that was put in there, which the build puts where the spec has it, is not taken out.
+  assert.deepEqual(said(two([row(name)], [], []), two([row(name)], [row(budget)], []), two([row(name), row(budget)], [], [])), ['the field budget in the section "More": added there, this build would move it to the section "Main"']);
+  // And one that was taken out there and that the build puts into another section.
+  assert.deepEqual(said(before, two([row(name)], [row(field('3', 'phone'))], []), two([row(name)], [row(field('3', 'phone')), row(added('budget'))], [])), ['the field budget in the section "Main": taken out there, this build would put it into the section "More"']);
+  // The edit that was not confirmed had moved it: nobody else's.
+  assert.equal(changedThere(before, there, there, there)[0].own, true);
+  assert.deepEqual(leftOfEdit(before, there, before, before), ['the field budget: moved from the section "Main" to the section "More" in the edit that was not saved']);
+});
+
 test('no promise of a part the copy does not have as it is there', () => {
   // Nothing tells these cells apart, and the build puts one before them.
   const blank = (label) => ({ id: '', control: null, label, bag: { a: [], c: [] } });
@@ -76,6 +113,45 @@ test('of the edit that was not saved only what nobody has is listed, whatever id
   assert.deepEqual(leftOfEdit(BASE, edit, BASE, now), ['the field street in the section "Main": added in the edit that was not saved']);
   assert.deepEqual(leftOfEdit(BASE, { ...BASE, description: 'Ours.' }, BASE, BASE), ['the form: its description: "Ours." in the edit that was not saved (before: nothing)']);
   assert.deepEqual(leftOfEdit(BASE, edit, edit, BASE), []);
+});
+
+test('whatever somebody and the build do with the fields of three sections, each sentence is what the saved form then has', () => {
+  let seed = 11;
+  const draw = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+  const [names, sections] = [['name', 'budget', 'phone', 'city', 'street'], ['Main', 'More', 'Last', null]];
+  // Where each field is, and its label.
+  const next = (state) => Object.fromEntries(names.map((name) => { const [at, label] = state[name]; return [name, [draw(3) ? at : sections[draw(4)], draw(4) ? label : `L${draw(3)}`]]; }));
+  // A section with nothing in it is not there at all, in one half of the cases.
+  const rowsOf = (cells, pairs) => (pairs ? cells.flatMap((cell, n) => (n % 2 ? [] : [row(...cells.slice(n, n + 2))])) : cells.map((cell) => row(cell)));
+  const shape = (state, ids, bare, pairs) => form(sections.slice(0, 3).filter((title) => !bare || names.some((name) => state[name][0] === title)).map((title) => section(title, title, ...rowsOf(names.filter((name) => state[name][0] === title).map((name) => field(ids(name), name, { label: state[name][1] })), pairs))));
+  let [said, unknown] = [0, 0];
+  for (let i = 0; i < 3000; i++) {
+    const before = Object.fromEntries(names.map((name) => [name, [sections[draw(4)], name]]));
+    const there = next(before);
+    const wanted = next(there);
+    // A field the build puts in again has an id drawn anew.
+    const [base, server, saving] = [[before, String], [there, String], [wanted, (name) => (there[name][0] ? name : `drawn-${name}`)]].map(([state, ids]) => shape(state, ids, i % 2 === 1, i % 4 > 1));
+    const lines = changedThere(base, base, server, saving);
+    for (const name of names) {
+      const mine = lines.filter(({ line }) => line.startsWith(`the field ${name}`)).map(({ line }) => line);
+      const [[was], [is, label], [then, saved]] = [before[name], there[name], wanted[name]];
+      if (was && is && was !== is) assert.equal(mine.length, 1, `case ${i} ${name}: ${mine.join(' | ')}`);
+      for (const line of mine) {
+        said += 1;
+        const promise = line.slice(line.lastIndexOf(', this build ') + 2);
+        const text = `case ${i}: ${line} | there ${is} ${label}, saved ${then} ${saved}`;
+        const moved = /^this build would (?:move it to|put it into) the section "([^"]*)"$/.exec(promise);
+        if (promise === 'this build may change it') unknown += 1;
+        else if (promise === 'this build keeps it so') assert.deepEqual([then, saved], [is, label], text);
+        else if (promise === 'this build would take it out' || promise === 'this build puts it back if the spec has it') assert.equal(then, null, text);
+        else if (promise === 'this build would move it back' || promise === 'this build would save it again') assert.equal(then, was, text);
+        else if (moved) assert.equal(then, moved[1], text);
+        else if (/^this build would save "/.test(promise)) assert.deepEqual([then, `this build would save ${JSON.stringify(saved)}`], [is, promise], text);
+        else { assert.match(promise, /keeps it, but would change in it|this build keeps it/, text); assert.equal(then, is, text); }
+      }
+    }
+  }
+  assert.ok(said > 3000 && unknown < said / 5, `${unknown} of ${said} could not be told`);
 });
 
 test('two states that are not the same always give a difference, and two that are give none', () => {
@@ -99,7 +175,7 @@ test('two states that are not the same always give a difference, and two that ar
     for (const [a, b] of [[start, copy], [copy, start]]) {
       const found = differences(a, b);
       assert.equal(found.length === 0, same, `case ${i}`);
-      assert.equal(said(a, b, a).length, found.length);
+      assert.equal(said(a, b, a).length > 0, !same);
       for (const one of found) assert.ok(one.what && !/undefined/.test(one.what), one.what);
     }
   }

@@ -162,6 +162,22 @@ test('without the publish phase nobody publishes the table of a form that waits 
   assert.deepEqual([at.view().description, at.org.unpublished(), at.records()], ['Ours.', [], []]);
 });
 
+test('the same where the spec spells the form and the view in other letters, which the service does not tell apart', async () => {
+  const at = await desk();
+  at.meet(BEFORE_SAVE, at.theirs.form(turned, { published: false }));
+  refused(await at.build(spec(WIDER), { publish: false }));
+  const next = spec({ ...WIDER, more: { name: 'LOAN DESK' }, view: { description: 'Ours.' } });
+  const from = at.org.requests.length;
+  const key = asks(at, await at.build(next, { publish: false }));
+  assert.deepEqual(at.org.requests.slice(from).filter((one) => /PublishXml/.test(one.path) && /cnf_loan/.test(JSON.stringify(one.body))), []);
+  assert.deepEqual([at.org.unpublished().filter(isForm).length, at.view().description], [1, 'Ours.']);
+  // A form that goes the other way is not built over it either.
+  assert.match((await at.build(spec({ ...WIDER, more: { name: 'LOAN DESK', reconcile: 'declared' } }), { publish: false })).message, /Take "reconcile": "declared" out of the/);
+  assert.equal(at.org.unpublished().filter(isForm).length, 1);
+  assert.equal(await at.build(next, { publish: false, authorizedOverwrite: [key] }), null);
+  assert.deepEqual([at.org.unpublished(), at.records()], [[], []]);
+});
+
 test('the same where a build was ended and the folder says nothing of it: the copy it had edited is enough', async () => {
   const at = await desk(spec({ defaults: true }));
   at.lose(FORM, at.theirs.form(turned, { published: false }));
@@ -226,6 +242,26 @@ test('every sentence of the stop is what the approved build then does, with anot
     for (const xml of [body, at.xml()]) assert.deepEqual(has(xml, 'description="Theirs"', 'description="General"', 'cnf_phone', 'celllabelposition="Left"', 'description="Extra"', 'description="Note to all"', 'cnf_branchid', 'cnf_budget'), [false, true, false, true, true, true, false, true]);
     assert.deepEqual([at.records(), at.org.unpublished()], [[], []]);
   }
+});
+
+test('a field another maker put into another section is said as moved, and the approved build does what the stop says', async () => {
+  const at = await desk();
+  const moved = ({ formxml }) => {
+    const row = /<row>(?:(?!<\/row>).)*datafieldname="cnf_note"(?:(?!<\/row>).)*<\/row>/.exec(formxml)[0];
+    return { formxml: formxml.replace(row, '').replace('</sections>', () => `<section name="theirs" id="{11111111-1111-4111-8111-111111111111}" showlabel="true" columns="1"><labels><label description="Extra" languagecode="1033" /></labels><rows>${row}</rows></section></sections>`) };
+  };
+  at.meet(FORM, at.theirs.form(moved));
+  refused(await at.build(spec(WIDER)));
+  const stop = await at.build(spec(WIDER));
+  const key = asks(at, stop, /\n {2}- the field cnf_note: moved there from the section "Main" to the section "Extra", this build would move it back/);
+  assert.doesNotMatch(stop.message, /cnf_note in the section/);
+  assert.equal(await at.build(spec(WIDER), { authorizedOverwrite: [key] }), null);
+  const main = /<section(?:(?!<\/section>).)*description="Main"(?:(?!<\/section>).)*<\/section>/.exec(at.xml())[0];
+  assert.deepEqual(has(main, 'datafieldname="cnf_note"', 'datafieldname="cnf_budget"'), [true, true]);
+  // The section is theirs, and as the list says: gone with what was in it, or there.
+  const line = stop.message.split('\n  - ').find((one) => one.startsWith('the section "Extra"'));
+  assert.ok(line, stop.message);
+  assert.equal(at.xml().includes('description="Extra"'), !/this build would take it out$/.test(line), line);
 });
 
 test('a table held for a form that is not there any more is published once the forms are done', async () => {

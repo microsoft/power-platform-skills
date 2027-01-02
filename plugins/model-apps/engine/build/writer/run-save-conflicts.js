@@ -11,6 +11,7 @@ const { mayHaveWritten } = require('../../support/push-facts.js');
 const REFUSED = 'VERSION_CONFLICT';
 const isRefused = (error) => !!error && error.code === REFUSED;
 const declaredWaits = (type, id, name) => new BuildHalt(`Take "reconcile": "declared" out of the ${type} "${name}" and run the same command again: that build settles the change of it (${id}) that an earlier save met, or shows it. Then put it back. The ${type} was not changed: one that is reconciled as declared cannot be checked against that change.`, { phase: `${type}s`, code: 'save-conflict', recoverable: true, retry: RETRY.NEVER });
+const sameName = (one, other) => String(one).trim().toLowerCase() === String(other).trim().toLowerCase();
 const isKept = (error, type) => !!error && error.code === 'LOCAL_EDITS_WOULD_BE_LOST' && error.type === type;
 
 function setupSaveConflicts(run) {
@@ -35,18 +36,23 @@ function setupSaveConflicts(run) {
   const passed = (run.owed && run.owed.passed) || new Set();
   const done = new Set();
   // A build that was ended, or an older one, left an edited copy and no record of it: what is there now may be somebody's. With the publish phase nothing of a table is published before the build
-  // has come to it. Without, a view publishes its table at once, so these copies are looked for first. One that cannot be read is the stop of the step that comes to it.
-  let left = [];
-  if (possible && !(opts.publish && (opts.phases || ['publish']).includes('publish'))) try {
-    left = port.unsaved(workspaceDir).map(({ type, id, copy }) => ({ type, id, about: { name: type === 'form' ? copy.name : undefined, table: String(copy.entityLogicalName || '').toLowerCase() } }));
-  } catch { /* see above */ }
+  // has come to it. Without, a view publishes its table at once, so these copies are looked for once, before this run edits the first. One that cannot be read is the stop of the step that comes to it.
+  let found = null;
+  const left = () => {
+    if (found) return found;
+    found = [];
+    if (possible && run.has && !(run.publish && run.has('publish'))) try {
+      found = port.unsaved(workspaceDir).map(({ type, id, copy }) => ({ type, id, about: { table: String(copy.entityLogicalName || '').toLowerCase() } }));
+    } catch { /* see above */ }
+    return found;
+  };
   // One guard per save, whose three calls do nothing until there is a conflict.
   const guardOf = (type, id, about) => {
     let guard = null;
     const open = () => guard || (guard = conflicts().guard(provision, type, id, about));
     return Object.freeze({
       isRefused: (error) => possible && isRefused(error),
-      check: async () => { if (any()) await open().check(); else if (!left.length) return; passed.add(String(id).toLowerCase()); },
+      check: async () => { if (any()) await open().check(); else if (!left().length) return; passed.add(String(id).toLowerCase()); },
       settled: (...words) => { if (guard) guard.settled(...words); },
       end: async () => { if (guard) await guard.end(); },
       unanswered: (row) => open().unanswered(row),
@@ -74,6 +80,7 @@ function setupSaveConflicts(run) {
   // A view or a form of the spec that exists. One guard for all its saves in the run. What an ordinary build asks of it is answered at once, with no promise:
   // one more turn here would change the order in which forms that are built side by side send their requests.
   const artifact = (type, id, def, definition) => {
+    left();
     const table = String(def.entityLogicalName || '').toLowerCase();
     const about = { name: def.name, table };
     const guard = guardOf(type, id, { key: `spec-${type}:${table}/${String(id).toLowerCase()}`, label: () => `The ${type} "${def.name}"`, about, definition: JSON.parse(JSON.stringify(definition)) });
@@ -111,10 +118,10 @@ function setupSaveConflicts(run) {
       },
     });
   };
-  // Whether a step of this build settles it: the spec has the form or the view, or the table of a default view.
-  const comesTo = (type, id, { table, name }) => (type === 'form'
-    ? (spec.forms || []).some((form) => String(form.entity).toLowerCase() === table && (form.name === name || String(form.formId || '').replace(/[{}]/g, '').toLowerCase() === String(id).toLowerCase()))
-    : name ? (spec.views || []).some((view) => String(view.entity).toLowerCase() === table && view.name === name) : [...(spec.entities || []).map((entity) => entity.schemaName), ...(spec.views || []).map((view) => view.entity)].some((one) => String(one).toLowerCase() === table));
+  // Whether a step of this build may settle it: by the table alone. The service finds a form and a view by its name in any spelling, so a name that differs here says nothing for
+  // certain, and the table waits until its views or its forms have been built (areDone).
+  const comesTo = (type, table) => (type === 'form' ? (spec.forms || []).map((form) => form.entity) : [...(spec.entities || []).map((entity) => entity.schemaName), ...(spec.views || []).map((view) => view.entity)])
+    .some((one) => String(one).toLowerCase() === table);
   const forms = new Map();
   const formOf = (id) => forms.get(String(id).toLowerCase());
 
@@ -133,8 +140,8 @@ function setupSaveConflicts(run) {
       return null;
     },
     /** Whether a view or a form of `table` that this build still comes to waits to be settled or asked about. What publishes the table after it then covers it, or the build stops before. */
-    isPending: (table) => (left.length > 0 || any()) && ['view', 'form'].some((type) => !done.has(type) && (opts.phases || [`${type}s`]).includes(`${type}s`)
-      && [...left.filter((one) => one.type === type), ...(any() ? conflicts().waiting(type) : [])].some(({ id, about }) => about.table === table && !passed.has(String(id).toLowerCase()) && comesTo(type, id, about))),
+    isPending: (table) => (left().length > 0 || any()) && ['view', 'form'].some((type) => !done.has(type) && (opts.phases || [`${type}s`]).includes(`${type}s`)
+      && [...left().filter((one) => one.type === type), ...(any() ? conflicts().waiting(type) : [])].some(({ id, about }) => about.table === table && !passed.has(String(id).toLowerCase()) && comesTo(type, table))),
     /** The views (the default ones too) or the forms of the spec have all been built: one that still waits is none of them any more. */
     areDone(type) { done.add(type); },
     failedForm: async (id, error) => (formOf(id) ? formOf(id).failed(error) : error),
@@ -143,7 +150,7 @@ function setupSaveConflicts(run) {
     /** A form with `reconcile: "declared"` goes another way too; its id is not known yet where this is asked. */
     refuseDeclaredForm(def, id) {
       const table = String(def.entityLogicalName || '').toLowerCase();
-      const one = any() && conflicts().waiting('form').find(({ id: at, about }) => (id ? at.toLowerCase() === String(id).replace(/[{}]/g, '').toLowerCase() : about.table === table && about.name === def.name));
+      const one = any() && conflicts().waiting('form').find(({ id: at, about }) => (id ? at.toLowerCase() === String(id).replace(/[{}]/g, '').toLowerCase() : about.table === table && sameName(about.name, def.name)));
       if (one) throw declaredWaits('form', one.id, def.name);
     },
     /** A view with `reconcile: "declared"` goes another way, where nothing checks it against a waiting conflict. */
@@ -166,7 +173,7 @@ function setupSaveConflicts(run) {
     /** The views of `table` the spec had once and a conflict is waiting for: no edit of this run goes over them. */
     heldViews: (table) => (any() ? conflicts().waiting('view').filter((one) => one.about.table === table && one.about.name).map((one) => one.id) : []),
     /** The default views of `table` a conflict is waiting for. Stops for one of them whose copy stands aside; where its table cannot be told, it may be one. */
-    waitingViews: (table) => (any() ? (conflicts().refuseDisplaced('view', undefined, (copy) => !copy || !copy.entityLogicalName || String(copy.entityLogicalName).toLowerCase() === table), conflicts()).waiting('view').filter((one) => one.about.table === table && !one.about.name).map((one) => one.id) : []),
+    waitingViews: (table) => (left(), any() ? (conflicts().refuseDisplaced('view', undefined, (copy) => !copy || !copy.entityLogicalName || String(copy.entityLogicalName).toLowerCase() === table), conflicts()).waiting('view').filter((one) => one.about.table === table && !one.about.name).map((one) => one.id) : []),
     /** Whether `error` is the SDK's refusal to replace a view's edited copy, and the copy was put aside. */
     takeView: async (error, table) => isKept(error, 'view') && (await take('view', error.id, { table })),
     takeViewCopy: (id, table) => take('view', id, { table }),

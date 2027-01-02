@@ -39,11 +39,16 @@ function named(entry) {
     const cells = one.cells.map(named);
     return { key: cells.length && cells[0].key ? `row ${cells[0].key}` : null, label: cells.map((cell) => cell.label).join(' beside ') || 'an empty row', row: cells.map((cell) => cell.key) };
   }
+  // A column has no name of its own: it is known by the sections in it, as a row is by its cells.
+  if (Array.isArray(one.sections)) {
+    const sections = one.sections.map(named);
+    return { key: sections.length && sections[0].key ? `column ${sections[0].key}` : null, label: sections.map((part) => part.label).join(' beside ') || 'an empty column', row: sections.map((part) => part.key), column: true };
+  }
   const label = 'rows' in one ? quoted('section', one) : 'columns' in one ? quoted('tab', one) : 'position' in one ? quoted('tile', one) : 'control' in one || 'colspan' in one ? cellLabel(one) : null;
   const key = one.id || (one.control && one.control.fieldName) || one.name;
   return { key: key ? String(key).toLowerCase() : null, label };
 }
-/** The names of two lists' entries; a row is the same one where a cell of it is. Null where an entry of either has none, or shares it. */
+/** The names of two lists' entries; a row is the same one where a cell of it is, and a column where a section is. Null where an entry of either has none, or shares it. */
 function namesOf(from, to) {
   const lists = [from, to].map((list) => list.map(named));
   for (const row of lists[1]) if (row.row) { const same = lists[0].find((one) => one.row && !one.taken && one.row.some((key) => key && row.row.includes(key))); if (same) { same.taken = true; row.key = same.key; } }
@@ -51,7 +56,7 @@ function namesOf(from, to) {
 }
 
 /**
- * [{ text, place, part, what, kind: 'value' | 'added' | 'removed' | 'order', from, to }]: `what` in words, `text` the same place in any comparison of this form, and `place` the same by what tells its parts
+ * [{ text, place, part, name, within, what, kind: 'value' | 'added' | 'removed' | 'order', from, to }]: `what` in words, `name` the innermost part with one and `within` the one around it, `text` the same place in any comparison of this form, and `place` the same by what tells its parts
  * apart: a tab that was given another label is still that tab. In a list whose entries nothing tells apart a step of it is "place 3", which says little once the list has grown. `part` is that of the innermost part with a name.
  */
 function differences(before, after, whole = 'the form') {
@@ -60,19 +65,19 @@ function differences(before, after, whole = 'the form') {
   const note = (at, kind, from, to) => {
     const members = at.members.filter((name) => !['bag', 'a', 'c', 'node', 'n', 'i'].includes(name));
     const part = `${at.label}${at.outer ? ` in ${at.outer}` : ''}`;
-    found.push({ text: canonical([...at.trail, ...members]), place: canonical([...at.place, ...members]), part: canonical(at.part), what: kind === 'order' ? `the order in ${part}${members.length ? ` (${members.join('.')})` : ''}` : `${part}${members.length ? `: its ${members.join('.')}` : ''}`, kind, from, to });
+    found.push({ text: canonical([...at.trail, ...members]), place: canonical([...at.place, ...members]), part: canonical(at.part), name: at.label, within: at.outer, what: kind === 'order' ? `the order in ${part}${members.length ? ` (${members.join('.')})` : ''}` : `${part}${members.length ? `: its ${members.join('.')}` : ''}`, kind, from, to });
   };
   const into = (at, one, step, apart = true) => {
     const trail = one.row ? at.trail : [...at.trail, one.label || one.member || step]; // the cells of a row are what differs, and name it
-    const place = !apart ? [...at.place, step] : one.row ? at.place : [...at.place, one.key || step];
-    if (one.label && !one.row) return { trail, place, part: place, label: one.label, outer: at.label === whole ? null : at.label, members: [] };
+    const place = !apart ? [...at.place, step] : one.row && !one.column ? at.place : [...at.place, one.key || step];
+    if (one.label && !one.row) return { trail, place, part: place, label: apart ? one.label : `${one.label} (${step})`, outer: at.label === whole ? null : at.label, members: [] };
     return { ...at, trail, place, members: one.row ? at.members.filter((name) => name !== 'rows') : [...at.members, one.member || String(step)] };
   };
   const entry = (at, one, kind, from, to, step) => {
     if (!one.label) { note({ ...at, place: [...at.place, step || one.key || 'an entry'], members: [...at.members, one.member || 'an entry'] }, kind, from, to); return; }
     // A row of one cell is that cell: it can be taken out of the form with its row or out of it.
-    const place = [...at.place, step || (one.row && one.row.length === 1 && one.row[0]) || one.key || one.label];
-    note({ trail: [...at.trail, one.label], place, part: place, label: one.label, outer: at.label === whole ? null : at.label, members: [] }, kind, from, to);
+    const place = [...at.place, step || (one.row && !one.column && one.row.length === 1 && one.row[0]) || one.key || one.label];
+    note({ trail: [...at.trail, one.label], place, part: place, label: step ? `${one.label} (${step})` : one.label, outer: at.label === whole ? null : at.label, members: [] }, kind, from, to);
   };
   const visit = (from, to, at) => {
     if (canonical(from) === canonical(to)) return;
@@ -105,4 +110,4 @@ function differences(before, after, whole = 'the form') {
   return found;
 }
 
-module.exports = { differences, has };
+module.exports = { differences, has, named };
