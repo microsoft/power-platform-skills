@@ -243,10 +243,10 @@ function authorizationKeys(argv, spec) {
   const publicationRisk = new Set();
   // A grant:role:<role>@<business unit>/<table>/<access>=<depth>,... key is the maker's approval of one declared privilege grant on a table the build may not
   // have created (engine/features/security/grant-approval.js). Collected here and checked whole against the spec's own keys below: a
-  // token is never normalized, so only the exact key a plan or refusal printed approves its grant.
+  // token is never normalized, so only the exact key a plan or refusal printed approves its grant. So is a replace:role:<role>@<business unit>/<role id> key, the approval of one role's takeover (build/role-takeover.js).
   const grantTokens = [];
   for (const key of configuration.unclaimed) {
-    if (String(key).startsWith('grant:')) { grantTokens.push(String(key)); continue; }
+    if (/^(?:grant|replace):/.test(String(key))) { grantTokens.push(String(key)); continue; }
     const risk = /^publication-risk:(table|dashboard):(.+)$/.exec(String(key));
     if (risk) {
       const parts = /^([^/]+)\/([^\s/]{1,128})$/.exec(risk[2]);

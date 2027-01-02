@@ -30,7 +30,7 @@ s17 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedty
 s18 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,primaryentitytypecode,name,description,datadescription,presentationdescription&$filter=primaryentitytypecode eq 'contoso_project' and name eq 'Projects by Priority'&$top=2 #-
   <- s15 200 #de0dc71fe2b0
   <- s11 200 #de0dc71fe2b0
-s19 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes #-
+s19 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus #-
   <- s18 200 #59c63dbb302f
 s20 GET /systemforms?$select=formid,name&$filter=type eq 0 and name eq 'Kitchen Overview' #-
   <- s14 200 #061bea8380d8
@@ -39,7 +39,7 @@ s20 GET /systemforms?$select=formid,name&$filter=type eq 0 and name eq 'Kitchen 
 s21 GET /systemforms?$select=formid,formxml&$filter=formid eq f66cab58-b9f8-44a5-8d96-043d2288e912&$top=1 #-
   <- s13 200 #9726d731379b
 s22 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #-
-  <- s19 200 #13d40a4abe70
+  <- s19 200 #e14b01e4964c
 s23 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #-
   <- s21 200 #4f74a8fea0f6
 s24 GET /systemforms(f66cab58-b9f8-44a5-8d96-043d2288e912)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml #-
@@ -61,7 +61,7 @@ s31 GET /systemforms(f66cab58-b9f8-44a5-8d96-043d2288e912)?$select=formid #-
 s32 GET /systemforms?$select=formid,formxml&$filter=formid eq f66cab58-b9f8-44a5-8d96-043d2288e912&$top=1 #-
   <- s28 200 #3f172d4b29fd
   <- s16 200 #cd8127b922f1
-  <- s30 200 #bac035563c3c
+  <- s30 200 #f5182f1f141e
 s33 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #-
 s34 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #-
 s35 GET /WhoAmI #-
@@ -79,7 +79,7 @@ s40 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq 63b376b3
 s41 GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2&$top=250 #-
   <- s33 200 #feb8fac5af5f
 s42 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute #-
-  <- s40 200 #0034b5cb3fcf
+  <- s40 200 #b4ca97aeb841
 s43 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 #-
   <- s42 200 #50af5603d14a
 s44 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #-

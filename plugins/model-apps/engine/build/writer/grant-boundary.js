@@ -93,7 +93,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
   const calls = verdict.calls;
   const tablesEnd = tableCheck({ recordWithheld, incomplete: () => records.length > 0 }); // every settled call, and the last look at its tables
   const admittedDefinition = (table) => { const f = verdict.tables.get(table); return f && f.presence === 'present' && verdict.readByName.has(table) ? definitionOf(table, f.privileges) : undefined; };
-  const serviceKept = new Map(); // the ids answered as what the service keeps in every role (grant-standing.js holdsExactly)
+  const serviceKept = new Map(verdict.serviceKept); // the ids answered as what the service keeps in every role (grant-standing.js holdsExactly), admission's answers first
   const prepare = preparationReads((url) => canonicalEnvironment(url) === verdict.environment);
   // A member whose table admission did not read there. An approval counts only for a table this build checked or made, so, with its key or
   // without, its table must be the one this invocation's own create was answered with, or the one read back right after this invocation made
@@ -394,7 +394,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
         if (state.replaced) refuse('a second privilege replacement');
         const res = await forward(state, transport, path, body, options, async (snap) => {
           const read = readOver(transport, apiRootOf(path));
-          const last = async (send) => { const why = await require('../grant-first-build.js').firstBuildProblem(members, verdict, read, sampleIdsOf); if (why) refuse(why); return send; };
+          const last = async (send) => { const why = (binding.mayGo && require('../role-takeover.js').lossProblem(binding.mayGo, exp.live, send, serviceKept)) || await require('../grant-first-build.js').firstBuildProblem(members, verdict, read, sampleIdsOf); if (why) refuse(why); return send; }; // it takes no more than admission found, and the first build's own look
           let flows;
           const missed = new Set();
           const holdsAll = async (exp) => {
@@ -411,8 +411,8 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
           let already = await holdsAll(exp);
           state.settles.ids = [...exp.ids, ...flows.ids]; // what the role holds or is sent of its flows' access is on their tables
           // What the role holds was not read for its own grants (all on tables this run makes), or that read got no answer. Its flows' access
-          // is only kept when it is read, so a role with flows is read once more, and is not replaced without a complete answer.
-          if (!already && flows.added.size && !exp.live) {
+          // is only kept when it is read, so a role with flows is read once more, and is not replaced without a complete answer. Nor is one whose loss admission found (`mayGo`): it may lose that, and no more.
+          if (!already && (flows.added.size || binding.mayGo) && !exp.live) {
             exp = { ...exp, live: await readRolePrivileges(read, state.boundId) };
             already = await holdsAll(exp);
           }
