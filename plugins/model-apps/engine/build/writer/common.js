@@ -28,6 +28,19 @@ const isDeclaredRuleOn = (r) => declaredFeatureOn('rules') && !!r && r.reconcile
 // reason the helper is required at first use.
 const isDeclaredBpfOn = (f) => declaredFeatureOn('bpf') && !!f && f.reconcile === 'declared';
 
+// Whether this run makes its process flows before it adds the sample rows, and not at their own place after the forms and rules. Dataverse gives a row its place in a flow (an instance: the stage bar on its form) only when
+// the row is made while the flow is active (live-verified, with CreateMultiple too), and a flow needs nothing but its table's columns. The rows stay ahead of the business rules, which could change or refuse them.
+// Only where it matters, so every other build keeps its order: an active flow of a table this run adds rows to. `unkeyed`, for a build, is what its first look decided of the rows without a key: a table whose rows are
+// left as they are gets none (features/tables/unkeyed-sample-rows.js). A plan without that look goes by the spec alone.
+const flowsComeFirst = (spec, run) => flowTablesWithRows(spec, run).length > 0;
+// The tables that says it of, by their logical names.
+function flowTablesWithRows(spec, { has, sampleData, unkeyed = null }) {
+  if (!sampleData || !has('sample-data') || !has('business-process-flows')) return [];
+  const flows = new Set((spec.businessProcessFlows || []).filter((flow) => flow && (flow.status || 'Active') === 'Active').map((flow) => String(flow.entity).toLowerCase()));
+  return Object.entries((spec && spec.sampleData) || {}).filter(([, rows]) => Array.isArray(rows) && rows.length).map(([table]) => table.toLowerCase())
+    .filter((table) => flows.has(table) && !['left', 'there'].includes(((unkeyed && typeof unkeyed.get === 'function' && unkeyed.get(table)) || {}).state));
+}
+
 // Re-export from entity-provision so the export surface stays unchanged
 const BuildHalt = _BuildHalt;
 const SDK_COLUMN_TYPE = _SDK_COLUMN_TYPE;
@@ -293,6 +306,15 @@ function planFor(spec, opts) {
     // ONE item for every configuration declaration together, whatever their number: the step runs them as one unit, in dependency order.
     items.push(...configurationPlanItems(spec).filter((item) => item.phase === 'data-model'));
   }
+  // Listed where the build makes them (flowsComeFirst).
+  const flowsFirst = flowsComeFirst(spec, { has, sampleData: opts.sampleData });
+  const listFlows = () => {
+    for (const p of spec.businessProcessFlows || []) {
+      const stages = (p.stages || []).length;
+      items.push({ phase: 'business-process-flows', label: `business process flow "${p.name}" on ${p.entity} (${stages} stage${stages === 1 ? '' : 's'})` });
+    }
+  };
+  if (flowsFirst) listFlows();
   if (has('sample-data') && opts.sampleData) {
     if (!has('data-model') && seededSecuredTables(spec).size) items.push({ phase: 'sample-data', label: SEED_SECURITY_STEP });
     for (const e of spec.entities) { const rows = sampleRecordsFor(spec, e); if (rows.length) items.push({ phase: 'sample-data', label: `${rows.length} sample record(s) -> ${e.schemaName}${sampleKeyNote(e, rows, spec)}${require('../../features/tables/sample-row-ids.js').idTwiceNote(e, rows)}` }); }
@@ -334,10 +356,7 @@ function planFor(spec, opts) {
     }
   }
   if (has('business-rules')) for (const r of spec.businessRules || []) items.push({ phase: 'business-rules', label: `business rule "${r.name}" on ${r.entity}` });
-  if (has('business-process-flows')) for (const p of spec.businessProcessFlows || []) {
-    const stages = (p.stages || []).length;
-    items.push({ phase: 'business-process-flows', label: `business process flow "${p.name}" on ${p.entity} (${stages} stage${stages === 1 ? '' : 's'})` });
-  }
+  if (has('business-process-flows') && !flowsFirst) listFlows();
   if (has('commands')) for (const [entity, cmds] of Object.entries(commandsByEntity(spec))) items.push({ phase: 'commands', label: `command bar for ${entity} (${cmds.length} button(s))` });
   if (has('dashboards')) for (const d of spec.dashboards || []) items.push({ phase: 'dashboards', label: `dashboard "${d.name}" (${(d.tiles || []).length} tile(s))` });
   if (has('app-shell')) items.push({ phase: 'app-shell', label: `app module "${spec.app.name}" + sitemap`, key: { kind: 'app', uniqueName: appUniqueName(spec) } });
@@ -397,7 +416,7 @@ function planFor(spec, opts) {
 return planFor;
 }
 module.exports = {
-  BuildHalt, FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, SDK_COLUMN_TYPE, SUBGRID_CLASS_ID, WEB_RESOURCE_KINDS, isDeclaredBpfOn, isDeclaredDashboardOn, isDeclaredRuleOn, storeIncarnations,
+  BuildHalt, FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, SDK_COLUMN_TYPE, SUBGRID_CLASS_ID, WEB_RESOURCE_KINDS, isDeclaredBpfOn, isDeclaredDashboardOn, isDeclaredRuleOn, flowsComeFirst, flowTablesWithRows, storeIncarnations,
   SEED_SECURITY_STEP, deferredAssignmentsLabel, fieldSecurityAssignmentsLabel, fieldSecurityPrincipals, fieldSecurityProfileLabel, profilesWithAssignments, seededTablesOver,
   roleGrantLabel, navigationRulesOver, planForOver,
 };

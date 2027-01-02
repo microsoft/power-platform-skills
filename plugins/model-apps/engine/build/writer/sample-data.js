@@ -5,9 +5,10 @@
 // is a default for the warning's writer - the process's stderr - and this phase hands the writer's diagnostics port instead, which on the
 // local route writes that same text to that same stream (sdk-build.js nodeWriterPorts).
 const { provisionSampleData, sampleBinds } = require('../../features/tables/entity-provision.js');
-const { decideUnkeyedSampleRows } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../features/tables/unkeyed-sample-rows.js'));
+const { decideUnkeyedSampleRows, sampleKeyTables, sampleRowsDecider, unkeyedSampleTables, withSampleKeyTypes } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../features/tables/unkeyed-sample-rows.js'));
 const { takePorts } = require('../../support/required-ports.js');
 const { refuseSeedIntoUnsecuredColumns } = require('./field-security-steps.js');
+const { flowTablesWithRows } = require('./common.js');
 
 // The keyless inserts an earlier attempt of this invocation proved (build-model-app.js seededSamples): the whole-run retry does not send them again.
 const seededOf = (opts) => (opts.seededSamples instanceof Map ? { done: opts.seededSamples, environment: opts.env || '' } : null);
@@ -20,6 +21,24 @@ async function checkUnkeyedSampleRows({ spec, provision, sampleData, has, opts }
   // The types read of undeclared key columns are kept for the invocation, as the rows it proved are: its retry of the whole build does not read them again.
   const known = opts.sampleKeyTypes instanceof Map ? { types: opts.sampleKeyTypes } : null;
   return decideUnkeyedSampleRows({ spec, provision, known, seeded: seededOf(opts), made: (logical) => createdTables instanceof Set && createdTables.has(logical), stage: 'run', bindsOf: sampleBinds(spec), whoAmI: opts.whoAmI });
+}
+
+// Before the process flows are made ahead of the rows (common.js flowsComeFirst): whether the rows without a key of a flow's table are added at all, where the look before the first write left that to the sample data step.
+// It is that step's own look, made ahead of it. A table whose rows are left out is noted with what the look found, which the step takes as it is, so nothing is read twice and the flows stay at their own place. One that is there
+// and empty is looked at again by the step, which asks right before it adds: one read more, for that table only. None for a table this run made.
+async function decideFlowTables({ spec, provision, sampleData, has, opts }, { unkeyedSampleRows: prior, createdTables }) {
+  const asked = flowTablesWithRows(spec, { has, sampleData, unkeyed: prior });
+  if (!(prior instanceof Map) || !asked.length) return;
+  const made = (logical) => createdTables instanceof Set && createdTables.has(logical);
+  const tables = sampleKeyTables(spec);
+  const keyTypes = prior.keyTypes || { types: new Map(), unread: new Map() };
+  const typed = withSampleKeyTypes(spec, keyTypes, { tables, stage: 'rows' });
+  const decider = sampleRowsDecider({ spec: typed, provision, seeded: seededOf(opts), made, prior, keyTypes, stage: 'rows' });
+  for (const { e, logical } of unkeyedSampleTables(typed)) {
+    if (!asked.includes(logical) || prior.has(logical) || made(logical)) continue;
+    const entry = await decider.decide(e);
+    if (entry && entry.state === 'left') prior.set(logical, entry);
+  }
 }
 
 // The sample-data phase.
@@ -40,4 +59,4 @@ async function sampleDataPhase(callInputs, attemptState) {
   }
 }
 
-module.exports = { checkUnkeyedSampleRows, sampleDataPhase };
+module.exports = { checkUnkeyedSampleRows, decideFlowTables, sampleDataPhase };

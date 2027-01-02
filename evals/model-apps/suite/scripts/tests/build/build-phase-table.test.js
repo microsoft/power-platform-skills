@@ -22,6 +22,7 @@ test('the step table names each step, its phase and its function, in the order t
     ['field-security-profiles', 'data-model', 'fieldSecurityProfilesStep'],
     ['configuration', 'data-model', 'configurationStep'],
     ['entity-sets', null, 'entitySetsStep'],
+    ['flows-before-sample-rows', null, 'flowsBeforeSampleRowsStep'],
     ['sample-data', 'sample-data', 'sampleDataStep'],
     ['web-resources', 'web-resources', 'webResourcesStep'],
     ['form-order-spec', null, 'formOrderSpecStep'],

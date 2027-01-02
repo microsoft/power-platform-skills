@@ -9,7 +9,8 @@ const { refusal } = require('./refusal.js');
 // a rule is authored against the entity's COLUMNS (data-model) but belongs with the record UI it
 // governs; it has no dependency on the command bar. `business-process-flows` sits next to it for the
 // same reason and with the same dependency (entity + columns only): a BPF's XAML binds stage steps
-// to attribute logical names, nothing later. Note it deliberately does NOT need to run after
+// to attribute logical names, nothing later. So a build that adds sample rows to a table with an active flow
+// makes its flows ahead of the rows (build/writer/common.js flowsComeFirst); this list keeps its order. Note it deliberately does NOT need to run after
 // `security` - a BPF's role grants are privileges on the backing table that activation creates, so
 // if/when they are authored they belong in the `security` phase (which runs later and already owns
 // role creation), not here. The `security` phase runs AFTER app-shell because a persona role grants
