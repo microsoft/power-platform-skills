@@ -478,7 +478,7 @@ test('a flow whose backing table another process flow holds is refused before it
     assert.equal(out.error && out.error.cause && out.error.cause.code, 'create-identity-conflict', String(out.error && out.error.message));
     assert.match(out.error.cause.message, new RegExp(`^declared business process flow "Ticket flow" on account: its backing table new_ticketflow is held by the ${kind ? 'task' : 'process'} flow "Ticket[ -][Ff]low" on ${entity} \\(${holder}\\).*nothing is created. Give this flow a name that differs in more than case, spaces or punctuation`));
     assert.equal(/adopt:bpf:/.test(out.error.cause.message), adopt, out.error.cause.message);
-    if (adopt) assert.match(out.error.cause.message, /approve adopt:bpf:account\/Ticket-Flow to manage that flow/);
+    if (adopt) assert.match(out.error.cause.message, /run the build with --authorize adopt:bpf:account\/Ticket-Flow to manage that flow/);
     assert.deepEqual(writesSince(wire, out.from), [], 'nothing is sent');
   }
 });
