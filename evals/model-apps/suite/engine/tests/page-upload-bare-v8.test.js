@@ -5,7 +5,7 @@
 // envelope as on Node under the `local` profile; the `hosting` profile refuses it the same way on both sides (each is OFF there); and
 // the run leaves nothing behind in the realm. The upload's rule called as the command line calls it (engine/features/pages/page-upload.js
 // prepareUpload, then runUpload) makes the same calls as the operation, which adds only the lease around the second phase. What the
-// command line sends for the same runs is pinned by scripts/tests/page-upload-pins.test.js and genpage-upload-write-faults.test.js.
+// command line sends for the same runs is pinned by scripts/tests/cli/page-upload-pins.test.js and genpage-upload-write-faults.test.js.
 // That the proof catches a Node global planted on either operation's path is shown in page-upload-bare-v8-mutants-<group>.test.js
 // (helpers/page-upload-realm-cases.js MUTANT_GROUPS), each plant bundling a copy of the engine; this file holds the guard that every
 // group is run.

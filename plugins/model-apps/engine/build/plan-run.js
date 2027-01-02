@@ -11,16 +11,16 @@
 // a retry's backoff (only a caller that set `opts.maxRetries` reaches them: the operation's options carry none).
 //
 // The order of what it does is the command line's before the dry run became the engine's, step for step: the plan host started (its
-// engine entry and socket made), the receipt guard, the legacy copies, the baseline's path, the content reader, the baseline identity
-// (a spec with no solution or no app fails there, before the host is made), the host made, then - inside the boundary that settles
-// the construction and cleans it up - the diff, the validation, the source check and the body, which draws the run's id.
+// engine entry and socket made), the receipt guard, the legacy copies, the baseline's path, the content reader, the environment's
+// origin, the host made, then - inside the boundary that settles the construction and cleans it up - the diff, the validation, the
+// source check and the body, which draws the run's id. Before all of it, a spec with no solution or no app gets the validation's refusal.
 
 const { takePorts } = require('../support/required-ports.js');
 const { PLAN_PORTS } = require('../contract/app-plan-ports.js');
 const { makeThrottleBudget } = require('../transport/throttle-budget.js');
 const { diffPhases, summarizeDiff } = require('../contract/phase-diff.js');
 const { dataverseOrigin } = require('../contract/dataverse-origin.js');
-const { appUniqueName } = require('../contract/app-unique-name.js');
+const { missingAppParts } = require('../contract/app-unique-name.js');
 const { settleNet } = require('./root-settle.js');
 const { planBody } = require('./plan-body.js');
 const { buildValidationOptions } = require('../support/stages.js');
@@ -44,6 +44,9 @@ const NO_WAITS = Object.freeze({ sleep: NEVER('waits'), clock: () => NEVER('read
 async function runPlanCommand(input, { files: given, validate, url, tokens, waits = NO_WAITS }) {
   const { files } = takePorts('runPlanCommand', { files: given }, PLAN_PORTS);
   const { env, spec, changedOnly, workspaceDir, acknowledgeQuarantined, opts } = input;
+  // The receipt guard below names the app, and an app without its solution or its name cannot be named: said here as the validation says
+  // it, naming every missing part, before anything of the workspace or the environment is looked at.
+  if (missingAppParts(spec).length) return { ok: false, payload: { ok: false, errors: validate(spec, buildValidationOptions(opts)).errors } };
   const report = (text) => files.report(text);
   const planHost = files.openPlanHost(env, tokens ? { tokens } : undefined);
   // A dry run resolves no authoring language: it writes nothing, and the read is a round trip a plan does not need.
@@ -71,10 +74,9 @@ async function runPlanCommand(input, { files: given, validate, url, tokens, wait
   const readLastApplied = files.lastApplied(workspaceDir);
   // The diff below hashes page and web resource sources the way the build resolves them: from the app folder, confined to it.
   const readContent = files.contentReaderFor(opts.appDir);
-  // The identity an apply keeps its baseline under (its environment and the app's unique name): a plan keeps none, but computes it
-  // where a build does, so a spec with no solution or no app fails here, before the host is made, with the build's own error.
+  // The environment an apply keeps its baseline under: a plan keeps none, but reads it where a build does, so an address that names no
+  // environment fails here, before the host is made, with the build's own error.
   dataverseOrigin(env);
-  appUniqueName(spec);
   // The run's budget for waiting out a throttled service, made before anything that sends; a long wait is told on stderr.
   const throttle = makeThrottleBudget({ warn: (m) => report(`\u26a0 ${m}\n`) });
   const { built, transport, provisionedLanguages } = await planHost.make({

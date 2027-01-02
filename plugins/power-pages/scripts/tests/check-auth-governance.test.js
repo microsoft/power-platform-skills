@@ -1128,14 +1128,20 @@ test('never-activated targets confirm the PAC environment and use checked enviro
 
 // Keep these IDs aligned with the maker-facing 66-case plan. These cases run
 // sequentially against injected reads, never by toggling a live portal policy.
+function caseDiagnostic(t, details) {
+  // The TAP stream is much smaller without the full per-case evidence. Keep it
+  // available when collecting a local receipt, but leave assertions on in CI.
+  if (process.env.POWER_PAGES_GOVERNANCE_DIAGNOSTICS === '1') t.diagnostic(JSON.stringify(details));
+}
+
 async function numberedDecision(t, id, h, target, status, blocked = []) {
   const result = await checker.checkAuthGovernance(target, h.dependencies);
   const actualBlocked = result.providers.flatMap((provider) => provider.blockedPolicies.map((item) => item.policy));
-  t.diagnostic(JSON.stringify({
+  caseDiagnostic(t, {
     caseId: id, verification: 'mocked checker', expected: status, actual: result.status,
     expectedBlocked: blocked, actualBlocked, reads: h.calls.map(requestedPolicy),
     message: result.message,
-  }));
+  });
   assert.equal(result.status, status);
   assert.equal(result.allowed, status === 'enabled');
   assert.deepEqual(actualBlocked, blocked);
@@ -1276,7 +1282,7 @@ test('Case 55: invalid IDs and using the website-record ID as host are rejected'
     assert.equal(h.resolutions, 0);
     assert.equal(h.calls.length, 0);
   }
-  t.diagnostic(JSON.stringify({ caseId: 55, verification: 'mocked checker', actual: 'input rejected before authentication or reads' }));
+  caseDiagnostic(t, { caseId: 55, verification: 'mocked checker', actual: 'input rejected before authentication or reads' });
 });
 
 test('Case 56: incorrect API host or base URL stops before reads', async (t) => {
@@ -1299,10 +1305,10 @@ test('Case 57: unavailable CLI authentication stops before reads', async (t) => 
 test('Case 58: expected tenant mismatch must stop before policy reads', async (t) => {
   const h = harness({}, { tenantId: portalId });
   const result = await checker.checkAuthGovernance({ ...options, tenantId: websiteRecordId }, h.dependencies);
-  t.diagnostic(JSON.stringify({
+  caseDiagnostic(t, {
     caseId: 58, verification: 'mocked checker', expected: 'unverified with zero reads',
     actual: result.status, readCount: h.calls.length, message: result.message,
-  }));
+  });
   assert.equal(result.status, 'unverified');
   assert.equal(result.allowed, false);
   assert.equal(h.calls.length, 0);
@@ -1325,10 +1331,10 @@ test('Case 59: all-enabled provider batch shares parents and starts reads concur
   const result = await promise;
   assert.equal(result.allowed, true);
   assert.equal(h.resolutions, 1);
-  t.diagnostic(JSON.stringify({
+  caseDiagnostic(t, {
     caseId: 59, verification: 'mocked checker', expected: 'enabled, five concurrent unique reads',
     actual: result.status, readCount: h.calls.length, resolutions: h.resolutions,
-  }));
+  });
 });
 
 test('Case 60: one blocked or unreadable provider denies the whole selected batch', async (t) => {
@@ -1392,7 +1398,7 @@ test('Case 63: keep-only newly surfaced providers have a documented preflight ga
   const keepOnly = skill.slice(start, skill.indexOf('- **`keep-and-add`**', start));
   assert.match(keepOnly, /run the initial governance preflight for every existing provider being surfaced\/regenerated once/);
   assert.match(reference, /including\s+existing providers in keep-only\/keep-and-add mode/);
-  t.diagnostic(JSON.stringify({ caseId: 63, verification: 'instruction check only', actual: 'gate present; full skill execution not exercised' }));
+  caseDiagnostic(t, { caseId: 63, verification: 'instruction check only', actual: 'gate present; full skill execution not exercised' });
 });
 
 test('Case 64: a late blocker preserves earlier artifacts and reports earlier work [instruction check only]', (t) => {
@@ -1400,14 +1406,14 @@ test('Case 64: a late blocker preserves earlier artifacts and reports earlier wo
   assert.match(reference, /If earlier stages already changed files, report those changes accurately/);
   assert.match(skill, /preserve existing settings and disclose any earlier generated files/);
   assert.match(skill, /Stop when batch `canContinue: false` and leave earlier local artifacts intact/);
-  t.diagnostic(JSON.stringify({ caseId: 64, verification: 'instruction check only', actual: 'preservation/reporting instructions present; full skill execution not exercised' }));
+  caseDiagnostic(t, { caseId: 64, verification: 'instruction check only', actual: 'preservation/reporting instructions present; full skill execution not exercised' });
 });
 
 test('Case 65: policy writes, deletion, overrides, and partial configuration are prohibited [instruction check only]', (t) => {
   const { reference } = workflowSources();
   assert.match(reference, /Stop the entire selected batch before mutation/);
   assert.match(reference, /Never silently remove providers, partially configure the allowed\s+subset, delete existing settings, enable governance, or offer an override/);
-  t.diagnostic(JSON.stringify({ caseId: 65, verification: 'instruction check only', actual: 'no-write/no-partial-setup contract present; full skill execution not exercised' }));
+  caseDiagnostic(t, { caseId: 65, verification: 'instruction check only', actual: 'no-write/no-partial-setup contract present; full skill execution not exercised' });
 });
 
 test('Case 66: result messages never expose raw secrets', async (t) => {

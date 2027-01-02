@@ -133,6 +133,32 @@
           "envUrl": {
             "type": "string",
             "description": "doc view only: the environment whose app roles to read and label the document with"
+          },
+          "envLabel": {
+            "type": "string",
+            "description": "doc view only: the environment to label the document with, as text; nothing is read from it"
+          }
+        }
+      }
+    },
+    {
+      "id": "data.plan",
+      "summary": "Preview what adding the spec's sample data would do in the environment now: each table, how its rows are found, and which are there, missing or not decided. Reads only.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [],
+      "conditionalCapabilities": [],
+      "features": "spec",
+      "native": true,
+      "input": {
+        "type": "object",
+        "required": [
+          "spec"
+        ],
+        "properties": {
+          "spec": {
+            "type": "object",
+            "description": "the App Spec, with its sampleData"
           }
         }
       }
