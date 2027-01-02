@@ -66,6 +66,7 @@ module.exports = {
     const environment = {
       emit: (event) => ports.environment.emit(event),
       checkLocalizedLabelLanguages: (spec) => ports.environment.checkLocalizedLabelLanguages(spec),
+      checkCollectionNames: (spec, options) => ports.environment.checkCollectionNames(spec, options),
       checkSampleRows: (spec) => ports.environment.checkSampleRows(spec),
       provisionSolution: (args) => ports.environment.provisionSolution(args),
       provisionDataModel: (args) => ports.environment.provisionDataModel(args),

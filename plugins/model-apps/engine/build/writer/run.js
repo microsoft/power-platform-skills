@@ -110,6 +110,9 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   const checkLabelLanguagesEarly = has('data-model');
   run.checkLabelLanguagesEarly = checkLabelLanguagesEarly;
   if (checkLabelLanguagesEarly) await checkLocalizedLabelLanguages(spec, opts.provisionedLanguages);
+  // Before a table is made or a row is looked for: whether the address of a table's rows is, or would be, another table's. A run that does neither asks nothing.
+  const addsRows = has('sample-data') && !!sampleData;
+  if (has('data-model') || addsRows) await require('../../features/tables/collection-names.js').checkCollectionNames({ spec, makesTables: has('data-model'), addsRows, provision, writesApp: has('app-shell') || has('pages'), draftApp: require('../../transport/write-outcome.js').appJudged(opts.createdTables)?.draft, sessions: [sdk, provision], warn: opts.warn });
   run.unkeyedSampleRows = await require('./sample-data.js').checkUnkeyedSampleRows(callInputs); // sample rows with no key: which tables take them, asked of the tables' own rows before anything is written
   runner.stopIfRefused('preflight');
   setupFeatureState(run);

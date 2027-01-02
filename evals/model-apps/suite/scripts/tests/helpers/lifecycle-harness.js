@@ -240,6 +240,10 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
         verify: async (s, o) => verifySpec(s, readerFor(provisionSdk, appUniqueName(s), { genpage, workspaceDir: workspace }), o),
       });
       return { result, warnings, log };
+    } catch (error) {
+      // What a build that stopped had said; not enumerable, so the error a test compares is the one the build threw.
+      if (Object.isExtensible(Object(error))) Object.defineProperty(error, 'warningsOfBuild', { value: warnings, configurable: true });
+      throw error;
     } finally {
       await genpage.dispose();
     }

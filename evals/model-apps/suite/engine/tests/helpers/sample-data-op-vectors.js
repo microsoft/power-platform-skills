@@ -99,9 +99,11 @@ function standInSdk(env, log, { lose = null } = {}) {
 
 // The provisioning library's reads the phase may make: a table and how many rows it has (`env.rows`), for a keyless group alone. An entity's
 // metadata for a table the data model does not name: none here.
+const NAMES_READ = /^\/EntityDefinitions\?\$select=LogicalName,EntitySetName,CreatedOn&/;
 function provisionFor(env, log) {
   const get = async (url) => {
     log.push(`provision.dataverse.get ${url}`);
+    if (NAMES_READ.test(url)) return { status: 200, body: { value: [] } };
     const table = (/LogicalName='([^']+)'/.exec(url) || /^\/(\w+)s\?/.exec(url))[1];
     if (url.startsWith('/EntityDefinitions')) return { status: 200, body: { LogicalName: table, EntitySetName: `${table}s`, PrimaryIdAttribute: `${table}id` } };
     const rows = env.rows[table] || [];
@@ -157,7 +159,11 @@ async function viaOp(env, { spec, dataModelInRun = false, seeded = null, lose = 
   if (envelope.ok) out.answer = plain(envelope.result);
   else out.failure = failureOf(envelope.error.cause !== undefined ? envelope.error.cause : envelope.error);
   out.records = plain(out.records);
-  return out;
+  // data.add asks for the collection names itself where no build did, before the phase: that read is counted apart, so that the rest is the phase's own.
+  const isNames = (line) => NAMES_READ.test(line.replace('provision.dataverse.get ', ''));
+  const names = { reads: out.log.filter(isNames).length, first: out.log.length > 0 && isNames(out.log[0]) };
+  out.log = out.log.filter((line) => !isNames(line));
+  return { out, names };
 }
 
 async function planOf(spec, dataModelInRun) {
@@ -174,8 +180,8 @@ async function both(name, setup, options) {
   const seededA = options.seeded ? new Map() : null, seededB = options.seeded ? new Map() : null;
   if (options.seeded) { await direct(a, { ...options, seeded: seededA, lose: options.firstLose }); await viaOp(b, { ...options, seeded: seededB, lose: options.firstLose }); }
   const d = await direct(a, { ...options, seeded: seededA });
-  const o = await viaOp(b, { ...options, seeded: seededB });
-  return { name, direct: d, viaOp: o, held: { direct: plain(a.rows), viaOp: plain(b.rows) } };
+  const { out: o, names } = await viaOp(b, { ...options, seeded: seededB });
+  return { name, direct: d, viaOp: o, names, dataModelInRun: options.dataModelInRun === true, held: { direct: plain(a.rows), viaOp: plain(b.rows) } };
 }
 
 async function missingPort(method) {

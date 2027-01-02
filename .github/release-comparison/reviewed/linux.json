@@ -1,0 +1,23 @@
+{
+  "about": "What short-check.js finds between the released version and this checkout that is meant, on Linux, beyond the suite's own approved-changes.json. lib/lists.js says how a row reads. `supersedes`: entries of that list that hold a value of an earlier release, or of Windows.",
+  "since": "50849340dded6a3f9d448bd96f615af2ed7942ad",
+  "supersedes": [],
+  "reasons": {
+    "keep-change": {"why":"The check of a page takes a new switch, --keep, and its usage line names it. After an upload stopped over someone's change, it records that the maker keeps the page as it is now, so the next upload goes on.","affected":"Nobody has to change anything: without the switch the command checks and answers as before. Only who reads its usage text sees another line.","changelog":"Uploading a page again after a failed publish","test":"page-republish-rule.test.js"},
+    "collection-names": {"why":"Before its first write a build that makes tables or adds sample rows asks once which tables have the collection names of its own: Dataverse makes a second table with a taken name without an error, and the rows of the older one can then not be reached. A build that starts again after a refused write asks again, and then waits before this read instead of before the one that came first until now.","affected":"Nobody, where no name is shared: one read more, and the same build. Where one is, the build stops before its first write and says what to change.","changelog":"A build stops before it takes another table's address","test":"collection-names.test.js"}
+  },
+  "rows": [
+    ["keep-change",["entry-genpage-base","help-genpage-base"],"stdout","removed","{\"error\":\"expected 'record' or 'check'\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}",1],
+    ["keep-change",["entry-genpage-base","help-genpage-base"],"stdout","added","{\"error\":\"expected 'record' or 'check'\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]\"}",1],
+    ["keep-change",["entry-genpage-base","help-genpage-base"],"stderr","removed","       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>",1],
+    ["keep-change",["entry-genpage-base","help-genpage-base"],"stderr","added","       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx> [--keep]",1],
+    ["keep-change",["model-apps-inventory"],"scenario","added","model-apps genpage-base check --keep",1,null,"switch"],
+    ["collection-names",["apply-cold","apply-pages","apply-again","apply-write-429","apply-write-503","apply-write-deadlock","publish-busy","markers-apply-error"],"requests","added","GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20%27contoso_project%27%20or%20EntitySetName%20eq%20%27contoso_projects%27",1,null,"2dc361768cd55f94"],
+    ["collection-names",["apply-write-429"],"requests","added","GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20%27contoso_project%27%20or%20EntitySetName%20eq%20%27contoso_projects%27",1,null,"8bb67fc0bce35091"],
+    ["collection-names",["apply-write-429"],"requests","changed","GET /api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20%27ContosoKitchen%27&$top=1 waits",1,["timeout 3144"],null],
+    ["collection-names",["apply-write-503"],"requests","added","GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20%27contoso_project%27%20or%20EntitySetName%20eq%20%27contoso_projects%27",1,null,"e88732d968c11233"],
+    ["collection-names",["apply-write-503"],"requests","changed","GET /api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20%27ContosoKitchen%27&$top=1 waits",1,["timeout 3593"],null],
+    ["collection-names",["apply-write-deadlock"],"requests","added","GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20%27contoso_project%27%20or%20EntitySetName%20eq%20%27contoso_projects%27",1,null,"5d9176967b741223"],
+    ["collection-names",["apply-write-deadlock"],"requests","changed","GET /api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20%27ContosoKitchen%27&$top=1 waits",1,["timeout 3660"],null]
+  ]
+}

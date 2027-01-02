@@ -196,12 +196,12 @@
     }
   },
   "entities.provision": {
-    "runs": 112,
-    "digest": "a2c39ad26f8ae62a",
+    "runs": 144,
+    "digest": "502442231994cfc7",
     "sequences": {
       "(none)": 8,
-      "thrown prototype": 52,
-      "thrown prototype; thrown get message; thrown get message; thrown describe code": 52
+      "thrown prototype": 68,
+      "thrown prototype; thrown get message; thrown get message; thrown describe code": 68
     }
   },
   "language.list": {

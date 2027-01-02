@@ -97,6 +97,9 @@ module.exports = {
     ["SDK","filter:","businessRuleFilter(rule.name,table)"],
     ["SDK","filter:","businessRuleFilter(rule.name,table)"],
   ] },
+  "engine/features/tables/collection-names.js": { why: "Each condition is a fixed member of the table's definition and an odataLit literal; the whole filter is then encoded for the address.", sites: [
+    ["URL","","encodeURIComponent(filter)"],
+  ] },
   "engine/features/tables/download-column-options.js": { why: "namedColumns builds the complete filter using odataFilterLiteral for each name.", sites: [
     ["URL","","named"],
   ] },
@@ -106,8 +109,14 @@ module.exports = {
   "engine/features/tables/lookup-labels.js": { why: "The complete filter uses odataFilterLiteral for each requested column.", sites: [
     ["URL","","filter"],
   ] },
-  "engine/features/tables/unkeyed-sample-rows.js": { why: "Complete OR filters: the rows' own encodes each sample key term using odataLit; the key columns' uses odataFilterLiteral for each name.", sites: [
+  "engine/features/tables/keyed-sample-rows.js": { why: "A complete OR filter, which uses odataGuid for each id.", sites: [
+    ["URL","","[...some.keys()].map((id)=>table.id eq odataGuid(id)).join( or )"],
+  ] },
+  "engine/features/tables/sample-row-reads.js": { why: "A complete OR filter, which encodes each sample key term using odataLit.", sites: [
     ["URL","","filter"],
+  ] },
+  "engine/features/tables/unkeyed-sample-rows.js": { why: "Complete OR filters: the key columns' uses odataFilterLiteral for each name; the sample rows' uses odataGuid for each id.", sites: [
+    ["URL","","ids.slice(from,from+size).map((id)=>column eq odataGuid(id)).join( or )"],
     ["URL","","columns.map((c)=>LogicalName eq odataFilterLiteral(c,{preserveSpelling:true})).join( or )"],
   ] },
   "engine/gates/theme-read.js": { why: "Parsed filter metadata: this property does not construct a request.", sites: [

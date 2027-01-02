@@ -528,6 +528,13 @@ function createConfigOrg(options = {}) {
     if (method === 'POST' && pathPart === '/$batch') return batch(body, apiBase);
     let m = /^\/EntityDefinitions\(LogicalName='([^']+)'\)$/.exec(pathPart);
     if (m && method === 'GET') return entityDefinition(m[1], query);
+    // Who has a collection name (engine/features/tables/collection-names.js), each condition one name, joined by "or":
+    //   GET /EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName eq 'contact' or EntitySetName eq 'contacts'
+    if (pathPart === '/EntityDefinitions' && method === 'GET' && query.$select === 'LogicalName,EntitySetName,CreatedOn' && /^(?:(?:LogicalName|EntitySetName) eq '[^']*'(?: or (?!$)|$))+$/.test(query.$filter || '')) {
+      const asked = [...query.$filter.matchAll(/(LogicalName|EntitySetName) eq '([^']*)'/g)].map(([, member, name]) => `${member} ${lc(name)}`);
+      const named = [...tables.values()].map((table) => ({ LogicalName: table.logicalName, EntitySetName: table.entitySetName || `${table.logicalName}s`, CreatedOn: '1900-01-01T00:00:00Z' }));
+      return json(200, { value: named.filter((row) => asked.includes(`LogicalName ${row.LogicalName}`) || asked.includes(`EntitySetName ${row.EntitySetName}`)) });
+    }
     m = /^\/duplicaterules\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.PublishDuplicateRule$/.exec(pathPart);
     if (m && method === 'POST') return publishRule(m[1]);
     if (pathPart === '/CompoundUpdateDuplicateDetectionRule' && method === 'POST') return compoundUpdateRule(body);

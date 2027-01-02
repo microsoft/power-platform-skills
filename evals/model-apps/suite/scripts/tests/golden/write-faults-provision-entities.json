@@ -15,6 +15,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -329,6 +342,19 @@
     "stderr": "",
     "files": {},
     "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
       {
         "via": "client",
         "method": "GET",
@@ -765,6 +791,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -1120,6 +1159,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -1207,6 +1259,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -1231,6 +1296,19 @@
     "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/solutions: socket hang up\n",
     "files": {},
     "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
       {
         "via": "client",
         "method": "GET",
@@ -1259,6 +1337,19 @@
     "stderr": "sample-data failed: The insert of 3 sample row(s) for new_customer got no answer that says whether it ran (HTTP 500), so some or all of them may already be in the new_customer table. It was not sent again. Open the new_customer table in the environment and look for the rows named 'Northwind Traders', 'Contoso Ltd', 'Fabrikam Inc'. A re-run finds this table's rows by new_name and inserts only the ones that are missing. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.\n",
     "files": {},
     "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
       {
         "via": "client",
         "method": "GET",
@@ -1618,6 +1709,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -1973,6 +2077,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -2318,6 +2435,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -2585,6 +2715,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -2728,6 +2871,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -2777,6 +2933,19 @@
     "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/solutions: socket hang up\n",
     "files": {},
     "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
       {
         "via": "client",
         "method": "GET",
@@ -2832,6 +3001,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -2881,6 +3063,19 @@
     "stderr": "",
     "files": {},
     "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
       {
         "via": "client",
         "method": "GET",
@@ -3214,6 +3409,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -3302,6 +3510,19 @@
     "stderr": "data-model failed: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Resource not found.\n",
     "files": {},
     "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
       {
         "via": "client",
         "method": "GET",
@@ -3396,6 +3617,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -3484,6 +3718,19 @@
     "stderr": "data-model failed: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Number of requests exceeded the limit.\n",
     "files": {},
     "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
       {
         "via": "client",
         "method": "GET",
@@ -3578,6 +3825,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -3666,6 +3926,19 @@
     "stderr": "⚠ the answer to the create of table new_customer was uncertain (HTTP 500 (0x80040216)), and GET /EntityDefinitions(LogicalName='new_customer') still reads as missing after 3 reads a second apart, so the build stops here and does not send the create again in this run\ndata-model failed: the answer to the create of table new_customer was uncertain (HTTP 500 (0x80040216)), and GET /EntityDefinitions(LogicalName='new_customer') still reads as missing after 3 reads a second apart, so the build stops here and does not send the create again in this run\n",
     "files": {},
     "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
       {
         "via": "client",
         "method": "GET",
@@ -3799,6 +4072,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -3929,6 +4215,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -4017,6 +4316,19 @@
     "stderr": "⚠ the answer to the create of table new_customer was uncertain (no HTTP status), and GET /EntityDefinitions(LogicalName='new_customer') found it as declared, so it is used\n",
     "files": {},
     "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
       {
         "via": "client",
         "method": "GET",
@@ -4351,6 +4663,19 @@
       {
         "via": "client",
         "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -4478,6 +4803,19 @@
     "stderr": "⚠ the answer to the create of table new_customer was uncertain (ECONNRESET), and GET /EntityDefinitions(LogicalName='new_customer') found it as declared, so it is used\n",
     "files": {},
     "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName,EntitySetName,CreatedOn&$filter=LogicalName%20eq%20'new_customer'%20or%20LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'new_comment'%20or%20EntitySetName%20eq%20'new_customers'%20or%20EntitySetName%20eq%20'new_tickets'%20or%20EntitySetName%20eq%20'new_comments'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
       {
         "via": "client",
         "method": "GET",

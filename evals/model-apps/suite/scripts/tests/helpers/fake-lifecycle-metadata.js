@@ -77,7 +77,7 @@ const TABLE_PROPS = ['MetadataId', 'LogicalName', 'SchemaName', 'EntitySetName',
   'IsCustomEntity', 'IsManaged', 'IsActivity', 'IsIntersect', 'TableType', 'OwnershipType', 'HasNotes', 'HasActivities', 'DisplayName',
   'DisplayCollectionName', 'Description', 'PrimaryIdAttribute', 'PrimaryNameAttribute', 'PrimaryImageAttribute', 'IconVectorName',
   'IconSmallName', 'IconMediumName', 'IconLargeName', 'ChangeTrackingEnabled', 'IsQuickCreateEnabled', 'Privileges', 'IsBPFEntity',
-  'IsDuplicateDetectionEnabled', 'SyncToExternalSearchIndex', 'CanEnableSyncToExternalSearchIndex'];
+  'IsDuplicateDetectionEnabled', 'SyncToExternalSearchIndex', 'CanEnableSyncToExternalSearchIndex', 'CreatedOn'];
 // The table flags the download's --include-capabilities reads (engine/features/tables/schema-feature-contract.js readTableFlags) and a
 // definition here does not store: answered, only when a `$select` names them, as the platform answers a new custom table, e.g.
 //   { "IsDuplicateDetectionEnabled": { "Value": false, "CanBeChanged": true }, "SyncToExternalSearchIndex": false,
@@ -87,6 +87,8 @@ const TABLE_SELECT_DEFAULTS = {
   IsDuplicateDetectionEnabled: { Value: false, CanBeChanged: true },
   SyncToExternalSearchIndex: false,
   CanEnableSyncToExternalSearchIndex: { Value: true, CanBeChanged: false },
+  // When a table was made, which the check of collection names asks (engine/features/tables/collection-names.js). A test that needs two times sets them.
+  CreatedOn: '2026-10-01T00:00:00Z',
 };
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/attributemetadata
 const ATTRIBUTE_BASE = ['MetadataId', 'LogicalName', 'SchemaName', 'EntityLogicalName', 'AttributeType', 'AttributeTypeName', 'DisplayName',
