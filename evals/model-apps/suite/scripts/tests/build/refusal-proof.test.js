@@ -100,12 +100,13 @@ test('a dashboard the lock may have published is not said to be unpublished', ()
   assert.doesNotMatch(describeWithheldApp({ dashboards: ['d'], blockedBy: ['dashboard "Overview" (its publish was sent and is not confirmed: it may have been applied)'] }), /unpublished; repair/);
 });
 
-// A place that claims it must ask for the proof first, so a new one is met here. Where each asks: publication.js after publishWitnessed (leftOpen), page-upload-ways.js and
+// A place that claims it must ask for the proof first, so a new one is met here. Where each asks: publication.js after publishWitnessed (leftOpen; it says so
+// to publishedCopy by its second argument, `true`), page-upload-ways.js and
 // pages-deployment.js after maybeApplied, retry-policy.js publishedCopy itself; build-halts.js names publishes this run never sent.
 test('the places that say the published copy is the old one, or that a write was refused before it was applied, are the ones that ask', () => {
   const found = {};
   for (const file of fs.readdirSync(ENGINE, { recursive: true }).filter((name) => name.endsWith('.js'))) {
-    const lines = fs.readFileSync(path.join(ENGINE, file), 'utf8').split(/\r?\n/).filter((line) => !/^\s*(?:\/\/|\*|\/\*)/.test(line) && /still serves the previously published copy|refused before anything of it was applied/.test(line));
+    const lines = fs.readFileSync(path.join(ENGINE, file), 'utf8').split(/\r?\n/).filter((line) => !/^\s*(?:\/\/|\*|\/\*)/.test(line) && /still serves the previously published copy|refused before anything of it was applied|\bpublishedCopy\([^()]*, true\)/.test(line));
     if (lines.length) found[file.replace(/\\/g, '/')] = lines.length;
   }
   assert.deepEqual(found, {
