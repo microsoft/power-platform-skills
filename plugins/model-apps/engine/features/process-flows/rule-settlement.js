@@ -275,11 +275,11 @@ const savedShaOf = (projection, status) => intentSha256({ projection, status });
 // An attempt recorded before dates were compared in one form holds the hash of the projection as it was.
 const isSent = (expected, view, status) => [view.comparable, view.projection].some((p) => savedShaOf(p, status) === expected.sentProjectionSha256);
 
-/** What was sent of a rule, `comparable` being what is there now: on a date-only column the platform keeps the day, and an earlier build sent the time. */
+/** What was sent of a rule, `comparable` being what is there now: on a date-only column the platform keeps the day, and an earlier build sent the time. Nothing is taken for the other while the column is not read. */
 function withTimes(comparable, rule, literalOf) {
   const clauses = comparable.clauses.map((c, i) => {
-    const { text, timed } = (rule.conditions || [])[i] ? literalOf(rule.conditions[i]) : {};
-    return timed && c.value === comparableDate(text) ? { ...c, value: comparableDate(timed) } : c;
+    const { text, timed, unread } = (rule.conditions || [])[i] ? literalOf(rule.conditions[i]) : {};
+    return timed && !unread && c.value === comparableDate(text) ? { ...c, value: comparableDate(timed) } : c;
   });
   return { ...comparable, clauses };
 }
@@ -613,16 +613,6 @@ async function settleRule(hands, input, runFeature = null) {
         noteNoStart(create);
         throw Object.assign(new Error(`${label}: this environment cannot host business rules`), { [SKIP]: true, cause: failure });
       }
-      // Its id is taken, and by a row that is not this one: a create an earlier build sent under it has arrived since, and this one was not carried out. The SDK
-      // says so of the service's 412 0x80040237 (ARTIFACT_ALREADY_EXISTS).
-      if (failure && (failure.code === 'ARTIFACT_ALREADY_EXISTS' || answeredRefusal(failure))) {
-        const live = await readLive(id);
-        if (!live.missing && !statusFor(attemptOf(token).attempt.expected, live.view)) {
-          noteNoStart(create);
-          // Judged by the next run, before it claims the attempt: this one's claim would refuse every later send.
-          throw coded(CODES.pending, `${label}: a create of it that an earlier build sent has arrived just now, under the same id ${id}, so this one was refused and nothing more was sent. Run the build again: it reads the rule that is there and goes on`, { cause: failure });
-        }
-      }
     }
     return finishCreate(token, id, failure);
   }
@@ -652,6 +642,12 @@ async function settleRule(hands, input, runFeature = null) {
         throw coded(CODES.pending, `${label}: the create of ${id} has not appeared; it is not sent again, and a later run reads the row again`, { cause: failure });
       }
       if (await statusSent(attemptOf(token).attempt.expected, live.view) === null) {
+        // Its id is taken: a create an earlier build sent under it has arrived since, and this one was not carried out. The SDK says so of the service's 412
+        // 0x80040237 (ARTIFACT_ALREADY_EXISTS). Judged by the next run, before it claims the attempt: this one's claim would refuse every later send.
+        if (failure && failure.code === 'ARTIFACT_ALREADY_EXISTS') {
+          noteNoStart(create);
+          throw coded(CODES.pending, `${label}: a create of it that an earlier build sent has arrived just now, under the same id ${id}, so this one was refused and nothing more was sent. Run the build again: it reads the rule that is there and goes on`, { cause: failure });
+        }
         throw coded('create-completion-required', `${label}: the workflow ${id} is not the rule this build sent; nothing is bound to it`);
       }
       writer().confirmEffect(create.token, { observedSha256: create.desiredSha256 });
@@ -804,7 +800,7 @@ async function settleRule(hands, input, runFeature = null) {
     if (ids.length > 1) throw coded('create-identity-conflict', `${label}: ${ids.length} business rules on ${table} have this name; none is adopted`);
     if (ids.length === 1) {
       if (!approved) {
-        if (ids[0] === id) await ifOff(await readLive(id)); // this rule's own id: an earlier build's create of it
+        if (ids[0] === id && run.pending) await ifOff(await readLive(id)); // under its own id, and a create of it is on record: an earlier build's has arrived
         throw coded('create-ownership-required', `${label}: a business rule of this name already exists (${ids[0]}); approve adopt:rule:${approvalIdOf(rule)} with a declaration that names its whole body to manage it`);
       }
       const live = await readLive(ids[0]);

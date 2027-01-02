@@ -146,6 +146,22 @@ for (const [route, run] of Object.entries(ROUTES)) {
       }
     }
   });
+  test(`${route}: a Draft someone changed to midnight is not taken for the one that was sent while nobody can say which kind of date the column holds`, async () => {
+    // The spec calls the column date-only, and in the environment it holds the time.
+    const spec = specWith([declared(ruleOf({ field: 'new_due', operator: 'Equals', value: '2026-03-15T10:30:00Z' }, { name: 'At a time' })), healthy], { columns: COLUMNS.map((c) => (c.schemaName === 'new_due' ? { ...c, dateTimeBehavior: 'DateOnly' } : c)) });
+    const asItIs = { dateKinds: { new_due: 'UserLocal' } };
+    const wire = createWorkflowWire();
+    wire.script(activating, MOVED_ON);
+    const first = await run(spec, { wire, dir: (await build(specWith([]), { wire })).dir, ...asItIs });
+    assert.ok(first.err && states(wire)['At a time'] === 0, 'control: made, and not switched on');
+    const [row] = wire.rows.values();
+    assert.match(row.wfom, /2026-03-15T10:30:00/);
+    Object.assign(row, { wfom: row.wfom.replaceAll('2026-03-15T10:30:00', '2026-03-15T00:00:00'), version: 7 });
+    wire.script((e) => /DateTimeAttributeMetadata$/.test(e.path), { statusCode: 403, body: { error: { code: '0x80040220', message: 'no privilege' } } });
+    const b = await run(spec, { wire, dir: first.dir, ...asItIs });
+    assert.match(textOf(b.err), /is not the rule this build sent/);
+    assert.deepEqual([states(wire), b.log.filter((c) => c.method !== 'GET')], [{ 'At a time': 0 }, []]);
+  });
   test(`${route}: On with a time, on a date-only column, is sent as the day, which is what such a column keeps; a rule an earlier build sent with the time is taken for its own`, async () => {
     const due = declared(ruleOf({ field: 'new_due', operator: 'On', value: '2026-03-15T10:30:00Z' }, { name: 'On a day' }));
     const cut = (wfom) => wfom.replace(/2026-03-15(T[\d:.]+Z?)?/g, '2026-03-15T00:00:00');

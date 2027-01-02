@@ -84,10 +84,17 @@ function createRuleTyper({ spec, client, warn = () => {}, madeThisRun = () => fa
   async function withDateKinds(rule, table, columns, known) {
     const names = ruleLiterals(rule).filter(({ node, operator }) => operator !== null && hasTime(node)).map(({ node }) => lower(node.field)).filter((name) => known.has(name) && (columns.get(name) || {}).type === 'DateTime');
     if (!names.length || madeThisRun(table)) return;
-    if (!dateKinds.has(table)) dateKinds.set(table, await readExistingDateBehaviors({ dataverse: client }, table));
+    // The reader turns whatever a read throws into a reason; the end of the run itself is none.
+    let ended = null;
+    const reader = { get: async (...args) => { try { return await client.get(...args); } catch (thrown) { if (runEnded(thrown)) ended = thrown; throw thrown; } } };
+    if (!dateKinds.has(table)) dateKinds.set(table, await readExistingDateBehaviors({ dataverse: reader }, table));
+    if (ended) throw ended;
     const { columns: kinds, reason } = dateKinds.get(table);
     if (!kinds) dateKinds.delete(table); // not kept: the next rule asks again
-    for (const name of names) columns.set(name, kinds && kinds.has(name) ? { ...columns.get(name), dateOnly: kinds.get(name).behavior === 'DateOnly' } : { ...columns.get(name), unread: reason || 'the environment does not say which kind of date it holds' });
+    for (const name of names) {
+      const read = kinds && kinds.has(name);
+      columns.set(name, { ...columns.get(name), dateOnly: read ? kinds.get(name).behavior === 'DateOnly' : undefined, ...(read ? {} : { unread: reason || 'the environment does not say which kind of date it holds' }) });
+    }
   }
 
   async function valuesOf(rule) {

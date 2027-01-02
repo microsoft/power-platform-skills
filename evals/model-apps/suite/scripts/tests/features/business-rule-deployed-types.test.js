@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { literalFor, comparableDate } = require('../../../../../../plugins/model-apps/engine/contract/rule-settlement.js');
+const { createRuleTyper } = require('../../../../../../plugins/model-apps/engine/features/process-flows/rule-column-types.js');
 const { createWorkflowWire } = require('../helpers/workflow-wire.js');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { COLUMNS, specWith, when, ruleOf, declared, PATHS, build, textOf, comparisons, notesOf, green, WRITES, ruleWarnings, setTo, madeBefore, verifyOver } = require('../helpers/rule-values.js');
@@ -286,6 +287,17 @@ test('dates are compared by the moment, and a zone that does not exist is a wron
   const rule = ruleOf(when('new_due', '2026-03-15T10:30:00+24:00'));
   assert.match(notesOf(rule)[0], /is not a date/);
   assert.match((await green(specWith([rule]))).out.skipped.rulesLeftOut[0].why, /is not a date/);
+});
+
+test('a run that was ended while it asks for the kind of a date column ends there, and is no failed read; a failed read leaves the rule out', async () => {
+  const due = ruleOf({ field: 'new_due', operator: 'On', value: '2026-03-15T10:30:00Z' });
+  const over = (thrown) => createRuleTyper({ spec: specWith([due]), client: { get: async (url) => {
+    if (/DateTimeAttributeMetadata/.test(url)) throw thrown;
+    return { status: 200, body: { value: [{ LogicalName: 'new_due', AttributeType: 'DateTime' }, { LogicalName: 'new_notes', AttributeType: 'Memo' }].filter((r) => url.includes(r.LogicalName)) } };
+  } } }).valuesOf(due);
+  const ended = Object.assign(new Error('aborted'), { name: 'AbortError', code: 'ABORT_ERR' });
+  await assert.rejects(over(ended), (err) => err === ended);
+  assert.match((await over(new Error('socket hang up')))(due.conditions[0]).cannot, /could not be read \(the read failed\)/);
 });
 
 // --- the options of a choice -----------------------------------------------------------------------------------------------------------
